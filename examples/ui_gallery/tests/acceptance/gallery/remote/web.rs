@@ -1,7 +1,7 @@
 use ewe_specs::AsyncFixture;
 
+use crate::infra::drivers::web::BrowserFixture;
 use crate::spec::{registered_gallery_cases, valtron, GallerySpec};
-use crate::web::BrowserFixture;
 
 type RemoteBrowser = BrowserFixture<true>;
 

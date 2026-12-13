@@ -1,7 +1,9 @@
 //! The observable Gallery state that a host driver returns.
 
+use std::time::Duration;
+
 use serde::Deserialize;
-use ui_gallery::{ImageOrigin, Theme};
+use ui_gallery::{ImageOrigin, RefreshTrigger, Theme};
 
 pub(crate) struct EmptyGallery {
     pub(crate) message: String,
@@ -49,6 +51,7 @@ pub(crate) struct Layout {
     pub(crate) toolbar_top: f64,
     pub(crate) sync_left: f64,
     pub(crate) theme_left: f64,
+    pub(crate) control_size_difference: [f64; 2],
 }
 
 #[derive(Debug, Deserialize)]
@@ -188,6 +191,93 @@ pub(crate) struct FolderObservation {
     pub(crate) during: Option<SourceFrame>,
 }
 
+pub(crate) struct RefreshBrowse {
+    pub(crate) gallery: String,
+    pub(crate) trigger: RefreshTrigger,
+    pub(crate) images: Vec<String>,
+    pub(crate) browse_during_check: bool,
+}
+
+pub(crate) struct RefreshObservation {
+    pub(crate) during: SourceFrame,
+    pub(crate) after: SourceFrame,
+    pub(crate) pulsed: bool,
+    pub(crate) steady_after: bool,
+    pub(crate) snapshot_checks: usize,
+}
+
+pub(crate) enum ServerChange {
+    Unchanged,
+    Order {
+        names: Vec<String>,
+        held_image: String,
+    },
+    Picture {
+        name: String,
+    },
+}
+
+pub(crate) struct ServerUpdate {
+    pub(crate) gallery: String,
+    pub(crate) server: Vec<String>,
+    pub(crate) local: Vec<String>,
+    pub(crate) selection: NamedImage,
+    pub(crate) change: ServerChange,
+}
+
+pub(crate) struct UpdateObservation {
+    pub(crate) before: SourceFrame,
+    pub(crate) during: SourceFrame,
+    pub(crate) after: SourceFrame,
+    pub(crate) pixels: [Vec<u8>; 3],
+    pub(crate) image_downloads: usize,
+}
+
+pub(crate) struct OutageObservation {
+    pub(crate) during: SourceFrame,
+    pub(crate) after: SourceFrame,
+    pub(crate) message: String,
+    pub(crate) ring_unlit: bool,
+    pub(crate) recovered: bool,
+    pub(crate) snapshot_checks: usize,
+}
+
+pub(crate) struct MissingServerObservation {
+    pub(crate) before: SourceFrame,
+    pub(crate) after: SourceFrame,
+    pub(crate) failed_attempts: usize,
+    pub(crate) new_attempts: usize,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum NoticeSource {
+    NewImages,
+    Outage,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum NoticeAction {
+    Browse,
+    Dismiss,
+    Wait,
+}
+
+pub(crate) struct NoticeObservation {
+    pub(crate) text: String,
+    pub(crate) before: NamedImage,
+    pub(crate) after: NamedImage,
+    pub(crate) visible_after: bool,
+    pub(crate) elapsed: Duration,
+}
+
+pub(crate) struct LocalChangeObservation {
+    pub(crate) before: SourceFrame,
+    pub(crate) after: SourceFrame,
+    pub(crate) before_pixels: Vec<u8>,
+    pub(crate) after_pixels: Vec<u8>,
+    pub(crate) same_thumbnail: bool,
+}
+
 pub(crate) trait GalleryProtocol {
     async fn open_without_images(&mut self, gallery: &str) -> EmptyGallery;
     async fn browse(&mut self, request: BrowseRequest) -> BrowseObservation;
@@ -196,4 +286,20 @@ pub(crate) trait GalleryProtocol {
     async fn reopen_each(&mut self, request: SeparateGalleries) -> [SourceFrame; 2];
     async fn import_files(&mut self, request: ImportBrowse) -> ImportObservation;
     async fn scan_folder(&mut self, request: FolderBrowse) -> FolderObservation;
+    async fn refresh(&mut self, request: RefreshBrowse) -> RefreshObservation;
+    async fn server_update(&mut self, request: ServerUpdate) -> UpdateObservation;
+    async fn server_outage(&mut self, gallery: &str, recover: bool) -> OutageObservation;
+    async fn missing_server_image(
+        &mut self,
+        gallery: &str,
+        reopen: bool,
+    ) -> MissingServerObservation;
+    async fn message(
+        &mut self,
+        gallery: &str,
+        source: NoticeSource,
+        action: NoticeAction,
+    ) -> NoticeObservation;
+    async fn changed_local_picture(&mut self, gallery: &str) -> LocalChangeObservation;
+    async fn deleted_local_picture(&mut self, gallery: &str) -> [SourceFrame; 2];
 }

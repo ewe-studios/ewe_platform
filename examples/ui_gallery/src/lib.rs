@@ -5,7 +5,11 @@ mod config;
 mod domain;
 mod error;
 pub mod ports;
+#[cfg(all(feature = "server", not(target_family = "wasm")))]
+pub mod server;
 pub mod storage;
+#[cfg(feature = "surface")]
+pub mod surface;
 mod view;
 
 pub use backend::GalleryBackendService;

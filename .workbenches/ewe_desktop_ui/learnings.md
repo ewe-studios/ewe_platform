@@ -907,3 +907,40 @@ See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and 
 A Rust test can launch a second server or exercise an independent browser renderer. Passing scenarios alone do not establish framework coverage.
 Trace the application and observation paths separately. Extend the shared library when it lacks a capability.
 See the [required review](checks/05-placement/check.md#foundation-reuse-review).
+
+## Observe the named Gallery update before using its controls
+
+The File button applies a named update that opens its menu.
+Wait for the named menu action to become visible before sending the click that opens the file picker.
+Wait for the import result to render before measuring the updated thumbnails.
+
+An outgoing slide remains in the document until the next update.
+Wait for the destination title before pausing the current pair of animations.
+Measure both slide positions relative to the stage. Resume the animations before checking the final view.
+
+The remote browser uses the standard initial frame loader. The local browser creates the same view through its action registry.
+Both read private images through device-local resources.
+
+## Publish Gallery refresh results after the image range is ready
+
+The repository publishes the new Server references in one transaction.
+An immediate view update could remove the old image before the new image became ready.
+Publish the visible group after the refresh loads its bounded image range.
+Hold one real image response to check the earlier and later visible groups. [Issue #2186](https://github.com/ewe-studios/ewe_platform/issues/2186).
+
+An automatic retry belongs to the same refresh. Keep the original failure message deadline.
+Place the message above the stage so a click reaches its named control.
+The browser checks measure the lifetime and confirm that dismissal preserves the selection. [Issue #2187](https://github.com/ewe-studios/ewe_platform/issues/2187).
+
+The browser file input supplies a file copy. A retained handle lets the host read the current file.
+The change and deletion tests use live file handles in the browser's private file system.
+
+The browser returns an empty source when a saved Local rendering resource is gone.
+Report that result to the Gallery View Service to remove the unavailable item and update the count. [Issue #2190](https://github.com/ewe-studios/ewe_platform/issues/2190).
+
+Use a new output directory when replacing a browser capture runner.
+The first Rust run replaced ten legacy files with identical names. Its later runs use a separate directory.
+
+Start browser startup and scenario cases with the same Valtron test entry.
+Run synchronous browser operations through the blocking boundary.
+The mixed integration run stopped progressing when the startup cases used the plain test entry. [Issue #2191](https://github.com/ewe-studios/ewe_platform/issues/2191).

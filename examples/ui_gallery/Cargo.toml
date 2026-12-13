@@ -15,6 +15,9 @@ async-trait.workspace = true
 derive_more.workspace = true
 foundation_context.workspace = true
 foundation_db.workspace = true
+foundation_errstacks = { workspace = true, optional = true }
+foundation_ui_runtime = { workspace = true, optional = true }
+foundation_ui_wire = { workspace = true, optional = true }
 futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -22,18 +25,26 @@ tracing.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 foundation_db = { workspace = true, features = ["turso"] }
+foundation_ui_http = { workspace = true, optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 async-channel = { workspace = true, optional = true }
+foundation_core = { workspace = true, features = ["js-foundation-wasm"], optional = true }
+foundation_wasm_ui = { workspace = true, optional = true }
 js-sys = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }
 wasm-bindgen-futures = { workspace = true, optional = true }
 
 [features]
-browser-tests = []
+browser-tests = ["server"]
+surface = ["dep:foundation_errstacks", "dep:foundation_ui_runtime", "dep:foundation_ui_wire"]
+server = ["surface", "dep:foundation_ui_http"]
 web = [
+  "surface",
   "dep:async-channel",
+  "dep:foundation_core",
+  "dep:foundation_wasm_ui",
   "dep:js-sys",
   "dep:sha2",
   "dep:wasm-bindgen",

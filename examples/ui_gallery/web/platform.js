@@ -12,6 +12,16 @@ let localDatabase;
 let mediaDirectory;
 let pendingPicker;
 
+export function gallerySettings() {
+  const query = new URLSearchParams(location.search);
+  const requested = query.get("folder-depth");
+  const depth = requested === null ? undefined : Number(requested);
+  if (depth !== undefined && (!Number.isInteger(depth) || depth < 0 || depth > 4294967295)) {
+    throw new Error("Use a non-negative folder depth within the unsigned 32-bit range.");
+  }
+  return JSON.stringify({ gallery: query.get("gallery") || "gallery", folder_depth: depth });
+}
+
 export function configureTimeout(milliseconds) {
   requestTimeoutMs = milliseconds;
 }
@@ -222,7 +232,19 @@ async function registerLocal(gallery, handle, file, location) {
 }
 
 function inputPicker(kind) {
-  const input = document.getElementById(kind === "folder" ? "folder-picker" : "file-picker");
+  const folder = kind === "folder";
+  const name = folder ? "folder-picker" : "file-picker";
+  let input = document.getElementById(name);
+  if (!input) {
+    input = document.createElement("input");
+    input.id = name;
+    input.type = "file";
+    input.hidden = true;
+    input.accept = "image/*";
+    input.multiple = true;
+    if (folder) input.webkitdirectory = true;
+    document.body.append(input);
+  }
   return new Promise((resolve) => {
     const listeners = new AbortController();
     const finish = (result) => {

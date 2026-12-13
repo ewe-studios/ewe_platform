@@ -1161,3 +1161,32 @@ See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and 
 The [Gallery plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#required-browser-implementation) records the remaining browser migration.
 The earlier results cover the existing browser implementation. Shared runtime and inspection verification remain open.
 See the [required review](checks/05-placement/check.md#foundation-reuse-review).
+
+## Gallery through the shared Rust browser host
+
+The Gallery fixture starts the shared Rust test server and a new Chromium profile for each scenario.
+The local host mounts the named view in WebAssembly (Wasm). The remote host reads its initial frame from the Rust route.
+Both modes apply device-local changes through named actions. The Rust service keeps private file references on the device.
+The browser fixture reads image readiness, thumbnail order and motion through the shared browser tools.
+
+The macOS browser run passes all 48 shared scenarios in both modes. The run has 96 passing tests.
+The Gallery unit suite passes all 10 tests.
+The WebAssembly module builds in the checkout's separate framework output directory.
+The existing live demo keeps its original artifacts.
+The Rust startup checks cover both runtime bundles, SQLite rollback, private import, missing resources, and slide captures.
+The combined Chromium target passes all 108 checks. It includes the 96 scenario runs and 12 startup checks.
+The new browser captures are in `.gallery-acceptance.local/framework/browser/`.
+
+The Rust launcher needs document isolation headers for the SQLite worker. [Issue #2185](https://github.com/ewe-studios/ewe_platform/issues/2185).
+Desktop and mobile Gallery host registrations remain open.
+See the [Gallery plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#required-browser-implementation).
+
+The browser checks cover the open, scheduled, and requested refresh triggers.
+They hold a new image response and verify that the Server group changes together.
+They also verify automatic retry, failure message lifetime, and changed or deleted private files.
+The parity gate cannot represent both browser registrations for each scenario title. [Issue #2188](https://github.com/ewe-studios/ewe_platform/issues/2188).
+
+The focused macOS desktop renderer test resolves a host-approved image key and rejects an unknown key.
+The native frame carries the image key without its file path. [Issue #2181](https://github.com/ewe-studios/ewe_platform/issues/2181).
+The desktop renderer still has eight existing strict lint findings. [Issue #2192](https://github.com/ewe-studios/ewe_platform/issues/2192).
+The iOS host needs a private image lookup. The Android Gallery needs to supply the existing image loader. [Issue #2189](https://github.com/ewe-studios/ewe_platform/issues/2189).

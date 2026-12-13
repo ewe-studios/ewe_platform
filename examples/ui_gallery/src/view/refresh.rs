@@ -5,7 +5,9 @@ use std::sync::Arc;
 use futures_util::future::{AbortHandle, AbortRegistration, Abortable};
 
 use super::{GalleryViewService, Session, SessionState};
-use crate::{GalleryError, GalleryId, RefreshTrigger, SyncStatus};
+use crate::{
+    ports::SelectionRequest, GalleryError, GalleryId, RefreshOutcome, RefreshTrigger, SyncStatus,
+};
 
 const SYNC_FAILURE: &str = "unable to sync with server, retry later";
 const NEW_IMAGES: &str = "New Server images are available";
@@ -92,25 +94,25 @@ impl GalleryViewService {
             let selection = session.state.lock().await.saved.selected.clone();
             let result = self
                 .backend
-                .refresh_and_publish(&gallery, trigger, selection, || {
-                    self.update_collection(&gallery, &session)
-                })
+                .refresh_near(&gallery, trigger, selection)
                 .await;
-            let result = match result {
-                Ok(outcome) => self
-                    .update_collection(&gallery, &session)
-                    .await
-                    .map(|()| outcome),
-                Err(GalleryError::StaleSnapshot) => self
-                    .update_collection(&gallery, &session)
-                    .await
-                    .map(|()| crate::RefreshOutcome::default()),
-                Err(error) => Err(error),
-            };
             let mut state = session.state.lock().await;
             if session.is_closed() {
                 return;
             }
+            let result = match result {
+                Err(GalleryError::StaleSnapshot) => Ok(RefreshOutcome::default()),
+                result => result,
+            };
+            let result = match result {
+                Ok(outcome) => {
+                    let restore = SelectionRequest::Restore(state.saved.clone());
+                    self.reconcile(&gallery, &mut state, restore)
+                        .await
+                        .map(|()| outcome)
+                }
+                Err(error) => Err(error),
+            };
             state.refreshing = false;
             match result {
                 Ok(outcome) => {
@@ -131,7 +133,9 @@ impl GalleryViewService {
                 Err(error) => {
                     tracing::warn!(%error, attempt, "Gallery Server snapshot check failed");
                     state.view.sync = SyncStatus::Offline;
-                    self.show_message(&gallery, &session, &mut state, SYNC_FAILURE.into());
+                    if attempt == 1 {
+                        self.show_message(&gallery, &session, &mut state, SYNC_FAILURE.into());
+                    }
                     self.publish(&gallery, &mut state);
                     if attempt == self.backend.config.snapshot_attempts {
                         return;

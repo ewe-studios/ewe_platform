@@ -394,22 +394,21 @@ Run [scenario parity](../../../checks/03-scenario-parity/check.md) and the [Rust
 The expected evidence is one passing result per scenario on each supported host, with capture evidence for the visual cases.
 The `gallery_spec` Cargo test in the `ui_gallery` package uses the `browser-tests` feature.
 The acceptance entry point is `examples/ui_gallery/tests/acceptance/gallery/mod.rs`.
-The baseline fails before the browser can show a Gallery. The current host passes 60 tests in headless Chromium on macOS.
-The table lists 30 scenario methods. Each runs with the `local::web::web::` and `remote::web::web::` prefixes.
-The local browser mounts the named shell. The remote HTTP response includes the same shell.
+The Rust host passes 96 tests in headless Chromium on macOS.
+The table lists all 48 scenario methods. Each runs with the `local::web::web::` and `remote::web::web::` prefixes.
+The local browser mounts the named view. The remote browser loads the initial frame from the same Rust view.
 Both modes use the shared Rust services in WebAssembly (Wasm) and a real Server snapshot endpoint.
 The source scenarios use the File menu and Chromium file input to import real files.
 The cached badge scenario reopens the gallery and receives a snapshot with no changed images.
 The restore scenarios use browser storage and a changed Server snapshot.
 The folder scenarios use Chromium's directory input, real files, and symbolic links.
 
-A separate browser check imports and reopens a private file in both modes. It checks that the file stays on the device.
-Another check removes a private image resource outside the current validation range and verifies selection and the updated count.
-The browser captures show a slide before motion, during motion, and after motion in both modes.
-These checks are separate from the registered scenarios.
+The 12 startup checks exercise both runtime bundles, database rollback, private-file reopening, and missing private resources.
+The Rust fixture captures the image before, during, and after a slide in both modes.
+It measures motion, image readiness, and pixel samples through the shared browser tools.
 
-Full scenario parity needs 18 more scenario methods. Desktop, iOS, and Android still need host registrations.
-The shared native renderer and frame transport still need verification.
+Desktop, iOS, and Android still need host registrations.
+The scenario parity check requires one Rust test name for each scenario title. It cannot account for both browser modes. [Issue #2188](https://github.com/ewe-studios/ewe_platform/issues/2188).
 See the [browser run guide](../../../../../examples/ui_gallery/web/README.md) for exact commands.
 
 | Scenario | Shared browser test method |
@@ -435,6 +434,22 @@ See the [browser run guide](../../../../../examples/ui_gallery/web/README.md) fo
 | Restore the previous position when the image is gone | `restore_the_previous_position_when_the_image_is_gone` |
 | Restore the first image when the previous position is gone | `restore_the_first_image_when_the_previous_position_is_gone` |
 | Keep my place in each gallery | `keep_my_place_in_each_gallery` |
+| Refresh when the gallery opens | `refresh_when_the_gallery_opens` |
+| Refresh every fifteen minutes | `refresh_every_fifteen_minutes` |
+| Request a refresh from the sync ring | `request_a_refresh_from_the_sync_ring` |
+| Replace the Server image group | `replace_the_server_image_group` |
+| Keep the selected thumbnail when the Server group grows | `keep_the_selected_thumbnail_when_the_server_group_grows` |
+| Keep a Server copy visible while its replacement arrives | `keep_a_server_copy_visible_while_its_replacement_arrives` |
+| Keep an unchanged Server copy visible | `keep_an_unchanged_server_copy_visible` |
+| See that new Server images are available | `see_that_new_server_images_are_available` |
+| Continue browsing during a Server outage | `continue_browsing_during_a_server_outage` |
+| Recover through an automatic retry | `recover_through_an_automatic_retry` |
+| Hide a Server image that still cannot load | `hide_a_server_image_that_still_cannot_load` |
+| Try a hidden Server image again on reopen | `try_a_hidden_server_image_again_on_reopen` |
+| Dismiss a message by selecting it | `dismiss_a_message_by_selecting_it` |
+| Dismiss a sync failure message by selecting it | `dismiss_a_sync_failure_message_by_selecting_it` |
+| Let a message disappear on its own | `let_a_message_disappear_on_its_own` |
+| Let a sync failure message disappear | `let_a_sync_failure_message_disappear` |
 | Add several selected images | `add_several_selected_images` |
 | Exclude a selected Local file that cannot load | `exclude_a_selected_local_file_that_cannot_load` |
 | Select the same Local file again | `select_the_same_local_file_again` |
@@ -444,6 +459,8 @@ See the [browser run guide](../../../../../examples/ui_gallery/web/README.md) fo
 | Apply a different depth limit for a folder scan | `apply_a_different_depth_limit_for_a_folder_scan` |
 | Skip symbolic links, hidden names, and existing images | `skip_symbolic_links_hidden_names_and_existing_images` |
 | Append each Local batch in the order received | `append_each_local_batch_in_the_order_received` |
+| Show a changed Local picture when I return to it | `show_a_changed_local_picture_when_i_return_to_it` |
+| Open the gallery after deleting its selected Local file | `open_the_gallery_after_deleting_its_selected_local_file` |
 
 ## Research
 

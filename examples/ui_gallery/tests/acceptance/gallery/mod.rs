@@ -6,4 +6,3 @@ mod local;
 mod protocol;
 mod remote;
 mod spec;
-mod web;

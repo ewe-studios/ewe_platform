@@ -1,8 +1,9 @@
 //! Bind the Gallery application services to browser effects.
 
+mod actions;
 mod snapshot;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use foundation_context::{
     env::{Timer, TimerFuture},
@@ -30,7 +31,7 @@ use crate::{
     ServerReference, Theme,
 };
 
-#[wasm_bindgen(raw_module = "/platform.js")]
+#[wasm_bindgen(raw_module = "./platform.js")]
 extern "C" {
     #[wasm_bindgen(catch, js_name = sqliteOperation)]
     async fn sqlite_operation(request: &str) -> Result<JsValue, JsValue>;
@@ -128,10 +129,15 @@ impl Timer for BrowserTimer {
 struct BrowserHost {
     maximum_image_bytes: u64,
     maximum_snapshot_bytes: usize,
+    latest: Arc<Mutex<GalleryViewState>>,
 }
 
 impl GalleryObserver for BrowserHost {
     fn changed(&self, _gallery: &GalleryId, state: &GalleryViewState) {
+        *self
+            .latest
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = state.clone();
         match serde_json::to_string(state) {
             Ok(json) => publish_state(&json),
             Err(error) => tracing::error!(%error, "Encode browser gallery state"),
@@ -520,27 +526,25 @@ impl QueryStore for BrowserSql {
 
 /// The browser entry point for Gallery actions.
 #[wasm_bindgen]
+#[derive(Clone)]
 pub struct BrowserGallery {
     view: GalleryViewService,
     gallery: GalleryId,
+    latest: Arc<Mutex<GalleryViewState>>,
 }
 
-#[wasm_bindgen]
 impl BrowserGallery {
-    /// Open the gallery with the browser's private storage and file access.
-    pub async fn start(
-        gallery: String,
-        folder_depth: Option<u32>,
+    async fn open_in(
+        ctx: Ctx,
+        gallery: GalleryId,
+        config: GalleryConfig,
     ) -> Result<BrowserGallery, JsValue> {
-        let mut config = GalleryConfig::default();
-        if let Some(depth) = folder_depth {
-            config = config.with_folder_depth(depth);
-        }
         configure_timeout(u32::try_from(config.request_timeout.as_millis()).map_err(ui_error)?);
-        let ctx = foundation_context::env::try_host(Arc::new(BrowserTimer)).map_err(ui_error)?;
+        let latest = Arc::default();
         let host = Arc::new(BrowserHost {
             maximum_image_bytes: config.max_image_bytes,
             maximum_snapshot_bytes: config.max_snapshot_bytes,
+            latest: Arc::clone(&latest),
         });
         let store = Arc::new(
             SqlGalleryStore::new(Arc::new(BrowserSql))
@@ -557,9 +561,28 @@ impl BrowserGallery {
             tasks: host,
         });
         let view = GalleryViewService::new(ctx, config).map_err(ui_error)?;
-        let gallery = GalleryId(gallery);
         view.open(gallery.clone()).await.map_err(ui_error)?;
-        Ok(Self { view, gallery })
+        Ok(Self {
+            view,
+            gallery,
+            latest,
+        })
+    }
+}
+
+#[wasm_bindgen]
+impl BrowserGallery {
+    /// Open the gallery with the browser's private storage and file access.
+    pub async fn start(
+        gallery: String,
+        folder_depth: Option<u32>,
+    ) -> Result<BrowserGallery, JsValue> {
+        let mut config = GalleryConfig::default();
+        if let Some(depth) = folder_depth {
+            config = config.with_folder_depth(depth);
+        }
+        let ctx = foundation_context::env::try_host(Arc::new(BrowserTimer)).map_err(ui_error)?;
+        Self::open_in(ctx, GalleryId(gallery), config).await
     }
 
     /// Read the requested thumbnail page.

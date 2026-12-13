@@ -1,12 +1,17 @@
 //! Gallery actions and observations in the language of the feature.
 
+use std::time::Duration;
+
 use ewe_specs::Alias;
+use ui_gallery::RefreshTrigger;
 
 use crate::protocol::{
     BrowseObservation, BrowseRequest, Control, EmptyGallery, FolderBrowse, FolderLink,
     FolderNavigation, FolderObservation, GalleryProtocol, ImportBrowse, ImportObservation,
-    NamedImage, Navigation, RestoreBrowse, SeparateGalleries, SourceBadge, SourceBrowse,
-    SourceFrame, SourceStep,
+    LocalChangeObservation, MissingServerObservation, NamedImage, Navigation, NoticeAction,
+    NoticeObservation, NoticeSource, OutageObservation, RefreshBrowse, RefreshObservation,
+    RestoreBrowse, SeparateGalleries, ServerChange, ServerUpdate, SourceBadge, SourceBrowse,
+    SourceFrame, SourceStep, UpdateObservation,
 };
 
 pub(crate) struct GalleryDsl<'a, D> {
@@ -26,6 +31,75 @@ impl<'a, D: GalleryProtocol> GalleryDsl<'a, D> {
 
     pub(crate) async fn when_i_open_a_gallery_without_images(&mut self) -> EmptyGallery {
         self.driver.open_without_images(self.gallery.name()).await
+    }
+
+    pub(crate) async fn when_i_check_the_server(
+        &mut self,
+        trigger: RefreshTrigger,
+        browse_during_check: bool,
+    ) -> RefreshObservation {
+        self.driver
+            .refresh(RefreshBrowse {
+                gallery: self.gallery.name().into(),
+                trigger,
+                images: vec!["Coast".into(), "Forest".into()],
+                browse_during_check,
+            })
+            .await
+    }
+
+    pub(crate) async fn when_the_server_updates(
+        &mut self,
+        server: &[&str],
+        local: &[&str],
+        selection: NamedImage,
+        change: ServerChange,
+    ) -> UpdateObservation {
+        self.driver
+            .server_update(ServerUpdate {
+                gallery: self.gallery.name().into(),
+                server: server.iter().map(ToString::to_string).collect(),
+                local: local.iter().map(ToString::to_string).collect(),
+                selection,
+                change,
+            })
+            .await
+    }
+
+    pub(crate) async fn when_the_gallery_cannot_sync(
+        &mut self,
+        recover: bool,
+    ) -> OutageObservation {
+        self.driver
+            .server_outage(self.gallery.name(), recover)
+            .await
+    }
+
+    pub(crate) async fn when_a_server_image_cannot_load(
+        &mut self,
+        reopen: bool,
+    ) -> MissingServerObservation {
+        self.driver
+            .missing_server_image(self.gallery.name(), reopen)
+            .await
+    }
+
+    pub(crate) async fn when_i_see_a_message(
+        &mut self,
+        source: NoticeSource,
+        action: NoticeAction,
+    ) -> NoticeObservation {
+        self.driver
+            .message(self.gallery.name(), source, action)
+            .await
+    }
+
+    pub(crate) async fn when_i_return_to_a_changed_file(&mut self) -> LocalChangeObservation {
+        self.driver.changed_local_picture(self.gallery.name()).await
+    }
+
+    pub(crate) async fn when_i_reopen_after_deleting_a_file(&mut self) -> [SourceFrame; 2] {
+        self.driver.deleted_local_picture(self.gallery.name()).await
     }
 
     pub(crate) async fn when_i_open_a_gallery_with(&mut self, count: usize) -> BrowseObservation {
@@ -233,6 +307,13 @@ pub(crate) fn then_i_see_the_gallery_layout(observation: &BrowseObservation) {
     );
     assert!(layout.toolbar_top < layout.main_top, "{layout:?}");
     assert!(layout.sync_left < layout.theme_left, "{layout:?}");
+    assert!(
+        layout
+            .control_size_difference
+            .iter()
+            .all(|difference| *difference < 1.0),
+        "{layout:?}"
+    );
 }
 
 pub(crate) fn then_i_see_a_forward_slide(observation: &BrowseObservation) {
@@ -259,6 +340,24 @@ pub(crate) fn then_i_see_a_backward_slide(observation: &BrowseObservation) {
 
 pub(crate) fn then_i_see_no_slide(observation: &BrowseObservation) {
     assert!(observation.motion.is_empty(), "{:?}", observation.motion);
+}
+
+pub(crate) fn then_the_message_disappears(observed: &NoticeObservation, expected: &str) {
+    assert_eq!(observed.text, expected);
+    assert!(!observed.visible_after);
+    assert_eq!(observed.after, observed.before);
+}
+
+pub(crate) fn then_the_message_disappears_after_two_to_three_seconds(
+    observed: &NoticeObservation,
+    expected: &str,
+) {
+    then_the_message_disappears(observed, expected);
+    assert!(
+        (Duration::from_secs(2)..=Duration::from_secs(3)).contains(&observed.elapsed),
+        "The message remained visible for {:?}",
+        observed.elapsed,
+    );
 }
 
 pub(crate) fn then_previous_is_disabled(observation: &BrowseObservation) {

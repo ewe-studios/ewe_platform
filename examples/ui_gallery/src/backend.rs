@@ -8,7 +8,7 @@ use std::{
 
 use foundation_context::{env::Timer, Clock, Ctx, Duration};
 use futures_util::{
-    future::{ready, select, Either},
+    future::{select, Either},
     lock::Mutex as AsyncMutex,
     stream, StreamExt,
 };
@@ -101,29 +101,23 @@ impl GalleryBackendService {
         gallery: GalleryId,
         trigger: RefreshTrigger,
     ) -> Result<RefreshOutcome, GalleryError> {
-        self.refresh_and_publish(&gallery, trigger, None, || ready(Ok(())))
-            .await
+        self.refresh_near(&gallery, trigger, None).await
     }
 
-    pub(crate) async fn refresh_and_publish<Notify, NotifyFuture>(
+    pub(crate) async fn refresh_near(
         &self,
         gallery: &GalleryId,
         trigger: RefreshTrigger,
         selection: Option<ImageId>,
-        mut notify: Notify,
-    ) -> Result<RefreshOutcome, GalleryError>
-    where
-        Notify: FnMut() -> NotifyFuture,
-        NotifyFuture: Future<Output = Result<(), GalleryError>>,
-    {
+    ) -> Result<RefreshOutcome, GalleryError> {
         let gate = self.refresh_gate(gallery);
         let _active = gate.lock().await;
         if trigger == RefreshTrigger::Open {
             self.env.repository.reopen_failures(gallery).await?;
         }
-        let added = self.refresh_snapshot(gallery, &mut notify).await?;
+        let added = self.refresh_snapshot(gallery).await?;
         let scope = selection.map_or(PendingScope::First, PendingScope::Around);
-        self.load_pending(gallery, &scope, &mut notify).await?;
+        self.load_pending(gallery, &scope).await?;
         Ok(RefreshOutcome {
             changed: added.is_some(),
             added: added.unwrap_or_default(),
@@ -146,20 +140,14 @@ impl GalleryBackendService {
         }
         let gate = self.refresh_gate(gallery);
         let _active = gate.lock().await;
-        self.load_pending(gallery, scope, &mut || ready(Ok(())))
-            .await
+        self.load_pending(gallery, scope).await
     }
 
-    async fn load_pending<Notify, NotifyFuture>(
+    async fn load_pending(
         &self,
         gallery: &GalleryId,
         scope: &PendingScope,
-        notify: &mut Notify,
-    ) -> Result<(), GalleryError>
-    where
-        Notify: FnMut() -> NotifyFuture,
-        NotifyFuture: Future<Output = Result<(), GalleryError>>,
-    {
+    ) -> Result<(), GalleryError> {
         let repository = &self.env.repository;
         let mut scope = scope;
         loop {
@@ -189,7 +177,6 @@ impl GalleryBackendService {
                 };
                 if commit.applied {
                     committed = true;
-                    notify().await?;
                     if let Some(asset) = commit.retired {
                         self.remove_copy(gallery, &asset).await;
                     }
@@ -226,15 +213,7 @@ impl GalleryBackendService {
         gate
     }
 
-    async fn refresh_snapshot<Notify, NotifyFuture>(
-        &self,
-        gallery: &GalleryId,
-        notify: &mut Notify,
-    ) -> Result<Option<usize>, GalleryError>
-    where
-        Notify: FnMut() -> NotifyFuture,
-        NotifyFuture: Future<Output = Result<(), GalleryError>>,
-    {
+    async fn refresh_snapshot(&self, gallery: &GalleryId) -> Result<Option<usize>, GalleryError> {
         let marker = self.env.repository.snapshot_marker(gallery).await?;
         let validator = marker.validator.as_deref();
         let changed = self
@@ -283,7 +262,6 @@ impl GalleryBackendService {
             .repository
             .publish_snapshot(gallery, &marker, &validator, &staged)
             .await?;
-        notify().await?;
         for asset in committed.retired {
             self.remove_copy(gallery, &asset).await;
         }
