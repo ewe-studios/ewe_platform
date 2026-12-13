@@ -18,7 +18,7 @@ The remaining sections keep the original test evidence.
 | [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Static signed install and guest boot pass in draft | Staged AMD64 operator crashes in host name resolution on Arch Linux |
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Signed staged archive installs in draft | Sandbox installer rejects the packaged archive root directory |
 | [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
-| [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Bounded repair passes native tests. Integration open. | Bound memory use in BlobDelta file operations |
+| [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Merged. Native Linux, macOS, and Windows checks pass. | Bound memory use in BlobDelta file operations |
 
 Tower verifies the local version 6 inputs for #2076. The host queue retains the issue and its hosted producer requirement.
 
@@ -74,7 +74,8 @@ The table shows additional resident set size (RSS) above the loaded fixture.
 
 Native Linux and Windows each pass 23 blob delta tests and 18 provider adapter tests.
 Native Linux also passes all 98 downstream virtual file system tests.
-The macOS build passes the same tests before the final lint adjustment.
+Apple Silicon macOS passes all 41 tests at merged master revision `00b57f359`.
+The fixed source and regression tests match the verified Linux and Windows candidate.
 The failure checks cover a partial write, a rename before and after commit, and cleanup retry.
 The legacy check reuses the original name and verifies that the moved file keeps its original data keys.
 The raw samples are in `blob-delta-60469ec6c` on Dark Tower.
