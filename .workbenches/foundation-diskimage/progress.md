@@ -27,6 +27,7 @@ Map importer routes, archive compatibility, cache keys, and publication before s
 - Added bounded Docker export spooling and source limits. Cancellation tests cover a stalled response and cleanup.
 - Added a bounded independent ext4 traversal. It reads nested file extents before publication and reports unsupported timestamps as typed verification errors.
 - Passed 14 focused importer tests, the registry import and fault-matrix tests, and the sandbox image feature check on macOS.
+- Passed all seven registry tests after the two blob-retention cases switched to explicit 16 MiB images.
 - Updated the sandbox image guide for host import and independent verification.
 
 ## Next
@@ -41,6 +42,10 @@ The block is 4,096 bytes and also holds attribute headers, names, and padding.
 The existing guest extractor keeps the security capability attribute and ignores other extended attributes.
 The production import and compatibility checks remain open.
 [Issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
+
+The registry cache retention tests previously selected 4,096 MiB images for each import.
+They now select 16 MiB images and retain the same blob assertions.
+[Issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228)
 
 The independent reader ext4-view 1.0.0 rejects some valid inode timestamps before 1970.
 The importer returns a typed verification error and publishes no image for those values.

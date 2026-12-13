@@ -207,3 +207,11 @@ Real guest boots and native Linux and Windows checks remain open.
 
 The whole workspace format check reports pre-existing differences in unrelated crates.
 The changed Rust files were formatted directly with rustfmt.
+
+## Registry cache test size check
+
+The registry cache retention tests now use a 16 MiB image size.
+The recent-blob test passes in 20.21 seconds on Apple Silicon macOS.
+All seven registry tests pass in 162.42 seconds.
+The retention assertions remain unchanged.
+[Issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228) records the original test cost.

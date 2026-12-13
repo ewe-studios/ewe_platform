@@ -689,6 +689,13 @@ fn set_modified(path: &Path, time: foundation_compact::SystemTime) {
         .expect("sets the fixture timestamp");
 }
 
+fn small_cache_import_options() -> ImportOptions {
+    ImportOptions {
+        size_mib: 16,
+        ..ImportOptions::default()
+    }
+}
+
 #[test]
 fn blob_cache_keeps_a_recent_blob() {
     let _serial = crate::control::support::serial();
@@ -715,7 +722,7 @@ fn blob_cache_keeps_a_recent_blob() {
     let importer_b = harness.importer.clone();
     crate::pool::block_on(importer_a.import(
         ImageSource::Oci(harness.source("a")),
-        ImportOptions::default(),
+        small_cache_import_options(),
     ))
     .expect("the first image imports");
 
@@ -729,7 +736,7 @@ fn blob_cache_keeps_a_recent_blob() {
 
     crate::pool::block_on(importer_b.import(
         ImageSource::Oci(harness.source("b")),
-        ImportOptions::default(),
+        small_cache_import_options(),
     ))
     .expect("the second image imports");
 
@@ -772,7 +779,7 @@ fn blob_cache_removes_an_old_blob() {
     let importer_b = harness.importer.clone();
     crate::pool::block_on(importer_a.import(
         ImageSource::Oci(harness.source("a")),
-        ImportOptions::default(),
+        small_cache_import_options(),
     ))
     .expect("the first image imports");
 
@@ -785,7 +792,7 @@ fn blob_cache_removes_an_old_blob() {
 
     crate::pool::block_on(importer_b.import(
         ImageSource::Oci(harness.source("b")),
-        ImportOptions::default(),
+        small_cache_import_options(),
     ))
     .expect("the second image imports");
 

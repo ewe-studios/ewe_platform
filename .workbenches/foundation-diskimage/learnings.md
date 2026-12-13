@@ -5,6 +5,7 @@
 - [Bounded overlay copy](#bounded-overlay-copy)
 - [Native archive metadata](#native-archive-metadata)
 - [Production importer integration](#production-importer-integration)
+- [Keep cache tests small](#keep-cache-tests-small)
 
 ## Bounded overlay copy
 
@@ -75,3 +76,10 @@ Read every regular file in bounded chunks so nested extents receive independent 
 The ext4-view 1.0.0 reader rejects some valid pre-epoch inode timestamps.
 Return a typed verifier error and publish no image until a reader can verify the promised range.
 See [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218).
+
+## Keep cache tests small
+
+The registry retention checks need small images because they test cache eviction, not capacity.
+The default image size is 4,096 MiB, so two default imports build eight GiB of disks.
+Use an explicit test capacity while keeping the blob retention assertions unchanged.
+See [issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228).
