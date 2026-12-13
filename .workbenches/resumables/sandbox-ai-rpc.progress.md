@@ -2,7 +2,7 @@
 
 13 December 2026 · master `00b57f359` · [Draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177) · `consolidation/sandbox-inspection-and-agent-persistence`
 
-The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. The follow-up checks add #2174, #2175, #2183, #2193, and #2194. GitHub reports 179 unique issues, with 77 open and 102 closed. Each issue has one owner.
+The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. The follow-up checks add #2174, #2175, #2183, and #2193 through #2195. GitHub reports 180 unique issues, with 78 open and 102 closed. Each issue has one owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -68,7 +68,7 @@ Keep cancellation guards for operations that require a live caller.
 | Worker | Mac directory | Active branch | Total | Open | Closed |
 | --- | --- | --- | --- | --- | --- |
 | [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `docs/agent-backlog-master-evidence` | 86 | 30 | 56 |
-| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/944-managed-command-cancellation` | 63 | 39 | 24 |
+| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/944-managed-command-cancellation` | 64 | 40 | 24 |
 | [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `fix/docker-container-current-info` | 30 | 8 | 22 |
 
 ## Completion rules
@@ -268,6 +268,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Open | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Open | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
 | [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
+| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Open | Tower reproduces a kernel panic after the guest rejects its listen address. Verify orderly exit and the complete diagnostic. | Keep Firecracker guest listener errors visible during startup |
 
 ### Enrollment and readiness
 
@@ -345,7 +346,7 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Open | Installer repair on master #2157. Exact signed archive install passes on Tower. Hosted package replay remains queued. | Sandbox installer rejects the packaged archive root directory |
 | [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Open | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Closed | Completed on master #2172. Native macOS, Linux, and Windows each pass 41 checks. Measured peak is 128 KiB per operation. | Bound memory use in BlobDelta file operations |
-| [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194) | high | Open | Tower repair replay passes. Workflow delivery awaits authorized GitHub workflow scope. | Use a protected home in the privileged sandbox release proof |
+| [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194) | high | Open | Tower repair replay passes. The workflow fix is on its verified topic. The hosted rehearsal is in progress. | Use a protected home in the privileged sandbox release proof |
 
 ### Image import and storage
 
