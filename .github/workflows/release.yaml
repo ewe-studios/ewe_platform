@@ -594,6 +594,7 @@ jobs:
             --package-dir "$proof/adjacent-versions" \
             --bin-dir "$proof/adjacent-bin" --download-only
           test -L "$proof/adjacent-bin/ewe_sandbox"
+          runtime_home="$proof/home"
           launch=()
           if [[ "$SANDBOX_LINKED_PREVIEW" == true ]]; then
             (cd dist && sha256sum -c "$package.tar.gz.sha256")
@@ -615,11 +616,13 @@ jobs:
             test ! -e "$proof/unsafe-bin/ewe_sandbox"
             jail_proof=$(sudo mktemp -d /var/lib/ewe-ci.XXXXXX)
             sudo chmod 0755 "$jail_proof"
-            sudo install -d -m 0700 "$jail_proof/jail"
+            # The privileged libkrun installer checks the owner and mode of each parent.
+            runtime_home="$jail_proof/home"
+            sudo install -d -m 0700 "$jail_proof/jail" "$runtime_home"
             jail_group="ewe-ci.${jail_proof##*.}"
             sudo mkdir "/sys/fs/cgroup/$jail_group"
             printf '+cpu +memory +pids\n' | sudo tee "/sys/fs/cgroup/$jail_group/cgroup.subtree_control"
-            sudo env HOME="$proof/home" SHELL=/bin/bash bash dist/install-release.sh \
+            sudo env HOME="$runtime_home" SHELL=/bin/bash bash dist/install-release.sh \
               --tag "$SANDBOX_TAG" --archive "$archive" \
               --manifest "$proof_manifest" --public-key "$proof_public" \
               --package-dir "$jail_proof/versions" --bin-dir "$jail_proof/bin" --download-only
@@ -627,12 +630,12 @@ jobs:
           fi
           sandbox() {
             if [[ -n "$jail_proof" ]]; then
-              sudo env HOME="$proof/home" EWE_SANDBOX_JAIL_ROOT="$jail_proof/jail" \
+              sudo env HOME="$runtime_home" EWE_SANDBOX_JAIL_ROOT="$jail_proof/jail" \
                 EWE_SANDBOX_JAIL_CGROUP="$jail_group" EWE_SANDBOX_JAIL_FIRST_ID=65240 \
                 EWE_SANDBOX_JAIL_ID_COUNT=4 EWE_SANDBOX_JAIL_MEMORY_OVERHEAD_MIB=96 \
                 EWE_SANDBOX_JAIL_TASKS_MAX=32 "$operator" "$@"
             else
-              env HOME="$proof/home" "$operator" "$@"
+              env HOME="$runtime_home" "$operator" "$@"
             fi
           }
           # Use the packaged runtime and the verified catalog assets.
@@ -640,7 +643,7 @@ jobs:
           if [[ -n "$jail_proof" ]]; then
             sandbox install --driver libkrun --release-catalog "$catalog"
           fi
-          catalog_cache="$proof/home/config/ewe_sandbox/cache/verified-release/sandbox-release-catalog.json"
+          catalog_cache="$runtime_home/config/ewe_sandbox/cache/verified-release/sandbox-release-catalog.json"
           if [[ -n "$jail_proof" ]]; then
             sudo cmp "$catalog" "$catalog_cache"
           else
@@ -670,7 +673,7 @@ jobs:
           else
             grep -E '^libkrun: (ok|not usable)$' "$proof/all.log"
           fi
-          state="$proof/home/config/ewe_sandbox/state"
+          state="$runtime_home/config/ewe_sandbox/state"
           scan=()
           if [[ -n "$jail_proof" ]]; then scan=(sudo); fi
           leftovers=$("${scan[@]}" find "$state" -maxdepth 1 -name 'doctor-*' -print -quit)
@@ -679,7 +682,7 @@ jobs:
           state_entries() {
             "${scan[@]}" find "$state" -mindepth 1 -maxdepth 1 -type d ! -name records
             # The store can create its parent directory on the first run.
-            if [[ -d "$state/records" ]]; then
+            if "${scan[@]}" test -d "$state/records"; then
               "${scan[@]}" find "$state/records" -mindepth 1
             fi
           }
