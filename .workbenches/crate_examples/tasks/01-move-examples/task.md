@@ -29,8 +29,6 @@ No story depends on this move.
 Use `backends/<crate>/examples/<name>` unless the table gives a full crate path.
 Keep each name. Split the web, template and llama-cpp groups into separate example directories.
 Keep the testbed guide with its application.
-The inventory includes a tracked Finder metadata file at `examples/template/.DS_Store`.
-The proposal removes that metadata file with the root directory.
 
 | Crate | Source below the root example directory |
 | --- | --- |
@@ -82,7 +80,7 @@ flowchart LR
 
 | Check | Command | Expected |
 | --- | --- | --- |
-| inventory | `git ls-files examples` and `test ! -e examples && test ! -L examples` | No entries or link. Match each application file against its destination. Verify the removal of the listed Finder metadata. |
+| inventory | `git ls-files examples` and `test ! -e examples && test ! -L examples` | No entries or link. Match every original path against its destination. |
 | workspace | `cargo metadata --locked --format-version 1 --no-deps` | Verify package names and target kinds. Repeat with each independent manifest. |
 | packages | `cargo package --list --allow-dirty -p <parent>` | Compare publishable parent contents before and after the move. |
 | automation | `cargo test --locked -p foundation_ci` | Check six Cloudflare applications, affected paths and release commands. |
@@ -90,8 +88,7 @@ flowchart LR
 
 ## Done when
 
-- Every application file has one destination. The inventory records the removal of the listed Finder metadata.
-- Active scripts and guides use the new paths.
+- Every source file has one destination. Active scripts and guides use the new paths.
 - A fresh worker verifies each check. Record unavailable target hosts and keep unverified checks open.
 - Update the progress and learning records. Verify the signed commit on the shared branch.
 
