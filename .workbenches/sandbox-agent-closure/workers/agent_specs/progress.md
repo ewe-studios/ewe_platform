@@ -76,7 +76,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | Scope | Evidence | Next action |
 | --- | --- | --- |
 | [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | On Apple Silicon, two reconnect tests passed ten runs with default threads and one serial run. All 108 event-source tests passed together. | Closed with the bounded fixture commit, the prior Linux receipt, and the macOS runs. |
-| [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671), [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | Strict lint passed in the minimal profile. It rejected a 23,144-byte future in the personal Worker proof in the default profile. The default profile passed after boxing that future. | Strict GGUF lint also passes on Apple Silicon with the pinned llama.cpp sources. Check the Linux audit receipt before closure. |
+| [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671), [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | Strict lint passed in the minimal profile. It rejected a 23,144-byte future in the personal Worker proof in the default profile. The default profile passed after boxing that future. | The exact master package passes default, GGUF and no-default all-target Clippy on Apple Silicon. The GGUF run uses the pinned llama.cpp sources and the installed compiler cache executable. Both issues are closed. |
 | [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | The original operator returned status 2 for top-level help. The new operator accepts both help flags. All five native configuration tests passed on Apple Silicon. | Verify the remote fix and review the issue for closure. |
 | [#2155](https://github.com/ewe-studios/ewe_platform/issues/2155) | medium | Draft standalone locks pass | Refresh the AgentRPC WebAssembly integration lockfile |
 | [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | The dependency graph now excludes the Quick Response (QR) code crate from the deployment profile. The native host graph still includes it. Both Apple Silicon build profiles passed. | Verify the remote dependency change. |
@@ -178,7 +178,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 
 | Scope | Evidence | Next action |
 | --- | --- | --- |
-| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | The shell tool returns on timeout while a detached thread still owns the process. The shared task runner already manages process trees on Unix and Windows. | Decide how the tool receives the process and timer bundle. Verify no child remains after timeout. |
+| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | The shell tool returns on timeout while a detached thread still owns the process. The shared task runner already manages process trees on Unix and Windows. | Decide how the shell tool receives the process and timer bundle. The current tool execution API carries arguments only. The constructor and tool-dispatch changes need owner review. |
 | [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | The build script passes strict Clippy. The package inherits the strict default. The separate Windows build opt-out remains under #526. | Keep the Windows build receipt separate from this lint fix. |
 
 ### Planned check for issue 1004
@@ -222,10 +222,10 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | medium | Closed on master | Case-duplicate spec 83 learnings files break checkouts on macOS |
-| [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | medium | Topic verified | Restore the strict AgentRPC package check |
+| [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | medium | Closed on master | Restore the strict AgentRPC package check |
 | [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | low | Closed on master | Make cf-agent-loop pass standalone strict Wasm Clippy |
 | [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | low | Closed on master evidence | macOS native SSE reconnect fixture can stall with default test threads |
-| [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671) | medium | Topic verified | Agent RPC strict lint fails for default and minimal features |
+| [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671) | medium | Closed on master | Agent RPC strict lint fails for default and minimal features |
 | [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | low | Closed on master | Gate the agent RPC QR code dependency with its host feature |
 | [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | low | Closed on master | ai_agentrpc exits with an error for top-level help |
 | [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635) | low | Closed on master | Agent RPC API-only build warns about disabled local models |
