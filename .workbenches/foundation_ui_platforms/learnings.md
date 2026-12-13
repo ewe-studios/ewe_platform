@@ -88,3 +88,14 @@ Platform adapters can share measurements without duplicating browser sessions, t
 
 The Hello and Greeting Git trees match across both checkouts. The parent test directory differs because the platform branch adds Choose.
 Compare individual suites and their registration before copying tests. Check ignored research backups separately.
+
+## Resume record review
+
+The previous resume commands still target a merged branch. Check the active branch and its workbench before resuming a task.
+The main branch now contains the inspection coverage and device evidence.
+
+## Shared platform checkout
+
+A clean Git status can hide local captures and design drafts. Compare file paths and checksums before moving the evidence.
+
+See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.

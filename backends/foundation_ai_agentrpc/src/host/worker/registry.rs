@@ -99,21 +99,42 @@ impl DurableObjectRegistry {
         object_key(&caller.scope, name)
     }
 
-    /// The Durable Object name of the one index row that holds `name`.
-    ///
-    /// This is the lookup of the test-only reset hook, which receives an
-    /// instance name and not a scope. It finds a row only when exactly one
-    /// owner holds the name. A production call names its caller and uses
-    /// [`Self::key`].
+    /// Find the Durable Object for a name held by exactly one owner.
     ///
     /// # Errors
-    /// [`AgentRpcError::InstanceNotFound`] when no row or more than one row
-    /// holds the name, and [`AgentRpcError::Storage`] for a read failure.
+    /// [`AgentRpcError::InstanceNotFound`] if the name is absent or ambiguous.
+    /// [`AgentRpcError::Storage`] if the index cannot be read.
     pub async fn object_key_for_name(&self, name: &str) -> AgentRpcResult<String> {
+        self.object_key_for_reset(name, None).await
+    }
+
+    /// Find the object selected by the test reset request.
+    ///
+    /// An unscoped request succeeds only when exactly one owner holds the name.
+    /// Production calls use the verified scope in [`Self::key`].
+    ///
+    /// # Errors
+    /// [`AgentRpcError::InstanceNotFound`] if the selection is absent or ambiguous.
+    /// [`AgentRpcError::Storage`] if the index cannot be read.
+    pub async fn object_key_for_reset(
+        &self,
+        name: &str,
+        scope: Option<&str>,
+    ) -> AgentRpcResult<String> {
+        let (filter, params) = match scope {
+            Some(scope) => (
+                "name = ? AND scope = ?",
+                vec![
+                    DataValue::Text(name.to_string()),
+                    DataValue::Text(scope.to_string()),
+                ],
+            ),
+            None => ("name = ?", vec![DataValue::Text(name.to_string())]),
+        };
         let rows = self
             .rows(
-                &format!("SELECT object_key FROM {INDEX_TABLE} WHERE name = ? LIMIT 2"),
-                &[DataValue::Text(name.to_string())],
+                &format!("SELECT object_key FROM {INDEX_TABLE} WHERE {filter} LIMIT 2"),
+                &params,
             )
             .await?;
         match rows.as_slice() {

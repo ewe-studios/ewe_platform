@@ -37,7 +37,7 @@ Shared native rendering and frame transport still need host evidence.
 Prepare the browser host from the assigned worktree on macOS.
 
 ```sh
-export CARGO_HOME=/Volumes/MacSSD/worktrees/hello-test-extraction/cache
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
 bash examples/ui_gallery/web/build.sh
 cargo test --offline --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec -- --test-threads=1
 ```
@@ -1129,3 +1129,9 @@ The study leaves the Ewe dependency choice open. No Kit build or host test runs 
 
 The [runtime catalog](../foundation_ui_platforms/runtime-catalog.md) assigns inspection to four platform modules in `foundation_ui`.
 Hello and Greeting retain their application checks. The implementation and live host checks remain open.
+
+## Shared platform checkout
+
+The shared checkout contains the Greeting plan and isolated input draft. The draft still needs review.
+
+See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.

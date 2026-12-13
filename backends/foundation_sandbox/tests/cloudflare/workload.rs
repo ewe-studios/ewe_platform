@@ -291,3 +291,106 @@ fn worker_receipt_verifies_module_boundaries_before_becoming_available() {
         assert_eq!(bytes.try_collect::<Vec<_>>().await.unwrap().concat(), all);
     });
 }
+
+#[test]
+fn access_owner_stays_bound_after_the_upload_expires() {
+    let (ctx, clock) = simulated_ctx(2167);
+    let project = HostIdentity::new([1; 32]);
+    let issuer = "https://team.cloudflareaccess.com";
+    let caller = WorkloadOwner::from_access(project.clone(), issuer, "owner");
+    let renewed = WorkloadOwner::from_access(project.clone(), issuer, "owner");
+    let header = serde_json::to_string(&renewed).unwrap();
+    assert_eq!(
+        WorkloadOwner::from_private_header(&project, Some(&header)).unwrap(),
+        caller
+    );
+    assert!(WorkloadOwner::from_private_header(&project, None).is_err());
+    assert!(WorkloadOwner::from_private_header(&project, Some("invalid")).is_err());
+    assert!(
+        WorkloadOwner::from_private_header(&HostIdentity::new([2; 32]), Some(&header)).is_err()
+    );
+    let others = [
+        WorkloadOwner::from_access(project.clone(), issuer, "other"),
+        WorkloadOwner::from_access(project.clone(), "https://other.cloudflareaccess.com", "owner"),
+        WorkloadOwner::from_access(HostIdentity::new([2; 32]), issuer, "owner"),
+        WorkloadOwner::from_bearer(project, &Secret::new("owner")),
+    ];
+    let lifetime = Duration::from_secs(2);
+    let storage = Arc::new(MemoryDoStorage::new());
+    let alarm = Arc::new(FakeAlarm::new());
+    let limits = CloudflareWorkloadLimits {
+        receipt_lifetime: lifetime,
+        ..CloudflareWorkloadLimits::default()
+    };
+    let slot = WorkloadSlot::new(storage.clone(), alarm.clone(), limits.clone());
+    let second = WorkloadSlot::new(
+        Arc::new(MemoryDoStorage::new()),
+        Arc::new(FakeAlarm::new()),
+        limits.clone(),
+    );
+    let second_owner = WorkloadOwner::from_access(HostIdentity::new([2; 32]), issuer, "second");
+
+
+    block_on(async {
+        assert_eq!(slot.bound_owner().await.unwrap(), None);
+        slot.stage(
+            &ctx,
+            caller.clone(),
+            begin(b"python"),
+            futures::stream::iter([Ok(WorkloadUpload::Chunk(b"python".to_vec()))]),
+            &SandboxLimits::default(),
+        )
+        .await
+        .unwrap();
+        second
+            .stage(
+                &ctx,
+                second_owner.clone(),
+                begin(b"second"),
+                futures::stream::iter([Ok(WorkloadUpload::Chunk(b"second".to_vec()))]),
+                &SandboxLimits::default(),
+            )
+            .await
+            .unwrap();
+        assert!(second.authorize_receipt(&ctx, &caller).await.is_err());
+        assert!(slot.authorize_receipt(&ctx, &second_owner).await.is_err());
+        let ClaimedWorkload::Activate { bytes, .. } = second.claim(&ctx, &second_owner).await.unwrap() else {
+            panic!("the second project can claim its own workload");
+        };
+        assert_eq!(bytes.try_collect::<Vec<_>>().await.unwrap(), [b"second".to_vec()]);
+        second.abort(&second_owner).await.unwrap();
+        for other in &others {
+            assert!(slot.authorize_receipt(&ctx, other).await.is_err());
+            assert!(slot.claim(&ctx, other).await.is_err());
+            assert!(slot.abort(other).await.is_err());
+        }
+        slot.authorize_receipt(&ctx, &renewed).await.unwrap();
+        assert!(matches!(
+            slot.claim(&ctx, &renewed).await.unwrap(),
+            ClaimedWorkload::Activate { .. }
+        ));
+        slot.bind_owner(&renewed).await.unwrap();
+        slot.complete(
+            &ctx,
+            &renewed,
+            WorkloadResult {
+                id: "1a2b3c4d5e6f".parse().unwrap(),
+                service_address: None,
+            },
+        )
+        .await
+        .unwrap();
+
+        let elapsed = lifetime + Duration::from_millis(1);
+        clock.advance(elapsed);
+        clock.advance_wall(elapsed);
+        assert!(!slot.expire(&ctx).await.unwrap());
+        let reopened = WorkloadSlot::new(storage.clone(), alarm, limits);
+        assert_eq!(reopened.bound_owner().await.unwrap(), Some(caller));
+        for other in &others {
+            assert!(reopened.bind_owner(other).await.is_err());
+        }
+        reopened.bind_owner(&renewed).await.unwrap();
+        assert_eq!(storage.keys(), ["workload:owner"]);
+    });
+}

@@ -17,6 +17,7 @@ use crate::shared::cloudflare::control::{dispatch_streaming, dispatch_with_body}
 use crate::shared::cloudflare::routing::is_workload_stage_path;
 use crate::shared::cloudflare::workload::{
     ClaimedWorkload, CloudflareWorkloadLimits, WorkerCandidate, WorkloadOwner, WorkloadSlot,
+    WORKLOAD_OWNER_HEADER,
 };
 use crate::shared::cloudflare::{
     is_create_path, CloudflareConfig, CloudflareHost, DoControlPlane, GuestServiceLaunch,
@@ -136,6 +137,28 @@ impl SandboxObject {
                 );
             }
         };
+        let path = request.path();
+        if personal_access(&self.env) {
+            let slot = self.workload_slot().await?;
+            let result = async {
+                let bound = slot.bound_owner().await?;
+                if let Some(bound) = bound {
+                    if self.access_workload_owner(&request)? != bound {
+                        return Err(SandboxError::Unauthorized.into());
+                    }
+                } else if path == WORKLOAD_OWNER_PATH {
+                    return Err(SandboxError::Unauthorized.into());
+                }
+                Ok::<_, foundation_errstacks::ErrorTrace<SandboxError>>(())
+            }
+            .await;
+            if let Err(error) = result {
+                return self.error_response(&request, &[], error.current_context().clone());
+            }
+            if path == WORKLOAD_OWNER_PATH {
+                return worker::Response::empty();
+            }
+        }
         if is_workload_stage_path(&request.path()) {
             return self.stage_workload(request, id).await;
         }
@@ -146,7 +169,6 @@ impl SandboxObject {
                 return self.error_response(&request, &[], error.current_context().clone());
             }
         };
-        let path = request.path();
         let worker_operation =
             (path.ends_with("/Get") || path.ends_with("/Stop") || path.ends_with("/Kill"))
                 && self
@@ -272,7 +294,11 @@ impl SandboxObject {
                     .await
                     .map_err(worker_error_from_sandbox)?;
                 if selected.is_some_and(|record| record.id == worker.receipt.as_str()) {
-                    stop_replaced(&self.env, previous).await?;
+                    let owner = slot
+                        .bound_owner()
+                        .await
+                        .map_err(worker_error_from_sandbox)?;
+                    stop_replaced(&self.env, previous, owner.as_ref()).await?;
                     worker.previous = None;
                     slot.write_worker_candidate(Some(&worker))
                         .await
@@ -294,7 +320,30 @@ impl SandboxObject {
         worker::Response::empty()
     }
 
+    fn project_identity(&self) -> SandboxResult<HostIdentity> {
+        Ok(self
+            .env
+            .var(HOST_IDENTITY_BINDING)
+            .map_err(|error| SandboxError::Io {
+                op: "read workload project identity".into(),
+                message: error.to_string(),
+            })?
+            .to_string()
+            .parse()?)
+    }
+
+    fn access_workload_owner(&self, request: &worker::Request) -> SandboxResult<WorkloadOwner> {
+        let header = request
+            .headers()
+            .get(WORKLOAD_OWNER_HEADER)
+            .map_err(|_| SandboxError::Unauthorized)?;
+        WorkloadOwner::from_private_header(&self.project_identity()?, header.as_deref())
+    }
+
     fn workload_owner(&self, request: &worker::Request) -> SandboxResult<WorkloadOwner> {
+        if personal_access(&self.env) {
+            return self.access_workload_owner(request);
+        }
         let convert = |error: worker::Error| SandboxError::Io {
             op: "read workload deployment authority".into(),
             message: error.to_string(),
@@ -307,13 +356,10 @@ impl SandboxObject {
         );
         let authorization = request.headers().get("authorization").map_err(convert)?;
         authorize(authorization.as_deref(), &secret)?;
-        let project = self
-            .env
-            .var(HOST_IDENTITY_BINDING)
-            .map_err(convert)?
-            .to_string()
-            .parse::<HostIdentity>()?;
-        Ok(WorkloadOwner::from_bearer(project, &secret))
+        Ok(WorkloadOwner::from_bearer(
+            self.project_identity()?,
+            &secret,
+        ))
     }
 
     async fn activate_workload(
@@ -329,6 +375,11 @@ impl SandboxObject {
             }
         };
         let slot = self.workload_slot().await?;
+        if request.path().ends_with("/WorkloadActivate") {
+            if let Err(error) = slot.authorize_receipt(&self.ctx, &owner).await {
+                return self.error_response(&request, body, error.current_context().clone());
+            }
+        }
         let control = if slot
             .uses_worker()
             .await
@@ -349,6 +400,7 @@ impl SandboxObject {
         let service = WorkloadActivationService {
             ctx: self.ctx.clone(),
             owner,
+            personal_access: personal_access(&self.env),
             slot,
             id,
             limits: self.limits.clone(),
@@ -642,6 +694,7 @@ const WORKER_DEPLOYMENT_LABEL: &str = "ewe.worker-deployment";
 struct WorkloadActivationService {
     ctx: Ctx,
     owner: WorkloadOwner,
+    personal_access: bool,
     slot: Arc<WorkloadSlot>,
     id: SandboxId,
     limits: SandboxLimits,
@@ -651,6 +704,10 @@ struct WorkloadActivationService {
 }
 
 impl WorkloadActivationService {
+    fn access_owner(&self) -> Option<&WorkloadOwner> {
+        self.personal_access.then_some(&self.owner)
+    }
+
     fn container_control(&self) -> SandboxResult<&DoControlPlane> {
         self.control
             .as_deref()
@@ -835,7 +892,7 @@ impl WorkloadActivationService {
             .complete(&self.ctx, &self.owner, result.clone())
             .await?;
         if let Some(previous) = &candidate.previous {
-            match stop_replaced(&self.env, previous).await {
+            match stop_replaced(&self.env, previous, self.access_owner()).await {
                 Ok(()) => {
                     candidate.previous = None;
                     self.slot.write_worker_candidate(Some(&candidate)).await?;
@@ -858,6 +915,16 @@ impl WorkloadActivationService {
             .selected_workload(&begin.requirements.name)
             .await?
         {
+            if let Some(owner) = self.access_owner() {
+                let active_id = active.id.parse::<SandboxId>()?;
+                if active_id != self.id {
+                    if let Err(error) = check_replacement_owner(&self.env, &active_id, owner).await
+                    {
+                        self.slot.abort(owner).await?;
+                        return Err(error);
+                    }
+                }
+            }
             let compatible = begin.manifest.worker.as_ref().map_or(
                 active.driver == DriverId::CloudflareContainer,
                 |worker| {
@@ -880,6 +947,9 @@ impl WorkloadActivationService {
                     .await?;
                 return Ok(result);
             }
+        }
+        if let Some(owner) = self.access_owner() {
+            self.slot.bind_owner(owner).await?;
         }
         if matches!(begin.requirements.kind, WorkloadKind::Worker { .. }) {
             return self.publish_worker(*begin, bytes, &call).await;
@@ -926,7 +996,7 @@ impl WorkloadActivationService {
                     .complete(&self.ctx, &self.owner, result.clone())
                     .await?;
                 if let Some(old) = previous.filter(|id| id != &self.id) {
-                    if let Err(error) = stop_replaced(&self.env, &old).await {
+                    if let Err(error) = stop_replaced(&self.env, &old, self.access_owner()).await {
                         tracing::warn!(%error, "cannot stop the replaced workload; its idle alarm remains active");
                     }
                 }
@@ -979,7 +1049,50 @@ fn worker_record(
     }
 }
 
-async fn stop_replaced(env: &worker::Env, old: &SandboxId) -> worker::Result<()> {
+const WORKLOAD_OWNER_PATH: &str = "/__ewe/workload-owner";
+
+fn personal_access(env: &worker::Env) -> bool {
+    env.var("EWE_SANDBOX_ACCESS_MODE")
+        .is_ok_and(|mode| mode.to_string() == "personal")
+}
+
+async fn check_replacement_owner(
+    env: &worker::Env,
+    id: &SandboxId,
+    owner: &WorkloadOwner,
+) -> SandboxResult<()> {
+    let request = async {
+        let stub = super::sandbox_object_stub(env, super::SANDBOX_BINDING, id.as_str())?;
+        let mut request = worker::Request::new(
+            &format!("https://sandbox.rpc{WORKLOAD_OWNER_PATH}"),
+            worker::Method::Get,
+        )?;
+        let headers = request.headers_mut()?;
+        headers.set(WORKLOAD_OWNER_HEADER, &serde_json::to_string(owner)?)?;
+        headers.set(SANDBOX_ID_HEADER, id.as_str())?;
+        stub.fetch_with_request(request).await
+    }
+    .await
+    .map_err(|error| SandboxError::Io {
+        op: "verify replaced workload owner".into(),
+        message: error.to_string(),
+    })?;
+    match request.status_code() {
+        200..=299 => Ok(()),
+        401 | 403 | 404 => Err(SandboxError::Unauthorized.into()),
+        status => Err(SandboxError::Io {
+            op: "verify replaced workload owner".into(),
+            message: format!("the workload object answered status {status}"),
+        }
+        .into()),
+    }
+}
+
+async fn stop_replaced(
+    env: &worker::Env,
+    old: &SandboxId,
+    owner: Option<&WorkloadOwner>,
+) -> worker::Result<()> {
     use crate::shared::cloudflare::routing::SANDBOX_SERVICE_PREFIX;
     use crate::shared::rpc::messages::SandboxRef;
 
@@ -996,9 +1109,15 @@ async fn stop_replaced(env: &worker::Env, old: &SandboxId) -> worker::Result<()>
         &format!("https://sandbox.rpc{SANDBOX_SERVICE_PREFIX}Stop"),
         &init,
     )?;
-    let token = env.secret(SANDBOX_TOKEN_SECRET)?.to_string();
     let headers = request.headers_mut()?;
-    headers.set("authorization", &format!("Bearer {token}"))?;
+    if personal_access(env) {
+        let owner =
+            owner.ok_or_else(|| worker::Error::RustError("missing workload owner".into()))?;
+        headers.set(WORKLOAD_OWNER_HEADER, &serde_json::to_string(owner)?)?;
+    } else {
+        let token = env.secret(SANDBOX_TOKEN_SECRET)?.to_string();
+        headers.set("authorization", &format!("Bearer {token}"))?;
+    }
     headers.set("content-type", "application/json")?;
     headers.set(SANDBOX_ID_HEADER, old.as_str())?;
     let response = stub.fetch_with_request(request).await?;

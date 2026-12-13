@@ -148,3 +148,9 @@ The direct rule serves tools that cannot load WebAssembly and improves warm resp
 - A root workspace dependency change can affect multiple standalone locks. The Plan check stops at the first stale file.
 - Run full locked metadata for each manifest to find all stale locks. Firecracker needs its prepared path dependencies first.
 - Regenerate with the master manifests to get the shared correction. The template branch has additional compiler dependencies.
+
+## Shared platform checkout
+
+The shared rule library keeps its own workbench. A separate checkout is unnecessary for inspection evidence.
+
+See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.

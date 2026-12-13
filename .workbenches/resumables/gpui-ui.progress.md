@@ -4,14 +4,21 @@
 
 ## Start here
 
+Use one checkout for all user interface work. Open `.worktrees/foundation-ui-platforms` from the main repository.
+Keep the three workbenches separate. Coordinate edits and use one consolidated pull request for shared changes.
+
+- [Components, language and platform adapters](../foundation_ui_platforms/WORKBENCH.md)
+- [Inspection rules and device evidence](../foundation_inspect/WORKBENCH.md)
+- [Hello, Greeting and Gallery](../ewe_desktop_ui/WORKBENCH.md)
+
 | Work | Checkout under `.worktrees/` | Merged pull request and master revision | Next check |
 | --- | --- | --- | --- |
 | Components, language support and native acceptance | `foundation-ui-platforms` | [#2151](https://github.com/ewe-studios/ewe_platform/pull/2151) · `5a206e2c5` | Check hosted results. Verify language changes and the setting switch on each host. |
-| Inspection rules and replay | `foundation-inspect` | [#2166](https://github.com/ewe-studios/ewe_platform/pull/2166) · `4c3d0fb43` | Check hosted results. Retain the two Apple mobile (iOS) reports for [#2164](https://github.com/ewe-studios/ewe_platform/issues/2164). |
+| Inspection rules and replay | `foundation-ui-platforms` | [#2166](https://github.com/ewe-studios/ewe_platform/pull/2166) · `4c3d0fb43` | Check hosted results. Retain the two Apple mobile (iOS) reports for [#2164](https://github.com/ewe-studios/ewe_platform/issues/2164). |
 
 Both pull requests now belong to the merged baseline. Check the latest runs on `master` before starting new work.
-The coordinator owns the handoff. No implementation worker reports active work in this session.
-Check live assignments before resuming a task. Use a new branch from current `master` for each approved follow-up in its assigned checkout.
+The coordinator owns the handoff. Check current assignments before editing shared files.
+Base the next shared branch on current `master`. Keep all workers in the same checkout.
 
 [Pull request 2086][pr] and [pull request 2123][followup-pr] already merge into `master` at `855ad2c6c` and `89f1b1a30`, respectively.
 Do not push new work to any merged pull request.
@@ -39,12 +46,24 @@ Reuse `foundation_browser`, `foundation_testbed` and `foundation_inspect`. Exten
 
 ### Checkout inventory
 
-- The [native acceptance directory][native-acceptance] contains Hello, Greeting and Choose. The platform branch contains all commits through `0d2e437fa` from `gpui-renderer`.
+- The [native acceptance directory][native-acceptance] contains Hello, Greeting and Choose. The merged work includes the former renderer research.
 - The old `gpui-renderer` checkout and its build storage are gone. The local branch `docs/gpui-kit-research` remains.
 - The platform checkout keeps six verified local backups under `.gallery-research-backup-303094074.local/`. Git ignores these files.
 - MacMaster retains the original captures under `/Volumes/MacMaster/Dev/ewe_platform/.worktrees/gpui-renderer/.artefacts`. Keep that backup read-only.
-- Preserve the modified Greeting plan and `design/isolated-input.md` in `consolidated-ui`. That checkout also has a local `.agents` change.
-- Keep `hello-test-extraction` for historical mobile and hosted evidence. Its branch belongs to the merged follow-up.
+- The [Greeting plan](../ewe_desktop_ui/stories/02-submit-greeting/greeting-test-plan.md) links to the [isolated input draft](../ewe_desktop_ui/stories/02-submit-greeting/design/isolated-input.md). The design still needs owner review.
+- The five former checkouts have no separate development role. Keep their branch history.
+
+### Local evidence in foundation-ui-platforms
+
+| Former checkout | Preserved material |
+| --- | --- |
+| `consolidated-ui` | `.historical-ui-sync-60469ec6.local/` holds the original drafts. The shared agent repository retains revision `9f4c19875`. |
+| `hello-test-extraction` | `.gallery-acceptance.local/` holds 90 files, including the browser logs, captures and workflow patch. |
+| `foundation-inspect` | `.inspection-verification.local/` holds 25 files, including the inspection capture and verification logs. |
+| `android-device-host` and `fix-time-sources` | The main branch includes their device and clock work. Neither checkout has separate test evidence. |
+
+Git ignores the local evidence. The first three rows also have links under `.artefacts/retired/<former checkout>/`.
+The links point to the original MacMaster captures. Keep those destinations read-only.
 
 ## Resume on the Mac
 
@@ -58,7 +77,6 @@ Reuse `foundation_browser`, `foundation_testbed` and `foundation_inspect`. Exten
 ```sh
 git worktree list
 git -C .worktrees/foundation-ui-platforms status -sb
-git -C .worktrees/foundation-inspect status -sb
 git fetch origin master
 git log -3 --oneline origin/master
 gh run list --branch master --limit 10
@@ -87,11 +105,11 @@ Earlier audit planning failed on the nested iOS lockfile. Locked Cargo metadata 
 | Media source checks | Targeted formatting, all-targets Cargo check, and Git diff checks pass. | `dc1980e30`, [desktop progress][progress] |
 
 The desktop form review logs and captures use the prefix `.artefacts/hello/extraction/desktop-review-`.
-In `hello-test-extraction`, read `finish-ios-hello-retry.log` and `finish-ios-greeting-final.log` under `.artefacts/hello/extraction/`.
+Read `finish-ios-hello-retry.log` and `finish-ios-greeting-final.log` under `.artefacts/retired/hello-test-extraction/hello/extraction/`.
 The iOS result manifests are under `finish-ios-greeting-final/ios/`.
 For Android, use `finish-android-greeting-identity.log` and `finish-android-greeting-identity/` in the same directory.
 The Android Hello retry log records the server pass. `finish-android-hello-local-verified.log` records the local pass.
-The hosted macOS job log is in `hello-test-extraction/.artefacts/hello/extraction/finish-hosted-macos.log`.
+The hosted macOS job log is in `.artefacts/retired/hello-test-extraction/hello/extraction/finish-hosted-macos.log`.
 The earlier Dark Tower logs are under `.artefacts/greeting/dark-tower-7cb8fc58c/`.
 Run the `hello_spec`, `greeting_spec`, and `inspection_spec` test targets using the registered package features.
 For exact commands, follow the [acceptance registration and pairing check][parity] and [native testing guide][native-tests].

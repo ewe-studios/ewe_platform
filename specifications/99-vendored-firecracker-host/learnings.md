@@ -572,3 +572,12 @@ The runtime can keep its verified bundled firmware when a network lookup fails.
 Resolve and audit the linked operator lock independently from the workspace lock.
 The installer requires a catalog with the operator release tag.
 The physical dependency check uses an explicit verified disk and kernel after private firmware installation.
+
+### Check the linked dependency graph before package creation
+
+The package job reads the Firecracker host lock independently of the workspace lock.
+Cargo rejects a stale linked lock before it writes the archive.
+The linked metadata check passes on the corrected draft. Start the replacement workflow from master.
+
+The current master release tool reproduces the local catalog bytes from the same saved artifacts.
+The archive checks verify that inventory. Hosted assembly still needs the approved registry reference and producer artifact.

@@ -15,6 +15,12 @@ The Dark Tower cases need a Windows and Linux desktop host.
 [Submit a greeting](STORY.md) defines the outcome.
 [Validate and submit a greeting](features/01-validate-and-submit-a-greeting.md) defines the four scenarios.
 
+## Proposed change for review
+
+The original approval covers the greeting form. The [isolated input design](design/isolated-input.md) awaits separate approval.
+Apply this change to the shared test drivers for Hello, Greeting, and future host tests.
+Use the existing form states below to verify input in a background window.
+
 ## Design
 
 ![The open form, red border, corrected input, and greeting modal](design/greeting-form.png)

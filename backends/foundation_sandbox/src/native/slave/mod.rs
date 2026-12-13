@@ -506,7 +506,7 @@ fn end_everything(
     files: Option<Arc<Files>>,
     unpack: Option<Arc<UnpackSessions>>,
 ) {
-    for session in sessions.snapshot() {
+    for session in sessions.close() {
         let _ = session.signal_group(libc::SIGKILL);
     }
     if let Some(files) = files {
@@ -527,7 +527,7 @@ async fn shutdown_sessions(
     shutdown: Arc<ShutdownSignal>,
     grace: std::time::Duration,
 ) {
-    for session in sessions.snapshot() {
+    for session in sessions.close() {
         let _ = session.signal_group(libc::SIGTERM);
     }
     let deadline = ctx.clock().now() + grace;
@@ -635,14 +635,19 @@ impl SlaveService for Slave {
     ) -> ConnectResult<Pin<Box<dyn Stream<Item = ConnectResult<ExecEventMsg>> + Send>>> {
         let max = self.max_error_message();
         let prepared = to_connect(self.prepared(), max)?;
-        let started = exec::start(
-            &self.ctx,
-            &prepared,
-            &self.children,
-            &self.sessions,
-            &request.msg,
-        )
-        .await;
+        let started = if request.msg.background {
+            self.start_background(&prepared, request.into_message())
+                .await
+        } else {
+            exec::start(
+                &self.ctx,
+                &prepared,
+                &self.children,
+                &self.sessions,
+                &request.msg,
+            )
+            .await
+        };
         match started {
             Ok((session, stream)) => Ok(Box::pin(map_events(stream, session, max))),
             Err(error) => Err(connect_of(&error, max)),
@@ -658,38 +663,9 @@ impl SlaveService for Slave {
         let prepared = to_connect(self.prepared(), max)?;
         let mut request = request.into_message();
         request.stdin = false;
-        let (_, mut events) = to_connect(
-            exec::start(
-                &self.ctx,
-                &prepared,
-                &self.children,
-                &self.sessions,
-                &request,
-            )
-            .await,
-            max,
-        )?;
-        let reap = async move {
-            while let Some(event) = events.next().await {
-                if let crate::shared::rpc::messages::ExecEventKind::Exit { code, signal } =
-                    event.event
-                {
-                    tracing::debug!(?code, ?signal, "workload program exited");
-                }
-            }
-        };
-        foundation_core::valtron::send(foundation_core::valtron::from_future(reap)).map_err(
-            |error| {
-                connect_of(
-                    &SandboxError::Io {
-                        op: "supervise workload program".into(),
-                        message: error.to_string(),
-                    }
-                    .into(),
-                    max,
-                )
-            },
-        )?;
+        request.background = true;
+        let (_, events) = to_connect(self.start_background(&prepared, request).await, max)?;
+        drop(events);
         Ok(Response::new(Empty {}))
     }
 
@@ -948,6 +924,31 @@ fn map_events(
 }
 
 impl Slave {
+    async fn start_background(
+        &self,
+        prepared: &PrepareRecord,
+        request: ExecRequest,
+    ) -> SandboxResult<(Arc<exec::Session>, SessionStream)> {
+        let reservation = exec::reserve_request(prepared, &self.sessions, &request)?;
+        let ctx = self.ctx.clone();
+        let children = Arc::clone(&self.children);
+        let prepared = prepared.clone();
+        let (ready, started) = futures::channel::oneshot::channel();
+        let future = async move {
+            let result =
+                exec::start_reserved(&ctx, &prepared, &children, reservation, &request).await;
+            // A closed response drops its stream. The background process keeps running.
+            let _ = ready.send(result);
+        };
+        foundation_core::valtron::send(foundation_core::valtron::from_future(future)).map_err(
+            |error| SandboxError::Io {
+                op: "start background invocation".into(),
+                message: error.to_string(),
+            },
+        )?;
+        started.await.map_err(|_| SandboxError::StreamLost)?
+    }
+
     /// The `exec_input` body.
     fn exec_input_inner(&self, request: &ExecInputRequest) -> SandboxResult<ExecInputResponse> {
         let prepared = self.prepared()?;
@@ -980,14 +981,9 @@ impl Slave {
             ));
         }
         let exec_id = Self::parse_exec_id(&request.exec_id)?;
-        let session = match self.sessions.get(&exec_id) {
-            Some(session) => session,
-            // A session that ended recently accepts the call and does nothing.
-            None if self.sessions.is_recently_finished(&exec_id) => return Ok(()),
-            None => return Err(Self::unknown_session(&exec_id)),
-        };
-        match session.signal_group(request.signal) {
-            Ok(()) => Ok(()),
+        match self.sessions.signal(&exec_id, request.signal) {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(Self::unknown_session(&exec_id)),
             // A program that ended already accepts the call and does nothing.
             Err(error) if error.raw_os_error() == Some(libc::ESRCH) => Ok(()),
             Err(error) => Err(slave_error(

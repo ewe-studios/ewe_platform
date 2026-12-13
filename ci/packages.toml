@@ -535,8 +535,9 @@ clippy-runs = ["", "browser-tests"]
 powerset-exclude = ["web"]
 
 [packages.ui_gallery]
-# Enable the browser test run with its runner preparation (issue #2149).
-runs = [""]
+# Native service checks use the default run. The workflow prepares the
+# browser assets before the second run on each package runner.
+runs = ["", "browser-tests"]
 clippy-runs = ["", "browser-tests"]
 test-args = ["--test-threads=1"]
 wasm = "enforce"

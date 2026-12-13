@@ -1571,3 +1571,12 @@ Owner checks, streamed replies, and cleanup share a future of 23,144 bytes.
 Pin the fixture future on the heap at its call site.
 The default profile compiles the fixture. The minimal profile does not enable it.
 The GGUF lint command needs the pinned llama.cpp source and a working native compiler launcher.
+
+### Scoped test reset
+
+A name alone can identify more than one durable object. The test reset can use the same scope key as the registry.
+The fixture needs separate persistence for each run. The default Wrangler data directory can retain old index rows.
+The fixture also needs its archive key. Destroy archives the instance before removing its index row.
+The test uses independently signed bearer secrets without a client identifier. Client-bound secrets require prior client enrollment.
+
+[#1004](https://github.com/ewe-studios/ewe_platform/issues/1004)

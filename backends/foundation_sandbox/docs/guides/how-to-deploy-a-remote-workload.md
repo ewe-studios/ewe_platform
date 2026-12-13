@@ -65,9 +65,15 @@ ewe_sandbox hosts add cloudflare edge \
   --endpoint https://edge.example.com --with-cf-access
 ```
 
-The current preview needs the verified Access identity in the workload stage and activation handlers.
-The steps below describe the expected deployment after that connection is available.
-See the [open workload identity check](https://github.com/ewe-studios/ewe_platform/issues/2167).
+Use a Worker preview built with the [verified workload identity change](https://github.com/ewe-studios/ewe_platform/issues/2167).
+Sign in as the owner in the personal Worker configuration. A refreshed session keeps the same workload owner.
+Run the commands below on the client that holds this Access session.
+
+For two-owner validation, use two approved identities and separate personal Worker projects.
+Use separate client registries and browser profiles. Deploy the same name with a distinct response in each project.
+Check that one identity cannot open the other owner's endpoint or change its deployment.
+Stop both workloads, verify both saved lists are empty, and remove the disposable projects.
+The provider operator verifies that the test Workers, container applications, and Access policies are gone.
 
 Create `my-app/` separately from the provisioning directory. Put this `Sandboxfile` in it.
 
@@ -267,6 +273,16 @@ It deploys once more to a second name. Each upload contains 549 bytes.
 Every service response includes text from an authored file under `builds/`.
 The exported disk remains local. Both named guests stop, and the host list is empty.
 The virtual filesystem test also checks complete and partial exports.
+
+### Personal Cloudflare Access identity
+
+The Apple Silicon check builds the Worker and verifies its stage endpoint in Miniflare.
+Two separate fixture applications stage the same name with independently signed assertions.
+Missing, malformed, expired, and foreign assertions fail. A supplied private header cannot change the owner.
+Neither fixture can activate the other fixture's receipt. Both local Workers stop after the check.
+The provider still requires an authorized Access team and two approved sign-ins to verify hosted Python.
+
+[Local Worker check](../../../../infrastructure/sandbox_worker/README.md#verify-personal-workload-authority-locally)
 
 ### Two-machine preview
 
