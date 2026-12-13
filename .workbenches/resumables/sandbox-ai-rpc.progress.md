@@ -327,7 +327,7 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Draft package verification passed | Native libkrun image tar import times out during transfer |
-| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Queued | Profile the slow Sandboxfile import of a local Docker image |
+| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Original export measured. Native guest import open. | Profile the slow Sandboxfile import of a local Docker image |
 | [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | Queued | Measure slow macOS image commit fallback on external HFS Plus |
 | [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
 | [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
@@ -351,7 +351,7 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Draft named parallel cases passed | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
+| [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Closed after native Linux parallel tests | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
 | [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Test deadline configurable; emulation gap open | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
 | [#945](https://github.com/ewe-studios/ewe_platform/issues/945) | low | Refresh interface review | foundation_sandbox: DockerHandle::container() reports stale creation time and state |
 | [#944](https://github.com/ewe-studios/ewe_platform/issues/944) | low | Process identifier verified. [Cancellation approved](../sandbox-agent-closure/tasks/03-operator-and-runtime/task.md#approved-command-cancellation) | foundation_sandbox: DockerContainerOps::exec reports pid 0 and refuses signal |
@@ -361,4 +361,4 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Existing fix verified | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
 | [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Closed on master | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
 | [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
-| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Closed on master | The Linux test run with --test-threads=1 hangs at the first slave test |
+| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Closed after native Linux serial tests | The Linux test run with --test-threads=1 hangs at the first slave test |
