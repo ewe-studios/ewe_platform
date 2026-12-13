@@ -751,6 +751,10 @@ windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows 
 wasm = "enforce"
 wasm-runs = [""]
 
+[packages.foundation_diskimage]
+runs = [""]
+wasm = "off"
+
 [packages.foundation_nativeapis]
 # The D1/R2 delta VFS tests skip without the local Cloudflare emulator; the
 # blob-delta and native VFS tests always run. `fd` adds the shared-reactor

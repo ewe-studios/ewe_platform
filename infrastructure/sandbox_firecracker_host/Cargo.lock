@@ -2900,6 +2900,7 @@ dependencies = [
  "foundation_nostd",
  "foundation_reactor",
  "foundation_vfs",
+ "futures-util",
  "io-uring",
  "libc",
  "serde",

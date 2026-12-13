@@ -1796,7 +1796,6 @@ dependencies = [
  "js-sys",
  "prost",
  "prost-types",
- "qrcode",
  "ring",
  "serde",
  "serde_json",
@@ -2891,6 +2890,7 @@ dependencies = [
  "foundation_nostd",
  "foundation_reactor",
  "foundation_vfs",
+ "futures-util",
  "io-uring",
  "libc",
  "regex",
@@ -4956,12 +4956,6 @@ checksum = "f29a7c4c7a84cef41a53d338a2d10d4f1b043ea5c3dde26db22ee2c9c1b1c75b"
 dependencies = [
  "prost",
 ]
-
-[[package]]
-name = "qrcode"
-version = "0.14.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
 name = "quote"
