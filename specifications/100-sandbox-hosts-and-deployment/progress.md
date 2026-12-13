@@ -2312,3 +2312,24 @@ Both cleanup calls succeed. The staging directory and the provider inventories a
 The test invokes the native publication interface. The named client still requires two reachable HTTPS control planes.
 
 [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
+
+### Current hosted Python client identity
+
+A verified Apple Silicon preview from `07eaaaa82` provisions a disposable Python 3.12.16 control plane.
+The packaged Linux guest and Worker come from the same preview build.
+The client registers it with a legacy bearer. The ordinary named Deploy returns exit 1 and requires Cloudflare Access.
+The test removes the Worker, container application and owned registry image tags. Provider readback confirms their absence.
+
+The Access Worker removes the external bearer after it verifies the owner.
+The workload stage and activation handlers still require the bearer secret.
+The hosted named program and two-owner proofs both remain open.
+
+[Remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane) · [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+
+### Cloudflare generator input on Windows
+
+A Git checkout with automatic Windows line ending conversion reproduces the old shared-types assertion failure.
+The corrected attributes preserve the original bytes of all 155 Cloudflare source and manifest files in that check.
+All four Cloudflare generator tests pass on Apple Silicon. The hosted Windows rerun remains pending.
+
+[#524](https://github.com/ewe-studios/ewe_platform/issues/524)

@@ -604,7 +604,7 @@ def extract_versioned(tar, entries, directory, staged, target, limits, tag):
     version = parse_version(tag)
     if version is None:
         fail("The release tag is not a supported version")
-    legacy = version <= LEGACY_MAX_VERSION
+    legacy = (0, 0, 0) < version <= LEGACY_MAX_VERSION
     if target == "aarch64-apple-darwin":
         required = LEGACY_MAC_MEMBERS if legacy else MAC_MEMBERS
         shared = "lib/ewe-sandbox/libkrun.1.dylib"
@@ -616,7 +616,8 @@ def extract_versioned(tar, entries, directory, staged, target, limits, tag):
     regular = []
     for entry in entries:
         if entry.isdir():
-            check_member(entry, directory)
+            if entry.name != directory:
+                check_member(entry, directory)
             continue
         if not entry.isreg():
             fail(f"Unexpected member in the sandbox package: {entry.name}")

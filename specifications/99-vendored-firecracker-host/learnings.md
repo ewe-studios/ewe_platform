@@ -547,3 +547,28 @@ The loopback test harness now supplies the public key text.
 The production operator still uses its compiled public verification key.
 
 [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)
+
+### Validate the package command output
+
+The package command writes a directory header for the archive root.
+The signed installer admits that exact directory and checks the files below it.
+The manual tag `agent_sandbox-v0.0.0` uses the current package layout.
+Published releases through `agent_sandbox-v0.0.9` keep their legacy inventory rules.
+The installer fixture includes the root directory header.
+[#2146](https://github.com/ewe-studios/ewe_platform/issues/2146)
+
+### Resolve host names with the host C library
+
+The static GNU operator can load an incompatible host Name Service Switch (NSS) module during network lookup.
+The GNU Linux resolver calls the host getent utility with an absolute path and an empty environment.
+The utility uses the host network lookup configuration and reads its own C library.
+The operator reads the results in order and waits for the utility to exit.
+A missing utility returns a typed input and output error. Numeric addresses still resolve.
+[#2145](https://github.com/ewe-studios/ewe_platform/issues/2145)
+The runtime can keep its verified bundled firmware when a network lookup fails.
+
+## Verify the linked dependency graph separately
+
+Resolve and audit the linked operator lock independently from the workspace lock.
+The installer requires a catalog with the operator release tag.
+The physical dependency check uses an explicit verified disk and kernel after private firmware installation.

@@ -18,6 +18,11 @@ Use the AMD64 Linux operator for this Firecracker check.
 The public v0.0.8 release does not contain this catalog.
 
 The packaged operator installs published guest images and kernels without a Rust toolchain.
+The static GNU Linux operator uses the host's `/usr/bin/getent` for network host names.
+Install the distribution package for the GNU C Library (glibc) if this tool is absent.
+A network name lookup returns a typed Domain Name System (DNS) error if it cannot start the tool.
+A staged package can use its verified firmware and a local catalog when the release server is unreachable.
+Numeric Internet Protocol (IP) addresses resolve without the tool.
 Use `--build-tools` only when you prepare an Ubuntu AMD64 host for the optional source example.
 
 ```sh
@@ -130,6 +135,26 @@ It compares the catalog in the clean installation cache with the release asset.
 The tagged operator uses the catalog for its own release tag during runtime setup.
 The release also includes `sandbox-named-host-slave-examples.tar.gz`.
 The archive has the verified registration and local creation guides.
+
+### Install the signed preview package
+
+On the Linux execution host, use the installer, package, manifest, signature, and public key from the same preview.
+For the manual release workflow, use its preview tag and the package for the host architecture.
+Run these commands from the directory that contains the files:
+
+```sh
+bash ./install-release.sh --tag agent_sandbox-v0.0.0 \
+  --archive ./agent_sandbox-agent_sandbox-v0.0.0-x86_64-unknown-linux-gnu.tar.gz \
+  --manifest ./operator-release.json --signature ./operator-release.json.sig \
+  --public-key ./release-key.pub --download-only
+ewe_sandbox --help
+```
+
+The installer reports the installed command path and selects the verified preview package.
+Use the [release installer options](../../../../docs/release-signing.md) to select a separate installation directory.
+Dark Tower verifies this command with the AMD64 archive from workflow run 49004728114 and a disposable signing key.
+Dark Tower also verifies the signed static GNU candidate on Arch Linux with GNU C Library (glibc) 2.44.
+The installed candidate resolves the release server, installs the staged catalog, and boots a libkrun guest.
 
 To check an assembled candidate directory locally, run the offline release task:
 

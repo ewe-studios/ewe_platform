@@ -96,6 +96,34 @@ The list omits both images. Remove the example directory when you finish with th
 On an Apple M5, the preview build passes this sequence with no registered driver.
 The check verifies the checksum, file contents, file system, and image cleanup. [Worker check record](../../../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-metadata-and-error-messages)
 
+## Build a sandbox image from a local Docker image
+
+Use a Linux execution host with a ready Firecracker driver and a matching installed guest and kernel.
+The image must already exist in the host Docker store.
+Use a new working directory as the build context.
+
+```sh
+cat > Sandboxfile <<'EOF'
+FROM docker:local-demo:base
+EOF
+ewe_sandbox image build --no-cache --tag local-docker-image .
+ewe_sandbox image list
+```
+
+Replace `local-demo:base` with your Docker image name and tag.
+The build prints `local-docker-image` and writes the portable guest disk, manifest, and checksum to `builds`.
+Run from the context directory so the output stays inside the build workspace.
+Dark Tower verifies the workflow with its staged AMD64 operator, Firecracker 1.18.0, and a local 251,666,944-byte Docker export.
+The cold build takes 143.14 seconds. The read-only ext4 check passes. [Native replay](https://github.com/ewe-studios/ewe_platform/issues/1685)
+
+Remove the sandbox image when you finish. The original Docker image remains in Docker.
+
+```sh
+ewe_sandbox image rm local-docker-image
+```
+
+Remove the three portable files in `builds` when you no longer need the export.
+
 ## Cancel a build from Rust
 
 Use a preview build with `BuildStream` cancellation support.

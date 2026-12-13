@@ -755,7 +755,9 @@ The staged operator reports static libkrun and passes the ordinary install and r
 See the [Apple Silicon installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host).
 
 All eight release tools tests pass with the canonical standalone guest asset name.
-The hosted signed release and Arm64 Linux boot still need verification.
+The owner accepts the earlier Debian Arm64 boot on Apple M5 with nested virtualization.
+Verify installation and clean boot with the current signed release.
+See the [accepted Arm64 boot](../100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5).
 
 ### Verify the native libkrun processor limit
 
@@ -778,3 +780,52 @@ It removes one firmware file, repairs the runtime from the private copy, and boo
 The filesystem boundary check fails on the previous code and passes with the fixture key injected.
 
 [Staged release guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host) · [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)
+
+### Signed preview package
+
+All 39 signed package tests pass on macOS.
+Dark Tower installs the exact AMD64 preview archive from the failed hosted boot job.
+The installed operator digest matches the hosted archive member.
+[Installed preview guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#install-the-signed-preview-package) · [Hosted boot failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150761265740) · [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146)
+
+### Virtualized Arm64 Linux release package boot
+
+The Apple M5 runs a disposable Debian 13 Arm64 host with nested virtualization.
+The Linux kernel creates a virtual machine through the Kernel-based Virtual Machine (KVM) device.
+The staged Arm64 operator boots the Alpine and agent preset disks with jailed Firecracker and libkrun.
+The guests report Arm64, Alpine 3.22.8, and the expected kernel releases 6.1.155 and 6.12.62.
+The agent command runs inside each preset guest. The original disk digests match after both runs.
+[Nested Arm64 setup](../../ci/sandbox-agent-demo/nested-arm64.md) · [Hosted Arm64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150731052673)
+
+## Accepted Arm64 release rehearsal on Apple M5
+
+The owner accepts Debian 13 Arm64 with nested virtualization on Apple M5.
+The host exposes Kernel-based Virtual Machine (KVM) application programming interface version 12.
+The GNU Arm64 operator from rehearsal 49004728114 matches SHA-256 `8173703fcb136c885306d232124892cfb68889f2efa0a87ac41a2d6a87d53559`.
+It boots the minimal Alpine image and the earlier agent preset with Firecracker 1.18.0 and libkrun.
+Hosted signed publication and exact current preset installation remain separate gates.
+[Arm64 package job](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150731052673)
+
+### Static GNU host name resolution
+
+The Dark Tower static Linux resolver check keeps IPv4, IPv6, scoped address and port behavior.
+A private mount hides getent. The second check reports a typed error for a host name and resolves a numeric address.
+The release package uses the same static Rust compiler target feature for the operator and its dependencies.
+The linked Dark Tower operator has no executable interpreter or required shared library.
+Its Secure Hash Algorithm 256 (SHA-256) digest is `3c1100f89e46337001eb729917458ed91d1b39a39c6e7fa4e036c1e43ed30216`.
+The signed preview installs on Arch Linux with GNU C Library (glibc) 2.44.
+The process trace confirms the host getent tool resolves `api.github.com`.
+Install and doctor checks pass. The installed catalog matches the local version 6 file.
+The libkrun guest reports Linux 6.12.62 and Alpine 3.22.8. The agent program runs and the disk digest is unchanged.
+With getent absent, the packaged install uses the verified bundled firmware and local catalog.
+The [artifact-only workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536) checks the consolidated hosted package and installed boot.
+[Installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145)
+
+## Linked dependency maintenance on Dark Tower
+
+The independent Linux lock updates the host transport, data format, and URL packages.
+The static AMD64 operator digest is `48a3b6e19e717269b0ee0b637e5764dd34096c958b57e8afc2a92458ed1d2b8d`.
+The executable has no ELF interpreter or dynamic library dependency.
+It verifies private firmware and passes the libkrun check. The guest prints Alpine 3.22.8 and Linux 6.12.62.
+The read-only guest disk keeps its original checksum. The test uses the verified release guest executable.
+[Linked package guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#447](https://github.com/ewe-studios/ewe_platform/issues/447)

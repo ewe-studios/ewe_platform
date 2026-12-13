@@ -2,7 +2,7 @@
 
 13 December 2026 · 62 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
-Use `release-producer` on branch `fix/two-sandbox-executables`. Integrate through pull request 2121.
+Use `release-producer` on branch `fix/447-sandbox-dependency-maintenance`. Integrate through pull request 2157.
 The tables use original issue titles from GitHub.
 
 ## Current work
@@ -23,7 +23,7 @@ The full Apple Silicon package check passes with the Cloudflare command included
 ## Release checks on 13 December 2026
 
 The historical Arm64 package compiles and uploads at `31f1bb5c6`. The installed boot in that run uses AMD64.
-Verify the current GNU Arm64 operator package and boot on an Arm64 host before closing #1842 and #1845.
+The owner accepts Debian Arm64 with nested virtualization on Apple M5. Verify the current signed candidate install before closure.
 [Arm64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/48689960928/job/149669039500) · [AMD64 boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48689960928/job/149696141766)
 
 The public v0.0.9 release has 32 assets. Its version 3 catalog has no preset namespaces.
@@ -162,7 +162,7 @@ The hosted Linux Arm64 release job at `07eaaaa82` produced the staged GNU packag
 Its external checksum and all eight internal checksums pass.
 An Arm64 Linux container runs the operator and loads its private firmware.
 The probe reports zero virtual processors. The container has no Kernel-based Virtual Machine (KVM) device.
-The installed Arm64 guest boot remains open for #1842 and #1845.
+The staged GNU Arm64 archive also boots both drivers on nested Debian. Hosted signed release checks remain open.
 [Hosted package job](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150731052673) · [Arm64 artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/artifacts/16631412257)
 
 The RustSec audit at `9bd273a8c` reports 48 workspace entries and 11 linked product entries for #447.
@@ -183,6 +183,24 @@ The hosted sandbox check reports #2154 after image verification imports platform
 The file stamp now comes from the native virtual filesystem.
 The storage boundary and all ten image store tests pass on Apple Silicon. The hosted rerun remains open.
 
+## Wasmtime maintenance and release proof on 13 December 2026
+
+Apple Silicon passes 18 Wasmtime and 232 platform tests. Eleven existing cases stay ignored.
+Android and the full iOS example graph resolve Wasmtime 36.0.24.
+The same advisory database reports 39 workspace findings after the patch. The Wasmtime findings fall from nine to zero.
+The linked product still has eleven findings. Its lock has a separate repair.
+The owner accepts the [Debian Arm64 boot on Apple M5](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5).
+The staged release must pass its own install and clean boot checks.
+
+## Compatible dependency repairs on 13 December 2026
+
+Apple Silicon passes 1,765 network and remote procedure call tests. Three existing cases stay ignored.
+Dark Tower links the static Linux operator with the updated independent lock.
+The operator loads private firmware, passes the driver checks, and boots the checked Alpine and agent disk.
+The workspace audit falls from 48 to 29 findings. The linked Linux audit falls from 11 to two. The property list update removes two more workspace findings.
+The remaining linked findings require elliptic-curve and WireGuard dependency updates for #447.
+[Linked release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host)
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
@@ -198,15 +216,15 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Draft verification passed | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Draft verification passed | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
-| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Blocked on preset producer | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
+| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Local version 6 verified; hosted producer open | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
-| [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Draft operator command verified | Expose the installed sandbox operator version |
-| [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Historical package passed | Install the required LLVM linker for static sandbox packages |
-| [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Historical package passed | Supply Linux UAPI headers for the static sandbox release operator |
+| [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1848#issuecomment-7663928142) | Expose the installed sandbox operator version |
+| [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |
+| [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Staged package and Arm64 boot pass | Supply Linux UAPI headers for the static sandbox release operator |
 | [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Public endpoint absent | Public Sandbox Pages installer still serves the old sample-script path |
 | [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Draft offline repair verified | Use the trusted private libkrun library directory during the host probe |
-| [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Published package passed | Released v0.0.8 guest rejects Sandboxfile ADD |
-| [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Published token path verified | Let automated sandbox installs authenticate release metadata |
+| [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1666#issuecomment-7663539915) | Released v0.0.8 guest rejects Sandboxfile ADD |
+| [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1665#issuecomment-7663539176) | Let automated sandbox installs authenticate release metadata |
 | [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Unused helper absent | Firecracker build reports an unused network error helper |
 | [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Import warning absent | Gate the SandboxHost CLI import for macOS installer builds |
 | [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Import warning absent | Gate the sandbox host import by its command users |
@@ -252,9 +270,9 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154) | medium | Draft tests pass; hosted rerun open | Keep image verification metadata inside the native file boundary |
-| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Draft native and emulated tests pass | Preserve guest-root path containment under Linux emulation |
-| [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Draft image and command tests pass | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
+| [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154) | medium | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2154#issuecomment-7663574156) | Keep image verification metadata inside the native file boundary |
+| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2144#issuecomment-7663573457) | Preserve guest-root path containment under Linux emulation |
+| [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/980#issuecomment-7663928823) | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
 | [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Draft runner Clippy passed | Sandbox Clippy fails in feature combinations without the CLI |
@@ -275,7 +293,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Minimum fixed; alerts remain | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
+| [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Compatible dependency updates pass in draft | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
 | [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Draft Windows cross-check passed | Windows build reports an unused mut in the native staging directory helper |
 | [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Draft Windows cross-check passed | Windows build leaves ShutdownRequested unused in the HTTP server |
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
