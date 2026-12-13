@@ -10,7 +10,7 @@ stack: [rust]
 ## Purpose
 
 The [goal](GOAL.md) defines the crate contract. The [story](stories/01-build-image/STORY.md) defines observable results.
-The Rust crate owner is `diskimage`. The Dark Tower test owner is `tower_checks`.
+`diskimage` owns the completed prototype. `tower_checks` owns the production integration and native checks.
 
 ## Order
 
@@ -18,12 +18,13 @@ The Rust crate owner is `diskimage`. The Dark Tower test owner is `tower_checks`
 2. Base `feature/foundation-diskimage` on the repair in the same worktree. Submit this workbench and prototype for separate review.
 3. [Map the tests](tasks/01-map-the-feature-matrix/task.md). Run [the acceptance scenarios](stories/01-build-image/features/01-compose.md).
 4. Compare the prototype with guest extraction. Record evidence against the [release criteria](RELEASE.md).
+5. [Integrate the verified builder with sandbox imports](tasks/02-integrate-sandbox-import/task.md).
 
 ## Gates
 
 Keep guest extraction available. Keep the [jailed import repair](https://github.com/ewe-studios/ewe_platform/issues/2135) independent.
 Require independent review of the examples and test evidence. Treat missing measurements as open.
-Keep the prototype outside the default importer until the consistency, isolation and performance checks pass.
+Require consistency, isolation and performance evidence before the production default reaches master.
 
 ## Skills
 
@@ -32,6 +33,6 @@ Use Rust Clean Implementation and Rust Testing Excellence for the library and te
 
 ## Current focus
 
-Verify the host image builder and compare it with guest extraction.
+Complete the approved production importer integration in draft #2240. Use the prototype results as the comparison baseline.
 
 [Progress](progress.md) · [Learnings](learnings.md)

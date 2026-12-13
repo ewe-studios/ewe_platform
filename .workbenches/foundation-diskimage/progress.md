@@ -1,45 +1,69 @@
 # Progress
 
-13 December 2026
+14 December 2026
 
 ## Active unit
 
-`tower_checks` owns the production integration in the assigned `foundation-diskimage` worktree.
-The owner approved [Task 02](https://github.com/ewe-studios/ewe_platform/blob/6a835841f268de7a876a30ca029164f596a55f27/.workbenches/foundation-diskimage/tasks/02-integrate-sandbox-import/task.md) in plan commit `6a835841f`. `tower_checks` starts production work on `feature/sandbox-diskimage-integration`.
-The plan covers offline composition for supported archives, metadata, containment, bounded memory, and cancellation.
-It defines explicit handling of unsupported archive metadata and sparse formats.
-Sandboxfile `RUN` stays inside an isolated guest.
+Continue the approved [Task 02](tasks/02-integrate-sandbox-import/task.md) in the consolidated draft [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240).
+The owner approved revision `6a835841f268de7a876a30ca029164f596a55f27` on 13 December 2026.
+The integration source is candidate `eb8ee827c` on master base `e3772ac4d`.
 
-## Merged prototype
+## Done
 
 - Merged [the overlay copy repair](https://github.com/ewe-studios/ewe_platform/pull/2142).
-- Merged [prototype #2143](https://github.com/ewe-studios/ewe_platform/pull/2143) at `d30afe2d2`.
-- Ran the original overlay and prototype test suites on macOS, Linux, and Windows.
+- Ran the overlay and prototype test suites on macOS, Linux, and Windows.
 - Booted the generated images under Firecracker and libkrun.
 - Verified all 143 files and matched the exact-capacity disk digest across hosts.
 - Ran three paired exact-capacity comparisons on the Mac.
-- Ran three paired comparisons on Linux with the staged Firecracker repair for [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135).
-
-## Production baseline on 13 December 2026
-
-Master revision `00b57f359` passes all 10 native image tests on Linux, Windows, and Apple Silicon macOS.
-Linux also passes 80 image and importer tests and 31 Sandboxfile tests.
-The same archive produces identical 256-mebibyte disks on all three hosts.
-Independent checks match the filesystem and all 143 file contents and metadata values.
-A fresh Arm64 disk boots on native Apple Silicon libkrun in 3.31 seconds and keeps its digest.
-The [disk verification record](https://github.com/ewe-studios/ewe_platform/blob/763f13e8f63dc69d67d8bf0aac5d4cfb5a65a8b8/.workbenches/foundation-diskimage/verification.md) gives separate fixture and performance results.
-The [BlobDelta follow-up](https://github.com/ewe-studios/ewe_platform/commit/05b3f3df5d5eb88136416391721d0fdfeaa09adb) records 41 native macOS tests and the separate Linux and Windows proof.
-
-## Related release proof
-
-The hosted package run builds all four target packages and assembles a version 3 catalog.
-The [protected-home repair](https://github.com/ewe-studios/ewe_platform/commit/57f53c18f7dd54a4806f860dcefb5ade087cab23) passes the signed replay and both live guest boots on Dark Tower.
-The [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) waits for its Ubuntu planner runner.
-The version 6 producer input and approved registry digests remain open under [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076).
+- Ran three paired exact-capacity comparisons on Linux with the staged Firecracker repair.
+- Merged the [prototype](https://github.com/ewe-studios/ewe_platform/pull/2143).
+- Recorded the production integration scope and verification checks.
+- Rechecked the fixtures and current importer at master revision `00b57f359`.
+- Verified matching Linux, macOS, and Windows disks from the fixed comparison archive.
+- Booted a newly composed Arm64 disk with native Apple Silicon libkrun.
+- Verified native Linux file capabilities, other supported extended attributes, fractional modification times, and sparse files on Apple Silicon.
+- Passed 13 crate acceptance tests. Independent filesystem tools confirmed a clean image and exact binary attribute values.
+- Routed tar, gzip, Docker, and registry imports through the native builder. The host route keeps store keys and staged publication.
+- Added bounded Docker export spooling and source limits. Cancellation tests cover a stalled response and cleanup.
+- Added a bounded independent ext4 traversal. It reads nested file extents before publication and reports unsupported timestamps as typed verification errors.
+- Passed 14 focused importer tests, the registry import and fault-matrix tests, and the sandbox image feature check on macOS.
+- Passed all seven registry tests after the two blob-retention cases switched to explicit 16 MiB images.
+- Restored the bounded cached-layer reader and gzip decoder in the Linux release Python staging route.
+- Passed 14 focused importer tests on Apple Silicon and 14 on native Linux.
+- Pushed the Linux route fix in `cb0da4755bc25e79af480080128dcc9af4ca0f6d`.
+- Kept issues [2228](https://github.com/ewe-studios/ewe_platform/issues/2228) and [2234](https://github.com/ewe-studios/ewe_platform/issues/2234) open until the consolidated change reaches master.
+- Imported and verified the Alpine root file system on Apple Silicon macOS from candidate `dec946bd0`.
+- Booted the imported image with libkrun. The guest printed Alpine version `3.22.8`.
+- Removed the test image from the private state directory after the boot.
+- Updated the sandbox image guide for host import and independent verification.
+- Patched the independent reader to decode signed seconds and keep its nanosecond check.
+- Passed 15 native importer tests on both Apple Silicon and Dark Tower with the timestamp patch.
+- Passed all 15 importer tests on Apple Silicon and Dark Tower with exact timestamp values and malformed nanoseconds.
+- Passed all 14 focused importer tests on Apple Silicon and native Linux after restoring the Linux release layer reader.
+- Passed all seven registry tests on Apple Silicon after adding the timestamp patch.
+- Imported and independently verified the 256 MiB Alpine disk on Dark Tower. `e2fsck` passed five checks, and `debugfs` confirmed Alpine 3.22.8.
+- Booted the disk with Firecracker 1.18.0. The guest printed Alpine 3.22.8 and exited in three seconds. The temporary state was removed.
+- Keep [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218) open until the patch reaches master.
+- Keep [issue 2234](https://github.com/ewe-studios/ewe_platform/issues/2234) open until the release layer reader reaches master.
 
 ## Next
 
-Keep [the Task 02 topic](https://github.com/ewe-studios/ewe_platform/tree/feature/sandbox-diskimage-integration) in the same worktree.
-Implement the approved production importer on `feature/sandbox-diskimage-integration`. Use the current importer, native image, and guest boot checks as the comparison baseline.
+Verify Windows output on the integrated candidate.
+Record each verified platform result in the sandbox guide.
+Add staged-ext4 corruption coverage if the verifier test seam is approved.
 
-[Historical prototype results](verification.md)
+## Known gaps
+
+The builder rejects unknown archive extensions and extended attributes that exceed one filesystem attribute block.
+The block is 4,096 bytes and also holds attribute headers, names, and padding.
+The existing guest extractor keeps the security capability attribute and ignores other extended attributes.
+The production import and compatibility checks remain open.
+[Issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
+
+The registry cache retention tests previously selected 4,096 MiB images for each import.
+They now select 16 MiB images and retain the same blob assertions.
+[Issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228)
+
+## Last check report
+
+See [native prototype results and the production baseline](verification.md).

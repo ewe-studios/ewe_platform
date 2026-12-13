@@ -23,8 +23,8 @@ use crate::native::publication::{
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{ProcessSpec, SandboxHost};
-use crate::shared::images::{check_arch, is_image_key, ImageManifest, ImageResolver, IMAGE_SCHEMA};
 use crate::shared::limits::ImageVerification;
+use crate::shared::images::{check_arch, is_image_key, ImageManifest, ImageResolver, IMAGE_SCHEMA};
 use crate::shared::release_name::ReleaseGuestName;
 use crate::shared::spec::{GuestArch, ImageRef};
 use crate::shared::BoxFuture;
@@ -205,15 +205,9 @@ impl ImageStore {
         self.create_work_image(size_mib, None).await
     }
 
-    #[cfg(all(
-        target_os = "linux",
-        feature = "firecracker",
-        feature = "cli",
-        feature = "images"
-    ))]
-    async fn create_private_blank(
+    /// Reserves a private path for a diskimage build.
+    pub(crate) async fn create_builder_output(
         &self,
-        size_mib: u32,
     ) -> SandboxResult<(
         PathBuf,
         foundation_nativeapis::native::vfs::native_fs::NativeStagingDirectory,
@@ -223,13 +217,8 @@ impl ImageStore {
         let stage = files(&self.ctx)?
             .create_staging_directory_async(directory.clone(), 0o700)
             .await
-            .map_err(|error| {
-                file_error("allocate a private import directory", &directory, error)
-            })?;
-        let work = self
-            .create_work_image_in(size_mib, None, Some(&directory))
-            .await?;
-        Ok((work, stage))
+            .map_err(|error| file_error("reserve a private image build directory", &directory, error))?;
+        Ok((directory.join("rootfs.ext4"), stage))
     }
 
     /// Creates and commits an ext4 image from a host directory.
@@ -301,8 +290,7 @@ impl ImageStore {
         let (path, mode) = match private_directory {
             Some(directory) => (directory.join("rootfs.ext4"), 0o600),
             None => (
-                self.work_dir()
-                    .join(format!("{}.ext4", self.random_name()?)),
+                self.work_dir().join(format!("{}.ext4", self.random_name()?)),
                 0o644,
             ),
         };
@@ -604,8 +592,7 @@ impl ImageStore {
     /// Returns an error if the disk is missing, changes, or fails its integrity check.
     pub async fn verify(&self, image: &ImageRef) -> SandboxResult<()> {
         let (disk, manifest) = self.resolve_entry(image).await?;
-        self.verify_disk(&disk, &manifest, ImageVerification::Always)
-            .await
+        self.verify_disk(&disk, &manifest, ImageVerification::Always).await
     }
 
     async fn resolve_entry(&self, image: &ImageRef) -> SandboxResult<(PathBuf, ImageManifest)> {
