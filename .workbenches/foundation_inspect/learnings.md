@@ -1,5 +1,11 @@
 # Foundation Inspect learnings
 
+## Scroll and input are separate
+
+A locator can resolve a control whose center lies outside the visible area.
+Scroll explicitly before a pointer action. Use the nearest edge on each axis and preserve keyboard focus.
+The Chrome fixture verifies focus and click delivery in a clipped container. [Issue #2206](https://github.com/ewe-studios/ewe_platform/issues/2206)
+
 ## Gallery browser isolation
 
 - The route can set both browser isolation headers on a successful document. The Gallery uses them for shared memory in its SQLite worker.

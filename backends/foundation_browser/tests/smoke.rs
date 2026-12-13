@@ -96,6 +96,46 @@ fn locator_geometry_attributes_style_and_input() {
 }
 
 #[test]
+fn locator_scrolls_clipped_target_without_changing_focus() {
+    let driver = BrowserDriver::launch(
+        LaunchConfig::chromium()
+            .headless(!foundation_browser::web::is_headful())
+            .ctx(Ctx::host()),
+    )
+    .expect("launch Chromium");
+    let page = driver.new_page().expect("attach a page");
+    page.goto(
+        "data:text/html,<input id='editor'>\
+         <div id='panel' style='width:120px;height:120px;overflow:auto;scroll-behavior:smooth'>\
+         <div style='width:1600px;height:900px'></div>\
+         <input id='choice' type='checkbox' style='margin-left:1400px'>\
+         </div>",
+    )
+    .expect("open the scroll fixture");
+    page.locator("#editor")
+        .fill("keep focus")
+        .expect("focus the editor");
+    let target = page.locator("#choice");
+    let panel = page.locator("#panel").bounding_box().expect("panel bounds");
+    let (x, y) = target.bounding_box().expect("offscreen target").center();
+    assert!(x > panel.x + panel.width && y > panel.y + panel.height);
+    assert_eq!(page.locator("#editor:focus").count().unwrap(), 1);
+
+    target.scroll_into_view().expect("scroll to the target");
+    let (x, y) = target.bounding_box().expect("visible target").center();
+    assert!(x > panel.x && x < panel.x + panel.width);
+    assert!(y > panel.y && y < panel.y + panel.height);
+    assert_eq!(page.locator("#editor:focus").count().unwrap(), 1);
+    target.click().expect("click the scrolled target");
+    assert_eq!(page.locator("#choice:checked").count().unwrap(), 1);
+
+    assert!(matches!(
+        page.locator("#missing").scroll_into_view(),
+        Err(BrowserError::SelectorNotFound(selector)) if selector == "#missing"
+    ));
+}
+
+#[test]
 fn chromium_selects_files_through_the_picker() {
     let driver =
         BrowserDriver::launch(LaunchConfig::chromium().ctx(Ctx::host())).expect("launch Chromium");

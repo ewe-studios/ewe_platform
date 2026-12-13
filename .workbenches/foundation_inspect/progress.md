@@ -30,6 +30,15 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - The log is `.gallery-acceptance.local/two-tab-default-origin-recovery.log`. [Issue #2205](https://github.com/ewe-studios/ewe_platform/issues/2205) tracks the fix.
 - The [shared driver plan](stories/01-capture-the-running-interface/plans/shared-driver.md) awaits review.
 
+### Explicit locator scroll
+
+- Three locator tests pass on macOS. The new Chrome case uses headless mode.
+- The case scrolls a clipped checkbox on both axes, preserves editor focus and clicks the checkbox.
+- It also verifies the missing target error. The test log is `.gallery-acceptance.local/headless-locator-scroll.log`.
+- Strict Clippy passes for the browser smoke target.
+- Use `PRIMAL_TEST_HEADFUL=0 cargo test --locked -p foundation_browser --features browser-tests --test smoke locator_ -- --test-threads=1`.
+- Gallery acceptance needs explicit scroll before clicking thumbnails. [Issue #2206](https://github.com/ewe-studios/ewe_platform/issues/2206)
+
 ### Visible Mac pointer proof
 
 - Headless preflight confirms that the installed Chrome supports opening a window without requesting focus.

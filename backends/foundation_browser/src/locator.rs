@@ -98,6 +98,26 @@ impl<'p> Locator<'p> {
             .ok_or_else(|| BrowserError::SelectorNotFound(self.selector.clone()))
     }
 
+    /// Scroll the element into view immediately using the nearest edge on each axis.
+    ///
+    /// This operation preserves keyboard focus.
+    ///
+    /// # Errors
+    /// Returns [`BrowserError::SelectorNotFound`] for a missing element or an evaluate error.
+    pub fn scroll_into_view(&self) -> Result<()> {
+        let found = self.page.eval(&format!(
+            "(() => {{ const el=document.querySelector({sel}); if(!el) return false; \
+             el.scrollIntoView({{block:'nearest', inline:'nearest', behavior:'instant'}}); \
+             return true; }})()",
+            sel = self.sel()
+        ))?;
+        if found.as_bool() == Some(true) {
+            Ok(())
+        } else {
+            Err(BrowserError::SelectorNotFound(self.selector.clone()))
+        }
+    }
+
     /// The element's `textContent`.
     ///
     /// # Errors
