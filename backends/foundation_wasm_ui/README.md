@@ -68,9 +68,9 @@ Follow the [browser tutorial](./docs/getting-started.md). It starts with a small
 - **Server pages.** Render the initial Hypertext Markup Language (HTML) from the same templates.
 - **Live server-driven UIs** — a native `App` streams DOM updates to many browsers
   over a server stream. The default broadcaster sends bare EWF1 frames.
-- **Ready-made headless components** — see
-  **[`foundation_ui_components`](../foundation_ui_components/README.md)** (dialog,
-  select, field, menu, …): provides behavior and data attributes. The application supplies the styles.
+- **Ready-made headless components.** Enable the `web` feature on `foundation_ui`.
+  [`foundation_ui::web`](../foundation_ui/README.md) supplies browser behavior and data attributes.
+  The application supplies the styles.
 
 ## Documentation
 

@@ -172,9 +172,8 @@ app.mount(view);
 app.stabilize().expect("mount the counter");
 ```
 
-For ready-made headless primitives (button, dialog, select, field, …), use
-**[`foundation_ui_components`](../../foundation_ui_components/README.md)**. To accept
-*content* into your own components, see **[composition](./composition.md)**.
+Enable the `web` feature on `foundation_ui` for buttons, dialogs, and other [browser components](../../foundation_ui/README.md).
+Use [composition](./composition.md) to accept content in your own components.
 
 ---
 

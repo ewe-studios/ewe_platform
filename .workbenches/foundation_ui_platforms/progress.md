@@ -99,6 +99,25 @@ The authentication package drops its unused component dependency. See [issue 456
 The authentication package compiles with all features. The compiler reports its unused browser runtime dependency. See [issue 2182](https://github.com/ewe-studios/ewe_platform/issues/2182).
 The platform inspection and native adapter moves remain open.
 
+### Verify the component migration
+
+The browser guides and the authentication package documentation now point new consumers to `foundation_ui::web`.
+The compatibility package still exports the previous imports. No application or manifest needs to change for these guide updates.
+
+On macOS, formatting and both strict lint checks pass. Four shared tests and 60 web tests pass.
+The compatibility documentation example passes. Two existing web examples stay ignored.
+The browser WebAssembly checks, no-default native compile, and both mobile behavior checks pass.
+The browser, Apple mobile, and Android component dependency trees omit desktop inspection.
+The no-default native and Apple mobile fixture dependency trees also omit it. The saved desktop capture test passes.
+
+Three application tests pass. They verify generated host combinations, server startup errors, and the existing browser build hook.
+The existing Todo browser application compiles for WebAssembly.
+Both generated browser manifests need `foundation_resources` from a registry. It is absent from the configured offline cache.
+The generated application builds against staged packages remain open.
+
+The source map passes against an export of pinned Kit revision `e4017e99`. The external checkout uses a different revision.
+Evidence is in `.artefacts/foundation-ui-platforms/portable-resume/`.
+
 ## Platform inspection plan
 
 The [runtime catalog](runtime-catalog.md) assigns inspection to four platform modules in `foundation_ui`.

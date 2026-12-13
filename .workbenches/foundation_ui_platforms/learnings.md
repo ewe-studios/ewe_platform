@@ -133,3 +133,11 @@ The main branch now contains the inspection coverage and device evidence.
 A clean Git status can hide local captures and design drafts. Compare file paths and checksums before moving the evidence.
 
 See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.
+
+## Verify component migration boundaries
+
+The browser checkbox and toggle group use shared state transitions.
+The slider uses the shared percentage calculation. The browser input and gesture behavior still own value movement.
+Generated project composition and its build command can pass before a registry supplies the pinned libraries.
+Check package resolution separately from source generation. Compile the source consumer separately from the staged package.
+Use the pinned Kit commit for the source map. An export verifies it without changing the external checkout.
