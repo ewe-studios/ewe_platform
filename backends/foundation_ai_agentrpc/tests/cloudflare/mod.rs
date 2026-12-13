@@ -19,3 +19,6 @@ mod orchestrator;
 
 #[cfg(feature = "multi")]
 mod index_migration;
+
+#[cfg(feature = "multi")]
+mod index_create;

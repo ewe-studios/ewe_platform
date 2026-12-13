@@ -19,12 +19,15 @@ use std::sync::Arc;
 
 use buffa::Message;
 use foundation_compact::SendWrapper;
+use foundation_connectrpc::{Code, WireError};
 use foundation_errstacks::ErrorTrace;
 use foundation_netio::shared::client::config::ClientConfig;
+use futures::StreamExt;
 use js_sys::Uint8Array;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
+use crate::core::registry::worker_create::CreateFailure;
 use crate::core::registry::TurnEventStream;
 use crate::error::{AgentRpcError, AgentRpcResult};
 use crate::proto::v1 as pb;
@@ -87,6 +90,62 @@ impl InstanceStub {
             stub: Arc::new(stub),
             principal: principal.to_string(),
         })
+    }
+
+    /// Create an instance and distinguish a rejection from a lost reply.
+    ///
+    /// # Errors
+    /// Returns the refusal or an error with an uncertain outcome.
+    pub(crate) async fn create_instance(
+        &self,
+        body: Vec<u8>,
+        limit: usize,
+    ) -> Result<pb::InstanceInfo, CreateFailure> {
+        let response = self
+            .fetch(
+                pb::agent_service::procedure::CREATE_INSTANCE,
+                UNARY_CONTENT_TYPE,
+                body,
+            )
+            .await
+            .map_err(|error| match error.current_context() {
+                AgentRpcError::Config(_) => CreateFailure::Rejected(error),
+                _ => CreateFailure::Unconfirmed(error),
+            })?;
+        let status = response.status_code();
+        let body = read_create_body(response, limit).await?;
+        if status == 200 {
+            return pb::InstanceInfo::decode_from_slice(&body).map_err(|error| {
+                unknown_create(format!("the instance reply did not decode: {error}"))
+            });
+        }
+
+        let rejection = serde_json::from_slice::<WireError>(&body)
+            .ok()
+            .and_then(|wire| {
+                let code = Code::from_str(&wire.code)?;
+                let rejected = matches!(
+                    code,
+                    Code::InvalidArgument
+                        | Code::NotFound
+                        | Code::PermissionDenied
+                        | Code::ResourceExhausted
+                        | Code::FailedPrecondition
+                        | Code::Unimplemented
+                        | Code::Unauthenticated
+                );
+                (rejected && code.http_status() == status).then_some((code, wire))
+            });
+        if let Some((code, wire)) = rejection {
+            return Err(CreateFailure::Rejected(
+                AgentRpcError::InstanceCreateRejected {
+                    code,
+                    detail: wire.message.unwrap_or(wire.code),
+                }
+                .into(),
+            ));
+        }
+        Err(unknown_create(format!("the instance answered {status}")))
     }
 
     /// A plain Connect unary call: a raw message body, a raw message reply.
@@ -278,6 +337,35 @@ impl InstanceStub {
             )))
         })
     }
+}
+
+fn unknown_create(reason: String) -> CreateFailure {
+    CreateFailure::Unconfirmed(AgentRpcError::Transport(reason).into())
+}
+
+/// Collect the small create reply through a size-limited stream.
+async fn read_create_body(
+    mut response: worker::Response,
+    limit: usize,
+) -> Result<Vec<u8>, CreateFailure> {
+    SendWrapper::new(async move {
+        let mut stream = response
+            .stream()
+            .map_err(|error| unknown_create(format!("the instance reply has no body: {error}")))?;
+        let mut body = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk
+                .map_err(|error| unknown_create(format!("read the instance reply: {error}")))?;
+            if chunk.len() > limit.saturating_sub(body.len()) {
+                return Err(unknown_create(
+                    "the instance create reply exceeds the limit".into(),
+                ));
+            }
+            body.extend_from_slice(&chunk);
+        }
+        Ok(body)
+    })
+    .await
 }
 
 /// Read a short error body as text.

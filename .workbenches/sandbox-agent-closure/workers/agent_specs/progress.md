@@ -69,6 +69,8 @@ The owner approves the breaking #191 public tool interface in Task 04. Pass Valt
 Owner decision for #931 is recorded in [Task 04](../../tasks/04-agent-lifecycle/task.md#model-secret-references-for-issue-931). Use typed `SecretRef` objects with `worker_secret` names or `secrets_store` bindings. Reject strings and migrate callers and fixtures. `agent_specs` owns implementation and verification in specification 83, before specification 92.
 [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264) checks the instance delivery column before adding it. The fresh and older table migration tests pass on macOS.
 [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197) checks all index column names before it selects a migration. Three local tests pass on macOS.
+[#2196](https://github.com/ewe-studios/ewe_platform/issues/2196) makes the scope limit and name claim atomic. Index version two adds an optional claim token.
+Master `c090346bc` contains the original version-one migration from #2177, its first-request migration note, and its restart fixture. #1005 remains open on GitHub.
 
 The old guard reports 25 violations after it reads the pinned Firecracker submodule.
 The updated guard passes with 17 allowlisted reads and zero violations in that prepared checkout.
