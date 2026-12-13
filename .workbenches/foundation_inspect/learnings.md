@@ -142,3 +142,9 @@ The direct rule serves tools that cannot load WebAssembly and improves warm resp
 - The browser runtime moves to the Foundation WebAssembly JavaScript Runtime crate in pull request 2079.
 - The prior directory makes both profile cases fail before Chromium opens. The independent package case can still pass.
 - Regenerate the tools bundle from both changes when a second branch modifies a runtime source file.
+
+## Standalone lock validation
+
+- A root workspace dependency change can affect multiple standalone locks. The Plan check stops at the first stale file.
+- Run full locked metadata for each manifest to find all stale locks. Firecracker needs its prepared path dependencies first.
+- Regenerate with the master manifests to get the shared correction. The template branch has additional compiler dependencies.

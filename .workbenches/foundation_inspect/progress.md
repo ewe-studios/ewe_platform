@@ -30,6 +30,14 @@ Track the browser timeout lint in [issue 2165](https://github.com/ewe-studios/ew
   The current Hello export keeps the images but omits the reports required for replay. [Issue 2164](https://github.com/ewe-studios/ewe_platform/issues/2164)
 - Manage the shared build storage separately. The status check reports 359,636 megabytes against its 80 gigabyte limit.
 
+### Nested Cargo lock gate
+
+- The exact Plan commands reproduce the AgentRPC WebAssembly lock error after preparing the pinned Firecracker source.
+- Regeneration updates ten standalone locks from their manifests on master.
+- Each updated lock matches the corresponding files in pull requests 2157 and 2143. The dependency versions stay the same.
+- The full Plan lockfile check passes all 42 standalone manifests.
+- The local evidence directory records the first failure, each regenerated lock, and the full check result. [Issue 2155](https://github.com/ewe-studios/ewe_platform/issues/2155)
+
 ### Bundle integration
 
 The switch change in [pull request 2151](https://github.com/ewe-studios/ewe_platform/pull/2151) also updates the generated tools bundle.
