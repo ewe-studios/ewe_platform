@@ -164,3 +164,9 @@ Run the profile checks against the regenerated bundle.
 - X11 captures measure 570 by 600 pixels. Wayland captures measure 1278 by 958 pixels. Windows captures measure 586 by 639 pixels.
 - The Linux observer now waits for the first painted frame before it accepts a capture.
 - The locked build uses upstream `gpui` 0.3.0. The verification record contains the lock digest and the commands.
+
+## Shared platform checkout
+
+Use the platform checkout for inspection work. The 25 local verification files remain under `.inspection-verification.local/`.
+
+See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.

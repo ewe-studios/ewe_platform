@@ -90,3 +90,14 @@ All nine feature plans now identify their runtime checks. The catalog covers mob
 The platform branch contains all 76 Hello and Greeting acceptance files from `gpui-renderer` at `0d2e437fa`.
 The native manifest and shared test helpers match. The platform branch also registers Choose.
 The [resume record](../resumables/gpui-ui.progress.md) directs workers to this checkout.
+
+## Resume record review
+
+The [resume record](../resumables/gpui-ui.progress.md) lists the two merged pull requests, host evidence and remaining work.
+The record separates the 20 passing Gallery browser cases from the 38 remaining scenarios.
+
+## Shared platform checkout
+
+The platform checkout now holds the desktop, component and inspection workbenches. The resume record lists the preserved drafts and test evidence.
+
+See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.

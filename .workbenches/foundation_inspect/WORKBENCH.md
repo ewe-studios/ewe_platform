@@ -10,7 +10,7 @@ stack: [rust, javascript, swift, kotlin]
 
 [Capture the current interface, check an edit and replay the earlier evidence](GOAL.md).
 The owner assigns the complete inspection workstream to `inspection_owner` on 13 December 2026.
-The worker owns the existing `.worktrees/foundation-inspect` checkout, implementation, tests, findings and delivery.
+The worker owns inspection implementation, tests, findings and delivery in the shared `.worktrees/foundation-ui-platforms` checkout.
 The coordinator reviews the evidence against the [approved architecture](../../specifications/runtime-design-checks.md).
 
 ## Terms

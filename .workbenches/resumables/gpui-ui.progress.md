@@ -1,78 +1,91 @@
-# Resume desktop, browser, and mobile user interface work
+# Resume desktop, browser and mobile user interface work
 
-12 December 2026 · [Follow-up pull request #2123][followup-pr] · [Pull request #2086][pr] merged into `master` at `855ad2c6c`
+13 December 2026. GPUI is the desktop renderer. The main branch now contains both user interface (UI) changes.
 
-## Current acceptance checkout
+## Start here
 
-Use `.worktrees/foundation-ui-platforms` for native acceptance work on [pull request 2151](https://github.com/ewe-studios/ewe_platform/pull/2151).
-The [test directory](../../backends/foundation_ui_native/tests/acceptance) contains Hello, Greeting and Choose.
-The checkout includes the history of `gpui-renderer` through `0d2e437fa`. The earlier worker assignments below describe the previous checkout.
+Use one checkout for all user interface work. Open `.worktrees/foundation-ui-platforms` from the main repository.
+Keep the three workbenches separate. Coordinate edits and use one consolidated pull request for shared changes.
 
-## Previous handoff
+- [Components, language and platform adapters](../foundation_ui_platforms/WORKBENCH.md)
+- [Inspection rules and device evidence](../foundation_inspect/WORKBENCH.md)
+- [Hello, Greeting and Gallery](../ewe_desktop_ui/WORKBENCH.md)
 
-The shared examples are Hello, Greeting, and Gallery. They cover local and server rendering on desktop, browser, Android, and iOS.
-The inspection work verifies the running interface by name and retains capture evidence.
-GPUI is the native desktop renderer. User interface (UI) tests observe the same outcomes across hosts.
+| Work | Checkout under `.worktrees/` | Merged pull request and master revision | Next check |
+| --- | --- | --- | --- |
+| Components, language support and native acceptance | `foundation-ui-platforms` | [#2151](https://github.com/ewe-studios/ewe_platform/pull/2151) · `5a206e2c5` | Check hosted results. Verify language changes and the setting switch on each host. |
+| Inspection rules and replay | `foundation-ui-platforms` | [#2166](https://github.com/ewe-studios/ewe_platform/pull/2166) · `4c3d0fb43` | Check hosted results. Retain the two Apple mobile (iOS) reports for [#2164](https://github.com/ewe-studios/ewe_platform/issues/2164). |
 
-## Read first
+Both pull requests now belong to the merged baseline. Check the latest runs on `master` before starting new work.
+The coordinator owns the handoff. Check current assignments before editing shared files.
+Base the next shared branch on current `master`. Keep all workers in the same checkout.
 
-- [Desktop goal][goal], [Hello story][hello], [Greeting story][greeting], and [Gallery story][gallery].
-- [Inspection goal][inspect], [inspection story][inspect-story], and [running-view feature][inspect-feature].
-- [Desktop progress][progress], [desktop learnings][learnings], and [inspection progress][inspect-progress].
-- Read each feature's scenarios and checks before handoff. [Hello feature][hello-feature] · [Greeting feature][greeting-feature] · [Gallery feature][gallery-feature]
+[Pull request 2086][pr] and [pull request 2123][followup-pr] already merge into `master` at `855ad2c6c` and `89f1b1a30`, respectively.
+Do not push new work to any merged pull request.
+The [planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/49050798342) on 2123 fails on the guest lockfile. [Issue 2155](https://github.com/ewe-studios/ewe_platform/issues/2155) is closed.
+The component workbench records a local pass for all 42 nested manifests. Check the current hosted runs separately.
+
+## Work to resume
+
+| Area | Verified scope | Remaining work |
+| --- | --- | --- |
+| [Components and Base][platform-catalog] | Eight stories cover 28 scenarios. The source map lists 81 Base modules and 86 Component modules. | Use the [nine feature plans][platform-work] and [evidence table][platform-evidence]. Stories 03 to 08 need implementation and host evidence. |
+| Language | The extractor produces message tables in both locale files. The consumer checks source text against rendered operations. | Check mounted labels, focus, private values and the older receiver in local and server modes. |
+| Choose | Chromium passes the server document and full frame switch check. | Run browser-local Rust, desktop and mobile input. Check assistive activation and speech. |
+| [Gallery][gallery] | Ten of 48 shared scenarios pass in both Chromium modes. These produce 20 passing cases. Ten native service tests pass. | Implement the other 38 scenarios. Verify desktop and mobile rendering, file selection and frame delivery. Check [hosted browser setup](https://github.com/ewe-studios/ewe_platform/issues/2149). |
+| [Inspection][inspection-coverage] | The catalog lists 62 rules. Two have implementations. The [verification record][inspection-proof] reports 25 acceptance passes and nine browser replay examples. | Track the other 60 rules separately. Collect fresh device reports. Use an isolated desktop for live input. |
+| Hello and Greeting | All 76 files match the former renderer checkout. The manifest, helpers and inspection suite match. | Preserve the [host evidence](#delivered-work-and-verification). Recheck affected scenarios after adapter changes. |
+
+### Architecture and ownership
+
+The [runtime catalog][runtime-map] maps the libraries, native tooling and test responsibilities.
+The plan evolves `foundation_ui_components` into `foundation_ui`. The shared core owns component rules.
+The web, GPUI, iOS and Android modules own their inspection adapters. The GPUI core absorbs `foundation_gpui`.
+The migration remains open. Verify the combined browser tools bundle on the merged revision. Keep `foundation_ui_native` and its existing application paths.
+Reuse `foundation_browser`, `foundation_testbed` and `foundation_inspect`. Extend Swift and Kotlin libraries for device capabilities.
+
+### Checkout inventory
+
+- The [native acceptance directory][native-acceptance] contains Hello, Greeting and Choose. The merged work includes the former renderer research.
+- The old `gpui-renderer` checkout and its build storage are gone. The local branch `docs/gpui-kit-research` remains.
+- The platform checkout keeps six verified local backups under `.gallery-research-backup-303094074.local/`. Git ignores these files.
+- MacMaster retains the original captures under `/Volumes/MacMaster/Dev/ewe_platform/.worktrees/gpui-renderer/.artefacts`. Keep that backup read-only.
+- The [Greeting plan](../ewe_desktop_ui/stories/02-submit-greeting/greeting-test-plan.md) links to the [isolated input draft](../ewe_desktop_ui/stories/02-submit-greeting/design/isolated-input.md). The design still needs owner review.
+- The five former checkouts have no separate development role. Keep their branch history.
+
+### Local evidence in foundation-ui-platforms
+
+| Former checkout | Preserved material |
+| --- | --- |
+| `consolidated-ui` | `.historical-ui-sync-60469ec6.local/` holds the original drafts. The shared agent repository retains revision `9f4c19875`. |
+| `hello-test-extraction` | `.gallery-acceptance.local/` holds 90 files, including the browser logs, captures and workflow patch. |
+| `foundation-inspect` | `.inspection-verification.local/` holds 25 files, including the inspection capture and verification logs. |
+| `android-device-host` and `fix-time-sources` | The main branch includes their device and clock work. Neither checkout has separate test evidence. |
+
+Git ignores the local evidence. The first three rows also have links under `.artefacts/retired/<former checkout>/`.
+The links point to the original MacMaster captures. Keep those destinations read-only.
 
 ## Resume on the Mac
 
-1. Open this file in the main checkout at `/Users/darkvoid/Dev/ewe_platform`.
-2. Fetch `master` and `feature/gpui-ui-followup`. Review the merged baseline and the latest audit jobs.
-3. Check the assigned worktree for local changes. Preserve drafts before you move its revision.
-4. Use the assigned worktree and its configured Cargo home and target. Wait for normal Cargo locks.
-5. Keep interactive desktop tests off the owner's Mac session. Use Dark Tower or the hosted matrix.
-6. Record the host, revision, result, capture location, and blocker in the relevant workbench.
-7. Review the task changes with the coordinator and make a signed commit.
-8. Wait for the coordinator to confirm your push slot. Only one worker pushes to the shared branch at a time.
-9. Fetch the shared branch again. Apply your reviewed commits to its current tip in your assigned worktree.
-10. Push the reviewed change to `feature/gpui-ui-followup` with a normal fast-forward push.
-11. Verify the commit and intended files on the remote branch. Notify the coordinator before the next worker pushes.
-
-The worker in `hello-test-extraction` holds the local shared branch. Other workers can base their own local branch on its remote tip.
-If the remote advances, fetch and reconcile the commits before retrying. Preserve local drafts and use no forced pushes.
-The coordinator manages [pull request #2123][followup-pr] into `master`.
+1. Check the current branch and local changes before editing. Use the assigned checkout and its own Cargo home.
+2. Read the [desktop goal][goal], [Hello][hello], [Greeting][greeting], [Gallery][gallery] and [inspection goal][inspect] for the relevant work.
+3. Review the feature examples and existing evidence. Confirm the assignment with the coordinator.
+4. Keep desktop input off the owner's session. Use an isolated display, Dark Tower or hosted runners.
+5. Record the revision, platform, delivery mode, result and capture location. Keep local and server results separate.
+6. Sign and push verified changes to the matching branch. Check the remote commit and file list.
 
 ```sh
-git fetch origin master feature/gpui-ui-followup
-git show origin/feature/gpui-ui-followup:.workbenches/resumables/gpui-ui.progress.md
 git worktree list
-gh pr view 2123 --json state,headRefOid,mergeStateStatus
-gh run view 48987780492
+git -C .worktrees/foundation-ui-platforms status -sb
+git fetch origin master
+git log -3 --oneline origin/master
+gh run list --branch master --limit 10
 ```
-
-## Owners and worktrees
-
-Paths in this table are relative to the main checkout. The coordinator works with at most three simultaneous workers.
-These names identify workbench ownership. The issue tables record GitHub state separately.
-
-| Owner | Checkout and observed revision | Work |
-| --- | --- | --- |
-| Coordinator | `.worktrees/consolidated-ui`, old consolidated branch at `4c814e1f3` with local drafts | Own follow-up review, push coordination, Gallery decisions, and the desktop input isolation draft. Verified #2109 and #2110 closures. |
-| finish_sol | `.worktrees/hello-test-extraction`, `feature/gpui-ui-followup` | Own the hosted audit and mobile acceptance. Review closure evidence for #2093. Triage #2101, #2106, and #2112. |
-| kit_study | Former `gpui-renderer` checkout | The platform branch includes the Gallery and GPUI Kit research. |
-| handoff | `.worktrees/hello-test-extraction` for this update | Maintain this inventory and resume record. Coordinate checkout changes with finish_sol. |
-| Unassigned | No checkout assigned | Review the older issue groups below with the owner before handoff. |
-
-The earlier workers were `hello_sol` for desktop, Windows, and Wayland, `evidence` for the audit, `mobile_review` for iOS and GPUI, and `qa_skill` for the research skill.
-The `foundation-inspect` checkout is clean at `45ad62f1e` on its published branch. Its integration work ships in [pull request 2086][pr].
-Historical branches include `feature/gpui-renderer`, `feature/foundation-inspect`, `refactor/hello-platform-files`, and `refactor/hello-test-capabilities`.
-
-### Local drafts to preserve
-
-- In `consolidated-ui`, preserve the modified `stories/02-submit-greeting/greeting-test-plan.md` and untracked `stories/02-submit-greeting/design/isolated-input.md`.
-- The platform branch tracks the four GPUI Kit notes and the Gallery collection research.
-- The paths above are under `.workbenches/ewe_desktop_ui` in each checkout. Keep the local `.agents` changes in the main and consolidated checkouts.
 
 ## Delivered work and verification
 
-Pull request 2086 merges into `master` at `855ad2c6c`. Its final head is `b05625f84`. All 27 review threads are resolved.
+The 2086 check summary includes six failures. Confirm the corrected Linux desktop job on X11 and Wayland.
+These results describe earlier revisions. Repeat affected checks on the merged revision. Its final head is `b05625f84`. All 27 review threads are resolved.
 The signed head changes only the shared skills link to `9f4c1987`. That revision adds a question-and-answer summary to the research skill.
 [Shared skill change][skills]
 The hosted audit runs at `8c08535bb`. Its Plan job passes, including every nested lockfile. The macOS package test job passes. [Audit][audit] · [macOS job][mac-audit]
@@ -92,18 +105,18 @@ Earlier audit planning failed on the nested iOS lockfile. Locked Cargo metadata 
 | Media source checks | Targeted formatting, all-targets Cargo check, and Git diff checks pass. | `dc1980e30`, [desktop progress][progress] |
 
 The desktop form review logs and captures use the prefix `.artefacts/hello/extraction/desktop-review-`.
-In `hello-test-extraction`, read `finish-ios-hello-retry.log` and `finish-ios-greeting-final.log` under `.artefacts/hello/extraction/`.
+Read `finish-ios-hello-retry.log` and `finish-ios-greeting-final.log` under `.artefacts/retired/hello-test-extraction/hello/extraction/`.
 The iOS result manifests are under `finish-ios-greeting-final/ios/`.
 For Android, use `finish-android-greeting-identity.log` and `finish-android-greeting-identity/` in the same directory.
 The Android Hello retry log records the server pass. `finish-android-hello-local-verified.log` records the local pass.
-The hosted macOS job log is in `hello-test-extraction/.artefacts/hello/extraction/finish-hosted-macos.log`.
+The hosted macOS job log is in `.artefacts/retired/hello-test-extraction/hello/extraction/finish-hosted-macos.log`.
 The earlier Dark Tower logs are under `.artefacts/greeting/dark-tower-7cb8fc58c/`.
 Run the `hello_spec`, `greeting_spec`, and `inspection_spec` test targets using the registered package features.
 For exact commands, follow the [acceptance registration and pairing check][parity] and [native testing guide][native-tests].
 
-## Issue queue with owners
+## Issue queue
 
-GitHub issue states below reflect the merge of pull request 2086. Check each open report against the merged code.
+GitHub assigns #2101 and #2106 to `influx6`. Issues #2093, #2112 and #2117 remain open without assignees.
 
 | Outcome | Issue | Severity | State and next check |
 | --- | --- | --- | --- |
@@ -117,7 +130,7 @@ GitHub issue states below reflect the merge of pull request 2086. Check each ope
 | Android fixture isolation | [#2106][2106] | Medium | Open and reproduced. One emulator used explicit fresh staging directories. Two concurrent emulator runs still need verification. |
 | Android timeout evidence | [#2112][2112] | Low | Open for triage. Include the focused window with the timeout report. |
 | Nested media placement | [#2114][2114] | Low | Closed on merge. The tests landed from `dc1980e30`. |
-| Workbench links | [#2103][2103] | Low | Verified fix on #2123 in `697a7122e`. The full document check passes. GitHub closure follows merge. |
+| Workbench links | [#2103][2103] | Low | Closed. The document check passes at `697a7122e` on #2123. |
 | Native test lint | [#2117][2117] | Low | Open for triage. Two feature-gated dependencies emit unused-dependency warnings. |
 | Windows desktop input | [#2109][2109] | — | Closed after verification on the official GPUI matrix. |
 | Wayland frame readiness | [#2110][2110] | — | Closed after verification on the official GPUI matrix. |
@@ -128,7 +141,7 @@ Confirm that the normal entry point supports isolated runs before closing the is
 
 ## Unassigned issues
 
-These issues remain open. Entries group work by the user outcome. Reports need current evidence before assignment.
+GitHub lists all 59 issues below as open and unassigned. Entries group work by the user outcome. Reports need current evidence before assignment.
 
 | Outcome | Open issues |
 | --- | --- |
@@ -146,13 +159,13 @@ The closed Hello reports cover [scenario registration][1904], [iOS screenshot fi
 Other closed reports cover [desktop accessibility labels][1817], [embedded Android session][1818], [starter reports][1869], and [iOS overdraw][1748].
 Keep their test records when auditing regressions.
 
-## Pending decisions
+## Implementation notes
 
 ### Gallery
 
 The owner approves the Gallery documentation and design and authorizes implementation after the documentation commit.
-Read the [story](../ewe_desktop_ui/stories/03-browse-image-gallery/STORY.md) and its [feature](../ewe_desktop_ui/stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md).
-Use the [feature plan](../ewe_desktop_ui/stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md) for the screenshots and technical design.
+Read the [story](https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/stories/03-browse-image-gallery/STORY.md) and its [feature](https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md).
+Use the [feature plan](https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md) for the screenshots and technical design.
 
 The Gallery Backend Service coordinates collection operations. The Gallery View Service owns each gallery's selection and theme.
 The Server group comes first. New Local batches follow earlier Local images.
@@ -160,10 +173,10 @@ A Server refresh preserves the Local group. A cached Server image still shows it
 Restore the selected image by identity, then restore its previous position when available. Otherwise, select the first available image.
 The sync ring supports scheduled and manual refreshes. The File menu supports adding selected images and scanning a folder.
 
-Implement in the `ui_gallery` package under `examples/ui_gallery`.
-The pending executable specification is `gallery_spec` at `tests/acceptance/gallery/mod.rs`.
+Continue in the `ui_gallery` package under `examples/ui_gallery`. Complete the Gallery lock record with the host evidence.
+The package registers `gallery_spec` at `tests/acceptance/gallery/mod.rs`. The current acceptance drivers cover the browser.
 Reuse the shared host fixtures and keep per-case files, server data, and aliases independent.
-See the [GPUI Kit research](../ewe_desktop_ui/research/gpui-kit.md) in the platform checkout.
+See the [GPUI Kit research](https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/research/gpui-kit.md) in the platform checkout.
 
 ### Desktop input and remaining validation
 
@@ -284,5 +297,11 @@ The macOS result applies to audit revision `8c08535bb`. Final head `b05625f84` u
 [1904]: https://github.com/ewe-studios/ewe_platform/issues/1904
 [1920]: https://github.com/ewe-studios/ewe_platform/issues/1920
 [1936]: https://github.com/ewe-studios/ewe_platform/issues/1936
-[followup]: https://github.com/ewe-studios/ewe_platform/tree/feature/gpui-ui-followup
 [followup-pr]: https://github.com/ewe-studios/ewe_platform/pull/2123
+[platform-catalog]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/foundation_ui_platforms/catalog.md
+[platform-work]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/foundation_ui_platforms/WORKBENCH.md
+[platform-evidence]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/foundation_ui_platforms/handoff.md
+[runtime-map]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/foundation_ui_platforms/runtime-catalog.md
+[inspection-proof]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/foundation_inspect/verification.md
+[inspection-coverage]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/foundation_inspect/coverage.md
+[native-acceptance]: https://github.com/ewe-studios/ewe_platform/tree/master/backends/foundation_ui_native/tests/acceptance
