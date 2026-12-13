@@ -1,6 +1,6 @@
 # Resume desktop, browser and mobile user interface work
 
-13 December 2026, 20:05 Hong Kong time. This record covers user interface (UI) work through `7fac425b6`.
+13 December 2026, 20:08 Hong Kong time. This record covers user interface (UI) work through `7fac425b6`.
 GPUI is the desktop renderer. The Apple mobile operating system is iOS.
 
 ## Start here
@@ -16,7 +16,7 @@ Check the current head before using any hosted result. The [master audit](https:
 
 ## Current assignments
 
-The table identifies owners and their next tasks. The last worker runs have finished.
+The table identifies owners and their next tasks. The implementation workers are idle. The coordinator manages the handoff.
 See the [delivery handoff](../foundation_ui_platforms/handoff.md#parallel-assignments) before changing shared files.
 
 | Owner | Delivered on #2178 | Next action |
@@ -29,6 +29,105 @@ See the [delivery handoff](../foundation_ui_platforms/handoff.md#parallel-assign
 After both reviews, `ui_foundations` owns integration and the remaining component stories.
 Keep the local inspection sources, tests, guide and workbench edits. They are absent from the remote branch.
 Review the separate ordering change in `backends/foundation_ui_native/tests/mod.rs` before staging it.
+
+## Restart the team
+
+The coordinator works from `/Users/darkvoid/Dev/ewe_platform` on `Alexs-MacBook-Air`.
+The main checkout contains local commits and unstaged records. Keep the sandbox record separate.
+Use the assigned worktree for all edits, tests, logs and commits. The main checkout contains a copy for the owner.
+
+### Coordinator
+
+1. Read both agent guides and the session path. Check the branch and local files before any update.
+2. Compare the remote head with the local history. Preserve the local inspection files before any branch change.
+3. Check each relevant goal, story, feature, plan and approval. Read the latest entries in each progress record.
+4. Check the worker list. Resume available workers by name or give a replacement the same scope.
+5. Give `ui_foundations` exclusive access to the workspace manifest and lockfile. Sequence changes to shared native files.
+6. Review each result against the plan. Require the test command, host, captures, file list and remaining failures.
+7. Assign one worker to sign and push each reviewed change to #2178. Verify the remote revision and files.
+8. Refresh this record after each delivery. Keep the assigned checkout until the local inspection work reaches the remote.
+
+```sh
+cd /Users/darkvoid/Dev/ewe_platform
+cat AGENTS.md .agents/AGENTS.md
+if test -f .claude/session; then cat .claude/session; fi
+git status -sb
+cd .worktrees/foundation-ui-platforms
+git status -sb
+git fetch origin
+git log -4 --oneline --decorate
+git rev-list --left-right --count origin/master...HEAD
+gh pr view 2178 --json headRefOid,isDraft,mergeable,mergeStateStatus
+gh pr checks 2178
+gh pr checks 2176
+```
+
+### Hosts and storage
+
+| Location | Current state | Restart check |
+| --- | --- | --- |
+| Mac | The old Node.js demo listens at `127.0.0.1:54531` under process 45263. No Gallery test process runs at this check. | Check the listener with `lsof -nP -iTCP:54531 -sTCP:LISTEN`. Leave the demo separate from acceptance tests. |
+| Mac power | Launch service `local.ewe.awake.1797139764` runs `caffeinate -dis` under process 86014. Screen lock settings stay unchanged. | Check `pmset -g assertions` before unattended runs. Process numbers can change. |
+| Dark Tower | Linux shell access uses `dark-tower-ssh`. The test checkout and direct container certificates are missing. Windows results cover earlier code. | Verify the checkout revision and isolated display before Linux X11, Wayland and Windows tests. Keep certificate checks active. |
+| Mobile | No live Gallery results exist for iOS or Android. Earlier Hello and Greeting runs use separate devices. | Reserve a simulator or emulator per worker. Record its identity, system version, delivery mode and captures. |
+| Hosted checks | GitHub runs checks on each push. | Compare the tested revision with the pull request head. Record skipped checks separately. |
+
+Use Kiri for local Mac containers. On the Mac, run these commands from the assigned worktree before Cargo.
+Keep the worktree locks separate. Wait for Cargo locks. Leave the target configuration unchanged.
+
+```sh
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+readlink target
+readlink "$CARGO_HOME/registry"
+readlink "$CARGO_HOME/git"
+```
+
+The target link points to `/Volumes/MacSSD/worktrees/foundation-ui-platforms/target`.
+The registry and Git links point to their directories under `/Volumes/MacSSD/rust/cache`.
+
+### Worker restart instructions
+
+**Gallery owner** — `gallery_owner` works in `examples/ui_gallery` and `.workbenches/ewe_desktop_ui`.
+Read the [browser guide](../../examples/ui_gallery/web/README.md) and the [desktop progress record](../ewe_desktop_ui/progress.md).
+Preserve existing captures before another run. Give each run a separate evidence directory.
+Start with the standalone host gap #2185. Coordinate shared browser changes with `browser_stack`.
+
+```sh
+bash ci/prepare-gallery-browser.sh
+cargo test --locked --profile uat -p ui_gallery --test units
+cargo test --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec -- --test-threads=1
+```
+
+**Browser support** — `browser_stack` works in `backends/foundation_browser` and `backends/foundation_inspect`.
+Review the [inspection record](../foundation_inspect/verification.md) and the [coverage list](../foundation_inspect/coverage.md).
+Verify the five navigation cases before changing shared observations. Repeat Gallery startup checks after browser changes.
+Use the existing Rust browser driver. Keep the application and test code independent of the old Node.js demo.
+
+```sh
+cargo test --locked -p foundation_browser --features browser-tests --test navigation
+cargo test --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec startup:: -- --test-threads=1
+```
+
+**Platform owner** — `ui_foundations` works in `backends/foundation_ui`, `backends/foundation_gpui` and `backends/foundation_ui_native`.
+Inspect `backends/foundation_ui/src/gpui/` and `backends/foundation_ui/tests/gpui_inspection/` on the Mac first.
+Read the local file `.workbenches/foundation_ui_platforms/checks/gpui-inspection/check.md`. A fresh clone lacks this file.
+Connect the feature and native callers before running those commands. Check the default, browser and mobile dependency trees.
+Repeat the [portable checks](../foundation_ui_platforms/checks/portable-components/check.md). Use the [native test guide](../../backends/foundation_ui_native/docs/usage/testing.md) for live windows.
+The Apple inspection source package lives in `mobile/ios/Cargo.toml`. Its Rust entry point is `mobile/ios/cargo/src/lib.rs`.
+The macOS runner in `backends/foundation_gpui/src/inspection/process.rs` compiles three embedded Swift files for window selection and capture.
+
+### Earlier workers
+
+The current roster has no active session for these five earlier roles. Their work continues in the same platform checkout.
+Resume a role only when its check needs a separate reviewer. Give each reviewer the current revision and a specific question.
+
+| Earlier role | Where to continue | Check to return |
+| --- | --- | --- |
+| `base_controls` | `backends/foundation_ui/src/shared/ui_base.rs` and the portable checks | Compare checkbox, range and toggle behavior with the web adapter. |
+| `catalog` | [Story catalog](../foundation_ui_platforms/catalog.md) and [source map](../foundation_ui_platforms/source-map.md) | Match each story to its Base modules, components and host evidence. |
+| `compare_boundaries` | [Runtime catalog][runtime-map] | Check dependency direction and keep platform dependencies out of the default core. |
+| `compare_controls` | [Web control review](../foundation_ui_platforms/web-components.md) | Compare the shared behavior with each host control. Report missing keyboard and accessibility checks. |
+| `decision_delivery` | [Platform handoff](../foundation_ui_platforms/handoff.md) and the pull request history | Check that approved decisions, source maps and verification records reach the same branch. |
 
 ## Work to resume
 
