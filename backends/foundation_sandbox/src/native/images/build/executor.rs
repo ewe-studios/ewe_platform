@@ -21,7 +21,7 @@ use std::task::{Context as TaskContext, Poll};
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use futures::channel::oneshot;
-use futures::future::{Either, Shared, select};
+use futures::future::{select, Either, Shared};
 use futures::{FutureExt as _, SinkExt as _, Stream, StreamExt};
 
 use crate::native::artifacts::{manifest, ArtifactStore};
@@ -372,8 +372,16 @@ impl ImageBuilder {
         for (position, step) in file.steps.iter().enumerate().skip(1) {
             check_build_cancelled(&cancel)?;
             self.run_step(
-                &file, position, step, &context, &options, &cache, &mut driver, &progress,
-                &mut state, &cancel,
+                &file,
+                position,
+                step,
+                &context,
+                &options,
+                &cache,
+                &mut driver,
+                &progress,
+                &mut state,
+                &cancel,
             )
             .await?;
         }
@@ -437,6 +445,10 @@ impl ImageBuilder {
     #[allow(
         clippy::too_many_arguments,
         reason = "one call carries the step, its state and its progress"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "a step shares one cache key and one progress lifecycle"
     )]
     async fn run_step(
         &self,
@@ -518,17 +530,16 @@ impl ImageBuilder {
         match plan {
             None => apply_metadata(&mut state.metadata, &step.kind)?,
             Some(action) => {
-                let selected = match *driver {
-                    Some(selected) => selected,
-                    None => {
-                        let selected = until_build_cancelled(
-                            cancel,
-                            self.choose_driver(file, options.firecracker_launch),
-                        )
-                        .await?;
-                        *driver = Some(selected);
-                        selected
-                    }
+                let selected = if let Some(selected) = *driver {
+                    selected
+                } else {
+                    let selected = until_build_cancelled(
+                        cancel,
+                        self.choose_driver(file, options.firecracker_launch),
+                    )
+                    .await?;
+                    *driver = Some(selected);
+                    selected
                 };
                 let snapshot = self
                     .run_changing_step(

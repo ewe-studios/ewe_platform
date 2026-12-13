@@ -1,11 +1,35 @@
 # host_specs progress
 
-13 December 2026 · 63 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 66 issues · 42 open · 24 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
 
-Use `release-producer` on branch `fix/944-managed-command-cancellation`. Integrate through pull request #2172.
+Use Mac worktree `release-producer`. Its last topic is `fix/944-managed-command-cancellation` at `0578dd171`.
+Use `closure-integration` for the consolidated [draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177).
+The current master checkpoint is `f8b59f815`. Preserve local fixtures when fetching or switching branches.
 The tables use original issue titles from GitHub.
 
-## Current work
+## Build and test hosts
+
+Use Dark Tower and its EweStore build lanes for Linux and Windows checks.
+Avoid Docker writes on Tower while its root filesystem has no space.
+Use the Mac for native macOS, Apple Silicon, and required Mac container checks.
+Use only Kiri for Mac containers. Kiri is ready on MacSSD. Verify the selected runtime before starting a Mac container.
+
+## Current checks
+
+Draft #2177 contains #2195 at `a2f67561b` and #2194 at `9590a72a3`.
+The verified checkpoint is `511340bb8` on master `f8b59f815`. At 12:40 UTC, end-to-end run `49108921792` runs sandbox tests and builds Firecracker artifacts. Its Vault Transit and static slave build steps pass. Cloudflare remains queued. Audit run `49108921781` runs the Linux image job and queues Plan and Durable conformance. Analyze run `49108917501` queues six language jobs. No hosted run has finished.
+The release rehearsal at `57f53c18f` waits for its plan job.
+[Sandbox end-to-end](https://github.com/ewe-studios/ewe_platform/actions/runs/49108921792) · [Audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49108921781) · [Analyze](https://github.com/ewe-studios/ewe_platform/actions/runs/49108917501) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
+
+## Hosted failure repairs in draft #2177
+
+The pinned formatter and strict Linux Clippy profiles pass after the crate cleanup.
+For #2195, the old guest exits before its error reaches the serial console.
+Dark Tower verifies the rebuilt static guest with the hosted Firecracker version, kernel, and root file system.
+Saved receipts show all 16 invalid-listener trials passing. The invalid CLI argument and ordinary guest command checks also pass. The hosted replay runs at `511340bb8`.
+See the [Firecracker guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
+
+## Verified and merged on 13 December 2026
 
 ### [#944](https://github.com/ewe-studios/ewe_platform/issues/944) command cancellation
 
@@ -16,10 +40,16 @@ Apple Silicon with an Arm64 Linux Docker guest passes the real managed Docker te
 The test cancels one group twice, confirms both exit results, and stops the sandbox.
 The local guide describes per-command signals and background requests.
 
+The combined #944/#945 test also passes on Apple Silicon with Kiri Docker 27.5.1 and Ubuntu 24.04 Arm64.
+The initial debug guest exceeds the five-second upload budget. A copy with debug sections removed passes in 2.92 seconds.
+The test checks the current container state, both command outcomes, and the stopped container.
+All 19 Docker simulation tests pass on the same source.
+Master `00b57f359` contains the verified managed cancellation change. GitHub records #944 as closed and completed.
+
 
 Dark Tower boots both guest types and verifies firmware repair. Three startup tests pass for #1707.
 
-The static Dark Tower operator reports 1024 virtual processors. The #2116 fix is in #2121 at `21dc28697`.
+The static Dark Tower operator reports 1024 virtual processors. The #2116 fix landed through #2121. GitHub records it as completed.
 
 ## Dark Tower on 12 December 2026
 
@@ -27,8 +57,8 @@ The static operator at `6cbd2e4ec` boots a jailed Firecracker guest and a libkru
 Two clients enroll and list hosts while the listener runs. Strict certificate checks pass for both clients and the server.
 Master retains the tested enrollment, certificate, and Firecracker startup code. Issues #1704, #1705, and #1707 are closed.
 
-Draft #2121 contains the package fixes for #2118 and #2120. All eight release tool tests pass on Dark Tower.
-The full Apple Silicon package check passes with the Cloudflare command included for #2120. Verify the hosted signed release before closure. See the [sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md).
+The then-draft #2121 contained the package fixes for #2118 and #2120. Both issues are closed. All eight release tool tests pass on Dark Tower.
+The full Apple Silicon package check passes with the Cloudflare command included for #2120. The later release rehearsal is tracked under #2076 and #2194. See the [sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md).
 
 ## Release checks on 13 December 2026
 
@@ -94,7 +124,7 @@ The successful replay uses the configured local developer mode with its explicit
 See [the selected kernel guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#published-package-check).
 
 Default jailed Docker import fails the private disk ownership check before unpack. The current static linked candidate reproduces it.
-The Sandboxfile replay does not require that import path. Track the writable import disk lease separately in #2135.
+The Sandboxfile replay does not require that import path. The writable import disk lease was tracked separately in #2135. The later protected import verification closed that issue.
 The published install also exceeds a 150-second deadline after it prints success in one isolated run. See #2139.
 Compare the current signed candidate after the rehearsal.
 
@@ -120,7 +150,7 @@ The hosted preset producer inputs remain absent.
 
 Dark Tower passes strict lint for the Linux installer test target with Docker test support.
 The linked Firecracker and libkrun operator passes physical guest boot and private firmware repair.
-The hosted release matrix still needs the native Arm64 package and AMD64 install results.
+At this checkpoint, the hosted Arm64 package and AMD64 install results were still pending. See the current release table in the shared handoff.
 
 For #115, shared stream ownership now protects a live clone. The continuous integration matrix enables the netstack tests.
 The mesh still removes suspect peers. Fixed timers, some single-peer routes, and ignored send errors remain.
@@ -191,7 +221,7 @@ Forcing the kernel call to fail verifies the fallback. Removing the process desc
 
 The hosted sandbox check reports #2154 after image verification imports platform metadata directly.
 The file stamp now comes from the native virtual filesystem.
-The storage boundary and all ten image store tests pass on Apple Silicon. The hosted rerun remains open.
+The storage boundary and all ten image store tests passed on Apple Silicon. GitHub later closed #2154.
 
 ## Wasmtime maintenance and release proof on 13 December 2026
 
@@ -220,92 +250,96 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 ### Operator and release packages
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#2120](https://github.com/ewe-studios/ewe_platform/issues/2120) | high | Draft verification passed | Include Cloudflare administration in the sandbox package smoke check |
-| [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Draft verification passed | Accept the canonical sandbox guest asset in the signed release gate |
-| [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Draft verification passed | Report the native libkrun virtual processor limit on Linux |
-| [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
-| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Local version 6 verified; hosted producer open | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
-| [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
-| [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1848#issuecomment-7663928142) | Expose the installed sandbox operator version |
-| [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |
-| [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Staged package and Arm64 boot pass | Supply Linux UAPI headers for the static sandbox release operator |
-| [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Public endpoint absent | Public Sandbox Pages installer still serves the old sample-script path |
-| [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Draft offline repair verified | Use the trusted private libkrun library directory during the host probe |
-| [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1666#issuecomment-7663539915) | Released v0.0.8 guest rejects Sandboxfile ADD |
-| [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1665#issuecomment-7663539176) | Let automated sandbox installs authenticate release metadata |
-| [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Unused helper absent | Firecracker build reports an unused network error helper |
-| [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Import warning absent | Gate the SandboxHost CLI import for macOS installer builds |
-| [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Import warning absent | Gate the sandbox host import by its command users |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#2120](https://github.com/ewe-studios/ewe_platform/issues/2120) | high | Closed | Completed after the package smoke included Cloudflare administration. Current staged release gates remain separate. | Include Cloudflare administration in the sandbox package smoke check |
+| [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Closed | Completed after the release gate accepts the canonical guest asset. | Accept the canonical sandbox guest asset in the signed release gate |
+| [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Closed | Completed after the Dark Tower probe reports 1024 virtual processors and preserves the configured scheduling limit. | Report the native libkrun virtual processor limit on Linux |
+| [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Open | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
+| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | All four platform archives build. The boot proof has a separate #2194 repair. The hosted catalog still needs the preset producer artifact, an approved producer run, and pinned Docker and Worker image digests. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
+| [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Closed | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
+| [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1848#issuecomment-7663928142) | Expose the installed sandbox operator version |
+| [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Open | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |
+| [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Open | Staged package and Arm64 boot pass | Supply Linux UAPI headers for the static sandbox release operator |
+| [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Open | Public endpoint absent | Public Sandbox Pages installer still serves the old sample-script path |
+| [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Open | Draft offline repair verified | Use the trusted private libkrun library directory during the host probe |
+| [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1666#issuecomment-7663539915) | Released v0.0.8 guest rejects Sandboxfile ADD |
+| [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1665#issuecomment-7663539176) | Let automated sandbox installs authenticate release metadata |
+| [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Open | Unused helper absent | Firecracker build reports an unused network error helper |
+| [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Open | Import warning absent | Gate the SandboxHost CLI import for macOS installer builds |
+| [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Open | Import warning absent | Gate the sandbox host import by its command users |
 
 ### Firecracker startup and recovery
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | Unspecified | Local linked boot passed | Build a self-contained sandbox host with vendored Firecracker source |
-| [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) | low | Reattachment still absent | Firecracker cannot reattach an existing guest after a daemon restart |
-| [#1430](https://github.com/ewe-studios/ewe_platform/issues/1430) | medium | Linked route supersedes helper | foundation_sandbox: the test host cannot find the agent-fc-net binary |
-| [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Tower kernel tests passed | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
-| [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
-| [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
-| [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | Unspecified | Open | Local linked boot passed | Build a self-contained sandbox host with vendored Firecracker source |
+| [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) | low | Open | Task 03 approves identity-checked reattachment where the runtime preserves the guest. Implementation and restart proof remain open. | Firecracker cannot reattach an existing guest after a daemon restart |
+| [#1430](https://github.com/ewe-studios/ewe_platform/issues/1430) | medium | Open | Linked route supersedes helper | foundation_sandbox: the test host cannot find the agent-fc-net binary |
+| [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Open | Tower kernel tests passed | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
+| [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Open | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
+| [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Open | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
+| [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
+| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Open | The earlier console drain and power-off fix remains. Tower built the patched guest from a source snapshot based on `5fad9ac22` with nightly-2026-09-20, profile `agent`, and target `x86_64-unknown-linux-musl`. Features: `slave,cli,control,firecracker`. SHA-256: `12726a5babf57f67ab80faea37bd6fd3174ecf32ace802a104ace725db1d55c7`. Both physical Firecracker cases pass with this guest. Hosted run `49110959071` failed before this fix at `d2461ebd7`. | Keep Firecracker guest listener errors visible during startup |
+| [#2204](https://github.com/ewe-studios/ewe_platform/issues/2204) | high | Open | Restore standalone debug and trace output before listener parsing. The standalone stderr assertion and both physical Firecracker cases pass with the patched guest. Replacement hosted verification remains pending. | Restore standalone slave debug and trace output before listener parsing |
+| [#2199](https://github.com/ewe-studios/ewe_platform/issues/2199) | low | Open | The user guide links to `e2e_bad_listen_arg`, and the test links back to the guide. | Link the Firecracker listener test to its usage guide |
 
 ### Enrollment and readiness
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#1704](https://github.com/ewe-studios/ewe_platform/issues/1704) | high | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1704#issuecomment-7657763123) | Issue sandbox invites while the service runs |
-| [#1705](https://github.com/ewe-studios/ewe_platform/issues/1705) | high | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1705#issuecomment-7657764047) | Set the issuer key identifier on managed enrollment certificates |
-| [#1594](https://github.com/ewe-studios/ewe_platform/issues/1594) | medium | Legacy gap confirmed | Legacy native enrollment helper omits the required nonce |
-| [#1967](https://github.com/ewe-studios/ewe_platform/issues/1967) | low | Gap confirmed | Host credentials reuse the error-message size limit |
-| [#1808](https://github.com/ewe-studios/ewe_platform/issues/1808) | medium | Check evidence | WireGuard Create stream can miss the ready guest update |
-| [#1250](https://github.com/ewe-studios/ewe_platform/issues/1250) | medium | Mac readiness tests passed | create_with_progress has no readiness, so the create stream waits on a timer |
-| [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794) | medium | Check evidence | Diagnose intermittent saved WireGuard probe timeout |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#1704](https://github.com/ewe-studios/ewe_platform/issues/1704) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1704#issuecomment-7657763123) | Issue sandbox invites while the service runs |
+| [#1705](https://github.com/ewe-studios/ewe_platform/issues/1705) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1705#issuecomment-7657764047) | Set the issuer key identifier on managed enrollment certificates |
+| [#1594](https://github.com/ewe-studios/ewe_platform/issues/1594) | medium | Open | Legacy gap confirmed | Legacy native enrollment helper omits the required nonce |
+| [#1967](https://github.com/ewe-studios/ewe_platform/issues/1967) | low | Open | Gap confirmed | Host credentials reuse the error-message size limit |
+| [#1808](https://github.com/ewe-studios/ewe_platform/issues/1808) | medium | Open | Check evidence | WireGuard Create stream can miss the ready guest update |
+| [#1250](https://github.com/ewe-studios/ewe_platform/issues/1250) | medium | Open | Mac readiness tests passed | create_with_progress has no readiness, so the create stream waits on a timer |
+| [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794) | medium | Open | Check evidence | Diagnose intermittent saved WireGuard probe timeout |
 
 ### WireGuard transport
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#2095](https://github.com/ewe-studios/ewe_platform/issues/2095) | low | Draft profiles passed | foundation_wireguard reports unused native dependencies without features |
-| [#1249](https://github.com/ewe-studios/ewe_platform/issues/1249) | low | Tower musl build passed | foundation_nativeapis: the TUN data plane does not build for musl (ioctl request type) |
-| [#529](https://github.com/ewe-studios/ewe_platform/issues/529) | medium | Native Windows failure reproduced | foundation_wireguard: does not compile on Windows (Unix-only fd and socket paths) |
-| [#331](https://github.com/ewe-studios/ewe_platform/issues/331) | low | Mac data-plane check passed | foundation_wireguard dataplane_tests has unused imports on non-Linux hosts |
-| [#225](https://github.com/ewe-studios/ewe_platform/issues/225) | low | Gap confirmed | wireguard poll timeouts are constants instead of configuration |
-| [#224](https://github.com/ewe-studios/ewe_platform/issues/224) | low | Gap confirmed | wireguard RelayFrame encode panics on a payload over 2048 bytes |
-| [#222](https://github.com/ewe-studios/ewe_platform/issues/222) | low | Warning absent on Mac | foundation_wireguard build reports an irrefutable if let warning in netio |
-| [#115](https://github.com/ewe-studios/ewe_platform/issues/115) | medium | Partly fixed; gaps remain | foundation_wireguard + netstack: tunnel flapping, misrouting, dead endpoint discovery, socket lifetime, const limits |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#2095](https://github.com/ewe-studios/ewe_platform/issues/2095) | low | Closed | Draft profiles passed | foundation_wireguard reports unused native dependencies without features |
+| [#1249](https://github.com/ewe-studios/ewe_platform/issues/1249) | low | Open | Tower musl build passed | foundation_nativeapis: the TUN data plane does not build for musl (ioctl request type) |
+| [#529](https://github.com/ewe-studios/ewe_platform/issues/529) | medium | Open | Native Windows failure reproduced | foundation_wireguard: does not compile on Windows (Unix-only fd and socket paths) |
+| [#331](https://github.com/ewe-studios/ewe_platform/issues/331) | low | Open | Mac data-plane check passed | foundation_wireguard dataplane_tests has unused imports on non-Linux hosts |
+| [#225](https://github.com/ewe-studios/ewe_platform/issues/225) | low | Open | Gap confirmed | wireguard poll timeouts are constants instead of configuration |
+| [#224](https://github.com/ewe-studios/ewe_platform/issues/224) | low | Open | Gap confirmed | wireguard RelayFrame encode panics on a payload over 2048 bytes |
+| [#222](https://github.com/ewe-studios/ewe_platform/issues/222) | low | Open | Warning absent on Mac | foundation_wireguard build reports an irrefutable if let warning in netio |
+| [#115](https://github.com/ewe-studios/ewe_platform/issues/115) | medium | Open | Partly fixed; gaps remain | foundation_wireguard + netstack: tunnel flapping, misrouting, dead endpoint discovery, socket lifetime, const limits |
 
 ### Host creation and builds
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154) | medium | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2154#issuecomment-7663574156) | Keep image verification metadata inside the native file boundary |
-| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2144#issuecomment-7663573457) | Preserve guest-root path containment under Linux emulation |
-| [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/980#issuecomment-7663928823) | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
-| [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
-| [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
-| [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Draft runner Clippy passed | Sandbox Clippy fails in feature combinations without the CLI |
-| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Draft minimal Clippy passed | Sandbox finite feature profiles expose strict Clippy failures |
-| [#2128](https://github.com/ewe-studios/ewe_platform/issues/2128) | high | Draft Clippy passed | Check the static libkrun archive request without a constant assertion |
-| [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
-| [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |
-| [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Draft Clippy passed | Initialize the retained libkrun firmware handle |
-| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Gap reproduced | Restore strict lint checks for two sandbox CLI profiles |
-| [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Draft profile checks passed | Gate the guest download fixture by the image installer |
-| [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Draft physical verification passed | Lease the private writable disk for a jailed Firecracker image import |
-| [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |
-| [#2138](https://github.com/ewe-studios/ewe_platform/issues/2138) | low | Draft Windows cross-check passed | Keep the reactor out of the native VFS-only dependency graph |
-| [#2139](https://github.com/ewe-studios/ewe_platform/issues/2139) | medium | Published issue reproduced | Published Linux Firecracker installer can stay running after success |
-| [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Mac dispatch tests passed | Local sandbox run requires a remote address |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#944](https://github.com/ewe-studios/ewe_platform/issues/944) | low | Closed | Completed on master #2172. Dark Tower guest and Apple Silicon Kiri checks pass. | foundation_sandbox: DockerContainerOps::exec reports pid 0 and refuses signal |
+| [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154) | medium | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2154#issuecomment-7663574156) | Keep image verification metadata inside the native file boundary |
+| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2144#issuecomment-7663573457) | Preserve guest-root path containment under Linux emulation |
+| [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/980#issuecomment-7663928823) | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
+| [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Open | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
+| [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Open | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
+| [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Open | Draft runner Clippy passed | Sandbox Clippy fails in feature combinations without the CLI |
+| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Open | Draft minimal Clippy passed | Sandbox finite feature profiles expose strict Clippy failures |
+| [#2128](https://github.com/ewe-studios/ewe_platform/issues/2128) | high | Closed | Draft Clippy passed | Check the static libkrun archive request without a constant assertion |
+| [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Closed | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
+| [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Closed | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |
+| [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Open | Draft Clippy passed | Initialize the retained libkrun firmware handle |
+| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Open | An early combined run fails with six errors. Later pinned combined, minimal, and libkrun Clippy checks pass on Tower. Keep open for the remaining exact hosted profiles. | Restore strict lint checks for two sandbox CLI profiles |
+| [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Closed | Draft profile checks passed | Gate the guest download fixture by the image installer |
+| [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Closed | Draft physical verification passed | Lease the private writable disk for a jailed Firecracker image import |
+| [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Closed | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |
+| [#2138](https://github.com/ewe-studios/ewe_platform/issues/2138) | low | Open | Draft Windows cross-check passed | Keep the reactor out of the native VFS-only dependency graph |
+| [#2139](https://github.com/ewe-studios/ewe_platform/issues/2139) | medium | Open | Published issue reproduced | Published Linux Firecracker installer can stay running after success |
+| [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Open | Mac dispatch tests passed | Local sandbox run requires a remote address |
 
 ### Platform dependencies
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Compatible dependency updates pass in draft | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
-| [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Draft Windows cross-check passed | Windows build reports an unused mut in the native staging directory helper |
-| [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Draft Windows cross-check passed | Windows build leaves ShutdownRequested unused in the HTTP server |
-| [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
-| [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Hosted and Tower checks passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
-| [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Tower strict check passed | Installer Linux test helpers fail the strict lint gate |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Open | The compatible subset is on master through #2157. Workspace and linked Firecracker audits improved. Residual crypto and resolver upgrades remain open. | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
+| [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Closed | Draft Windows cross-check passed | Windows build reports an unused mut in the native staging directory helper |
+| [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Closed | Draft Windows cross-check passed | Windows build leaves ShutdownRequested unused in the HTTP server |
+| [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Open | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
+| [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Closed | Hosted and Tower checks passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
+| [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Open | Tower strict check passed | Installer Linux test helpers fail the strict lint gate |

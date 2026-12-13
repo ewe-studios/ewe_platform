@@ -4,6 +4,7 @@
 //! Engine, or without the slave program, prints the report and returns. The
 //! Docker continuous integration (CI) job sets `EWE_SANDBOX_E2E_REQUIRED=1`,
 //! so a skipped run fails there.
+//! See `docs/guides/how-to-run-local-sandboxes.md` for the steps.
 //!
 //! On Linux the tests use the Unix domain socket (UDS) link with
 //! `NetworkMode::None`. On another host they use the Transmission Control
@@ -22,10 +23,12 @@ use foundation_sandbox::native::docker::driver::{
 };
 use foundation_sandbox::native::record::FileRecordStore;
 use foundation_sandbox::shared::command::Command;
+use foundation_sandbox::shared::container::ContainerStatus;
 use foundation_sandbox::shared::control::{
     spawn_detached, DropPolicy, ManagerConfig, SandboxHandle, SandboxManager, SandboxProvider,
 };
 use foundation_sandbox::shared::driver::SandboxDriver;
+use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::ids::SandboxId;
 use foundation_sandbox::shared::spec::{NetworkMode, RootFs, SandboxSpec};
@@ -227,6 +230,14 @@ fn e2e_docker_acceptance() {
     let sandbox = crate::pool::block_on(manager.create(e2e_spec(&image(), default_network())))
         .expect("the sandbox starts from an image with no slave");
     guard.track(&sandbox);
+    let container = sandbox.container().expect("the Docker container handle");
+    let snapshot = container.info();
+    assert_ne!(snapshot.created_unix_ms, 0);
+    assert_eq!(snapshot.status, ContainerStatus::Running);
+    assert_eq!(
+        crate::pool::block_on(container.inspect()).expect("read Docker state"),
+        snapshot
+    );
     let output = crate::pool::block_on(sandbox.run(Command::new(["echo", "hello"])))
         .expect("the command runs");
     assert_eq!(output.stdout, b"hello\n");
@@ -275,6 +286,13 @@ fn e2e_docker_acceptance() {
         .expect("the file is readable");
     assert_eq!(read.stdout, b"data");
     crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
+    let error =
+        crate::pool::block_on(container.inspect()).expect_err("Docker removed the container");
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::SubstrateApi { status: 404, .. }
+    ));
+    assert_eq!(container.info(), snapshot);
 }
 
 #[test]

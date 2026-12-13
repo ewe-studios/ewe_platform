@@ -6,7 +6,7 @@ use std::time::Duration;
 use foundation_connectrpc::{Code, ConnectError, ConnectResult, RpcCtx};
 use foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits;
 use foundation_deployment_cloudflare::deploy::{PreparedWorkerBundle, PreparedWorkerModule};
-use foundation_nativeapis::native::vfs::{NativeFs, native_fs::NativeStagingDirectory};
+use foundation_nativeapis::native::vfs::{native_fs::NativeStagingDirectory, NativeFs};
 use futures::{Stream, StreamExt as _};
 use sha2::{Digest as _, Sha256};
 

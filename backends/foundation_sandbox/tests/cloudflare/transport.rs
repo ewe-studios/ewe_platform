@@ -3,14 +3,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use foundation_sandbox::shared::BoxFuture;
 use foundation_sandbox::shared::cloudflare::testing::transport_round_trip;
 use foundation_sandbox::shared::cloudflare::transport::{ContainerPortTransport, PortSource};
 use foundation_sandbox::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use foundation_sandbox::shared::control::SlaveClient;
 use foundation_sandbox::shared::error::SandboxError;
+use foundation_sandbox::shared::BoxFuture;
 
-use super::support::{self, Harness, block_on};
+use super::support::{self, block_on, Harness};
 
 /// A port that never answers.
 struct Never;

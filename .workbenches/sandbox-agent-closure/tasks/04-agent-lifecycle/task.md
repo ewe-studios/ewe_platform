@@ -12,6 +12,74 @@ The owner approves these seven outcomes. The owner distinguishes a lost response
 | #1005 | Version the migration. Preserve owners, agent registrations and access to existing stored objects. Test migration twice. |
 | #1002 | Persist registrations and credential revocations across Worker instances. Check both after a restart. |
 
+## Model secret references for issue 931
+
+The owner approves a breaking change on 13 December 2026.
+This decision replaces the earlier proposal to keep string inputs.
+The agent service worker (`agent_specs`) owns implementation and verification for specification 83, feature 05.
+
+Use the shared Rust type `SecretRef` for `ApiModelConfig.api_key_secret`.
+A reference identifies a secret by name. It never contains the secret value.
+Both hosts use the same configuration parser. Each host resolves references through its own secret provider.
+
+| Old input | Required replacement |
+| --- | --- |
+| `"OPENAI_KEY"` | `{"kind":"worker_secret","name":"OPENAI_KEY"}` |
+| `"{\"kind\":\"secrets_store\",\"binding\":\"MODEL_KEY\"}"` | `{"kind":"secrets_store","binding":"MODEL_KEY"}` |
+
+Update callers, sample configurations, deployment plans, fixtures and the migration guide together.
+Reject string inputs and invalid references before provider access. Explain the required structure without printing the input.
+
+```mermaid
+flowchart LR
+  A[Read model configuration] --> B{Valid typed reference}
+  B -->|No| C[Return a configuration error]
+  B -->|Yes| D[Resolve through the host provider]
+  D --> E[Use the key in memory]
+```
+
+The shared parser validates the reference before either host requests a secret.
+
+```gherkin
+Scenario: Load a typed reference
+  Given a model names a Worker secret or a Secrets Store binding with a typed object
+  When either host reads the model configuration
+  Then the parser preserves the reference kind and name
+  And the configuration and logs contain no secret value
+
+Scenario: Reject an old string input
+  Given a model uses a plain name or an object encoded inside a string
+  When either host reads the model configuration
+  Then the parser reports the required object format before any secret lookup
+  And the error omits the supplied value
+```
+
+## Shell execution context for issue 191
+
+The owner approves a breaking change to the public tool execution interface on 13 December 2026.
+The agent service worker (`agent_specs`) owns this change.
+
+Pass the Valtron execution context through tool dispatch to every tool implementation.
+Update all callers and implementations together.
+Read process controls and timers from the environment in that context.
+Return a typed error if the required environment is missing.
+Use the existing cross-platform task runner to manage the shell and its descendants.
+
+```mermaid
+flowchart LR
+  A[Dispatch with context] --> B[Start the selected command tree]
+  B --> C{Which event occurs first?}
+  C -->|Completion| D[Collect the command result]
+  C -->|Execution deadline| E[Stop the selected tree and collect its exit status]
+  E --> F[Return one execution timeout]
+```
+
+The runner owns the process tree until it collects the exit status.
+
+Use simulated clocks and process controls to test completion and timeout races.
+Repeat the shell deadline scenario below on Linux, macOS and Windows.
+Verify that the shell and its descendants stop and that an independent command continues.
+
 ## Approved cancellation policy
 
 The owner approves these defaults on 13 December 2026.
@@ -84,3 +152,25 @@ Scenario: The owner explicitly cancels creation
 Keep operations that explicitly depend on a live caller separate. Do not remove cancellation guards globally.
 Test a lost acknowledgement, a duplicate retry, a failed provision, and a cancellation that races completion.
 Never report that a timed-out request created a sandbox without evidence of acceptance.
+
+## Worker storage compatibility
+
+The approved migration preserves records from the index with a composite scope and name key.
+That release addressed each Durable Object by its unscoped name.
+Use the scoped key for index ownership. Keep the previous object address for each migrated row.
+Current records retain their scoped object addresses. New records use scoped addresses.
+
+Use an atomic Cloudflare database (D1) batch to add the version marker with the index change.
+An interrupted migration preserves the prior index. A second Worker verifies the completed schema.
+Exercise two starts against the same D1 database and confirm owners still resolve their prior object addresses.
+
+The full Worker host stores client registration and credential revocation in D1.
+Use separate Worker instances over the same persisted database to verify both records after a restart.
+The thin orchestrator retains its documented per-isolate lifetime.
+
+## Native certificate activity
+
+Use the current native host and the existing certificate client.
+Set a sixty-second minimum between activity writes in the trust configuration.
+Use an injected wall clock to check a first authenticated call, a second call before the limit, and a call at the limit.
+Revoke the certificate and verify that the same connection cannot authenticate its next call.

@@ -17,7 +17,7 @@ use crate::shared::limits::{ArtifactLimits, SandboxLimits};
 use crate::shared::sandboxfile::BaseRef;
 use crate::shared::{BoxByteStream, BoxFuture};
 
-use super::{DecodedUpload, StagedWorkload, invalid, io, stage_workload, start_stage, verify};
+use super::{invalid, io, stage_workload, start_stage, verify, DecodedUpload, StagedWorkload};
 
 pub(super) type WorkloadStager = dyn for<'a> Fn(
         &'a Ctx,

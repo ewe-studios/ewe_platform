@@ -1580,3 +1580,30 @@ The fixture also needs its archive key. Destroy archives the instance before rem
 The test uses independently signed bearer secrets without a client identifier. Client-bound secrets require prior client enrollment.
 
 [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004)
+
+### Worker index and credential persistence
+
+The earliest composite index stored the owner scope and the instance name.
+Revision `313136991` addressed the Durable Object by the unscoped name.
+The migration separates the scoped index key from the original object address.
+Rebuilding the index and writing its version in one Cloudflare database (D1) batch prevents a partial upgrade.
+The oldest objects kept the registration and session settings in memory but stored session data in SQL.
+The index migration cannot recover settings or their links if that Worker never persisted them.
+
+[#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) · [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002)
+
+### Native certificate activity and compatibility
+
+The current native host records last-seen activity on an authenticated call.
+The trust interval controls later writes. The certificate handshake only verifies trust.
+The legacy embedded host continues to enroll certificates. Client-key enrollment and access token refresh use the current native host.
+
+[#682](https://github.com/ewe-studios/ewe_platform/issues/682) · [#802](https://github.com/ewe-studios/ewe_platform/issues/802)
+
+### Remote-only key diagnostic fixture
+
+The operator-key diagnostic test must supply a catalog in the remote-only profile.
+Otherwise startup fails at the earlier model validation step.
+The test uses an empty remote catalog to reach the signing-key diagnostic without loading a model.
+
+[#2175](https://github.com/ewe-studios/ewe_platform/issues/2175)

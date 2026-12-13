@@ -8,9 +8,9 @@ mod relay;
 mod selection;
 mod verify;
 
-pub use activate::NativeWorkloads;
 pub(crate) use activate::remember_selected_stop;
-pub(crate) use pending::{PendingWorkloads, WorkloadCaller, activation_events};
+pub use activate::NativeWorkloads;
+pub(crate) use pending::{activation_events, PendingWorkloads, WorkloadCaller};
 pub use preset::WorkloadStartupSecrets;
 
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
@@ -22,10 +22,10 @@ use std::sync::Arc;
 use foundation_connectrpc::ConnectResult;
 use foundation_context::Ctx;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, SyncFs, VfsFileSystem};
-use futures::{Stream, channel::oneshot};
+use futures::{channel::oneshot, Stream};
 
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::guest_deploy::{WorkloadBegin, WorkloadUpload, receive_workload_bytes};
+use crate::shared::guest_deploy::{receive_workload_bytes, WorkloadBegin, WorkloadUpload};
 use crate::shared::ids::SandboxId;
 use crate::shared::limits::{ArtifactLimits, SandboxLimits};
 

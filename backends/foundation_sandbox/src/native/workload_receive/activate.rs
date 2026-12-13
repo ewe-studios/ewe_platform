@@ -30,7 +30,7 @@ use super::input::{
 };
 use super::selection::{Generation, Selections};
 use super::verify::VfsReader;
-use super::{DecodedUpload, StagedWorkload, invalid, io, relay, stage_workload};
+use super::{invalid, io, relay, stage_workload, DecodedUpload, StagedWorkload};
 
 const WORKLOAD_FIRECRACKER_LAUNCH: &str = "ewe.workload.firecracker-launch";
 const WORKLOAD_SHA: &str = "ewe.workload.sha256";
@@ -459,7 +459,7 @@ impl NativeWorkloads {
         h2: bool,
     ) -> SandboxResult<()> {
         use crate::shared::control::wait_until;
-        use futures::future::{Either, select};
+        use futures::future::{select, Either};
 
         let clock = ctx.clock();
         let deadline = clock.now() + limits.create_deadline();
@@ -562,7 +562,7 @@ async fn create_workload(
     spec: SandboxSpec,
     progress: Option<Progress>,
 ) -> SandboxResult<SandboxHandle> {
-    use futures::future::{Either, select};
+    use futures::future::{select, Either};
 
     let Some(progress) = progress else {
         return control.create(spec).await;
@@ -1051,9 +1051,10 @@ fn program_spec(base: Option<&BaseRef>, port: Option<u16>) -> SandboxResult<Sand
             spec
         }
         _ => {
-            return Err(
-                invalid("a new program sandbox needs an installed or container base image").into(),
-            );
+            return Err(invalid(
+                "a new program sandbox needs an installed or container base image",
+            )
+            .into());
         }
     };
     Ok(spec)
@@ -1200,7 +1201,7 @@ impl ProgramActivation {
         reply: &mut futures::channel::oneshot::Sender<SandboxResult<WorkloadResult>>,
         command: &Command,
     ) -> SandboxResult<WorkloadResult> {
-        use futures::future::{Either, select};
+        use futures::future::{select, Either};
 
         let sandbox = &self.target.sandbox;
         let start = start_program(

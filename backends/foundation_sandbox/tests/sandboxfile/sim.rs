@@ -214,8 +214,8 @@ fn metadata_build_uses_a_local_image_without_a_guest_driver() {
     let image = harness
         .build(&one_step("KERNEL packet-capture"))
         .expect("the local base needs no guest driver");
-    let (_, manifest) = crate::pool::block_on(harness.store.resolve(&image))
-        .expect("the built image resolves");
+    let (_, manifest) =
+        crate::pool::block_on(harness.store.resolve(&image)).expect("the built image resolves");
     assert_eq!(manifest.kernel.as_deref(), Some("packet-capture"));
     assert_eq!(harness.driver.launch_calls(), 0);
     work_is_empty(&harness);
@@ -239,10 +239,9 @@ fn build_network_needs_driver() {
     );
     assert!(format!("{error:#}").contains("Attachment: line 2"));
     assert_eq!(harness.driver.launch_calls(), 0, "no sandbox started");
-    assert!(!progress.iter().any(|value| matches!(
-        value,
-        BuildProgress::StepDone { index: 2, .. }
-    )));
+    assert!(!progress
+        .iter()
+        .any(|value| matches!(value, BuildProgress::StepDone { index: 2, .. })));
 }
 
 #[test]

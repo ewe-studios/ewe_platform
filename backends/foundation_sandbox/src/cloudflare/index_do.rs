@@ -13,22 +13,22 @@ use foundation_context::Ctx;
 use std::sync::Arc;
 
 use super::http::{simple_request, worker_response};
-use crate::host_client::{HOST_IDENTITY_BINDING, HostIdentity};
+use crate::host_client::{HostIdentity, HOST_IDENTITY_BINDING};
 use crate::shared::cloudflare::control::dispatch_streaming;
 use crate::shared::cloudflare::workload::{preflight, resolve_workload_name};
 use crate::shared::guest_deploy::{WorkloadKind, WorkloadPreflight, WorkloadRequirements};
-use crate::shared::rpc::{SandboxService, register_sandbox_service};
+use crate::shared::rpc::{register_sandbox_service, SandboxService};
 use crate::shared::worker_workload::WorkerPublicationTarget;
 
-use crate::shared::BoxFuture;
 use crate::shared::cloudflare::SandboxIndex;
 use crate::shared::control::SandboxInfo;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::ids::{SandboxId, SlaveName};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::ListResponse;
+use crate::shared::BoxFuture;
 
-use super::{INDEX_BINDING, INDEX_PREFIX, LIST_PATH, connect_error_response, read_bounded_body};
+use super::{connect_error_response, read_bounded_body, INDEX_BINDING, INDEX_PREFIX, LIST_PATH};
 
 const RECORD_PREFIX: &str = "sbx:";
 const WORKLOAD_PREFLIGHT_PATH: &str = "/ewe.sandbox.control.v1.SandboxService/WorkloadPreflight";

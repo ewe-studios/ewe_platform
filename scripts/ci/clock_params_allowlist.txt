@@ -31,7 +31,6 @@ backends/foundation_reactor/src/poll/sys/unix/selector/uring.rs  # reactor poll 
 backends/foundation_db/src/core/schema/migrations.rs  # migration runner clock
 
 # Effects and the deterministic simulation harness build the first Ctx.
-backends/foundation_core/src/env.rs  # host Ctx example in a doc comment
 backends/foundation_testing/src/dst.rs  # DST harness builds the simulated clock
 backends/foundation_auth/src/client_auth/cloudflare.rs  # spec 87 TLS provider clock handle
 backends/foundation_auth/src/client_auth/mtls.rs  # spec 87 TLS provider clock handle

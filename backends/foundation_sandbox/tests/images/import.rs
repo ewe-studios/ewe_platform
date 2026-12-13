@@ -104,7 +104,8 @@ impl Harness {
             krun_runner_path: None,
             libkrun_path: None,
             libkrun_probe_timeout: HostConfig::default().libkrun_probe_timeout,
-            terminate_grace: foundation_sandbox::shared::host::HostConfig::default().terminate_grace,
+            terminate_grace: foundation_sandbox::shared::host::HostConfig::default()
+                .terminate_grace,
             mkfs_ext4_path: mkfs_path.or_else(|| Some(directory.path().join("missing-mkfs"))),
             driver_order: vec![DriverId::Firecracker],
             artifact_limits: ArtifactLimits::default(),
@@ -364,12 +365,13 @@ fn cancelled_import_never_publishes_the_work_image() {
     let _serial = crate::control::support::serial();
     let harness = Harness::new(320);
     harness.docker.add_image(IMAGE);
-    harness.docker.set_export(ExportBody::Bytes(vec![0_u8; 1024]));
+    harness
+        .docker
+        .set_export(ExportBody::Bytes(vec![0_u8; 1024]));
     crate::pool::block_on(async {
-        let mut stream = harness.importer.import_with_progress(
-            ImageSource::Docker(IMAGE.to_owned()),
-            Harness::options(),
-        );
+        let mut stream = harness
+            .importer
+            .import_with_progress(ImageSource::Docker(IMAGE.to_owned()), Harness::options());
         stream.cancel();
         loop {
             match stream.next().await.expect("the import reports cleanup") {
@@ -384,10 +386,12 @@ fn cancelled_import_never_publishes_the_work_image() {
                 ImportEvent::Progress(_) => {}
             }
         }
-        assert!(harness.store.list().await.expect("store list").is_empty());
+        assert_eq!(harness.store.list().await.expect("store list").len(), 0);
     });
     assert_eq!(
-        harness.docker.count(|call| matches!(call, Call::Remove(_, true))),
+        harness
+            .docker
+            .count(|call| matches!(call, Call::Remove(_, true))),
         1
     );
     assert!(
