@@ -10,8 +10,7 @@ The tables use original issue titles from GitHub.
 Use Dark Tower and its EweStore build lanes for Linux and Windows checks.
 Avoid Docker writes on Tower while its root filesystem has no space.
 Use the Mac for native macOS, Apple Silicon, and required Mac container checks.
-Use only Kiri for Mac containers. Wait for the owner to finish the MacSSD move.
-Verify the selected runtime before starting a Mac container.
+Use only Kiri for Mac containers. Kiri is ready on MacSSD. Verify the selected runtime before starting a Mac container.
 
 ## Current work
 
@@ -23,6 +22,11 @@ A different sandbox cannot cancel the invocation. A disconnect preserves backgro
 Apple Silicon with an Arm64 Linux Docker guest passes the real managed Docker test.
 The test cancels one group twice, confirms both exit results, and stops the sandbox.
 The local guide describes per-command signals and background requests.
+
+The combined #944/#945 test also passes on Apple Silicon with Kiri Docker 27.5.1 and Ubuntu 24.04 Arm64.
+The initial debug guest exceeds the five-second upload budget. A copy with debug sections removed passes in 2.92 seconds.
+The test checks the current container state, both command outcomes, and the stopped container.
+All 19 Docker simulation tests pass on the same source.
 
 
 Dark Tower boots both guest types and verifies firmware repair. Three startup tests pass for #1707.
