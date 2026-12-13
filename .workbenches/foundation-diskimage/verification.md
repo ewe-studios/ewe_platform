@@ -203,7 +203,8 @@ They use a fake Docker Engine and do not start a guest.
 The importer tests cover cache reuse, nested file read-back, invalid archive cleanup, staged publication, cancellation during a stalled Docker response, and typed timestamp rejection.
 The registry import test uses the native builder and independent ext4 read-back.
 The full registry filter was stopped during its first large blob-cache fixture after five minutes of CPU-bound work.
-Real guest boots and native Linux and Windows checks remain open.
+The Mac guest proof and native Linux checks are recorded below.
+Windows output comparison remains open.
 
 The whole workspace format check reports pre-existing differences in unrelated crates.
 The changed Rust files were formatted directly with rustfmt.
@@ -228,7 +229,8 @@ The changed Rust file passes `rustfmt --check` and `git diff --check`.
 The workspace-wide format check still reports unrelated existing differences.
 Issues [2228](https://github.com/ewe-studios/ewe_platform/issues/2228) and [2234](https://github.com/ewe-studios/ewe_platform/issues/2234) remain open until integration reaches master.
 
-The Linux and Windows guest proofs remain open.
+The native Linux guest proof passes below.
+Windows output comparison remains open.
 
 ## Apple Silicon guest import
 
@@ -250,3 +252,21 @@ No emulator or Docker Engine is necessary for this check.
 The focused suite also passes all 15 tests on Dark Tower Linux in 9.23 seconds.
 Both hosts run the external filesystem checks.
 [Issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218)
+
+## Native Linux guest import
+
+Dark Tower runs the 7.2.3-arch1-3 Linux kernel on Arch Linux x86_64.
+The importer and Firecracker checks use candidate `eb8ee827c1680058fd42948cee90924c8d9681a8`.
+The isolated EweStore lane imports `alpine-amd64-base.tar` with a 256 MiB capacity.
+Its SHA-256 digest is `8f31d09c90eae5e60fa8d6f193c919a9007b3a9d51e4d1341ef623f7a4aa2a7a`.
+The image store records key `bc7b4a612e3ccac8b6ac7b9dbb1a215e`.
+The independent image verifier accepts the published image.
+`e2fsck` 1.47.4 passes all five filesystem checks.
+It reports 534 of 544 files and 2,232 of 65,536 blocks.
+`debugfs` reads `/etc/alpine-release` as `3.22.8`.
+Firecracker 1.18.0 boots the image through the kernel-based virtual machine (KVM).
+The guest prints `3.22.8` and exits in three seconds.
+The image tag, temporary jail, and control group are removed after the boot.
+No Docker service was used.
+Evidence is in `/home/darkvoid/EweStore/workspace-tests/task02-accept-dec946bd0/evidence/`.
+The active Windows guests were left untouched; Windows output comparison remains open.
