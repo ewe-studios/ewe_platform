@@ -1,6 +1,102 @@
 # Progress
 
-Updated 2026-12-12.
+Updated 2026-12-13.
+
+## Active unit
+
+[Story 03: Browse an image gallery](stories/03-browse-image-gallery/STORY.md).
+The owner approves the revised story, scenarios, documentation, and design.
+The scope approval is “Get it done, consider it approved”.
+The owner then authorizes the documentation commit and implementation.
+The story approval checker matches the scope quote to the owner’s message.
+
+The [feature](stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md) records 48 scenarios.
+The [plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md) records the design and test approach.
+Use `examples/ui_gallery` for the `ui_gallery` package.
+The package registers the `gallery_spec` target.
+The first macOS run compiles and executes two empty Gallery cases. Both fail because the product launcher is absent.
+After the HTTP shell exists, real Chromium opens both modes. Both fail because the empty state stays hidden.
+The worktree keeps the raw results in `.gallery-acceptance.local/rust-browser-red.log` and `.gallery-acceptance.local/rust-browser-render-red.log`.
+
+Ten shared Rust scenarios pass in headless Chromium on macOS in both browser modes. The test target passes all 20 cases.
+They cover the empty state, layout, both arrow directions, both thumbnail slide directions, repeated selection, and disabled arrows.
+Both browser modes render the same named shell from shared Rust state in WebAssembly (Wasm).
+The local browser mounts the shell. The remote HTTP response includes the shell.
+The tests request real Server snapshots and image files from the loopback fixture service.
+
+Both file-input smoke checks import a private image and show it after the page reopens.
+The browser network record contains no request for private image data.
+SQLite tests verify a database reopen and a transaction rollback in private browser storage.
+Both browser modes remove a missing private image outside the current validation range and keep the selected image.
+The motion check captures the Gallery before, during, and after a slide in both modes.
+The logs and captures are in `.gallery-acceptance.local/browser/`.
+
+The remaining 38 scenario methods, desktop and mobile hosts, and Gallery lock record are pending.
+Shared native rendering and frame transport still need host evidence.
+
+Prepare the browser host from the assigned worktree on macOS.
+
+```sh
+export CARGO_HOME=/Volumes/MacSSD/worktrees/hello-test-extraction/cache
+bash examples/ui_gallery/web/build.sh
+cargo test --offline --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec -- --test-threads=1
+```
+
+The build needs Node.js, npm, the pinned Wasm binding tool, and the Rust `wasm32-unknown-unknown` target.
+The test needs headless Chromium. The default package output is `.gallery-acceptance.local/pkg`.
+The hosted package registration runs the native tests and checks the WebAssembly build.
+The prepared `browser-tests` run adds the Chromium cases.
+GitHub requires workflow permission to publish the hosted browser preparation. [Issue #2149](https://github.com/ewe-studios/ewe_platform/issues/2149).
+The macOS package runner passes ten native tests in both runs and 20 Chromium cases in the prepared browser run.
+The log is `.gallery-acceptance.local/review-package-test.log`.
+
+The test starts a loopback snapshot service and launches `web/serve.mjs` with Node.js.
+It passes `--bind 127.0.0.1 --port 0 --wasm-dir <dir> --snapshot-endpoint <url>`.
+The launcher prints the listening address. Chromium opens `/?mode=local&gallery=<alias>` or `/?mode=remote&gallery=<alias>`.
+Build the browser bindings with the pinned WebAssembly binding tool and install the browser's locked Node.js packages.
+
+### Shared Gallery services
+
+The Gallery Backend Service stores Server references and Local entries in separate source groups.
+A checked database transaction applies the Server snapshot and rejects a late response.
+The same service opens bounded image ranges and retains the previous ready copy during replacement.
+The Gallery View Service persists selection and theme and publishes committed view state to the host.
+
+On macOS, the locked native library check passes.
+Ten focused tests pass against the Turso adapter. They cover paging, snapshot replacement, retained images, and view state.
+They also cover a late snapshot, an interrupted stream, exhausted image loads, and automatic retry status.
+The constructor test checks typed errors for missing host effects.
+
+```sh
+cargo check --offline --locked -p ui_gallery --lib
+cargo test --offline --locked --profile uat -p ui_gallery --test units
+```
+
+The first range test reproduces an empty gallery after the first Server image fails. The fix loads the next bounded range.
+The test confirms that the first ready image stops this search. [Issue #2147](https://github.com/ewe-studios/ewe_platform/issues/2147).
+
+The missing Local file test checks the image identity and rendering resource key.
+An old report leaves the selection unchanged. A matching report removes the missing image and restores the saved position.
+The native test first identifies the missing service entry point. It passes after the host report is implemented.
+[Issue #2148](https://github.com/ewe-studios/ewe_platform/issues/2148).
+
+These tests check the service and storage boundaries.
+The Gallery host runs supply the evidence for image rendering, control input, and the host file pickers.
+
+### Start the executable specification
+
+1. Register `tests/acceptance/gallery/mod.rs` as the `gallery_spec` test target.
+2. Reuse the Hello and Greeting shared host setup. Give each host module its fixture and protocol driver.
+3. Keep one shared scenario suite. Give each scenario a fresh service, files, saved gallery state, and host session.
+4. Use the fixture context to resolve a unique image or gallery alias for each role. Reuse each alias across steps.
+5. Collect named image, thumbnail, control, message, and transition evidence through the real host.
+6. Use controlled time and each fixture’s own Server and Local data to check retries, sync, and message dismissal.
+7. Register and run each approved scenario before implementing its behavior.
+8. Review the executable specification, map the tests, and lock the approved files after their commit.
+
+The Greeting form shows how to use `ContextualAlias` in shared steps.
+Its fixture gives each scenario its own context, driver, and cleanup.
+Use acceptance results for visible outcomes. Check file metadata, cache bounds, and scheduling rules at their own boundaries.
 
 ## Native route integration
 
@@ -18,10 +114,6 @@ cargo test --locked -p foundation_ui_native --features test-infrastructure --tes
 cargo test --locked -p foundation_ui_native --test integration
 ```
 
-## Active unit
-
-[Story 02: Submit a greeting](stories/02-submit-greeting/greeting-test-plan.md). The owner approves the plan and its design.
-
 ## Greeting module checks
 
 The `greeting_spec` target starts in `tests/acceptance/greeting/mod.rs`.
@@ -36,8 +128,8 @@ Chromium passes all four browser cases.
 The Linux test harness lists only four desktop cases when both host features are active.
 The logs use the prefix `.artefacts/greeting/module-layout-` in the greeting worktree.
 The captures are in `.artefacts/greeting/module-captures/`.
-The complete workbench document check finds five old runtime links.
-[Issue 2103](https://github.com/ewe-studios/ewe_platform/issues/2103) tracks the repair.
+The complete workbench document check passes after commit `697a7122e` repairs five browser runtime links.
+[Issue 2103](https://github.com/ewe-studios/ewe_platform/issues/2103) tracks the repair until the pull request merges.
 
 ### Greeting fixture names
 
@@ -983,11 +1075,52 @@ The run retains captures of the open form, empty submission, entered value, and 
 
 [Library issue](https://github.com/ewe-studios/ewe_platform/issues/2111) · [Editor issue](https://github.com/ewe-studios/ewe_platform/issues/2113)
 
-## Prepare the hosted macOS audit
+## Verify the hosted macOS desktop cases
 
-The audit Plan job stops at the platform iOS example lockfile.
+The earlier audit Plan job stopped at the platform iOS example lockfile.
 The lockfile now records the local JavaScript runtime dependency that `foundation_platform` uses.
-Cargo metadata passes with the lockfile fixed and updates disabled.
-The hosted macOS audit remains pending.
+On 12 December 2026, the hosted Plan checks all nested lockfiles with Cargo updates disabled.
+It passes at revision `8c08535bbe51eea08cfb8ae233b8a84f41db4800`.
 
-[Audit Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48982872775/job/150661817340) · [Lockfile issue](https://github.com/ewe-studios/ewe_platform/issues/2115)
+The macOS 26 job for the same revision runs `foundation_ui_native`.
+It passes two Hello cases, four Greeting cases, and two window inspection cases.
+The Greeting cases cover form opening, empty submission, correction after empty submission, and submission of an entered value.
+The job log records each case and its result.
+
+[Hosted macOS job](https://github.com/ewe-studios/ewe_platform/actions/runs/48987780492/job/150677182079) · [Earlier Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48982872775/job/150661817340) · [Lockfile issue](https://github.com/ewe-studios/ewe_platform/issues/2115)
+
+## Supply the hosted Linux desktop tools
+
+The final pull request 2086 audit reproduces the desktop runner failure at revision `b05625f84`.
+Both Hello cases pass in each session. Greeting passes one case on X11 and two cases on Wayland.
+Window inspection passes five cases in each session.
+
+The Ubuntu 24.04 desktop job now installs `xdotool` for X11 input and `wtype` for Wayland text input.
+It also installs the three packages that the system Python observer needs for access to window data and images.
+The existing package filter and both display sessions stay in use.
+Hosted verification of the corrected job remains pending.
+
+[Final pull request 2086 Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48988161031/job/150705340257) · [Runner issue](https://github.com/ewe-studios/ewe_platform/issues/2124)
+
+## Separate the Swift theme test resources
+
+The native release preview reports `invalid-theme.json` as an extra file in the generated fixtures.
+The two hand-written theme files now use the `ThemeFixtures` test resource directory.
+The binding task still compares the complete generated `Fixtures` directory.
+
+The local binding sync check reports the original difference and passes after the files move.
+The local check uses the temporary UniFFI worktree path correction for issue 2101.
+Both focused Swift theme tests pass with Xcode.
+The tests verify bundle lookup, missing resources, invalid data, and platform class overrides.
+
+[Native binding sync failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48989854632/job/150681654377) · [Fixture ownership issue](https://github.com/ewe-studios/ewe_platform/issues/2126)
+
+## Verify the GPUI Kit control inventory
+
+The owner confirms the local source findings on 13 December 2026.
+The pinned Kit source has 81 Base file modules and 86 Component file modules.
+The checks cover 45 Base showcase modules and 83 Component Story registrations.
+The notes identify reusable behavior, the styled parts, and the limits of the host evidence.
+The study leaves the Ewe dependency choice open. No Kit build or host test runs in this study.
+
+[Study index](research/gpui-kit.md) · [Base inventory](research/gpui-kit-base.md) · [Component inventory](research/gpui-kit-components.md)

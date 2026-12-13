@@ -13,6 +13,7 @@ members = [
   "backends/cloudflare/*",
   "infrastructure/*",
   "examples/platform_demo",
+  "examples/ui_gallery",
   "examples/ui_todo",
   "examples/ui_todo/tools/tasks",
   "apps/answerme-agent",
