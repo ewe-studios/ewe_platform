@@ -16044,31 +16044,50 @@
             return false;
         }).join("\n");
     }
-    function ownTerm(item, term) {
+    function ownTerm(item, term, limits, reachedLimits) {
         const pending = [
             ...item.children
         ].map((element)=>[
                 element,
                 1
             ]);
-        for(let visited = 0; pending.length && visited < 32; visited++){
+        let depthLimited = false;
+        let visited = 0;
+        while(pending.length){
             const [element, depth] = pending.pop();
+            if (depth > limits.termDepth) {
+                depthLimited = true;
+                continue;
+            }
+            if (visited >= limits.termElements) {
+                reachedLimits.add("term-elements");
+                break;
+            }
+            visited++;
             if (collapse(element.textContent) === term) return true;
-            if (depth < 3) {
+            if (depth < limits.termDepth) {
                 for (const child of element.children)pending.push([
                     child,
                     depth + 1
                 ]);
+            } else if (element.children.length) {
+                depthLimited = true;
             }
         }
+        if (depthLimited) reachedLimits.add("term-depth");
         return false;
     }
-    function listSeparators(document1, rendered, limits) {
+    function listSeparators(document1, rendered, limits, reachedLimits) {
         const groups = new Map();
         const marked = collapse(rendered).toLowerCase();
-        for (const item of [
-            ...document1.querySelectorAll("li")
-        ].slice(0, limits.listItems)){
+        const items = document1.querySelectorAll("li");
+        let visited = 0;
+        for (const item of items){
+            if (visited >= limits.listItems) {
+                reachedLimits.add("list-items");
+                break;
+            }
+            visited++;
             if (item.querySelector("li") || !painted(item, document1.defaultView)) continue;
             const text = collapse(item.textContent).replace(/^[^\p{Alphabetic}\p{Number}]*/u, "");
             const separator = text.indexOf("—");
@@ -16078,13 +16097,13 @@
             if (!term || !rest || [
                 ...term
             ].length > limits.termCharacters || term.split(/\s+/u).length > limits.termWords || /[.!?。！？]/u.test(term)) continue;
+            const label = term.toLowerCase();
+            if (!marked.includes(`${label} —`) && !marked.includes(`${label}—`)) continue;
             const start = [
                 ...rest
             ][0];
             const description = /\p{Alphabetic}/u.test(start) && !/\p{Lowercase}/u.test(start);
-            if (!description && !ownTerm(item, term)) continue;
-            const label = term.toLowerCase();
-            if (!marked.includes(`${label} —`) && !marked.includes(`${label}—`)) continue;
+            if (!description && !ownTerm(item, term, limits, reachedLimits)) continue;
             const group = item.parentElement?.parentElement ?? null;
             groups.set(group, (groups.get(group) ?? 0) + 1);
         }
@@ -16096,9 +16115,16 @@
         const body = document1.body;
         if (!body) return null;
         const text = body.innerText ? withoutSeparators(body.innerText, document1) : body.textContent ?? "";
+        const reachedLimits = new Set();
+        const separator_count = listSeparators(document1, text, limits, reachedLimits);
         return {
             text: text.replace(/[\ud800-\udfff]/gu, "\ufffd"),
-            separator_count: listSeparators(document1, text, limits)
+            separator_count,
+            ...reachedLimits.size ? {
+                separator_limits: [
+                    ...reachedLimits
+                ]
+            } : {}
         };
     }
     const headings = "h1, h2, h3, h4, h5, h6";
@@ -16109,6 +16135,20 @@
         "template",
         "noscript"
     ]);
+    const separatorLimits = {
+        "list-items": [
+            "listItems",
+            "List item scan"
+        ],
+        "term-elements": [
+            "termElements",
+            "List term element search"
+        ],
+        "term-depth": [
+            "termDepth",
+            "List term depth"
+        ]
+    };
     function headingText(element) {
         const pending = [
             ...element.childNodes
@@ -16145,6 +16185,8 @@
                 minimumGroup: 3,
                 termCharacters: 60,
                 termWords: 6,
+                termElements: 32,
+                termDepth: 3,
                 ...body
             };
         }
@@ -16180,6 +16222,10 @@
             if (facts.includes("body-copy")) {
                 snapshot.body_copy = measureBodyCopy(this.#document, this.#bodyLimits);
                 if (!snapshot.body_copy) notes.push("The document has no body.");
+                for (const limit of snapshot.body_copy?.separator_limits ?? []){
+                    const [key, label] = separatorLimits[limit];
+                    notes.push(`${label} reached its limit of ${this.#bodyLimits[key]}.`);
+                }
             }
             if (!facts.includes("headings")) return snapshot;
             snapshot.headings = [];

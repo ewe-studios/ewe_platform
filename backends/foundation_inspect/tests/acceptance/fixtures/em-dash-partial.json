@@ -1,0 +1,44 @@
+{
+  "snapshot": {
+    "version": 1,
+    "surface": "browser",
+    "target": "body-copy",
+    "document": "copy-document",
+    "headings": null,
+    "notes": [
+      "List item scan reached its limit of 3.",
+      "List term depth reached its limit of 1."
+    ],
+    "body_copy": {
+      "text": "Plan — First. Cost — Second. Usage — Third. Four — five — six — seven — eight — nine — ten.",
+      "separator_count": 3,
+      "separator_limits": [
+        "list-items",
+        "term-depth"
+      ]
+    }
+  },
+  "expected": {
+    "check": "em-dash-overuse",
+    "surface": "browser",
+    "target": "body-copy",
+    "status": "unknown",
+    "severity": "advisory",
+    "findings": [],
+    "inputs": {
+      "separator_count": 3,
+      "separator_limits": [
+        "list-items",
+        "term-depth"
+      ]
+    },
+    "evidence": {
+      "document": "copy-document"
+    },
+    "notes": [
+      "List item scan reached its limit of 3.",
+      "List term depth reached its limit of 1.",
+      "The list separator count is incomplete."
+    ]
+  }
+}

@@ -22,13 +22,28 @@ pub struct Heading {
     pub footer: Option<String>,
 }
 
+/// A collection limit that leaves the list separator count incomplete.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SeparatorLimit {
+    /// The collector stops before it scans every list item.
+    ListItems,
+    /// The collector stops before it reads every element in a list term search.
+    TermElements,
+    /// The collector skips deeper elements in a list term search.
+    TermDepth,
+}
+
 /// Measured body copy for punctuation checks.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct BodyCopy {
     /// Raw body text after surface-specific non-prose exclusions.
     pub text: String,
-    /// The number of counted marks that serve as list separators.
+    /// The number of observed list separators. The count can be partial.
     pub separator_count: u32,
+    /// Limits that prevented a complete count. An empty list means the count is complete.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub separator_limits: Vec<SeparatorLimit>,
 }
 
 /// The observations collected for one application state.

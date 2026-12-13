@@ -72,7 +72,7 @@ flowchart LR
 
 Each adapter identifies the evidence it can supply. Pure rules inspect those values without opening a browser or launching an application.
 
-- Move the collector behind the existing [foundation-ui-stats.js](../backends/foundation_wasm_ui/runtimes/foundation-ui-stats.js) entry into the inspection package. Consumers import its public modules.
+- Move the collector behind the existing [foundation-ui-stats.js](../backends/foundation_wasm_jsruntime/runtimes/foundation-ui-stats.js) entry into the inspection package. Consumers import its public modules.
 - Register observation and rule modules through the tooling entry. Development and tests load `bundle.tools.js`. Production loads `bundle.js`.
 - Keep browser session control, viewport selection, screenshots, and error-event collection in [foundation_browser](../backends/foundation_browser).
 - Use `HTMLParser::parse` for file processing or when a caller needs a structured tree from a supplied HTML fragment.
