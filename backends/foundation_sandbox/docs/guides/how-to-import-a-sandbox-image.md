@@ -27,6 +27,37 @@ An invalid timestamp prevents image publication.
 
 The same command accepts a gzip-compressed tar archive. It also accepts a Docker image when the local Docker Engine has that image.
 
+## Build from a context outside the working directory
+
+The build command writes portable guest files to a `builds` directory inside its context.
+The context can use a relative or absolute path.
+The image store must contain the base image named by the `FROM` step.
+
+Run these commands on the operator host from a directory outside the build context.
+
+```sh
+mkdir -p /tmp/app-context
+cat > /tmp/app-context/Sandboxfile <<'EOF'
+FROM image:base
+ENV APP_MODE=production
+EOF
+ewe_sandbox image build --tag app /tmp/app-context
+ls /tmp/app-context/builds/guest.ext4 /tmp/app-context/builds/guest.json
+```
+
+The command prints `app`. The two files appear under `/tmp/app-context/builds`.
+For a relative context, pass its path from the working directory, such as `app-context`.
+The files then appear under `app-context/builds`.
+Remove only the generated output and image when you finish.
+
+```sh
+rm -rf /tmp/app-context/builds
+ewe_sandbox image rm app
+```
+
+The command-line regression test builds from both relative and absolute contexts while its file provider uses a separate working directory.
+It checks that both exports stay inside the selected context.
+
 ## Boot the image on Linux
 
 Run these commands on the Linux execution host. The host needs a configured guest driver to run the image.

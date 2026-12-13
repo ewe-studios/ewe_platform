@@ -1,6 +1,6 @@
 # import_1637 progress
 
-14 December 2026 · 33 issues · 4 open · 29 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
+14 December 2026 · 33 issues · 5 open · 28 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
 
 ## Current assignment
 
@@ -19,9 +19,9 @@ Tower verified #2218 timestamp handling and #2228 registry-test sizing on master
 | --- | --- | --- | --- | --- |
 | [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Closed | The static resolver test passes on Dark Tower Arch. The exact hosted AMD64 package installs libkrun and verifies catalog assets on glibc 2.44. See [Arch package verification](#arch-packaged-operator-and-resolver-verification-on-14-december-2026). | Staged AMD64 operator crashes in host name resolution on Arch Linux |
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Closed | Master #2157 accepts the package root directory. The signed installer and packaged operator boot pass in run 49106191533. See [hosted release verification](#hosted-release-verification-on-14-december-2026). | Sandbox installer rejects the packaged archive root directory |
-| [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Open | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
+| [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Open | Topic fix and separate-context CLI test pass; await master verification. See [context export verification](#sandboxfile-export-context-on-14-december-2026). | Sandboxfile export fails when the context differs from the working directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Closed | Completed on master #2172. Native macOS, Linux, and Windows each pass 41 checks. Measured peak is 128 KiB per operation. | Bound memory use in BlobDelta file operations |
-| [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) | low | Closed | `ImageLimits` now sets the receipt read limit. The default and custom limit tests pass, and oversized receipts trigger a full recheck. See [receipt-limit verification](#verification-receipt-limit-configuration-on-14-december-2026). | Configure the image verification receipt size limit |
+| [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) | low | Open | Topic fix and receipt-limit tests pass; await master verification. See [receipt-limit verification](#verification-receipt-limit-configuration-on-14-december-2026). | Configure the image verification receipt size limit |
 | [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194) | high | Closed | Master includes the protected-home workflow. Replacement rehearsal `49106191533` passes the protected-home boot. See [hosted release verification](#hosted-release-verification-on-14-december-2026). | Use a protected home in the privileged sandbox release proof |
 
 ### Image import and storage
@@ -196,8 +196,17 @@ This verifies [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) o
 The `with_verification_receipt_max_bytes` builder sets a custom read limit.
 The verifier reads at most the configured limit plus one byte and ignores a larger receipt.
 The new test proves that an oversized valid receipt triggers a full disk recheck.
-The image store test suite passes 11 tests with locked offline dependencies.
+The targeted test passes one case. The image store test suite passes 11 tests with locked offline dependencies.
 See [issue 2198](https://github.com/ewe-studios/ewe_platform/issues/2198).
+
+### Sandboxfile export context on 14 December 2026
+
+The CLI now places `builds` under the selected build context.
+The command-line regression builds from relative and absolute contexts outside the file provider root.
+Both builds publish the disk and manifest inside their context.
+The targeted test passes one case with locked offline dependencies.
+The user guide documents both context forms and cleanup.
+See [issue 2168](https://github.com/ewe-studios/ewe_platform/issues/2168).
 
 ### Docker container information
 
