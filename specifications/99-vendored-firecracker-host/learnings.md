@@ -565,3 +565,4 @@ The utility uses the host network lookup configuration and reads its own C libra
 The operator reads the results in order and waits for the utility to exit.
 A missing utility returns a typed input and output error. Numeric addresses still resolve.
 [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145)
+The runtime can keep its verified bundled firmware when a network lookup fails.

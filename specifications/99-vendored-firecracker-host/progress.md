@@ -788,7 +788,7 @@ Dark Tower installs the exact AMD64 preview archive from the failed hosted boot 
 The installed operator digest matches the hosted archive member.
 [Installed preview guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#install-the-signed-preview-package) · [Hosted boot failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150761265740) · [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146)
 
-### Physical Arm64 release package boot
+### Virtualized Arm64 Linux release package boot
 
 The Apple M5 runs a disposable Debian 13 Arm64 host with nested virtualization.
 The Linux kernel creates a virtual machine through the Kernel-based Virtual Machine (KVM) device.
@@ -811,5 +811,12 @@ Hosted signed publication and exact current preset installation remain separate 
 The Dark Tower static Linux resolver check keeps IPv4, IPv6, scoped address and port behavior.
 A private mount hides getent. The second check reports a typed error for a host name and resolves a numeric address.
 The release package uses the same static Rust compiler target feature for the operator and its dependencies.
-The current hosted package and installed boot are checked on the consolidated release branch.
+The linked Dark Tower operator has no executable interpreter or required shared library.
+Its Secure Hash Algorithm 256 (SHA-256) digest is `3c1100f89e46337001eb729917458ed91d1b39a39c6e7fa4e036c1e43ed30216`.
+The signed preview installs on Arch Linux with GNU C Library (glibc) 2.44.
+The process trace confirms the host getent tool resolves `api.github.com`.
+Install and doctor checks pass. The installed catalog matches the local version 6 file.
+The libkrun guest reports Linux 6.12.62 and Alpine 3.22.8. The agent program runs and the disk digest is unchanged.
+With getent absent, the packaged install uses the verified bundled firmware and local catalog.
+The [artifact-only workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536) checks the consolidated hosted package and installed boot.
 [Installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145)
