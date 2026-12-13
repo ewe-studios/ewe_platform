@@ -8,6 +8,8 @@ A report can describe an old failure. Check the current code before a repair.
 
 ## Resume on either machine
 
+[Current draft pull request #2170](https://github.com/ewe-studios/ewe_platform/pull/2170)
+
 1. Fetch master and the consolidated branch.
 2. Read this handoff from the consolidated branch. Use the assigned worker directory and read its progress record.
 3. Check local changes before you switch branches. Preserve any uncommitted evidence.
@@ -26,10 +28,10 @@ git show origin/consolidation/sandbox-handoff-refresh:.workbenches/resumables/sa
 
 ## Current baseline on 13 December 2026
 
-Master `8d0b08bb1` includes the disk image builder from #2143 and the previous release follow-up from #2157.
+Master `60469ec6c` includes the disk image builder from #2143 and the previous release follow-up from #2157.
 The previous reconciliation has no unique file changes. [Disk image merge](https://github.com/ewe-studios/ewe_platform/pull/2143) · [Release merge](https://github.com/ewe-studios/ewe_platform/pull/2157)
 
-The new draft includes the verified unary cancellation repair for #1564 and the BlobDelta measurements for #2141.
+Merged pull request #2169 adds the verified unary cancellation repair for #1564 and the BlobDelta measurements for #2141.
 The local lockfile checks passed before the prior drafts merged. Hosted checks remain separate.
 [Merged #2169 checks](https://github.com/ewe-studios/ewe_platform/pull/2169/checks)
 
