@@ -1722,3 +1722,7 @@ The local envelope regression checks that the application rejects those bytes.
 Cloud Key Management Service (KMS) requires the same AAD for encryption and decryption.
 
 [Upstream service](https://github.com/slokam-ai/localgcp/blob/851a7e08bb0981b207139131c8207f1bd10cd5b2/internal/kms/service.go#L157-L190) · [Cloud KMS documentation](https://cloud.google.com/kms/docs/additional-authenticated-data)
+
+A direct decrypt check distinguishes the emulator's successful response from the application's envelope rejection.
+The same test uses the right key with changed authenticated data and the wrong key with the original data.
+Both calls return a successful response from localgcp 0.6.0.

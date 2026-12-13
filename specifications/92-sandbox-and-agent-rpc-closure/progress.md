@@ -2595,3 +2595,8 @@ The output identifies the application's authenticated encryption check as the re
 The emulator stops at test completion.
 
 [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117)
+
+A direct remote procedure call on Apple Silicon confirms the localgcp 0.6.0 limitation.
+The right key returns the original message when the caller changes the authenticated data.
+The wrong key returns different bytes with a successful status.
+The existing envelope test still rejects the wrong-key result. The test stops the emulator.

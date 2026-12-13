@@ -326,3 +326,9 @@ The upstream localgcp 0.6.0 release and main branch still omit additional authen
 The existing Apple Silicon wrong-key regression passes and stops the emulator.
 
 [Worker route receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-worker-route-response) · [Personal Worker prerequisites](../../../../specifications/83-agent-rpc-serving-system/progress.md#personal-worker-prerequisites) · [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117)
+
+A direct localgcp check confirms that changed authenticated data returns the original plaintext.
+The wrong key returns different bytes with a successful status. The envelope still rejects those bytes.
+The preview operator reports zero Cloudflare registrations. The saved Tower endpoint reports no route.
+The refreshed account inventory shows zero Worker scripts, Access applications, and container applications.
+The Access organization still returns HTTP 403 with provider error 10000.
