@@ -18,7 +18,13 @@ Keep the three workbenches separate. Coordinate edits and use one consolidated p
 
 Both pull requests now belong to the merged baseline. Check the latest runs on `master` before starting new work.
 The coordinator owns the handoff. Check current assignments before editing shared files.
-Base the next shared branch on current `master`. Keep all workers in the same checkout.
+## Current assignments
+
+Use `feature/ui-gallery-foundations` for both assignments. See the [handoff](../foundation_ui_platforms/handoff.md#parallel-assignments) for scope and checks.
+
+- `gallery_owner` finishes Gallery Story 03 and collects local and server evidence on each host.
+- `ui_foundations` builds shared component infrastructure and consolidates the platform crates in parallel.
+- Hold platform stories until both tracks pass review. Then `ui_foundations` owns the remaining stories, components and integration.
 
 [Pull request 2086][pr] and [pull request 2123][followup-pr] already merge into `master` at `855ad2c6c` and `89f1b1a30`, respectively.
 Do not push new work to any merged pull request.
@@ -32,7 +38,7 @@ The component workbench records a local pass for all 42 nested manifests. Check 
 | [Components and Base][platform-catalog] | Eight stories cover 28 scenarios. The source map lists 81 Base modules and 86 Component modules. | Use the [nine feature plans][platform-work] and [evidence table][platform-evidence]. Stories 03 to 08 need implementation and host evidence. |
 | Language | The extractor produces message tables in both locale files. The consumer checks source text against rendered operations. | Check mounted labels, focus, private values and the older receiver in local and server modes. |
 | Choose | Chromium passes the server document and full frame switch check. | Run browser-local Rust, desktop and mobile input. Check assistive activation and speech. |
-| [Gallery][gallery] | Ten of 48 shared scenarios pass in both Chromium modes. These produce 20 passing cases. Ten native service tests pass. | Implement the other 38 scenarios. Verify desktop and mobile rendering, file selection and frame delivery. Check [hosted browser setup](https://github.com/ewe-studios/ewe_platform/issues/2149). |
+| [Gallery][gallery] | Ten of 48 shared scenarios pass in both Chromium modes. These produce 20 passing cases. Ten native service tests pass. | Implement the other 38 scenarios. Verify desktop and mobile rendering, file selection and frame delivery. Verify hosted results after [the workflow change](https://github.com/ewe-studios/ewe_platform/pull/2173). |
 | [Inspection][inspection-coverage] | The catalog lists 62 rules. Two have implementations. The [verification record][inspection-proof] reports 25 acceptance passes and nine browser replay examples. | Track the other 60 rules separately. Collect fresh device reports. Use an isolated desktop for live input. |
 | Hello and Greeting | All 76 files match the former renderer checkout. The manifest, helpers and inspection suite match. | Preserve the [host evidence](#delivered-work-and-verification). Recheck affected scenarios after adapter changes. |
 
