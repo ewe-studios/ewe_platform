@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use crate::config::{get_profile, DisplayMode};
+use crate::config::{DisplayMode, get_profile};
 use clap::ArgMatches;
 use foundation_context::Ctx;
 
