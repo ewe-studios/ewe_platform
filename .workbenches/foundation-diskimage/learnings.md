@@ -86,6 +86,15 @@ The default image size is 4,096 MiB, so two default imports build eight GiB of d
 Use an explicit test capacity while keeping the blob retention assertions unchanged.
 See [issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228).
 
+## Keep image building async
+
+The sandbox importer previously drove the disk builder future with `futures::executor::block_on` inside a background job.
+The disk builder already sends its blocking filesystem preparation to `blocking::unblock`.
+Await its future through the import cancellation race instead of adding a second executor boundary.
+The cancellation race sets the builder token and waits for staged cleanup before it returns.
+The boundary test catches the synchronous drive, and the stalled-body test confirms import cancellation still cleans up.
+See [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260).
+
 Linux-only release staging must be compiled on Linux.
 macOS importer tests do not compile that conditional route.
 The release path previously called a removed reader helper.

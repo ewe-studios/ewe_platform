@@ -8,6 +8,15 @@ Continue the approved [Task 02](tasks/02-integrate-sandbox-import/task.md) in th
 The owner approved revision `6a835841f268de7a876a30ca029164f596a55f27` on 13 December 2026.
 The integration source is candidate `eb8ee827c` on master base `e3772ac4d`.
 
+## Importer async boundary repair
+
+On 14 December 2026, branch `fix/2260-importer-async` starts from master revision `c090346bc`.
+The importer now awaits the disk builder through its existing cancellation race.
+The boundary check passes 1 test, the importer suite passes 15 tests, and the registry suite passes 7 tests on this candidate.
+The importer tests include stalled Docker cancellation and cleanup.
+The Linux-only release layer route and Windows output comparison still need their assigned host checks.
+Track the blocking-drive regression in [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260).
+
 ## Done
 
 - Merged [the overlay copy repair](https://github.com/ewe-studios/ewe_platform/pull/2142).
