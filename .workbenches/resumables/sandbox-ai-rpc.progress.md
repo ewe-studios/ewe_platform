@@ -45,6 +45,134 @@ It preserved branch refs, shared Cargo caches, and active proof outputs.
 The cleanup checkpoint measures 35.9 GiB against the 80 GiB limit. All 15 target links pass inspection.
 The Mac uses per-worktree Cargo homes and targets on MacSSD.
 
+## Restart the coordinator
+
+This shared handoff is the current source for issue counts, owners, approvals, and next actions.
+Worker records and previous workbenches retain detailed evidence. Their old totals and approval labels can be stale.
+Read the [closure workbench](../sandbox-agent-closure/WORKBENCH.md), its goal and story records, and the relevant feature plan before work.
+
+Load the project `AGENTS.md` before running tasks. If the worktree has no shared guide, read `$HOME/Dev/ewe_platform/.agents/AGENTS.md`. Use this tracked handoff path.
+Start in an assigned worktree. The Mac main checkout has local work, last observed at `5081fc908`.
+Read both the working copy and its Git diff before using this record there.
+The integration worktree is the only place to edit the shared handoff for delivery.
+
+```sh
+cd "$HOME/Dev/ewe_platform/.worktrees/closure-integration"
+handoff=.workbenches/resumables/sandbox-ai-rpc.progress.md
+git status --short --branch
+git diff -- "$handoff"
+git diff --cached -- "$handoff"
+git fetch origin master
+gh pr view 2177 --json state,headRefName,headRefOid,baseRefOid,mergeable
+git worktree list --porcelain
+```
+
+If the draft is open, fetch its reported branch and compare the local and remote revisions.
+
+```sh
+branch=consolidation/sandbox-inspection-and-agent-persistence
+git fetch origin "$branch"
+git log --left-right --cherry-pick --oneline "origin/$branch...HEAD"
+git diff "origin/$branch" -- "$handoff"
+```
+
+A difference is expected when someone has local notes. Inspect both versions and preserve unique changes.
+Compare the recorded base, local Git history, pending patches, and remote draft before switching branches.
+If the draft merged, verify the squash against freshly fetched master. Keep only commits with unique verified changes.
+The coordinator checks owner approvals and assigns one worker for each lane. Host worker `host_specs` is the sole integrator for the shared draft.
+The integrator starts the next approved draft from master in the existing integration worktree.
+A listed role is an assignment and may have no running command or session.
+After an interruption, check the local status, remote revision, job state, and the last worker receipt.
+Ask each current worker for the exact source, tests, proof location, blocker, and next action.
+Collect the reports before restarting any command or assigning the same work.
+Push only the assigned topic by fast-forward. Verify the remote revision, pull request scope, and relevant checks.
+For a main checkout refresh, the owner can stage the remote text separately and combine it with the local file.
+A remote read or background check does not authorize changing the main checkout or merging.
+
+### Current and historical ownership
+
+Mac paths below are relative to `$HOME/Dev/ewe_platform/.worktrees`. Linux scratch paths are on Dark Tower.
+Current remote references and readbacks take priority over the last known values in this table.
+
+| Lane | Worktree and last known branch or revision | Start here and stop condition |
+| --- | --- | --- |
+| Integration, `host_specs` | `closure-integration`, `consolidation/sandbox-inspection-and-agent-persistence` at `7f13e0cc0` before this runbook. Product baseline `9590a72a3`, master `00b57f359`. | Review [draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177), check exact job revisions, and reconcile only the assigned topic. Wait for hosted results or report external capacity. The owner merges. |
+| Host, operator, and sandbox runtime, `host_specs` | `release-producer`, `fix/944-managed-command-cancellation` at `0578dd171`. Preserve its untracked `.libkrun-import-proof.7VDmRc/`. The old Tower `$HOME/Dev/ewe-worktrees/release-producer` checkout contains dirty historical release work. | Keep #2195 proof on Tower. Review exact master before closing verified issues. #447 residual upgrades need a reviewed compatibility plan. Use a current isolated Tower source copy under EweStore for Linux instead of modifying the old checkout. |
+| Agent, API, and Cloudflare, `agent_specs` | `fix-personal-grants`, `docs/agent-backlog-master-evidence` at `4fdf55964`. Previous `fix/agent-worker-persistence` topic ends at `e50e43b07`. | Follow #2177 guard, format, and AgentRPC checks. #1702 and #1802 still need a clean Linux generation check. Hosted #2167, #1784, and #1881 need approved Access, two authorized owners, and two working control planes. Keep #931 open until the owner approves the typed field and compatibility plan. |
+| Release package, guest backlog, and disk integration, `tower_checks` | `foundation-diskimage`, release topic `fix/sandbox-release-proof-home` at `57f53c18f` and disk topic `feature/sandbox-diskimage-integration` at `05b3f3df5`. These topics share one worktree. Use them in sequence. | Monitor #2194 rehearsal and #2076 input eligibility. Record the disk baseline independently. Task 02 production implementation waits for approval. |
+| Historical guest and image work, `import_1637` | `fix-stop-dropped-future`, `fix/sandbox-guest-followup` at local `92374f6d5`. Original #1637 fix `331b33e6d`. | `tower_checks` succeeds this worker. Preserve the local topic and ignored `.tmp/issue-1637/`, `.tmp/sandbox-guest-followup/`, and `.tmp/sandbox-image-followup/`. Consult the historical proof before replaying a guest change. |
+| Historical disk builder, `diskimage` | Prototype [#2143](https://github.com/ewe-studios/ewe_platform/pull/2143) on master and separate [overlay repair #2142](https://github.com/ewe-studios/ewe_platform/pull/2142). | `tower_checks` succeeds the prototype owner. Use the same Mac worktree in the disk row for pending integration. Keep the overlay and BlobDelta receipts separate. |
+| Historical signed bootstrap and integration, `lookup` | Historical `closure-integration` and `fix-stop-dropped-future` evidence, `consolidation/sandbox-agent-reliability`, and [merged #2108](https://github.com/ewe-studios/ewe_platform/pull/2108). Installer inventory references `20cac7479` and `0e3fa4f5a`. | `host_specs` succeeds integration ownership. `agent_specs` retains native installer and runtime compatibility evidence. `tower_checks` owns current signed release package checks. Reuse the recorded fixtures and guides. |
+| Historical Firecracker documentation | `closure-firecracker`, `docs/sandbox-operator-guide` at `8bf61ca6e`. | Preserve the unique doctor source snapshot, patches, and fixtures. It is an archive lane. Use current assigned branches for new work. |
+
+Preserve ignored proof files and check live users before any cleanup.
+Four retired worktrees and their empty storage scaffolding are already removed. Their branch refs remain.
+Keep the older preset and Spec 99 worktrees until an owner-approved equivalence and artifact check completes.
+The historical Mac build scripts predate the current storage and Kiri rules.
+Read their evidence and apply the current machine rules before reusing their commands.
+
+### Build and proof commands
+
+On Mac, run native checks from the assigned worktree. Read [the MacSSD storage guide](../../docs/build-storage.md).
+The setup command prints the worktree Cargo home and links its target.
+The registry and Git caches are shared through symlinks. Each worktree keeps separate Cargo locks.
+Allow ordinary lock contention. Do not override the target path or move data while a build uses it.
+
+```sh
+unset CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR
+storage_home=$(scripts/build-storage.sh setup) && export CARGO_HOME="$storage_home"
+readlink target
+scripts/build-storage.sh status
+docker --context kiri version --format '{{.Server.Os}} {{.Server.Arch}} {{.Server.Version}}'
+```
+
+Use Kiri only for Mac containers. Select its context explicitly for each test.
+Use Dark Tower EweStore for general Linux and Windows work. Use a separate output directory for each test lane.
+Verify free space before starting. Keep Tower Docker writes paused while its root volume is full.
+Reuse only the approved disposable Windows guest. Check its owner and host-key pin. Never publish connection details or credentials.
+
+| Proof | Command and evidence |
+| --- | --- |
+| Sandbox format and lint | `cargo +nightly-2026-09-20 fmt -p foundation_sandbox -- --check`. On Tower, use `cargo +nightly-2026-09-20 clippy --locked --profile uat -p foundation_sandbox --features operator-cli,testing,cloudflare,slave,docker,firecracker --all-targets --no-deps -- -D warnings`. The EweStore lane is recorded in `closure-integration/.tmp/2177-tower-lint-path`. |
+| Physical Firecracker and guest CLI | Use the same Tower lane and follow its pinned Firecracker 1.18.0, Linux 6.1.155, and root filesystem artifacts. Confirm access to the Kernel-based Virtual Machine device, `/dev/kvm`. Set the verified guest and monitor paths from the lane. Run `cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_sandbox --features cli,testing,slave,docker,firecracker --test mod firecracker::e2e::e2e_bad_listen_arg -- --exact`. Receipts are `e2e-drained.log`, `e2e-drained-*.log`, `slave-cli-invalid-listen.log`, and `e2e-command-normal.log`. |
+| Kiri and local AgentRPC | Run `cargo +1.98.0 test --locked -p foundation_sandbox --features docker,testing --test mod docker::sim::` for simulation. The physical Docker test is `docker::e2e::e2e_docker_acceptance` in that target. Use Kiri, the verified stripped Arm64 guest, and the cached Ubuntu Arm64 image. The migration and reset checks are in the [Worker example guide](../../examples/cf-agent-rpc/README.md). Receipts and the stripped guest digest are under `closure-integration/.tmp/2172-checks/`. |
+| Agent guard, formatter, and Worker lifecycle | Run `cargo +1.98.0 test --locked -p foundation_ci --test integration runtime_guards::time_guard_skips_firecracker_and_checks_the_linked_host -- --exact --nocapture` after preparing the pinned Firecracker tree. For platform formatting run `cargo +nightly-2026-09-20 fmt -p foundation_deployment_platform --check`. For the local reset run `cargo +1.98.0 test --locked -p foundation_toolings --features cf-worker-tests --test cf_examples cf_agent_rpc_serves_connect -- --exact --nocapture` with the pinned Worker tools. Guard logs are in `fix-personal-grants/.artefacts/agent-issue-checks/`. Worker lifecycle and private Access evidence are in `fix-personal-grants/.artefacts/hosted-agent-acceptance/`. |
+| Original #1637 import | Preserve `fix-stop-dropped-future/.tmp/issue-1637/evidence/fixed-package-verification-commit-cap.log`. The signed Mac package imports 150,026,240 bytes and verifies all 143 files. For new checks use the [import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) and an isolated image store. |
+| Disk baseline and BlobDelta | On Tower, use `$HOME/EweStore/workspace-tests/foundation-diskimage.erRYisad/integration-baseline-00b57f359/source`. Run `cargo +1.98.0 test --locked --profile uat -p foundation_diskimage`, then the sandbox `images::` and `sandboxfile::` test groups with `images,testing`. The native Mac receipt uses `foundation-diskimage/.tmp/task02-mac-baseline.yQiJUoPj`. For the exact Mac BlobDelta regression use `cargo +1.98.0 test --locked --profile uat -p foundation_nativeapis --features vfs-native,vfs-d1,vfs-r2 --test blob_delta_vfs --test d1_delta_vfs --test r2_delta_vfs`. The three-host comparison is in the [disk verification record](https://github.com/ewe-studios/ewe_platform/blob/763f13e8f63dc69d67d8bf0aac5d4cfb5a65a8b8/.workbenches/foundation-diskimage/verification.md). |
+| Protected release boot | Use the [staged release guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md). Tower receipts are under `$HOME/EweStore/workspace-tests/foundation-diskimage.erRYisad/preset-v6/repair-2145/hosted-49058127975/`. Keep the archive checksums, isolated installation, and both guest boot receipts. The isolated comparison, the original import replay, and the Docker inspection records also remain in separate directories below the Tower work lane. Do not publish during the artifact-only rehearsal. |
+
+For local AgentRPC migration and hosted identity fixtures, use the pinned Wrangler JavaScript entry.
+The fixture credentials remain local. Provider deployment and account changes require the approved task.
+
+```sh
+export EWE_WRANGLER_BIN="$HOME/.local/share/mise/installs/wrangler/4.144.0/node_modules/.mise/wrangler@4.144.0/node_modules/wrangler/bin/wrangler.js"
+RUSTUP_TOOLCHAIN=1.98.0 worker-build --release --no-opt examples/cf-agent-rpc
+node examples/cf-agent-rpc/test/worker-persistence.mjs
+RUSTUP_TOOLCHAIN=1.98.0 worker-build --release --no-opt infrastructure/sandbox_worker
+node infrastructure/sandbox_worker/test/access-workload.mjs
+```
+
+For Windows disk verification, use the existing disposable guest and source at `C:/ewe-diskimage/integration00b57f359/source`.
+The saved Tower lane has `windows/build-diskimage.ps1`. Run it with the existing `integration00b57f359` lane after confirming guest ownership.
+Run the native disk tests with the pinned toolchain. Use the reader mode for native Windows verification.
+Copy the generated disk to the assigned Tower EweStore fixture directory. Verify it with `e2fsck -f -n OUTPUT`.
+Then use `.workbenches/foundation-diskimage/tools/verify_payload.py ARCHIVE OUTPUT SCRATCH` to check the 143-file payload independently.
+Keep the original input archive, disk digest, and both test logs.
+
+Check the existing workflows before any new dispatch.
+
+```sh
+gh pr checks 2177
+gh run view 49106191533 --json headSha,status,conclusion,jobs
+gh run watch 49106191533 --interval 60 --exit-status
+gh run view 49058127975 --json headSha,status,conclusion,jobs
+```
+
+A pending plan without a runner is still waiting for assignment. Record the observed state. Runner capacity can remain unconfirmed. A failed completed step is a code or fixture investigation.
+Inspect its exact job log before a repair. Do not restart, cancel, or duplicate the current rehearsal.
+Record the timestamp, run, job, revision, and conclusion. For #2076, retain the missing producer and approved pinned inputs as separate gates.
+Keep owner-assisted checks until the other work finishes. Run the public-network WireGuard handshake and authenticated request last.
+
 ## Evidence on 12 December 2026
 
 - The [Linux run](https://github.com/ewe-studios/ewe_platform/actions/runs/48936866223/job/150512265136) passes #1517 and #1559 with a local Worker. Separate live deployment checks remain open.
@@ -60,6 +188,8 @@ The Mac uses per-worktree Cargo homes and targets on MacSSD.
 
 - [Release and safety](../sandbox-agent-closure/tasks/06-release-and-safety/task.md) records the approved key lifecycle, emulator, dependency, and verification decisions.
 
+- [Private libkrun package and install](../sandbox-agent-closure/tasks/01-private-libkrun/task.md) records the two executable boundary and signed runtime repair.
+- [Cloudflare cleanup and proof](../sandbox-agent-closure/tasks/05-cloudflare/task.md) records the scoped cleanup and hosted conditions.
 - [Image verification](../sandbox-agent-closure/tasks/02-image-verification/task.md) records the approved `on-change` default and the `always` and `manual` modes. #980 is complete.
 - [Operator and runtime](../sandbox-agent-closure/tasks/03-operator-and-runtime/task.md) records capacity, version, inspection, restart, and blob storage outcomes.
 - [Agent lifecycle](../sandbox-agent-closure/tasks/04-agent-lifecycle/task.md) keeps an accepted Cloudflare creation under its owner when the waiting client disconnects.
@@ -67,6 +197,9 @@ The Mac uses per-worktree Cargo homes and targets on MacSSD.
 The owner can see the same sandbox identity and its creation progress through `ewe_sandbox list`.
 A client wait deadline does not stop an accepted creation. Execution deadlines and explicit owner cancellation stay separate.
 Keep cancellation guards for operations that require a live caller.
+The owner approves the existing cross-platform task runner for #191. Resolve where to inject task and timer effects before changing its public contract.
+For #931, keep the current working binding syntax until the owner approves a typed configuration and migration.
+The sandbox image verification Task 02 is approved and complete. The separate disk builder integration Task 02 still awaits approval.
 
 ## Ownership
 
