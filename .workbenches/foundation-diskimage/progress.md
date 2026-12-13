@@ -23,11 +23,16 @@ Map importer routes, archive compatibility, cache keys, and publication before s
 - Booted a newly composed Arm64 disk with native Apple Silicon libkrun.
 - Verified native Linux file capabilities, other supported extended attributes, fractional modification times, and sparse files on Apple Silicon.
 - Passed 13 crate acceptance tests. Independent filesystem tools confirmed a clean image and exact binary attribute values.
+- Routed tar, gzip, Docker, and registry imports through the native builder. The host route keeps store keys and staged publication.
+- Added bounded Docker export spooling and source limits. Cancellation tests cover a stalled response and cleanup.
+- Added a bounded independent ext4 traversal. It reads nested file extents before publication and reports unsupported timestamps as typed verification errors.
+- Passed 14 focused importer tests, the registry import and fault-matrix tests, and the sandbox image feature check on macOS.
+- Updated the sandbox image guide for host import and independent verification.
 
 ## Next
 
-Complete the importer route and its compatibility checks.
 Run native Linux and Windows checks and real guest boots on the integrated candidate.
+Add staged-ext4 corruption coverage if the verifier test seam is approved.
 
 ## Known gaps
 
@@ -36,6 +41,11 @@ The block is 4,096 bytes and also holds attribute headers, names, and padding.
 The existing guest extractor keeps the security capability attribute and ignores other extended attributes.
 The production import and compatibility checks remain open.
 [Issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
+
+The independent reader ext4-view 1.0.0 rejects some valid inode timestamps before 1970.
+The importer returns a typed verification error and publishes no image for those values.
+The issue tracks restoring full timestamp acceptance after an upstream reader fix.
+[Issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218)
 
 ## Last check report
 

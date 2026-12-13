@@ -4,6 +4,7 @@
 
 - [Bounded overlay copy](#bounded-overlay-copy)
 - [Native archive metadata](#native-archive-metadata)
+- [Production importer integration](#production-importer-integration)
 
 ## Bounded overlay copy
 
@@ -60,3 +61,17 @@ The fourth extended filesystem (ext4) uses one 4,096-byte attribute block per in
 Attribute headers, names, and padding occupy part of that block.
 The builder returns an unsupported data error when a file's attributes do not fit.
 Unknown archive encodings also return an unsupported data error.
+
+## Production importer integration
+
+Tar, gzip, Docker, and registry layers can feed the native disk builder as ordered streams.
+Docker export needs a private bounded spool because its response stream must finish before the builder reads the archive.
+The spool and builder output must stay private until independent verification succeeds.
+
+The ext4 reader returns `.` and `..` entries during directory traversal.
+Skip those entries or traversal follows parent paths until the path limit fails.
+Read every regular file in bounded chunks so nested extents receive independent checks.
+
+The ext4-view 1.0.0 reader rejects some valid pre-epoch inode timestamps.
+Return a typed verifier error and publish no image until a reader can verify the promised range.
+See [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218).

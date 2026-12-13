@@ -11,9 +11,11 @@
 //! second import of the same source finds the image before it exports anything
 //! (invariant I3).
 
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context as TaskContext, Poll};
 
 use foundation_compact::rng::Rng as _;
@@ -25,7 +27,7 @@ use foundation_errstacks::ErrorTrace;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, OpenMode};
 use futures::channel::{mpsc::UnboundedSender, oneshot};
-use futures::future::{select, BoxFuture, Either, Shared};
+use futures::future::{BoxFuture, Either, Shared, select};
 use futures::{FutureExt as _, Stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -33,22 +35,24 @@ use sha2::{Digest as _, Sha256};
 
 use crate::native::driver_files::files;
 use crate::native::publication::{file_error, hash_output};
-use crate::shared::control::{SandboxHandle, SandboxProvider};
-use crate::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
+use crate::shared::control::SandboxProvider;
+use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
-use crate::shared::images::{ImageManifest, IMAGE_SCHEMA};
+use crate::shared::images::{IMAGE_SCHEMA, ImageManifest};
 use crate::shared::limits::ImageLimits;
-use crate::shared::spec::{GuestArch, ImageRef, NetworkMode, RootFs, RootMode, SandboxSpec};
+use crate::shared::spec::{GuestArch, ImageRef};
 use crate::shared::unpack::UnpackOptions;
-use crate::shared::BoxByteStream;
 
 use crate::native::artifacts::ArtifactStore;
-use crate::native::docker::api::{create_body, is_not_found, map_error, DockerApi, LABEL_IMPORT};
-use crate::native::images::registry::{
-    digest_hex, layer_kind, LayerKind, OciDescriptor, OciReference, RegistryClient, RegistryOptions,
-};
+use crate::native::docker::api::{DockerApi, LABEL_IMPORT, create_body, is_not_found, map_error};
 use crate::native::images::ImageStore;
+use crate::native::images::registry::{
+    LayerKind, OciDescriptor, OciReference, RegistryClient, RegistryOptions, digest_hex, layer_kind,
+};
+use foundation_diskimage::{
+    BuildRequest, Cancellation as DiskCancellation, Capacity, Compression, Layer, Limits,
+};
 
 /// The prefix of the text that a source identity is hashed with.
 const KEY_PREFIX: &str = "ewe-image-v1";
@@ -58,9 +62,6 @@ const KEY_PREFIX: &str = "ewe-image-v1";
 /// `docker export` writes `/.dockerenv`; the slave drops the entry, so no
 /// command runs in the guest for it (feature 13, section 6.4).
 const SKIP_EXPORT: &str = ".dockerenv";
-
-/// The most bytes of one read chunk.
-const CHUNK_BYTES: usize = 64 * 1024;
 
 /// The byte step at which one `Filling` progress value is sent.
 const PROGRESS_STEP: u64 = 1024 * 1024;
@@ -167,8 +168,7 @@ pub enum ImportProgress {
     },
     /// The store already has the image.
     CacheHit,
-    /// The guest unpacks the export; `bytes` is the number of export bytes
-    /// that the importer has sent so far.
+    /// The importer reads or stages archive bytes; `bytes` is the count so far.
     Filling {
         /// The export bytes sent so far.
         bytes: u64,
@@ -226,7 +226,6 @@ impl ImportStream {
         }
     }
 
-
     /// The next event, `None` after the stream ends.
     pub async fn next(&mut self) -> Option<ImportEvent> {
         StreamExt::next(self).await
@@ -243,14 +242,12 @@ impl Stream for ImportStream {
 
 /// The import of feature 13.
 ///
-/// It reads the source, fills a blank image through the control plane and
-/// commits the image to the store.
+/// It reads image layers, builds a disk on the host and commits it to the store.
 #[derive(Clone)]
 pub struct ImageImporter {
     ctx: Ctx,
     host: SandboxHost,
     store: ImageStore,
-    control: Arc<dyn SandboxProvider>,
     docker: Option<Arc<dyn DockerApi>>,
     registry: RegistryOptions,
 }
@@ -266,7 +263,7 @@ impl std::fmt::Debug for ImageImporter {
 }
 
 impl ImageImporter {
-    /// The importer over `store`, with `control` to start the fill sandbox.
+    /// The importer over `store`.
     ///
     /// `docker` is the Engine connection of the Docker source. A host without
     /// Docker gives `None`; the Docker source then fails with
@@ -276,14 +273,13 @@ impl ImageImporter {
         ctx: Ctx,
         host: SandboxHost,
         store: ImageStore,
-        control: Arc<dyn SandboxProvider>,
+        _control: Arc<dyn SandboxProvider>,
         docker: Option<Arc<dyn DockerApi>>,
     ) -> Self {
         Self {
             ctx,
             host,
             store,
-            control,
             docker,
             registry: RegistryOptions::default(),
         }
@@ -430,13 +426,8 @@ impl ImageImporter {
                 .fill_oci(identified, plan, size_mib, key, fill, progress, options)
                 .await;
         }
-        let stream = self.open_export(identified, fill, progress).await?;
-        let sandbox = self.start_fill(size_mib, fill).await?;
-        progress
-            .until_cancelled(sandbox.unpack("/", stream, export_unpack_options()))
-            .await
-            .map_err(|error| map_unpack_error(error, size_mib))?;
-        self.stop_and_commit(identified, options, key, fill, progress)
+        let layers = self.open_layers(identified, fill, progress).await?;
+        self.build_and_commit(layers, identified, options, size_mib, key, fill, progress)
             .await
     }
 
@@ -456,9 +447,9 @@ impl ImageImporter {
         progress: &ProgressSink,
         options: &ImportOptions,
     ) -> SandboxResult<ImportReport> {
-        let sandbox = self.start_fill(size_mib, fill).await?;
-        let max = self.host.config.image_limits.max_archive_bytes;
-        for (index, (descriptor, kind)) in plan.layers.iter().enumerate() {
+        let mut layers = Vec::with_capacity(plan.layers.len());
+        let max_archive = self.host.config.image_limits.max_archive_bytes;
+        for (descriptor, kind) in &plan.layers {
             let mut reported = 0_u64;
             let path = plan
                 .client
@@ -478,108 +469,176 @@ impl ImageImporter {
                 done: descriptor.size,
                 total: Some(descriptor.size),
             });
-            let reader = self.layer_reader(&path, *kind).await?;
-            let stream = file_stream(files(&self.ctx)?, reader, max, progress.clone());
-            progress
-                .until_cancelled(sandbox.unpack("/", stream, oci_unpack_options()))
+            let reader = files(&self.ctx)?
+                .open_path_async(path, OpenMode::Read)
                 .await
-                .map_err(|error| map_layer_unpack_error(error, index, size_mib))?;
+                .map_err(|error| SandboxError::Io {
+                    op: "read a cached image layer".into(),
+                    message: error.to_string(),
+                })?
+                .into_reader();
+            let compression = match kind {
+                LayerKind::Plain => Compression::Tar,
+                LayerKind::Gzip => Compression::Gzip,
+            };
+            layers.push(Layer::new(
+                ArchiveReader::new(reader, max_archive),
+                compression,
+            ));
         }
-        self.stop_and_commit(identified, options, key, fill, progress)
+        self.build_and_commit(layers, identified, options, size_mib, key, fill, progress)
             .await
     }
 
-    /// Creates the blank work image and starts the fill sandbox on it.
-    async fn start_fill(&self, size_mib: u32, fill: &mut Fill) -> SandboxResult<SandboxHandle> {
-        #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
-        let work = if crate::native::firecracker::jailer::policy(&self.ctx, Default::default())
-            .is_ok_and(|policy| policy.is_some())
-        {
-            let (work, directory) = self.store.create_private_blank(size_mib).await?;
-            let metadata = files(&self.ctx)?
-                .inspect_path_async(work.clone())
-                .await
-                .map_err(|error| file_error("inspect the private import disk", &work, error))?;
-            let lease = crate::native::firecracker::jailer::BuildSnapshot::new(&metadata)
-                .map_err(|error| import_disk_error(&error))?;
-            fill.lease = Some((directory, lease));
-            work
-        } else {
-            self.store.create_blank(size_mib).await?
-        };
-        #[cfg(not(all(target_os = "linux", feature = "firecracker", feature = "cli")))]
-        let work = self.store.create_blank(size_mib).await?;
-        fill.work = Some(work.clone());
-        let mut spec = SandboxSpec::new(RootFs::Ext4Image(work));
-        #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
-        {
-            spec.build_snapshot = fill.lease.as_ref().map(|(_, snapshot)| *snapshot);
-        }
-        spec.root_mode = RootMode::Writable;
-        spec.network = NetworkMode::None;
-        let sandbox = self.control.create(spec).await?;
-        fill.sandbox = Some(sandbox.clone());
-        Ok(sandbox)
-    }
-
-    /// Stops the fill sandbox and commits the work image.
-    async fn stop_and_commit(
+    async fn open_layers(
         &self,
         identified: &Identified,
+        fill: &mut Fill,
+        progress: &ProgressSink,
+    ) -> SandboxResult<Vec<Layer>> {
+        match &identified.plan {
+            SourcePlan::File { path } => {
+                let (reader, compression) = self.file_layer(path).await?;
+                Ok(vec![Layer::new(reader, compression)])
+            }
+            SourcePlan::Docker { name } => {
+                let api = self.docker()?;
+                let container = ContainerConfig {
+                    image: Some(name.clone()),
+                    labels: Some(json!({ LABEL_IMPORT: "1" })),
+                    ..ContainerConfig::default()
+                };
+                let host = HostConfig {
+                    auto_remove: Some(false),
+                    network_mode: Some("none".to_string()),
+                    ..HostConfig::default()
+                };
+                let body = create_body(container, host);
+                let container_name = format!("ewe-import-{}", self.random_name()?);
+                let created = api
+                    .create_container(&body, Some(&container_name))
+                    .await
+                    .map_err(map_error)?;
+                fill.container = Some((Arc::clone(api), created.id.clone()));
+                let export = api.container_export(&created.id).await.map_err(map_error)?;
+                let (path, stage) = self.store.create_builder_output().await?;
+                fill.stages.push(stage);
+                let spool = path.with_file_name("layer.tar");
+                spool_docker_export(
+                    files(&self.ctx)?,
+                    export,
+                    &spool,
+                    self.host.config.image_limits.max_archive_bytes,
+                    progress.clone(),
+                )
+                .await?;
+                let reader = files(&self.ctx)?
+                    .open_path_async(spool.clone(), OpenMode::Read)
+                    .await
+                    .map_err(|error| file_error("read the staged Docker export", &spool, error))?
+                    .into_reader();
+                Ok(vec![Layer::new(reader, Compression::Tar)])
+            }
+            SourcePlan::Oci(_) => Err(SandboxError::InvalidSpec {
+                field: "source".into(),
+                reason: "registry layers are opened by the OCI importer".into(),
+            }
+            .into()),
+        }
+    }
+
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the importer keeps source identity, cache, build, and publication inputs explicit"
+    )]
+    async fn build_and_commit(
+        &self,
+        layers: Vec<Layer>,
+        identified: &Identified,
         options: &ImportOptions,
+        size_mib: u32,
         key: &str,
         fill: &mut Fill,
         progress: &ProgressSink,
     ) -> SandboxResult<ImportReport> {
-        let Some(sandbox) = fill.sandbox.clone() else {
-            return Err(SandboxError::Io {
-                op: "fill an image".to_string(),
-                message: "the fill sandbox is gone".to_string(),
-            }
-            .into());
-        };
-        progress.check_cancelled()?;
-        let report = sandbox.stop().await?;
-        fill.sandbox = None;
-        if report.killed {
-            return Err(SandboxError::Io {
-                op: "unmount image".to_string(),
-                message: "the sandbox was killed; the image may not be clean".to_string(),
-            }
-            .into());
-        }
-        let Some(work) = fill.work.as_ref() else {
-            return Err(SandboxError::Io {
-                op: "fill an image".to_string(),
-                message: "the work image is gone".to_string(),
-            }
-            .into());
-        };
-
-        #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
-        if let Some((_, snapshot)) = &fill.lease {
-            let metadata = files(&self.ctx)?
-                .inspect_path_async(work.clone())
-                .await
-                .map_err(|error| file_error("inspect the restored import disk", work, error))?;
-            snapshot
-                .verify_restored(&metadata)
-                .map_err(|error| import_disk_error(&error))?;
-        }
-
-        progress.check_cancelled()?;
+        let (output, stage) = self.store.create_builder_output().await?;
+        fill.stages.push(stage);
+        fill.work = Some(output.clone());
+        let capacity_bytes = u64::from(size_mib)
+            .checked_mul(1024 * 1024)
+            .ok_or_else(|| SandboxError::InvalidSpec {
+                field: "size_mib".into(),
+                reason: "the requested image capacity overflows bytes".into(),
+            })?;
+        let limits = Limits::default()
+            .with_capacity_bytes(capacity_bytes)
+            .with_expanded_bytes(self.host.config.image_limits.max_archive_bytes);
+        let cancellation = DiskCancellation::default();
+        let verify_cancelled = Arc::new(AtomicBool::new(false));
+        let verifier_cancelled = Arc::clone(&verify_cancelled);
+        let verify_entries = limits.entries;
+        let verify_path_bytes = limits.path_bytes;
+        let verify_buffer_bytes = limits.buffer_bytes;
+        let build_future = foundation_diskimage::build(
+            BuildRequest {
+                layers,
+                output: output.clone(),
+                capacity: Capacity::Exact {
+                    bytes: capacity_bytes,
+                },
+                limits: limits.clone(),
+                cancellation: cancellation.clone(),
+            },
+            move |path| {
+                verify_ext4(
+                    path,
+                    &verifier_cancelled,
+                    verify_entries,
+                    verify_path_bytes,
+                    verify_buffer_bytes,
+                )
+            },
+        );
+        let (result_sender, result_receiver) = oneshot::channel();
+        foundation_core::valtron::run_background_job(move || {
+            let result = futures::executor::block_on(build_future);
+            let _ = result_sender.send(result);
+        })
+        .map_err(|error| SandboxError::Io {
+            op: "schedule the private image build".into(),
+            message: error.to_string(),
+        })?;
+        let result = progress
+            .until_builder_cancelled(
+                async move {
+                    result_receiver.await.map_err(|_| {
+                        foundation_diskimage::BuildError::Verification {
+                            detail: "the image build worker stopped without a result".into(),
+                        }
+                    })?
+                },
+                cancellation,
+                verify_cancelled,
+            )
+            .await?;
+        result.map_err(|error| {
+            map_diskimage_error(
+                error,
+                size_mib,
+                self.host.config.image_limits.max_archive_bytes,
+            )
+        })?;
         progress.progress(ImportProgress::Committing);
         let image = self
             .store
             .commit_keyed(
-                work.clone(),
+                output,
                 identified.manifest.clone(),
                 options.tag.as_deref(),
-                key.to_string(),
+                key.into(),
             )
             .await?;
         fill.work = None;
-        // The committed manifest has the size and the hash that the store read.
         let manifest = self
             .store
             .manifest_of(key)
@@ -595,21 +654,43 @@ impl ImageImporter {
         })
     }
 
-    /// The decompressing reader of one cached layer.
-    async fn layer_reader(
+    async fn file_layer(
         &self,
         path: &Path,
-        kind: LayerKind,
-    ) -> SandboxResult<Box<dyn std::io::Read + Send>> {
-        let reader = files(&self.ctx)?
+    ) -> SandboxResult<(Box<dyn std::io::Read + Send>, Compression)> {
+        let file = files(&self.ctx)?
             .open_path_async(path.to_owned(), OpenMode::Read)
             .await
-            .map_err(|error| file_error("read a cached layer", path, error))?
-            .into_reader();
-        Ok(match kind {
-            LayerKind::Plain => Box::new(reader),
-            LayerKind::Gzip => Box::new(flate2::read::GzDecoder::new(reader)),
-        })
+            .map_err(|error| file_error("read the image source", path, error))?;
+        let mut first = Vec::with_capacity(2);
+        while first.len() < 2 {
+            let chunk = file
+                .read_at_async(2 - first.len(), first.len() as u64)
+                .await
+                .map_err(|error| file_error("read the image source header", path, error))?;
+            if chunk.is_empty() {
+                break;
+            }
+            first.extend(chunk);
+        }
+        let reader = file.into_reader();
+        if first == [0x1f, 0x8b] {
+            Ok((
+                Box::new(ArchiveReader::new(
+                    reader,
+                    self.host.config.image_limits.max_archive_bytes,
+                )),
+                Compression::Gzip,
+            ))
+        } else {
+            Ok((
+                Box::new(ArchiveReader::new(
+                    reader,
+                    self.host.config.image_limits.max_archive_bytes,
+                )),
+                Compression::Tar,
+            ))
+        }
     }
 
     /// Removes the oldest blobs when the blob cache passes its size limit.
@@ -704,7 +785,7 @@ impl ImageImporter {
         size_mib: u32,
     ) -> SandboxResult<ImageManifest> {
         use crate::shared::release_catalog::{
-            release_python_platform_digest, ReleaseGuest, RELEASE_PYTHON_OCI,
+            RELEASE_PYTHON_OCI, ReleaseGuest, release_python_platform_digest,
         };
 
         let options = ImportOptions {
@@ -813,82 +894,6 @@ impl ImageImporter {
         let stream = api.image_pull(name).await.map_err(map_error)?;
         let timeout = self.host.config.image_limits.pull_timeout;
         read_pull(stream, &self.ctx, timeout).await
-    }
-
-    /// Step 3: the export stream of one source.
-    async fn open_export(
-        &self,
-        identified: &Identified,
-        fill: &mut Fill,
-        progress: &ProgressSink,
-    ) -> SandboxResult<BoxByteStream> {
-        match &identified.plan {
-            SourcePlan::Docker { name } => {
-                let api = self.docker()?;
-                let container = ContainerConfig {
-                    image: Some(name.clone()),
-                    labels: Some(json!({ LABEL_IMPORT: "1" })),
-                    ..ContainerConfig::default()
-                };
-                let host = HostConfig {
-                    auto_remove: Some(false),
-                    network_mode: Some("none".to_string()),
-                    ..HostConfig::default()
-                };
-                let body = create_body(container, host);
-                let container_name = format!("ewe-import-{}", self.random_name()?);
-                let created = api
-                    .create_container(&body, Some(&container_name))
-                    .await
-                    .map_err(map_error)?;
-                fill.container = Some((Arc::clone(api), created.id.clone()));
-                let export = api.container_export(&created.id).await.map_err(map_error)?;
-                Ok(docker_stream(
-                    export,
-                    self.host.config.image_limits.max_archive_bytes,
-                    progress.clone(),
-                ))
-            }
-            SourcePlan::File { path } => {
-                let reader = self.file_reader(path).await?;
-                Ok(file_stream(
-                    files(&self.ctx)?,
-                    reader,
-                    self.host.config.image_limits.max_archive_bytes,
-                    progress.clone(),
-                ))
-            }
-            SourcePlan::Oci(_) => Err(SandboxError::InvalidSpec {
-                field: "source".to_string(),
-                reason: "a registry image has one stream for each layer".to_string(),
-            }
-            .into()),
-        }
-    }
-
-    /// The decompressing reader of one tar file.
-    async fn file_reader(&self, path: &Path) -> SandboxResult<Box<dyn std::io::Read + Send>> {
-        let file = files(&self.ctx)?
-            .open_path_async(path.to_owned(), OpenMode::Read)
-            .await
-            .map_err(|error| file_error("read the image source", path, error))?;
-        let mut first = Vec::with_capacity(2);
-        while first.len() < 2 {
-            let chunk = file
-                .read_at_async(2 - first.len(), first.len() as u64)
-                .await
-                .map_err(|error| file_error("read the image source header", path, error))?;
-            if chunk.is_empty() {
-                break;
-            }
-            first.extend(chunk);
-        }
-        let reader = file.into_reader();
-        if first == [0x1f, 0x8b] {
-            Ok(Box::new(flate2::read::GzDecoder::new(reader)))
-        } else {
-            Ok(Box::new(reader))
-        }
     }
 
     /// The Docker Engine connection, or the typed error of a host without one.
@@ -1012,27 +1017,20 @@ fn import_disk_error(error: &std::io::Error) -> SandboxError {
 
 /// The state that a failed import must undo.
 struct Fill {
-    #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
-    lease: Option<(
-        foundation_nativeapis::native::vfs::native_fs::NativeStagingDirectory,
-        crate::native::firecracker::jailer::BuildSnapshot,
-    )>,
     /// The temporary container, until it is removed.
     container: Option<(Arc<dyn DockerApi>, String)>,
     /// The work image, until it is committed or removed.
     work: Option<PathBuf>,
-    /// The fill sandbox, until it stops.
-    sandbox: Option<SandboxHandle>,
+    /// Private directories for the builder output and Docker spool.
+    stages: Vec<foundation_nativeapis::native::vfs::native_fs::NativeStagingDirectory>,
 }
 
 impl Fill {
     fn new() -> Self {
         Self {
-            #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
-            lease: None,
             container: None,
             work: None,
-            sandbox: None,
+            stages: Vec::new(),
         }
     }
 
@@ -1045,11 +1043,6 @@ impl Fill {
 
     /// Stops the fill sandbox and removes the work image.
     async fn discard(&mut self, files: &NativeFs) {
-        if let Some(sandbox) = self.sandbox.take() {
-            if sandbox.stop().await.is_err() {
-                let _ = sandbox.kill().await;
-            }
-        }
         if let Some(work) = self.work.take() {
             if let Err(error) = files.remove_file_entry_async(work.clone()).await {
                 tracing::debug!(%error, path = %work.display(), "cannot remove the import work image");
@@ -1074,14 +1067,35 @@ impl ProgressSink {
         Ok(())
     }
 
-    async fn until_cancelled<T>(
+    async fn until_builder_cancelled<T>(
         &self,
-        operation: impl std::future::Future<Output = SandboxResult<T>>,
-    ) -> SandboxResult<T> {
-        futures::pin_mut!(operation);
+        operation: impl std::future::Future<Output = Result<T, foundation_diskimage::BuildError>>,
+        cancellation: DiskCancellation,
+        verify_cancelled: Arc<AtomicBool>,
+    ) -> SandboxResult<Result<T, foundation_diskimage::BuildError>> {
+        let operation = Box::pin(operation);
         match select(self.1.clone(), operation).await {
+            Either::Left(((), operation)) => {
+                cancellation.cancel();
+                verify_cancelled.store(true, Ordering::Release);
+                match operation.await {
+                    Err(foundation_diskimage::BuildError::Cancelled) | Ok(_) => {
+                        Err(import_cancelled())
+                    }
+                    Err(error) => Ok(Err(error)),
+                }
+            }
+            Either::Right((result, _)) => Ok(result),
+        }
+    }
+
+    async fn wait_for_source<T>(
+        &self,
+        operation: impl std::future::Future<Output = T>,
+    ) -> SandboxResult<T> {
+        match select(self.1.clone(), Box::pin(operation)).await {
             Either::Left(_) => Err(import_cancelled()),
-            Either::Right((result, _)) => result,
+            Either::Right((result, _)) => Ok(result),
         }
     }
 }
@@ -1092,6 +1106,224 @@ fn import_cancelled() -> ErrorTrace<SandboxError> {
         message: "the import was cancelled".into(),
     }
     .into()
+}
+
+fn map_diskimage_error(
+    error: foundation_diskimage::BuildError,
+    size_mib: u32,
+    max_archive_bytes: u64,
+) -> ErrorTrace<SandboxError> {
+    match error {
+        foundation_diskimage::BuildError::Path { path } => SandboxError::InvalidSpec {
+            field: "image archive path".into(),
+            reason: format!("the archive path is unsafe: {path:?}"),
+        }
+        .into(),
+        foundation_diskimage::BuildError::Unsupported { detail } => SandboxError::InvalidSpec {
+            field: "image archive".into(),
+            reason: format!("the archive uses unsupported data: {detail}"),
+        }
+        .into(),
+        foundation_diskimage::BuildError::Limit { resource, limit } => {
+            SandboxError::ArtifactTooLarge {
+                limit,
+                message: format!("the image archive exceeds the {resource} limit of {limit}"),
+            }
+            .into()
+        }
+        foundation_diskimage::BuildError::Space => SandboxError::ArtifactTooLarge {
+            limit: u64::from(size_mib) * 1024 * 1024,
+            message: format!("the image needs more than size_mib = {size_mib}; pass a larger size"),
+        }
+        .into(),
+        foundation_diskimage::BuildError::Cancelled => import_cancelled(),
+        foundation_diskimage::BuildError::Verification { detail }
+            if detail == "the image verification was cancelled" =>
+        {
+            import_cancelled()
+        }
+        foundation_diskimage::BuildError::Verification { detail } => SandboxError::InvalidSpec {
+            field: "image verification".into(),
+            reason: detail,
+        }
+        .into(),
+        foundation_diskimage::BuildError::Io(error)
+            if error.kind() == io::ErrorKind::InvalidData
+                && error.to_string() == "the source archive exceeds its byte limit" =>
+        {
+            SandboxError::ArtifactTooLarge {
+                limit: max_archive_bytes,
+                message: format!("the source archive exceeds {max_archive_bytes} bytes"),
+            }
+            .into()
+        }
+        foundation_diskimage::BuildError::Io(error) => SandboxError::Io {
+            op: "build the private image".into(),
+            message: error.to_string(),
+        }
+        .into(),
+    }
+}
+
+struct ArchiveReader<R> {
+    inner: R,
+    limit: u64,
+    consumed: u64,
+}
+
+impl<R> ArchiveReader<R> {
+    fn new(inner: R, limit: u64) -> Self {
+        Self {
+            inner,
+            limit,
+            consumed: 0,
+        }
+    }
+}
+
+impl<R: Read> Read for ArchiveReader<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if buffer.is_empty() {
+            return Ok(0);
+        }
+        if self.consumed == self.limit {
+            let mut probe = [0_u8; 1];
+            return match self.inner.read(&mut probe)? {
+                0 => Ok(0),
+                _ => Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "the source archive exceeds its byte limit",
+                )),
+            };
+        }
+        let remaining = usize::try_from(self.limit - self.consumed).unwrap_or(usize::MAX);
+        let available = buffer.len().min(remaining);
+        let read = self.inner.read(&mut buffer[..available])?;
+        self.consumed = self.consumed.saturating_add(read as u64);
+        Ok(read)
+    }
+}
+
+fn verify_ext4(
+    path: &Path,
+    cancelled: &AtomicBool,
+    max_entries: u32,
+    max_path_bytes: usize,
+    buffer_bytes: usize,
+) -> Result<(), String> {
+    let image = ext4_view::Ext4::load_from_path(path).map_err(ext4_verification_error)?;
+    let mut directories =
+        vec![ext4_view::PathBuf::try_from("/").map_err(|error| error.to_string())?];
+    let mut checked = 0_u32;
+    let mut buffer = vec![0_u8; buffer_bytes];
+    while let Some(directory) = directories.pop() {
+        check_verifier_cancelled(cancelled)?;
+        let entries = image.read_dir(&directory).map_err(|error| {
+            format!(
+                "could not read directory {}: {}",
+                String::from_utf8_lossy(AsRef::<[u8]>::as_ref(&directory)),
+                ext4_verification_error(error)
+            )
+        })?;
+        for entry in entries {
+            check_verifier_cancelled(cancelled)?;
+            let entry = entry.map_err(ext4_verification_error)?;
+            let name = entry.file_name();
+            if name.as_ref() == b"." || name.as_ref() == b".." {
+                continue;
+            }
+            checked = checked.saturating_add(1);
+            if checked > max_entries {
+                return Err(format!("the image has more than {max_entries} entries"));
+            }
+            let kind = entry.file_type().map_err(ext4_verification_error)?;
+            let entry_path = entry.path();
+            let display_path = String::from_utf8_lossy(AsRef::<[u8]>::as_ref(&entry_path));
+            if AsRef::<[u8]>::as_ref(&entry_path).len() > max_path_bytes {
+                return Err(format!("an image path exceeds {max_path_bytes} bytes"));
+            }
+            if kind.is_dir() {
+                directories.push(entry_path);
+            } else if kind.is_symlink() {
+                image.read_link(&entry_path).map_err(|error| {
+                    format!(
+                        "could not read symlink {display_path}: {}",
+                        ext4_verification_error(error)
+                    )
+                })?;
+            } else if kind.is_regular_file() {
+                let mut file = image.open(&entry_path).map_err(|error| {
+                    format!(
+                        "could not open file {display_path}: {}",
+                        ext4_verification_error(error)
+                    )
+                })?;
+                loop {
+                    check_verifier_cancelled(cancelled)?;
+                    if file.read(&mut buffer).map_err(ext4_verification_error)? == 0 {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_verifier_cancelled(cancelled: &AtomicBool) -> Result<(), String> {
+    if cancelled.load(Ordering::Acquire) {
+        Err("the image verification was cancelled".into())
+    } else {
+        Ok(())
+    }
+}
+
+fn ext4_verification_error(error: impl std::fmt::Display) -> String {
+    let detail = error.to_string();
+    if detail.to_ascii_lowercase().contains("timestamp") {
+        format!("the independent ext4 reader cannot verify this inode timestamp: {detail}")
+    } else {
+        format!("the independent ext4 reader rejected the disk: {detail}")
+    }
+}
+
+async fn spool_docker_export(
+    files: Arc<NativeFs>,
+    mut body: ByteBody,
+    path: &Path,
+    max_bytes: u64,
+    progress: ProgressSink,
+) -> SandboxResult<()> {
+    let file = files
+        .replace_path_async(path.to_owned(), 0o600)
+        .await
+        .map_err(|error| file_error("create the bounded Docker export spool", path, error))?;
+    let mut total = 0_u64;
+    let mut reported = 0_u64;
+    loop {
+        let chunk = progress.wait_for_source(body.next()).await?;
+        let Some(chunk) = chunk else {
+            break;
+        };
+        progress.check_cancelled()?;
+        let bytes = chunk.map_err(map_error)?;
+        total = total.saturating_add(bytes.len() as u64);
+        if total > max_bytes {
+            return Err(SandboxError::ArtifactTooLarge {
+                limit: max_bytes,
+                message: format!("the Docker export is larger than {max_bytes} bytes"),
+            }
+            .into());
+        }
+        file.write_all_at_async(bytes.to_vec(), total - bytes.len() as u64)
+            .await
+            .map_err(|error| file_error("write the bounded Docker export spool", path, error))?;
+        if total.saturating_sub(reported) >= PROGRESS_STEP {
+            reported = total;
+            progress.progress(ImportProgress::Filling { bytes: total });
+        }
+    }
+    Ok(())
 }
 
 /// The image key of a source identity (feature 13, section 4.1):
@@ -1287,52 +1519,6 @@ fn check_alpine_version(version: &str) -> SandboxResult<()> {
     }
 }
 
-/// Maps an unpack failure to the size limit that the caller can change.
-fn map_unpack_error(error: ErrorTrace<SandboxError>, size_mib: u32) -> ErrorTrace<SandboxError> {
-    let limit = u64::from(size_mib) * 1_048_576;
-    match error.current_context() {
-        SandboxError::SlaveError {
-            code: SlaveErrorCode::Io,
-            errno: Some(errno),
-            ..
-        } if *errno == libc::ENOSPC => SandboxError::ArtifactTooLarge {
-            limit,
-            message: format!("the image is larger than size_mib = {size_mib}; pass a larger size"),
-        }
-        .into(),
-        _ => error,
-    }
-}
-
-/// Adds the layer index to the error of one layer unpack.
-///
-/// The fault table of feature 15 says the caller sees the unpack error with the
-/// layer index.
-fn map_layer_unpack_error(
-    error: ErrorTrace<SandboxError>,
-    index: usize,
-    size_mib: u32,
-) -> ErrorTrace<SandboxError> {
-    match map_unpack_error(error, size_mib).current_context() {
-        SandboxError::SlaveError {
-            code,
-            errno,
-            message,
-        } => SandboxError::SlaveError {
-            code: *code,
-            errno: *errno,
-            message: format!("layer {index}: {message}"),
-        }
-        .into(),
-        SandboxError::ArtifactTooLarge { limit, message } => SandboxError::ArtifactTooLarge {
-            limit: *limit,
-            message: format!("layer {index}: {message}"),
-        }
-        .into(),
-        other => other.clone().into(),
-    }
-}
-
 /// The reference that one import returns.
 fn reference_for(key: &str, tag: Option<&str>) -> ImageRef {
     match tag {
@@ -1380,112 +1566,6 @@ async fn read_pull(
         }
         None => read.await,
     }
-}
-
-/// The export of one container as a byte stream, with the byte count and the
-/// progress values.
-fn docker_stream(body: ByteBody, max_bytes: u64, progress: ProgressSink) -> BoxByteStream {
-    Box::pin(futures::stream::unfold(
-        DockerRead {
-            body,
-            total: 0,
-            reported: 0,
-            max_bytes,
-            progress,
-        },
-        |mut state| async move {
-            match state.body.next().await {
-                None => None,
-                Some(Err(error)) => Some((Err(map_error(error).into()), state)),
-                Some(Ok(bytes)) => {
-                    state.total = state.total.saturating_add(bytes.len() as u64);
-                    if state.total > state.max_bytes {
-                        let error: ErrorTrace<SandboxError> = SandboxError::ArtifactTooLarge {
-                            limit: state.max_bytes,
-                            message: format!(
-                                "the image export is larger than {} bytes",
-                                state.max_bytes
-                            ),
-                        }
-                        .into();
-                        return Some((Err(error), state));
-                    }
-                    if state.total - state.reported >= PROGRESS_STEP {
-                        state.reported = state.total;
-                        state
-                            .progress
-                            .progress(ImportProgress::Filling { bytes: state.total });
-                    }
-                    Some((Ok(bytes.to_vec()), state))
-                }
-            }
-        },
-    ))
-}
-
-/// The counting state of one Docker export stream.
-struct DockerRead {
-    body: ByteBody,
-    total: u64,
-    reported: u64,
-    max_bytes: u64,
-    progress: ProgressSink,
-}
-
-/// Streams one tar file through bounded decoder reads on the filesystem pool.
-fn file_stream(
-    files: Arc<NativeFs>,
-    reader: Box<dyn std::io::Read + Send>,
-    max_bytes: u64,
-    progress: ProgressSink,
-) -> BoxByteStream {
-    Box::pin(futures::stream::try_unfold(
-        (
-            files,
-            reader,
-            FileRead {
-                total: 0,
-                reported: 0,
-                max_bytes,
-                progress,
-            },
-        ),
-        |(files, reader, mut state)| async move {
-            let (reader, chunk) = files
-                .read_stream_chunk_async(reader, CHUNK_BYTES)
-                .await
-                .map_err(|error| SandboxError::Io {
-                    op: "read the image source".to_string(),
-                    message: error.to_string(),
-                })?;
-            if chunk.is_empty() {
-                return Ok(None);
-            }
-            state.total = state.total.saturating_add(chunk.len() as u64);
-            if state.total > state.max_bytes {
-                return Err(SandboxError::ArtifactTooLarge {
-                    limit: state.max_bytes,
-                    message: format!("the image source is larger than {} bytes", state.max_bytes),
-                }
-                .into());
-            }
-            if state.total - state.reported >= PROGRESS_STEP {
-                state.reported = state.total;
-                state
-                    .progress
-                    .progress(ImportProgress::Filling { bytes: state.total });
-            }
-            Ok(Some((chunk, (files, reader, state))))
-        },
-    ))
-}
-
-/// The counting state of one tar file stream.
-struct FileRead {
-    total: u64,
-    reported: u64,
-    max_bytes: u64,
-    progress: ProgressSink,
 }
 
 /// The lower-case hexadecimal text of `bytes`.

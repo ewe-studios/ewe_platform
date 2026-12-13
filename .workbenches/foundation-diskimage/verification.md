@@ -186,3 +186,24 @@ cargo +nightly-2026-09-20 fmt -p foundation_diskimage -- --check
 All three commands pass.
 The production importer, native Linux and Windows checks, and integrated guest boots remain open.
 See the [metadata acceptance tests](../../backends/foundation_diskimage/tests/acceptance/scenarios.rs).
+
+## Task 02 importer integration checks
+
+The focused importer tests ran on Apple Silicon macOS with the pinned Rust nightly.
+They use a fake Docker Engine and do not start a guest.
+
+| Check | Result |
+| --- | --- |
+| `cargo check --offline -p foundation_sandbox --features images` | Pass |
+| Importer tests with `images testing` | 14 passed |
+| Registry `pull_import_ok` test | Pass |
+| Registry `pull_fault_matrix` test | Pass |
+| `git diff --check` | Pass |
+
+The importer tests cover cache reuse, nested file read-back, invalid archive cleanup, staged publication, cancellation during a stalled Docker response, and typed timestamp rejection.
+The registry import test uses the native builder and independent ext4 read-back.
+The full registry filter was stopped during its first large blob-cache fixture after five minutes of CPU-bound work.
+Real guest boots and native Linux and Windows checks remain open.
+
+The whole workspace format check reports pre-existing differences in unrelated crates.
+The changed Rust files were formatted directly with rustfmt.

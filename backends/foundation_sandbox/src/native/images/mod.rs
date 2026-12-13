@@ -205,6 +205,22 @@ impl ImageStore {
         self.create_work_image(size_mib, None).await
     }
 
+    /// Reserves a private path for a diskimage build.
+    pub(crate) async fn create_builder_output(
+        &self,
+    ) -> SandboxResult<(
+        PathBuf,
+        foundation_nativeapis::native::vfs::native_fs::NativeStagingDirectory,
+    )> {
+        self.initialize().await?;
+        let directory = self.work_dir().join(format!("{}.run", self.random_name()?));
+        let stage = files(&self.ctx)?
+            .create_staging_directory_async(directory.clone(), 0o700)
+            .await
+            .map_err(|error| file_error("reserve a private image build directory", &directory, error))?;
+        Ok((directory.join("rootfs.ext4"), stage))
+    }
+
     #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
     async fn create_private_blank(
         &self,
