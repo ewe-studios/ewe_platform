@@ -1543,3 +1543,12 @@ Cloudflare omits the error type header on that response.
 The application can also return HTTP 404, with its own body after the route is ready.
 
 [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881)
+
+### Named deployment after Access enrollment
+
+The bearer control plane can start, pass its authenticated probe, and register in the client.
+The current named client requires a verified Cloudflare Access session.
+Personal Worker provisioning omits the legacy token. The workload handlers still require that token.
+The verified identity must reach both handlers through the internal Worker dispatch boundary.
+
+[#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)

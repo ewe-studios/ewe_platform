@@ -361,3 +361,15 @@ Master exposes and tests the public key list parser. Apple Silicon builds the pa
 The sandbox Cloudflare job has a 90-minute budget. The repository closes #930, #626, and #961.
 The three local Google Cloud ownership and cleanup scenarios pass against the required collection request.
 The repository closes #1582 and the exact historical strict lint finding in #1421.
+
+### Current Python named deployment
+
+The signed preview provisions an actual Python control plane and registers its bearer endpoint.
+Ordinary named deployment refuses legacy bearer credentials. Scoped Worker, container, and registry cleanup passes.
+The Access handler verifies the principal. Stage and activation still require a token the Access provisioner omits.
+
+| Issue | Severity | State | Source title |
+| --- | --- | --- | --- |
+| [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Gap confirmed | Pass the verified Access principal to named Cloudflare workload handlers |
+
+[Remote workload guide](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane)
