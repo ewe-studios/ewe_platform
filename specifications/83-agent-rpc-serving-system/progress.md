@@ -559,3 +559,13 @@ This check has no two approved owner sign-ins or separate model route credential
 The two-owner test remains open. The check creates no personal Worker or Access policy.
 
 [Personal Worker guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md)
+
+### Scoped test reset
+
+The Apple Silicon Miniflare check passes from master revision `60469ec6c` with the scoped reset change.
+It creates the same name for two separate signed fixture owners.
+The unique-name request still works. Ambiguous and unknown scopes return status 404.
+Each explicit owner reset preserves the saved instance. Both owners can then destroy their own instance.
+Both index results are empty. The test process removes its local persistence directory.
+
+[#1004](https://github.com/ewe-studios/ewe_platform/issues/1004)
