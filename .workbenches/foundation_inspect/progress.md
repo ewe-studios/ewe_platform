@@ -2,6 +2,13 @@
 
 The [approved specification](../../specifications/runtime-design-checks.md) defines the inspection contracts.
 
+## Gallery browser validation on pull request 2178
+
+- All five headless Chromium navigation tests pass on macOS. A visible rerun is pending.
+- The Gallery route passes 20 Hypertext Transfer Protocol (HTTP) integration tests on macOS.
+- The socket test verifies isolation headers for the streamed browser document. It also decodes a native frame and checks the empty rejection.
+- The standalone Gallery host still needs an independent startup run in a visible Chromium window. [Issue 2185](https://github.com/ewe-studios/ewe_platform/issues/2185)
+
 ## Current validation on master
 
 - The [coverage matrix](coverage.md) matches all 62 pinned source identifiers, surfaces, and severities.

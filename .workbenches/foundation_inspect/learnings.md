@@ -1,5 +1,12 @@
 # Foundation Inspect learnings
 
+## Gallery browser isolation
+
+- The route can set both browser isolation headers on a successful document. The Gallery uses them for shared memory in its SQLite worker.
+- The socket test observes the headers after the writer applies chunked framing.
+- Native clients still receive the full view frame selected by the request.
+- Set the browser launch configuration to headful for a visible window.
+
 ## Android device evidence
 
 - The Android accessibility report supplies named control text and bounds in screen pixels.

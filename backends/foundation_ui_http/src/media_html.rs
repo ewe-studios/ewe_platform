@@ -11,10 +11,18 @@ use std::{future::Future, sync::Arc};
 
 const INDEX_VARY: &str = "Accept, X-Ewe-Hello";
 
+/// Selects the browser policy for an HTML document that uses shared memory.
+#[derive(Clone, Copy, Debug)]
+pub enum DocumentIsolation {
+    /// Isolates the opener to the same origin and requires permission for cross-origin resources.
+    RequireCorp,
+}
+
 /// Selects the representation of content supplied by an application renderer.
 pub struct MediaHtmlRoute<F> {
     render: Arc<F>,
     wrap_html: Option<fn(Html) -> Html>,
+    document_isolation: Option<DocumentIsolation>,
 }
 
 impl<F, Fut> MediaHtmlRoute<F>
@@ -28,6 +36,7 @@ where
         Self {
             render: Arc::new(render),
             wrap_html: None,
+            document_isolation: None,
         }
     }
 
@@ -35,6 +44,13 @@ where
     #[must_use]
     pub fn with_document(mut self, wrap_html: fn(Html) -> Html) -> Self {
         self.wrap_html = Some(wrap_html);
+        self
+    }
+
+    /// Sets the isolation policy for successful HTML documents.
+    #[must_use]
+    pub fn with_document_isolation(mut self, isolation: DocumentIsolation) -> Self {
+        self.document_isolation = Some(isolation);
         self
     }
 
@@ -71,6 +87,16 @@ where
             SimpleHeader::CONTENT_TYPE,
             vec![response.media_type().to_owned()],
         );
+        if let (true, Some(DocumentIsolation::RequireCorp)) = (document, self.document_isolation) {
+            headers.insert(
+                SimpleHeader::custom("Cross-Origin-Opener-Policy"),
+                vec!["same-origin".into()],
+            );
+            headers.insert(
+                SimpleHeader::custom("Cross-Origin-Embedder-Policy"),
+                vec!["require-corp".into()],
+            );
+        }
         let body = session.body(response);
         let body = if document { body.for_document() } else { body };
         Ok(SimpleResponse::new(Status::OK, headers, Some(body)))
@@ -91,6 +117,7 @@ where
         let route = Self {
             render: Arc::clone(&self.render),
             wrap_html: self.wrap_html,
+            document_isolation: self.document_isolation,
         };
         ConnectionResult::Async(Box::pin(async move {
             match route.respond(&ctx, request).await {

@@ -1,7 +1,7 @@
 # Resume desktop, browser and mobile user interface work
 
-13 December 2026, 20:12 Hong Kong time. The latest Gallery code is `7fac425b6`. This record also covers the user interface (UI) package rename.
-GPUI is the desktop renderer. The Apple mobile operating system is iOS.
+13 December 2026, 20:21 Hong Kong time. The latest Gallery code is `7fac425b6`. This record also covers the user interface (UI) package rename.
+GPUI is the desktop renderer. The Apple mobile operating system is iOS. HTTP means Hypertext Transfer Protocol. HTML means Hypertext Markup Language.
 
 ## Start here
 
@@ -16,14 +16,14 @@ Check the current head before using any hosted result. The [master audit](https:
 
 ## Current assignments
 
-The table identifies owners and their next tasks. The implementation workers are idle. The coordinator manages the handoff.
+The table identifies owners and their next tasks. The three implementation workers are active. The coordinator manages the handoff.
 See the [delivery handoff](../foundation_ui_platforms/handoff.md#parallel-assignments) before changing shared files.
 
 | Owner | Delivered on #2178 | Next action |
 | --- | --- | --- |
-| `gallery_owner` | `e34546e7d` moves Gallery browser checks to Foundation. `7fac425b6` renders registered images on desktop. | Finish the standalone Rust host, then verify live desktop, iOS and Android in both modes. |
-| `browser_stack` | `dacd33f94` adds request recording, startup scripts, typed observations and animation controls. Five Chromium navigation checks pass. | Support missing browser capabilities in shared libraries. Coordinate document headers with Gallery. |
-| `ui_foundations` | `7b8c9cf75` extracts portable rules. `77fce106e` moves browser controls into `foundation_ui::web`. | Integrate desktop inspection. Gallery released the workspace manifest and lockfile to this owner. |
+| `gallery_owner` | `e34546e7d` moves Gallery browser checks to Foundation. `7fac425b6` renders registered images on desktop. | Finish and verify the standalone Rust host for #2185. Coordinate the visible browser runs with browser support. |
+| `browser_stack` | `dacd33f94` adds request recording, startup scripts, typed observations and animation controls. The route supports typed browser document isolation. Five headless Chromium navigation checks pass. | Add a visible test switch and repeat navigation. Verify the standalone Gallery startup independently. |
+| `ui_foundations` | `7b8c9cf75` extracts portable rules. `77fce106e` moves browser controls into `foundation_ui::web`. | Move desktop inspection into Foundation UI. This owner controls the workspace manifest and lockfile. |
 | Coordinator | Reviewed both Gallery commits and confirmed their remote file lists. | Review host evidence and the inspection move separately. Keep the platform stories on hold until both tracks pass. |
 
 After both reviews, `ui_foundations` owns integration and the remaining component stories.
@@ -61,6 +61,12 @@ gh pr view 2178 --json headRefOid,isDraft,mergeable,mergeStateStatus
 gh pr checks 2178
 gh pr checks 2176
 ```
+
+### Visible tests
+
+The owner requires visible windows for browser and desktop tests. Run them on the active display.
+Use headful Chromium. Coordinate with the other workers before opening test windows.
+Keep the browser and desktop test runs separate in time.
 
 ### Hosts and storage
 
@@ -113,7 +119,8 @@ Inspect `backends/foundation_ui/src/gpui/` and `backends/foundation_ui/tests/gpu
 Read the local file `.workbenches/foundation_ui_platforms/checks/gpui-inspection/check.md`. A fresh clone lacks this file.
 Connect the feature and native callers before running those commands. Check the default, browser and mobile dependency trees.
 Repeat the [portable checks](../foundation_ui_platforms/checks/portable-components/check.md). Use the [native test guide](../../backends/foundation_ui_native/docs/usage/testing.md) for live windows.
-The Rust package uses the name `ewe_mobile_ios` in `mobile/ios/Cargo.toml`. Its Rust entry point is `mobile/ios/cargo/src/lib.rs`.
+Commit `749a103ff` renames the Apple observer source package to `ewe_mobile_ios`.
+The Rust package uses that name in `mobile/ios/Cargo.toml`. Its Rust entry point is `mobile/ios/cargo/src/lib.rs`.
 Locked metadata checks pass for the workspace and 42 nested lockfiles. The macOS smoke test compiles the Swift observer and passes.
 The old registry name is `ewe_apple_observer_sources`. The repository rename does not change existing registry releases.
 Check the release order in the native test guide before publication. Keep the local inspection copy on the new package name.
@@ -152,7 +159,10 @@ Local actions use WebAssembly. The server supplies the initial remote frame.
 The port removes `tests/browser/startup.mjs`. The older standalone demo still uses `web/serve.mjs` and `app.js`.
 Use a fresh Chrome profile and tab for each session. Extend `foundation_browser` and `foundation_inspect` for missing test capabilities.
 
-1. Add document isolation headers for the SQLite worker [#2185](https://github.com/ewe-studios/ewe_platform/issues/2185). Verify the standalone Rust host before retiring the old demo.
+1. Verify the standalone Rust host for [#2185](https://github.com/ewe-studios/ewe_platform/issues/2185) before retiring the old demo.
+   The route now supplies the isolation headers for the SQLite worker.
+   Twenty HTTP integration tests and three documentation tests pass on macOS. One existing documentation example is ignored.
+   The socket test verifies the streamed HTML document, native frame selection, and empty rejection.
 2. Verify the desktop image change [#2181](https://github.com/ewe-studios/ewe_platform/issues/2181) in a live window. Keep input off the owner's desktop.
 3. Connect private device images [#2189](https://github.com/ewe-studios/ewe_platform/issues/2189). Run all scenarios locally and remotely on each mobile platform.
 4. Update the [scenario checker #2188](https://github.com/ewe-studios/ewe_platform/issues/2188) to distinguish host runs and technical checks. Complete the story lock record.
