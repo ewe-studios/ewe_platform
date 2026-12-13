@@ -41,6 +41,11 @@ Master at `7342c64b8` also contains the donor layer record, Cloud Key Management
 GitHub closed #959, #1119, and #1901 after the master check.
 The Apple Silicon receipt compiled both native KMS test targets with their required features.
 
+GitHub also closed #888, #890, #924, and #1628 after the master check.
+The ten container tests cover remote command input and signals. The client and service carry the configured command timeout.
+The four transport tests cover the documented private port client path.
+Docker and Cloudflare use their own provider identifiers. Standalone Cloudflare builds use the Cargo development profile.
+
 Issue #191 needs approval for the public context boundary before a change to shell tool execution.
 The existing task runner can stop a process tree. The shell tool needs its injected timer and task context.
 Issue #931 still needs a typed model secret field and an agreed migration for existing configuration.
@@ -261,8 +266,8 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Needs platform proof | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Closed on master | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Closed on master | Stop pending ConnectRPC unary calls when the caller cancels |
-| [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Existing proof | foundation_sandbox: the port client send and send_sse methods return unsupported |
-| [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | medium | Existing proof | foundation_sandbox: the internal ContainerService cannot feed or signal a remote command |
+| [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Closed on master | foundation_sandbox: the port client send and send_sse methods return unsupported |
+| [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | medium | Closed on master | foundation_sandbox: the internal ContainerService cannot feed or signal a remote command |
 
 ### Worker deployment and routes
 
@@ -278,7 +283,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Closed as obsolete | The persistent Cloudflare demo has no scheduled probe |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Closed on master | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
 | [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Needs platform proof | foundation_deployment_platform: the CLI image flow test is missing |
-| [#924](https://github.com/ewe-studios/ewe_platform/issues/924) | medium | Existing proof | foundation_sandbox: the provider id maps Docker and Cloudflare drivers to Firecracker |
+| [#924](https://github.com/ewe-studios/ewe_platform/issues/924) | medium | Closed on master | foundation_sandbox: the provider id maps Docker and Cloudflare drivers to Firecracker |
 | [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | medium | Closed on master | spec77: the plans name ewe_deployables::cloudflare, which spec 70 deleted |
 
 ### Cloudflare builds and generation
@@ -291,7 +296,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695) | medium | Closed on master | Generate a usable Cloudflare DNS batch patch item |
 | [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | low | Topic verified | Focused macOS sandbox tests report unused Cloudflare helpers |
 | [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | low | Closed on master | Remove WebAssembly warnings surfaced by the sandbox Worker build |
-| [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | medium | Needs platform proof | Standalone Cloudflare examples use a missing Cargo profile |
+| [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | medium | Closed on master | Standalone Cloudflare examples use a missing Cargo profile |
 | [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | medium | Needs platform proof | Gate Cloudflare test helpers by their sandbox consumers |
 | [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | low | Closed on master | ci: the sandbox-cloudflare job may need more than 60 minutes |
 | [#960](https://github.com/ewe-studios/ewe_platform/issues/960) | low | Closed on master | foundation_sandbox: the product PID 1 test depends on /bin/ps, which ubuntu:24.04 may omit |
