@@ -104,7 +104,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 
 | Scope | Evidence | Next action |
 | --- | --- | --- |
-| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | Unary GET and POST wait for the deadline. They do not poll the caller cancel signal. | Use the existing cancel signal for unary calls. Test cancellation while the peer holds headers and before opening the connection. |
+| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | Apple Silicon passes the unary cancellation regression for GET and POST. It checks the unopened transport and the closed response pipe. The deadline and server cancellation suites also pass. | Integrate the verified fix. |
 | [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | The release graph orders the shared types before the deployment and gRPC crates. The registry holds the shared types at 0.0.1 and the old gRPC crate at 0.0.1. | Verify registry publication for the deployment crate at 0.0.1 and the current gRPC crate at 0.0.2. |
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | The live key service task still uses AWS and Google Cloud command-line clients for resource management. | The live workflow already uses typed test deployments. Choose one owner for provisioning in the manual command. See [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133). |
 | [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | Needs owner decision | Manual live KMS task provisions keys before selecting disabled tests |
@@ -241,7 +241,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Existing proof | Cloudflare product stream test times out during the sandbox proof |
 | [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Needs platform proof | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Closed on master | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
-| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Plan pending | Stop pending ConnectRPC unary calls when the caller cancels |
+| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Verified on Apple Silicon | Stop pending ConnectRPC unary calls when the caller cancels |
 | [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Existing proof | foundation_sandbox: the port client send and send_sse methods return unsupported |
 | [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | medium | Existing proof | foundation_sandbox: the internal ContainerService cannot feed or signal a remote command |
 
