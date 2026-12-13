@@ -694,8 +694,8 @@ wasm-runs = ["--no-default-features --features wasm"]
 [packages.foundation_db]
 # `libsql` adds the libsql KV/state/document-store and rate-limit tests.
 # `testing` adds the fault-injecting storage wrappers (spec 83 feature 04).
-runs = ["", "libsql", "testing"]
-clippy-runs = ["", "libsql", "testing"]
+runs = ["", "libsql", "testing", "rusqlite"]
+clippy-runs = ["", "libsql", "testing", "rusqlite"]
 # At zero clippy warnings in both feature trees (spec 70 feature 56): a new one fails CI.
 clippy-deny-warnings = true
 wasm = "enforce"
@@ -708,7 +708,19 @@ wasm-runs = [
   "--no-default-features --features wasm-bindgen-storage",
   "--no-default-features --features browser-storage",
   "--no-default-features --features do-sql",
+  "--no-default-features --features rusqlite-browser",
+  "--no-default-features --features rusqlite-worker",
 ]
+
+[packages.foundation_db_sqlite_worker]
+# The browser contract and Gallery execute this worker after binding generation.
+wasm = "enforce"
+
+[packages.foundation_db_browser_rusqlite_tests]
+# This compiles the browser contract guest. Its host needs a prepared guest and worker.
+# See backends/foundation_db/docs/rusqlite.md for the headless contract command.
+clippy-runs = ["live-browser"]
+wasm = "enforce"
 
 [packages.foundation_netio]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.

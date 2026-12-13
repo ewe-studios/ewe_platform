@@ -189,3 +189,16 @@ The record separates the 20 passing Gallery browser cases from the 38 remaining 
 The platform checkout now holds the desktop, component and inspection workbenches. The resume record lists the preserved drafts and test evidence.
 
 See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.
+
+## Shared SQLite handle, 13 December 2026
+
+The owner approves a shared handle for browser tabs. The [storage plan](../ewe_desktop_ui/stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery-rusqlite.md) defines the supported locations.
+Six native checks pass on macOS. Two headless Chrome checks pass with the Rust coordinator.
+The browser tests cover memory isolation, concurrent writes, owner loss and restart.
+The Gallery team checks the same provider in both delivery modes.
+
+The native package passes strict Clippy and the default feature check on macOS.
+A separate mixed-feature test confirms that the SQLite guard rejects the file open and libsql still executes a query.
+The linker reports duplicate symbols in that test. Gallery's native dependency graph contains bundled SQLite and excludes libsql.
+The package inventory includes both new browser crates and enables their WebAssembly build checks.
+See the [browser check](checks/browser-rusqlite/check.md) and the [SQLite usage guide](../../backends/foundation_db/docs/rusqlite.md).

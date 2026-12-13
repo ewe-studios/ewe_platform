@@ -108,6 +108,40 @@ pub enum StorageError {
     #[cfg(all(feature = "turso", not(target_family = "wasm")))]
     Turso(turso::Error),
 
+    /// SQLite error from the rusqlite driver.
+    #[cfg(all(
+        feature = "rusqlite",
+        any(
+            not(target_family = "wasm"),
+            all(
+                feature = "rusqlite-worker",
+                target_arch = "wasm32",
+                target_os = "unknown"
+            )
+        )
+    ))]
+    Rusqlite(::rusqlite::Error),
+
+    /// Invalid SQLite store configuration.
+    #[cfg(feature = "rusqlite-browser")]
+    #[from(ignore)]
+    RusqliteConfig(String),
+
+    /// The store cannot admit another operation.
+    #[cfg(feature = "rusqlite-browser")]
+    #[from(ignore)]
+    RusqliteQueueFull,
+
+    /// A row cursor expired before the caller requested another row.
+    #[cfg(feature = "rusqlite-browser")]
+    #[from(ignore)]
+    RusqliteCursorExpired,
+
+    /// The worker ended before confirming the result of a write.
+    #[cfg(feature = "rusqlite-browser")]
+    #[from(ignore)]
+    RusqliteOutcomeUnknown,
+
     /// libsql error.
     #[cfg(all(feature = "libsql-local", not(target_family = "wasm")))]
     Libsql(libsql::Error),
@@ -138,6 +172,26 @@ impl core::fmt::Display for StorageError {
             Self::Json(e) => write!(f, "JSON error: {e}"),
             Self::Base64(e) => write!(f, "Base64 error: {e}"),
             Self::Hex(e) => write!(f, "Hex error: {e}"),
+            #[cfg(all(
+                feature = "rusqlite",
+                any(
+                    not(target_family = "wasm"),
+                    all(
+                        feature = "rusqlite-worker",
+                        target_arch = "wasm32",
+                        target_os = "unknown"
+                    )
+                )
+            ))]
+            Self::Rusqlite(e) => write!(f, "SQLite error: {e}"),
+            #[cfg(feature = "rusqlite-browser")]
+            Self::RusqliteConfig(reason) => write!(f, "Invalid SQLite configuration: {reason}"),
+            #[cfg(feature = "rusqlite-browser")]
+            Self::RusqliteQueueFull => f.write_str("The SQLite operation queue is full"),
+            #[cfg(feature = "rusqlite-browser")]
+            Self::RusqliteCursorExpired => f.write_str("SQLite row cursor expired"),
+            #[cfg(feature = "rusqlite-browser")]
+            Self::RusqliteOutcomeUnknown => f.write_str("The SQLite write outcome is unknown"),
             #[cfg(all(feature = "turso", not(target_family = "wasm")))]
             Self::Turso(e) => write!(f, "Turso error: {e}"),
             #[cfg(all(feature = "libsql-local", not(target_family = "wasm")))]

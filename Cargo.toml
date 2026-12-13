@@ -9,6 +9,8 @@ members = [
   # without a manifest. foundation_* keeps the flat crates without that container.
   "backends/foundation_*",
   "backends/foundation_db/integration/browser_turso",
+  "backends/foundation_db/integration/browser_rusqlite",
+  "backends/foundation_db/sqlite_worker",
   "backends/foundation_ui_native/tests/acceptance/hello/app/android",
   "backends/foundation_ui_native/tests/acceptance/greeting/app/android",
   "backends/cloudflare/*",
@@ -174,6 +176,10 @@ prost = "0.14"
 prost-types = "0.14"
 futures-lite = "2.6"
 async-channel = "2.5"
+rusqlite = { version = "=0.44.0", default-features = false, features = ["hooks"] }
+serde-wasm-bindgen = "0.6.5"
+sqlite-wasm-rs = { version = "=0.7.0", default-features = false }
+sqlite-wasm-vfs = { version = "=0.3.0", default-features = false }
 blocking = "1.6"
 base64 = "0.22"
 uniffi = { version = "=0.32.2", default-features = false }

@@ -1274,4 +1274,4 @@ The follow-up uses equality checks for two empty-value assertions. Strict native
 ## Gallery storage proposal, 13 December 2026
 
 The [storage plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery-rusqlite.md) covers memory, native files and private browser storage.
-The plan awaits owner approval. Gallery still uses Turso. The rapid selection proposal stays separate.
+The owner approves implementation. The owner permits a fresh development database. Run the storage and performance checks before updating the local demos. The rapid selection proposal stays separate.

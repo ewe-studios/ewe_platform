@@ -144,3 +144,13 @@ The [continuous integration package check](../../backends/foundation_ci/src/exec
 Extract the archive and check the resolved manifest path to verify which package the generated application builds.
 The [template registry check](../../bin/platform/tests/templates_build.rs) needs `EWE_TEST_REGISTRY_CONFIG` to build against a registry fixture.
 Use the pinned Kit commit for the source map. An export verifies it without changing the external checkout.
+
+## SQLite owner and client, 13 December 2026
+
+A shared engine feature includes SQLite in both browser modules.
+Separate client and worker features keep SQLite in the dedicated worker.
+A temporary table proves that both tabs use the same connection.
+An owner can exit after a write starts. The client reports an unknown outcome and avoids an automatic retry.
+Native applications must keep libsql and bundled SQLite in separate executable files. See [issue 2221](https://github.com/ewe-studios/ewe_platform/issues/2221).
+The client rejects a reply from an earlier owner with the same request number.
+Two failed opens of a damaged browser database leave its bytes unchanged.

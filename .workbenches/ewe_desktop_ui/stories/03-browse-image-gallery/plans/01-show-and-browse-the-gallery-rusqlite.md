@@ -1,8 +1,8 @@
 # Use one Rust SQLite store for Gallery
 
 This amendment covers storage in [Show and browse the gallery](../features/01-show-and-browse-the-gallery.md).
-The owner requests a shared native and browser store. Implementation awaits review of this amendment.
-It supersedes the Gallery Turso storage choices in the [original plan](01-show-and-browse-the-gallery.md) after approval.
+The owner requests a shared native and browser store. The owner approves this amendment on 13 December 2026.
+It supersedes the Gallery Turso storage choices in the [original plan](01-show-and-browse-the-gallery.md).
 It does not change the pending rapid selection proposal.
 
 ## Terms
@@ -10,8 +10,6 @@ It does not change the pending rapid selection proposal.
 - Structured Query Language (SQL) defines the database operations.
 - WebAssembly (Wasm) runs compiled Rust in the browser.
 - The Origin Private File System (OPFS) stores files for one browser site.
-- A write-ahead log (WAL) holds changes before the database copies them to its main file.
-- A checkpoint copies committed changes from the log to the main file.
 - A lease gives one caller temporary exclusive use of a database.
 
 ## Scope and interfaces
@@ -69,44 +67,21 @@ impl RusqliteStore {
 12. Keep the lease through a transaction or row stream. Avoid opening the pool separately for each adjacent query.
 13. Report lost permissions and initialization errors. Never silently replace private storage with memory.
 
-## Existing data
+## Development data
 
-The migration preserves the original files until the new database passes verification.
-
-```mermaid
-flowchart LR
-    A[Acquire site lock] --> B{Verified destination exists}
-    B -->|Yes| C[Open destination]
-    B -->|No| D{Legacy files exist}
-    D -->|No| E[Create new store]
-    D -->|Yes| F[Prepare consistent snapshot]
-    F --> G[Stream checked import into separate store]
-    G --> H[Verify integrity and Gallery state]
-    H --> I[Publish completion marker]
-    I --> C
-    F -->|Failure| J[Preserve source and report error]
-    H -->|Failure| J
-```
-
-- Check both the existing database and WAL. Use the existing lock name for handoff with older tabs.
-- Preserve committed WAL changes. Use a private copy for recovery and checkpointing when necessary.
-- Keep a legacy reader available only during upgrades that require it. Never load it for a fresh or migrated store.
-- Detect active older database owners. Prevent an older tab from writing an obsolete copy during the switch.
-- Use the checked streaming importer. A raw copy of the WAL-mode file fails in the tested pool.
-- Validate integrity, schema, triggers, rows, order, revisions, selection, theme and local file references.
-- Reopen the destination before switching. Recover interrupted attempts without duplicating or replacing user data.
-- Preserve the destination after successful migration. Never reimport an older source over new writes.
-- Preserve native databases with a verified upgrade copy where a conversion is necessary.
-- Prevent conflicting writes during upgrade. Stop with a visible recovery action if exclusive access fails.
+The owner permits deletion of the old Gallery development database. Start with an empty collection.
+Keep cleanup separate from the application. Remove only the old Gallery database and its related journal files on the local demo sites.
+Keep photos, file permissions and unrelated databases. Never remove the new store during startup.
+Remove Turso from the Gallery build. Keep other applications unchanged.
 
 ## Delivery and verification
 
 1. Add public store contract tests under `backends/foundation_db/tests`. Run the same behavioral cases against both targets.
    Exercise separate memory stores, cloned handles, file reopen, private origin separation and invalid storage combinations.
 2. Verify cancellation, failed statements, rollback, concurrent callers, lock timeout, second-tab handoff, reload and process termination.
-3. Test empty, migrated, interrupted, corrupt and uncheckpointed databases. Verify original file checksums after migration.
+3. Test empty and corrupt stores. Check committed changes after forced termination. Verify cleanup preserves unrelated files.
 4. Switch Gallery native storage tests, browser startup and browser fixtures to the shared store.
-5. Remove the normal Gallery Turso package dependency and startup import. Verify network traffic on fresh and migrated sites.
+5. Remove the normal Gallery Turso package dependency and startup import. Verify network traffic on fresh and returning sites.
 6. Keep the Rust server, private file references, supported headers and existing startup recovery controls.
 7. Run Gallery unit tests and all headless Local and Remote browser acceptance cases with isolated profiles.
 8. Include the ten thumbnail positions, queue pressure, runtime errors and the saved selection after restart.
@@ -115,4 +90,21 @@ flowchart LR
 11. Check warm reload under 500 milliseconds and the 95th percentile of image selection under 100 milliseconds.
 12. Verify native tests on macOS, Linux and Windows. Record missing hosts separately. Keep registry and browser builds distinct.
 13. Update usage guides and workbench evidence. Verify signed commits on the consolidated branch.
-14. Update the manual Gallery only after isolated migration and regression checks pass. Keep existing site addresses.
+14. Update the manual Gallery only after isolated storage and regression checks pass. Keep existing site addresses.
+
+## Shared handle for browser tabs
+
+The owner approves one shared owner for browser tabs.
+Give each tab a local handle to one owner for each site and private database name.
+Use the [shared handle diagram](../design/sqlite-storage.md#shared-handle).
+Keep memory stores private to each open call.
+
+1. Elect one owner with an exclusive Web Lock. Keep the connection open across requests.
+2. Route requests from other tabs to that owner through a named browser channel.
+3. Bind each request and cursor to the caller, request number and current owner generation.
+4. Keep each transaction on the owner. Apply bounded demand and release abandoned cursors.
+5. Close the connection and pause the pool before a normal handoff.
+6. Elect a successor after an owner exits. Reject replies from previous owners.
+7. Report an unknown result if a write loses its reply. Never repeat that write automatically.
+8. Test simultaneous writes, owner exit during commit, stale replies, abandoned cursors and restart.
+9. Check that two active tabs reuse one connection. Measure handoff time and request latency.

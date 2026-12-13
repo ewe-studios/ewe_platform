@@ -27,3 +27,19 @@ flowchart TD
 ```
 
 The browser worker owns the database connection. The host keeps images and permission handles outside the database.
+
+## Shared handle
+
+Both tabs use the same worker for the same private database.
+
+```mermaid
+flowchart LR
+    A[Tab one handle] --> C[Foundation database owner]
+    B[Tab two handle] --> C
+    C --> D[Dedicated Rust worker]
+    D --> E[rusqlite]
+    E --> F[sqlite-wasm-rs]
+    F --> G[sqlite-wasm-vfs private storage]
+```
+
+Use the same screen comparisons after an owner change. Keep the last committed selection after restart.
