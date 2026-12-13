@@ -264,7 +264,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Repair in verification | Preserve guest-root path containment under Linux emulation |
+| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Draft native and emulated tests pass | Preserve guest-root path containment under Linux emulation |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Draft image and command tests pass | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |

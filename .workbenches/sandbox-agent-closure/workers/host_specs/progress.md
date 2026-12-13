@@ -170,6 +170,13 @@ Both audits use advisory revision `9af89d8dc6de67777f9d58b78106c8add835ea2b`.
 The workspace now requires Rust 1.98. Current findings still require package updates and dependency-path checks.
 [Advisory database](https://github.com/RustSec/advisory-db/tree/9af89d8dc6de67777f9d58b78106c8add835ea2b)
 
+## Guest-root link check on 13 December 2026
+
+All 69 guest tests pass on native Linux Arm64 and emulated AMD64 for #2144.
+The original three link tests still run. A new test distinguishes guest bytes from a matching outside file.
+Forcing the kernel call to fail verifies the fallback. Removing the process descriptor view verifies its refusal.
+[Guest link guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#run-a-program-through-a-guest-link)
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
@@ -239,7 +246,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Repair in verification | Preserve guest-root path containment under Linux emulation |
+| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Draft native and emulated tests pass | Preserve guest-root path containment under Linux emulation |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Draft image and command tests pass | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
