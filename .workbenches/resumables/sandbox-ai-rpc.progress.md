@@ -2,7 +2,7 @@
 
 13 December 2026 · [Draft pull request 2157](https://github.com/ewe-studios/ewe_platform/pull/2157) · `consolidation/sandbox-release-and-security-followup`
 
-The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The total is 173. Each issue has one owner.
+The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. The total is 174. Each issue has one owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -54,7 +54,7 @@ Keep cancellation guards for operations that require a live caller.
 | --- | --- | --- | --- |
 | [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/standalone-locks-followup` | 82 |
 | [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/447-sandbox-dependency-maintenance` | 62 |
-| [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `fix/sandbox-release-install-2145-2146` | 29 |
+| [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `fix/sandbox-release-install-2145-2146` | 30 |
 
 ## Completion rules
 
@@ -322,6 +322,7 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | --- | --- | --- |
 | [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Static signed install and guest boot pass in draft | Staged AMD64 operator crashes in host name resolution on Arch Linux |
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Signed staged archive installs in draft | Sandbox installer rejects the packaged archive root directory |
+| [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Storage repair and memory proof open | Bound memory use in BlobDelta file operations |
 
 ### Image import and storage
@@ -329,7 +330,7 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Draft package verification passed | Native libkrun image tar import times out during transfer |
-| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Original export measured. Native guest import open. | Profile the slow Sandboxfile import of a local Docker image |
+| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Closed after native cold build and cleanup | Profile the slow Sandboxfile import of a local Docker image |
 | [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | Queued | Measure slow macOS image commit fallback on external HFS Plus |
 | [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
 | [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |

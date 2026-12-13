@@ -197,7 +197,7 @@ The staged release must pass its own install and clean boot checks.
 Apple Silicon passes 1,765 network and remote procedure call tests. Three existing cases stay ignored.
 Dark Tower links the static Linux operator with the updated independent lock.
 The operator loads private firmware, passes the driver checks, and boots the checked Alpine and agent disk.
-The workspace audit falls from 48 to 29 findings. The linked Linux audit falls from 11 to two.
+The workspace audit falls from 48 to 29 findings. The linked Linux audit falls from 11 to two. The property list update removes two more workspace findings.
 The remaining linked findings require elliptic-curve and WireGuard dependency updates for #447.
 [Linked release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host)
 

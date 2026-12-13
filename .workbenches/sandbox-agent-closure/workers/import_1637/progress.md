@@ -1,6 +1,6 @@
 # import_1637 progress
 
-13 December 2026 · 29 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 30 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use the assigned `foundation-diskimage` worktree. Integrate through [draft 2157](https://github.com/ewe-studios/ewe_platform/pull/2157).
 Pull request 2121 contains the landed guest and image changes.
@@ -17,6 +17,7 @@ The remaining sections keep the original test evidence.
 | --- | --- | --- |
 | [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Static signed install and guest boot pass in draft | Staged AMD64 operator crashes in host name resolution on Arch Linux |
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Signed staged archive installs in draft | Sandbox installer rejects the packaged archive root directory |
+| [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Storage repair and memory proof open | Bound memory use in BlobDelta file operations |
 
 Tower verifies the local version 6 inputs for #2076. The host queue retains the issue and its hosted producer requirement.
