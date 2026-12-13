@@ -2333,3 +2333,18 @@ The corrected attributes preserve the original bytes of all 155 Cloudflare sourc
 All four Cloudflare generator tests pass on Apple Silicon. The hosted Windows rerun remains pending.
 
 [#524](https://github.com/ewe-studios/ewe_platform/issues/524)
+
+### Verified Access workload ownership
+
+The locked Worker build succeeds on Apple Silicon from master revision `60469ec6c` with the workload ownership change.
+Two local Workers stage the same workload name with separate signed Access identities.
+The check rejects a missing or malformed assertion, an expired assertion, an incorrect audience, and a different owner.
+The public path discards a supplied private authority header. The private owner lookup is unavailable through that path.
+Six native workload tests pass. They cover receipt and persistent owner checks, including a foreign issuer, subject, and project.
+
+The configured operator session reads the account after refreshing its existing credentials.
+The Access organization returns HTTP status 403 and provider error 10000. The identity provider inventory is empty.
+The Worker and container application inventories are empty. This check creates no hosted resources.
+An authorized Access team and two approved independent users remain necessary for the named Python acceptance run.
+
+[#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)

@@ -140,3 +140,37 @@ Verify these cases in the local provider fixture and repeat the ordinary client 
 - [Ordinary named Cloudflare project deployment](https://github.com/ewe-studios/ewe_platform/issues/1784)
 - [Cloudflare route readiness](https://github.com/ewe-studios/ewe_platform/issues/1881)
 - [Secure client story](stories/01-secure-agent-calls/STORY.md)
+
+## Verified Access workload authority
+
+The owner approved the [issue 2167](https://github.com/ewe-studios/ewe_platform/issues/2167) handoff on December 13, 2026.
+The Worker verifies the Access signature, time, issuer, and application audience.
+The verified issuer and subject identify the project owner across assertion refreshes.
+The installed project binding identifies the project. The request cannot choose it.
+The private dispatch carries only the project and the derived identity needed to check ownership.
+
+```mermaid
+sequenceDiagram
+    participant Client as Named host client
+    participant Worker as Personal Worker
+    participant Object as Workload Durable Object
+    participant Prior as Previous workload object
+    Client->>Worker: Send verified application assertion
+    Worker->>Worker: Check assertion and configured owner
+    Worker->>Object: Stage and activate with private authority
+    Object->>Prior: Verify ownership before replacing a route
+    Object-->>Client: Return the same owner-scoped receipt
+```
+
+The Worker removes caller-supplied private headers before it forwards an authenticated request.
+Bearer projects keep their current checks. Personal projects continue to use their configured exact-email owner.
+The receipt and active workload retain stable ownership for fetch, stop, and replacement cleanup.
+The prior route stays selected when a different owner cannot authorize replacement.
+Independent personal projects can deploy the same name.
+
+Verify missing, invalid, and spoofed identity rejection before a package upload.
+Verify that another owner cannot activate, fetch, replace, or clean up a receipt.
+Check that a valid refreshed assertion can repeat activation.
+Run the ordinary named Python deployment with two approved independent users when both are provisioned.
+Verify distinct replies, cross-project refusal, and empty provider inventories after teardown.
+Record local and hosted results separately and keep any sign-in step last.

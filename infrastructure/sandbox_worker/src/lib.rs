@@ -25,7 +25,10 @@ use foundation_context::env::{Timer, TimerFuture};
 use foundation_context::Ctx;
 use foundation_core::valtron::{initialize_pool, PoolGuard};
 use foundation_sandbox::cloudflare::read_bounded_body;
-use foundation_sandbox::shared::cloudflare::routing::{forwards_request_abort, is_workload_stage_path};
+use foundation_sandbox::shared::cloudflare::routing::{
+    forwards_request_abort, is_workload_stage_path,
+};
+use foundation_sandbox::shared::cloudflare::workload::{WorkloadOwner, WORKLOAD_OWNER_HEADER};
 use foundation_sandbox::shared::cloudflare::{route, RouteTarget};
 use foundation_sandbox::shared::control::authorize;
 use foundation_sandbox::shared::driver::{Capabilities, HostCheck, HostReport};
@@ -137,7 +140,7 @@ pub async fn fetch(
 ///
 /// # Errors
 /// Returns an error if the Worker cannot write a response.
-pub async fn handle_authenticated(request: Request, env: Env) -> worker::Result<Response> {
+pub async fn handle_authenticated(mut request: Request, env: Env) -> worker::Result<Response> {
     console_error_panic_hook::set_once();
     let _ = ctx();
 
@@ -158,10 +161,18 @@ pub async fn handle_authenticated(request: Request, env: Env) -> worker::Result<
     if let Err(error) = authorize(header.as_deref(), &token) {
         return connect_error_response(&request, &[], error.current_context().clone());
     }
-    handle_authorized(request, env).await
+    if request.headers().has(WORKLOAD_OWNER_HEADER)? {
+        request = request.clone_mut()?;
+        request.headers_mut()?.delete(WORKLOAD_OWNER_HEADER)?;
+    }
+    handle_authorized(request, env, None).await
 }
 
-async fn handle_authorized(mut request: Request, env: Env) -> worker::Result<Response> {
+async fn handle_authorized(
+    mut request: Request,
+    env: Env,
+    owner: Option<&WorkloadOwner>,
+) -> worker::Result<Response> {
     #[cfg(feature = "agent")]
     if is_agent_path(&request.path()) {
         let principal = env.var("AGENT_RPC_LOCAL_PRINCIPAL")?.to_string();
@@ -178,6 +189,19 @@ async fn handle_authorized(mut request: Request, env: Env) -> worker::Result<Res
         headers.set(FORWARDED_PRINCIPAL_HEADER, &principal)?;
         let stub = env.durable_object(AGENT_BINDING)?.get_by_name(&principal)?;
         return stub.fetch_with_request(request).await;
+    }
+
+    if owner.is_none()
+        && env.var("EWE_SANDBOX_ACCESS_MODE").is_ok()
+        && (is_workload_stage_path(&request.path())
+            || request.path().ends_with("/WorkloadPreflight"))
+    {
+        return connect_error_response(&request, &[], SandboxError::Unauthorized);
+    }
+    if let Some(owner) = owner {
+        request
+            .headers_mut()?
+            .set(WORKLOAD_OWNER_HEADER, &serde_json::to_string(owner)?)?;
     }
 
     if is_workload_stage_path(&request.path()) {
@@ -211,7 +235,9 @@ async fn handle_authorized(mut request: Request, env: Env) -> worker::Result<Res
     // Step 4: the target.
     match target {
         RouteTarget::Probe => probe_response(&env),
-        RouteTarget::List | RouteTarget::WorkloadPreflight => forward(&env, INDEX_BINDING, "index", &request, &body, None).await,
+        RouteTarget::List | RouteTarget::WorkloadPreflight => {
+            forward(&env, INDEX_BINDING, "index", &request, &body, None).await
+        }
         RouteTarget::NewSandbox => {
             let id = SandboxId::generate(&ctx());
             forward(
@@ -224,7 +250,9 @@ async fn handle_authorized(mut request: Request, env: Env) -> worker::Result<Res
             )
             .await
         }
-        RouteTarget::WorkloadActivate(id) | RouteTarget::Sandbox(id) | RouteTarget::Container(id) => {
+        RouteTarget::WorkloadActivate(id)
+        | RouteTarget::Sandbox(id)
+        | RouteTarget::Container(id) => {
             // Step 5: forward and return the response as it is. A container
             // call reaches the same Durable Object as a scoped sandbox call.
             let response = forward(
