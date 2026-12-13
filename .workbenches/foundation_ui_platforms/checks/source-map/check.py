@@ -14,6 +14,7 @@ from urllib.parse import unquote, urlsplit
 
 WORKBENCH = Path(__file__).resolve().parents[2]
 STORY_PATH = r"stories/\d{2}-[\w-]+/STORY\.md"
+CATALOG_PATH = r"stories/\d{2}-[\w-]+/catalog\.md"
 LINK = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 GROUP = re.compile(rf"^## \[[^\]]+\]\(({STORY_PATH})\)$", re.MULTILINE)
 PANEL = re.compile(r"StoryContainer::panel::<(\w+)Story>")
@@ -22,8 +23,9 @@ STORY_EXPORT = re.compile(r"^pub use (\w+)::(\w+)Story;$", re.MULTILINE)
 SCENARIO = re.compile(r"^Scenario: (.+)$")
 STEP = re.compile(r"^(Given|When|Then|And|But)\s+\S")
 LAYERS = {"Base": 81, "Component": 86, "Panel": 83, "Example": 45}
-DELIVERY_HEADER = ["Layer", "Module", "Deliverable", "Source", "Behavior", "Rule", "Validation"]
+CATALOG_HEADER = ["Layer", "Module", "Deliverable", "Source", "Behavior", "Rule", "Validation"]
 SOURCE_ANCHOR = re.compile(r"`((?:[\w-]+/)+[\w-]+\.rs)#L([1-9][0-9]*)`")
+MODULE_NAME = r"`(\w+)`"
 
 
 def report_names(label: str, actual: list[str], expected: set[str], errors: list[str]) -> None:
@@ -143,6 +145,28 @@ def check_kit(kit: Path, workbench: str, errors: list[str]) -> dict[str, dict[st
     return inventories
 
 
+def parse_names(text: str, pattern: str, label: str, errors: list[str]) -> list[str]:
+    names = []
+    for item in text.split(", "):
+        match = re.fullmatch(pattern, item)
+        if match is None:
+            errors.append(f"{label}: invalid name {item}")
+        else:
+            names.append(match[1])
+    return names
+
+
+def read_names(body: str, list_name: str, pattern: str, label: str, errors: list[str]) -> list[str]:
+    entries = re.findall(rf"^- {list_name} include (.+)\.$", body, re.MULTILINE)
+    if len(entries) != 1:
+        errors.append(f"{label}: expected one {list_name} list")
+    return [name for entry in entries for name in parse_names(entry, pattern, label, errors)]
+
+
+def catalog_path(story: str) -> str:
+    return str(Path(story).with_name("catalog.md"))
+
+
 def check_map(
     text: str,
     stories: set[str],
@@ -153,77 +177,143 @@ def check_map(
     report_names("source map stories", groups[::2], stories, errors)
     owners: dict[str, dict[str, set[str]]] = {story: {} for story in stories}
     lists = {
-        "Base": ("Base modules", r"`(\w+)`"),
-        "Component": ("Component modules", r"`(\w+)`"),
+        "Base": ("Base modules", MODULE_NAME),
+        "Component": ("Component modules", MODULE_NAME),
         "Panel": ("Story panels", r"(\w+)"),
         "Example": ("Base examples", r"(\w+)"),
     }
     for story, body in zip(groups[::2], groups[1::2]):
-        delivery = str(Path(story).with_name("delivery.md"))
-        if LINK.findall(body).count(delivery) != 1:
-            errors.append(f"source map: expected one link to {delivery} in {story}")
+        catalog = catalog_path(story)
+        if LINK.findall(body).count(catalog) != 1:
+            errors.append(f"source map: expected one link to {catalog} in {story}")
     for layer, (label, name_pattern) in lists.items():
         names: list[str] = []
         for story, body in zip(groups[::2], groups[1::2]):
-            entries = re.findall(rf"^- {label} include (.+)\.$", body, re.MULTILINE)
-            if len(entries) != 1:
-                errors.append(f"source map: expected one {label} list for {story}")
-            for entry in entries:
-                story_names = []
-                for item in entry.split(", "):
-                    match = re.fullmatch(name_pattern, item)
-                    if match is None:
-                        errors.append(f"source map: invalid {layer} name {item} for {story}")
-                    else:
-                        story_names.append(match[1])
-                names.extend(story_names)
-                if story in owners:
-                    owners[story].setdefault(layer, set()).update(story_names)
+            story_names = read_names(body, label, name_pattern, f"source map {story}", errors)
+            names.extend(story_names)
+            if story in owners:
+                owners[story].setdefault(layer, set()).update(story_names)
         report_names(f"source map {label}", names, set(inventories[layer]), errors)
     return owners
 
 
-def check_delivery(
+def section(text: str, heading: str, label: str, errors: list[str]) -> str:
+    sections = re.findall(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    if len(sections) != 1:
+        errors.append(f"{label}: expected one {heading} section")
+    return "".join(sections)
+
+
+def check_story_catalog(text: str, expected: dict[str, set[str]], label: str, errors: list[str]) -> None:
+    body = section(text, "Components and Base", label, errors)
+    if LINK.findall(body).count("catalog.md") != 1:
+        errors.append(f"{label}: expected one direct link to catalog.md in Components and Base")
+    for layer in ("Component", "Base"):
+        names = read_names(body, f"{layer} modules", MODULE_NAME, label, errors)
+        report_names(f"{label} {layer} modules", names, expected.get(layer, set()), errors)
+
+
+def table_cells(line: str) -> list[str]:
+    line = line.strip()
+    if line.startswith("|") and line.endswith("|"):
+        return [field.strip() for field in line[1:-1].split("|")]
+    return []
+
+
+def check_workbench_catalog(text: str, owners: dict[str, dict[str, set[str]]], errors: list[str]) -> None:
+    body = section(text, "Component and Base catalog", "workbench", errors)
+    rows = [fields for line in body.splitlines() if (fields := table_cells(line))]
+    if rows[:2] != [["Story", "Components", "Base layer"], ["---", "---", "---"]]:
+        errors.append("workbench: expected a Component and Base catalog table")
+        return
+    if LINK.findall(body).count("catalog.md") != 1:
+        errors.append("workbench: expected one direct link to root catalog.md")
+
+    catalogs = {catalog_path(story): expected for story, expected in owners.items()}
+    links = []
+    for fields in rows[2:]:
+        if len(fields) != 3 or len(targets := LINK.findall(fields[0])) != 1:
+            errors.append(f"workbench: invalid catalog table row: {fields}")
+            continue
+        target = targets[0]
+        links.append(target)
+        if target not in catalogs:
+            continue
+        for layer, field in zip(("Component", "Base"), fields[1:]):
+            label = f"workbench {target} {layer} modules"
+            names = parse_names(field, MODULE_NAME, label, errors)
+            report_names(label, names, catalogs[target].get(layer, set()), errors)
+    report_names("workbench catalog table links", links, set(catalogs), errors)
+
+
+def check_root_catalog(text: str, catalogs: dict[str, dict[str, dict[str, str]]], errors: list[str]) -> None:
+    groups = re.split(rf"^## \[[^\]]+\]\(({CATALOG_PATH})\)$", text, flags=re.MULTILINE)[1:]
+    report_names("root catalog story links", groups[::2], set(catalogs), errors)
+    for target, body in zip(groups[::2], groups[1::2]):
+        if target not in catalogs:
+            continue
+        for layer, heading in (("Component", "Components and parts"), ("Base", "Base functionality")):
+            label = f"root catalog {target} {layer}"
+            sections = re.findall(rf"^### {heading}\n(.*?)(?=^### |\Z)", body, re.MULTILINE | re.DOTALL)
+            if len(sections) != 1:
+                errors.append(f"{label}: expected one {heading} section")
+                continue
+            rows = [fields for line in sections[0].splitlines() if (fields := table_cells(line))]
+            if rows[:2] != [["Module", "What to produce or reuse"], ["---", "---"]]:
+                errors.append(f"{label}: expected a module and deliverable table")
+                continue
+            expected = catalogs[target][layer]
+            names = []
+            for fields in rows[2:]:
+                if len(fields) != 2 or (name := re.fullmatch(MODULE_NAME, fields[0])) is None:
+                    errors.append(f"{label}: invalid module and deliverable row: {fields}")
+                    continue
+                names.append(name[1])
+                if name[1] in expected and fields[1] != expected[name[1]]:
+                    errors.append(f"{label}: deliverable differs from the story catalog for {name[1]}")
+            report_names(label, names, set(expected), errors)
+
+
+def check_catalog(
     path: Path,
     text: str,
     kit: Path,
     inventories: dict[str, dict[str, set[Path]]],
     expected: dict[str, set[str]],
     errors: list[str],
-) -> None:
+) -> dict[str, dict[str, str]]:
     names: dict[str, list[str]] = {layer: [] for layer in LAYERS}
+    descriptions: dict[str, dict[str, str]] = {layer: {} for layer in LAYERS}
     in_table = False
     needs_separator = False
     for line_number, line in enumerate(text.splitlines(), start=1):
         label = f"{path}:{line_number}"
-        line = line.strip()
-        fields = []
-        if line.startswith("|") and line.endswith("|"):
-            fields = [field.strip() for field in line[1:-1].split("|")]
+        fields = table_cells(line)
         if needs_separator:
             needs_separator = False
-            if len(fields) == len(DELIVERY_HEADER) and all(re.fullmatch(r"---+", field) for field in fields):
+            if len(fields) == len(CATALOG_HEADER) and all(re.fullmatch(r"---+", field) for field in fields):
                 continue
-            errors.append(f"{label}: expected delivery table separator")
-        if fields == DELIVERY_HEADER:
+            errors.append(f"{label}: expected catalog table separator")
+        if fields == CATALOG_HEADER:
             in_table = needs_separator = True
             continue
-        if not line.startswith("|"):
+        if not line.lstrip().startswith("|"):
             in_table = False
             continue
         if not in_table:
             if fields and fields[0] in LAYERS:
-                errors.append(f"{label}: delivery row outside a delivery table")
+                errors.append(f"{label}: catalog row outside a catalog table")
             continue
-        if len(fields) != len(DELIVERY_HEADER) or not all(fields):
-            errors.append(f"{label}: expected seven nonempty delivery fields")
+        if len(fields) != len(CATALOG_HEADER) or not all(fields):
+            errors.append(f"{label}: expected seven nonempty catalog fields")
             continue
-        layer, module, _, anchor, *_ = fields
-        name = re.fullmatch(r"`(\w+)`", module)
+        layer, module, deliverable, anchor, *_ = fields
+        name = re.fullmatch(MODULE_NAME, module)
         if layer not in LAYERS or name is None:
-            errors.append(f"{label}: invalid delivery layer or module name: {layer} {module}")
+            errors.append(f"{label}: invalid catalog layer or module name: {layer} {module}")
             continue
         names[layer].append(name[1])
+        descriptions[layer][name[1]] = deliverable
         source = SOURCE_ANCHOR.fullmatch(anchor)
         allowed = inventories[layer].get(name[1], set())
         if source is None or kit / source[1] not in allowed:
@@ -236,9 +326,10 @@ def check_delivery(
             errors.append(f"{label}: source line is empty: {anchor}")
 
     if needs_separator:
-        errors.append(f"{path}: expected delivery table separator")
+        errors.append(f"{path}: expected catalog table separator")
     for layer, actual in names.items():
         report_names(f"{path} {layer}", actual, expected.get(layer, set()), errors)
+    return descriptions
 
 
 def main() -> int:
@@ -247,7 +338,7 @@ def main() -> int:
     args = parser.parse_args()
     errors: list[str] = []
     docs = {path: read(path, errors) for path in sorted(WORKBENCH.rglob("*.md"))}
-    for name in ("WORKBENCH.md", "GOAL.md", "RELEASE.md", "source-map.md", "learnings.md", "progress.md"):
+    for name in ("WORKBENCH.md", "GOAL.md", "RELEASE.md", "catalog.md", "source-map.md", "learnings.md", "progress.md"):
         if not docs.get(WORKBENCH / name):
             errors.append(f"missing or empty workbench document: {name}")
     for path, text in docs.items():
@@ -266,8 +357,6 @@ def main() -> int:
         text = docs.get(path, "")
         if not text.strip():
             errors.append(f"{path}: missing or empty story")
-        if LINK.findall(text).count("delivery.md") != 1:
-            errors.append(f"{path}: expected one link to delivery.md")
         features = sorted((story / "features").glob("*.md"))
         plans = sorted((story / "plans").glob("*.md"))
         if not features or {p.stem for p in features} != {p.stem for p in plans}:
@@ -283,22 +372,27 @@ def main() -> int:
             errors.append(f"{story}: expected at least {minimum} scenarios, found {count}")
         scenarios += count
 
-    deliveries = {str(Path(story).with_name("delivery.md")) for story in stories}
+    catalogs = {catalog_path(story) for story in stories}
     source_map = docs.get(WORKBENCH / "source-map.md", "")
     for label, text in (("workbench", workbench), ("source map", source_map)):
-        links = [target for target in LINK.findall(text) if target.endswith("/delivery.md")]
-        report_names(f"{label} delivery links", links, deliveries, errors)
+        links = [target for target in LINK.findall(text) if re.fullmatch(CATALOG_PATH, target)]
+        report_names(f"{label} story catalog links", links, catalogs, errors)
 
     inventories = check_kit(args.kit, workbench, errors)
     owners = check_map(source_map, stories, inventories, errors)
+    check_workbench_catalog(workbench, owners, errors)
+    descriptions = {}
     for story, expected in sorted(owners.items()):
-        delivery = WORKBENCH / Path(story).with_name("delivery.md")
-        check_delivery(delivery, docs.get(delivery, ""), args.kit, inventories, expected, errors)
+        check_story_catalog(docs.get(WORKBENCH / story, ""), expected, story, errors)
+        target = catalog_path(story)
+        path = WORKBENCH / target
+        descriptions[target] = check_catalog(path, docs.get(path, ""), args.kit, inventories, expected, errors)
+    check_root_catalog(docs.get(WORKBENCH / "catalog.md", ""), descriptions, errors)
     for error in errors:
         print(error, file=sys.stderr)
     totals = ", ".join(f"{len(names)} {layer}" for layer, names in inventories.items())
     print(
-        f"Checked {len(stories)} stories and delivery lists, {scenarios} scenarios, "
+        f"Checked {len(stories)} stories and catalogs, {scenarios} scenarios, "
         f"Kit inventories ({totals}), and links in {len(docs)} documents. Problems: {len(errors)}."
     )
     return int(bool(errors))

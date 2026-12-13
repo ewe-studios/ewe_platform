@@ -1,4 +1,6 @@
-# Delivery for browsing visual information
+# 06 Browse visual information — Component and Base catalog
+
+[Story](STORY.md) · [All components](../../catalog.md)
 
 Use the [local Kit revision](../../WORKBENCH.md) and the [story examples](features/01-outcome.md).
 Each source points to reference behavior. The validation column specifies checks for Foundation.
@@ -30,12 +32,12 @@ Each source points to reference behavior. The validation column specifies checks
 
 ## Shared parts and host checks
 
-- Reuse the [language and direction records](../01-read-in-my-language/delivery.md) for logical alignment and authored text.
+- Reuse the [language and direction records](../01-read-in-my-language/catalog.md) for logical alignment and authored text.
 - Base plot scales include band, linear, ordinal and point. Shapes include arc, area, bar, line, pie, radial line, Sankey and stack.
 - Chart variants include stacked area, pie and donut, radar labels and series, signed and stacked bars, and straight or stepped lines.
 - Verify chart family values. Check candlestick open, high, low and close, Sankey nodes and links, and radar series labels.
 - The styled plot tooltip supports horizontal or vertical guides, series dots, a title and named value rows. Verify the rows target the same datum as the guides.
-- Reuse the [loading indicators](../07-interrupt/delivery.md) for Marker. Attach live feedback only to a meaningful change.
+- Reuse the [loading indicators](../07-interrupt/catalog.md) for Marker. Attach live feedback only to a meaningful change.
 - Web uses named buttons, native images and semantic text. Apple mobile uses paged TabView and image alternatives. Android uses HorizontalPager and content descriptions.
 - Desktop uses GPUI image elements and focusable navigation. All hosts supply names, position and data summaries through their accessibility tree.
 - Run the proposed checks in local and server modes. Check a full view and named update, both themes, text scaling, direction and available input.

@@ -7,6 +7,24 @@ stack: [rust, swift, kotlin, javascript]
 
 # Foundation user interfaces across platforms
 
+## Component and Base catalog
+
+[Full component list with named parts](catalog.md) · [Source map](source-map.md) · [Verification status](handoff.md)
+
+Open a story number for its rules, source lines and validation steps. The columns list the exact Kit module names.
+One module can supply several controls. For example, `button` supplies Button, ButtonGroup, DropdownButton, Toggle and ToggleGroup.
+
+| Story | Components | Base layer |
+| --- | --- | --- |
+| [01 Read in my language](stories/01-read-in-my-language/catalog.md) | `component_traits`, `element_ext`, `global_state`, `inspector`, `label`, `live_region`, `root`, `sizing`, `styled`, `text`, `theme` | `a11y_disabled`, `actions`, `animation`, `async_util`, `component_traits`, `element_ext`, `event`, `global_state`, `layout_direction`, `macos_accessibility`, `measure`, `motion`, `observe`, `reduce_motion`, `root`, `state_style`, `styled`, `text`, `theme`, `theme_tokens`, `test_support` |
+| [02 Change a setting](stories/02-choose/catalog.md) | `button`, `checkbox`, `combobox`, `command`, `kbd`, `menu`, `native_menu`, `radio`, `searchable_list`, `select`, `setting`, `slider`, `switch`, `toolbar` | `button`, `checkbox`, `combobox`, `radio`, `radio_group`, `select`, `slider`, `switch`, `toggle`, `toggle_group`, `toolbar`, `value_mapping` |
+| [03 Correct a value](stories/03-enter/catalog.md) | `color_picker`, `form`, `input`, `questionnaire`, `rating`, `speech`, `stepper`, `time` | `calendar`, `color_picker`, `date_picker`, `input`, `number_input`, `otp_input`, `questionnaire`, `time_field` |
+| [04 Return to my workspace](stories/04-navigate/catalog.md) | `title_bar`, `window_border`, `accordion`, `breadcrumb`, `collapsible`, `dock`, `grid_layout`, `group_box`, `link`, `resizable`, `separator`, `sidebar`, `status_bar`, `tab` | `accordion`, `collapsible`, `dock`, `grid_layout`, `link`, `nav_stack`, `resizable`, `tabs` |
+| [05 Find a row in a long list](stories/05-inspect/catalog.md) | `index_path`, `virtual_list`, `empty`, `list`, `pagination`, `scroll`, `table`, `tree` | `auto_scroll`, `index_path`, `list_settings`, `overscroll`, `pagination`, `scroll_bounce`, `scrollable_mask`, `scrollbar`, `table`, `tree`, `virtual_list` |
+| [06 Browse visual information](stories/06-understand/catalog.md) | `icon`, `avatar`, `badge`, `carousel`, `chart`, `description_list`, `marker`, `plot`, `tag` | `avatar`, `geometry`, `plot` |
+| [07 Dismiss a dialog](stories/07-interrupt/catalog.md) | `beyond_window`, `window_ext`, `alert`, `dialog`, `hover_card`, `notification`, `popover`, `progress`, `sheet`, `shimmer`, `skeleton`, `spinner`, `tooltip` | `alert_dialog`, `beyond_window`, `dialog`, `focus_trap`, `hover_card`, `popover`, `popup`, `positioner`, `progress`, `sheet`, `toast`, `tooltip` |
+| [08 Recover a message](stories/08-edit/catalog.md) | `touch_selection`, `attachment`, `bubble`, `clipboard`, `diff`, `highlighter`, `history`, `message`, `message_scroller` | `history`, `selectable_text`, `text_boundary`, `text_selection`, `touch_selection`, `undo_history` |
+
 ## Purpose
 
 [Give people the same application outcomes on each platform](GOAL.md).
@@ -55,19 +73,19 @@ Keep Kit types out of shared libraries. Check existing Foundation capabilities b
 ## Order
 
 The [delivery index](source-map.md) assigns every Base and Component module to one primary story.
-Read the delivery list before changing a control. It pairs each rule with source evidence and a validation step.
+Read the story catalog before changing a control. It pairs each rule with source evidence and a validation step.
 The feature files describe the user outcomes. The plans describe implementation. The handoff records actual results.
 
-| Step | User outcome | Delivery list | First evidence |
-| --- | --- | --- | --- |
-| 01 | [Read in my language](stories/01-read-in-my-language/STORY.md) | [21 Base and 11 Component modules](stories/01-read-in-my-language/delivery.md) | Change a command while the file name stays intact |
-| 02 | [Change a setting](stories/02-choose/STORY.md) | [12 Base and 14 Component modules](stories/02-choose/delivery.md) | Activate once and keep a disabled choice unchanged |
-| 03 | [Correct a value](stories/03-enter/STORY.md) | [8 Base and 8 Component modules](stories/03-enter/delivery.md) | Keep entered values during correction |
-| 04 | [Return to my workspace](stories/04-navigate/STORY.md) | [8 Base and 14 Component modules](stories/04-navigate/delivery.md) | Restore the selected view and focus |
-| 05 | [Find a row in a long list](stories/05-inspect/STORY.md) | [11 Base and 8 Component modules](stories/05-inspect/delivery.md) | Follow a selection across pages |
-| 06 | [Browse visual information](stories/06-understand/STORY.md) | [3 Base and 9 Component modules](stories/06-understand/delivery.md) | Read an alternative when content fails |
-| 07 | [Dismiss a dialog](stories/07-interrupt/STORY.md) | [12 Base and 13 Component modules](stories/07-interrupt/delivery.md) | Return focus after dismissal |
-| 08 | [Recover a message](stories/08-edit/STORY.md) | [6 Base and 9 Component modules](stories/08-edit/delivery.md) | Recover a draft and retry a failed attachment |
+| Step | User outcome | First evidence |
+| --- | --- | --- |
+| 01 | [Read in my language](stories/01-read-in-my-language/STORY.md) | Change a command while the file name stays intact |
+| 02 | [Change a setting](stories/02-choose/STORY.md) | Activate once and keep a disabled choice unchanged |
+| 03 | [Correct a value](stories/03-enter/STORY.md) | Keep entered values during correction |
+| 04 | [Return to my workspace](stories/04-navigate/STORY.md) | Restore the selected view and focus |
+| 05 | [Find a row in a long list](stories/05-inspect/STORY.md) | Follow a selection across pages |
+| 06 | [Browse visual information](stories/06-understand/STORY.md) | Read an alternative when content fails |
+| 07 | [Dismiss a dialog](stories/07-interrupt/STORY.md) | Return focus after dismissal |
+| 08 | [Recover a message](stories/08-edit/STORY.md) | Recover a draft and retry a failed attachment |
 
 ## Verification
 

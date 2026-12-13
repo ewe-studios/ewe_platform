@@ -1,4 +1,6 @@
-# Delivery for recovering a message
+# 08 Recover a message — Component and Base catalog
+
+[Story](STORY.md) · [All components](../../catalog.md)
 
 Use the [local Kit revision](../../WORKBENCH.md) and the [story examples](features/01-outcome.md).
 Each source points to reference behavior. The validation column specifies checks for Foundation.
@@ -33,10 +35,10 @@ Each source points to reference behavior. The validation column specifies checks
 
 ## Shared parts and host checks
 
-- Reuse [editor and value entry](../03-enter/delivery.md) for input state, text composition and editable fields. These records cover selection, undo, highlighting and comparison.
+- Reuse [editor and value entry](../03-enter/catalog.md) for input state, text composition and editable fields. These records cover selection, undo, highlighting and comparison.
 - The Diff family also includes line and file positions, hunk separators, change markers, inline change units, annotations, gutter markers and span highlights.
 - Verify conflict controls separately. Choose one side of a conflict, verify the state event and undo the choice without changing either source.
-- Reuse [virtual lists](../05-inspect/delivery.md) for the message viewport, [avatar and image handling](../06-understand/delivery.md) for thumbnails, and [feedback](../07-interrupt/delivery.md) for transfer status.
+- Reuse [virtual lists](../05-inspect/catalog.md) for the message viewport, [avatar and image handling](../06-understand/catalog.md) for thumbnails, and [feedback](../07-interrupt/catalog.md) for transfer status.
 - Web uses editable text and file controls, native selection and clipboard access. Apple mobile uses TextEditor or UIKit text views with fileImporter.
 - Android uses BasicTextField and the document picker. Desktop uses GPUI editor, diff, touch or pointer selection and named attachment commands.
 - Keep attachment requests in application state. Keep native file access, composition, temporary selection and focus in the host.

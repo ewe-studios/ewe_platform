@@ -1,4 +1,6 @@
-# Find a row in a long list delivery
+# 05 Find a row in a long list — Component and Base catalog
+
+[Story](STORY.md) · [All components](../../catalog.md)
 
 [Story](STORY.md) · [Technical plan](plans/01-outcome.md) · [Source map](../../source-map.md)
 

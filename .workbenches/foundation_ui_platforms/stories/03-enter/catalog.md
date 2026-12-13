@@ -1,4 +1,6 @@
-# Correct a value delivery
+# 03 Correct a value — Component and Base catalog
+
+[Story](STORY.md) · [All components](../../catalog.md)
 
 [Story](STORY.md) · [Technical plan](plans/01-outcome.md) · [Source map](../../source-map.md)
 

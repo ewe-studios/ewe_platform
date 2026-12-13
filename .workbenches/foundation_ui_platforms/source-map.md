@@ -1,10 +1,10 @@
 # What each story delivers
 
-Start with a story. Open its delivery list for the required behavior, rules, source lines and checks.
+Start with a story. Open its catalog for the required behavior, rules, source lines and checks.
 Each Base module owns a behavior or service. A Component module supplies controls, parts or integration code.
 Several controls can use the same behavior. Implement shared behavior once. Reuse it in each host.
 
-## Read a delivery list
+## Read a catalog
 
 | Column | Meaning |
 | --- | --- |
@@ -30,7 +30,7 @@ Use the [control inventory](../ewe_desktop_ui/research/gpui-kit-components.md) a
 
 ## [Read in my language](stories/01-read-in-my-language/STORY.md)
 
-[Deliverables, source lines and checks](stories/01-read-in-my-language/delivery.md)
+[Component and Base catalog with source lines and checks](stories/01-read-in-my-language/catalog.md)
 
 - Base modules include `a11y_disabled`, `actions`, `animation`, `async_util`, `component_traits`, `element_ext`, `event`, `global_state`, `layout_direction`, `macos_accessibility`, `measure`, `motion`, `observe`, `reduce_motion`, `root`, `state_style`, `styled`, `text`, `theme`, `theme_tokens`, `test_support`.
 - Component modules include `component_traits`, `element_ext`, `global_state`, `inspector`, `label`, `live_region`, `root`, `sizing`, `styled`, `text`, `theme`.
@@ -40,7 +40,7 @@ Use the [control inventory](../ewe_desktop_ui/research/gpui-kit-components.md) a
 
 ## [Change a setting](stories/02-choose/STORY.md)
 
-[Deliverables, source lines and checks](stories/02-choose/delivery.md)
+[Component and Base catalog with source lines and checks](stories/02-choose/catalog.md)
 
 - Base modules include `button`, `checkbox`, `combobox`, `radio`, `radio_group`, `select`, `slider`, `switch`, `toggle`, `toggle_group`, `toolbar`, `value_mapping`.
 - Component modules include `button`, `checkbox`, `combobox`, `command`, `kbd`, `menu`, `native_menu`, `radio`, `searchable_list`, `select`, `setting`, `slider`, `switch`, `toolbar`.
@@ -50,7 +50,7 @@ Use the [control inventory](../ewe_desktop_ui/research/gpui-kit-components.md) a
 
 ## [Correct a value](stories/03-enter/STORY.md)
 
-[Deliverables, source lines and checks](stories/03-enter/delivery.md)
+[Component and Base catalog with source lines and checks](stories/03-enter/catalog.md)
 
 - Base modules include `calendar`, `color_picker`, `date_picker`, `input`, `number_input`, `otp_input`, `questionnaire`, `time_field`.
 - Component modules include `color_picker`, `form`, `input`, `questionnaire`, `rating`, `speech`, `stepper`, `time`.
@@ -60,7 +60,7 @@ Use the [control inventory](../ewe_desktop_ui/research/gpui-kit-components.md) a
 
 ## [Return to my workspace](stories/04-navigate/STORY.md)
 
-[Deliverables, source lines and checks](stories/04-navigate/delivery.md)
+[Component and Base catalog with source lines and checks](stories/04-navigate/catalog.md)
 
 - Base modules include `accordion`, `collapsible`, `dock`, `grid_layout`, `link`, `nav_stack`, `resizable`, `tabs`.
 - Component modules include `title_bar`, `window_border`, `accordion`, `breadcrumb`, `collapsible`, `dock`, `grid_layout`, `group_box`, `link`, `resizable`, `separator`, `sidebar`, `status_bar`, `tab`.
@@ -70,7 +70,7 @@ Use the [control inventory](../ewe_desktop_ui/research/gpui-kit-components.md) a
 
 ## [Find a row in a long list](stories/05-inspect/STORY.md)
 
-[Deliverables, source lines and checks](stories/05-inspect/delivery.md)
+[Component and Base catalog with source lines and checks](stories/05-inspect/catalog.md)
 
 - Base modules include `auto_scroll`, `index_path`, `list_settings`, `overscroll`, `pagination`, `scroll_bounce`, `scrollable_mask`, `scrollbar`, `table`, `tree`, `virtual_list`.
 - Component modules include `index_path`, `virtual_list`, `empty`, `list`, `pagination`, `scroll`, `table`, `tree`.
@@ -80,7 +80,7 @@ Use the [control inventory](../ewe_desktop_ui/research/gpui-kit-components.md) a
 
 ## [Browse visual information](stories/06-understand/STORY.md)
 
-[Deliverables, source lines and checks](stories/06-understand/delivery.md)
+[Component and Base catalog with source lines and checks](stories/06-understand/catalog.md)
 
 - Base modules include `avatar`, `geometry`, `plot`.
 - Component modules include `icon`, `avatar`, `badge`, `carousel`, `chart`, `description_list`, `marker`, `plot`, `tag`.
@@ -90,7 +90,7 @@ Use the [control inventory](../ewe_desktop_ui/research/gpui-kit-components.md) a
 
 ## [Dismiss a dialog](stories/07-interrupt/STORY.md)
 
-[Deliverables, source lines and checks](stories/07-interrupt/delivery.md)
+[Component and Base catalog with source lines and checks](stories/07-interrupt/catalog.md)
 
 - Base modules include `alert_dialog`, `beyond_window`, `dialog`, `focus_trap`, `hover_card`, `popover`, `popup`, `positioner`, `progress`, `sheet`, `toast`, `tooltip`.
 - Component modules include `beyond_window`, `window_ext`, `alert`, `dialog`, `hover_card`, `notification`, `popover`, `progress`, `sheet`, `shimmer`, `skeleton`, `spinner`, `tooltip`.
@@ -100,7 +100,7 @@ Use the [control inventory](../ewe_desktop_ui/research/gpui-kit-components.md) a
 
 ## [Recover a message](stories/08-edit/STORY.md)
 
-[Deliverables, source lines and checks](stories/08-edit/delivery.md)
+[Component and Base catalog with source lines and checks](stories/08-edit/catalog.md)
 
 - Base modules include `history`, `selectable_text`, `text_boundary`, `text_selection`, `touch_selection`, `undo_history`.
 - Component modules include `touch_selection`, `attachment`, `bubble`, `clipboard`, `diff`, `highlighter`, `history`, `message`, `message_scroller`.

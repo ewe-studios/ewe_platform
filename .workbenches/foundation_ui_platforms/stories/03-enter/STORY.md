@@ -2,6 +2,13 @@
 
 I correct a quantity without entering the rest of the form again.
 
+## Components and Base
+
+[Component and Base catalog](catalog.md) · [All stories](../../catalog.md)
+
+- Component modules include `color_picker`, `form`, `input`, `questionnaire`, `rating`, `speech`, `stepper`, `time`.
+- Base modules include `calendar`, `color_picker`, `date_picker`, `input`, `number_input`, `otp_input`, `questionnaire`, `time_field`.
+
 ## What I do
 
 1. I enter my name and a quantity above the allowed range.
@@ -13,4 +20,4 @@ I correct a quantity without entering the rest of the form again.
 My name stays in the form.
 My order uses the corrected quantity once.
 
-[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md) · [Delivery scope](delivery.md)
+[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md)

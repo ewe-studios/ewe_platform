@@ -1,4 +1,6 @@
-# Deliverables for Read in my language
+# 01 Read in my language — Component and Base catalog
+
+[Story](STORY.md) · [All components](../../catalog.md)
 
 The [workbench](../../WORKBENCH.md) pins the local Kit revision. Source paths start in that checkout.
 The [source map](../../source-map.md) assigns the panels and examples.

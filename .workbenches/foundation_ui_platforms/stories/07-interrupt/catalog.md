@@ -1,4 +1,6 @@
-# Delivery for dismissing a dialog
+# 07 Dismiss a dialog — Component and Base catalog
+
+[Story](STORY.md) · [All components](../../catalog.md)
 
 Use the [local Kit revision](../../WORKBENCH.md) and the [story examples](features/01-outcome.md).
 Each source points to reference behavior. The validation column specifies checks for Foundation.
@@ -54,7 +56,7 @@ Each source points to reference behavior. The validation column specifies checks
 
 ## Shared parts and host checks
 
-- Reuse [layout direction and announcement rules](../01-read-in-my-language/delivery.md), [named controls](../02-choose/delivery.md) and [geometry](../06-understand/delivery.md).
+- Reuse [layout direction and announcement rules](../01-read-in-my-language/catalog.md), [named controls](../02-choose/catalog.md) and [geometry](../06-understand/catalog.md).
 - Share Base close reasons, focus trapping and popup positioning between the styled surfaces. Use Base ToastManager to manage notification timing and identity.
 - Web uses native modal dialogs, positioned popovers and live regions. Apple mobile uses SwiftUI sheets or confirmation dialogs and host accessibility announcements.
 - Android uses Compose dialog or sheet controls and live region semantics. Touch input needs explicit access to card and tooltip information.

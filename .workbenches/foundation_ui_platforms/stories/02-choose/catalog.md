@@ -1,4 +1,6 @@
-# Deliverables for Change a setting
+# 02 Change a setting — Component and Base catalog
+
+[Story](STORY.md) · [All components](../../catalog.md)
 
 The [workbench](../../WORKBENCH.md) pins the local Kit revision. Source paths start in that checkout.
 The [source map](../../source-map.md) assigns the panels and examples.
@@ -10,7 +12,7 @@ Use named controls and the same action contract for pointer, touch, keyboard and
 The application owns committed values. The host keeps focus, popup state and selection in progress.
 Send one named action per accepted input. Send zero actions from a disabled control.
 Keep visible names and accessible names consistent through [language changes](../01-read-in-my-language/STORY.md).
-Use the shared [root, style, disabled semantics, motion and test harness](../01-read-in-my-language/delivery.md) in these controls.
+Use the shared [root, style, disabled semantics, motion and test harness](../01-read-in-my-language/catalog.md) in these controls.
 Reuse popup placement and focus recovery from [Dismiss a dialog](../07-interrupt/STORY.md) and long-list behavior from [Find a row](../05-inspect/STORY.md).
 
 ## Platform mapping

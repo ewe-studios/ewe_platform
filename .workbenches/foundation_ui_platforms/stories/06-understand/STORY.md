@@ -2,6 +2,13 @@
 
 I browse images and understand their content when a picture cannot load.
 
+## Components and Base
+
+[Component and Base catalog](catalog.md) · [All stories](../../catalog.md)
+
+- Component modules include `icon`, `avatar`, `badge`, `carousel`, `chart`, `description_list`, `marker`, `plot`, `tag`.
+- Base modules include `avatar`, `geometry`, `plot`.
+
 ## What I do
 
 1. I view the first of three images.
@@ -13,4 +20,4 @@ I browse images and understand their content when a picture cannot load.
 I can return to the first image.
 I can read a description and continue browsing.
 
-[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md) · [Delivery inventory](delivery.md)
+[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md)

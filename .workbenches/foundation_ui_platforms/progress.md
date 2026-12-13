@@ -55,3 +55,6 @@ It also checks 28 Gherkin scenarios and links in 43 documents. Fifteen temporary
 
 The browser integration command passes on macOS with 206 tests. One test skips because the legacy fixture is absent.
 The component suite passes all 15 tests with a mock document. The test imports use the actual JavaScript runtime crate.
+
+The workbench and each story show their Component and Base module names. The [root catalog](catalog.md) lists the parts each module supplies.
+The offline check compares these lists with all eight story catalogs and verifies links in 44 documents.
