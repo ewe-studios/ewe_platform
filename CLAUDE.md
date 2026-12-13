@@ -9,6 +9,18 @@ version: 1.0.0
 Claude Code follows the mandatory coordinator workflow in [AGENTS.md](AGENTS.md).
 That project workflow takes precedence over conflicting guidance in this file.
 
+## Worker hosts and Mac containers
+
+Use Dark Tower by default for Linux and Windows builds, tests and diagnostics.
+Use the Mac for macOS and Apple device work.
+Include the host in each worker brief. Keep hosted automation on its configured runners.
+
+When a task needs a local Mac container, use Kiri only. Never use OrbStack.
+Load the project `.envrc` or follow the [manual setup](docs/build-storage.md#local-mac-containers).
+Check the Kiri client, context and socket before starting containers.
+If Kiri is unavailable, report the blocker and continue independent work.
+Leave the owner's storage migration and system Docker settings unchanged.
+
 ## Cargo storage on the local Mac
 
 Use the worktree directory name for `<name>`.

@@ -35,6 +35,32 @@ Wait for all users of the old path to exit before moving it or changing its link
 Keep unique contents until you verify the MacSSD copy.
 Run setup again after the path is available.
 
+## Local Mac containers
+
+Use Dark Tower for Linux and Windows work by default.
+Use Kiri for any container that must run on this Mac. Never use OrbStack.
+The project `.envrc` selects Kiri on macOS. In a shell without direnv, set these variables in the worker session.
+
+```bash
+export PATH="$HOME/.kiri/bin:$PATH"
+export DOCKER_CONTEXT=kiri
+export DOCKER_HOST="unix://$HOME/.kiri/run/docker.sock"
+```
+
+The Docker client uses the selected context. Rust clients can read the socket address directly from `DOCKER_HOST`.
+Run these checks in the same shell before starting a local container. Stop if any check fails.
+
+```bash
+test "$(command -v docker)" = "$HOME/.kiri/bin/docker" &&
+  test "$DOCKER_CONTEXT" = kiri &&
+  test "$DOCKER_HOST" = "unix://$HOME/.kiri/run/docker.sock" &&
+  test "$(docker context inspect kiri --format '{{.Endpoints.docker.Host}}')" = "$DOCKER_HOST" &&
+  docker version --format '{{.Server.Version}}'
+```
+
+Use Kiri's socket during the move to MacSSD. Leave the data directory and system Docker settings to the owner.
+If Kiri is unavailable, report the failed check. Continue tasks that do not need the local container.
+
 The `foundation-ci linux` command mounts the worktree target in the Linux container.
 Select the Linux target triple for those builds.
 Hosted jobs and other machines use their own Cargo configuration.

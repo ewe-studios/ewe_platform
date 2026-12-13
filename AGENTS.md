@@ -35,6 +35,18 @@ Link Firecracker and libkrun into the operator on supported targets. Use the ope
 Keep host drivers and installation code out of the guest. Reject additional driver executables in release packages.
 Release builds compile and link code. Installation downloads and verifies prebuilt packages for the host platform.
 
+## Worker hosts and Mac containers
+
+Use Dark Tower by default for Linux and Windows builds, tests and diagnostics.
+Use the Mac for macOS and Apple device work.
+Include the host in each worker brief. Keep hosted automation on its configured runners.
+
+When a task needs a local Mac container, use Kiri only. Never use OrbStack.
+Load the project `.envrc` or follow the [manual setup](docs/build-storage.md#local-mac-containers).
+Check the Kiri client, context and socket before starting containers.
+If Kiri is unavailable, report the blocker and continue independent work.
+Leave the owner's storage migration and system Docker settings unchanged.
+
 ## Cargo storage on the local Mac
 
 The working copy is `~/Dev/ewe_platform` on the internal solid-state disk (SSD).
