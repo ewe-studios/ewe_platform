@@ -28,5 +28,9 @@ let package = Package(name: "EweUI", platforms: [.iOS(.v17), .macOS(.v14)],
         .target(name: "EweMacOSObservations", dependencies: ["EweObservationSupport"], path: "mobile/ios/Sources/EweMacOSObservations"),
         .target(name: "EweIOSObservations", dependencies: ["EweObservationSupport"], path: "mobile/ios/Sources/EweIOSObservations"),
         .executableTarget(name: "EweDesktopObserver", dependencies: ["EweMacOSObservations"], path: "mobile/ios/Sources/EweDesktopObserver"),
-        .testTarget(name: "EweUITests", dependencies: ["EweUI", "EweObservationSupport"], path: "mobile/ios/Tests/EweUITests", resources: [.copy("Fixtures")])
+        .testTarget(
+            name: "EweUITests",
+            dependencies: ["EweUI", "EweObservationSupport"],
+            path: "mobile/ios/Tests/EweUITests",
+            resources: [.copy("Fixtures"), .copy("ThemeFixtures")])
     ], swiftLanguageModes: [.v5])
