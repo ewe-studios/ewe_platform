@@ -16,6 +16,7 @@ flowchart LR
     D[Reviewed translations] --> E[Check keys and arguments]
     C --> E
     E --> F[Compiled package catalog]
+    E --> G[Locale files in both formats]
 ```
 
 The package build script reads inputs and writes only its generated output directory.
@@ -26,8 +27,73 @@ The package build script reads inputs and writes only its generated output direc
 4. Collect complete messages. Never store argument values. Distinguish source keys from stable names.
 5. Check conflicting keys, unknown arguments, missing arguments and malformed patterns. Preserve intentionally empty entries.
 6. Sort the generated index. Track source folders, the manifest and catalog inputs so additions and deletions trigger a new scan.
-7. Read `i18n.locales.toml` without changing it. Reserve edits to this file for an explicit synchronization command.
+7. Read one reviewed locale file without changing it. Reserve edits for an explicit synchronization command.
 8. Test a consumer with French commands and reordered names. Load its generated catalog through the same resolver as the application.
+
+## Write both locale files
+
+Each successful package build writes two locale files in the Cargo output directory (`OUT_DIR`).
+Use Tom's Obvious, Minimal Language (TOML) and JavaScript Object Notation (JSON).
+
+| File | Purpose |
+| --- | --- |
+| `i18n.locales.toml` | Give translation tools the validated locale tables. |
+| `i18n.locales.json` | Give web clients and other tools the same tables. |
+
+The package root keeps the translator's original locale file. Never write generated files over that input.
+Use the complete source text as the outer key. Use the language tag as the inner key.
+For example, `catalog["File"]["fr"]` returns `Fichier`. The following examples describe the same map.
+
+```toml
+["File"]
+en = "File"
+fr = "Fichier"
+ja = "ファイル"
+yue = "檔案"
+zh = "文件"
+```
+
+```json
+{
+  "File": {
+    "en": "File",
+    "fr": "Fichier",
+    "ja": "ファイル",
+    "yue": "檔案",
+    "zh": "文件"
+  }
+}
+```
+
+Use no wrapper around the map. Include every extracted message, even without a translation.
+Each message has five default languages.
+Use English (`en`), Chinese (`zh`), French (`fr`), Japanese (`ja`) and Cantonese (`yue`).
+Keep Chinese and Cantonese separate. Retain additional language tags and more specific regional translations.
+Use the complete source pattern for a missing default value. Preserve a deliberate empty string.
+A fallback gives a readable value. It does not certify a translation.
+Keep the source pattern in the source index. Let the resolver apply its existing locale fallback rules.
+Use the complete source pattern for a unique message with a stable key.
+If different messages share a source phrase, use their distinct keys to keep the meanings separate.
+Reject ambiguous output keys. Never silently replace a translation.
+Keep the source index and the Rust resolver as separate outputs. Keep the original catalog input readable.
+Read the new text-first tables as reviewed input. Reject conflicting input files and report both paths.
+The resolver and both files use the same validated data. Look up the message before selecting the exact or fallback language.
+Sort the keys and language tags. Keep Unicode, named arguments, quotes, line breaks and empty translations intact.
+Never emit user values.
+
+### Check the output pair
+
+1. Generate both files through the build script and the package function.
+2. Parse both files. Compare all source keys, tags and exact string values.
+3. Check the French command and Japanese counter against the compiled resolver.
+4. Rebuild with the same inputs. Compare the bytes of each output with its previous bytes.
+5. Remove a language and then the input. Check that default tags return to the source. Check that removed extra tags disappear.
+6. Reject invalid entries before replacing either file. Report write failures with the output path.
+7. Verify that the original input keeps its content and comments.
+8. Read each generated format back as input. Check that both builds produce the same translations.
+9. Test a key with punctuation, a missing translation, an empty translation and two meanings of the same phrase.
+10. Check all five defaults on each row, with no input and with a partial catalog.
+11. Verify independent Chinese and Cantonese values. Keep region-specific and other language entries.
 
 ## Evidence
 

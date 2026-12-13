@@ -1,8 +1,39 @@
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use foundation_context::{Ctx, MonotonicClock};
 use foundation_i18n::{Message, MessageKey, RenderLanguage};
 use foundation_i18n_consumer::{file_command, hidden_command, photo_counter, set_language};
+
+#[test]
+fn both_cargo_locale_files_match_the_compiled_catalog() {
+    type LocaleMap = BTreeMap<String, BTreeMap<String, String>>;
+    let toml: LocaleMap =
+        toml::from_str(include_str!(concat!(env!("OUT_DIR"), "/i18n.locales.toml"))).unwrap();
+    let json: LocaleMap =
+        serde_json::from_str(include_str!(concat!(env!("OUT_DIR"), "/i18n.locales.json"))).unwrap();
+    assert_eq!(toml, json);
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    for (tag, expected) in [
+        ("en", "File"),
+        ("fr", "Fichier"),
+        ("ja", "ファイル"),
+        ("yue", "檔案"),
+        ("zh", "文件"),
+        ("zh-Hant", "檔案"),
+    ] {
+        assert_eq!(toml["File"][tag], expected);
+        set_language(&ctx, tag);
+        assert_eq!(file_command(&ctx), expected);
+    }
+    set_language(&ctx, "zh-Hant-TW");
+    assert_eq!(file_command(&ctx), toml["File"]["zh-Hant"]);
+    assert_eq!(
+        toml["Photo {current} of {total}"]["ja"],
+        "{total}枚中{current}枚目"
+    );
+    assert_eq!(toml["Hidden"]["fr"], "");
+    assert_eq!(toml["Template heading"]["ar"], "الأوامر");
+}
 
 #[test]
 fn resolves_the_generated_catalog_in_the_selected_language() {

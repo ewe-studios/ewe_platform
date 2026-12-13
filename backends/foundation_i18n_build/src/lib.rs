@@ -9,7 +9,7 @@ mod scan;
 
 use std::{
     env, fmt, fs,
-    io::{self, Write},
+    io::{self, BufRead, BufReader, Write},
     path::Path,
 };
 
@@ -17,13 +17,16 @@ use serde::Serialize;
 
 use package::Package;
 
-const CATALOG_INPUT: &str = "i18n.locales.toml";
 const FORMAT_VERSION: u32 = 1;
 
 /// The source index in the Cargo output directory.
 pub const INDEX_OUTPUT: &str = "i18n.index.toml";
 /// The Rust resolver in the Cargo output directory.
 pub const CATALOG_OUTPUT: &str = "i18n.catalog.rs";
+/// The locale tables in Tom's Obvious, Minimal Language (TOML).
+pub const TOML_LOCALES_OUTPUT: &str = "i18n.locales.toml";
+/// The locale tables in JavaScript Object Notation (JSON).
+pub const JSON_LOCALES_OUTPUT: &str = "i18n.locales.json";
 
 /// A catalog problem with its source or input file location.
 #[derive(Debug)]
@@ -138,7 +141,7 @@ pub fn scan_package(manifest_dir: &Path) -> Result<PackageIndex, CatalogError> {
     scan::scan(&package)
 }
 
-/// Scans a package, checks its translations and writes the two generated files.
+/// Scans a package, checks its translations and writes its generated catalogs.
 ///
 /// # Errors
 ///
@@ -159,9 +162,8 @@ pub fn build() -> Result<(), CatalogError> {
         .ok_or_else(|| CatalogError::at_file("CARGO_MANIFEST_DIR", "missing Cargo package path"))?;
     let out_dir = env::var_os("OUT_DIR")
         .ok_or_else(|| CatalogError::at_file("OUT_DIR", "missing Cargo output path"))?;
-    // Emit path watches before inspecting input files so a failed build can recover.
-    println!("cargo:rerun-if-changed=Cargo.toml");
-    println!("cargo:rerun-if-changed={CATALOG_INPUT}");
+    // Watch the package for new catalogs. Cargo treats a watched missing file as dirty.
+    println!("cargo:rerun-if-changed=.");
     let package = Package::load(Path::new(&manifest_dir))?;
     for root in &package.roots {
         if let Some(parent) = root
@@ -182,29 +184,73 @@ pub fn build() -> Result<(), CatalogError> {
 
 fn write_package(package: &Package, out_dir: &Path) -> Result<PackageIndex, CatalogError> {
     let index = scan::scan(package)?;
-    let catalog = locales::compile(&package.root, &index)?;
+    let catalog = locales::compile(&package.root, out_dir, &index)?;
     let index_text = index.to_toml()?;
     fs::create_dir_all(out_dir).map_err(|error| CatalogError::at_file(out_dir.display(), error))?;
-    write_output(&out_dir.join(INDEX_OUTPUT), &index_text)?;
-    write_output(&out_dir.join(CATALOG_OUTPUT), &catalog)?;
+    let output_root = out_dir
+        .canonicalize()
+        .map_err(|error| CatalogError::at_file(out_dir.display(), error))?;
+    if output_root == package.root {
+        return Err(CatalogError::at_file(
+            out_dir.join(TOML_LOCALES_OUTPUT).display(),
+            "the output directory must differ from the package directory",
+        ));
+    }
+    let outputs = [
+        (INDEX_OUTPUT, index_text),
+        (CATALOG_OUTPUT, catalog.resolver),
+        (TOML_LOCALES_OUTPUT, catalog.toml),
+        (JSON_LOCALES_OUTPUT, catalog.json),
+    ];
+    let pending = outputs
+        .into_iter()
+        .map(|(name, contents)| {
+            let path = output_root.join(name);
+            let updated = prepare_output(&output_root, &path, contents.as_bytes())
+                .map_err(|error| CatalogError::at_file(out_dir.join(name).display(), error))?;
+            Ok((name, path, updated))
+        })
+        .collect::<Result<Vec<_>, CatalogError>>()?;
+    for (name, path, updated) in pending {
+        if let Some(updated) = updated {
+            updated.persist(&path).map_err(|error| {
+                CatalogError::at_file(out_dir.join(name).display(), error.error)
+            })?;
+        }
+    }
     Ok(index)
 }
 
-fn write_output(path: &Path, contents: &str) -> Result<(), CatalogError> {
-    let write = || -> io::Result<()> {
-        match fs::read(path) {
-            Ok(current) if current == contents.as_bytes() => return Ok(()),
-            Ok(_) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error),
-        }
-        let directory = path
-            .parent()
-            .ok_or_else(|| io::Error::other("output file has no parent directory"))?;
-        let mut updated = tempfile::NamedTempFile::new_in(directory)?;
-        updated.write_all(contents.as_bytes())?;
-        updated.persist(path).map_err(|error| error.error)?;
-        Ok(())
+fn prepare_output(
+    directory: &Path,
+    path: &Path,
+    contents: &[u8],
+) -> io::Result<Option<tempfile::NamedTempFile>> {
+    if output_matches(path, contents)? {
+        return Ok(None);
+    }
+    let mut updated = tempfile::NamedTempFile::new_in(directory)?;
+    updated.write_all(contents)?;
+    Ok(Some(updated))
+}
+
+fn output_matches(path: &Path, mut contents: &[u8]) -> io::Result<bool> {
+    let file = match fs::File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
     };
-    write().map_err(|error| CatalogError::at_file(path.display(), error))
+    let mut reader = BufReader::new(file);
+    loop {
+        let bytes = reader.fill_buf()?;
+        if bytes.is_empty() {
+            return Ok(contents.is_empty());
+        }
+        let Some(remaining) = contents.strip_prefix(bytes) else {
+            return Ok(false);
+        };
+        let count = bytes.len();
+        reader.consume(count);
+        contents = remaining;
+    }
 }

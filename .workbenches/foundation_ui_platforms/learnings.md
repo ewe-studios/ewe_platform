@@ -56,3 +56,9 @@ See [issue 2156](https://github.com/ewe-studios/ewe_platform/issues/2156).
 
 Use module names to find the source. Use the root catalog to find parts within a module.
 Compare the module lists and the deliverable text with the story catalogs so all views of the scope agree.
+
+Use the full source pattern to find a message in the locale exports.
+Use separate author keys when messages share a source pattern and have different meanings.
+A missing default stores the source pattern. An empty reviewed value stays empty.
+Cargo repeats a build if it watches a missing file. Watch the package directory to detect new catalog files.
+The unchanged consumer build stays fresh after this change. See [issue 2163](https://github.com/ewe-studios/ewe_platform/issues/2163).

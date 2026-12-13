@@ -58,3 +58,10 @@ The component suite passes all 15 tests with a mock document. The test imports u
 
 The workbench and each story show their Component and Base module names. The [root catalog](catalog.md) lists the parts each module supplies.
 The offline check compares these lists with all eight story catalogs and verifies links in 44 documents.
+
+The catalog build writes the same source-first map in Tom's Obvious, Minimal Language (TOML) and JavaScript Object Notation (JSON).
+Every message has English, Chinese, French, Japanese and Cantonese values.
+The build keeps reviewed inputs and accepts both generated formats as input.
+On macOS, 15 generator tests, seven consumer tests, formatting and strict linting pass.
+A Cargo build checks source and catalog changes. Restoring the inputs restores both output files byte for byte.
+An unchanged consumer build stays fresh. See [issue 2163](https://github.com/ewe-studios/ewe_platform/issues/2163).

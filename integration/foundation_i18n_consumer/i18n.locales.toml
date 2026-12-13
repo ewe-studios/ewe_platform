@@ -1,22 +1,46 @@
-version = 1
+[File]
+fr = "Fichier"
+ja = "ファイル"
+yue = "檔案"
+zh = "文件"
+zh-Hant = "檔案"
 
-[locales.fr]
-File = "Fichier"
-Hidden = ""
-"Template command" = "Commande"
-"Template action" = "Action de commande"
-"Template heading" = "Titre"
-"Image description" = "Description de l'image"
-"Standalone emphasis" = "Mis en valeur"
-"Active branch" = "Branche active"
-"Inactive branch" = "Branche inactive"
-"Nested template" = "Modèle imbriqué"
-"Nested explicit" = "Message imbriqué"
-"Named update" = "Mise à jour"
-"Named update label" = "Libellé de mise à jour"
+[Hidden]
+fr = ""
 
-[locales.ja]
-photo-counter = "{total}枚中{current}枚目"
+["Template command"]
+fr = "Commande"
 
-[locales.ar]
-"Template heading" = "الأوامر"
+["Template action"]
+fr = "Action de commande"
+
+["Template heading"]
+ar = "الأوامر"
+fr = "Titre"
+
+["Image description"]
+fr = "Description de l'image"
+
+["Standalone emphasis"]
+fr = "Mis en valeur"
+
+["Active branch"]
+fr = "Branche active"
+
+["Inactive branch"]
+fr = "Branche inactive"
+
+["Nested template"]
+fr = "Modèle imbriqué"
+
+["Nested explicit"]
+fr = "Message imbriqué"
+
+["Named update"]
+fr = "Mise à jour"
+
+["Named update label"]
+fr = "Libellé de mise à jour"
+
+["Photo {current} of {total}"]
+ja = "{total}枚中{current}枚目"

@@ -1,7 +1,7 @@
 # Prepare a package translation catalog
 
 A catalog maps authored messages to display text for each language.
-The build scans a package and checks the translator's Tom's Obvious, Minimal Language (TOML) file.
+The build scans a package and checks the translator's locale file.
 The compiled resolver uses the selected language during a render.
 
 ## Set up the package
@@ -16,15 +16,17 @@ foundation_i18n::text!(ctx, key = "photo-counter", "Photo {current} of {total}",
 ```
 
 4. Put the reviewed translations in `i18n.locales.toml` beside the package manifest.
+   Use Tom's Obvious, Minimal Language (TOML) with one table for each source pattern.
 
 ```toml
-version = 1
+["File"]
+fr = "Fichier"
+ja = "ファイル"
+yue = "檔案"
+zh = "文件"
 
-[locales.fr]
-File = "Fichier"
-
-[locales.ja]
-photo-counter = "{total}枚中{current}枚目"
+["Photo {current} of {total}"]
+ja = "{total}枚中{current}枚目"
 ```
 
 5. Include the compiled resolver and put it in the application's render context.
@@ -46,13 +48,40 @@ If the resolver finds no translation, the render uses the source pattern.
 An empty translation stays empty. An entry with named values must keep every value name.
 Use `{{` and `}}` for literal braces in patterns.
 
+## Export and reuse locale files
+
+The build writes `i18n.locales.toml` and `i18n.locales.json` to the Cargo output directory (`OUT_DIR`).
+Both files contain the same map. For example, `catalog["File"]["fr"]` gives `Fichier`.
+The equivalent JavaScript Object Notation (JSON) entry has this form.
+
+```json
+{
+  "File": {
+    "en": "File",
+    "fr": "Fichier",
+    "ja": "ファイル",
+    "yue": "檔案",
+    "zh": "文件"
+  }
+}
+```
+
+Every message has English (`en`), French (`fr`), Japanese (`ja`), Cantonese (`yue`), and Chinese (`zh`) entries.
+Each missing default uses the complete source pattern. The exports preserve extra tags, regional translations, and empty strings.
+When two messages share the same source pattern, use their distinct author keys in the locale files.
+The build rejects a key that would identify more than one message.
+
+Copy either export beside `Cargo.toml` to use it as reviewed input. Keep one locale file in the package directory.
+The build also accepts legacy TOML that uses `version = 1` and tables such as `[locales.fr]`.
+Legacy entries use the author key, such as `photo-counter`, when the message declares one.
+The build leaves the reviewed input untouched.
+
 ## Scan source and export an index
 
 The source index is `i18n.index.toml` in Cargo's output directory.
 It lists complete source patterns, source or stable key types, argument names and call locations.
 All locations are relative to the package directory. Values passed to arguments stay in the application.
 Call `scan_package` and `PackageIndex::to_toml` to export the same index without a build.
-The build reads `i18n.locales.toml` and leaves the file untouched.
 
 Set a unique namespace to keep one package's catalog identity across machines and checkouts.
 When the manifest omits it, the build hashes the local package directory to distinguish packages that share a name.
@@ -99,6 +128,7 @@ Use doubled braces for literal braces in an extracted template pattern.
 
 The [consumer](../../integration/foundation_i18n_consumer) runs its build script and resolves its generated catalog.
 Its tests exercise a French command, an empty translation, source fallback and Japanese argument order.
+They compare both generated locale files with the compiled resolver.
 The template tests compare the source index with a full view and a named update.
 The full view checks French labels, Arabic text with right-to-left direction, and protected values.
 The package tests check deterministic output, source and catalog changes, and diagnostics.

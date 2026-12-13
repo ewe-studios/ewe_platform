@@ -399,3 +399,301 @@ fn reports_template_syntax_errors_with_the_rust_location() {
         assert!(error.contains(expected), "{error}");
     }
 }
+
+type LocaleMap = std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>;
+
+const LOCALE_FILES: [&str; 2] = ["i18n.locales.toml", "i18n.locales.json"];
+const DEFAULT_LOCALES: [&str; 5] = ["en", "fr", "ja", "yue", "zh"];
+
+fn read_locale_outputs(out: &Path) -> [String; 2] {
+    LOCALE_FILES.map(|name| fs::read_to_string(out.join(name)).unwrap())
+}
+
+fn parse_locale_outputs(out: &Path) -> LocaleMap {
+    let [toml, json] = read_locale_outputs(out);
+    let toml: LocaleMap = toml::from_str(&toml).unwrap();
+    let json: LocaleMap = serde_json::from_str(&json).unwrap();
+    assert_eq!(toml, json);
+    toml
+}
+
+#[test]
+fn exports_the_same_source_first_map_for_both_formats() {
+    let root = package();
+    let out = root.path().join("out");
+    let source_with_punctuation = "Say \"hi\"\n文件 {name}";
+    let missing = "Missing";
+    write(
+        root.path(),
+        "src/lib.rs",
+        r#"fn x() {
+            foundation_i18n::text!(c, "File");
+            foundation_i18n::text!(c, "Hidden");
+            foundation_i18n::text!(c, "Missing");
+            foundation_i18n::text!(c, "version");
+            foundation_i18n::text!(c, key = "greeting", "Say \"hi\"\n文件 {name}", name = private);
+        }"#,
+    );
+
+    build_package(root.path(), &out).unwrap();
+    let untranslated = parse_locale_outputs(&out);
+    assert_eq!(untranslated.len(), 5);
+    for (source, translations) in &untranslated {
+        assert_eq!(
+            translations.keys().map(String::as_str).collect::<Vec<_>>(),
+            DEFAULT_LOCALES
+        );
+        assert!(translations.values().all(|pattern| pattern == source));
+    }
+
+    let reviewed = r#"# Keep the translator's notes.
+["File"]
+fr = "Fichier"
+fr-CA = "Dossier"
+ja = "ファイル"
+yue = "檔案"
+zh = "文件"
+de = "Datei"
+
+["Hidden"]
+fr = ""
+
+[version]
+ja = "バージョン"
+
+["Say \"hi\"\n文件 {name}"]
+fr = "{name} dit \"bonjour\"\n文件"
+"#;
+    write(root.path(), LOCALE_FILES[0], reviewed);
+    build_package(root.path(), &out).unwrap();
+    let original = read_locale_outputs(&out);
+    let catalog = parse_locale_outputs(&out);
+    assert_eq!(catalog["File"]["fr"], "Fichier");
+    assert_eq!(catalog["File"]["fr-CA"], "Dossier");
+    assert_eq!(catalog["File"]["ja"], "ファイル");
+    assert_eq!(catalog["File"]["yue"], "檔案");
+    assert_eq!(catalog["File"]["zh"], "文件");
+    assert_eq!(catalog["File"]["de"], "Datei");
+    assert_eq!(catalog["Hidden"]["fr"], "");
+    assert_eq!(catalog["version"]["ja"], "バージョン");
+    assert_eq!(catalog[missing]["fr"], missing);
+    assert_eq!(
+        catalog[source_with_punctuation]["fr"],
+        "{name} dit \"bonjour\"\n文件"
+    );
+    for row in catalog.values() {
+        assert!(DEFAULT_LOCALES.iter().all(|tag| row.contains_key(*tag)));
+    }
+
+    build_package(root.path(), &out).unwrap();
+    assert_eq!(read_locale_outputs(&out), original);
+    assert_eq!(
+        fs::read_to_string(root.path().join(LOCALE_FILES[0])).unwrap(),
+        reviewed
+    );
+
+    fs::remove_file(root.path().join(LOCALE_FILES[0])).unwrap();
+    for (name, contents) in LOCALE_FILES.into_iter().zip(&original) {
+        write(root.path(), name, contents);
+        build_package(root.path(), &out).unwrap();
+        assert_eq!(read_locale_outputs(&out), original);
+        assert_eq!(
+            fs::read_to_string(root.path().join(name)).unwrap(),
+            *contents
+        );
+        fs::remove_file(root.path().join(name)).unwrap();
+    }
+
+    write(root.path(), LOCALE_FILES[0], "[File]\nfr = 'Fichier'\n");
+    build_package(root.path(), &out).unwrap();
+    let partial = parse_locale_outputs(&out);
+    assert_eq!(partial["File"]["fr"], "Fichier");
+    for key in ["de", "fr-CA"] {
+        assert!(!partial["File"].contains_key(key));
+    }
+    assert_eq!(partial["File"]["ja"], "File");
+
+    fs::remove_file(root.path().join(LOCALE_FILES[0])).unwrap();
+    build_package(root.path(), &out).unwrap();
+    assert_eq!(parse_locale_outputs(&out), untranslated);
+}
+
+#[test]
+fn exports_an_empty_map_when_there_are_no_messages() {
+    let root = package();
+    let out = root.path().join("out");
+    build_package(root.path(), &out).unwrap();
+    assert!(parse_locale_outputs(&out).is_empty());
+}
+
+#[test]
+fn distinguishes_messages_that_share_the_same_source_text() {
+    let root = package();
+    let out = root.path().join("out");
+    let source = r#"fn x() {
+        foundation_i18n::text!(c, key = "file-command", "File");
+        foundation_i18n::text!(c, key = "file-tool", "File");
+    }"#;
+    write(root.path(), "src/lib.rs", source);
+    write(
+        root.path(),
+        LOCALE_FILES[0],
+        "[file-command]\nfr = 'Fichier'\n[file-tool]\nfr = 'Lime'\n",
+    );
+    build_package(root.path(), &out).unwrap();
+    let catalog = parse_locale_outputs(&out);
+    assert!(!catalog.contains_key("File"));
+    assert_eq!(catalog["file-command"]["fr"], "Fichier");
+    assert_eq!(catalog["file-tool"]["fr"], "Lime");
+    assert_eq!(catalog["file-tool"]["yue"], "File");
+
+    write(
+        root.path(),
+        "src/lib.rs",
+        &format!(
+            "{source}\nfn y() {{ foundation_i18n::text!(c, key = \"other\", \"file-tool\"); }}"
+        ),
+    );
+    let error = build_package(root.path(), &out).unwrap_err().to_string();
+    assert!(error.starts_with("src/lib.rs:"), "{error}");
+    assert!(
+        error.contains("ambiguous output key \"file-tool\""),
+        "{error}"
+    );
+}
+
+#[test]
+fn rejects_invalid_source_first_input_before_replacing_locale_outputs() {
+    let root = package();
+    let out = root.path().join("out");
+    write(
+        root.path(),
+        "src/lib.rs",
+        r#"fn x() { foundation_i18n::text!(c, "File {name}", name = private); }"#,
+    );
+    build_package(root.path(), &out).unwrap();
+    let original = read_locale_outputs(&out);
+
+    for (file, contents, diagnostic) in [
+        (
+            LOCALE_FILES[0],
+            "[\"File {name}\"]\nfr = 'Fichier {other}'\n",
+            "unknown argument",
+        ),
+        (
+            LOCALE_FILES[0],
+            "[\"File {name}\"]\nfr = 'Fichier'\n",
+            "missing argument",
+        ),
+        (
+            LOCALE_FILES[0],
+            "[\"File {name}\"]\nfr = 'Fichier {name'\n",
+            "malformed translation pattern",
+        ),
+        (
+            LOCALE_FILES[0],
+            "[\"File {name}\"]\nfr_CA = 'Fichier {name}'\n",
+            "invalid locale",
+        ),
+        (
+            LOCALE_FILES[0],
+            "[\"File {name}\"]\nfr = 1\n",
+            "locale \"fr\", key \"File {name}\"",
+        ),
+        (
+            LOCALE_FILES[1],
+            "{\n\"Obsolete\": {\"fr\": \"Fichier\"}\n}",
+            "unknown key",
+        ),
+        (
+            LOCALE_FILES[1],
+            "{\n\"File {name}\": {\"fr\": \"Fichier {other}\"}\n}",
+            "unknown argument",
+        ),
+        (
+            LOCALE_FILES[1],
+            "{\n\"File {name}\": {\"fr\": 1}\n}",
+            "locale \"fr\", key \"File {name}\"",
+        ),
+        (
+            LOCALE_FILES[1],
+            "{\n\"File {name}\": {\"fr\": \"Fichier {name}\", \"fr\": \"Dossier {name}\"}\n}",
+            "duplicate key",
+        ),
+        (
+            LOCALE_FILES[1],
+            "{\n\"File {name}\": {\"fr\": \"Fichier {name}\", \"FR\": \"Dossier {name}\"}\n}",
+            "duplicate locale",
+        ),
+        (
+            LOCALE_FILES[1],
+            "{\n\"File {name}\": {}, \"File {name}\": {}\n}",
+            "duplicate key",
+        ),
+    ] {
+        write(root.path(), file, contents);
+        let error = build_package(root.path(), &out).unwrap_err().to_string();
+        assert!(error.starts_with(&format!("{file}:2:")), "{error}");
+        assert!(error.contains(diagnostic), "{error}");
+        assert_eq!(read_locale_outputs(&out), original);
+        fs::remove_file(root.path().join(file)).unwrap();
+    }
+}
+
+#[test]
+fn rejects_conflicting_catalog_paths_and_protects_input_from_aliased_output() {
+    let root = package();
+    let out = root.path().join("out");
+    let reviewed = "# Keep this note.\n[File]\nfr = 'Fichier'\n";
+    write(
+        root.path(),
+        "src/lib.rs",
+        r#"fn x() { foundation_i18n::text!(c, "File"); }"#,
+    );
+    write(root.path(), LOCALE_FILES[0], reviewed);
+    write(root.path(), LOCALE_FILES[1], "{}");
+
+    let error = build_package(root.path(), &out).unwrap_err().to_string();
+    assert!(error.contains("conflicting catalog inputs"), "{error}");
+    for file in LOCALE_FILES {
+        assert!(error.contains(file), "{error}");
+    }
+    fs::remove_file(root.path().join(LOCALE_FILES[1])).unwrap();
+
+    let alias = root.path().join("src").join("..");
+    let error = build_package(root.path(), &alias).unwrap_err().to_string();
+    assert!(error.contains(LOCALE_FILES[0]), "{error}");
+    assert_eq!(
+        fs::read_to_string(root.path().join(LOCALE_FILES[0])).unwrap(),
+        reviewed
+    );
+    assert!(!root.path().join(LOCALE_FILES[1]).exists());
+}
+
+#[test]
+fn reports_the_path_when_a_locale_output_cannot_be_written() {
+    let root = package();
+    let out = root.path().join("out");
+    write(
+        root.path(),
+        "src/lib.rs",
+        r#"fn x() { foundation_i18n::text!(c, "File"); }"#,
+    );
+    write(root.path(), LOCALE_FILES[0], "[File]\nfr = 'Fichier'\n");
+    build_package(root.path(), &out).unwrap();
+    let original_toml = fs::read_to_string(out.join(LOCALE_FILES[0])).unwrap();
+
+    write(root.path(), LOCALE_FILES[0], "[File]\nfr = 'Dossier'\n");
+    let blocked = out.join(LOCALE_FILES[1]);
+    fs::remove_file(&blocked).unwrap();
+    fs::create_dir(&blocked).unwrap();
+    let error = build_package(root.path(), &out).unwrap_err().to_string();
+    assert!(
+        error.starts_with(&format!("{}:", blocked.display())),
+        "{error}"
+    );
+    assert_eq!(
+        fs::read_to_string(out.join(LOCALE_FILES[0])).unwrap(),
+        original_toml
+    );
+}
