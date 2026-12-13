@@ -95,3 +95,9 @@ The [resume record](../resumables/gpui-ui.progress.md) directs workers to this c
 
 The [resume record](../resumables/gpui-ui.progress.md) lists the two merged pull requests, host evidence and remaining work.
 The record separates the 20 passing Gallery browser cases from the 38 remaining scenarios.
+
+## Shared platform checkout
+
+The platform checkout now holds the desktop, component and inspection workbenches. The resume record lists the preserved drafts and test evidence.
+
+See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.

@@ -866,3 +866,9 @@ Check each host separately. The Kit mobile guide reports limited chat evidence.
 
 The current `foundation_gpui` package supplies window inspection. The native desktop host uses upstream GPUI for rendering.
 Platform adapters can share measurements without duplicating browser sessions, test runners or design rules.
+
+## Shared platform checkout
+
+The Gallery evidence includes local files that Git ignores. Verify their contents before retiring a checkout.
+
+See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.
