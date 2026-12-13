@@ -46,3 +46,13 @@ The blob delta stores fixed-size blocks. Its range operation still collects all 
 Partial writes copy the assembled file. Rename copies its blocks to a new path before it removes the old path.
 A bounded overlay caller therefore retains this independent memory cost when it uses the blob delta.
 [Blob delta issue](https://github.com/ewe-studios/ewe_platform/issues/2141)
+
+### Publish file names independently of data
+
+New files store their blocks under a stable identifier. The metadata records the block size.
+An older file can retain its existing data keys after a rename.
+Newly written metadata records require the updated reader.
+The destination keeps its previous value until the source commit record becomes visible.
+A retry can finish cleanup after that commit. Deletion starts at the end of the old block range.
+The block range stays contiguous if deletion stops. This lets a retry find the remaining blocks with bounded memory.
+The shared asynchronous lock serializes namespace operations through copies of one delta handle.
