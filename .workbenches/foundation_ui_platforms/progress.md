@@ -254,3 +254,12 @@ A controlled render overlaps a language change in both directions. The active re
 The live list update overlap, spoken output and unverified release hosts remain open in the [story evidence](stories/01-read-in-my-language/evidence.md).
 
 See [session issue 2252](https://github.com/ewe-studios/ewe_platform/issues/2252), [direction issue 2259](https://github.com/ewe-studios/ewe_platform/issues/2259) and [wire path issue 2266](https://github.com/ewe-studios/ewe_platform/issues/2266).
+
+### Preserve the file list during a language change
+
+The browser server case applies a named markup update while it keeps the current file list.
+Both live Chromium arrival orders keep the command focused and retain the updated file name in the list.
+The stream fixture uses the real action dispatcher and browser assets.
+Five Chromium tests, six explorer integration tests and 23 Hypertext Transfer Protocol (HTTP) integration tests pass on macOS.
+Local and native overlap, spoken output and the remaining host checks stay open in the [story evidence](stories/01-read-in-my-language/evidence.md).
+See [issue 2270](https://github.com/ewe-studios/ewe_platform/issues/2270).

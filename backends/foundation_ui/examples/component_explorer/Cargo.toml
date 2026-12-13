@@ -12,6 +12,8 @@ default = ["server"]
 server = ["dep:foundation_core", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime"]
 desktop = ["dep:foundation_core", "dep:foundation_resources", "foundation_ui_native/desktop"]
 
+overlap-acceptance = ["server", "foundation_ui_native/test-infrastructure"]
+
 [dependencies]
 foundation_context.workspace = true
 foundation_errstacks.workspace = true

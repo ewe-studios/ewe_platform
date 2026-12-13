@@ -19,7 +19,7 @@ use foundation_ui_runtime::{
     },
     view::{full_view, place, template_types::Html, RenderPlatform, Target},
 };
-use foundation_ui_wire::{ErrorCode, PlacementKind};
+use foundation_ui_wire::{ErrorCode, MountSurface, PlacementKind};
 
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 pub(super) mod sessions;
@@ -352,10 +352,26 @@ fn file_menu(state: &State, render: &Ctx) -> Html {
     }
 }
 
-fn screen<const SERVER: bool>(state: &State, render: &Ctx) -> Html {
+fn screen<const SERVER: bool>(state: &State, render: &Context) -> Html {
+    let browser_server = SERVER && render.surface() == MountSurface::Web;
+    let view = screen_content::<SERVER>(state, render.inner(), browser_server);
+    if browser_server {
+        foundation_ui_runtime::html! { <div id="language-browser-view">{view}</div> }
+    } else {
+        view
+    }
+}
+
+fn screen_content<const SERVER: bool>(state: &State, render: &Ctx, retain_files: bool) -> Html {
     let title = (state.case.title)(render);
     let selected = foundation_i18n::text!(render, "Selected photo: {photo}", photo = 2);
     let locale = state.locale();
+    let files = file_list(state);
+    let files = if retain_files {
+        foundation_ui_runtime::html! { <div id="file-list-region" data-ignore-morph="">{files}</div> }
+    } else {
+        files
+    };
     foundation_ui_runtime::html! {
         <Stack id="language-case" lang={locale.tag()} dir={locale.direction()}>
             <NavigationTitle id="language-navigation">Language</NavigationTitle>
@@ -367,7 +383,7 @@ fn screen<const SERVER: bool>(state: &State, render: &Ctx) -> Html {
                     </Stack>
                     <Stack id="language-file-details" align="start" spacing="12">
                         <SheetTitle id="files-heading">Files</SheetTitle>
-                        {file_command::<SERVER>(state)}{file_menu(state, render)}{file_list(state)}
+                        {file_command::<SERVER>(state)}{file_menu(state, render)}{files}
                         {counter(render)}
                         <Text id="selected-photo">{selected}</Text>
                         <Button id="refresh-file-list" value={state.action_value("")} on:tap={RefreshList::<SERVER>}>Refresh file list</Button>
@@ -436,7 +452,7 @@ pub(super) fn initial_case(
 ) -> Result<Html, ErrorTrace<ActionError>> {
     new_document(ctx, case)?.with(|state| {
         ctx.inner().store(state.render_language());
-        screen::<true>(state, ctx.inner())
+        screen::<true>(state, ctx)
     })
 }
 
@@ -486,7 +502,7 @@ impl<const SERVER: bool> RenderPlatform for Open<SERVER> {
             full_view(
                 &render,
                 ctx.receiver(),
-                &screen::<SERVER>(state, render.inner()),
+                &screen::<SERVER>(state, &render),
                 None::<&()>,
             )
         })?
@@ -507,11 +523,25 @@ impl<const SERVER: bool> RenderPlatform for ChangeLocale<SERVER> {
                 .ok_or_else(|| input_error("Choose a supported language"))?;
             state.selected_locale = Some(locale);
             let render = render_context(ctx, state);
+            #[cfg(all(feature = "server", not(target_family = "wasm")))]
+            if SERVER && ctx.surface() == MountSurface::Web {
+                let view = screen_content::<SERVER>(state, render.inner(), true);
+                let operation = foundation_ui_http::replace_named_children(
+                    render.inner(),
+                    "language-browser-view",
+                    &view,
+                )
+                .map_err(|error| {
+                    ErrorTrace::new(ActionError::new(ErrorCode::ActionFailed, error.to_string()))
+                })?;
+                ctx.receiver().render_op(operation);
+                return Ok(());
+            }
             update(
                 ctx,
                 &render,
                 "language-case",
-                screen::<SERVER>(state, render.inner()),
+                screen_content::<SERVER>(state, render.inner(), false),
             )
         })?
     }

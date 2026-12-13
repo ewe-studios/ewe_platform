@@ -23,8 +23,32 @@ mount.dataset.ready = 'true';
 
 type ServerError = Box<dyn std::error::Error + Send + Sync>;
 
-fn document(view: Html) -> Html {
+/// Wrap the initial view with the standard browser assets.
+#[must_use]
+pub fn document(view: Html) -> Html {
     foundation_ui_http::document(view, "Component explorer", ASSETS, RUNTIME, BROWSER_ENTRY)
+}
+
+/// Render the case for the current web or native request.
+///
+/// # Errors
+/// Return an error if the server cannot open a document for the request.
+pub fn case_content(
+    request: &ViewRequest,
+    case: language::LanguageCase,
+) -> Result<Html, ViewError> {
+    language::initial_case(&request.render_context(), case)
+        .map_err(|error| ViewError::Render(error.to_string()))
+}
+
+/// Return the browser styles used by the explorer.
+#[must_use]
+pub fn browser_theme() -> String {
+    format!(
+        "{}\n{}",
+        foundation_ui_wire::vocab::CORE_CSS,
+        include_str!("../web/explorer.css")
+    )
 }
 
 /// Register the language cases and their scoped actions.
@@ -44,8 +68,7 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
         .mount(ActionRegistryRouteHandler::new(crate::registry::<true>()?))?;
     for case in language::CASES {
         let route = MediaHtmlRoute::new(move |request: ViewRequest| async move {
-            language::initial_case(&request.render_context(), *case)
-                .map_err(|error| ViewError::Render(error.to_string()))
+            case_content(&request, *case)
         });
         app.router.at(
             &format!("/language/{}", case.name),
@@ -61,14 +84,12 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
             )),
         )?;
     }
-    let css = format!(
-        "{}\n{}",
-        foundation_ui_wire::vocab::CORE_CSS,
-        include_str!("../web/explorer.css")
-    );
     app.router.at(
         &format!("{ASSETS}theme.css"),
-        get(StaticAssetHandler::new(css.into_bytes(), "text/css")),
+        get(StaticAssetHandler::new(
+            browser_theme().into_bytes(),
+            "text/css",
+        )),
     )?;
     Ok(app)
 }

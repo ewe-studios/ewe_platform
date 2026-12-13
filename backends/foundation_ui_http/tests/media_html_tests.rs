@@ -1,14 +1,19 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use foundation_i18n::{MessageKey, RenderLanguage, Resolver};
 use foundation_netio::shared::http::{HttpRequestReader, IncomingRequestParts};
-use foundation_ui_http::{http, DocumentIsolation, Html, MediaHtmlRoute, ViewError, ViewRequest};
+use foundation_ui_http::{
+    http, replace_named_children, DocumentIsolation, Html, MediaHtmlRoute, ViewError, ViewRequest,
+};
 use foundation_ui_runtime::{
     action::{ActionResult, Context, Interaction},
     html,
     network::client_hello,
     view::{index_content, render_index, RenderPlatform},
 };
-use foundation_ui_wire::{read_frame, writer::ClientCaps, PlacementKind, Platform, WireLimits};
+use foundation_ui_wire::{
+    read_frame, writer::ClientCaps, MorphAction, PlacementKind, Platform, SelectorKind,
+    WebOperationT, WireLimits,
+};
 use futures_lite::future::block_on;
 use std::{
     borrow::Cow,
@@ -259,6 +264,42 @@ fn first_document_resolves_only_display_text() {
     assert!(body.contains("id=\"explicit-value\" value=\"File\">Fichier</option>"));
     assert!(body.contains(">File</style>"));
     assert_eq!(catalog.0.load(Ordering::Relaxed), 3);
+}
+
+#[test]
+fn named_child_update_keeps_context_and_action_names() {
+    let ctx = http::Ctx::host();
+    ctx.store(RenderLanguage::new(
+        "fr",
+        1,
+        Arc::new(FileCatalog::default()),
+    ));
+    let filename = String::from("File <&>");
+    let view = html! {
+        <Stack id="files" lang="fr" dir="ltr">
+            <Button id="file-command" a11y_label="File" on:tap="host:File">File</Button>
+            <p id="file-row">{filename.as_str()}</p>
+        </Stack>
+    };
+    let operation = replace_named_children(&ctx, "workspace", &view).unwrap();
+    let WebOperationT::HtmlMorph(operation) = operation.web else {
+        panic!("Expected a browser markup update");
+    };
+    assert_eq!(operation.action, MorphAction::ReplaceChildren);
+    let target = operation.target.as_ref().unwrap();
+    assert_eq!(target.kind, SelectorKind::Id);
+    assert_eq!(target.text.as_deref(), Some("workspace"));
+    let markup = operation.content.as_deref().unwrap();
+    assert!(markup.contains("id=\"files\" lang=\"fr\" dir=\"ltr\""));
+    assert!(markup.contains(
+        "id=\"file-command\" aria-label=\"Fichier\" primal:onclick=\"host:File\">Fichier</button>"
+    ));
+    assert!(markup.contains("id=\"file-row\"><span"));
+    assert!(markup.contains(">File &lt;&amp;&gt;</span></p>"));
+    assert!(matches!(
+        replace_named_children(&ctx, "#workspace", &view),
+        Err(ViewError::Render(_))
+    ));
 }
 
 fn separator(bytes: &[u8], pattern: &[u8]) -> usize {

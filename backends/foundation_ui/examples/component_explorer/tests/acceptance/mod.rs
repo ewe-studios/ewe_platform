@@ -4,3 +4,6 @@
 mod browser;
 #[cfg(feature = "server")]
 mod focus_fixture;
+
+#[cfg(feature = "overlap-acceptance")]
+mod overlap;

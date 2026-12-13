@@ -11,7 +11,7 @@ use foundation_ui_http::http::{
     Serve, ShutdownSignal,
 };
 
-const TIMEOUT: Duration = Duration::from_secs(8);
+pub(super) const TIMEOUT: Duration = Duration::from_secs(8);
 const POLL: Duration = Duration::from_millis(25);
 
 struct Loopback {
@@ -28,7 +28,7 @@ impl Drop for Loopback {
     }
 }
 
-fn read(page: &Page<'_>, name: &str, text: &str) {
+pub(super) fn read(page: &Page<'_>, name: &str, text: &str) {
     let selector = format!("#{name}");
     let locator = page.locator(&selector);
     block_on_future_scoped(page.wait_for_observation(text, TIMEOUT, POLL, || {
@@ -37,7 +37,7 @@ fn read(page: &Page<'_>, name: &str, text: &str) {
     .unwrap_or_else(|error| panic!("Read {selector}: {error}. Observed: {:?}", locator.text()));
 }
 
-fn command(page: &Page<'_>, expected: &str) {
+pub(super) fn command(page: &Page<'_>, expected: &str) {
     read(page, "file-command", expected);
     let command = page.locator("button#file-command");
     assert_eq!(
@@ -46,7 +46,7 @@ fn command(page: &Page<'_>, expected: &str) {
     );
 }
 
-fn wait_until_ready(page: &Page<'_>) {
+pub(super) fn wait_until_ready(page: &Page<'_>) {
     block_on_future_scoped(
         page.wait_for_observation("explorer ready", TIMEOUT, POLL, || {
             page.eval("document.getElementById('application')?.dataset.ready === 'true'")
@@ -56,7 +56,7 @@ fn wait_until_ready(page: &Page<'_>) {
     .unwrap();
 }
 
-fn assert_focused(page: &Page<'_>, name: &str) {
+pub(super) fn assert_focused(page: &Page<'_>, name: &str) {
     assert_eq!(page.eval("document.activeElement.id").unwrap(), name);
 }
 
@@ -84,6 +84,14 @@ fn run_browser(
         stop,
         worker: Some(worker),
     };
+    with_browser(ctx, &format!("http://{address}"), check);
+}
+
+pub(super) fn with_browser(
+    ctx: Ctx,
+    address: &str,
+    check: impl FnOnce(&BrowserDriver, &Page<'_>, &str),
+) {
     let profile = TestBrowserProfile::create(env!("CARGO_MANIFEST_DIR"), &ctx).unwrap();
     let config = LaunchConfig::default()
         .ctx(ctx)
@@ -91,7 +99,7 @@ fn run_browser(
         .test_profile(profile);
     let browser = BrowserDriver::launch(config).unwrap();
     let page = browser.new_page().unwrap();
-    check(&browser, &page, &format!("http://{address}"));
+    check(&browser, &page, address);
     drop(page);
     browser.close().expect("Close the isolated browser");
 }

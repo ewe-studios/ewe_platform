@@ -75,4 +75,13 @@ CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer --test acceptance -
 Build the local browser host before you run both browser checks.
 Chromium is headless by default. Use `PRIMAL_TEST_HEADFUL=1` in an isolated display for a visible browser run.
 Set `EWE_LANGUAGE_CAPTURES` to a directory inside the assigned worktree to keep the browser screenshots.
+
+Use the server overlap check to release a file update and a language reply in both orders.
+The test starts its own stream. It uses the same server actions and browser assets as the explorer.
+
+```sh
+CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer \
+  --features overlap-acceptance --test acceptance overlap:: -- --ignored --test-threads=1
+```
+
 The [story evidence](../../../../.workbenches/foundation_ui_platforms/stories/01-read-in-my-language/evidence.md) records each result and the missing host checks.

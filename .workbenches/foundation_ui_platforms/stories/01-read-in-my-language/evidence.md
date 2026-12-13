@@ -14,7 +14,7 @@ Each host column records local and server delivery in that order.
 | `focused-command` | Full frame and browser document translate the command and accessible label. The private file value stays literal. | Partial / Partial | Open / Open | Open / Open | Open / Open | Open / Open | Partial / Partial | Partial / Partial |
 | `missing-command` | The resolver uses the source pattern when a catalog lookup fails. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
 | `updated-list` | The named update resolves authored messages and preserves their action references. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
-| `concurrent-list` | The frame renderer reads one immutable language snapshot for each placement. | Partial / Partial | Open / Open | Open / Open | Open / Open | Open / Open | Partial / Partial | Partial / Partial |
+| `concurrent-list` | The frame renderer reads one immutable language snapshot for each placement. | Partial / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Partial / Partial | Partial / Partial |
 | `photo-order` | The generated catalog and resolver produce the reordered Japanese counter. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
 | `private-name` | The consumer compiles a template with private text that contains braces. The frame preserves those characters. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
 | `missing-counter` | The resolver preserves named argument values when a translation is absent. The catalog keeps the source string. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
@@ -44,6 +44,8 @@ Both iOS hosts run all seven cases. The server app resumes its original French c
 The updated server preview checks Japanese and Arabic headings, menu counts, selection and the catalog.
 Both languages stay active when the catalog opens the list update case. Refresh keeps the locale and file name.
 The preview returns to English, then stays open in French with Fichier, Archive and the original File name.
+The current preview uses vocabulary 14. The command moves from 101.7 points in Japanese to 246.7 points in Arabic.
+The browser and iOS preview retain the original file name when the layout changes.
 
 The generated Android applications run all seven cases in both delivery modes on Android application programming interface (API) 36 emulators.
 The hosts use the staged 0.1.6 mobile library. The on-device build runs the same Rust application through its generated library.
@@ -57,12 +59,16 @@ The initial Arabic mobile preview had a left-to-right layout. See [issue 2259](h
 Wire vocabulary 14 sends the language and direction on the named view. Earlier clients still receive its translated text.
 Both Chromium delivery modes move the Arabic command to the right. Returning to English moves it back to the left.
 The command keeps keyboard focus. Catalog navigation retains the language and the private file name stays literal.
-The Android Core handshake test verifies both the current and previous wire vocabulary. It does not run an Android screen.
+The Android Core handshake test verifies both wire vocabulary versions in the Rust integration target.
 Other display settings, reduced motion and spoken accessibility still need live checks.
 
 The runtime test pauses a render during its first message lookup. The active render keeps its original language after the context changes.
 The next render uses the new language. Both change directions pass.
-Chromium, iOS and Android check file updates and language changes in order. The live application update overlap remains open.
+The Chromium server check starts a file update while the command has keyboard focus.
+It delivers the language reply and the streamed file update in both orders.
+The command becomes Fichier and retains focus. The list ends at Archive and the file named File keeps its name.
+Before the fix, a delayed language reply replaced Archive with Notes. See [issue 2270](https://github.com/ewe-studios/ewe_platform/issues/2270).
+Live overlap in local browser mode and on native hosts remains open.
 
 Two browser tabs on one server keep separate language, menu and list state.
 The server frame tests cover missing, invalid, expired and evicted view tokens. A forced collision preserves the first document.
@@ -79,12 +85,15 @@ The on-device iOS build and install logs start with `story-01-ios-native-`.
 The on-device command captures start with `ios-on-device-`. Both iOS case runs are in `story-01-ios-case-matrix.log`.
 The final restored server view is `ios-four-locales-restored-french.png`.
 The Japanese and Arabic captures start with `ios-four-locales-ja` and `ios-four-locales-ar`.
-The current live preview log is `story-01-four-locales-ios-live.log`.
+The current live preview log is `story-01-final-ios-direction-preview.log`.
+The compatible iOS preview captures start with `ios-direction-preview-`. It stays open in `ios-direction-preview-restored-french.png`.
 The dark appearance, text size and direction captures start with `ios-french-dark`, `ios-french-large-text` and `ios-arabic-direction`.
 The Chromium captures use `local-` and `server-` names under `browser-captures/`.
 See `story-01-final-direction-sessions-chromium.log` for the three live browser tests.
 The native frame, handshake and server session results are in `story-01-final-android-hello-and-session.log`.
 The paused render test results are in `story-01-language-overlap.log`.
+The server browser overlap reproduction and verification logs start with `story-01-live-overlap-`.
+Earlier runs reached the end of the server scenarios and failed during browser shutdown. See [issue 2272](https://github.com/ewe-studios/ewe_platform/issues/2272).
 The Android capture and accessibility files start with `android-`.
 The action results are in `story-01-android-observations.log` and `story-01-android-on-device-observations.log`.
 The macOS desktop launcher passes a build check. Native desktop interaction remains open on macOS, Linux X11, Linux Wayland and Windows.

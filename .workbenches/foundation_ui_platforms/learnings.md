@@ -211,3 +211,11 @@ Check a generated token for a collision before removing another document. Reject
 
 An interactive Android host negotiates the vocabulary through its compiled Rust Core.
 The Kotlin subscription version does not change that handshake. Rebuild the Native Core library when the vocabulary changes.
+
+## Keep concurrent view updates in their named regions
+
+A full language update captures the file list at render time. A later stream update can reach the browser first.
+If the old language reply replaces the entire view, it can restore the old list.
+Use the named browser markup update with a retained file region. Send file changes to their separate named target.
+The browser updates the language and direction on the view and keeps the focused command.
+Pause the producer and the language reply separately to test both arrival orders. See [issue 2270](https://github.com/ewe-studios/ewe_platform/issues/2270).
