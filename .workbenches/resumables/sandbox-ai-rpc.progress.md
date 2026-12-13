@@ -1,6 +1,6 @@
 # Sandbox, artificial intelligence (AI) and agent remote procedure call (RPC) backlog
 
-12 December 2026 · [Draft pull request 2121](https://github.com/ewe-studios/ewe_platform/pull/2121) · `consolidation/sandbox-ai-rpc-followup`
+13 December 2026 · [Draft pull request 2157](https://github.com/ewe-studios/ewe_platform/pull/2157) · `consolidation/sandbox-release-and-security-followup`
 
 The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, and #2155. The total is 171. Each issue has one owner.
 The table uses original GitHub titles. Each link opens the source report.
@@ -60,7 +60,7 @@ Keep cancellation guards for operations that require a live caller.
 
 - Work only in the assigned worktree. Keep the main checkout free of worker edits.
 - Use a separate branch for handoff changes. Never push directly to master.
-- Keep product changes in pull request 2121. Wait for owner approval before any merge.
+- Keep follow-up product changes in pull request 2157. Wait for owner approval before any merge.
 
 - Check high severity issues first within each related group. Keep the image import worker on #1637 until it passes.
 - Coordinate shared source files before edits. Only the integration owner updates the shared branch.
@@ -75,9 +75,9 @@ Keep cancellation guards for operations that require a live caller.
 
 | Check | State |
 | --- | --- |
-| Linux Arm64 execution | The owner accepts Debian Arm64 with nested virtualization on Apple M5. The historical package boots and cleans up. [Boot evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5) |
+| Linux Arm64 execution | The owner accepts Debian Arm64 with nested virtualization on Apple M5. The staged GNU Arm64 package boots both drivers. [Boot evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5) |
 | Current staged release | Verify the exact signed candidate, catalog, installation and clean boot. The prior Debian boot validates the host path. [Rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114) |
-| Sandbox consolidation | Check Plan, sandbox end-to-end and aggregate status at the latest revision. [Draft #2121](https://github.com/ewe-studios/ewe_platform/pull/2121/checks) |
+| Sandbox consolidation | Check Plan, sandbox end-to-end and aggregate status at the latest revision. [Draft #2157](https://github.com/ewe-studios/ewe_platform/pull/2157/checks) |
 | Offline disk builder | Keep this prototype on its draft. Check containment, correctness, resource use, performance and hosted status. [Draft #2143](https://github.com/ewe-studios/ewe_platform/pull/2143/checks) |
 | External WireGuard | Run the outside-network handshake and authenticated request after the other checks. |
 | Packaging hygiene triage | #116 overlaps the WireGuard dependency and warning items only. Its separate macro, packager and filesystem work remains open. [Issue #116](https://github.com/ewe-studios/ewe_platform/issues/116) |
@@ -212,7 +212,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 
 Dark Tower boots both guest types and verifies firmware repair. Three startup tests pass for #1707.
 
-The master evidence closes #1704, #1705, and #1707. The staged Arm64 package passes checksum and firmware checks. The owner accepts the earlier Debian Arm64 nested boot on the Apple M5. The current archive still needs its release install check.
+The master evidence closes #1704, #1705, and #1707. The staged Arm64 package passes checksum and firmware checks. The owner accepts the Debian Arm64 nested boot on Apple M5. The staged GNU Arm64 archive boots both drivers. Hosted signed release checks remain open.
 
 ### Operator and release packages
 
@@ -225,8 +225,8 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Blocked on preset producer | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Draft operator command verified | Expose the installed sandbox operator version |
-| [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Arm64 package verified; boot open | Install the required LLVM linker for static sandbox packages |
-| [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Arm64 package verified; boot open | Supply Linux UAPI headers for the static sandbox release operator |
+| [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |
+| [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Staged package and Arm64 boot pass | Supply Linux UAPI headers for the static sandbox release operator |
 | [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Public endpoint absent | Public Sandbox Pages installer still serves the old sample-script path |
 | [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Draft offline repair verified | Use the trusted private libkrun library directory during the host probe |
 | [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1666#issuecomment-7663539915) | Released v0.0.8 guest rejects Sandboxfile ADD |
@@ -276,8 +276,8 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154) | medium | Draft tests pass; hosted rerun open | Keep image verification metadata inside the native file boundary |
-| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Draft native and emulated tests pass | Preserve guest-root path containment under Linux emulation |
+| [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154) | medium | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2154#issuecomment-7663574156) | Keep image verification metadata inside the native file boundary |
+| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2144#issuecomment-7663573457) | Preserve guest-root path containment under Linux emulation |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Draft image and command tests pass | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
@@ -319,7 +319,7 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | Issue | Severity | State | Source title |
 | --- | --- | --- |
 | [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Release installation repair in progress | Staged AMD64 operator crashes in host name resolution on Arch Linux |
-| [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Release archive validation in progress | Sandbox installer rejects the packaged archive root directory |
+| [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Signed staged archive installs in draft | Sandbox installer rejects the packaged archive root directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Storage repair and memory proof open | Bound memory use in BlobDelta file operations |
 
 ### Image import and storage

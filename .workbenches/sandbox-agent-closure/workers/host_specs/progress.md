@@ -2,7 +2,7 @@
 
 13 December 2026 · 62 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
-Use `release-producer` on branch `fix/two-sandbox-executables`. Integrate through pull request 2121.
+Use `release-producer` on branch `fix/two-sandbox-executables`. Integrate through pull request 2157.
 The tables use original issue titles from GitHub.
 
 ## Current work
@@ -162,7 +162,7 @@ The hosted Linux Arm64 release job at `07eaaaa82` produced the staged GNU packag
 Its external checksum and all eight internal checksums pass.
 An Arm64 Linux container runs the operator and loads its private firmware.
 The probe reports zero virtual processors. The container has no Kernel-based Virtual Machine (KVM) device.
-The earlier Debian Arm64 nested boot passes on Apple M5. The current archive still needs its release install check.
+The staged GNU Arm64 archive also boots both drivers on nested Debian. Hosted signed release checks remain open.
 [Hosted package job](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150731052673) · [Arm64 artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/artifacts/16631412257)
 
 The RustSec audit at `9bd273a8c` reports 48 workspace entries and 11 linked product entries for #447.
@@ -210,8 +210,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Blocked on preset producer | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Draft operator command verified | Expose the installed sandbox operator version |
-| [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Historical package passed | Install the required LLVM linker for static sandbox packages |
-| [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Historical package passed | Supply Linux UAPI headers for the static sandbox release operator |
+| [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |
+| [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Staged package and Arm64 boot pass | Supply Linux UAPI headers for the static sandbox release operator |
 | [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Public endpoint absent | Public Sandbox Pages installer still serves the old sample-script path |
 | [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Draft offline repair verified | Use the trusted private libkrun library directory during the host probe |
 | [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1666#issuecomment-7663539915) | Released v0.0.8 guest rejects Sandboxfile ADD |
@@ -261,8 +261,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154) | medium | Draft tests pass; hosted rerun open | Keep image verification metadata inside the native file boundary |
-| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Draft native and emulated tests pass | Preserve guest-root path containment under Linux emulation |
+| [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154) | medium | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2154#issuecomment-7663574156) | Keep image verification metadata inside the native file boundary |
+| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2144#issuecomment-7663573457) | Preserve guest-root path containment under Linux emulation |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Draft image and command tests pass | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |

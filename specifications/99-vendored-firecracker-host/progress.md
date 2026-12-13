@@ -796,3 +796,13 @@ The staged Arm64 operator boots the Alpine and agent preset disks with jailed Fi
 The guests report Arm64, Alpine 3.22.8, and the expected kernel releases 6.1.155 and 6.12.62.
 The agent command runs inside each preset guest. The original disk digests match after both runs.
 [Nested Arm64 setup](../../ci/sandbox-agent-demo/nested-arm64.md) · [Hosted Arm64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150731052673)
+
+
+## Accepted Arm64 release rehearsal on Apple M5
+
+The owner accepts Debian 13 Arm64 with nested virtualization on Apple M5.
+The host exposes Kernel-based Virtual Machine (KVM) application programming interface version 12.
+The GNU Arm64 operator from rehearsal 49004728114 matches SHA-256 `8173703fcb136c885306d232124892cfb68889f2efa0a87ac41a2d6a87d53559`.
+It boots the minimal Alpine image and the earlier agent preset with Firecracker 1.18.0 and libkrun.
+Hosted signed publication and exact current preset installation remain separate gates.
+[Arm64 package job](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150731052673)

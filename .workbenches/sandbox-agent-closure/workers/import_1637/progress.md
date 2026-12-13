@@ -14,7 +14,7 @@ The remaining sections keep the original test evidence.
 | Issue | Severity | State | Source title |
 | --- | --- | --- |
 | [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Release installation repair in progress | Staged AMD64 operator crashes in host name resolution on Arch Linux |
-| [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Release archive validation in progress | Sandbox installer rejects the packaged archive root directory |
+| [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Signed staged archive installs in draft | Sandbox installer rejects the packaged archive root directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Storage repair and memory proof open | Bound memory use in BlobDelta file operations |
 
 ## Current work
