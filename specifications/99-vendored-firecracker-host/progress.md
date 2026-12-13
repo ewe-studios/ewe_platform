@@ -829,3 +829,12 @@ The executable has no ELF interpreter or dynamic library dependency.
 It verifies private firmware and passes the libkrun check. The guest prints Alpine 3.22.8 and Linux 6.12.62.
 The read-only guest disk keeps its original checksum. The test uses the verified release guest executable.
 [Linked package guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+### Artifact-only workflow from master
+
+The first preview pipeline stops on the stale linked dependency lock.
+The corrected package graph passes Cargo metadata verification with `--locked`.
+The earlier draft run is superseded before it obtains a runner.
+The current manual workflow uses master revision `60469ec6c`.
+The manual workflow produces test artifacts and uses no release tag or registry publication step.
+[First package failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536/job/150885341522) · [Superseded draft run](https://github.com/ewe-studios/ewe_platform/actions/runs/49055360558) · [Master workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975)

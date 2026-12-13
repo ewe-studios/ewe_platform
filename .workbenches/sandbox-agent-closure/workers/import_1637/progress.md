@@ -73,6 +73,7 @@ The table shows additional resident set size (RSS) above the loaded fixture.
 | 143 | 147,436 / 293,788 / 293,724 | 128 / 128 / 128 |
 
 Native Linux and Windows each pass 23 blob delta tests and 18 provider adapter tests.
+Native Linux also passes all 98 downstream virtual file system tests.
 The macOS build passes the same tests before the final lint adjustment.
 The failure checks cover a partial write, a rename before and after commit, and cleanup retry.
 The legacy check reuses the original name and verifies that the moved file keeps its original data keys.
@@ -105,7 +106,10 @@ An isolated check without getent preserves local installation with verified firm
 The same Arch-built operator installs and boots with Debian 13 GNU C Library 2.41 and Dark Tower virtualization.
 The local version 6 preset catalog installs with its checked archives and disposable signature.
 The [staged release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) gives the install commands.
-The [artifact-only hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536) checks the consolidated release.
+The first hosted package fails on a stale linked Firecracker dependency lock.
+The fixed linked graph passes Cargo metadata verification with `--locked`.
+The new artifact-only workflow starts from master revision `60469ec6c`.
+[Old package failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536/job/150885341522) · [Master package workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975)
 The producer artifact and the approved dual-architecture Docker registry reference are still required.
 
 ## Current work
