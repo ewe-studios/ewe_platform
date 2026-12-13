@@ -231,6 +231,39 @@ fn e2e_docker_acceptance() {
         .expect("the command runs");
     assert_eq!(output.stdout, b"hello\n");
     assert_eq!(output.status.exit_code(), Some(0));
+    crate::pool::block_on(async {
+        let selected = sandbox
+            .exec(Command::new(["sh", "-c", "sleep 60 & wait"]))
+            .await
+            .expect("the managed process group starts");
+        let independent = sandbox
+            .exec(Command::new(["sh", "-c", "sleep 1; exit 3"]))
+            .await
+            .expect("the independent command starts");
+        assert_ne!(selected.pid(), 0);
+        for _ in 0..2 {
+            selected
+                .signal(libc::SIGKILL)
+                .await
+                .expect("send SIGKILL to one command");
+        }
+        assert_eq!(
+            selected
+                .wait()
+                .await
+                .expect("selected exit")
+                .terminating_signal(),
+            Some(libc::SIGKILL)
+        );
+        assert_eq!(
+            independent
+                .wait()
+                .await
+                .expect("independent exit")
+                .exit_code(),
+            Some(3)
+        );
+    });
     // A file call uses the same slave API as on a microVM.
     crate::pool::block_on(sandbox.write_file(
         "/workspace/f",

@@ -40,14 +40,17 @@ impl ChildTable {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Gives the status of `pid` to its session and removes the entry.
-    ///
-    /// A process that is not in the table is an orphan: its status is dropped.
-    pub fn deliver(&self, pid: i32, code: Option<i32>, signal: Option<i32>) {
-        let session = self.lock().remove(&pid);
-        if let Some(session) = session {
-            session.set_exit(code, signal);
+    /// Reaps one child and records its result before releasing its process identity.
+    fn reap_one(&self) -> io::Result<sys::WaitResult> {
+        let mut children = self.lock();
+        let result = sys::waitpid_nohang()?;
+        if let sys::WaitResult::Changed { pid, status } = result {
+            if let Some(session) = children.remove(&pid) {
+                let (code, signal) = sys::decode_status(status);
+                session.set_exit(code, signal);
+            }
         }
+        Ok(result)
     }
 
     /// The number of children in the table.
@@ -100,11 +103,8 @@ async fn run(signal: OwnedFd, readiness: Arc<FdReadiness>, table: Arc<ChildTable
         // takes them all, and the status comes from `waitpid`.
         let _ = sys::read(signal.as_raw_fd(), &mut buffer);
         loop {
-            match sys::waitpid_nohang() {
-                Ok(sys::WaitResult::Changed { pid, status }) => {
-                    let (code, signal) = sys::decode_status(status);
-                    table.deliver(pid, code, signal);
-                }
+            match table.reap_one() {
+                Ok(sys::WaitResult::Changed { .. }) => {}
                 Ok(sys::WaitResult::None | sys::WaitResult::NoChildren) => break,
                 Err(error) => {
                     tracing::warn!(error = %error, "the reaper could not call waitpid");

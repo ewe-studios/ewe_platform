@@ -3203,3 +3203,10 @@ The successful run takes 143.1419 seconds.
 A working directory outside the context can fail at the output lock after image commit.
 Run from the context until the output path is checked before the build.
 [Output path issue](https://github.com/ewe-studios/ewe_platform/issues/2168)
+
+### 13 December 2026: Match signals to the retained child
+
+A process identifier can be reused after the wait system call reaps the child.
+Keep the child registry locked while it validates a signal target or collects an exit.
+Cancel pending launches during shutdown. Keep background programs running across response loss.
+The guest can discard disconnected output while it continues to drain the pipes.

@@ -1,11 +1,21 @@
 # host_specs progress
 
-13 December 2026 · 62 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 63 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
-Use `release-producer` on branch `fix/447-sandbox-dependency-maintenance`. Integrate through pull request 2157.
+Use `release-producer` on branch `fix/944-managed-command-cancellation`. Integrate through pull request #2172.
 The tables use original issue titles from GitHub.
 
 ## Current work
+
+### [#944](https://github.com/ewe-studios/ewe_platform/issues/944) command cancellation
+
+Dark Tower Linux AMD64 passes 74 guest tests. An early cancellation skips launch.
+The executor reaps the selected process and its child. A second command stays active.
+A different sandbox cannot cancel the invocation. A disconnect preserves background execution.
+Apple Silicon with an Arm64 Linux Docker guest passes the real managed Docker test.
+The test cancels one group twice, confirms both exit results, and stops the sandbox.
+The local guide describes per-command signals and background requests.
+
 
 Dark Tower boots both guest types and verifies firmware repair. Three startup tests pass for #1707.
 
