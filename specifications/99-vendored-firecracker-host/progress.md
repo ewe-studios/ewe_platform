@@ -820,3 +820,12 @@ The libkrun guest reports Linux 6.12.62 and Alpine 3.22.8. The agent program run
 With getent absent, the packaged install uses the verified bundled firmware and local catalog.
 The [artifact-only workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536) checks the consolidated hosted package and installed boot.
 [Installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145)
+
+## Linked dependency maintenance on Dark Tower
+
+The independent Linux lock updates the host transport, data format, and URL packages.
+The static AMD64 operator digest is `48a3b6e19e717269b0ee0b637e5764dd34096c958b57e8afc2a92458ed1d2b8d`.
+The executable has no ELF interpreter or dynamic library dependency.
+It verifies private firmware and passes the libkrun check. The guest prints Alpine 3.22.8 and Linux 6.12.62.
+The read-only guest disk keeps its original checksum. The test uses the verified release guest executable.
+[Linked package guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#447](https://github.com/ewe-studios/ewe_platform/issues/447)

@@ -299,7 +299,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Wasmtime patched in draft; other advisories open | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
+| [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Compatible dependency updates pass in draft | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
 | [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Draft Windows cross-check passed | Windows build reports an unused mut in the native staging directory helper |
 | [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Draft Windows cross-check passed | Windows build leaves ShutdownRequested unused in the HTTP server |
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |

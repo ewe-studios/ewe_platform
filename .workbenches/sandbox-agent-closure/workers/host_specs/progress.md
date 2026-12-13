@@ -192,6 +192,15 @@ The linked product still has eleven findings. Its lock has a separate repair.
 The owner accepts the [Debian Arm64 boot on Apple M5](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5).
 The staged release must pass its own install and clean boot checks.
 
+## Compatible dependency repairs on 13 December 2026
+
+Apple Silicon passes 1,765 network and remote procedure call tests. Three existing cases stay ignored.
+Dark Tower links the static Linux operator with the updated independent lock.
+The operator loads private firmware, passes the driver checks, and boots the checked Alpine and agent disk.
+The workspace audit falls from 48 to 29 findings. The linked Linux audit falls from 11 to two.
+The remaining linked findings require elliptic-curve and WireGuard dependency updates for #447.
+[Linked release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host)
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
@@ -284,7 +293,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Wasmtime patched in draft; other advisories open | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
+| [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Compatible dependency updates pass in draft | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
 | [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Draft Windows cross-check passed | Windows build reports an unused mut in the native staging directory helper |
 | [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Draft Windows cross-check passed | Windows build leaves ShutdownRequested unused in the HTTP server |
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |

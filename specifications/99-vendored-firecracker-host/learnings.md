@@ -566,3 +566,9 @@ The operator reads the results in order and waits for the utility to exit.
 A missing utility returns a typed input and output error. Numeric addresses still resolve.
 [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145)
 The runtime can keep its verified bundled firmware when a network lookup fails.
+
+## Verify the linked dependency graph separately
+
+Resolve and audit the linked operator lock independently from the workspace lock.
+The installer requires a catalog with the operator release tag.
+The physical dependency check uses an explicit verified disk and kernel after private firmware installation.
