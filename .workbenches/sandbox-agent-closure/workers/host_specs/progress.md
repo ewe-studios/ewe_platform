@@ -5,6 +5,14 @@
 Use `release-producer` on branch `fix/944-managed-command-cancellation`. Integrate through pull request #2172.
 The tables use original issue titles from GitHub.
 
+## Build and test hosts
+
+Use Dark Tower and its EweStore build lanes for Linux and Windows checks.
+Avoid Docker writes on Tower while its root filesystem has no space.
+Use the Mac for native macOS, Apple Silicon, and required Mac container checks.
+Use only Kiri for Mac containers. Wait for the owner to finish the MacSSD move.
+Verify the selected runtime before starting a Mac container.
+
 ## Current work
 
 ### [#944](https://github.com/ewe-studios/ewe_platform/issues/944) command cancellation
