@@ -39,6 +39,7 @@ Local Miniflare passes the combined Worker migration and scoped reset. Hosted ch
 
 The Mac cleanup removed four completed checkouts and their empty MacSSD scaffolding.
 It preserved branch refs, shared Cargo caches, and active proof outputs.
+The cleanup checkpoint measures 35.9 GiB against the 80 GiB limit. All 15 target links pass inspection.
 The Mac uses per-worktree Cargo homes and targets on MacSSD.
 
 ## Evidence on 12 December 2026
@@ -90,9 +91,10 @@ Keep cancellation guards for operations that require a live caller.
 | Check | State |
 | --- | --- |
 | Linux Arm64 execution | The owner accepts Debian Arm64 with nested virtualization on Apple M5. The staged GNU Arm64 package boots both drivers. [Boot evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5) |
-| Current staged release | Master rehearsal 49058127975 passes the sandbox plan. Packaging jobs remain queued. Local version 6 verifies seven presets and 23 checksums. [Master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975) |
+| Current staged release | Master rehearsal 49058127975 passes Plan and Linux Arm64 packaging. Ubuntu x86 packaging is in progress. macOS and Windows packaging are queued. Local version 6 verifies seven presets and 23 checksums. [Master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975) |
+| Preset release inputs | #2076 needs the hosted `sandbox-preset-inputs` artifact. Pin `SANDBOX_PRESET_RUN`, `SANDBOX_PRESET_DOCKER_IMAGE`, and `SANDBOX_PRESET_WORKER_IMAGE`. The Docker registry reference must cover both release architectures. |
 | Sandbox consolidation | Check Plan, sandbox end-to-end and aggregate status at the latest revision. [Draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177/checks) |
-| Offline disk builder | The builder is on master after #2143. Retain its checks and review remaining acceptance gaps against the merged revision. [Merged #2143](https://github.com/ewe-studios/ewe_platform/pull/2143) |
+| Offline disk builder | The offline builder substrate is on master after #2143. Task 02, which integrates sandbox import, awaits owner approval. [Pending Task 02 plan](https://github.com/ewe-studios/ewe_platform/blob/6a835841f268de7a876a30ca029164f596a55f27/.workbenches/foundation-diskimage/tasks/02-integrate-sandbox-import/task.md) · [Plan branch](https://github.com/ewe-studios/ewe_platform/tree/feature/sandbox-diskimage-integration) |
 | External WireGuard | Deferred until the other gates finish. Then check the external handshake and authenticated request. |
 | Packaging hygiene triage | #116 overlaps the WireGuard dependency and warning items only. Its separate macro, packager and filesystem work remains open. [Issue #116](https://github.com/ewe-studios/ewe_platform/issues/116) |
 
@@ -240,7 +242,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Closed | Draft verification passed | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Closed | Draft verification passed | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Open | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
-| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | Local version 6 verified; hosted producer open | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
+| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | Local version 6 passes. Hosted release still needs the sandbox-preset-inputs producer artifact and pinned run, dual-architecture Docker image, and Worker image inputs. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Closed | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1848#issuecomment-7663928142) | Expose the installed sandbox operator version |
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Open | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |
