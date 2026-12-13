@@ -1599,3 +1599,11 @@ The trust interval controls later writes. The certificate handshake only verifie
 The legacy embedded host continues to enroll certificates. Client-key enrollment and access token refresh use the current native host.
 
 [#682](https://github.com/ewe-studios/ewe_platform/issues/682) · [#802](https://github.com/ewe-studios/ewe_platform/issues/802)
+
+### Remote-only key diagnostic fixture
+
+The operator-key diagnostic test must supply a catalog in the remote-only profile.
+Otherwise startup fails at the earlier model validation step.
+The test uses an empty remote catalog to reach the signing-key diagnostic without loading a model.
+
+[#2175](https://github.com/ewe-studios/ewe_platform/issues/2175)
