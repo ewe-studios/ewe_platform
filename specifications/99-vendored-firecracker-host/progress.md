@@ -836,5 +836,16 @@ The first preview pipeline stops on the stale linked dependency lock.
 The corrected package graph passes Cargo metadata verification with `--locked`.
 The earlier draft run is superseded before it obtains a runner.
 The current manual workflow uses master revision `60469ec6c`.
-The manual workflow produces test artifacts and uses no release tag or registry publication step.
+The manual workflow keeps its archives as GitHub Actions artifacts.
 [First package failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536/job/150885341522) · [Superseded draft run](https://github.com/ewe-studios/ewe_platform/actions/runs/49055360558) · [Master workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975)
+
+### Local master release gate
+
+Dark Tower verifies the linked graph with Rust 1.98 and `cargo metadata --locked` on master `60469ec6c`.
+All 39 signed installer tests pass with OpenSSL 3.6.4.
+The current release tool writes version 6 from the saved native inputs and Worker archive.
+The seven preset records and all 23 archive checksum files pass.
+The catalog matches the verified local rehearsal byte for byte.
+Its Secure Hash Algorithm 256 (SHA-256) digest is `86ebadde34edaf8dbdf4acac87af9b0a118d7e808d2ce38197d9ee5a3ca0513c`.
+The catalog uses the local Docker fixture reference. Hosted version 6 still needs the approved registry reference and producer artifact.
+[Catalog issue](https://github.com/ewe-studios/ewe_platform/issues/2076) · [Artifact-only workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975)
