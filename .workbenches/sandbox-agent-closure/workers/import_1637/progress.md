@@ -1,31 +1,71 @@
 # import_1637 progress
 
-13 December 2026 · 30 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 30 issues · 8 open · 22 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
 
-Use the assigned `foundation-diskimage` worktree. Integrate through [draft 2157](https://github.com/ewe-studios/ewe_platform/pull/2157).
-Pull request 2121 contains the landed guest and image changes.
-The tables use original issue titles from GitHub.
+## Current assignment
 
-## Current owner
+`tower_checks` owns the Tower queue and uses the assigned `foundation-diskimage` worktree.
+Integrate through [draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177).
+The tables match the shared queue and GitHub issue states.
+The original `import_1637` test evidence stays in the dated sections below.
 
-Tower checks owns 26 inherited records and four release, storage or build follow-ups.
-The historical audit covers 26 follow-ups after the closed parent issue #1637.
-GitHub confirms 20 closed and six open in that audit.
-The remaining sections keep the original test evidence.
+The [host queue](../host_specs/progress.md) owns [#944](https://github.com/ewe-studios/ewe_platform/issues/944), which is closed on master.
+It also owns [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076). Tower verifies the release artifacts and the separate boot gate.
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- |
-| [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Static signed install and guest boot pass in draft | Staged AMD64 operator crashes in host name resolution on Arch Linux |
-| [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Signed staged archive installs in draft | Sandbox installer rejects the packaged archive root directory |
-| [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
-| [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Merged. Native Linux, macOS, and Windows checks pass. | Bound memory use in BlobDelta file operations |
+### Active release and storage follow-ups
 
-Tower verifies the local version 6 inputs for #2076. The host queue retains the issue and its hosted producer requirement.
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Open | Resolver repair on master #2157. Signed installation and guest boot pass on Arch and Debian. Hosted package replay remains queued. | Staged AMD64 operator crashes in host name resolution on Arch Linux |
+| [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Open | Installer repair on master #2157. Exact signed archive install passes on Tower. Hosted package replay remains queued. | Sandbox installer rejects the packaged archive root directory |
+| [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Open | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
+| [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Closed | Completed on master #2172. Native macOS, Linux, and Windows each pass 41 checks. Measured peak is 128 KiB per operation. | Bound memory use in BlobDelta file operations |
+| [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194) | high | Open | Tower replay passes. Draft #2177 contains the workflow fix at `9590a72a3`. The hosted replacement is queued. | Use a protected home in the privileged sandbox release proof |
 
-## Master closure audit
+### Image import and storage
 
-The audit uses master revision `89f1b1a30a6e6a5a8f664bb6b27f036329de84ca`.
-GitHub confirms six completed closures.
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Closed | Draft package verification passed | Native libkrun image tar import times out during transfer |
+| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Closed | Closed after native cold build and cleanup | Profile the slow Sandboxfile import of a local Docker image |
+| [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | Open | Queued | Measure slow macOS image commit fallback on external HFS Plus |
+| [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Closed | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
+| [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Closed | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
+| [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Closed | Key contract verified | foundation_sandbox: the image key derivation differs between feature 12 and the code |
+| [#979](https://github.com/ewe-studios/ewe_platform/issues/979) | low | Closed | Closed on master | foundation_sandbox: create_blank borrows the artifact idle timeout for mkfs |
+| [#855](https://github.com/ewe-studios/ewe_platform/issues/855) | low | Closed | Stream example updated | spec 77 feature 03: the download example points at a curl caller |
+| [#854](https://github.com/ewe-studios/ewe_platform/issues/854) | low | Closed | Closed on master | sandbox: HostFs has no set_mode or remove_file for the artifact unpack |
+
+### Image builds and nested guests
+
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#1631](https://github.com/ewe-studios/ewe_platform/issues/1631) | medium | Closed | Draft native verification passed | Metadata-only Sandboxfile builds require a runnable VM driver |
+| [#1016](https://github.com/ewe-studios/ewe_platform/issues/1016) | low | Closed | Draft Linux and Mac tests passed | foundation_sandbox: the build cache eviction uses wall time |
+| [#1015](https://github.com/ewe-studios/ewe_platform/issues/1015) | low | Closed | Draft cancellation tests passed | foundation_sandbox: dropping a BuildStream cancels only between steps |
+| [#1014](https://github.com/ewe-studios/ewe_platform/issues/1014) | low | Closed | Verified error format | foundation_sandbox: the build errors carry the line only as an attachment |
+| [#1616](https://github.com/ewe-studios/ewe_platform/issues/1616) | medium | Closed, retired | [Closed as retired](https://github.com/ewe-studios/ewe_platform/issues/1616#issuecomment-7663540591) | Nested host image selects x86-64 artifacts on ARM64 |
+| [#1667](https://github.com/ewe-studios/ewe_platform/issues/1667) | medium | Closed, retired | [Closed as retired](https://github.com/ewe-studios/ewe_platform/issues/1667#issuecomment-7663541226) | Nested sandbox acceptance times out starting the parent container |
+
+### Guest control and execution
+
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Closed | Closed after native Linux parallel tests | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
+| [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Open | Test deadline configurable; emulation gap open | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
+| [#945](https://github.com/ewe-studios/ewe_platform/issues/945) | low | Open | Draft #2177 passes the current-state and saved-snapshot checks on Tower and Kiri. | foundation_sandbox: DockerHandle::container() reports stale creation time and state |
+| [#923](https://github.com/ewe-studios/ewe_platform/issues/923) | low | Closed | Draft grace tests passed | foundation_sandbox: the terminate grace is a fixed 1 second in two drivers |
+| [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Closed | Pin contract verified | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
+| [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Closed | Draft ARM64 verification passed | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
+| [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Open | Existing fix verified | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
+| [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Closed | Closed on master | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
+| [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Closed | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
+| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Closed | Closed after native Linux serial tests | The Linux test run with --test-threads=1 hangs at the first slave test |
+
+## Historical master closure audit
+
+The 13 December 2026 audit uses master revision `89f1b1a30a6e6a5a8f664bb6b27f036329de84ca`.
+The original audit counts 20 closed and six open follow-ups. The current tables give the later states.
 
 - [#854](https://github.com/ewe-studios/ewe_platform/issues/854) uses injected file operations for the archive mode and removal.
   The five prior archive tests include preserved executable modes. The code uses the injected staging filesystem.
@@ -39,9 +79,8 @@ GitHub confirms six completed closures.
   The four affected cases also pass three runs with four test threads.
 
 The #891 request identifier reaches the command session. The test verifies a signal sent with that identifier.
-The first wire event still does not carry an identifier. Preserve the open issue for this case.
+The first wire event still lacks an identifier. Issue #891 tracks that case.
 The #2141 repair and #2142 overlay change have independent memory proofs.
-The other open items are #1137, #1799, #944, and #945.
 
 ### BlobDelta memory on master
 
@@ -62,7 +101,7 @@ The raw samples are in `import-1637-master/blob-delta-probe.tsv` on Dark Tower.
 
 ### Bounded BlobDelta repair
 
-Dark Tower compares the current master `60469ec6c` with the repair using the same synthetic storage blocks.
+On 13 December 2026, Dark Tower compares the earlier master `60469ec6c` with the repair.
 Each run uses 64-kibibyte blocks. The partial read and write each request four kibibytes.
 The table shows additional resident set size (RSS) above the loaded fixture.
 
@@ -109,9 +148,21 @@ The local version 6 preset catalog installs with its checked archives and dispos
 The [staged release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) gives the install commands.
 The first hosted package fails on a stale linked Firecracker dependency lock.
 The fixed linked graph passes Cargo metadata verification with `--locked`.
-The new artifact-only workflow starts from master revision `60469ec6c`.
+The artifact-only workflow starts from master revision `60469ec6c`.
 [Old package failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536/job/150885341522) · [Master package workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975)
-The producer artifact and the approved dual-architecture Docker registry reference are still required.
+
+### Hosted artifacts on 13 December 2026
+
+Run 49058127975 builds and verifies four platform packages and assembles a version 3 catalog.
+The catalog includes four guests and four kernels. The preset map is empty.
+Dark Tower verifies all 19 checksums from that run.
+The exact hosted AMD64 package passes signed installation, both live guest boots, and the Sandboxfile check.
+The hosted Arm64 package installs the checked assets in Kiri. The Kiri guest lacks the virtualization device.
+The hosted proof rejects the runner-owned home when it starts the privileged libkrun installer.
+The repair gives privileged checks a root-owned home and preserves the unsafe-path test.
+The replacement rehearsal waits for its Ubuntu planner runner.
+The release issue still requires a version 6 producer artifact and approved Docker and Worker image digests.
+[Boot failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975/job/151002780087) · [Repair branch](https://github.com/ewe-studios/ewe_platform/commit/57f53c18f7dd54a4806f860dcefb5ade087cab23) · [Replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
 
 ### Docker container information
 
@@ -124,9 +175,10 @@ The records are in `docker-info-11ac769c/sim-final.log` and `docker-info-11ac769
 
 ## Current work
 
-Pull request 2121 contains the #1637 fix and guide at `451f9744b`. The remote files match the reviewed files.
-Pull request 2121 contains the image phase evidence at `6246b6d31`.
-The active build checks cover cache eviction and builds that use only image metadata.
+Track the hosted release boot on the replacement rehearsal.
+The [disk workbench](../../../foundation-diskimage/progress.md) records the three-platform baseline and Task 02 approval state.
+The earlier [merged pull request #2121](https://github.com/ewe-studios/ewe_platform/pull/2121) keeps the #1637 fix and guide at `451f9744b`.
+It also keeps the image phase evidence at `6246b6d31`.
 
 ## Evidence log
 
@@ -134,8 +186,7 @@ Record the issue, machine, revision, check, result and next action after each ba
 Link the user guide for each sandbox workflow. Report any shared file before you change it.
 Keep blocked issues open. Confirm the remote change and GitHub state before you mark an issue complete.
 
-
-### Apple Silicon image import diagnosis
+### Apple Silicon image import diagnosis on 12 and 13 December 2026
 
 - The machine is an Apple M5 with macOS 27.2.1. The initial diagnostics use `20cac7479`. The fix uses the pull request baseline `07adb46fc`.
 - The physical checks use the preserved 150,026,240-byte synthetic archive. The original Ubuntu export is unavailable.
@@ -146,7 +197,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - These runs use the default five-second remote procedure call (RPC) limit and 64-kibibyte requests. The work disk is 256 mebibytes.
 - The first diagnostic guest build rejects the existing `slave` argument. The probe uses the argument handling already present in `978046a77`.
 - The diagnostic guest completes the eight-mebibyte prefix with the combined operator. The original archive still times out.
-- Raw operator and console records are in `.tmp/issue-1637/evidence` in the assigned worktree. The local guide gives the libkrun prerequisites. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos)
+- The historical `fix-stop-dropped-future` worktree keeps the operator and console records in `.tmp/issue-1637/evidence`. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos)
 - At offset 851,968, the paired trace records a host connection and flush and a guest virtual socket accept. The guest handler starts about five seconds later.
 - The delayed request writes all 65,536 bytes immediately and emits a reply. The combined operator repeats this pattern at offset 13,565,952.
 - At offset 29,491,200, the guest parses the request header and reads 32,768 body bytes. The next read parks for 4.995 seconds.
@@ -269,45 +320,4 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The slave test client uses a fixed 60-second default and accepts `EWE_SANDBOX_TEST_RPC_TIMEOUT_SECONDS` on a slow test host.
 - The 120-second override passes all 18 Linux Arm64 execution tests. An emulated Linux AMD64 run has 65 passes and three separate confinement failures.
 - The emulated run reports no deadline failure. Current confinement failures remain visible.
-- The Docker container information accessor returns a synchronous snapshot. Review the fresh inspection interface before changing the public contract.
-
-### Image import and storage
-
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Verified on Mac | Native libkrun image tar import times out during transfer |
-| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Closed after cold native Firecracker replay | Profile the slow Sandboxfile import of a local Docker image |
-| [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | External HFS Plus proof pending | Measure slow macOS image commit fallback on external HFS Plus |
-| [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
-| [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
-| [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Key contract verified | foundation_sandbox: the image key derivation differs between feature 12 and the code |
-| [#979](https://github.com/ewe-studios/ewe_platform/issues/979) | low | Closed on master | foundation_sandbox: create_blank borrows the artifact idle timeout for mkfs |
-| [#855](https://github.com/ewe-studios/ewe_platform/issues/855) | low | Stream example updated | spec 77 feature 03: the download example points at a curl caller |
-| [#854](https://github.com/ewe-studios/ewe_platform/issues/854) | low | Closed on master | sandbox: HostFs has no set_mode or remove_file for the artifact unpack |
-
-### Image builds and nested guests
-
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#1631](https://github.com/ewe-studios/ewe_platform/issues/1631) | medium | Fix verified | Metadata-only Sandboxfile builds require a runnable VM driver |
-| [#1016](https://github.com/ewe-studios/ewe_platform/issues/1016) | low | Fix verified | foundation_sandbox: the build cache eviction uses wall time |
-| [#1015](https://github.com/ewe-studios/ewe_platform/issues/1015) | low | Fix verified | foundation_sandbox: dropping a BuildStream cancels only between steps |
-| [#1014](https://github.com/ewe-studios/ewe_platform/issues/1014) | low | Format verified and documented | foundation_sandbox: the build errors carry the line only as an attachment |
-| [#1616](https://github.com/ewe-studios/ewe_platform/issues/1616) | medium | [Closed as retired](https://github.com/ewe-studios/ewe_platform/issues/1616#issuecomment-7663540591) | Nested host image selects x86-64 artifacts on ARM64 |
-| [#1667](https://github.com/ewe-studios/ewe_platform/issues/1667) | medium | [Closed as retired](https://github.com/ewe-studios/ewe_platform/issues/1667#issuecomment-7663541226) | Nested sandbox acceptance times out starting the parent container |
-
-### Guest control and execution
-
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Closed after native Linux parallel tests | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
-| [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Test deadline configurable; emulation gap open | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
-| [#945](https://github.com/ewe-studios/ewe_platform/issues/945) | low | Refresh interface review | foundation_sandbox: DockerHandle::container() reports stale creation time and state |
-| [#944](https://github.com/ewe-studios/ewe_platform/issues/944) | low | Process ID fixed; signal design open | foundation_sandbox: DockerContainerOps::exec reports pid 0 and refuses signal |
-| [#923](https://github.com/ewe-studios/ewe_platform/issues/923) | low | Fix verified | foundation_sandbox: the terminate grace is a fixed 1 second in two drivers |
-| [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Pin contract verified | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
-| [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Fix verified | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
-| [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Request identifier kept. First wire event proof open. | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
-| [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Closed on master | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
-| [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
-| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Closed after native Linux serial tests | The Linux test run with --test-threads=1 hangs at the first slave test |
+- The initial review keeps the synchronous snapshot and calls for a separate current-state inspection. The proof is above.
