@@ -10,6 +10,18 @@
 - SQLite starts a second worker for private file storage. Give its script response the Cross-Origin-Embedder-Policy header.
 - The static route adds the worker header without changing the media type, file length, or body stream.
 
+## Browser input and window activation
+
+- Browser protocol mouse events use page viewport coordinates.
+- The current Chrome launch opens a normal window. Target creation can bring that window to the foreground.
+- Browser launch and target creation have separate activation controls. The local Chrome version still needs a controlled check.
+- The isolated Linux guest captures frames without using the Mac desktop or its pointer.
+- Browser tests create a fresh profile. Teardown removes this profile and its origin storage.
+- A migration test can copy an earlier database into the test origin. Open the new engine at that same origin.
+- Browser protocol evaluation waits for returned promises. Start a held read without returning its pending promise.
+- The visible Mac guard detects pointer movement before target creation. It limits shutdown to the process with the unique test profile.
+- Headless capability discovery can confirm protocol support before a visible test runs.
+
 ## Android device evidence
 
 - The Android accessibility report supplies named control text and bounds in screen pixels.

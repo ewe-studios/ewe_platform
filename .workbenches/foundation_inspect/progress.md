@@ -4,11 +4,36 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 
 ## Gallery browser validation on pull request 2178
 
-- All five navigation tests pass in visible Chrome on macOS. The window observer confirms five on-screen windows.
+- All eight shared browser tests pass in headless Chrome on macOS. The run takes 37.83 seconds.
+- The tests cover typed document state, private storage, timers, deferred reads, and browser profile reuse.
+- The profile test closes and restarts Chrome. It rejects a concurrent launch and removes the profile after its last handle drops.
+- The Kiri Linux guest verifies visible Chrome on an isolated X Virtual Framebuffer (Xvfb) display.
+- Seven of eight cases pass in Kiri. The last case waits on its held read during test setup.
+- The corrected read test passes in the eight-case macOS run. The Kiri viewer and dedicated display have stopped.
 - The Gallery route passes 20 Hypertext Transfer Protocol (HTTP) integration tests on macOS.
-- The socket test verifies isolation headers for the streamed browser document. It also decodes a native frame and checks the empty rejection.
-- The first standalone run opens two visible windows. Startup fails in both modes when SQLite starts its nested worker.
-- The static file route can opt into the worker isolation header. The standalone startup still needs fresh proof. [Issue 2200](https://github.com/ewe-studios/ewe_platform/issues/2200)
+- The worker isolation route passes 13 static-file tests. It preserves the media type, length, and body bytes.
+
+### Visible Mac pointer proof
+
+- Headless preflight confirms that the installed Chrome supports opening a window without requesting focus.
+- Three earlier attempts stop during launch checks or driver setup. They send no page input.
+- The final attempt detects physical pointer movement before target creation. The guard stops only its test profile process.
+- No visible test window, page input receipt, or captures exist. The guard reports no focus change before the stop.
+- The headless test log is `.gallery-acceptance.local/headless-navigation.log`.
+- The final technical test log is `.gallery-acceptance.local/mac-pointer-guarded-demo.log`.
+- The final guard log is `.gallery-acceptance.local/mac-pointer-proof-20261213-211359/guard.log`.
+
+The navigation check uses the installed Mac Chrome application.
+
+```sh
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+PRIMAL_TEST_HEADFUL=0 cargo test --locked -p foundation_browser --features browser-tests --test navigation -- --test-threads=1
+```
+
+The guarded run uses the Mac pointer fixture and a 45-second guard deadline.
+Its protocol command timeout is three seconds.
+`cargo test --locked -p foundation_browser --features browser-tests --test mac_pointer visible_chrome_preserves_system_pointer_and_focus -- --nocapture` exits with status 101.
 
 ## Current validation on master
 

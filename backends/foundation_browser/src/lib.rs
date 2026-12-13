@@ -24,12 +24,14 @@ pub(crate) mod backend;
 pub(crate) mod bidi;
 pub mod browser;
 pub mod cdp;
+pub mod controls;
 pub mod error;
 pub mod geometry;
 pub mod jsonrpc;
 pub mod locator;
 pub mod pause;
 pub mod runtime;
+pub mod storage;
 pub mod supervisor;
 #[cfg(unix)]
 pub mod test;
@@ -50,3 +52,5 @@ pub use pause::WaitConfig;
 /// teardown (see the macro docs).
 #[cfg(unix)]
 pub use foundation_macros::wasm_ui_server;
+
+pub use supervisor::TestBrowserProfile;

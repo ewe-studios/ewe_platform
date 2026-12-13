@@ -218,6 +218,16 @@ impl<'a> ApplicationPage<'a> {
     }
 }
 
+/// Return whether the Foundation observation tools are available on the page.
+///
+/// # Errors
+/// The browser fails to report the document state.
+pub fn has_observation_tools(page: &Page<'_>) -> Result<bool> {
+    Ok(serde_json::from_value(
+        page.eval("Boolean(globalThis.FoundationUiObservation)")?,
+    )?)
+}
+
 /// Wait until the Foundation runtime attaches to a page.
 ///
 /// # Errors

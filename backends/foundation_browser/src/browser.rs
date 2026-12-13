@@ -22,7 +22,7 @@ use crate::bidi::backend::BiDiBackend;
 use crate::cdp::backend::CdpBackend;
 use crate::cdp::launch::{Browser, LaunchConfig};
 use crate::error::{BrowserError, Result};
-use crate::jsonrpc::{RpcEngine, RpcEngineConfig};
+use crate::jsonrpc::{RpcEngine, RpcEngineConfig, WireProtocol};
 use crate::pause::{pause, WaitConfig};
 use crate::supervisor::BrowserProcess;
 
@@ -149,8 +149,9 @@ pub struct BrowserDriver<'a> {
     browser: Browser,
     navigate_timeout: Duration,
     ctx: CtxSource<'a>,
-    #[allow(dead_code)] // held for its Drop (kills the process)
     process: BrowserProcess,
+    wait: WaitConfig,
+    close_timeout: Duration,
 }
 
 impl BrowserDriver<'static> {
@@ -215,7 +216,28 @@ impl<'a> BrowserDriver<'a> {
             navigate_timeout: config.navigate_timeout,
             ctx,
             process,
+            wait: config.wait,
+            close_timeout: config.engine.call_timeout(),
         })
+    }
+
+    /// Close Chromium and wait for it to finish writing the test profile.
+    ///
+    /// # Errors
+    /// The browser does not support graceful close, the command fails, or the browser does not exit.
+    pub fn close(mut self) -> Result<()> {
+        if self.browser != Browser::Chromium {
+            return Err(BrowserError::Unsupported {
+                browser: "Firefox",
+                operation: "close browser gracefully",
+            });
+        }
+        match self.engine.call("Browser.close", json!({}), None) {
+            Ok(_) | Err(BrowserError::ConnectionLost { .. }) => {}
+            Err(error) => return Err(error),
+        }
+        self.process
+            .wait_for_exit(self.close_timeout, &self.wait, self.ctx.ctx_ref())
     }
 
     /// Open a fresh page (a CDP target session, or a `BiDi` browsing context).
@@ -344,6 +366,41 @@ impl Page<'_> {
     /// Protocol error, or a thrown exception surfaced as [`BrowserError::Protocol`].
     pub fn eval(&self, expression: &str) -> Result<Value> {
         self.backend.evaluate(expression)
+    }
+
+    /// Return whether the current document can use cross-origin isolated features.
+    ///
+    /// # Errors
+    /// The browser fails to report the document state.
+    pub fn is_cross_origin_isolated(&self) -> Result<bool> {
+        Ok(serde_json::from_value(
+            self.eval("globalThis.crossOriginIsolated === true")?,
+        )?)
+    }
+
+    /// Access storage and picker fixtures for the current page origin.
+    #[must_use]
+    pub fn origin_storage(&self) -> crate::storage::OriginStorage<'_> {
+        crate::storage::OriginStorage::new(self)
+    }
+
+    /// Hold the next stream opened for the named file.
+    ///
+    /// # Errors
+    /// The browser fails to install the file read fixture.
+    pub fn defer_file_read(&self, name: &str) -> Result<crate::controls::DeferredFileRead<'_>> {
+        crate::controls::DeferredFileRead::install(self, name)
+    }
+
+    /// Select the timer delays to hold on future page loads.
+    ///
+    /// # Errors
+    /// The browser fails to install the timer fixture for future loads.
+    pub fn control_timers(
+        &self,
+        delays: std::ops::RangeInclusive<Duration>,
+    ) -> Result<crate::controls::TimerControl<'_>> {
+        crate::controls::TimerControl::install(self, delays)
     }
 
     /// Record requests from this page, including requests during later navigation.

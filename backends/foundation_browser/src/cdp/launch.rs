@@ -10,6 +10,7 @@ use foundation_context::Ctx;
 use crate::error::{BrowserError, Result};
 use crate::jsonrpc::RpcEngineConfig;
 use crate::pause::WaitConfig;
+use crate::supervisor::TestBrowserProfile;
 
 /// Which browser to drive: Chromium over CDP, or Firefox over `WebDriver` `BiDi`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -273,6 +274,8 @@ pub struct LaunchConfig {
     pub browser: Browser,
     /// Run headless (default true).
     pub headless: bool,
+    /// A reusable profile created by the test fixture.
+    pub test_profile: Option<TestBrowserProfile>,
     /// Extra command-line args appended after our defaults.
     pub extra_args: Vec<Cow<'static, str>>,
     /// The context for launch and retry deadlines.
@@ -297,6 +300,7 @@ impl fmt::Debug for LaunchConfig {
         f.debug_struct("LaunchConfig")
             .field("browser", &self.browser)
             .field("headless", &self.headless)
+            .field("test_profile", &self.test_profile)
             .field("extra_args", &self.extra_args)
             .field("ctx", &self.ctx.is_some())
             .field("wait", &self.wait)
@@ -311,6 +315,7 @@ impl Default for LaunchConfig {
         Self {
             browser: Browser::Chromium,
             headless: true,
+            test_profile: None,
             extra_args: Vec::new(),
             ctx: None,
             wait: WaitConfig::default(),
@@ -333,6 +338,7 @@ impl LaunchConfig {
         Self {
             browser: Browser::Firefox,
             headless: true,
+            test_profile: None,
             extra_args: Vec::new(),
             ctx: None,
             wait: WaitConfig::default(),
@@ -359,6 +365,13 @@ impl LaunchConfig {
     #[must_use]
     pub fn headless(mut self, on: bool) -> Self {
         self.headless = on;
+        self
+    }
+
+    /// Reuse a profile that the fixture created for this test.
+    #[must_use]
+    pub fn test_profile(mut self, profile: TestBrowserProfile) -> Self {
+        self.test_profile = Some(profile);
         self
     }
 
