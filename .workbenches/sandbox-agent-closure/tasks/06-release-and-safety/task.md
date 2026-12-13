@@ -15,6 +15,53 @@ The owner approves decisions 22 through 31 on 13 December 2026.
 | 30. Issue closure | Verify the fix on master and link the evidence. Keep fixes on unmerged branches open. |
 | 31. Obsolete issues | Cite the decision and the change that removes the functionality before closure. |
 
+## Automated preset production for issue 2076
+
+The owner approves implementation of the automated release workflow on 13 December 2026.
+The host worker (`host_specs`) owns production. The Tower worker (`tower_checks`) verifies the packages.
+The owner retains merge and publication control.
+
+A preset contains the files and settings for a supported deployment target.
+A digest identifies the exact contents of an image.
+The release workflow obtains its inputs from its own production jobs.
+Routine releases require no manual producer run identifier or image digest.
+
+```mermaid
+flowchart TD
+  A[Select one source revision] --> B[Build guest disks for both architectures]
+  A --> C[Build Docker and Worker images]
+  A --> D[Package the Worker archive]
+  C --> E[Record immutable image digests]
+  B --> F[Assemble the preset archive]
+  E --> F
+  D --> F
+  F --> G[Generate the version 6 catalog]
+  G --> H[Verify inventory and signatures in a separate job]
+  H --> I[Test installation, guest startup and agent operation]
+  I --> J[Require owner authorization for publication]
+```
+
+The verification job consumes the exact artifacts from the production jobs.
+
+- Build the Firecracker and libkrun presets for both supported processor architectures.
+- Generate `sandbox-preset-inputs` with its manifest, disk archives and checksums.
+- Keep intermediate release artifacts private. Reject missing or unverified inputs.
+- Update the staged installation guide and link it from the workflow.
+
+```gherkin
+Scenario: Verify a complete release from one revision
+  Given the workflow receives no manual producer identifier or image digests
+  When the producer jobs succeed
+  Then the verification job checks the complete version 6 catalog and signatures
+  And a clean installation uses the verified catalog
+  And the guest starts and the agent answers a request
+
+Scenario: Refuse an incomplete release
+  Given a required artifact is missing or a digest differs
+  When the verification job checks the release
+  Then the workflow identifies the failed check and prevents publication
+```
+
 ## Containment acceptance
 
 Keep all three original link tests active during and after the repair.

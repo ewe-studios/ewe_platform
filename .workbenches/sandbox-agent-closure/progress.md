@@ -26,7 +26,7 @@ The owner orders `host_specs` to finish specification 77 before specification 99
 
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
 The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) waits for its plan.
-The #2076 hosted preset producer and approved pinned inputs remain missing.
+The owner approved the automated #2076 version 6 preset producer in [Task 06](tasks/06-release-and-safety/task.md#automated-preset-production-for-issue-2076). `host_specs` owns production after specification 77. `tower_checks` verifies the packages. The producer artifact, run, and pinned image digests remain missing.
 
 ### Decisions and remaining gates
 
