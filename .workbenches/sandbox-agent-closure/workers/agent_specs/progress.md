@@ -440,3 +440,9 @@ The test omits the catalog. The remote-only profile has no local backend.
 The corrected test supplies an empty remote catalog and checks the original key diagnostic.
 All five native configuration tests and all six bootstrap tests pass on Apple Silicon.
 [#2175](https://github.com/ewe-studios/ewe_platform/issues/2175)
+### Deployment platform formatting
+The deployment platform job stops at the pinned Rust formatter before it builds the package.
+Master and the exact pull request snapshot both reproduce seven import-order differences.
+The full package formatting check passes on Apple Silicon.
+The pinned formatter on Dark Tower Linux rejects the seven old files and accepts their replacements.
+[Issue 2193](https://github.com/ewe-studios/ewe_platform/issues/2193) · [Failed job](https://github.com/ewe-studios/ewe_platform/actions/runs/49070681107/job/151006213480)
