@@ -11,7 +11,7 @@ keywords.workspace = true
 
 [features]
 default = []
-inspection = ["dep:async-io", "dep:async-process", "dep:atspi", "dep:blocking", "dep:ewe_apple_observer_sources", "dep:foundation_context", "dep:foundation_inspect", "dep:futures-lite", "dep:image", "dep:serde", "dep:serde_json", "dep:tempfile", "dep:tracing"]
+inspection = ["dep:async-io", "dep:async-process", "dep:atspi", "dep:blocking", "dep:ewe_mobile_ios", "dep:foundation_context", "dep:foundation_inspect", "dep:futures-lite", "dep:image", "dep:serde", "dep:serde_json", "dep:tempfile", "dep:tracing"]
 
 [dependencies]
 serde = { workspace = true, optional = true }
@@ -32,7 +32,7 @@ foundation_context = { workspace = true, optional = true }
 futures-lite = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-ewe_apple_observer_sources = { workspace = true, optional = true }
+ewe_mobile_ios = { workspace = true, optional = true }
 
 [lints]
 workspace = true

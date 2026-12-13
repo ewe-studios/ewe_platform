@@ -104,9 +104,9 @@ Use `export_attachment` with the result bundle and an attachment filter.
 The test keeps the application project files, identifiers, and expected text.
 
 Both Apple observers use `EweObservationSupport` for shared request types and validation.
-The `ewe_apple_observer_sources` Cargo package exposes the canonical Swift sources to Rust.
+The `ewe_mobile_ios` Cargo package exposes the canonical Swift sources to Rust.
 It lets standalone Cargo consumers build the macOS observer without an `ewe_platform` checkout.
-Publish `ewe_apple_observer_sources` before `foundation_ui_native`.
+Publish `ewe_mobile_ios` before its Rust consumers `foundation_gpui` and `foundation_ui_native`.
 
 Use `foundation_ui_native::test_infrastructure::ServerStub` as the remote service for an acceptance test.
 Enable the `test-infrastructure` feature on your development dependency. Set the path to your local platform checkout.

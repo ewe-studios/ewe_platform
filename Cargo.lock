@@ -5129,7 +5129,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ewe_apple_observer_sources"
+name = "ewe_mobile_ios"
 version = "0.1.0"
 
 [[package]]
@@ -7339,7 +7339,7 @@ dependencies = [
  "async-process",
  "atspi",
  "blocking",
- "ewe_apple_observer_sources",
+ "ewe_mobile_ios",
  "foundation_context",
  "foundation_inspect",
  "futures-lite",
@@ -8312,7 +8312,7 @@ dependencies = [
  "blocking",
  "clap",
  "derive_more",
- "ewe_apple_observer_sources",
+ "ewe_mobile_ios",
  "ewe_specs",
  "foundation_browser",
  "foundation_connectrpc",

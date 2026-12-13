@@ -533,6 +533,8 @@ The test files keep only the fixture inputs and the scenario steps.
 The remote fixture and the prepared-target cache moved to the shared test infrastructure.
 The desktop fixture now uses the canonical Apple observer sources.
 The canonical sources keep the Hello capture, identity, and error behavior.
+The `ewe_mobile_ios` Cargo package bundles the shared Swift types and macOS window observer.
+Android exposes its platform code through Gradle modules.
 The desktop input steps depend on the observer change in the concurrent inspection branch.
 A separate Cargo home keeps the build lock separate from the shared cache.
 The worktree target keeps the build output with the branch.

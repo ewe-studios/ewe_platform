@@ -1044,7 +1044,7 @@ The `EweIOSObservations` Swift library owns XCTest observation. `foundation_mobi
 `foundation_ui_native::test_infrastructure::RemoteFixture` owns remote application setup, publication, traffic checks, and shutdown.
 `foundation_ui_native::tasks::fixture::prepare_target` caches prepared mobile artifacts.
 The Hello test files keep the fixture application, identifiers, expected text, timeouts, and scenario steps.
-The desktop observer now uses the canonical Swift sources from `ewe_apple_observer_sources`.
+The desktop observer now uses the canonical Swift sources from `ewe_mobile_ios`.
 
 Verification:
 - `cargo check -p foundation_gpui --features inspection`: pass.
@@ -1057,6 +1057,13 @@ Verification:
 Remaining:
 - The desktop press and type steps need the observer change from the concurrent inspection branch.
 - The Linux inspection capability cases run only on a Linux display session.
+
+## Rename the Apple Rust package
+
+The `ewe_mobile_ios` package bundles the shared Swift types and macOS window observer for the Rust test hosts.
+Locked Cargo metadata confirms its package name and both direct consumers.
+The package file list contains the Rust entry point and all three Swift source files.
+The macOS desktop observer smoke test passes. It builds the bundled observer and reaps the child after an observation failure.
 
 ## Inject the context clock into the Linux inspection
 

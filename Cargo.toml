@@ -225,8 +225,8 @@ time = "0.3"
 # delta stores that depend on `foundation_db`.
 foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.2" }
 foundation_resources = { path = "backends/foundation_resources", version = "0.2.1", default-features = false }
-# Publish the Apple observer source package before foundation_ui_native.
-ewe_apple_observer_sources = { path = "mobile/ios", version = "0.1.0" }
+# Publish the Apple observer source package before foundation_gpui and foundation_ui_native.
+ewe_mobile_ios = { path = "mobile/ios", version = "0.1.0" }
 foundation_ui_native = { path = "backends/foundation_ui_native", version = "0.1.6", default-features = false }
 
 # Virtual file system (VFS) implementations. The `vfs` feature builds on wasm

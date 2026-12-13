@@ -1,6 +1,6 @@
 # Resume desktop, browser and mobile user interface work
 
-13 December 2026, 20:08 Hong Kong time. This record covers user interface (UI) work through `7fac425b6`.
+13 December 2026, 20:12 Hong Kong time. The latest Gallery code is `7fac425b6`. This record also covers the user interface (UI) package rename.
 GPUI is the desktop renderer. The Apple mobile operating system is iOS.
 
 ## Start here
@@ -113,7 +113,11 @@ Inspect `backends/foundation_ui/src/gpui/` and `backends/foundation_ui/tests/gpu
 Read the local file `.workbenches/foundation_ui_platforms/checks/gpui-inspection/check.md`. A fresh clone lacks this file.
 Connect the feature and native callers before running those commands. Check the default, browser and mobile dependency trees.
 Repeat the [portable checks](../foundation_ui_platforms/checks/portable-components/check.md). Use the [native test guide](../../backends/foundation_ui_native/docs/usage/testing.md) for live windows.
-The Apple inspection source package lives in `mobile/ios/Cargo.toml`. Its Rust entry point is `mobile/ios/cargo/src/lib.rs`.
+The Rust package uses the name `ewe_mobile_ios` in `mobile/ios/Cargo.toml`. Its Rust entry point is `mobile/ios/cargo/src/lib.rs`.
+Locked metadata checks pass for the workspace and 42 nested lockfiles. The macOS smoke test compiles the Swift observer and passes.
+The old registry name is `ewe_apple_observer_sources`. The repository rename does not change existing registry releases.
+Check the release order in the native test guide before publication. Keep the local inspection copy on the new package name.
+Android uses Gradle modules in `mobile/android/settings.gradle.kts`. This directory has no matching Rust package to rename.
 The macOS runner in `backends/foundation_gpui/src/inspection/process.rs` compiles three embedded Swift files for window selection and capture.
 
 ### Earlier workers

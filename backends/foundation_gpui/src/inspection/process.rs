@@ -319,18 +319,9 @@ fn prepare_observer() -> Result<TempDir, DesktopError> {
         let shared = directory.path().join("ObservationModels.swift");
         let library = directory.path().join("Observations.swift");
         let main = directory.path().join("main.swift");
-        fs::write(
-            &shared,
-            ewe_apple_observer_sources::OBSERVATION_MODELS_SOURCE,
-        )?;
-        fs::write(
-            &library,
-            ewe_apple_observer_sources::MACOS_OBSERVATIONS_SOURCE,
-        )?;
-        fs::write(
-            &main,
-            ewe_apple_observer_sources::DESKTOP_OBSERVER_MAIN_SOURCE,
-        )?;
+        fs::write(&shared, ewe_mobile_ios::OBSERVATION_MODELS_SOURCE)?;
+        fs::write(&library, ewe_mobile_ios::MACOS_OBSERVATIONS_SOURCE)?;
+        fs::write(&main, ewe_mobile_ios::DESKTOP_OBSERVER_MAIN_SOURCE)?;
         run(
             Command::new("/usr/bin/swiftc")
                 .args([
