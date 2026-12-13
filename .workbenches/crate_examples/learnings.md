@@ -28,3 +28,10 @@ A visible browser can take desktop focus when it activates a tab.
 The Gallery test activates tabs only in its private headless browser.
 In visible mode, a background tab can still delay a click or screenshot.
 The test does not move the desktop pointer or bring the browser to the foreground.
+
+## Check example output
+
+A successful process exit can hide a rendering error.
+Run each template program and check the rendered text.
+Reject an unknown field by propagating the render error from the program entry point.
+Keep each invalid syntax fixture specific to the parser that it tests.

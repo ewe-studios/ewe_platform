@@ -1,33 +1,25 @@
-#![allow(unused_imports)]
 #![cfg_attr(test, no_main)]
 
-use foundation_wasm::{
-    self, exposed_runtime, internal_api, ExternalPointer, Params, ReturnTypeHints,
-};
-
-use foundation_nostd::*;
+use foundation_wasm::{abi::web, internal_api, Params, ReturnTypeHints};
 
 #[no_mangle]
 extern "C" fn main() {
-    let console_log = foundation_wasm::web::register_function(
+    let console_log = web::register_function(
         r"
         function(message){
             console.log(message);
         }",
     );
 
-    console_log.invoke(&[Params::Text8("Hello from intro")], ReturnTypeHints::None);
+    console_log.invoke_no_return(&[Params::Text8("Hello from intro")]);
 
     std::panic::set_hook(Box::new(move |e| {
-        console_log.invoke(
-            &[Params::Text8(e.to_string().as_str())],
-            ReturnTypeHints::None,
-        );
+        console_log.invoke_no_return(&[Params::Text8(e.to_string().as_str())]);
     }));
 
-    let _ = foundation_wasm::web::cache_text("alex");
+    let _ = web::cache_text("alex");
 
-    let console_log_id = foundation_wasm::web::allocate_function_reference();
+    let console_log_id = web::allocate_function_reference();
     let instructions = internal_api::create_instructions(100, 100);
     instructions
         .register_function(
@@ -47,7 +39,6 @@ extern "C" fn main() {
         )
         .expect("should register call");
 
-    let _ =
-        foundation_wasm::web::batch_response(instructions.complete().expect("complete instruction"))
-            .expect("should finish successfully");
+    let _ = web::batch_response(instructions.complete().expect("complete instruction"))
+        .expect("should finish successfully");
 }

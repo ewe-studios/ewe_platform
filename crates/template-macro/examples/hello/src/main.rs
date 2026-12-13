@@ -1,18 +1,12 @@
 use ewe_templates_macro::template;
-use serde_json::{json, Value};
+use serde_json::json;
 
-fn main() {
-    let data: Value = json!({
-        "code": 200,
-        "name": "Alex",
-        "country": "Nigeria",
-    });
-
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let data = json!({ "name": "Alex", "country": "Nigeria" });
     let template = template!(tiny, {
-         [hello, r"
-            hello from template {}
-        "],
+        [hello, "Hello, {name} from {country}!"],
     });
 
-    print!("Content: {:?}", template.render("hello", &data));
+    println!("{}", template.render("hello", &data)?);
+    Ok(())
 }

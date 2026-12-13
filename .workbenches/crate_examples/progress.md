@@ -40,10 +40,22 @@ Three further runs pass both mode orders and leave no profile files.
 The browser library compiles all 11 test targets with browser checks enabled on Linux.
 Both browser protocol implementations compile. The default test suite passes 23 checks.
 
+The Mac passes both mode orders with the new Gallery builder.
+The full Mac run and performance measurements remain open.
+
+### Standalone builds
+
+All six Cloudflare manifests build for WebAssembly on the Mac.
+The counter example builds on the Mac.
+The [introductory example](https://github.com/ewe-studios/ewe_platform/issues/2237) builds for WebAssembly on Dark Tower Linux.
+
+The [template macro](https://github.com/ewe-studios/ewe_platform/issues/2238) resolves MiniJinja from the package library.
+[Both example programs](https://github.com/ewe-studios/ewe_platform/issues/2239) pass their output checks on Linux.
+The [syntax check](https://github.com/ewe-studios/ewe_platform/issues/2243) covers valid and invalid input for both template engines.
+All 12 package library tests pass.
+
 ### Open checks
 
-The Mac still needs the updated Gallery checks and performance measurements.
 The automation suite passes 75 checks before the master merge. Repeat it with the new source guards.
-The counter example builds. The [introductory example](https://github.com/ewe-studios/ewe_platform/issues/2237) and [template example](https://github.com/ewe-studios/ewe_platform/issues/2238) still need build fixes.
-The llama.cpp build and platform alias test need the pinned submodule.
+The platform alias test needs the pinned llama.cpp submodule.
 Refresh the Todo browser assets after workspace changes.

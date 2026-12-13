@@ -1,13 +1,15 @@
 use ewe_templates_macro::template;
+use serde_json::json;
 
-fn main() {
-    let template = template!(jinja, {
-         [index, r#"
-            hello from template {}
-        "#],
-         [about, r#"
-            about the template {}
-        "#],
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let data = json!({ "name": "Alex", "country": "Nigeria" });
+    let templates = template!(jinja, {
+        [index, "Hello, {{ name }}!"],
+        [about, "{{ name }} is from {{ country }}."],
     });
-    print!("Content: {template:?}");
+
+    for page in ["index", "about"] {
+        println!("{}", templates.get_template(page)?.render(&data)?);
+    }
+    Ok(())
 }
