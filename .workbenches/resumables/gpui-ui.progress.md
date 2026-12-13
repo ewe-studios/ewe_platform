@@ -20,7 +20,7 @@ Both pull requests now belong to the merged baseline. Check the latest runs on `
 The coordinator owns the handoff. Check current assignments before editing shared files.
 ## Current assignments
 
-Use `feature/ui-gallery-foundations` for both assignments. See the [handoff](../foundation_ui_platforms/handoff.md#parallel-assignments) for scope and checks.
+Use `feature/ui-gallery-foundations` for [draft pull request 2178](https://github.com/ewe-studios/ewe_platform/pull/2178). See the [handoff](../foundation_ui_platforms/handoff.md#parallel-assignments) for scope and checks.
 
 - `gallery_owner` finishes Gallery Story 03 and collects local and server evidence on each host.
 - `ui_foundations` builds shared component infrastructure and consolidates the platform crates in parallel.
@@ -38,9 +38,25 @@ The component workbench records a local pass for all 42 nested manifests. Check 
 | [Components and Base][platform-catalog] | Eight stories cover 28 scenarios. The source map lists 81 Base modules and 86 Component modules. | Use the [nine feature plans][platform-work] and [evidence table][platform-evidence]. Stories 03 to 08 need implementation and host evidence. |
 | Language | The extractor produces message tables in both locale files. The consumer checks source text against rendered operations. | Check mounted labels, focus, private values and the older receiver in local and server modes. |
 | Choose | Chromium passes the server document and full frame switch check. | Run browser-local Rust, desktop and mobile input. Check assistive activation and speech. |
-| [Gallery][gallery] | Ten of 48 shared scenarios pass in both Chromium modes. These produce 20 passing cases. Ten native service tests pass. | Implement the other 38 scenarios. Verify desktop and mobile rendering, file selection and frame delivery. Verify hosted results after [the workflow change](https://github.com/ewe-studios/ewe_platform/pull/2173). |
+| [Gallery][gallery] | The latest import run passes 26 of 48 scenarios in both Chromium modes. Ten native service tests pass. | Cover the remaining 22 scenarios from that run. Verify desktop and mobile rendering, file selection and frame delivery. Verify hosted results after [the workflow change](https://github.com/ewe-studios/ewe_platform/pull/2173). |
 | [Inspection][inspection-coverage] | The catalog lists 62 rules. Two have implementations. The [verification record][inspection-proof] reports 25 acceptance passes and nine browser replay examples. | Track the other 60 rules separately. Collect fresh device reports. Use an isolated desktop for live input. |
 | Hello and Greeting | All 76 files match the former renderer checkout. The manifest, helpers and inspection suite match. | Preserve the [host evidence](#delivered-work-and-verification). Recheck affected scenarios after adapter changes. |
+
+### Verified checkpoints
+
+- `7b8c9cf75` extracts checkbox, toggle group and range rules into `shared/ui_base`. Existing web controls use them.
+- On macOS, 60 Rust tests pass. The browser suites pass 206 tests and skip one legacy fixture. Two documentation tests remain ignored.
+- The native build, WebAssembly compile check, formatting and strict component lint checks pass.
+- `4188018d9` adds six Gallery scenarios and the Chromium file chooser. All 32 browser cases and 19 browser driver checks pass.
+- The later local run covers theme, selection recovery and file imports. It passes 26 local and 26 server cases.
+- Read `.gallery-acceptance.local/gallery-browser-import.log` for that run. The earlier commit covers 16 shared scenarios.
+- The Gallery scenario check remains incomplete. Verify host registration and each missing scenario before closing the story.
+
+### Next work by owner
+
+- `gallery_owner` verifies folder scanning next. The desktop renderer still needs ordinary image support. Mobile hosts need private image adapters.
+- `ui_foundations` moves web controls into `foundation_ui` and keeps compatibility for current imports. Coordinate workspace manifest edits with Gallery tests.
+- Keep the desktop inspection move separate from Gallery image rendering. Use Dark Tower for Linux and Windows.
 
 ### Architecture and ownership
 
