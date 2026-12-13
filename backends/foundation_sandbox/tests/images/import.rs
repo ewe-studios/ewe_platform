@@ -13,13 +13,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use foundation_deployment_docker::generated::json::ImageConfig;
-use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::native::images::import::{
-    ImageImporter, ImageSource, ImportEvent, ImportOptions, ImportProgress,
-    config_to_manifest as manifest_from_config, export_unpack_options, image_key,
+    config_to_manifest as manifest_from_config, export_unpack_options, image_key, ImageImporter,
+    ImageSource, ImportEvent, ImportOptions, ImportProgress,
 };
+use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::control::testing::{
-    FakeProcessSpawner, ScriptedSlave, SimDriver, in_memory_connector,
+    in_memory_connector, FakeProcessSpawner, ScriptedSlave, SimDriver,
 };
 use foundation_sandbox::shared::control::{MemoryRecordStore, SandboxManager, SandboxProvider};
 use foundation_sandbox::shared::driver::SandboxDriver;
@@ -192,10 +192,10 @@ fn archive_bytes() -> Vec<u8> {
         .expect("the fixture archive is returned")
 }
 
-fn archive_with_pre_epoch_time() -> Vec<u8> {
+fn archive_with_modified_time(time: &[u8]) -> Vec<u8> {
     let mut builder = tar::Builder::new(Vec::new());
     builder
-        .append_pax_extensions([("mtime", b"-1.25".as_slice())])
+        .append_pax_extensions([("mtime", time)])
         .expect("the fractional time is added");
     let data = b"timestamp fixture\n";
     let mut header = tar::Header::new_gnu();
@@ -206,7 +206,7 @@ fn archive_with_pre_epoch_time() -> Vec<u8> {
     header.set_mtime(0);
     header.set_cksum();
     builder
-        .append_data(&mut header, "etc/pre-epoch", &data[..])
+        .append_data(&mut header, "etc/timestamp", &data[..])
         .expect("the timestamp fixture is written");
     builder.finish().expect("the timestamp fixture ends");
     builder.into_inner().expect("the timestamp archive returns")
@@ -737,28 +737,134 @@ fn import_tar_source() {
 }
 
 #[test]
-fn pre_epoch_fractional_time_is_rejected_before_publication() {
-    let harness = Harness::new(319);
-    let archive = harness.directory.path().join("pre-epoch.tar");
-    std::fs::write(&archive, archive_with_pre_epoch_time()).expect("the tar is written");
-    let error = crate::pool::block_on(harness.importer.import(
-        ImageSource::Tar(archive),
-        ImportOptions {
-            tag: Some("pre-epoch".into()),
-            size_mib: 64,
-            ..ImportOptions::default()
-        },
-    ))
-    .expect_err("the independent reader reports its timestamp limit");
-    assert!(matches!(
-        error.current_context(),
-        SandboxError::InvalidSpec { field, reason }
-            if field == "image verification" && reason.contains("timestamp")
-    ));
-    assert_eq!(
-        crate::pool::block_on(harness.store.list()).expect("the store lists"),
-        Vec::new()
+fn importer_preserves_signed_and_epoch_extended_timestamps() {
+    for (seed, time, seconds, nanos, encoded) in [
+        (
+            319,
+            b"-1.25".as_slice(),
+            -2,
+            750_000_000,
+            "0xfffffffe:b2d05e00",
+        ),
+        (
+            321,
+            b"2147483647.999999999".as_slice(),
+            2_147_483_647,
+            999_999_999,
+            "0x7fffffff:ee6b27fc",
+        ),
+        (
+            322,
+            b"2147483648.125".as_slice(),
+            2_147_483_648,
+            125_000_000,
+            "0x80000000:1dcd6501",
+        ),
+    ] {
+        let harness = Harness::new(seed);
+        let archive = harness.directory.path().join("timestamp.tar");
+        std::fs::write(&archive, archive_with_modified_time(time)).expect("the tar is written");
+        let report = crate::pool::block_on(harness.importer.import(
+            ImageSource::Tar(archive),
+            ImportOptions {
+                tag: Some("timestamp".into()),
+                size_mib: 1,
+                ..ImportOptions::default()
+            },
+        ))
+        .expect("the timestamp image passes full tree verification");
+        let (rootfs, _) = crate::pool::block_on(harness.store.resolve(&report.image))
+            .expect("the imported tag resolves");
+        let disk = ext4_view::Ext4::load_from_path(&rootfs).expect("the committed disk opens");
+        let file = "/etc/timestamp";
+        assert_eq!(
+            disk.read(file).expect("the nested file reads"),
+            b"timestamp fixture\n"
+        );
+        let modified = disk.metadata(file).expect("the inode reads").modified();
+        assert_eq!(
+            (modified.seconds(), modified.nanoseconds()),
+            (seconds, nanos)
+        );
+        assert_eq!(harness.driver.launch_calls(), 0);
+        check_timestamp_with_debugfs(&rootfs, harness.directory.path(), encoded);
+    }
+}
+
+fn check_timestamp_with_debugfs(
+    rootfs: &std::path::Path,
+    scratch: &std::path::Path,
+    encoded: &str,
+) {
+    let Some(tools) = std::env::var_os("EWE_TEST_E2FSPROGS_DIR") else {
+        return;
+    };
+    let debugfs = PathBuf::from(tools).join("debugfs");
+    let stat = std::process::Command::new(&debugfs)
+        .args(["-R", "stat /etc/timestamp"])
+        .arg(rootfs)
+        .output()
+        .expect("debugfs reads the published inode");
+    assert!(stat.status.success(), "{stat:?}");
+    let text = String::from_utf8_lossy(&stat.stdout);
+    assert!(
+        text.lines().any(|line| {
+            line.trim_start()
+                .strip_prefix("mtime:")
+                .and_then(|fields| fields.split_whitespace().next())
+                == Some(encoded)
+        }),
+        "{text}"
     );
+
+    // Change only a private copy to prove that the reader still rejects a malformed inode.
+    let malformed = scratch.join("invalid-nanoseconds.ext4");
+    std::fs::copy(rootfs, &malformed).expect("the published image is copied");
+    let changed = std::process::Command::new(&debugfs)
+        .args([
+            "-w",
+            "-R",
+            "set_inode_field /etc/timestamp mtime_extra 4000000000",
+        ])
+        .arg(&malformed)
+        .output()
+        .expect("debugfs changes the private inode");
+    assert!(changed.status.success(), "{changed:?}");
+    let disk = ext4_view::Ext4::load_from_path(malformed).expect("the private disk opens");
+    let error = disk
+        .metadata("/etc/timestamp")
+        .expect_err("nanoseconds out of range");
+    assert!(error.to_string().contains("timestamp"), "{error:?}");
+}
+
+#[test]
+fn importer_rejects_invalid_timestamps_before_publication() {
+    for time in [b"1.0000000001".as_slice(), b"15032385536".as_slice()] {
+        let harness = Harness::new(323);
+        let archive = harness.directory.path().join("invalid-timestamp.tar");
+        std::fs::write(&archive, archive_with_modified_time(time)).expect("the tar is written");
+        let error = crate::pool::block_on(harness.importer.import(
+            ImageSource::Tar(archive),
+            ImportOptions {
+                tag: Some("invalid-timestamp".into()),
+                size_mib: 1,
+                ..ImportOptions::default()
+            },
+        ))
+        .expect_err("the invalid timestamp is rejected");
+        assert!(
+            matches!(
+                error.current_context(),
+                SandboxError::InvalidSpec { field, reason }
+                    if field == "image archive" && reason.contains("modification time")
+            ),
+            "{error:?}"
+        );
+        assert!(crate::pool::block_on(harness.store.list())
+            .expect("the store lists")
+            .is_empty());
+        assert_eq!(harness.driver.launch_calls(), 0);
+    }
 }
 
 #[test]

@@ -73,8 +73,10 @@ The ext4 reader returns `.` and `..` entries during directory traversal.
 Skip those entries or traversal follows parent paths until the path limit fails.
 Read every regular file in bounded chunks so nested extents receive independent checks.
 
-The ext4-view 1.0.0 reader rejects some valid pre-epoch inode timestamps.
-Return a typed verifier error and publish no image until a reader can verify the promised range.
+The released ext4-view 1.0.0 reader treated the base time word as an unsigned number.
+The base word holds signed seconds. The extra word adds two epoch bits and stores the nanoseconds.
+The workspace patch reads signed seconds before it adds the epoch. Invalid nanoseconds still fail verification.
+The importer continues to inspect the entire tree before publication.
 See [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218).
 
 ## Keep cache tests small
@@ -91,3 +93,9 @@ Open each cached layer through the native file system, enforce the archive limit
 The Linux importer suite caught a moved-path error in the first repair attempt.
 The corrected route passes the focused Linux importer suite.
 See [issue 2234](https://github.com/ewe-studios/ewe_platform/issues/2234).
+
+The 143 MiB fixture `archive-143.tar` contains payload blocks, not a Linux root file system.
+It is suitable for file-tree parity checks but cannot boot commands such as `/bin/cat`.
+Use `alpine-arm64.tar` for the Apple Silicon guest proof.
+Its imported image passes independent verification, boots with libkrun, and prints Alpine `3.22.8`.
+Remove the tagged image after the proof to keep the private test state small.

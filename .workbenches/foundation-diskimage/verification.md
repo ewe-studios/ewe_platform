@@ -228,5 +228,25 @@ The changed Rust file passes `rustfmt --check` and `git diff --check`.
 The workspace-wide format check still reports unrelated existing differences.
 Issues [2228](https://github.com/ewe-studios/ewe_platform/issues/2228) and [2234](https://github.com/ewe-studios/ewe_platform/issues/2234) remain open until integration reaches master.
 
-The Mac guest import is still running.
 The Linux and Windows guest proofs remain open.
+
+## Apple Silicon guest import
+
+The Apple M5 runs macOS 27.2.1 and the signed operator from candidate `dec946bd06439779aa3ac222e33338809f98efdb`.
+The operator imports and independently verifies `alpine-arm64.tar`.
+The libkrun guest prints Alpine version `3.22.8`. Image removal removes the temporary tag.
+This proof predates the signed timestamp patch.
+
+## Signed importer timestamps
+
+With the timestamp patch, the 15 focused importer tests pass on Apple Silicon with the pinned nightly and locked dependencies.
+The accepted modification times include a negative fraction and both sides of the 2038 boundary.
+An invalid archive timestamp returns a typed error before publication.
+The independent reader still verifies the complete file tree.
+
+The native `debugfs` tool checks the exact on-disk timestamp words on each published image.
+It adds an invalid nanosecond value to a private copy, which the reader rejects.
+No emulator or Docker Engine is necessary for this check.
+The focused suite also passes all 15 tests on Dark Tower Linux in 9.23 seconds.
+Both hosts run the external filesystem checks.
+[Issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218)

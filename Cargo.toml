@@ -344,6 +344,8 @@ fuser = { version = "0.16", default-features = false }
 # to link (issue #772). The patch lets `cc` follow the target. The upstream note
 # is in patches/esaxx-rs/UPSTREAM.md.
 [patch.crates-io]
+# Keep the released ext4 reader with the signed inode time fix in issue #2218.
+ext4-view = { path = "patches/ext4-view" }
 esaxx-rs = { path = "patches/esaxx-rs" }
 gemm-common = { path = "patches/gemm-common" }
 gemm-f16 = { path = "patches/gemm-f16" }

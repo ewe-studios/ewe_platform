@@ -32,11 +32,17 @@ The current integration candidate is `cb0da4755bc25e79af480080128dcc9af4ca0f6d`.
 - Passed 14 focused importer tests on Apple Silicon and 14 on native Linux.
 - Pushed the Linux route fix in `cb0da4755bc25e79af480080128dcc9af4ca0f6d`.
 - Kept issues [2228](https://github.com/ewe-studios/ewe_platform/issues/2228) and [2234](https://github.com/ewe-studios/ewe_platform/issues/2234) open until the consolidated change reaches master.
+- Imported and verified the Alpine root file system on Apple Silicon macOS from candidate `dec946bd0`.
+- Booted the imported image with libkrun. The guest printed Alpine version `3.22.8`.
+- Removed the test image from the private state directory after the boot.
 - Updated the sandbox image guide for host import and independent verification.
+- Patched the independent reader to decode signed seconds and keep its nanosecond check.
+- Passed 15 native importer tests on both Apple Silicon and Dark Tower with the timestamp patch.
+- Keep [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218) open until the patch reaches master.
 
 ## Next
 
-Finish native Linux and macOS guest proofs, then verify Windows output on the integrated candidate.
+Finish the native Linux guest proof, then verify Windows output on the integrated candidate.
 Update the sandbox guide and record each verified platform result.
 Add staged-ext4 corruption coverage if the verifier test seam is approved.
 
@@ -51,11 +57,6 @@ The production import and compatibility checks remain open.
 The registry cache retention tests previously selected 4,096 MiB images for each import.
 They now select 16 MiB images and retain the same blob assertions.
 [Issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228)
-
-The independent reader ext4-view 1.0.0 rejects some valid inode timestamps before 1970.
-The importer returns a typed verification error and publishes no image for those values.
-The issue tracks restoring full timestamp acceptance after an upstream reader fix.
-[Issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218)
 
 ## Last check report
 
