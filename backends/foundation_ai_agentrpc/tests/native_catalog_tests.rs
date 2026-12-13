@@ -11,6 +11,7 @@ use foundation_ai_agentrpc::core::model::{
 };
 use foundation_ai_agentrpc::host::native::{LoadFuture, LocalCatalog, ModelLoader};
 use foundation_ai_agentrpc::model::ModelSource;
+use foundation_ai_agentrpc::AgentRpcError;
 use foundation_context::{Ctx, MonotonicClock};
 use foundation_core::valtron::valtron_test;
 
@@ -83,4 +84,33 @@ async fn native_catalog_preload_loads_before_the_first_resolve() {
         .await
         .expect("resolve after preload");
     assert_eq!(count.load(Ordering::SeqCst), 1, "preload is not repeated");
+}
+
+struct RejectingLoader;
+
+impl ModelLoader for RejectingLoader {
+    fn load<'a>(&'a self, _source: &'a ModelSource, _ctx: &'a Ctx) -> LoadFuture<'a> {
+        Box::pin(async {
+            Err(AgentRpcError::Config("fixture model cannot load".to_string()).into())
+        })
+    }
+}
+
+#[valtron_test]
+async fn native_catalog_reports_failed_load() {
+    let sources = vec![ModelSource::candle("unavailable", "/nonexistent")];
+    let catalog = LocalCatalog::new(&sources, Arc::new(RejectingLoader), ctx()).expect("catalog");
+    let request = ModelRequest {
+        name: Some("unavailable".to_string()),
+        kind: None,
+        device: None,
+    };
+    let error = catalog
+        .resolve(&request)
+        .await
+        .expect_err("the model cannot load");
+    assert_eq!(
+        catalog.capabilities().models[0].state,
+        LoadState::Failed(error.current_context().to_string()),
+    );
 }

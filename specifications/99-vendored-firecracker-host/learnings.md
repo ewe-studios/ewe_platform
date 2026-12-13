@@ -515,3 +515,35 @@ The doctor detects a missing firmware file before it starts the runner.
 It reports the full private path and returns command failure status 125.
 The standalone operator restores the file from the private repair copy.
 The operator verifies the file digest before it selects the replacement runtime.
+
+### Keep one operator inside the Firecracker jail
+
+The Firecracker jail starts the operator after it changes the root directory.
+The production policy checks for a statically linked executable.
+A static musl trial on Dark Tower cannot open the pinned firmware shared library.
+The static GNU C library can open that firmware because it has no required shared libraries.
+The full linked product boots both drivers with the GNU C library linked statically.
+The Linux guest keeps static musl linkage.
+
+The release attachment gate checks the canonical standalone guest asset names.
+The package smoke checks the public Cloudflare command with the other operator commands.
+See [issue 2118](https://github.com/ewe-studios/ewe_platform/issues/2118) and [issue 2120](https://github.com/ewe-studios/ewe_platform/issues/2120).
+
+### Keep the native libkrun processor count
+
+The Linux libkrun probe can return more than 255 virtual processors.
+A conversion to an eight-bit value previously changed the observed count of 1024 to zero.
+Retain the full probe count for diagnosis. Cap the count at the sandbox configuration boundary.
+
+## Distinguish Arm64 packaging from installed boot
+
+A successful Arm64 package upload verifies the build and inventory for that architecture.
+An AMD64 boot in the same run does not exercise the Arm64 executable or virtual machine.
+
+### Runtime release fixture key
+
+The release reader received a path to a fixture public key and read that path directly.
+The loopback test harness now supplies the public key text.
+The production operator still uses its compiled public verification key.
+
+[#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)

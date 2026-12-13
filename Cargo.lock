@@ -19607,6 +19607,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "ui_gallery"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "async-trait",
+ "blocking",
+ "derive_more",
+ "ewe_specs",
+ "foundation_browser",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_ui_native",
+ "futures-lite",
+ "futures-util",
+ "js-sys",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tracing",
+ "tracing-test",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
 name = "ui_todo"
 version = "0.0.4"
 dependencies = [

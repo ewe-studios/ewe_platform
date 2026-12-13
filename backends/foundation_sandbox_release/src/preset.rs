@@ -87,7 +87,6 @@ impl PresetArtifact {
     /// # Errors
     /// Returns [`PresetResolutionError::InvalidArtifact`] when the reference is
     /// empty, has no repository, or is not pinned to a valid SHA-256 digest.
-    #[must_use]
     pub fn pinned_image(reference: &str) -> Result<Self, PresetResolutionError> {
         let sha256 = reference
             .split_once("@sha256:")

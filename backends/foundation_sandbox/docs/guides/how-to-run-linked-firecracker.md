@@ -96,9 +96,9 @@ ewe_sandbox stop --require-clean "$krun_id"
 ewe_sandbox list
 ```
 
-The normal operator starts Firecracker under the jailer and starts libkrun through
-the private runner. The fixture supplies no library or runner overrides.
-The standalone `agent-sandbox-slave` is a separate Linux release asset.
+The operator starts Firecracker under the jailer and starts itself in libkrun mode.
+The fixture uses the verified private firmware and the default operator path.
+The standalone `ewe_sandbox_slave` is a separate Linux release asset.
 
 ## Build the linked Linux package
 

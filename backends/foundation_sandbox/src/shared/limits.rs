@@ -385,12 +385,28 @@ impl BuildLimits {
     }
 }
 
+/// Integrity checks for an image resolved from the local store.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ImageVerification {
+    /// Hash the disk when the file or expected digest changes.
+    #[default]
+    OnChange,
+    /// Hash the disk every time it is resolved.
+    Always,
+    /// Hash the disk only when verification is explicitly requested.
+    Manual,
+}
+
 /// Every size and time limit of the sandbox image store.
 ///
 /// Build a value with [`ImageLimits::default`] and change the fields that
 /// matter with the `with_` methods.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImageLimits {
+    /// Verification policy for stored images. Defaults to on-change.
+    #[serde(default)]
+    pub verification: ImageVerification,
     /// The size of a blank work image in mebibytes.
     ///
     /// Default 4096. The file is sparse, so its disk use is its content; a
@@ -443,6 +459,7 @@ fn image_format_timeout() -> Duration {
 impl Default for ImageLimits {
     fn default() -> Self {
         Self {
+            verification: ImageVerification::default(),
             default_size_mib: 4096,
             format_timeout: image_format_timeout(),
             work_max_age: Duration::from_hours(24),
@@ -455,6 +472,13 @@ impl Default for ImageLimits {
 }
 
 impl ImageLimits {
+    /// Sets the stored image integrity policy.
+    #[must_use]
+    pub fn with_verification(mut self, verification: ImageVerification) -> Self {
+        self.verification = verification;
+        self
+    }
+
     /// A set of limits with every default.
     #[must_use]
     pub fn new() -> Self {

@@ -476,7 +476,7 @@ fn a_slow_probe_completes_within_the_host_startup_budget() {
     let runner = directory.root().join("agent_sandbox");
     std::fs::write(
         &runner,
-        b"#!/bin/sh\n/bin/sleep 6\nprintf '%s\\n' '{\"library\":\"fake\",\"max_vcpus\":8,\"blk\":true}'\n",
+        b"#!/bin/sh\n/bin/sleep 6\nprintf '%s\\n' '{\"library\":\"fake\",\"max_vcpus\":1024,\"blk\":true}'\n",
     )
     .expect("write the slow probe command");
     std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o700))
@@ -491,6 +491,7 @@ fn a_slow_probe_completes_within_the_host_startup_budget() {
     ctx.store(SandboxHost::native(HostConfig {
         state_dir: directory.root().join("state"),
         krun_runner_path: Some(runner),
+        terminate_grace: foundation_sandbox::shared::host::HostConfig::default().terminate_grace,
         libkrun_probe_timeout: Duration::from_secs(20),
         ..HostConfig::default()
     }));
@@ -499,7 +500,10 @@ fn a_slow_probe_completes_within_the_host_startup_budget() {
     assert!(report
         .checks
         .iter()
-        .any(|check| check.name == "libkrun" && check.ok));
+        .any(|check| check.name == "libkrun"
+            && check.ok
+            && check.message.contains("at most 1024 vCPUs")));
+    assert_eq!(report.capabilities.max_vcpus, u8::MAX);
     assert!(report
         .checks
         .iter()
@@ -615,7 +619,10 @@ fn capabilities_are_the_section_4_4_values() {
 fn handle_model() {
     let _guard = serial();
     // A short grace answers at once, so terminate sends SIGTERM.
-    let (ctx, _clock) = sim_ctx(15, Duration::from_millis(100));
+    let (ctx, _clock, timer) = crate::control::support::recording_ctx(15);
+    let config = foundation_sandbox::shared::host::HostConfig::default()
+        .with_terminate_grace(Duration::from_millis(20));
+    ctx.store(foundation_sandbox::shared::host::SandboxHost::native(config));
     let fs = seeded_fs();
     fs.insert_dir(run_dir());
     let spawner = FakeProcessSpawner::new();
@@ -654,6 +661,10 @@ fn handle_model() {
     assert!(exit.forced);
     assert_eq!(exit.signal, Some(libc::SIGTERM));
     assert_eq!(control.signals(), vec![libc::SIGTERM]);
+    assert_eq!(
+        timer.waits(),
+        [Duration::from_millis(10), Duration::from_millis(20)]
+    );
 
     let exit = crate::pool::block_on(handle.kill()).expect("kill after exit");
     assert!(exit.forced);

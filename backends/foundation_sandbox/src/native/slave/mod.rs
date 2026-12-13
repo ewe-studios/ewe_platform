@@ -644,7 +644,7 @@ impl SlaveService for Slave {
         )
         .await;
         match started {
-            Ok((_session, stream)) => Ok(Box::pin(map_events(stream))),
+            Ok((session, stream)) => Ok(Box::pin(map_events(stream, session, max))),
             Err(error) => Err(connect_of(&error, max)),
         }
     }
@@ -927,8 +927,24 @@ fn to_connect<T>(result: SandboxResult<T>, max: usize) -> ConnectResult<T> {
 }
 
 /// The events of one session as Connect stream items.
-fn map_events(stream: SessionStream) -> impl Stream<Item = ConnectResult<ExecEventMsg>> + Send {
-    stream.map(Ok)
+fn map_events(
+    stream: SessionStream,
+    session: Arc<exec::Session>,
+    max: usize,
+) -> impl Stream<Item = ConnectResult<ExecEventMsg>> + Send {
+    stream.map(move |event| {
+        if matches!(
+            event.event,
+            crate::shared::rpc::messages::ExecEventKind::Exit {
+                code: None,
+                signal: Some(libc::SIGKILL),
+            }
+        ) && session.timed_out()
+        {
+            return Err(connect_of(&SandboxError::ExecTimeout.into(), max));
+        }
+        Ok(event)
+    })
 }
 
 impl Slave {

@@ -735,3 +735,46 @@ The replacement firmware has the original Secure Hash Algorithm 256 (SHA-256) di
 The doctor and guest boot both pass after repair.
 The host observes the replacement private firmware in the running process.
 The runner has no loader environment variables on either boot.
+
+### Verify the two-executable package
+
+Dark Tower builds the Linux product with Firecracker 1.18.0 and libkrun 1.19.4 in one static operator.
+The Linux artifact has no executable interpreter and no required shared library.
+Both Linux guest builds have static linkage. The AMD64 guest passes the standalone release test.
+
+The clean Linux install selects Firecracker and installs the verified private libkrun firmware.
+The operator keeps the same runtime generation on repeat install.
+After the package moves, the standalone operator boots jailed Firecracker and libkrun guests.
+The libkrun child opens firmware from the active private directory and has no loader environment variables.
+The doctor reports a removed firmware file and returns status 125.
+Repair restores the original digest and the next guest boots successfully.
+See the [linked Firecracker guide](../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md).
+
+Apple M5 builds the full macOS archive and verifies all package file digests.
+The staged operator reports static libkrun and passes the ordinary install and repeat install checks.
+See the [Apple Silicon installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host).
+
+All eight release tools tests pass with the canonical standalone guest asset name.
+The hosted signed release and Arm64 Linux boot still need verification.
+
+### Verify the native libkrun processor limit
+
+The linked Dark Tower operator reports 1024 virtual processors through its private firmware probe.
+The diagnostic keeps this count. The sandbox configuration accepts at most 255 virtual processors.
+The driver regression passes on Linux. See [issue 2116](https://github.com/ewe-studios/ewe_platform/issues/2116).
+
+## Historical Arm64 package coverage
+
+The December 11 Arm64 release package builds and uploads successfully. The installed boot in that release uses AMD64.
+Verify current GNU Arm64 packaging and boot on Arm64 before closing both package issues.
+[Arm64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/48689960928/job/149669039500) · [AMD64 boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48689960928/job/149696141766)
+
+### Standalone runtime download and repair
+
+The Apple Silicon fixture builds and signs the operator, then starts a loopback release endpoint.
+The standalone operator installs verified firmware and boots a Linux guest.
+The test preserves the installed version after an interrupted update and after a bad signature.
+It removes one firmware file, repairs the runtime from the private copy, and boots the guest again.
+The filesystem boundary check fails on the previous code and passes with the fixture key injected.
+
+[Staged release guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host) · [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)

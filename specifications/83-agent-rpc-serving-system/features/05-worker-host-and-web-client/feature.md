@@ -33,6 +33,14 @@ The same RPC surface on Cloudflare Workers and in the browser. Feature 06 (Cloud
 
 Not part of the native proof of concept. It can start once feature 03 is done.
 
+### Worker storage modes
+
+`WorkerHost::new_orchestrator` keeps its instances and revocation state in one Worker isolate.
+An isolate is one execution environment for a Worker.
+A request to another isolate or a restart does not keep that state.
+Use `WorkerHost::new` when instances and revocations must survive a restart.
+That mode stores trust and the instance index in Cloudflare D1. Each Durable Object stores its own session.
+
 ## 2. What to read
 
 | Design file | Sections |

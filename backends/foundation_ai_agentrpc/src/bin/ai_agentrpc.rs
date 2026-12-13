@@ -7,6 +7,10 @@ use foundation_core::valtron::{block_on_future, valtron};
 #[valtron]
 fn main() {
     let mut args = std::env::args().skip(1).peekable();
+    if matches!(args.peek().map(String::as_str), Some("--help" | "-h")) {
+        println!("{}", cli::USAGE);
+        return;
+    }
     let result = if args.peek().is_some_and(|arg| arg == "serve") {
         let _ = args.next();
         let config = cli::serve::parse(args).unwrap_or_else(|error| usage(&error));

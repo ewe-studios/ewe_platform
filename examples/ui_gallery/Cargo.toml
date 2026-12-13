@@ -1,0 +1,63 @@
+[package]
+name = "ui_gallery"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+autotests = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+async-trait.workspace = true
+derive_more.workspace = true
+foundation_context.workspace = true
+foundation_db.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_db = { workspace = true, features = ["turso"] }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+async-channel = { workspace = true, optional = true }
+js-sys = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+wasm-bindgen-futures = { workspace = true, optional = true }
+
+[features]
+browser-tests = []
+web = [
+  "dep:async-channel",
+  "dep:js-sys",
+  "dep:sha2",
+  "dep:wasm-bindgen",
+  "dep:wasm-bindgen-futures",
+  "foundation_context/wasm-bindgen",
+]
+
+[dev-dependencies]
+blocking.workspace = true
+ewe_specs.workspace = true
+foundation_browser.workspace = true
+foundation_core.workspace = true
+foundation_ui_native = { workspace = true, features = ["test-infrastructure"] }
+futures-lite.workspace = true
+tracing-test.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "gallery_spec"
+path = "tests/acceptance/gallery/mod.rs"
+required-features = ["browser-tests"]
+
+[[test]]
+name = "units"
+path = "tests/units/mod.rs"

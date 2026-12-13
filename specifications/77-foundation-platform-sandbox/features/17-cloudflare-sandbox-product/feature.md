@@ -164,12 +164,12 @@ Feature: Cloudflare Sandbox product support
 
   Scenario: The image's own command does not run
     Given a ready sandbox in the product image
-    When the caller runs ["/bin/ps", "-o", "args=", "-p", "1"]
-    Then stdout starts with "/usr/local/bin/agent-slave"
+    When the caller reads "/proc/1/cmdline"
+    Then the first two arguments are "/usr/local/bin/agent_sandbox" and "slave"
 
   Scenario: The donor image has one file
-    When the donor image is exported as a tar archive
-    Then the archive has the entries "usr/", "usr/local/", "usr/local/bin/" and "usr/local/bin/agent-slave", and no other entry
+    When the test saves the donor image with `docker save`
+    Then the first layer archive lists the slave executable and its three parent directories only
 
   Scenario: A plain HTTP caller creates a sandbox and runs a command
     Given the Worker runs in wrangler dev
@@ -288,11 +288,11 @@ feature lands.
 
 ### 6.5 The test script
 
-`infrastructure/sandbox_worker/test/product.sh` (the same form as the script of
-feature 08):
+Run `infrastructure/sandbox_worker/test/product.sh`.
+See the [Cloudflare container guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) for the operator workflow.
 
 1. `mise run sandbox:slave-image`, then `mise run sandbox:product-dockerfile`.
-2. Export the donor image (`docker create`, `docker export`) and check the entry list.
+2. Save the donor image with `docker save`. Read its first layer from `manifest.json`. Check the layer entry list.
 3. Read the SHA-256 of `sandbox-shim` from Cloudflare's donor image
    (`docker create`, `docker cp`, `sha256sum`), and give it to the tests in
    `EWE_SHIM_SHA256`.

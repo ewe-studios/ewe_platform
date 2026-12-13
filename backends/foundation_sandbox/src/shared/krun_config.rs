@@ -104,7 +104,7 @@ pub struct KrunProbe {
     /// The library that the runner loaded.
     pub library: String,
     /// The most virtual CPUs that the library gives one machine.
-    pub max_vcpus: u8,
+    pub max_vcpus: u32,
     /// Whether the library has block device support (`KRUN_FEATURE_BLK`).
     #[serde(default)]
     pub blk: bool,

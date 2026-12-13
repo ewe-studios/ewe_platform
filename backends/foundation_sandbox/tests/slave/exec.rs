@@ -202,6 +202,26 @@ fn signal_after_exit() {
         .expect("the signal is accepted");
 }
 
+/// The guest terminates a command with a deadline while the caller stays connected.
+#[test]
+fn exec_deadline_ends_the_process() {
+    let slave = SlaveProcess::start("exec-deadline", None, 4);
+    slave.prepare(&plain_prepare_work());
+    let mut request = exec_request(&hex(25), &["/bin/sleep", "3"]);
+    request.timeout_ms = Some(100);
+    let stream = slave.caller.exec(request).expect("the program starts");
+    let (events, mut stream) = super::support::take_events(stream, 1);
+    let pid = started_pid(&events);
+    let error = super::support::block_on(async move {
+        stream.receive().await.expect_err("the command expires")
+    });
+    assert!(matches!(
+        SandboxError::from_connect(error.current_context()),
+        SandboxError::ExecTimeout
+    ));
+    wait_until(|| !process_exists(pid), Duration::from_secs(2));
+}
+
 /// A lost caller kills the program.
 #[test]
 fn stream_drop_kills() {

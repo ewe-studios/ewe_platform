@@ -107,6 +107,8 @@ fn tar_keeps_file_modes() {
     let archive = support::raw_tarball(&[RawEntry::file("bin/tool", b"#!/bin/sh\n")]);
     let (result, _directory) = ensure_archive("modes", &archive, ArtifactLimits::default());
     let root = result.expect("the tree unpacks");
+    let entry = root.parent().expect("the artifact cache entry");
+    assert!(!entry.join("archive.tar.gz").exists());
     let tool = root.join("bin/tool");
     assert_eq!(
         std::fs::read(&tool).expect("the tool is there"),
