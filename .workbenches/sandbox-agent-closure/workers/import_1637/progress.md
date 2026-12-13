@@ -1,21 +1,48 @@
 # import_1637 progress
 
-12 December 2026 · 29 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 29 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
-Use `fix-stop-dropped-future` on branch `fix/sandbox-guest-followup` for the next guest and image issues.
-Integrate through pull request 2121.
+Use the assigned `foundation-diskimage` worktree. Integrate through [draft 2157](https://github.com/ewe-studios/ewe_platform/pull/2157).
+Pull request 2121 contains the landed guest and image changes.
 The tables use original issue titles from GitHub.
 
 ## Current owner
 
-Tower checks owns these records. Finish the release installation fixes before resuming the inherited guest and image queue.
+Tower checks owns 26 inherited issues and three release issues.
+GitHub confirms 18 closed inherited issues and eight open inherited issues.
 The remaining sections keep the original test evidence.
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- |
-| [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Release installation repair in progress | Staged AMD64 operator crashes in host name resolution on Arch Linux |
+| [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Arch install and boot pass in draft | Staged AMD64 operator crashes in host name resolution on Arch Linux |
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Signed staged archive installs in draft | Sandbox installer rejects the packaged archive root directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Storage repair and memory proof open | Bound memory use in BlobDelta file operations |
+| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Local version 6 passes. Hosted producer and registry reference are open. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
+
+## Master closure audit
+
+The audit uses master revision `89f1b1a30a6e6a5a8f664bb6b27f036329de84ca`.
+GitHub confirms the three completed closures.
+
+- [#854](https://github.com/ewe-studios/ewe_platform/issues/854) uses injected file operations for the archive mode and removal.
+  The five prior archive tests include preserved executable modes. The code uses the injected staging filesystem.
+- [#979](https://github.com/ewe-studios/ewe_platform/issues/979) uses the separate `ImageLimits::format_timeout` field and its builder.
+  The image store uses this field for the ext4 formatter deadline.
+- [#884](https://github.com/ewe-studios/ewe_platform/issues/884) removes a refused Unix socket only if its identity stays the same.
+  The prior macOS tests cover stale and live sockets, regular files, and a replacement file.
+
+The #891 request identifier reaches the command session. The test verifies a signal sent with that identifier.
+The first wire event still does not carry an identifier. Preserve the open issue for this case.
+The #2141 range operations and rename still read all file chunks. Retain this issue independently of #2142.
+
+## Release checks
+
+The signed preview installs and boots on Dark Tower Arch Linux. The static operator resolves the release server through getent.
+An isolated check without getent preserves local installation with verified firmware and catalog.
+The local version 6 preset catalog installs with its checked archives and disposable signature.
+The [staged release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) gives the install commands.
+The [artifact-only hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536) checks the consolidated release.
+The producer artifact and the approved dual-architecture Docker registry reference are still required.
 
 ## Current work
 
@@ -176,9 +203,9 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
 | [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
 | [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Key contract verified | foundation_sandbox: the image key derivation differs between feature 12 and the code |
-| [#979](https://github.com/ewe-studios/ewe_platform/issues/979) | low | Existing limit verified | foundation_sandbox: create_blank borrows the artifact idle timeout for mkfs |
+| [#979](https://github.com/ewe-studios/ewe_platform/issues/979) | low | Closed on master proof | foundation_sandbox: create_blank borrows the artifact idle timeout for mkfs |
 | [#855](https://github.com/ewe-studios/ewe_platform/issues/855) | low | Stream example updated | spec 77 feature 03: the download example points at a curl caller |
-| [#854](https://github.com/ewe-studios/ewe_platform/issues/854) | low | Existing fix verified | sandbox: HostFs has no set_mode or remove_file for the artifact unpack |
+| [#854](https://github.com/ewe-studios/ewe_platform/issues/854) | low | Closed on master proof | sandbox: HostFs has no set_mode or remove_file for the artifact unpack |
 
 ### Image builds and nested guests
 
@@ -202,7 +229,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#923](https://github.com/ewe-studios/ewe_platform/issues/923) | low | Fix verified | foundation_sandbox: the terminate grace is a fixed 1 second in two drivers |
 | [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Pin contract verified | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
 | [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Fix verified | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
-| [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Existing fix verified | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
-| [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Existing fix verified | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
+| [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Request identifier kept. First wire event proof open. | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
+| [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Closed on master proof | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
 | [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
 | [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Serial path verified | The Linux test run with --test-threads=1 hangs at the first slave test |
