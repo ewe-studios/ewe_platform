@@ -1602,6 +1602,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_reactor",
  "foundation_vfs",
+ "futures-util",
  "io-uring",
  "libc",
  "regex",
