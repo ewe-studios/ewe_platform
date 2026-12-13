@@ -276,7 +276,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Loading model: {}", params.model_path);
 
     // Initialize backend
-    let backend = LlamaBackend::init()?;
+    let backend = LlamaBackend::init_or_get()?;
 
     // Setup model parameters
     let mut model_params = LlamaModelParams::default();

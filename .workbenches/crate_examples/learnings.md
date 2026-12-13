@@ -35,3 +35,10 @@ A successful process exit can hide a rendering error.
 Run each template program and check the rendered text.
 Reject an unknown field by propagating the render error from the program entry point.
 Keep each invalid syntax fixture specific to the parser that it tests.
+
+## Build every llama.cpp target
+
+The [multimodal application](../../infrastructure/llama-cpp/examples/mtmd/Cargo.toml) declares an example target.
+A default workspace build skips it. Use `--all-targets` to link it.
+The static helper needs the hash archive from the CMake build directory.
+CMake does not install that archive with the public libraries.

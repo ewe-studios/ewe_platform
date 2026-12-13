@@ -76,7 +76,7 @@ fn main() -> Result<()> {
     } = Args::parse();
 
     // init LLM
-    let backend = LlamaBackend::init()?;
+    let backend = LlamaBackend::init_or_get()?;
 
     // offload all layers to the gpu
     let model_params = {

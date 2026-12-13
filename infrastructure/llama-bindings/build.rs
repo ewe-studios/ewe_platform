@@ -1200,6 +1200,20 @@ fn main() {
         println!("{link}");
     }
 
+    // The static multimodal helper uses vendor-hash. CMake builds this archive without installing it.
+    if cfg!(feature = "mtmd") && !build_shared_libs {
+        let hash_dir = cmake_build_dir.join("vendor/hash");
+        // Generators with multiple configurations put the archive under the profile.
+        let configured = hash_dir.join(&profile);
+        let dir = if configured.is_dir() {
+            configured
+        } else {
+            hash_dir
+        };
+        println!("cargo:rustc-link-search=native={}", dir.display());
+        println!("cargo:rustc-link-lib=static=vendor-hash");
+    }
+
     // OpenMP
     if cfg!(feature = "openmp") && target_triple.contains("gnu") {
         println!("cargo:rustc-link-lib=gomp");

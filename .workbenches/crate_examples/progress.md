@@ -54,8 +54,14 @@ The [template macro](https://github.com/ewe-studios/ewe_platform/issues/2238) re
 The [syntax check](https://github.com/ewe-studios/ewe_platform/issues/2243) covers valid and invalid input for both template engines.
 All 12 package library tests pass.
 
+The Mac worktree now has the pinned llama.cpp submodule at `5b1ba66b5`.
+The [backend initialization fix](https://github.com/ewe-studios/ewe_platform/issues/2241) restores all four applications.
+[Static linking](https://github.com/ewe-studios/ewe_platform/issues/2242) includes the hash library for multimodal builds.
+All targets in the [llama.cpp example workspace](../../infrastructure/llama-cpp/examples/.workspace/Cargo.toml) build on Dark Tower Linux.
+Each of the four applications prints its help text. These checks do not run a model.
+
 ### Open checks
 
 The automation suite passes 75 checks before the master merge. Repeat it with the new source guards.
-The platform alias test needs the pinned llama.cpp submodule.
+Repeat the platform alias test after the submodule setup.
 Refresh the Todo browser assets after workspace changes.

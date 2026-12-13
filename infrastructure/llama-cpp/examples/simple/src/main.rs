@@ -171,7 +171,7 @@ fn main() -> Result<()> {
     send_logs_to_tracing(LogOptions::default().with_logs_enabled(verbose));
 
     // init LLM
-    let backend = LlamaBackend::init()?;
+    let backend = LlamaBackend::init_or_get()?;
 
     if list_devices {
         let devices = infrastructure_llama_cpp::list_llama_ggml_backend_devices();
@@ -249,8 +249,8 @@ fn main() -> Result<()> {
         .with_context(|| "unable to load model")?;
 
     // initialize the context
-    let mut ctx_params =
-        LlamaModelContextParams::default().with_n_ctx(ctx_size.or(Some(NonZeroU32::new(2048).unwrap())));
+    let mut ctx_params = LlamaModelContextParams::default()
+        .with_n_ctx(ctx_size.or(Some(NonZeroU32::new(2048).unwrap())));
 
     if let Some(threads) = threads {
         ctx_params = ctx_params.with_n_threads(threads);
