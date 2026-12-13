@@ -2325,3 +2325,11 @@ The workload stage and activation handlers still require the bearer secret.
 The hosted named program and two-owner proofs both remain open.
 
 [Remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane) · [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+
+### Cloudflare generator input on Windows
+
+A Git checkout with automatic Windows line ending conversion reproduces the old shared-types assertion failure.
+The corrected attributes preserve the original bytes of all 155 Cloudflare source and manifest files in that check.
+All four Cloudflare generator tests pass on Apple Silicon. The hosted Windows rerun remains pending.
+
+[#524](https://github.com/ewe-studios/ewe_platform/issues/524)

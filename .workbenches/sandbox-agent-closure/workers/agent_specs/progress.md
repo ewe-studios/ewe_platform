@@ -1,8 +1,8 @@
 # agent_specs progress
 
-13 December 2026 · 81 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 82 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
-Use `fix-personal-grants` on branch `fix/operator-private-firmware`. Integrate through pull request 2121.
+Use `fix-personal-grants`. Integrate the current receipts through pull request 2157.
 The tables use original issue titles from GitHub.
 
 ## Current work
@@ -374,3 +374,12 @@ The Access handler verifies the principal. Stage and activation still require a 
 | [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Gap confirmed | Pass the verified Access principal to named Cloudflare workload handlers |
 
 [Remote workload guide](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane)
+
+
+| Issue | Severity | State | Source title |
+| --- | --- | --- | --- |
+| [#524](https://github.com/ewe-studios/ewe_platform/issues/524) | medium | Topic verified | foundation_codegentools: generated Cloudflare types look stale on Windows |
+
+Automatic checkout conversion reproduced the original generated-types assertion.
+The corrected checkout preserves all 155 Cloudflare source and manifest files byte for byte.
+The actual Windows runner check remains open.
