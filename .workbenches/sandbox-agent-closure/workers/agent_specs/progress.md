@@ -68,6 +68,10 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | The deployed Worker used the real Workers AI binding over both client protocols. The receipt records the Worker version, module digest, terminal events, and cleanup. | Closed on master and hosted evidence. |
 | [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | The Linux container ran the pinned local language model. A later Cloudflare deployment returned 19 model text events and one completion. | Closed on master and hosted evidence. |
 
+
+The combined source in [draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177) passes the local scoped reset and index migration checks.
+The Apple Silicon run passes five native configuration checks and one connection revocation check.
+
 [Workers AI and container receipts](../../../../specifications/83-agent-rpc-serving-system/progress.md#feature-06-acceptance-receipts).
 [Hosted Linux model guest check](https://github.com/ewe-studios/ewe_platform/actions/runs/47992915759/job/147229210854).
 
