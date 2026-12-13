@@ -13,4 +13,4 @@ I browse images and understand their content when a picture cannot load.
 I can return to the first image.
 I can read a description and continue browsing.
 
-[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md)
+[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md) · [Delivery inventory](delivery.md)

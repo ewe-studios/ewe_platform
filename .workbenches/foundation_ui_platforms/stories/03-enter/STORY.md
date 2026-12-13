@@ -13,4 +13,4 @@ I correct a quantity without entering the rest of the form again.
 My name stays in the form.
 My order uses the corrected quantity once.
 
-[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md)
+[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md) · [Delivery scope](delivery.md)

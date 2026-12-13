@@ -13,4 +13,4 @@ I can leave a row and find it again in a long collection.
 My next move goes to row 51.
 I see an empty message and no selection.
 
-[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md)
+[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md) · [Delivery scope](delivery.md)

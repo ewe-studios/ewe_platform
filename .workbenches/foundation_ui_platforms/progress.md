@@ -48,3 +48,7 @@ The generated catalog renders French text and accessible labels in a full view a
 The consumer checks Arabic text with right-to-left direction. It also checks private values and protected attributes.
 The 35 runtime view tests pass, including the check for 22 invalid template forms.
 Qualified template paths take part in extraction. Legacy receiver translation and live language switching stay open.
+
+The eight [delivery lists](source-map.md) specify behavior, source lines, rules and checks for every item in the inventory.
+The [offline check](checks/source-map/check.md) passes on macOS for 81 Base modules, 86 Component modules, 83 panels, and 45 examples.
+It also checks 28 Gherkin scenarios and links in 43 documents. Fifteen temporary changes verify that invalid entries fail the check.

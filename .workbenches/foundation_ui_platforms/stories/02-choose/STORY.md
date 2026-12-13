@@ -14,3 +14,5 @@ I hear its new state once.
 Product updates stays off.
 
 [Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md)
+
+[Deliverable inventory](delivery.md)

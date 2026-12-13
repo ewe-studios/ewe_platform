@@ -45,3 +45,7 @@ The template parser keeps the source location of each complete message and visib
 An `Either` condition can contain Rust statements. The scanner reads it as a block to find explicit messages.
 Each parsed template serves both the compiler and the catalog scanner. They share the list of visible attributes.
 The legacy receiver writes raw static text. The scanner leaves that automatic text outside the catalog until the receiver can resolve it.
+
+The Kit crate roots declare the file modules. The gallery and Base showcase declare the demonstrations.
+A name can appear in several layers. Match the layer and the name before checking its story and source line.
+A complete inventory can still assign two rows to the wrong stories. Compare each delivery list with its source map group.

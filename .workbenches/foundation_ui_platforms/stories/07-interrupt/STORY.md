@@ -13,4 +13,4 @@ I dismiss a question and return to my work without losing text.
 Focus returns to the command that opened the dialog.
 I hear the cancellation once and can continue.
 
-[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md)
+[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md) · [Delivery inventory](delivery.md)

@@ -13,4 +13,4 @@ I retry an attachment without losing my message.
 My draft remains unchanged.
 The removed file stays absent.
 
-[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md)
+[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md) · [Delivery inventory](delivery.md)

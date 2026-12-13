@@ -13,4 +13,4 @@ I return to the same document after I open another tab.
 Focus returns to the control I used.
 I see the same Notes tab once.
 
-[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md)
+[Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md) · [Delivery scope](delivery.md)
