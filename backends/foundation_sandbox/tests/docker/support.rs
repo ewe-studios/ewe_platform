@@ -834,7 +834,12 @@ fn inspect_of(
         state: Some(ContainerState {
             running: Some(container.running),
             status: Some(status.unwrap_or_else(|| {
-                if container.running { "running" } else { "exited" }.to_owned()
+                if container.running {
+                    "running"
+                } else {
+                    "exited"
+                }
+                .to_owned()
             })),
             exit_code: Some(container.exit_code),
             ..ContainerState::default()

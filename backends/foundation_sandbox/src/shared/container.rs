@@ -172,7 +172,7 @@ pub trait ContainerControl: Send + Sync + 'static {
     ///
     /// The handle owns the container until `destroy`.
     fn start(&self, ctx: Ctx, spec: ContainerSpec)
-    -> BoxFuture<'_, SandboxResult<ContainerHandle>>;
+        -> BoxFuture<'_, SandboxResult<ContainerHandle>>;
 
     /// Finds a container that this control started, after a restart.
     ///

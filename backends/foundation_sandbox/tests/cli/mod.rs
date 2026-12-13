@@ -353,16 +353,17 @@ mod slave_program {
 
     #[test]
     fn slave_cli_bad_arg() {
-        let status = Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
+        let output = Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
             .arg("slave")
             .arg("--listen")
             .arg("nonsense")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
+            .output()
             .expect("agent_sandbox slave starts");
-        assert_eq!(status.code(), Some(64));
+        assert_eq!(output.status.code(), Some(64));
+        assert!(String::from_utf8_lossy(&output.stderr)
+            .contains("the listen address must be vsock:<port>"));
     }
 }
 

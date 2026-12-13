@@ -60,18 +60,7 @@ pub fn jailed_monitor_arguments(args: &[OsString]) -> io::Result<Option<Vec<Stri
     if args.first().is_none_or(|flag| flag != "--id") {
         return Ok(None);
     }
-    let [
-        id_flag,
-        id,
-        start_flag,
-        start,
-        cpu_flag,
-        cpu,
-        parent_flag,
-        parent,
-        role,
-    ] = args
-    else {
+    let [id_flag, id, start_flag, start, cpu_flag, cpu, parent_flag, parent, role] = args else {
         return Err(invalid("invalid jailed Firecracker launch"));
     };
     if start_flag != "--start-time-us"

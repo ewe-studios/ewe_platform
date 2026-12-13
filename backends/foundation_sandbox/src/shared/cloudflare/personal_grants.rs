@@ -130,7 +130,7 @@ impl GrantCoordinator {
                 .await
             {
                 Ok(()) => return Ok(()),
-                Err(StorageError::PreconditionFailed(_)) => continue,
+                Err(StorageError::PreconditionFailed(_)) => {}
                 Err(_) => return Err(GrantError::Storage),
             }
         }

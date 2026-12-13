@@ -4,10 +4,7 @@
 //! or the slave program prints the report and returns. The tests need Linux
 //! with KVM, or macOS on Apple silicon with Hypervisor.framework (HVF).
 
-#![cfg(all(
-    any(target_os = "linux", target_os = "macos"),
-    feature = "artifacts"
-))]
+#![cfg(all(any(target_os = "linux", target_os = "macos"), feature = "artifacts"))]
 #![allow(
     clippy::disallowed_methods,
     reason = "an end-to-end test watches real processes on real time at the test boundary"

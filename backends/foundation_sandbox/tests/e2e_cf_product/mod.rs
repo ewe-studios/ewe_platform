@@ -418,6 +418,10 @@ fn raw_exec_stream(id: &str) -> (u16, Vec<WireFrame>) {
 /// The first scenario: a command runs in the product image, and the shared
 /// acceptance scenarios give the same result as feature 08.
 #[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "the product receipt uses one guest and cleans it after the checks"
+)]
 fn e2e_cf_product_acceptance() {
     if skip("e2e_cf_product_acceptance") {
         return;

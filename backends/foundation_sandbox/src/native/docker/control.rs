@@ -21,10 +21,9 @@ use foundation_deployment_docker::streaming::decoder::LogOutput;
 use serde_json::json;
 
 use crate::native::docker::api::{
-    DockerApi, LABEL_CONTAINER_CONTROL, create_body, is_not_found, map_error,
+    create_body, is_not_found, map_error, DockerApi, LABEL_CONTAINER_CONTROL,
 };
 use crate::native::driver_files::{file_error, files};
-use crate::shared::BoxFuture;
 use crate::shared::command::{Command, ExecEvent, ExitStatus};
 use crate::shared::container::{
     ContainerCapabilities, ContainerControl, ContainerHandle, ContainerId, ContainerInfo,
@@ -35,6 +34,7 @@ use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::handles::{ExecEvents, ExecHandle, ExecHandleOps, ExecStdin};
 use crate::shared::ids::{DriverId, ExecId};
 use crate::shared::spec::NetworkMode;
+use crate::shared::BoxFuture;
 
 /// How many log lines the control reads for one error message.
 ///
@@ -81,7 +81,10 @@ impl ContainerControl for DockerContainerControl {
             let setup: SandboxResult<ContainerInfo> = async {
                 let id = ContainerId::new(created.id.clone())?;
                 api.start_container(&created.id).await.map_err(map_error)?;
-                let inspected = api.inspect_container(id.as_str()).await.map_err(map_error)?;
+                let inspected = api
+                    .inspect_container(id.as_str())
+                    .await
+                    .map_err(map_error)?;
                 let mut info = info_from_inspect(&id, &inspected)?;
                 info.resources = spec.resources;
                 Ok(info)
@@ -236,7 +239,10 @@ impl ContainerOps for DockerContainerOps {
                 .await
                 .map_err(map_error)?;
             let pid = match api.exec_inspect(&created.id).await {
-                Ok(info) => info.pid.and_then(|pid| u32::try_from(pid).ok()).unwrap_or(0),
+                Ok(info) => info
+                    .pid
+                    .and_then(|pid| u32::try_from(pid).ok())
+                    .unwrap_or(0),
                 Err(error) => {
                     tracing::debug!(%error, "cannot inspect the started Docker command");
                     0
@@ -439,11 +445,9 @@ fn control_body(spec: &ContainerSpec) -> foundation_deployment_docker::client::C
                     .collect(),
             )
         },
-        labels: Some(json!(
-            labels
-                .into_iter()
-                .collect::<std::collections::BTreeMap<String, String>>()
-        )),
+        labels: Some(json!(labels
+            .into_iter()
+            .collect::<std::collections::BTreeMap<String, String>>())),
         ..ContainerConfig::default()
     };
     let host = HostConfig {
@@ -494,7 +498,9 @@ pub(super) fn inspect_creation_time(inspected: &ContainerInspectResponse) -> San
 }
 
 /// Reads Docker's state. The running flag can also be set for a paused container.
-pub(super) fn inspect_status(inspected: &ContainerInspectResponse) -> SandboxResult<ContainerStatus> {
+pub(super) fn inspect_status(
+    inspected: &ContainerInspectResponse,
+) -> SandboxResult<ContainerStatus> {
     let status = inspected
         .state
         .as_ref()
@@ -508,8 +514,10 @@ pub(super) fn inspect_status(inspected: &ContainerInspectResponse) -> SandboxRes
         "removing" => Ok(ContainerStatus::Removing),
         "exited" => Ok(ContainerStatus::Stopped),
         "dead" => Ok(ContainerStatus::Failed),
-        _ => Err(invalid_inspect(format!("the Engine reported an unknown container state: {status}"))
-            .into()),
+        _ => Err(invalid_inspect(format!(
+            "the Engine reported an unknown container state: {status}"
+        ))
+        .into()),
     }
 }
 

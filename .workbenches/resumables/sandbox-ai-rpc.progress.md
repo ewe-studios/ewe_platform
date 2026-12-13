@@ -268,7 +268,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Open | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Open | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
 | [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
-| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Open | Tower reproduces a kernel panic after the guest rejects its listen address. Verify orderly exit and the complete diagnostic. | Keep Firecracker guest listener errors visible during startup |
+| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Open | The rebuilt guest drains the console and powers off. All 16 concurrent Tower trials preserve the error. Hosted replay remains. | Keep Firecracker guest listener errors visible during startup |
 
 ### Enrollment and readiness
 

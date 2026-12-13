@@ -286,7 +286,8 @@ fn e2e_docker_acceptance() {
         .expect("the file is readable");
     assert_eq!(read.stdout, b"data");
     crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
-    let error = crate::pool::block_on(container.inspect()).expect_err("Docker removed the container");
+    let error =
+        crate::pool::block_on(container.inspect()).expect_err("Docker removed the container");
     assert!(matches!(
         error.current_context(),
         SandboxError::SubstrateApi { status: 404, .. }

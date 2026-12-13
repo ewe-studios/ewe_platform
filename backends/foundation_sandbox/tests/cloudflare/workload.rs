@@ -16,7 +16,7 @@ use foundation_sandbox::shared::guest_deploy::{
     WorkloadRequirements, WorkloadResult, WorkloadUpload,
 };
 use foundation_sandbox::shared::limits::SandboxLimits;
-use foundation_sandbox::shared::{Secret, spec::GuestArch};
+use foundation_sandbox::shared::{spec::GuestArch, Secret};
 use futures::{StreamExt as _, TryStreamExt as _};
 use sha2::{Digest as _, Sha256};
 
@@ -275,11 +275,10 @@ fn worker_receipt_verifies_module_boundaries_before_becoming_available() {
         assert!(bad.unwrap_err().to_string().contains("Worker module"));
         assert_eq!(storage.keys(), Vec::<String>::new());
         let foreign = owner(2, "caller one");
-        assert!(
-            slot.stage(&ctx, foreign, request.clone(), chunks(), &limits)
-                .await
-                .is_err()
-        );
+        assert!(slot
+            .stage(&ctx, foreign, request.clone(), chunks(), &limits)
+            .await
+            .is_err());
         assert_eq!(storage.keys(), Vec::<String>::new());
         slot.stage(&ctx, caller.clone(), request, chunks(), &limits)
             .await
@@ -293,6 +292,10 @@ fn worker_receipt_verifies_module_boundaries_before_becoming_available() {
 }
 
 #[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "the fixture checks expiry and ownership on one workload"
+)]
 fn access_owner_stays_bound_after_the_upload_expires() {
     let (ctx, clock) = simulated_ctx(2167);
     let project = HostIdentity::new([1; 32]);
@@ -311,7 +314,11 @@ fn access_owner_stays_bound_after_the_upload_expires() {
     );
     let others = [
         WorkloadOwner::from_access(project.clone(), issuer, "other"),
-        WorkloadOwner::from_access(project.clone(), "https://other.cloudflareaccess.com", "owner"),
+        WorkloadOwner::from_access(
+            project.clone(),
+            "https://other.cloudflareaccess.com",
+            "owner",
+        ),
         WorkloadOwner::from_access(HostIdentity::new([2; 32]), issuer, "owner"),
         WorkloadOwner::from_bearer(project, &Secret::new("owner")),
     ];
@@ -329,7 +336,6 @@ fn access_owner_stays_bound_after_the_upload_expires() {
         limits.clone(),
     );
     let second_owner = WorkloadOwner::from_access(HostIdentity::new([2; 32]), issuer, "second");
-
 
     block_on(async {
         assert_eq!(slot.bound_owner().await.unwrap(), None);
@@ -354,10 +360,15 @@ fn access_owner_stays_bound_after_the_upload_expires() {
             .unwrap();
         assert!(second.authorize_receipt(&ctx, &caller).await.is_err());
         assert!(slot.authorize_receipt(&ctx, &second_owner).await.is_err());
-        let ClaimedWorkload::Activate { bytes, .. } = second.claim(&ctx, &second_owner).await.unwrap() else {
+        let ClaimedWorkload::Activate { bytes, .. } =
+            second.claim(&ctx, &second_owner).await.unwrap()
+        else {
             panic!("the second project can claim its own workload");
         };
-        assert_eq!(bytes.try_collect::<Vec<_>>().await.unwrap(), [b"second".to_vec()]);
+        assert_eq!(
+            bytes.try_collect::<Vec<_>>().await.unwrap(),
+            [b"second".to_vec()]
+        );
         second.abort(&second_owner).await.unwrap();
         for other in &others {
             assert!(slot.authorize_receipt(&ctx, other).await.is_err());

@@ -512,8 +512,8 @@ fn e2e_bad_listen_arg() {
         return;
     };
     let rootfs = ci_rootfs(&ctx, &host);
-    let driver =
-        FirecrackerDriver::new().with_boot_args("console=ttyS0 reboot=k panic=1 ewe.listen=bad");
+    let args = boot_args(GuestArch::host()).replace("ewe.listen=vsock:1024", "ewe.listen=bad");
+    let driver = FirecrackerDriver::new().with_boot_args(args);
     let manager = Arc::new(SandboxManager::new(
         ctx.clone(),
         vec![Arc::new(driver)],
@@ -537,9 +537,10 @@ fn e2e_bad_listen_arg() {
                 } => log_tail.clone(),
                 other => panic!("expected a boot error, got {other:?}"),
             };
+            let console = String::from_utf8_lossy(&log_tail);
             assert!(
-                String::from_utf8_lossy(&log_tail).contains("agent_sandbox"),
-                "the console tail names the slave: {text}"
+                console.contains("the listen address must be vsock:<port>"),
+                "the console tail reports the bad listen address: {text}\n{console}"
             );
         }
     }

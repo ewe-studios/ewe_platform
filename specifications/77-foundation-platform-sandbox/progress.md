@@ -2257,3 +2257,11 @@ On native AMD64 Arch Linux, 19 Docker simulation tests pass.
 The Docker Engine 29.7.2 test starts and stops an Alpine sandbox.
 It verifies creation time, live state, the saved state, and the typed error after removal.
 [Container inspection guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#read-a-docker-containers-current-state) · [Issue 945](https://github.com/ewe-studios/ewe_platform/issues/945)
+
+## Invalid Firecracker guest listener
+
+On Dark Tower, Firecracker 1.18.0 boots the pinned Linux 6.1.155 kernel and Ubuntu SquashFS fixture.
+The rebuilt static guest reports the invalid listener in 16 concurrent trials, and the normal command still runs.
+The command-line fixture retains exit code 64 for a process that does not run as the guest init.
+See [the Firecracker guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
+[Issue #2195](https://github.com/ewe-studios/ewe_platform/issues/2195)

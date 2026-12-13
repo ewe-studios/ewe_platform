@@ -897,9 +897,7 @@ fn sweep_removes_old_without_pid() {
     ] {
         assert!(fs.has_dir(std::path::Path::new(directory)));
     }
-    assert!(fs.has_file(std::path::Path::new(
-        "/state/000000000005/slave.sock"
-    )));
+    assert!(fs.has_file(std::path::Path::new("/state/000000000005/slave.sock")));
 }
 
 #[test]
@@ -909,7 +907,9 @@ fn handle_model() {
     let (ctx, _clock, timer) = sim_ctx(25, Duration::from_millis(100));
     let config = foundation_sandbox::shared::host::HostConfig::default()
         .with_terminate_grace(Duration::from_millis(20));
-    ctx.store(foundation_sandbox::shared::host::SandboxHost::native(config));
+    ctx.store(foundation_sandbox::shared::host::SandboxHost::native(
+        config,
+    ));
     let fs = seeded_fs();
     fs.insert_dir(run_dir());
     let spawner = FakeProcessSpawner::new();

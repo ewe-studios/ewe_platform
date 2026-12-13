@@ -20,7 +20,11 @@ struct Runtime {
 }
 
 #[derive(Parser)]
-#[command(name = "agent_sandbox", about = "Create sandboxes and run commands", version)]
+#[command(
+    name = "agent_sandbox",
+    about = "Create sandboxes and run commands",
+    version
+)]
 struct Cli {
     /// Select this personal Worker's owner when multiple registrations share a name.
     #[cfg(feature = "deploy-cloudflare-cli")]
@@ -251,7 +255,11 @@ enum HostCommand {
 #[cfg(feature = "control")]
 // The runtime is moved into the context in profiles that read its fields.
 // Clippy sees the profiles that never read it and asks for a reference.
-#[allow(clippy::needless_pass_by_value)]
+#[allow(
+    clippy::needless_pass_by_value,
+    clippy::too_many_lines,
+    reason = "the entry point builds host effects and dispatches every enabled command"
+)]
 fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
     use crate::shared::host::{HostConfig, SandboxHost};
     use foundation_context::Ctx;

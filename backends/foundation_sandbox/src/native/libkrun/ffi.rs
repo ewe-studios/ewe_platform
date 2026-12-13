@@ -5,7 +5,7 @@
 //! Only this module and `src/bin/sandbox_krun.rs` name a `krun_*` symbol
 //! (invariant I1).
 
-use std::ffi::{CStr, CString, OsString, c_char};
+use std::ffi::{c_char, CStr, CString, OsString};
 use std::path::{Path, PathBuf};
 
 use libloading::Library;

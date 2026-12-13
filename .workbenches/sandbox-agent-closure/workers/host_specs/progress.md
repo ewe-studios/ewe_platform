@@ -12,6 +12,14 @@ Avoid Docker writes on Tower while its root filesystem has no space.
 Use the Mac for native macOS, Apple Silicon, and required Mac container checks.
 Use only Kiri for Mac containers. Kiri is ready on MacSSD. Verify the selected runtime before starting a Mac container.
 
+## Hosted failures in draft #2177
+
+The pinned formatter and strict Linux Clippy profiles pass after the crate cleanup.
+For #2195, the old guest exits before its error reaches the serial console.
+Dark Tower verifies the rebuilt static guest with the hosted Firecracker version, kernel, and root file system.
+The invalid listener diagnostic passes all 16 concurrent trials. The ordinary CLI exit code and healthy guest command pass.
+See the [Firecracker guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
+
 ## Current work
 
 ### [#944](https://github.com/ewe-studios/ewe_platform/issues/944) command cancellation

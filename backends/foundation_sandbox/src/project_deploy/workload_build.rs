@@ -5,20 +5,19 @@ use std::path::{Path, PathBuf};
 
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::wrangler::{
-    WranglerOutputLimits, prepare_wrangler_output,
+    prepare_wrangler_output, WranglerOutputLimits,
 };
 use foundation_deployment_cloudflare::deploy::{
     CommandRunner, CommandSpec, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
     PreparedWorkerBundle, PreparedWorkerModule, WorkerModuleKind,
 };
 use foundation_nativeapis::native::vfs::{
-    NativeFs,
     native_fs::{NativeFile, NativeStagingDirectory},
+    NativeFs,
 };
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, OpenMode};
 use sha2::{Digest, Sha256};
 
-use crate::shared::BoxByteStream;
 use crate::shared::error::SandboxError;
 use crate::shared::guest_deploy::WorkloadMember;
 use crate::shared::ids::SandboxId;
@@ -26,6 +25,7 @@ use crate::shared::sandboxfile::{BaseRef, Sandboxfile, StepKind, WorkerBase};
 use crate::shared::worker_workload::{
     WorkerPublicationTarget, WorkerWorkload, WorkerWorkloadModule,
 };
+use crate::shared::BoxByteStream;
 
 /// Verified modules with custody of their private directory.
 pub struct PreparedWorkloadModules {

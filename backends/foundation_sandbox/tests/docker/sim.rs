@@ -733,7 +733,10 @@ fn attach_cases() {
     let attached =
         crate::pool::block_on(docker_driver.attach(ctx.clone(), &record)).expect("attach succeeds");
     let substrate = attached.expect("a running container with the label is found");
-    let container = substrate.handle.container().expect("the attached container");
+    let container = substrate
+        .handle
+        .container()
+        .expect("the attached container");
     assert_eq!(container.info().created_unix_ms, 1_797_037_323_456);
     assert_eq!(
         substrate.endpoint,

@@ -7,7 +7,7 @@
 use clap::Parser;
 
 use crate::cli::parse_listen;
-use crate::native::slave::{ListenAddr, SlaveArgs, run as run_slave};
+use crate::native::slave::{run as run_slave, ListenAddr, SlaveArgs};
 
 /// The `agent_sandbox slave` program.
 #[derive(Debug, Parser)]
@@ -66,7 +66,7 @@ pub fn is_kernel_init(program: Option<&str>, process_id: i32) -> bool {
 /// Run the hidden unpack child before starting any threads.
 #[must_use]
 pub fn unpack_child(args: &[std::ffi::OsString]) -> Option<i32> {
-    use crate::native::slave::unpack::{UNPACK_CHILD_FLAG, run_unpack_child};
+    use crate::native::slave::unpack::{run_unpack_child, UNPACK_CHILD_FLAG};
 
     if args.get(1).and_then(|arg| arg.to_str()) != Some(UNPACK_CHILD_FLAG) {
         return None;
@@ -132,9 +132,12 @@ pub fn run_process(cli: SlaveCli) -> i32 {
 /// never returns when it is.
 #[must_use = "the exit code must reach the caller"]
 pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
+    let process_id = crate::native::slave::sys::getpid();
+    let in_container = crate::native::slave::pid1::in_container();
+    let guest_init = process_id == 1 && !in_container;
     let (mount_error, cmdline_value) = resolve_listen(
-        crate::native::slave::sys::getpid(),
-        crate::native::slave::pid1::in_container(),
+        process_id,
+        in_container,
         || {
             crate::native::slave::pid1::mount_kernel_file_systems(
                 &crate::shared::host::SlaveHost::native(),
@@ -142,6 +145,22 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
         },
         listen_from_cmdline,
     );
+    if let Some(error) = mount_error {
+        eprintln!("agent_sandbox slave: the kernel file systems did not mount: {error}");
+    }
+    let value = if let Some(value) = cli.listen {
+        value
+    } else if let Some(value) = cmdline_value {
+        value
+    } else {
+        return listener_error("no listen address", guest_init);
+    };
+    let address = match parse_listen(&value) {
+        Ok(crate::shared::listen::ListenAddress::Unix { path }) => ListenAddr::Unix { path },
+        Ok(crate::shared::listen::ListenAddress::Tcp { addr }) => ListenAddr::Tcp { addr },
+        Ok(crate::shared::listen::ListenAddress::Vsock { port }) => ListenAddr::Vsock { port },
+        Err(error) => return listener_error(&error, guest_init),
+    };
     let level = cli
         .log_level
         .or_else(|| kernel_arg("ewe.log-level=").and_then(|level| level.parse().ok()))
@@ -154,26 +173,6 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
     initialize_diagnostics(level);
     foundation_logging::debug!(target: "sandbox_slave", stage = "startup", "sandbox slave");
     foundation_logging::trace!(target: "sandbox_slave", stage = "configuration", "resolve listener");
-    if let Some(error) = mount_error {
-        eprintln!("agent_sandbox slave: the kernel file systems did not mount: {error}");
-    }
-    let value = if let Some(value) = cli.listen {
-        value
-    } else if let Some(value) = cmdline_value {
-        value
-    } else {
-        eprintln!("agent_sandbox slave: no listen address");
-        return 64;
-    };
-    let address = match parse_listen(&value) {
-        Ok(crate::shared::listen::ListenAddress::Unix { path }) => ListenAddr::Unix { path },
-        Ok(crate::shared::listen::ListenAddress::Tcp { addr }) => ListenAddr::Tcp { addr },
-        Ok(crate::shared::listen::ListenAddress::Vsock { port }) => ListenAddr::Vsock { port },
-        Err(error) => {
-            eprintln!("agent_sandbox slave: {error}");
-            return 64;
-        }
-    };
     let identity = cli.name.zip(cli.token_file);
     #[cfg(feature = "guest-services")]
     let services = if let Some(path) = cli
@@ -209,6 +208,20 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
     );
     foundation_logging::trace!(target: "sandbox_slave", stage = "shutdown", elapsed_ms = %clock.now().duration_since(started).as_millis(), exit_code = code, "slave stopped");
     code
+}
+
+fn listener_error(error: &str, guest_init: bool) -> i32 {
+    eprintln!("agent_sandbox slave: {error}");
+    if guest_init {
+        // Deliver the diagnostic before the kernel resets the serial device.
+        if let Err(error) = crate::native::slave::sys::drain_terminal(libc::STDERR_FILENO) {
+            eprintln!("agent_sandbox slave: cannot drain the console: {error}");
+        }
+        crate::native::slave::pid1::finish_and_power_off(&std::sync::Arc::new(
+            crate::shared::host::SlaveHost::native(),
+        ));
+    }
+    64
 }
 
 /// Mounts the kernel file systems before the kernel command line is read.

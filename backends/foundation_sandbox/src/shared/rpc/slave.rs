@@ -5,7 +5,7 @@
     reason = "the service macro generates default bodies that ignore their parameters"
 )]
 
-use foundation_connectrpc::{ConnectResult, Request, Response, RpcCtx, service};
+use foundation_connectrpc::{service, ConnectResult, Request, Response, RpcCtx};
 
 use super::messages::{
     Empty, ExecEventMsg, ExecInputRequest, ExecInputResponse, ExecRequest, ExecSignalRequest,

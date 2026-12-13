@@ -2,7 +2,7 @@
 
 use std::io::Cursor;
 
-use flate2::{Compression, write::GzEncoder};
+use flate2::{write::GzEncoder, Compression};
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::{SandboxProvider, SandboxRpcClient};
 use foundation_sandbox::shared::guest_deploy::{
@@ -110,14 +110,12 @@ fn e2e_cloudflare_streamed_workload() {
                 .unwrap(),
             ),
         };
-        assert!(
-            client
-                .workload_preflight(requirements.clone())
-                .await
-                .unwrap()
-                .existing_id
-                .is_none()
-        );
+        assert!(client
+            .workload_preflight(requirements.clone())
+            .await
+            .unwrap()
+            .existing_id
+            .is_none());
         let receipt = stage(&client, requirements, "streamed-workload").await;
         let result = activate(&client, receipt.clone())
             .await

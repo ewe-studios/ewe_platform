@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use foundation_http::ShutdownSignal;
 use foundation_sandbox::native::connect::ConnectAddr;
-use foundation_sandbox::native::serve::{ServeConfig, bind_control};
+use foundation_sandbox::native::serve::{bind_control, ServeConfig};
 use foundation_sandbox::native::workload_receive::NativeWorkloads;
 use foundation_sandbox::shared::container::PortRequest;
 use foundation_sandbox::shared::control::testing::SimDriver;
@@ -29,7 +29,9 @@ fn streaming_service(
     use std::io::{Read as _, Write as _};
 
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind the test service");
-    let address = listener.local_addr().expect("read the test service address");
+    let address = listener
+        .local_addr()
+        .expect("read the test service address");
     let std::net::SocketAddr::V4(address) = address else {
         panic!("the test service uses Internet Protocol version 4 (IPv4)");
     };

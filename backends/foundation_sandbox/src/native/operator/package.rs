@@ -29,6 +29,8 @@ async fn is_host_root(
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::VfsError;
+#[cfg(feature = "installer-runtime")]
+use std::fmt::Write as _;
 use std::{
     collections::BTreeMap,
     os::unix::fs::MetadataExt as _,
@@ -52,12 +54,15 @@ const RELEASE_RECEIPT: &str = "operator-runtime.json";
 #[derive(Clone)]
 pub(crate) struct RuntimeLocation {
     infra: PathBuf,
+    #[cfg(feature = "installer-runtime")]
     source: Option<PathBuf>,
 }
 
 impl RuntimeLocation {
     #[cfg(feature = "libkrun-runner")]
     pub(crate) fn discover(executable: &Path, env: impl Fn(&str) -> Option<String>) -> Self {
+        #[cfg(not(feature = "installer-runtime"))]
+        let _ = executable;
         let root = env("EWE_SANDBOX_CONFIG_DIR")
             .filter(|path| !path.is_empty())
             .map_or_else(
@@ -66,12 +71,13 @@ impl RuntimeLocation {
             );
         Self {
             infra: root.join("infra"),
+            #[cfg(feature = "installer-runtime")]
             source: source_root(executable),
         }
     }
 }
 
-#[cfg(feature = "libkrun-runner")]
+#[cfg(all(feature = "libkrun-runner", feature = "installer-runtime"))]
 fn source_root(executable: &Path) -> Option<PathBuf> {
     let bin = executable.parent()?;
     if bin.file_name() != Some(std::ffi::OsStr::new("bin")) {
@@ -288,6 +294,10 @@ async fn read_runtime_receipt(
 }
 
 #[cfg(feature = "installer-runtime")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "installation holds one lock through release selection, generation staging, and activation"
+)]
 pub(crate) async fn install_private_runtime(
     ctx: &Ctx,
     host: &SandboxHost,
@@ -432,10 +442,10 @@ pub(crate) async fn install_private_runtime(
         }
         verify_files(&scoped_files, &target, digests).await?;
     }
-    let manifest: String = digests
-        .iter()
-        .map(|(member, digest)| format!("{digest}  {member}\n"))
-        .collect();
+    let mut manifest = String::new();
+    for (member, digest) in digests {
+        writeln!(manifest, "{digest}  {member}")?;
+    }
     scoped_files
         .write_path_async(
             staging_path.join("repair").join(MANIFEST),

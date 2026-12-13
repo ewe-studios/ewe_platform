@@ -3217,3 +3217,10 @@ Docker Engine includes the creation time in the first inspection.
 Read it from that response to keep the saved information accurate without a second request.
 Docker can set the running flag while the container is paused. Use the state text from the current inspection.
 Return an inspection failure to the caller and keep the saved information available.
+
+## Guest listener startup faults
+
+When the guest init process exits, Linux panics before the serial console finishes its output.
+Check the listener before tracing starts. Print the argument error, drain the serial output, and power off.
+Orderly power-off alone still truncated the error in one concurrent test.
+The physical test uses the normal kernel options and changes only the guest listener.

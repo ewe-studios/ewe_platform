@@ -249,6 +249,16 @@ pub fn write(fd: RawFd, buffer: &[u8]) -> io::Result<usize> {
     }
 }
 
+/// Waits for pending output on a terminal.
+#[cfg(any(feature = "cli", feature = "slave-cli"))]
+pub(crate) fn drain_terminal(fd: RawFd) -> io::Result<()> {
+    // SAFETY: The kernel validates the descriptor. No pointer crosses this call.
+    if unsafe { libc::tcdrain(fd) } == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 /// Reads at `offset` from `fd`.
 ///
 /// # Errors

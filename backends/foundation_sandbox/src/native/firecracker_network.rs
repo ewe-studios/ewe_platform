@@ -42,15 +42,15 @@ use std::time::Duration;
 use foundation_context::Ctx;
 use foundation_core::valtron::{from_future, send};
 use foundation_nativeapis::dataplane::netstack::{
-    ETHERNET_HEADER_LEN, NetStackConfig, OverlayListener, OverlayStream, OverlayUdp,
-    ethernet_tcp_destination,
+    ethernet_tcp_destination, NetStackConfig, OverlayListener, OverlayStream, OverlayUdp,
+    ETHERNET_HEADER_LEN,
 };
-use foundation_nativeapis::dataplane::tap::{DEFAULT_TAP_MTU, FrameIo, TapDataPlane};
+use foundation_nativeapis::dataplane::tap::{FrameIo, TapDataPlane, DEFAULT_TAP_MTU};
 use foundation_nativeapis::dataplane::{DataPlane, NetStack, WakeFn};
 use foundation_nativeapis::native::vfs::NativeFs;
-use futures::StreamExt as _;
 use futures::channel::{mpsc, oneshot};
 use futures::future::{BoxFuture, FutureExt as _, Shared};
+use futures::StreamExt as _;
 
 use crate::native::driver_files::{file_error, files};
 use crate::shared::error::{SandboxError, SandboxResult};
