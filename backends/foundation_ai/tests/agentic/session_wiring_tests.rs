@@ -7,6 +7,7 @@
 //!
 //! Each test drives the public `AgentSession` API over a `MockModelProvider`.
 
+use foundation_context::Ctx;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -105,6 +106,8 @@ fn shed_call(description: &str) -> Messages {
     )
 }
 
+struct ToolContextMarker;
+
 /// A tool that records the arguments it was called with.
 struct RecordingTool {
     seen: SeenArgs,
@@ -138,7 +141,12 @@ impl ToolImpl for RecordingTool {
         }))
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
+        assert!(ctx.get::<ToolContextMarker>().is_some());
         self.seen.lock().unwrap().push(arguments);
         Ok(ToolCallResult {
             content: UserModelContent::Text(TextContent {
@@ -212,6 +220,7 @@ fn test_clock() -> foundation_context::Ctx {
     ));
     foundation_core::env::install(&ctx, |ctx| foundation_core::env::simulated(ctx, 0))
         .expect("a seeded effect environment");
+    ctx.store(ToolContextMarker);
     ctx
 }
 
@@ -870,4 +879,76 @@ async fn usage_is_reported_to_the_access_provider() {
         .await
         .expect("turn succeeds");
     assert_eq!(access.recorded.load(Ordering::Relaxed), 12);
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[valtron_test(timeout = 15000)]
+async fn aborting_a_session_cancels_its_running_shell() {
+    use foundation_ai::agentic::tools::files::BashTool;
+    use foundation_tasks::{
+        Cancellation, ProcessCommand, TaskEnv, TaskOutput, TaskProcess, TaskResult,
+    };
+
+    struct Process {
+        started: Cancellation,
+        command: Mutex<Option<Cancellation>>,
+    }
+
+    impl TaskProcess for Process {
+        fn run(
+            &self,
+            _: ProcessCommand,
+            _: Arc<dyn TaskOutput>,
+            cancellation: Cancellation,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = TaskResult> + Send + '_>> {
+            Box::pin(async move {
+                *self.command.lock().expect("shell cancellation handle") = Some(cancellation);
+                self.started.cancel();
+                std::future::pending().await
+            })
+        }
+    }
+
+    let ctx = test_clock();
+    let process = Arc::new(Process {
+        started: Cancellation::new(),
+        command: Mutex::default(),
+    });
+    let host_cancellation = Cancellation::new();
+    ctx.store(TaskEnv {
+        process: process.clone(),
+        output: TaskEnv::native(&ctx.fork()).output,
+        cancellation: host_cancellation.clone(),
+    });
+    let mut mock = MockModelProvider::new();
+    mock.on_nth_call(
+        0,
+        vec![mock_tool_call(
+            "bash",
+            ToolArguments::from_iter([("command".into(), "wait for abort".into())]),
+        )],
+    );
+    mock.on_any(vec![mock_text("done")]);
+    let session = AgentSession::builder(mock.into_router(), ctx)
+        .with_model(mock_model())
+        .with_toolshed(ToolShed::new().tool(BashTool::new()))
+        .build()
+        .await
+        .expect("session builds");
+    activate(&session, &["bash"]);
+    let (result, ()) =
+        futures_lite::future::zip(session.run_turn(user_msg("run the shell")), async {
+            process.started.cancelled().await;
+            session.abort();
+        })
+        .await;
+    result.expect("the session finishes after abort");
+    assert!(process
+        .command
+        .lock()
+        .expect("shell cancellation handle")
+        .as_ref()
+        .expect("the process started")
+        .is_cancelled());
+    assert!(!host_cancellation.is_cancelled());
 }

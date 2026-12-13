@@ -31,6 +31,13 @@ The unmodified master revision `c090346bc` passes the Worker persistence fixture
 The fixture checks the fresh, composite, and scoped layouts, object addresses, and credential state after restart.
 GitHub closed [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005).
 
+## Shell execution context
+
+Tool dispatch now supplies the execution context to each implementation.
+The shell reads the timer and process runner from that context.
+At the deadline, the runner stops the selected process tree and collects the exit status.
+macOS and Linux each pass 343 agentic tests and 154 tool tests. The isolated deterministic suite passes four tests. Windows verification remains open. [#191](https://github.com/ewe-studios/ewe_platform/issues/191)
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Last updated: 2026-12-12 (the fetch transport moved to spec 85; the container control and the

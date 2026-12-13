@@ -27,6 +27,15 @@ The Worker releases the claim only after a confirmed rejection. It reports a fai
 Separate attempts can share the same clock value. A unique token identifies the original claim.
 The Worker reports an invalid count or timestamp in the reply before it changes the confirmed metadata.
 
+## Shell execution context
+
+The tool manager passes the execution context to each tool call.
+The shell starts through the shared native task runner. A separate cancellation signal belongs to each command.
+A deadline stops the command tree and waits for cleanup. Dropping the tool future also signals cancellation.
+The native task dependency preserves the single-threaded deterministic simulation profile.
+The first dispatch change used only the executor context. A session test showed that this omitted its process service.
+The agent loop now passes session services with the executor clock. A session abort drops the running tool and cancels its process.
+
 ## Follow-up checks on 14 December 2026
 
 The curated queue has 188 unique issues. It has 84 open issues and 104 closed issues, including three retired reports. Follow-ups #2196 through #2204 and #2218, #2226, and #2228 belong to `agent_specs`, `tower_checks`, and `host_specs`.

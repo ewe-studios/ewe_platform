@@ -58,7 +58,7 @@ libloading = { version = "0.9", optional = true }
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 foundation_logging = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true }
-foundation_tasks = { workspace = true, optional = true }
+foundation_tasks = { workspace = true, features = ["multi"], optional = true }
 ml-dsa = { version = "0.1.3", optional = true, default-features = false, features = ["alloc", "pkcs8"] }
 foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.2.5", default-features = false, features = ["cloudflare"], optional = true }
 foundation_cloudflare_zones = { workspace = true, optional = true }

@@ -11,6 +11,7 @@ use foundation_ai::types::Tool;
 use foundation_ai::types::{
     Args, ExecutionHint, SessionId, TextContent, ToolArguments, ToolDefinition, UserModelContent,
 };
+use foundation_context::Ctx;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -31,7 +32,11 @@ impl ToolImpl for EchoTool {
         }))
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         let msg = arguments
             .get("message")
             .and_then(|v| match v {
@@ -65,7 +70,11 @@ impl ToolImpl for FailingTool {
         }))
     }
 
-    async fn execute(&self, _arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        _arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         match self.kind {
             ToolErrorKind::Timeout => Err(ToolError::Timeout {
                 tool: "fail".into(),
@@ -334,7 +343,9 @@ fn execute_with_retry_succeeds_on_first_try() {
         let m = mgr();
         let request = req("a", "echo", vec![], ExecutionHint::Unspecified);
         let cfg = ToolRetryConfig::default();
-        let result = m.execute_with_retry(&request, &cfg).await;
+        let result = m
+            .execute_with_retry(foundation_context::Ctx::host(), &request, &cfg)
+            .await;
         assert!(result.is_ok());
     });
 }
@@ -348,7 +359,9 @@ fn execute_non_retriable_fails_immediately() {
         }));
         let request = req("a", "fail", vec![], ExecutionHint::Unspecified);
         let cfg = ToolRetryConfig::default(); // only retries Timeout/Network
-        let result = m.execute_with_retry(&request, &cfg).await;
+        let result = m
+            .execute_with_retry(foundation_context::Ctx::host(), &request, &cfg)
+            .await;
         assert!(matches!(result, Err(ToolError::Execution { .. })));
     });
 }
@@ -383,7 +396,11 @@ impl ToolImpl for FlakyTool {
         }))
     }
 
-    async fn execute(&self, _arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        _arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         use std::sync::atomic::Ordering;
         let n = self.attempt.fetch_add(1, Ordering::SeqCst);
         if n < self.fail_n {
@@ -415,7 +432,9 @@ fn execute_with_retry_succeeds_after_transient_failures() {
         // Default retries Timeout up to its max — 2 failures then success.
         let request = req("a", "flaky", vec![], ExecutionHint::Unspecified);
         let cfg = ToolRetryConfig::default();
-        let result = m.execute_with_retry(&request, &cfg).await;
+        let result = m
+            .execute_with_retry(foundation_context::Ctx::host(), &request, &cfg)
+            .await;
         assert!(
             result.is_ok(),
             "retriable failures below the cap must eventually succeed: {result:?}"
@@ -469,7 +488,11 @@ impl ToolImpl for PanicTool {
             returns: None,
         }))
     }
-    async fn execute(&self, _arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        _arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         panic!("intentional tool panic");
     }
 }
@@ -480,7 +503,9 @@ fn panicking_tool_is_contained_as_error() {
         let m = ToolCallManager::new(SessionId::new());
         m.register(Arc::new(PanicTool));
         let request = req("a", "boom", vec![], ExecutionHint::Unspecified);
-        let result = m.execute_one(&request).await;
+        let result = m
+            .execute_one(foundation_context::Ctx::host(), &request)
+            .await;
         assert!(
             matches!(result, Err(ToolError::Execution { .. })),
             "a panicking tool must be contained as a ToolError, not unwind: {result:?}"
@@ -508,7 +533,11 @@ impl ToolImpl for StrictTool {
             returns: None,
         }))
     }
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         if !arguments.contains_key("path") {
             return Err(ToolError::InvalidArguments {
                 tool: "strict".into(),
@@ -534,7 +563,9 @@ fn malformed_tool_arguments_error_cleanly() {
         m.register(Arc::new(StrictTool));
         // Call with EMPTY args — the required 'path' is missing.
         let request = req("a", "strict", vec![], ExecutionHint::Unspecified);
-        let result = m.execute_one(&request).await;
+        let result = m
+            .execute_one(foundation_context::Ctx::host(), &request)
+            .await;
         assert!(
             matches!(result, Err(ToolError::InvalidArguments { .. })),
             "missing required args must be a clean InvalidArguments error: {result:?}"

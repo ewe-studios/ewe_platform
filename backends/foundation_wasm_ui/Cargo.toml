@@ -57,7 +57,7 @@ futures-util = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 blocking = { workspace = true, optional = true }
-foundation_tasks = { workspace = true, optional = true }
+foundation_tasks = { workspace = true, features = ["multi"], optional = true }
 clap = { version = "4", features = ["derive"] }
 foundation_codegen = { path = "../foundation_codegen", version = "0.2.5" }
 tracing-subscriber = { version = "0.3.18", features = ["fmt"] }

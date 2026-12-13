@@ -10,6 +10,7 @@
 //! implementing `ToolImpl` (F09) with `Returns/Fails/FailsThenSucceeds` behaviors.
 //! Message builder helpers for readable test setup.
 
+use foundation_context::Ctx;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
@@ -650,6 +651,7 @@ impl ToolImpl for MockTool {
 
     async fn execute(
         &self,
+        _ctx: Ctx,
         _arguments: crate::types::ToolArguments,
     ) -> Result<ToolCallResult, ToolError> {
         match &self.behavior {

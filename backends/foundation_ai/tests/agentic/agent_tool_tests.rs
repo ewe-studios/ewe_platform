@@ -92,7 +92,7 @@ fn as_json(result: &ToolCallResult) -> serde_json::Value {
 
 fn poll_until_done(t: &AgentTool<D, M>, id: &str, max_iters: usize) -> Option<serde_json::Value> {
     for _ in 0..max_iters {
-        let check = block_on(t.execute(cmd("check", &[("id", id)]))).expect("check");
+        let check = block_on(t.execute(test_clock(), cmd("check", &[("id", id)]))).expect("check");
         let check_json = as_json(&check);
         let state = check_json["state"].as_str().unwrap_or("unknown");
         match state {
@@ -175,7 +175,7 @@ fn definition_function_spec_discriminated() {
 fn unknown_command_errors() {
     block_on(async {
         let err = test_tool()
-            .execute(cmd("nonexistent", &[]))
+            .execute(test_clock(), cmd("nonexistent", &[]))
             .await
             .unwrap_err();
         match err {
@@ -190,7 +190,10 @@ fn unknown_command_errors() {
 #[test]
 fn start_missing_task_errors() {
     block_on(async {
-        let err = test_tool().execute(cmd("start", &[])).await.unwrap_err();
+        let err = test_tool()
+            .execute(test_clock(), cmd("start", &[]))
+            .await
+            .unwrap_err();
         match err {
             ToolError::InvalidArguments { reason, .. } => {
                 assert!(
@@ -207,7 +210,7 @@ fn start_missing_task_errors() {
 fn start_empty_task_errors() {
     block_on(async {
         let err = test_tool()
-            .execute(cmd("start", &[("task", "   ")]))
+            .execute(test_clock(), cmd("start", &[("task", "   ")]))
             .await
             .unwrap_err();
         match err {
@@ -233,7 +236,7 @@ fn depth_cap_blocks_delegation() {
             test_clock(),
         );
         let err = t
-            .execute(cmd("start", &[("task", "anything")]))
+            .execute(test_clock(), cmd("start", &[("task", "anything")]))
             .await
             .unwrap_err();
         match err {
@@ -252,7 +255,7 @@ fn depth_cap_blocks_delegation() {
 fn assert_unknown_id(command: &str) {
     block_on(async {
         let err = test_tool()
-            .execute(cmd(command, &[("id", "ghost")]))
+            .execute(test_clock(), cmd(command, &[("id", "ghost")]))
             .await
             .unwrap_err();
         assert!(
@@ -297,8 +300,8 @@ fn start_returns_immediately_with_id() {
     mock.on_any(vec![mock_text("sub-agent result")]);
     let t = tool_router(mock.into_router());
 
-    let result =
-        block_on(t.execute(cmd("start", &[("task", "write hello world")]))).expect("start");
+    let result = block_on(t.execute(test_clock(), cmd("start", &[("task", "write hello world")])))
+        .expect("start");
 
     let json = as_json(&result);
     assert_eq!(json["status"], "running");
@@ -316,7 +319,8 @@ fn full_cycle_start_check_result() {
     mock.on_any(vec![mock_text("task completed successfully")]);
     let t = tool_router(mock.into_router());
 
-    let start = block_on(t.execute(cmd("start", &[("task", "write hello")]))).expect("start");
+    let start =
+        block_on(t.execute(test_clock(), cmd("start", &[("task", "write hello")]))).expect("start");
     let id = as_json(&start)["id"].as_str().unwrap().to_string();
 
     let done = poll_until_done(&t, &id, 200);
@@ -325,13 +329,13 @@ fn full_cycle_start_check_result() {
     assert_eq!(done_json["state"], "Done");
     assert!(!done_json["location"].as_str().unwrap().is_empty());
 
-    let result = block_on(t.execute(cmd("result", &[("id", &id)]))).expect("result");
+    let result = block_on(t.execute(test_clock(), cmd("result", &[("id", &id)]))).expect("result");
     let rj = as_json(&result);
     assert!(!rj["location"].as_str().unwrap().is_empty());
     assert!(rj["summary"].as_str().unwrap().len() > 0);
 
     // Cleanup: after result, id is freed → check fails
-    let err = block_on(t.execute(cmd("check", &[("id", &id)]))).unwrap_err();
+    let err = block_on(t.execute(test_clock(), cmd("check", &[("id", &id)]))).unwrap_err();
     assert!(matches!(err, ToolError::InvalidArguments { .. }));
 }
 
@@ -345,19 +349,20 @@ fn pause_reports_paused_on_check() {
     mock.on_any(vec![mock_text("ok")]);
     let t = tool_router(mock.into_router());
 
-    let start = block_on(t.execute(cmd("start", &[("task", "stuff")]))).expect("start");
+    let start =
+        block_on(t.execute(test_clock(), cmd("start", &[("task", "stuff")]))).expect("start");
     let id = as_json(&start)["id"].as_str().unwrap().to_string();
 
     // Pause
-    let pause = block_on(t.execute(cmd("pause", &[("id", &id)]))).expect("pause");
+    let pause = block_on(t.execute(test_clock(), cmd("pause", &[("id", &id)]))).expect("pause");
     assert_eq!(as_json(&pause)["status"], "paused");
 
     // Check → Paused
-    let check = block_on(t.execute(cmd("check", &[("id", &id)]))).expect("check");
+    let check = block_on(t.execute(test_clock(), cmd("check", &[("id", &id)]))).expect("check");
     assert_eq!(as_json(&check)["state"], "Paused");
 
     // Resume
-    let resume = block_on(t.execute(cmd("resume", &[("id", &id)]))).expect("resume");
+    let resume = block_on(t.execute(test_clock(), cmd("resume", &[("id", &id)]))).expect("resume");
     assert_eq!(as_json(&resume)["status"], "resumed");
 }
 
@@ -367,11 +372,12 @@ fn resume_idempotent_when_not_paused() {
     mock.on_any(vec![mock_text("ok")]);
     let t = tool_router(mock.into_router());
 
-    let start = block_on(t.execute(cmd("start", &[("task", "stuff")]))).expect("start");
+    let start =
+        block_on(t.execute(test_clock(), cmd("start", &[("task", "stuff")]))).expect("start");
     let id = as_json(&start)["id"].as_str().unwrap().to_string();
 
     // Resume without prior pause — succeeds
-    let resume = block_on(t.execute(cmd("resume", &[("id", &id)]))).expect("resume");
+    let resume = block_on(t.execute(test_clock(), cmd("resume", &[("id", &id)]))).expect("resume");
     assert_eq!(as_json(&resume)["status"], "resumed");
 }
 
@@ -385,14 +391,15 @@ fn stop_removes_run_without_keep_session() {
     mock.on_any(vec![mock_text("reply")]);
     let t = tool_router(mock.into_router());
 
-    let start = block_on(t.execute(cmd("start", &[("task", "stuff")]))).expect("start");
+    let start =
+        block_on(t.execute(test_clock(), cmd("start", &[("task", "stuff")]))).expect("start");
     let id = as_json(&start)["id"].as_str().unwrap().to_string();
 
-    let stop = block_on(t.execute(cmd("stop", &[("id", &id)]))).expect("stop");
+    let stop = block_on(t.execute(test_clock(), cmd("stop", &[("id", &id)]))).expect("stop");
     assert_eq!(as_json(&stop)["status"], "stopped");
 
     // Run removed → check errors
-    let err = block_on(t.execute(cmd("check", &[("id", &id)]))).unwrap_err();
+    let err = block_on(t.execute(test_clock(), cmd("check", &[("id", &id)]))).unwrap_err();
     assert!(matches!(err, ToolError::InvalidArguments { .. }));
 }
 
@@ -402,12 +409,15 @@ fn stop_with_keep_session_preserves_run() {
     mock.on_any(vec![mock_text("reply")]);
     let t = tool_router(mock.into_router());
 
-    let start = block_on(t.execute(cmd("start", &[("task", "stuff"), ("keep_session", "true")])))
-        .expect("start");
+    let start = block_on(t.execute(
+        test_clock(),
+        cmd("start", &[("task", "stuff"), ("keep_session", "true")]),
+    ))
+    .expect("start");
     let id = as_json(&start)["id"].as_str().unwrap().to_string();
 
     // Stop with keep_session
-    block_on(t.execute(cmd("stop", &[("id", &id)]))).expect("stop");
+    block_on(t.execute(test_clock(), cmd("stop", &[("id", &id)]))).expect("stop");
 
     // The contract under test: `keep_session` means `stop` must NOT drop the
     // run from the map, so the id still resolves. `check` returning Ok (i.e.
@@ -417,7 +427,7 @@ fn stop_with_keep_session_preserves_run() {
     // advanced the sub-agent past `Started` by this point is a scheduling
     // race, and asserting on it made this test flaky across codegen
     // backends (it passed on cranelift, failed on LLVM).
-    let check = block_on(t.execute(cmd("check", &[("id", &id)])))
+    let check = block_on(t.execute(test_clock(), cmd("check", &[("id", &id)])))
         .expect("keep_session=true must preserve the run, so check resolves the id");
     let state = as_json(&check)["state"].as_str().unwrap_or("").to_string();
     assert!(
@@ -434,12 +444,13 @@ fn stop_without_keep_session_drops_the_run() {
     mock.on_any(vec![mock_text("reply")]);
     let t = tool_router(mock.into_router());
 
-    let start = block_on(t.execute(cmd("start", &[("task", "stuff")]))).expect("start");
+    let start =
+        block_on(t.execute(test_clock(), cmd("start", &[("task", "stuff")]))).expect("start");
     let id = as_json(&start)["id"].as_str().unwrap().to_string();
 
-    block_on(t.execute(cmd("stop", &[("id", &id)]))).expect("stop");
+    block_on(t.execute(test_clock(), cmd("stop", &[("id", &id)]))).expect("stop");
 
-    let err = block_on(t.execute(cmd("check", &[("id", &id)])))
+    let err = block_on(t.execute(test_clock(), cmd("check", &[("id", &id)])))
         .expect_err("without keep_session the run must be gone");
     assert!(matches!(err, ToolError::InvalidArguments { .. }));
 }
@@ -467,7 +478,8 @@ fn child_tools_provisioned_on_sub_agent() {
         test_clock(),
     );
 
-    let result = block_on(t.execute(cmd("start", &[("task", "write something")]))).expect("start");
+    let result = block_on(t.execute(test_clock(), cmd("start", &[("task", "write something")])))
+        .expect("start");
     let json = as_json(&result);
     assert_eq!(json["status"], "running");
     assert!(!json["session_id"].as_str().unwrap().is_empty());
@@ -548,10 +560,10 @@ fn start_accepts_an_explicit_model() {
 
     // Exercises the `Some(Text)` arm of the `model` lookup rather than
     // falling back to the parent session's default.
-    let out = block_on(t.execute(start_args(vec![(
-        "model",
-        serde_json::Value::String("mock".into()),
-    )])))
+    let out = block_on(t.execute(
+        test_clock(),
+        start_args(vec![("model", serde_json::Value::String("mock".into()))]),
+    ))
     .expect("start with explicit model");
     assert_eq!(as_json(&out)["status"], "running");
 }
@@ -564,10 +576,10 @@ fn start_ignores_an_empty_model_and_uses_the_default() {
 
     // An empty string must NOT become ModelId::Name("") — the guard falls
     // through to the parent model, which is known to resolve.
-    let out = block_on(t.execute(start_args(vec![(
-        "model",
-        serde_json::Value::String(String::new()),
-    )])))
+    let out = block_on(t.execute(
+        test_clock(),
+        start_args(vec![("model", serde_json::Value::String(String::new()))]),
+    ))
     .expect("empty model falls back to the default");
     assert_eq!(as_json(&out)["status"], "running");
 }
@@ -578,10 +590,13 @@ fn start_accepts_a_system_prompt() {
     mock.on_any(vec![mock_text("ok")]);
     let t = tool_router(mock.into_router());
 
-    let out = block_on(t.execute(start_args(vec![(
-        "system",
-        serde_json::Value::String("be terse".into()),
-    )])))
+    let out = block_on(t.execute(
+        test_clock(),
+        start_args(vec![(
+            "system",
+            serde_json::Value::String("be terse".into()),
+        )]),
+    ))
     .expect("start with system prompt");
     assert_eq!(as_json(&out)["status"], "running");
 }
@@ -599,8 +614,11 @@ fn start_accepts_max_iterations_in_every_numeric_spelling() {
         mock.on_any(vec![mock_text("ok")]);
         let t = tool_router(mock.into_router());
 
-        let out = block_on(t.execute(start_args(vec![("max_iterations", arg.clone())])))
-            .unwrap_or_else(|e| panic!("max_iterations {arg:?} must be accepted: {e:?}"));
+        let out = block_on(t.execute(
+            test_clock(),
+            start_args(vec![("max_iterations", arg.clone())]),
+        ))
+        .unwrap_or_else(|e| panic!("max_iterations {arg:?} must be accepted: {e:?}"));
         assert_eq!(as_json(&out)["status"], "running");
     }
 }
@@ -617,7 +635,10 @@ fn start_rejects_a_zero_or_negative_max_iterations() {
         ] {
             let t = test_tool();
             let result = t
-                .execute(start_args(vec![("max_iterations", bad.clone())]))
+                .execute(
+                    test_clock(),
+                    start_args(vec![("max_iterations", bad.clone())]),
+                )
                 .await;
             let err = match result {
                 Err(e) => e,
@@ -643,10 +664,13 @@ fn start_rejects_an_unparseable_max_iterations() {
     block_on(async {
         let t = test_tool();
         let err = t
-            .execute(start_args(vec![(
-                "max_iterations",
-                serde_json::Value::String("lots".into()),
-            )]))
+            .execute(
+                test_clock(),
+                start_args(vec![(
+                    "max_iterations",
+                    serde_json::Value::String("lots".into()),
+                )]),
+            )
             .await
             .unwrap_err();
         match err {
@@ -669,8 +693,9 @@ fn start_returns_distinct_ids_per_delegation() {
     mock.on_any(vec![mock_text("ok")]);
     let t = tool_router(mock.into_router());
 
-    let a = block_on(t.execute(cmd("start", &[("task", "first")]))).expect("start a");
-    let b = block_on(t.execute(cmd("start", &[("task", "second")]))).expect("start b");
+    let a = block_on(t.execute(test_clock(), cmd("start", &[("task", "first")]))).expect("start a");
+    let b =
+        block_on(t.execute(test_clock(), cmd("start", &[("task", "second")]))).expect("start b");
 
     let id_a = as_json(&a)["id"].as_str().unwrap().to_string();
     let id_b = as_json(&b)["id"].as_str().unwrap().to_string();
@@ -695,12 +720,13 @@ fn result_while_paused_reports_not_done() {
     mock.on_any(vec![mock_text("ok")]);
     let t = tool_router(mock.into_router());
 
-    let start = block_on(t.execute(cmd("start", &[("task", "stuff")]))).expect("start");
+    let start =
+        block_on(t.execute(test_clock(), cmd("start", &[("task", "stuff")]))).expect("start");
     let id = as_json(&start)["id"].as_str().unwrap().to_string();
 
-    block_on(t.execute(cmd("pause", &[("id", &id)]))).expect("pause");
+    block_on(t.execute(test_clock(), cmd("pause", &[("id", &id)]))).expect("pause");
 
-    let err = block_on(t.execute(cmd("result", &[("id", &id)])))
+    let err = block_on(t.execute(test_clock(), cmd("result", &[("id", &id)])))
         .expect_err("a paused run is not done, so result must error");
     match err {
         ToolError::Execution { reason, .. } => {
@@ -721,13 +747,14 @@ fn paused_run_is_not_advanced_by_check() {
     mock.on_any(vec![mock_text("ok")]);
     let t = tool_router(mock.into_router());
 
-    let start = block_on(t.execute(cmd("start", &[("task", "stuff")]))).expect("start");
+    let start =
+        block_on(t.execute(test_clock(), cmd("start", &[("task", "stuff")]))).expect("start");
     let id = as_json(&start)["id"].as_str().unwrap().to_string();
 
-    block_on(t.execute(cmd("pause", &[("id", &id)]))).expect("pause");
+    block_on(t.execute(test_clock(), cmd("pause", &[("id", &id)]))).expect("pause");
 
     for _ in 0..3 {
-        let c = block_on(t.execute(cmd("check", &[("id", &id)]))).expect("check");
+        let c = block_on(t.execute(test_clock(), cmd("check", &[("id", &id)]))).expect("check");
         assert_eq!(as_json(&c)["state"], "Paused");
     }
 }
@@ -738,11 +765,12 @@ fn resume_after_pause_lets_the_run_progress_again() {
     mock.on_any(vec![mock_text("done text")]);
     let t = tool_router(mock.into_router());
 
-    let start = block_on(t.execute(cmd("start", &[("task", "stuff")]))).expect("start");
+    let start =
+        block_on(t.execute(test_clock(), cmd("start", &[("task", "stuff")]))).expect("start");
     let id = as_json(&start)["id"].as_str().unwrap().to_string();
 
-    block_on(t.execute(cmd("pause", &[("id", &id)]))).expect("pause");
-    block_on(t.execute(cmd("resume", &[("id", &id)]))).expect("resume");
+    block_on(t.execute(test_clock(), cmd("pause", &[("id", &id)]))).expect("pause");
+    block_on(t.execute(test_clock(), cmd("resume", &[("id", &id)]))).expect("resume");
 
     // After resuming, the run must be able to reach a terminal state.
     let done = poll_until_done(&t, &id, 200);
@@ -771,7 +799,7 @@ fn start_below_the_cap_is_allowed() {
         vec![],
         test_clock(),
     );
-    let out = block_on(t.execute(cmd("start", &[("task", "stuff")])))
+    let out = block_on(t.execute(test_clock(), cmd("start", &[("task", "stuff")])))
         .expect("depth 4 of max 5 must be allowed");
     assert_eq!(as_json(&out)["status"], "running");
 }
@@ -790,7 +818,7 @@ fn depth_cap_of_zero_refuses_all_delegation() {
             test_clock(),
         );
         let err = t
-            .execute(cmd("start", &[("task", "anything")]))
+            .execute(test_clock(), cmd("start", &[("task", "anything")]))
             .await
             .unwrap_err();
         match err {
@@ -843,7 +871,8 @@ fn store_factory_builds_fresh_stores_for_each_start() {
     );
 
     for task in ["first", "second"] {
-        let out = block_on(t.execute(cmd("start", &[("task", task)]))).expect("start");
+        let out =
+            block_on(t.execute(test_clock(), cmd("start", &[("task", task)]))).expect("start");
         assert_eq!(as_json(&out)["status"], "running");
     }
     assert_eq!(
@@ -861,7 +890,7 @@ fn a_failing_store_factory_fails_start() {
             Arc::new(|| async { Err::<(D, M), _>(StorageError::Backend("disk full".into())) }),
         );
         let err = t
-            .execute(cmd("start", &[("task", "anything")]))
+            .execute(test_clock(), cmd("start", &[("task", "anything")]))
             .await
             .unwrap_err();
         match err {
@@ -1044,7 +1073,8 @@ fn agent_tool_does_not_spin_while_sub_agent_waits() {
         WaitingProvider::new(Arc::clone(&polls), Duration::from_millis(500)).into_router(),
     );
 
-    let start = block_on(t.execute(cmd("start", &[("task", "wait for io")]))).expect("start");
+    let start =
+        block_on(t.execute(test_clock(), cmd("start", &[("task", "wait for io")]))).expect("start");
     let id = as_json(&start)["id"].as_str().unwrap().to_string();
 
     // Wait until the sub-agent has entered its generation loop and emitted
@@ -1061,12 +1091,12 @@ fn agent_tool_does_not_spin_while_sub_agent_waits() {
     // Drain the initial Pending/Ignore control items so the measured check
     // observes the Stream::Wait flood itself.
     for _ in 0..8 {
-        block_on(t.execute(cmd("check", &[("id", &id)]))).expect("warm-up check");
+        block_on(t.execute(test_clock(), cmd("check", &[("id", &id)]))).expect("warm-up check");
     }
 
     // One check must park on the wait, not drain through it.
     let t0 = Instant::now();
-    let check = block_on(t.execute(cmd("check", &[("id", &id)]))).expect("check");
+    let check = block_on(t.execute(test_clock(), cmd("check", &[("id", &id)]))).expect("check");
     let elapsed = t0.elapsed();
 
     let check_json = as_json(&check);
