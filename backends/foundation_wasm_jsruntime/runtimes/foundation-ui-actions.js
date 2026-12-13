@@ -102,11 +102,18 @@ function finishRequest(builder, request, stream, sequence) {
   return builder.asUint8Array();
 }
 
+function isSwitchChange(element, type) {
+  return type === "change" && element?.tagName === "INPUT" &&
+    element.classList?.contains("ewe-toggle") && element.type === "checkbox";
+}
+
 function encodeAction(name, el, event, type, state, stream, sequence, json) {
   const id = element => Number(element?.getAttribute("primal-id") ?? 0);
   const b = new wire.Builder();
   const mods = Number(!!event.altKey) | Number(!!event.ctrlKey) << 1 | Number(!!event.shiftKey) << 2 | Number(!!event.metaKey) << 3;
-  const value = event.type === "click" ? sheetSubmitField(el)?.value ?? el.value : el?.value;
+  let value = el?.value;
+  if (event.type === "click") value = sheetSubmitField(el)?.value ?? value;
+  if (isSwitchChange(el, type)) value = String(el.checked);
   const input = new wire.ActionInputT(type, json === null ? String(value ?? "") : null, !!el?.checked, event.keyCode ?? 0, mods, id(el?.parentElement), json).pack(b);
   const ref = b.createString(name);
   const attachment = state && wire.ActionRequest.createStateVector(b, state);
@@ -237,6 +244,7 @@ export class WebActionManager {
     try {
       const ref = parseReference(reference);
       if (ref.error) return fail({ code: ref.error });
+      if (isSwitchChange(el, type) && (el.matches(":disabled") || el.hidden)) return;
       if (!parent && el.closest("[data-ewe-unavailable]")) return fail({ code: "UnavailableAction" });
       const registry = this.deps.registry;
       const entry = registry.lookup(ref.origin, ref.name, "web");

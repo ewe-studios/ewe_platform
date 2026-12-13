@@ -163,6 +163,7 @@ fn frame_tree(
     minimum: u32,
     root: Option<u32>,
 ) -> Result<Tree, LowerError> {
+    let language = ctx.inner().get::<foundation_i18n::RenderLanguage>();
     let layout = Layout::new(html)?;
     let count = layout.span()?;
     let minimum = minimum.max(layout.minimum()?);
@@ -188,6 +189,7 @@ fn frame_tree(
         },
         &layout,
         root,
+        language.as_deref(),
     )
 }
 
@@ -242,7 +244,7 @@ pub fn mount<S: Serialize + ?Sized>(
     out: &ActionReceiver,
     state: Option<&S>,
 ) -> ActionResult {
-    let mut tree = build(html, options, &Layout::new(html)?, None)?;
+    let mut tree = build(html, options, &Layout::new(html)?, None, None)?;
     tree.ops.push(append(parent, tree.root));
     queue(out, tree, None, state)
 }

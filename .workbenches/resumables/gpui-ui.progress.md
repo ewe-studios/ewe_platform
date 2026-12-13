@@ -2,7 +2,13 @@
 
 12 December 2026 · [Follow-up pull request #2123][followup-pr] · [Pull request #2086][pr] merged into `master` at `855ad2c6c`
 
-Send all worker changes through [pull request #2123][followup-pr] on [`feature/gpui-ui-followup`][followup].
+## Current acceptance checkout
+
+Use `.worktrees/foundation-ui-platforms` for native acceptance work on [pull request 2151](https://github.com/ewe-studios/ewe_platform/pull/2151).
+The [test directory](../../backends/foundation_ui_native/tests/acceptance) contains Hello, Greeting and Choose.
+The checkout includes the history of `gpui-renderer` through `0d2e437fa`. The earlier worker assignments below describe the previous checkout.
+
+## Previous handoff
 
 The shared examples are Hello, Greeting, and Gallery. They cover local and server rendering on desktop, browser, Android, and iOS.
 The inspection work verifies the running interface by name and retains capture evidence.
@@ -50,7 +56,7 @@ These names identify workbench ownership. The issue tables record GitHub state s
 | --- | --- | --- |
 | Coordinator | `.worktrees/consolidated-ui`, old consolidated branch at `4c814e1f3` with local drafts | Own follow-up review, push coordination, Gallery decisions, and the desktop input isolation draft. Verified #2109 and #2110 closures. |
 | finish_sol | `.worktrees/hello-test-extraction`, `feature/gpui-ui-followup` | Own the hosted audit and mobile acceptance. Review closure evidence for #2093. Triage #2101, #2106, and #2112. |
-| kit_study | `.worktrees/gpui-renderer`, detached checkout at `b05625f84` | Own Gallery and GPUI Kit research. Verified the media route fix for #2114. Triage #2117 after active work. |
+| kit_study | Former `gpui-renderer` checkout | The platform branch includes the Gallery and GPUI Kit research. |
 | handoff | `.worktrees/hello-test-extraction` for this update | Maintain this inventory and resume record. Coordinate checkout changes with finish_sol. |
 | Unassigned | No checkout assigned | Review the older issue groups below with the owner before handoff. |
 
@@ -61,7 +67,7 @@ Historical branches include `feature/gpui-renderer`, `feature/foundation-inspect
 ### Local drafts to preserve
 
 - In `consolidated-ui`, preserve the modified `stories/02-submit-greeting/greeting-test-plan.md` and untracked `stories/02-submit-greeting/design/isolated-input.md`.
-- In `gpui-renderer`, preserve the four untracked `research/gpui-kit*.md` files and `stories/03-browse-image-gallery/research/02-collection-service-and-cursors.md`.
+- The platform branch tracks the four GPUI Kit notes and the Gallery collection research.
 - The paths above are under `.workbenches/ewe_desktop_ui` in each checkout. Keep the local `.agents` changes in the main and consolidated checkouts.
 
 ## Delivered work and verification
@@ -157,7 +163,7 @@ The sync ring supports scheduled and manual refreshes. The File menu supports ad
 Implement in the `ui_gallery` package under `examples/ui_gallery`.
 The pending executable specification is `gallery_spec` at `tests/acceptance/gallery/mod.rs`.
 Reuse the shared host fixtures and keep per-case files, server data, and aliases independent.
-The separate GPUI Kit research drafts remain in the `gpui-renderer` worktree.
+See the [GPUI Kit research](../ewe_desktop_ui/research/gpui-kit.md) in the platform checkout.
 
 ### Desktop input and remaining validation
 

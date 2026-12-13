@@ -103,6 +103,8 @@ foundation_connectrpc = { path = "backends/foundation_connectrpc", version = "0.
 foundation_connectrpc_auth = { path = "backends/foundation_connectrpc_auth", version = "0.0.2", default-features = false }
 foundation_connectrpc_codegen = { path = "backends/foundation_connectrpc_codegen", version = "0.0.7" }
 foundation_context = { path = "backends/foundation_context", version = "0.0.5" }
+foundation_i18n = { path = "backends/foundation_i18n", version = "0.0.1", default-features = false }
+foundation_i18n_build = { path = "backends/foundation_i18n_build", version = "0.0.1" }
 # Pure core infrastructure primitives shared by more than one crate (spec 92
 # feature 13). The SigV4 signer lives here.
 foundation_infracore = { path = "backends/foundation_infracore", version = "0.0.1" }
@@ -114,6 +116,8 @@ foundation_gcp_kms_types = { path = "backends/foundation_gcp_kms_types", version
 foundation_errstacks = { path = "backends/foundation_errstacks", version = "0.0.4" }
 foundation_ui_connectrpc = { path = "backends/foundation_ui_connectrpc", version = "0.1.1" }
 foundation_ui_runtime = { path = "backends/foundation_ui_runtime", version = "0.0.9" }
+foundation_ui_template = { path = "backends/foundation_ui_template", version = "0.0.1" }
+foundation_ui_traits = { path = "backends/foundation_ui_traits", version = "0.0.7" }
 foundation_ui_wire = { path = "backends/foundation_ui_wire", version = "0.0.8" }
 foundation_api_common = { path = "backends/foundation_api_common", version = "0.0.2" }
 rustix = "1.1.4"
@@ -233,6 +237,9 @@ serde_json = { version = "1.0.114" }
 rmp = "0.8"
 rmp-serde = "1.3"
 toml = { version = "0.9" }
+proc-macro2 = "1.0.107"
+syn = "2.0.119"
+unic-langid = "0.9.6"
 toml_edit = { version = "0.22" }
 # Uniform resource locator (URL) parsing. The bootstrap payload of agent-rpc
 # checks that its address is an HTTP or HTTPS URL (spec 83 feature 03).

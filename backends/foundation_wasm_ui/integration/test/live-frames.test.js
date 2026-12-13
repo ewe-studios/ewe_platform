@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FoundationWasm } from "../../../foundation_wasm/runtime/foundation-wasm.js";
-import * as ui from "../../runtimes/foundation-wasm-ui.js";
-import * as w from "../../runtimes/foundation-ui-wire.js";
-import { installFrameRuntime } from "../../runtimes/foundation-ui-frames.js";
+import * as ui from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
+import * as w from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-wire.js";
+import { installFrameRuntime } from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-frames.js";
 import { MockDocument } from "../mock-dom.js";
 
 const frame = (seq, text, id=42) => {

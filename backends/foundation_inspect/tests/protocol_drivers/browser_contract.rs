@@ -41,13 +41,21 @@ pub(crate) struct AuthoredBodyCopy {
     pub terms: [(&'static str, &'static str); 3],
 }
 
+pub(crate) enum SeparatorLimitExample {
+    ListItems,
+    TermElements,
+    TermDepth,
+}
+
 pub(crate) struct BodyCopyObservation {
     pub snapshot: Snapshot,
     pub content_preserved: bool,
+    pub complete_snapshot: Option<Snapshot>,
 }
 
 pub(crate) trait BodyCopyProtocol {
     fn read_body_copy(&mut self, copy: AuthoredBodyCopy) -> BodyCopyObservation;
+    fn read_body_copy_with_limit(&mut self, example: SeparatorLimitExample) -> BodyCopyObservation;
 }
 
 pub(crate) struct DeferredCheck {
@@ -76,6 +84,7 @@ pub(crate) struct RuntimeStartup {
     pub application_text: String,
     pub inspection_available: bool,
     pub inspected_heading: Option<String>,
+    pub partial_copy: Option<bool>,
     pub loaded_scripts: Vec<BrowserScript>,
 }
 

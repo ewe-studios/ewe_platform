@@ -10,6 +10,7 @@ mod html;
 mod markup;
 mod parts;
 mod platform_types;
+mod text;
 
 pub use html::{
     AttrName, Html, HtmlTag, IntoAttrValue, IntoHtml, ATTR_CLASS, ATTR_ID, ATTR_NAMES, ATTR_STYLE,
@@ -17,6 +18,7 @@ pub use html::{
 };
 pub use parts::{AttrPart, EventPart, Part, TextPart};
 pub use platform_types::*;
+pub use text::{accepts_author_text, HtmlText};
 
 /// Hidden re-exports for `foundation_macros::html!` codegen: the generated
 /// code must name alloc types without knowing whether the calling crate is
@@ -27,4 +29,5 @@ pub mod __macro {
     pub use alloc::string::{String, ToString};
     pub use alloc::vec;
     pub use alloc::vec::Vec;
+    pub use foundation_i18n::{package_namespace, Message, MessageKey};
 }

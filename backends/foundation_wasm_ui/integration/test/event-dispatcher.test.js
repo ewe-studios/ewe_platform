@@ -10,7 +10,7 @@ import {
   resolveFunctionRef,
   parseCallbackId,
   callbackDeliver,
-} from "../../runtimes/foundation-wasm-ui.js";
+} from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
 import { MockDocument } from "../mock-dom.js";
 
 function deliverSpy() {

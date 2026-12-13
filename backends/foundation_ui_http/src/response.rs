@@ -1,6 +1,7 @@
 //! Select and finalize a view response for one request.
 use crate::{html, http, Html};
 
+use foundation_i18n::RenderLanguage;
 use foundation_signals::MultiThreadedRuntime;
 use foundation_ui_runtime::action::{encode_updates, Context};
 use foundation_ui_runtime::view::{full_view, ViewIds};
@@ -340,7 +341,8 @@ impl ViewBody {
                     .ctx
                     .get::<foundation_ui_wire::vocab::TokenTable>()
                     .unwrap_or_default();
-                html::write(&tree, &tokens, out, self.document)
+                let language = session.ctx.get::<RenderLanguage>();
+                html::write(&tree, &tokens, language.as_deref(), out, self.document)
             }
             Response::Json(value) => value.write_json(out),
             Response::Frame(body) => {

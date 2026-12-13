@@ -8,6 +8,11 @@ import { measureBodyCopy } from "./body-copy.js";
 const headings = "h1, h2, h3, h4, h5, h6";
 const footers = 'footer, [role="contentinfo"], #footer';
 const codeTags = new Set(["script", "style", "template", "noscript"]);
+const separatorLimits = {
+  "list-items": ["listItems", "List item scan"],
+  "term-elements": ["termElements", "List term element search"],
+  "term-depth": ["termDepth", "List term depth"],
+};
 
 function headingText(element) {
   const pending = [...element.childNodes].reverse();
@@ -40,7 +45,15 @@ export class BrowserFacts {
 
   constructor(document, { body = {} } = {}) {
     this.#document = document;
-    this.#bodyLimits = { listItems: 2000, minimumGroup: 3, termCharacters: 60, termWords: 6, ...body };
+    this.#bodyLimits = {
+      listItems: 2000,
+      minimumGroup: 3,
+      termCharacters: 60,
+      termWords: 6,
+      termElements: 32,
+      termDepth: 3,
+      ...body,
+    };
   }
 
   #identity(element) {
@@ -75,6 +88,10 @@ export class BrowserFacts {
     if (facts.includes("body-copy")) {
       snapshot.body_copy = measureBodyCopy(this.#document, this.#bodyLimits);
       if (!snapshot.body_copy) notes.push("The document has no body.");
+      for (const limit of snapshot.body_copy?.separator_limits ?? []) {
+        const [key, label] = separatorLimits[limit];
+        notes.push(`${label} reached its limit of ${this.#bodyLimits[key]}.`);
+      }
     }
     if (!facts.includes("headings")) return snapshot;
 

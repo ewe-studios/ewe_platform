@@ -2,10 +2,10 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {FoundationWasm} from "../../../foundation_wasm/runtime/foundation-wasm.js";
-import * as wire from "../../runtimes/foundation-ui-wire.js";
-import * as ui from "../../runtimes/foundation-wasm-ui.js";
-import {FrameApplicator, installFrameRuntime, base64urlDecode, splitFrames} from "../../runtimes/foundation-ui-frames.js";
-import {registerWebBehaviour} from "../../runtimes/foundation-ui-behaviours.js";
+import * as wire from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-wire.js";
+import * as ui from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
+import {FrameApplicator, installFrameRuntime, base64urlDecode, splitFrames} from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-frames.js";
+import {registerWebBehaviour} from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-behaviours.js";
 import {MockDocument} from "../mock-dom.js";
 
 const fixture = name => Uint8Array.from(readFileSync(new URL("../../../foundation_ui_wire/fixtures/"+name+".bin", import.meta.url)));
@@ -576,7 +576,7 @@ test("DrawingSurface registers its final name and releases the native target on 
 });
 
 test("a named form gives its submit button the one sibling field", async () => {
-  const {sheetSubmitField} = await import("../../runtimes/foundation-ui-frames.js");
+  const {sheetSubmitField} = await import("../../../foundation_wasm_jsruntime/runtimes/foundation-ui-frames.js");
   const input = {
     tagName: "INPUT", disabled: false, hidden: false, value: "Sam",
     hasAttribute: key => key === "primal:onsubmit",

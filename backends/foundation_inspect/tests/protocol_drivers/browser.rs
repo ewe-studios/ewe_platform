@@ -16,8 +16,8 @@ use std::{
 
 use ewe_specs::Fixture;
 use foundation_browser::{
-    Page,
     test::{Harness, TestConfig},
+    Page,
 };
 use foundation_inspect::shared::{CheckResult, Snapshot};
 
@@ -25,7 +25,7 @@ use super::browser_contract::{
     ApplicationProfile, AuthoredBodyCopy, AuthoredOutline, BodyCopyObservation, BodyCopyProtocol,
     BrowserScript, DeferredCheck, FallbackProtocol, LiveOutlineProtocol, OutlineCaptureProtocol,
     OutlineLevels, OutlineRevision, PackageDeliveryProtocol, PackageObservation,
-    RuntimeDeliveryProtocol, RuntimeStartup,
+    RuntimeDeliveryProtocol, RuntimeStartup, SeparatorLimitExample,
 };
 use super::inspection::HeadingProtocol;
 use super::native::Native;
@@ -41,11 +41,12 @@ struct RawRuntimeStartup {
     application_text: String,
     inspection: bool,
     inspected_heading: Option<String>,
+    partial_copy: Option<bool>,
     requests: Vec<String>,
 }
 
 fn runtime_assets() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../foundation_wasm_ui/runtimes")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../foundation_wasm_jsruntime/runtimes")
 }
 
 fn bundle_name(profile: ApplicationProfile) -> &'static str {
@@ -61,7 +62,10 @@ impl RuntimeDeliveryProtocol for Browser {
     }
 
     fn open_application(&mut self, profile: ApplicationProfile) -> RuntimeStartup {
-        let html = "<!doctype html><main id=application><h2>Accounts</h2></main>";
+        let html = concat!(
+            "<!doctype html><main id=application><h2>Accounts</h2></main>",
+            "<ul><li>A — Label</li></ul>"
+        );
         with_assets(html, runtime_assets(), |page, mount| {
             let script = json_path(mount, bundle_name(profile));
             let data = page.eval(&format!(
@@ -76,12 +80,15 @@ impl RuntimeDeliveryProtocol for Browser {
                             }});
                             await app.boot();
                             const tools = globalThis.FoundationUiInspection;
-                            const snapshot = tools && new tools.BrowserFacts(document)
-                                .capture({{target: 'accounts', facts: ['headings']}});
+                            const snapshot = tools && new tools.BrowserFacts(document, {{body: {{listItems: 0}}}})
+                                .capture({{target: 'accounts', facts: ['headings', 'body-copy']}});
                             const delivery = {{
                                 application_text: mount.textContent,
                                 inspection: Boolean(tools),
                                 inspected_heading: snapshot?.headings[0]?.text ?? null,
+                                partial_copy: snapshot
+                                    ? snapshot.body_copy.separator_limits?.includes('list-items') ?? false
+                                    : null,
                                 requests: performance.getEntriesByType('resource').map(resource => new URL(resource.name).pathname),
                             }};
                             await app.close();
@@ -119,6 +126,7 @@ impl RuntimeDeliveryProtocol for Browser {
                 application_text: loaded.application_text,
                 inspection_available: loaded.inspection,
                 inspected_heading: loaded.inspected_heading,
+                partial_copy: loaded.partial_copy,
                 loaded_scripts,
             })
         })
@@ -226,20 +234,67 @@ impl BodyCopyProtocol for Browser {
             write!(html, "<li>{term} — {description}</li>").expect("Render a definition");
         }
         html.push_str("</ul>");
-        with_page(&html, |page| {
-            let data = page.eval(
-                "(() => {
-                    const before = document.body.innerHTML;
-                    const snapshot = inspectionFacts.capture({target:'body.html',facts:['body-copy']});
-                    return {snapshot, unchanged: before === document.body.innerHTML};
-                })()",
-            )?;
-            Ok(BodyCopyObservation {
-                snapshot: read(&data, "snapshot"),
-                content_preserved: read(&data, "unchanged"),
-            })
-        })
+        capture_body_copy(&html, ("{listItems: 3}", None))
     }
+
+    fn read_body_copy_with_limit(&mut self, example: SeparatorLimitExample) -> BodyCopyObservation {
+        let mut html = String::from("<!doctype html>");
+        let limit = match example {
+            SeparatorLimitExample::ListItems => {
+                html.push_str("<p>One — two — three — four — five — six — seven — eight.</p>");
+                ("{listItems: 7}", Some("{listItems: 8}"))
+            }
+            SeparatorLimitExample::TermElements => ("{termElements: 1}", Some("{termElements: 2}")),
+            SeparatorLimitExample::TermDepth => ("{termDepth: 1}", Some("{termDepth: 2}")),
+        };
+        html.push_str("<ul>");
+        for term in [
+            "Plan", "Cost", "Limit", "Group", "Usage", "Billing", "Access", "Storage",
+        ] {
+            match example {
+                SeparatorLimitExample::ListItems => {
+                    write!(html, "<li>{term} — Basic settings</li>")
+                }
+                SeparatorLimitExample::TermElements => {
+                    write!(
+                        html,
+                        "<li><strong>{term}</strong> — basic settings<span></span></li>"
+                    )
+                }
+                SeparatorLimitExample::TermDepth => {
+                    write!(
+                        html,
+                        "<li><span><strong>{term}</strong> — basic settings</span></li>"
+                    )
+                }
+            }
+            .expect("Render a definition");
+        }
+        html.push_str("</ul>");
+        capture_body_copy(&html, limit)
+    }
+}
+
+fn capture_body_copy(html: &str, (limits, recheck): (&str, Option<&str>)) -> BodyCopyObservation {
+    with_page(html, |page| {
+        let recheck = recheck.unwrap_or("null");
+        let data = page.eval(&format!(
+            "(() => {{
+                const before = document.body.innerHTML;
+                const capture = body => new inspection.BrowserFacts(document, {{body}})
+                    .capture({{target:'body.html',facts:['body-copy']}});
+                const snapshot = capture({limits});
+                const recheck = {recheck};
+                const complete = recheck && capture(recheck);
+                return {{snapshot, complete, unchanged: before === document.body.innerHTML}};
+            }})()",
+        ))?;
+        Ok(BodyCopyObservation {
+            snapshot: read(&data, "snapshot"),
+            content_preserved: read(&data, "unchanged"),
+            complete_snapshot: read(&data, "complete"),
+        })
+    })
 }
 
 impl FallbackProtocol for Browser {

@@ -1,0 +1,90 @@
+# Findings
+
+## 13 December 2026
+
+A source module can export a control, several parts, state, and events.
+The local Kit registry lists 83 demonstrations. It does not measure host support.
+The first browser document can bypass frame generation. Test document output separately from full frames and named updates.
+A filename can equal a translated command. Only the author can identify which occurrence forms a message.
+The [source map](source-map.md) lists each of the 83 gallery panels and 45 Base examples once.
+The gallery registers the Shell panel only outside WebAssembly (Wasm).
+The Kit application menu offers French in `crates/story/src/app_menus.rs`.
+The File and Fichier comparison is a Foundation example.
+The virtual list demo scrolls to row 50. The Foundation scenarios require it to keep a logical selection.
+The attachment demo supplies retry and remove callbacks. The Foundation scenarios specify draft preservation and late completion.
+
+An empty catalog pattern is a valid translation. A missing pattern uses the source.
+A catalog pattern that adds an unknown placeholder uses the source. Doubled braces in a catalog pattern display literal braces.
+Look up the complete author pattern before inserting values. A file name that contains braces then displays those braces unchanged.
+Use the same pattern parser for catalog validation and rendering. Both paths then agree on literal braces and named arguments.
+
+The explicit catalog export and build use the same source scanner.
+A source walk sees both sides of Rust conditions. It cannot expand macros that generate code.
+The catalog checks the package namespace and the source pattern before it selects a translation.
+An explicit namespace keeps package identity when the checkout moves.
+Writing one compiled table removes deleted locale entries on the next successful build.
+
+The portable switch already has an enabled flag, a checked flag and a change binding.
+The desktop host rejects this node before rendering. The GPUI switch now supplies the role and checked state through one click handler.
+The same handler receives keyboard, pointer and accessibility activation.
+Keep the switch name stable across a named update. A new wire identifier then routes the next action to the replacement node.
+The Android and browser hosts send different text values for a switch change. The hosts now send `true` or `false` with the checked flag.
+An ordinary checkbox keeps its form value. A portable switch changes only its action value.
+See the [desktop switch issue](https://github.com/ewe-studios/ewe_platform/issues/2152) and [portable switch issue](https://github.com/ewe-studios/ewe_platform/issues/2153).
+
+The browser changes the visible check state during native input, before the named action reply arrives.
+Wait for the applied frame count to change before checking focus and the resulting state.
+The browser check uses the same Rust fixture and the production script for both initial representations.
+
+Keep authorship with each markup text value. Replacing a label with private text then removes authorship, even when the spelling is identical.
+A named swap takes one catalog snapshot. A catalog change during property conversion takes effect on the next swap.
+An option without an explicit value uses its body text as form data. Keep that text and text area contents literal.
+The markup library needs pattern types only. The frame and browser writers enable the context feature.
+
+The template parser keeps the source location of each complete message and visible attribute.
+An `Either` condition can contain Rust statements. The scanner reads it as a block to find explicit messages.
+Each parsed template serves both the compiler and the catalog scanner. They share the list of visible attributes.
+The legacy receiver writes raw static text. The scanner leaves that automatic text outside the catalog until the receiver can resolve it.
+
+The Kit crate roots declare the file modules. The gallery and Base showcase declare the demonstrations.
+A name can appear in several layers. Match the layer and the name before checking its story and source line.
+A complete inventory can still assign two rows to the wrong stories. Compare each delivery list with its source map group.
+
+The browser test files kept their old runtime import paths after the JavaScript source moved.
+Node could not load any of the 17 test files. The package jobs now run those tests against the source crate.
+See [issue 2156](https://github.com/ewe-studios/ewe_platform/issues/2156).
+
+Use module names to find the source. Use the root catalog to find parts within a module.
+Compare the module lists and the deliverable text with the story catalogs so all views of the scope agree.
+
+Use the full source pattern to find a message in the locale exports.
+Use separate author keys when messages share a source pattern and have different meanings.
+A missing default stores the source pattern. An empty reviewed value stays empty.
+Cargo repeats a build if it watches a missing file. Watch the package directory to detect new catalog files.
+The unchanged consumer build stays fresh after this change. See [issue 2163](https://github.com/ewe-studios/ewe_platform/issues/2163).
+
+The web component crate supplies browser presentation. The portable switch uses the shared wire vocabulary and a named action.
+A behavior name can reach several hosts. The component still needs a host control and a matching interaction check on each one.
+The numeric field stores a number, so its committed value cannot retain text with trailing characters during correction.
+
+Standalone workspaces keep their own Cargo lockfiles. The template parser dependency reaches several of them through `foundation_macros`.
+Refresh the locks with each standalone manifest. Use locked dependency resolution to check the result.
+The master merge also brings the AgentRPC dependency change in [issue 2155](https://github.com/ewe-studios/ewe_platform/issues/2155).
+
+## Component ownership
+
+Kit separates switch interaction from presentation, but both layers use desktop types. Foundation can share the change rule while each adapter manages focus.
+The shared view can serve all four platforms. The `NativePlatform` enumeration lists only desktop, iOS and Android.
+A shared web method does not imply a browser target in `NativeCore`. See the [decision](WORKBENCH.md#component-ownership).
+
+Sharing the rendering runtime lets applications adopt cross-platform controls without changing their host.
+
+## Inspection ownership
+
+The current `foundation_gpui` package supplies window inspection. The native desktop host uses upstream GPUI for rendering.
+Platform adapters can share measurements without duplicating browser sessions, test runners or design rules.
+
+## Native acceptance checkout
+
+The Hello and Greeting Git trees match across both checkouts. The parent test directory differs because the platform branch adds Choose.
+Compare individual suites and their registration before copying tests. Check ignored research backups separately.

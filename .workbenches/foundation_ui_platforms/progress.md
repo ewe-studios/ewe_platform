@@ -1,0 +1,92 @@
+# Progress
+
+## 13 December 2026
+
+The owner approves a new worktree, workbench and implementation.
+The coordinator assigns the Foundation libraries and platform integration to platform_owner.
+The independent reviewer checks the eight groups without tools.
+The first design includes the review corrections for focus, private values, accessible names and updates outside a changed subtree.
+The worktree is `.worktrees/foundation-ui-platforms`. The branch is `feature/foundation-ui-platforms`.
+The consolidated destination is [pull request 2151](https://github.com/ewe-studios/ewe_platform/pull/2151).
+The [offline check](checks/source-map/check.md) passes on macOS for eight stories and 25 Gherkin scenarios.
+It checks 83 Kit panels, 45 Base examples and the relative links in 31 documents.
+Nine temporary test copies confirm that the check rejects invalid records and a different Kit revision.
+Implementation and host checks remain open.
+
+`foundation_i18n` resolves complete messages through a render language and catalog snapshot.
+Nine tests pass on macOS. Formatting, linting, and the WebAssembly compile check pass.
+The next change carries authored messages through full frames, named updates, and the first browser document.
+
+The resolver now shares its pattern parser with the catalog build. All ten resolver tests and linting pass on macOS.
+Consuming packages can supply a catalog namespace through their build script.
+
+The explicit message catalog builds and resolves translations in the consumer package.
+Six build tests and two consumer tests pass on macOS. Formatting and linting pass.
+A Cargo build observes source additions, edits and deletions, and catalog changes.
+The compiled output keeps sorted keys. Restoring the inputs restores the original output bytes.
+The source map check passes for eight stories, 28 scenarios, 83 Kit panels and 45 Base examples.
+Automatic template extraction needs the shared classifier and a matching consumer proof.
+
+[Change a setting](stories/02-choose/STORY.md) has [Rust cases](../../backends/foundation_ui_native/tests/acceptance/choose/desktop.rs) for an enabled switch and a locked switch.
+The cases check the Foundation frame, the change action and the named update on macOS.
+The Android core and Swift renderer tests check disabled and duplicate change requests.
+[Headless Chrome](checks/chrome-switch/check.md) checks Tab, Space, touch, focus, accessible state and the locked switch.
+The same Rust fixture serves the initial document in light mode and the initial frame in dark mode.
+The check can save screenshots in `.artefacts/foundation-ui-platforms/switch`.
+Pending checks include screen reader speech, Android and iOS device interaction, and live desktop behavior.
+Browser-local Rust delivery and the full host matrix stay open.
+
+The shared renderer resolves authored text and labels for full views and named swaps.
+The first browser document uses the same language context and emits its language tag.
+The runtime, browser response, markup, browser runtime, and component tests pass on macOS.
+The isolated markup library also compiles for Wasm without the context crate.
+The next checks cover reactive browser updates, preserving focus during a language change, and live host behavior.
+
+The catalog scanner and the compiler now use one template parser and author text classifier.
+Nine catalog tests and six consumer tests pass on macOS. Formatting and strict linting pass.
+The generated catalog renders French text and accessible labels in a full view and a named swap.
+The consumer checks Arabic text with right-to-left direction. It also checks private values and protected attributes.
+The 35 runtime view tests pass, including the check for 22 invalid template forms.
+Qualified template paths take part in extraction. Legacy receiver translation and live language switching stay open.
+
+The eight [delivery lists](source-map.md) specify behavior, source lines, rules and checks for every item in the inventory.
+The [offline check](checks/source-map/check.md) passes on macOS for 81 Base modules, 86 Component modules, 83 panels, and 45 examples.
+It also checks 28 Gherkin scenarios and links in 43 documents. Fifteen temporary changes verify that invalid entries fail the check.
+
+The browser integration command passes on macOS with 206 tests. One test skips because the legacy fixture is absent.
+The component suite passes all 15 tests with a mock document. The test imports use the actual JavaScript runtime crate.
+
+The workbench and each story show their Component and Base module names. The [root catalog](catalog.md) lists the parts each module supplies.
+The offline check compares these lists with all eight story catalogs and verifies links in 44 documents.
+
+The catalog build writes the same source-first map in Tom's Obvious, Minimal Language (TOML) and JavaScript Object Notation (JSON).
+Every message has English, Chinese, French, Japanese and Cantonese values.
+The build keeps reviewed inputs and accepts both generated formats as input.
+On macOS, 15 generator tests, seven consumer tests, formatting and strict linting pass.
+A Cargo build checks source and catalog changes. Restoring the inputs restores both output files byte for byte.
+An unchanged consumer build stays fresh. See [issue 2163](https://github.com/ewe-studios/ewe_platform/issues/2163).
+
+The [web component review](web-components.md) maps each browser control and behavior to the eight stories.
+The review records 53 passing Rust component tests, three passing matrix tests, and 206 passing Node tests on macOS.
+The Chrome switch result supplies real browser evidence for the portable control. The other host cases remain open.
+
+Pull request 2151 merges the current `master` and refreshes 35 standalone Cargo lockfiles.
+The full dependency gate checks 42 nested manifests on macOS after preparing the service sources.
+The browser suites still pass 206 tests with one legacy fixture skip. See [issue 2155](https://github.com/ewe-studios/ewe_platform/issues/2155).
+
+## Component ownership
+
+The owner agrees that `foundation_ui` owns shared components and platform adapters. The design keeps browser, server and native delivery. The owner confirms that `foundation_ui_native` stays separate and retains its current responsibilities. The rename and migration remain pending. See the [decision](WORKBENCH.md#component-ownership).
+
+## Platform inspection plan
+
+The [runtime catalog](runtime-catalog.md) assigns inspection to four platform modules in `foundation_ui`.
+Hello and Greeting retain their application checks. The implementation and live host checks remain open.
+
+All nine feature plans now identify their runtime checks. The catalog covers mobile libraries, device tools and generated applications.
+
+## Native acceptance checkout
+
+The platform branch contains all 76 Hello and Greeting acceptance files from `gpui-renderer` at `0d2e437fa`.
+The native manifest and shared test helpers match. The platform branch also registers Choose.
+The [resume record](../resumables/gpui-ui.progress.md) directs workers to this checkout.

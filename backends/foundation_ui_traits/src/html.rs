@@ -1,5 +1,5 @@
 //! WHY: The `html!` macro, the signal system, and the DOM-op encoders all need a
-//! lightweight, dependency-free HTML tree plus a compact wire identity for tag and
+//! lightweight HTML tree plus a compact wire identity for tag and
 //! attribute names. Known names are assigned `u16` IDs (decision G12/G13/G14) so the
 //! wire carries 3 bytes instead of a string for the overwhelmingly common cases.
 //!
@@ -16,7 +16,8 @@ use alloc::borrow::Cow;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use crate::Part;
+use crate::{HtmlText, Part};
+use foundation_i18n::Message;
 
 // ─── Known tag IDs ─────────────────────────────────────────────────────────────
 //
@@ -398,11 +399,11 @@ pub struct Html {
     /// Element tag; `None` for text / grouping nodes.
     pub tag: Option<HtmlTag>,
     /// Attribute name/value pairs.
-    pub attributes: Vec<(AttrName, Cow<'static, str>)>,
+    pub attributes: Vec<(AttrName, HtmlText)>,
     /// Child nodes.
     pub children: Vec<Html>,
     /// Text content for text nodes.
-    pub text: Option<Cow<'static, str>>,
+    pub text: Option<HtmlText>,
     /// Reactive binding descriptors emitted by the `html!` macro.
     pub parts: Vec<Part>,
     /// The root's REGISTERED wire id when this tree was mounted by the
@@ -430,7 +431,16 @@ impl Html {
     #[must_use]
     pub fn text(content: impl Into<Cow<'static, str>>) -> Self {
         Self {
-            text: Some(content.into()),
+            text: Some(HtmlText::from(content.into())),
+            ..Self::new()
+        }
+    }
+
+    /// A text node that resolves a complete authored message when the host renders it.
+    #[must_use]
+    pub fn message(message: Message) -> Self {
+        Self {
+            text: Some(HtmlText::authored(message)),
             ..Self::new()
         }
     }
@@ -445,6 +455,25 @@ impl Html {
     #[must_use]
     pub fn is_element(&self) -> bool {
         self.tag.is_some()
+    }
+
+    /// Reports whether body text is display content for this element.
+    #[must_use]
+    pub fn accepts_authored_body(&self) -> bool {
+        let Some(tag) = self.tag.as_ref().and_then(HtmlTag::name) else {
+            return true;
+        };
+        if ["script", "style", "textarea"]
+            .iter()
+            .any(|raw| raw.eq_ignore_ascii_case(tag))
+        {
+            return false;
+        }
+        !tag.eq_ignore_ascii_case("option")
+            || self.attributes.iter().any(|(name, _)| {
+                name.name()
+                    .is_some_and(|name| name.eq_ignore_ascii_case("value"))
+            })
     }
 }
 
@@ -467,6 +496,12 @@ pub trait IntoHtml {
 impl IntoHtml for Html {
     fn into_html(self) -> Html {
         self
+    }
+}
+
+impl IntoHtml for Message {
+    fn into_html(self) -> Html {
+        Html::message(self)
     }
 }
 
@@ -502,6 +537,12 @@ impl IntoHtml for &str {
 }
 
 impl IntoHtml for String {
+    fn into_html(self) -> Html {
+        Html::text(self)
+    }
+}
+
+impl IntoHtml for Cow<'static, str> {
     fn into_html(self) -> Html {
         Html::text(self)
     }

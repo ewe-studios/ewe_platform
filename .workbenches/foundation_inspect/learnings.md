@@ -128,3 +128,23 @@ The direct rule serves tools that cannot load WebAssembly and improves warm resp
 - The named element collector retains the element identity through a text edit.
 - The Chrome DevTools Protocol (CDP) image shows the browser viewport.
 - Use the viewport scope for this image. Native window and display captures use their own scope.
+
+## Partial list evidence
+
+- A short list scan can lower the separator count and cause a false em-dash finding.
+- The nested label search can stop at an element count or depth limit. Each limit has its own reason.
+- A matching label makes the search complete for that item. Empty work at an exact limit leaves the count complete.
+- Keep the measured count and limit reasons in the snapshot. The evaluator uses the reasons to return unknown.
+- Version one snapshots without limit reasons stay readable. A replay cannot recover limits that the original collector did not record.
+
+## Runtime profile test paths
+
+- The browser runtime moves to the Foundation WebAssembly JavaScript Runtime crate in pull request 2079.
+- The prior directory makes both profile cases fail before Chromium opens. The independent package case can still pass.
+- Regenerate the tools bundle from both changes when a second branch modifies a runtime source file.
+
+## Standalone lock validation
+
+- A root workspace dependency change can affect multiple standalone locks. The Plan check stops at the first stale file.
+- Run full locked metadata for each manifest to find all stale locks. Firecracker needs its prepared path dependencies first.
+- Regenerate with the master manifests to get the shared correction. The template branch has additional compiler dependencies.

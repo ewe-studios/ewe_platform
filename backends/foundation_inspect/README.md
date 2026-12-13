@@ -27,6 +27,10 @@ After a page edit, use the same collector to read a new snapshot.
 Retain the first snapshot when a reviewer needs to replay its findings.
 Request `body-copy` to collect the text and separator count for the em-dash rule.
 Pass this snapshot to the Rust core or the explicit Wasm adapter for evaluation.
+Set `body.listItems`, `body.termElements`, or `body.termDepth` in the collector options to change the scan limits.
+The defaults are 2,000 list items, 32 elements per term search, and three element levels.
+A stopped scan keeps its partial count and lists the limits in `body_copy.separator_limits`.
+The em-dash rule returns `unknown` for this snapshot.
 
 An app page that already loads `bundle.tools.js` can use `globalThis.FoundationUiInspection`.
 This object exposes the collector, runner, and direct evaluator classes.

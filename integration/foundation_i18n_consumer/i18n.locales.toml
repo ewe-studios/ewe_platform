@@ -1,0 +1,46 @@
+[File]
+fr = "Fichier"
+ja = "ファイル"
+yue = "檔案"
+zh = "文件"
+zh-Hant = "檔案"
+
+[Hidden]
+fr = ""
+
+["Template command"]
+fr = "Commande"
+
+["Template action"]
+fr = "Action de commande"
+
+["Template heading"]
+ar = "الأوامر"
+fr = "Titre"
+
+["Image description"]
+fr = "Description de l'image"
+
+["Standalone emphasis"]
+fr = "Mis en valeur"
+
+["Active branch"]
+fr = "Branche active"
+
+["Inactive branch"]
+fr = "Branche inactive"
+
+["Nested template"]
+fr = "Modèle imbriqué"
+
+["Nested explicit"]
+fr = "Message imbriqué"
+
+["Named update"]
+fr = "Mise à jour"
+
+["Named update label"]
+fr = "Libellé de mise à jour"
+
+["Photo {current} of {total}"]
+ja = "{total}枚中{current}枚目"

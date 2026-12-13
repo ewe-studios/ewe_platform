@@ -1124,3 +1124,8 @@ The notes identify reusable behavior, the styled parts, and the limits of the ho
 The study leaves the Ewe dependency choice open. No Kit build or host test runs in this study.
 
 [Study index](research/gpui-kit.md) · [Base inventory](research/gpui-kit-base.md) · [Component inventory](research/gpui-kit-components.md)
+
+## Platform inspection plan
+
+The [runtime catalog](../foundation_ui_platforms/runtime-catalog.md) assigns inspection to four platform modules in `foundation_ui`.
+Hello and Greeting retain their application checks. The implementation and live host checks remain open.
