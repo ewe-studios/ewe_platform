@@ -14,8 +14,20 @@ On 14 December 2026, branch `fix/2260-importer-async` starts from master revisio
 The importer now awaits the disk builder through its existing cancellation race.
 The boundary check passes 1 test, the importer suite passes 15 tests, and the registry suite passes 7 tests on this candidate.
 The importer tests include stalled Docker cancellation and cleanup.
-The Linux-only release layer route and Windows output comparison still need their assigned host checks.
+The Windows output comparison still needs its assigned host check.
 Track the blocking-drive regression in [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260).
+
+## Master verification for issues 2218, 2228, and 2234
+
+At [master revision `c090346bc`](https://github.com/ewe-studios/ewe_platform/commit/c090346bcc07ddcfc483bcea092292d3f8973edc), the importer suite passes 15 tests in 48.91 seconds on Apple Silicon.
+The registry suite passes 7 tests in 57.67 seconds on the same revision, including both blob-retention checks.
+The 15 importer tests also pass on Dark Tower Linux at [candidate `1217d48b6`](https://github.com/ewe-studios/ewe_platform/commit/1217d48b6714d902bd32c51136b4e08a6e03a02d).
+The candidate differs from master only in the async builder wait at `build_and_commit`.
+The Linux-only `stage_release_python` route is unchanged from master.
+The Linux importer suite and explicit Linux compile check pass.
+The compile log is `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/linux-check.log`.
+Issues [2218](https://github.com/ewe-studios/ewe_platform/issues/2218), [2228](https://github.com/ewe-studios/ewe_platform/issues/2228), and [2234](https://github.com/ewe-studios/ewe_platform/issues/2234) are verified on master.
+Windows output comparison remains open. Three Windows guests were active on Dark Tower and were left untouched.
 
 ## Done
 
@@ -52,8 +64,8 @@ Track the blocking-drive regression in [issue 2260](https://github.com/ewe-studi
 - Passed all seven registry tests on Apple Silicon after adding the timestamp patch.
 - Imported and independently verified the 256 MiB Alpine disk on Dark Tower. `e2fsck` passed five checks, and `debugfs` confirmed Alpine 3.22.8.
 - Booted the disk with Firecracker 1.18.0. The guest printed Alpine 3.22.8 and exited in three seconds. The temporary state was removed.
-- Keep [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218) open until the patch reaches master.
-- Keep [issue 2234](https://github.com/ewe-studios/ewe_platform/issues/2234) open until the release layer reader reaches master.
+- Verified [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218) at master revision `c090346bc`.
+- Verified [issue 2234](https://github.com/ewe-studios/ewe_platform/issues/2234) with the Linux importer suite at candidate `1217d48b6`.
 
 ## Next
 
