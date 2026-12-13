@@ -18,7 +18,7 @@ Install repaired the firmware, reused verified guest archives, and booted Alpine
 The branch contains the signed downloader and self-execution changes at `978046a77` and `6cbd2e4ec`.
 
 Check the current pull request 2177 jobs before repeating previous checks.
-Master `f8b59f815` passes the focused Cloudflare zones check. GitHub closed #1702 and #1802. After merge, verify master before closing #802, #1005, #2174, #2175, #2183, and #2193.
+Master `f8b59f815` passes the focused Cloudflare zones check. GitHub closed #1702 and #1802. After merge, verify master before closing #802, #2174, #2175, #2183, and #2193.
 Dark Tower passes `rustup run nightly-2026-09-20 cargo check --locked --offline --profile uat -p foundation_deployment_cloudflare --no-default-features --features zones` at draft `511340bb8` and master `f8b59f815`. Generated verification confirms exact hashes for both files. `DnsRecordsAddressOnlyPatch` remains at `zones/mod.rs:3528`. The initial internal `cloudflare_zones` flag missed bundled dependencies. This focused check does not replace wider Clippy checks. GitHub closes #1702 and #1802 after master verification.
 Use the approved [Cloudflare capability checks](../../tasks/05-cloudflare/task.md#capability-checks) and [cloud key lifecycle](../../tasks/06-release-and-safety/task.md) for independent work.
 
@@ -70,7 +70,7 @@ Owner decision for #931 is recorded in [Task 04](../../tasks/04-agent-lifecycle/
 [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264) checks the instance delivery column before adding it. The fresh and older table migration tests pass on macOS.
 [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197) checks all index column names before it selects a migration. Three local tests pass on macOS.
 [#2196](https://github.com/ewe-studios/ewe_platform/issues/2196) makes the scope limit and name claim atomic. Index version two adds an optional claim token.
-Master `c090346bc` contains the original version-one migration from #2177, its first-request migration note, and its restart fixture. #1005 remains open on GitHub.
+Master `c090346bc` passes the original index migration and restart fixture with Wrangler 4.170.0. GitHub confirms #1005 is complete. [Master proof](https://github.com/ewe-studios/ewe_platform/issues/1005#issuecomment-7682473421)
 
 The old guard reports 25 violations after it reads the pinned Firecracker submodule.
 The updated guard passes with 17 allowlisted reads and zero violations in that prepared checkout.
@@ -114,7 +114,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | The public key type exposes `list_from_json`. The existing RSA key-list regression passed on Apple Silicon. | Review the issue for closure. |
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | The exact master Worker at `11ac769c1` keeps its D1 client registration and credential revocation after a Miniflare restart. Master already documents the thin and durable modes. | Closed after master verification. |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | The Apple Silicon Miniflare check resets the exact signed fixture owner when both owners hold the same instance name. Both instances survive their resets and are removed independently. | Pull request 2172 merged the verified fix. GitHub closed the issue. |
-| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | The candidate migrates the composite and scoped layouts in one D1 batch. The restart test verifies owner records, old object addresses and scoped recreation. | The combined check passes in pull request 2177. Verify master after merge. |
+| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | The candidate migrates the composite and scoped layouts in one D1 batch. The restart test verifies owner records, old object addresses and scoped recreation. | The exact master fixture passes at `c090346bc`. GitHub closed the issue. |
 | [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | The deployed Worker used the real Workers AI binding over both client protocols. The receipt records the Worker version, module digest, terminal events, and cleanup. | Closed on master and hosted evidence. |
 | [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | The Linux container ran the pinned local language model. A later Cloudflare deployment returned 19 model text events and one completion. | Closed on master and hosted evidence. |
 
@@ -250,7 +250,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | low | Closed | GitHub closed this issue. See the report for its disposition. | foundation_agent_rpc no longer records a client's last-seen time |
 | [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Closed | Closed on master | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | medium | Closed | GitHub closed this issue. See the report for its disposition. | foundation_agent_rpc: the thin orchestrator keeps instances per isolate |
-| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Open | Migration verified in #2177 on fresh, composite, and scoped databases. Existing object addresses remain. | foundation_agent_rpc: the D1 object_key index needs a migration note |
+| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Closed | Master `c090346bc` passes fresh, composite, scoped, and restart checks. Existing object addresses remain. | foundation_agent_rpc: the D1 object_key index needs a migration note |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | low | Closed | Completed on master #2172. Combined registry migration and scoped reset pass in local Miniflare. | foundation_agent_rpc: the test reset hook needs one owner |
 
 ### Model catalog and inference
