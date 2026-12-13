@@ -37,3 +37,16 @@ The basic interactions agree. [Issue 2256](https://github.com/ewe-studios/ewe_pl
 Android system dialogs can cover the selected application during a cold emulator start.
 The driver waits for the title, action and count in the requested package.
 Repeat the complete scenario without intervention before reporting a clean result.
+
+The Apple simulator can start slowly during concurrent builds.
+The dedicated iPhone SE simulator completes the test as the load falls.
+The Apple test result and server action log confirm that the driver changes the count twice.
+
+Xcode resolves the application library before it runs the build phases.
+A clean on-device project fails with exit code 65 when the library is absent.
+The test driver must run the existing preparation task first. Server projects have no application library.
+See [issue 2261](https://github.com/ewe-studios/ewe_platform/issues/2261).
+
+The development shell selects Cranelift, a compiler backend that rejects the simulator target.
+Use the LLVM backend for the preparation command in this configuration.
+[Issue 1458](https://github.com/ewe-studios/ewe_platform/issues/1458) tracks the separate application build.

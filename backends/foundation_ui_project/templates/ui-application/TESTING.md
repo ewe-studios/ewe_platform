@@ -47,7 +47,10 @@ cargo test --manifest-path application/Cargo.toml --test acceptance -- --ignored
 
 Install Xcode on macOS. Select a simulator identifier from `xcrun simctl list devices available`.
 Replace the example value. Open the result bundle in Xcode to see the captures.
-
+{% if HOST != "server" %}
+The driver runs `ewe_ui task run app:prepare --target ios` before Xcode loads the application library.
+Put `ewe_ui` on the command path or set `EWE_UI_BIN` to its absolute path.
+{% endif %}
 ```sh
 export EWE_IOS_UDID=SIMULATOR_IDENTIFIER
 cargo test --manifest-path application/Cargo.toml --test acceptance -- --ignored --exact counter::ios

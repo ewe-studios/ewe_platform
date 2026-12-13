@@ -36,7 +36,11 @@ The release packages lack the negotiated server entry point. See [issue 1731](ht
 The Apple project uses the checkout Swift package in a temporary verification copy.
 The simulator build produces the application and test runner.
 The Mac load exceeds 500 during startup with three simulators active.
-The operator stops only the dedicated test simulator. No iOS interaction result is available from that run.
+The operator stops only the dedicated test simulator.
+A fresh iPhone SE simulator with iOS 27 runs the server starter in 119.93 seconds.
+The Apple test result reports one pass. The Rust server receives exactly two increment actions.
+The driver exports all three screenshots under `ios-server`.
+[Issue 2253](https://github.com/ewe-studios/ewe_platform/issues/2253) is closed.
 
 The generated Android server project passes on a dedicated Android 16 emulator.
 The test checks the title and all three counts in 27.14 seconds.
@@ -59,3 +63,20 @@ A dedicated Android 16 emulator runs the application with local Rust actions.
 The first run needs two unrelated system dialogs dismissed.
 A second run passes without intervention in 12.86 seconds and captures the title and all three counts.
 The worktree keeps both Android results and all three browser capture sets separately.
+
+## Prepare the Apple application before testing
+
+A clean on-device project first fails with Xcode exit code 65.
+The generated driver now runs the existing Rust preparation task before Xcode loads the project.
+The task builds both Apple library variants. Xcode skips the duplicate preparation phase.
+Server projects omit the task.
+All 11 generator integration tests pass on macOS after this change.
+
+The on-device check starts without generated bindings.
+The driver creates the application library, application and test runner.
+The operator interrupts the Xcode test when simulator startup overloads the Mac.
+The same application then runs on a separate, already active test simulator.
+Two direct taps on Increment produce 0, 1 and 2 in order.
+The worktree keeps screenshots and accessibility snapshots under `.artefacts/foundation-ui-platforms/story-mobile/ios-starter-local-*`.
+This proves the application interaction separately. The complete on-device Xcode run remains unverified.
+See [issue 2261](https://github.com/ewe-studios/ewe_platform/issues/2261).

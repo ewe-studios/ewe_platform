@@ -34,7 +34,17 @@ pub fn run(scenario: Scenario) -> Result {
         Err(_) => command,
     };
     foundation_core::valtron::block_on_future_scoped(async {
-        simulator.run(command).await?;
+{% if HOST != "server" %}        let tool = std::env::var_os("EWE_UI_BIN").unwrap_or_else(|| "ewe_ui".into());
+        let prepare = foundation_tasks::ProcessCommand::new(tool)
+            .current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".."))
+            .args(["task", "run", "app:prepare", "--target", "ios"]);
+        let prepare = match std::env::var("CARGO_PROFILE_DEV_CODEGEN_BACKEND").as_deref() {
+            Ok("cranelift") => prepare.env("CARGO_PROFILE_DEV_CODEGEN_BACKEND", "llvm"),
+            _ => prepare,
+        };
+        simulator.run(prepare).await?;
+        let command = command.arg("EWE_UI_NATIVE_PREPARED=YES");
+{% endif %}        simulator.run(command).await?;
         for step in 0..scenario.counts.len() {
             let directory = bundle.with_extension(format!("step-{step}"));
             simulator

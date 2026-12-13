@@ -64,6 +64,11 @@ fn assert_sample_tests(root: &Path, mask: u8, server: bool) {
         );
         if selected {
             let driver = std::fs::read_to_string(path).unwrap();
+            if target == "ios" {
+                assert_eq!(driver.contains("app:prepare"), !server);
+                assert_eq!(driver.contains("EWE_UI_NATIVE_PREPARED=YES"), !server);
+                assert_eq!(guide.contains("EWE_UI_BIN"), !server);
+            }
             assert_eq!(
                 driver.contains("EWE_COUNTER_SERVER"),
                 server && target != "web"
