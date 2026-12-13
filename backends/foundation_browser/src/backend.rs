@@ -54,6 +54,9 @@ pub(crate) trait Backend {
         })
     }
 
+    /// Select this tab in the browser.
+    fn activate(&self) -> Result<()>;
+
     /// Capture a full-page PNG screenshot (raw bytes).
     fn screenshot_png(&self) -> Result<Vec<u8>>;
 

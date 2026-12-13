@@ -4,3 +4,46 @@ The owner approves the [placement map](tasks/01-move-examples/task.md) on 14 Dec
 The Gallery storage change passes its browser checks before the move.
 The team records the file inventory and package contents before changing the paths.
 Keep both local Gallery servers running during the move.
+
+## Move verification, 14 December 2026
+
+The [placement task](tasks/01-move-examples/task.md) remains open.
+The [move checkpoint](https://github.com/ewe-studios/ewe_platform/commit/6a8ecf6169be1ad44433babaf41e2b58e9e07233) moves 564 tracked files.
+Every original path has one destination with the same file mode.
+The root example directory and its Git entries are gone.
+
+The Apple Silicon Mac checks all 34 independent manifests and 155 workspace packages.
+All 1,081 original Cargo targets remain present.
+Gallery adds a build script. The resource library adds a browser package test.
+The package lists of all 16 publishing parents match the earlier lists.
+
+The [master merge](https://github.com/ewe-studios/ewe_platform/commit/0014cce4b8fd93f7dc456a15764971f80d964eb5) adds a worker persistence check.
+The [check](../../backends/foundation_ai_agentrpc/examples/cf-agent-rpc/test/worker-persistence.mjs) keeps its exact contents under the new example directory.
+The syntax check and release workflow check pass.
+
+### Gallery browser checks
+
+The Mac passes 11 unit checks. The first headless run passes 123 of 125 acceptance checks.
+The two mode orders fail during startup. One isolated run misses the Red thumbnail.
+[Issue 2233](https://github.com/ewe-studios/ewe_platform/issues/2233) tracks the two-tab failure.
+
+On Dark Tower Linux, Chromium 152 times out on four of six background screenshots.
+All six checks pass when the driver selects the tab before input and capture.
+The driver verifies that the other tab stays hidden.
+Both independent browser database checks pass with the same SQLite worker.
+They cover concurrent access, cursor release, owner exit, rollback and browser restart.
+
+The full Linux Gallery suite passes 125 of 125 checks with tab selection.
+[Issue 2235](https://github.com/ewe-studios/ewe_platform/issues/2235) records files left after the last screenshot.
+The test now closes the restarted browser before the profile goes out of scope.
+Three further runs pass both mode orders and leave no profile files.
+The browser library compiles all 11 test targets with browser checks enabled on Linux.
+Both browser protocol implementations compile. The default test suite passes 23 checks.
+
+### Open checks
+
+The Mac still needs the updated Gallery checks and performance measurements.
+The automation suite passes 75 checks before the master merge. Repeat it with the new source guards.
+The counter example builds. The [introductory example](https://github.com/ewe-studios/ewe_platform/issues/2237) and [template example](https://github.com/ewe-studios/ewe_platform/issues/2238) still need build fixes.
+The llama.cpp build and platform alias test need the pinned submodule.
+Refresh the Todo browser assets after workspace changes.

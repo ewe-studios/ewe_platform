@@ -182,6 +182,11 @@ impl Backend for CdpBackend<'_> {
             .unwrap_or(Value::Null))
     }
 
+    fn activate(&self) -> Result<()> {
+        self.call("Page.bringToFront", json!({}))?;
+        Ok(())
+    }
+
     fn screenshot_png(&self) -> Result<Vec<u8>> {
         let res = self.call("Page.captureScreenshot", json!({ "format": "png" }))?;
         let data =

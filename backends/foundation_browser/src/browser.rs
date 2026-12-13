@@ -360,6 +360,24 @@ impl<'d> Page<'d> {
         crate::locator::Locator::new(self, selector, self.ctx)
     }
 
+    /// Select this tab. A visible browser can take desktop focus.
+    ///
+    /// # Errors
+    /// The browser cannot activate this page.
+    pub fn activate(&self) -> Result<()> {
+        self.backend.activate()
+    }
+
+    /// Check if the browser displays this document.
+    ///
+    /// # Errors
+    /// The browser cannot report document visibility.
+    pub fn is_document_visible(&self) -> Result<bool> {
+        Ok(serde_json::from_value(
+            self.eval("document.visibilityState === 'visible'")?,
+        )?)
+    }
+
     /// Navigate to `url` and wait for load to complete.
     ///
     /// # Errors

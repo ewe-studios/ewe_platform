@@ -8,3 +8,23 @@
 
 A Cargo package can keep a separate manifest inside another crate.
 Keep existing package boundaries when the application has separate browser builds or test targets.
+
+## Preserve package contents
+
+Check each publishing parent with `cargo package --list` before and after the move.
+A workspace manifest in the example directory can hide a parent's existing Rust examples.
+The [llama-cpp workspace](../../infrastructure/llama-cpp/examples/.workspace/Cargo.toml) keeps its manifest in a separate directory.
+The parent still includes [usage.rs](../../infrastructure/llama-cpp/examples/usage.rs).
+
+## Select the tab before browser input
+
+A browser can accept a click in a hidden document.
+A hidden document can delay rendering and prevent a screenshot.
+Select the tab before a user action in the private headless browser.
+Verify document visibility for both tabs. Keep the background database connection open.
+The [storage check](../../backends/foundation_db/integration/browser_rusqlite/tests/host/mod.rs) separately tests the shared connection during owner loss.
+
+A visible browser can take desktop focus when it activates a tab.
+The Gallery test activates tabs only in its private headless browser.
+In visible mode, a background tab can still delay a click or screenshot.
+The test does not move the desktop pointer or bring the browser to the foreground.

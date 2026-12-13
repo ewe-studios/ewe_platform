@@ -450,10 +450,11 @@ fn standalone_two_tabs<const REMOTE: bool>() -> Result<(), DriverError> {
     std::fs::create_dir_all(&directory)?;
     let ctx = foundation_core::env::host();
     let profile = TestBrowserProfile::create(directory, &ctx)?;
+    let headless = !web::is_headful();
     let launch = || {
         BrowserDriver::launch(
             LaunchConfig::chromium()
-                .headless(!web::is_headful())
+                .headless(headless)
                 .test_profile(profile.clone())
                 .ctx(ctx.clone()),
         )
@@ -474,10 +475,23 @@ fn standalone_two_tabs<const REMOTE: bool>() -> Result<(), DriverError> {
     open_gallery(&second, &second_url)?;
     wait_for_sync(&second)?;
 
-    for (page, name, pixel) in [
-        (&first, "Red.png", RED_PIXEL),
-        (&second, "Green.png", GREEN_PIXEL),
+    // Drive the selected tab. The other tab keeps its database connection.
+    let select_tab = |page: &Page<'_>, background: &Page<'_>| -> Result<(), DriverError> {
+        if headless {
+            page.activate()?;
+            assert!(page.is_document_visible()?, "Show the selected tab");
+            assert!(
+                !background.is_document_visible()?,
+                "Keep the other tab hidden"
+            );
+        }
+        Ok(())
+    };
+    for (page, background, name, pixel) in [
+        (&first, &second, "Red.png", RED_PIXEL),
+        (&second, &first, "Green.png", GREEN_PIXEL),
     ] {
+        select_tab(page, background)?;
         assert_eq!(page.locator("#application").attribute("data-error")?, None);
         page.locator("#file").click()?;
         page.locator("#file-menu").expect().to_be_visible()?;
@@ -491,11 +505,14 @@ fn standalone_two_tabs<const REMOTE: bool>() -> Result<(), DriverError> {
         page.locator(&selector).expect().to_be_visible()?;
     }
 
+    select_tab(&first, &second)?;
     open_gallery(&first, &first_url)?;
     wait_for_sync(&first)?;
     expect_shared_local_images(&first)?;
+    select_tab(&second, &first)?;
     second.locator("#file").click()?;
     second.locator("#file-menu").expect().to_be_visible()?;
+    select_tab(&first, &second)?;
     capture::<REMOTE>(&first, "standalone-two-tabs")?;
 
     drop(second);
@@ -507,7 +524,10 @@ fn standalone_two_tabs<const REMOTE: bool>() -> Result<(), DriverError> {
     open_gallery(&reopened, &first_url)?;
     wait_for_sync(&reopened)?;
     expect_shared_local_images(&reopened)?;
-    capture::<REMOTE>(&reopened, "standalone-after-browser-restart")
+    capture::<REMOTE>(&reopened, "standalone-after-browser-restart")?;
+    drop(reopened);
+    browser.close()?;
+    Ok(())
 }
 
 fn expect_shared_local_images(page: &Page<'_>) -> Result<(), DriverError> {

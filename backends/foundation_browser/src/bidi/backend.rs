@@ -91,6 +91,14 @@ impl Backend for BiDiBackend<'_> {
         }
     }
 
+    fn activate(&self) -> Result<()> {
+        self.call(
+            "browsingContext.activate",
+            json!({ "context": self.context }),
+        )?;
+        Ok(())
+    }
+
     fn screenshot_png(&self) -> Result<Vec<u8>> {
         let res = self.call(
             "browsingContext.captureScreenshot",
