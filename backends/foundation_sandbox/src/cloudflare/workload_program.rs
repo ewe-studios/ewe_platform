@@ -93,6 +93,7 @@ pub(super) async fn install_program(
     sandbox
         .calls()
         .start_workload_program(crate::shared::rpc::messages::ExecRequest {
+            background: false,
             exec_id: crate::shared::ids::ExecId::generate(ctx).to_string(),
             argv: begin.manifest.startup.clone(),
             env: Vec::new(),

@@ -1,12 +1,14 @@
 //! The execution scenarios: output, exit, signals and the end of the caller.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use proptest::prelude::*;
 use proptest::test_runner::RngSeed;
 
-use foundation_sandbox::native::slave::exec::check_executable;
+use foundation_sandbox::native::slave::exec::{check_executable, SessionTable};
 use foundation_sandbox::shared::error::{SandboxError, SlaveErrorCode};
+use foundation_sandbox::shared::ids::ExecId;
 use foundation_sandbox::shared::rpc::messages::ExecSignalRequest;
 
 use super::support::{
@@ -244,6 +246,167 @@ fn stream_drop_kills() {
         .exec(exec_request(&hex(30), &["true"]))
         .expect("the identifier is free");
     let _ = drain(stream);
+}
+
+/// The pending cancellation prevents the normal launch closure from running.
+#[test]
+fn pending_cancellation_prevents_launch() {
+    let sessions = Arc::new(SessionTable::new());
+    let id = hex(83).parse::<ExecId>().expect("an execution identifier");
+    let reservation = sessions
+        .reserve(id.clone(), 1, true)
+        .expect("the reservation");
+
+    for _ in 0..2 {
+        assert!(sessions.signal(&id, libc::SIGKILL).expect("cancellation"));
+    }
+    let error = reservation
+        .launch(|| panic!("a cancelled invocation must not launch"))
+        .err()
+        .expect("the cancellation prevents launch");
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::SlaveError {
+            code: SlaveErrorCode::SpawnFailed,
+            ..
+        }
+    ));
+
+    drop(reservation);
+    assert!(sessions.is_empty());
+    assert!(sessions.is_recently_finished(&id));
+}
+
+/// A response disconnect preserves an accepted background command and its output pipes.
+#[test]
+fn background_command_survives_disconnect() {
+    let dir = TempDir::new("background-continued");
+    let marker = dir.join("completed");
+    let slave = SlaveProcess::start("background-disconnect", None, 4);
+    slave.prepare(&plain_prepare_work());
+    let script = "sleep 1; printf '%064000d' 0; touch \"$1\"";
+    let mut request = exec_request(
+        &hex(78),
+        &[
+            "/bin/sh",
+            "-ec",
+            script,
+            "sh",
+            marker.to_str().expect("marker path"),
+        ],
+    );
+    request.background = true;
+    let stream = slave.caller.exec(request).expect("the invocation starts");
+    let (_, stream) = super::support::take_events(stream, 1);
+    drop(stream);
+    wait_until(|| marker.is_file(), Duration::from_secs(5));
+}
+
+/// An explicit cancellation uses the selected invocation in this guest.
+#[test]
+fn background_cancellation_keeps_the_other_command_running() {
+    let slave = SlaveProcess::start("background-cancel", None, 4);
+    slave.prepare(&plain_prepare_work());
+    let selected = hex(79);
+    let mut request = exec_request(&selected, &["/bin/sh", "-ec", "sleep 60 & echo $!; wait"]);
+    request.background = true;
+    let stream = slave.caller.exec(request).expect("the selected invocation");
+    let (events, stream) = super::support::take_events(stream, 2);
+    let selected_pid = started_pid(&events);
+    let child_pid = String::from_utf8(stdout_of(&events))
+        .expect("shell prints a process identifier")
+        .trim()
+        .parse()
+        .expect("the descendant's identifier");
+
+    let other = slave
+        .caller
+        .exec(exec_request(&hex(80), &["sleep", "60"]))
+        .expect("the independent invocation");
+    let (events, other) = super::support::take_events(other, 1);
+    let other_pid = started_pid(&events);
+
+    for _ in 0..2 {
+        slave
+            .caller
+            .exec_signal(ExecSignalRequest {
+                exec_id: selected.clone(),
+                signal: libc::SIGKILL,
+            })
+            .expect("the cancellation is accepted");
+    }
+    assert_eq!(exit_of(&drain(stream)), (None, Some(libc::SIGKILL)));
+    wait_until(
+        || !process_exists(selected_pid) && !process_exists(child_pid),
+        Duration::from_secs(2),
+    );
+    assert!(process_exists(other_pid));
+    drop(other);
+}
+
+/// Completion preserves the exit event when cancellation arrives afterward.
+#[test]
+fn background_completion_keeps_its_exit_and_identifier() {
+    let slave = SlaveProcess::start("background-completed", None, 4);
+    slave.prepare(&plain_prepare_work());
+    let id = hex(81);
+    let mut request = exec_request(&id, &["/bin/sh", "-c", "exit 7"]);
+    request.background = true;
+    let events = drain(slave.caller.exec(request.clone()).expect("the invocation"));
+    assert_eq!(exit_of(&events), (Some(7), None));
+
+    for _ in 0..2 {
+        slave
+            .caller
+            .exec_signal(ExecSignalRequest {
+                exec_id: id.clone(),
+                signal: libc::SIGKILL,
+            })
+            .expect("a completed invocation acknowledges cancellation");
+    }
+    let error = slave.caller.exec_error(request);
+    assert!(matches!(
+        error,
+        SandboxError::SlaveError {
+            code: SlaveErrorCode::AlreadyExists,
+            ..
+        }
+    ));
+}
+
+/// An invocation identifier has scope only inside its own sandbox.
+#[test]
+fn background_cancellation_cannot_cross_sandbox_boundaries() {
+    let first = SlaveProcess::start("background-owner", None, 4);
+    first.prepare(&plain_prepare_work());
+    let second = SlaveProcess::start("background-foreign", None, 4);
+    second.prepare(&plain_prepare_work());
+    let id = hex(82);
+    let mut request = exec_request(&id, &["sleep", "60"]);
+    request.background = true;
+    let stream = first.caller.exec(request).expect("the owner's invocation");
+    let (events, stream) = super::support::take_events(stream, 1);
+    let pid = started_pid(&events);
+    let cancellation = ExecSignalRequest {
+        exec_id: id,
+        signal: libc::SIGKILL,
+    };
+
+    let error = second
+        .caller
+        .exec_signal(cancellation.clone())
+        .expect_err("a different sandbox rejects the invocation");
+    assert_eq!(
+        slave_code(&error),
+        Some((SlaveErrorCode::NotFound.to_string(), None))
+    );
+    assert!(process_exists(pid));
+
+    first
+        .caller
+        .exec_signal(cancellation)
+        .expect("the owner can cancel");
+    assert_eq!(exit_of(&drain(stream)), (None, Some(libc::SIGKILL)));
 }
 
 /// The identifier is free after the program ended.

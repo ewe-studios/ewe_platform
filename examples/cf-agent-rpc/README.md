@@ -74,6 +74,20 @@ The fixture starts a local Worker with a model stub. Both creates must succeed.
 The model stub checks each owner's prompt history, and the fixture checks that both records are removed.
 The command fails if either fixture identity is missing.
 
+The local reset regression also creates the same instance name for separate signed fixture owners.
+The reset hook accepts `x-ewe-instance-scope` when the name belongs to more than one owner.
+An unscoped request still works when exactly one owner holds the name.
+The hook requires the `AGENT_RPC_TEST_RESET` variable.
+
+Run the regression on a machine with Wrangler and `worker-build` on its path.
+
+```sh
+cargo test --locked -p foundation_toolings --features cf-worker-tests --test cf_examples cf_agent_rpc_serves_connect
+```
+
+The fixture gives each run separate local database and object storage state.
+It checks each owner's instance after reset, destroys both instances, and removes the local state.
+
 ## Verify Workers AI over Connect and gRPC-Web
 
 Use a disposable Worker with a Workers AI model and its own instance store.

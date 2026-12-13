@@ -18,7 +18,7 @@ The remaining sections keep the original test evidence.
 | [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Static signed install and guest boot pass in draft | Staged AMD64 operator crashes in host name resolution on Arch Linux |
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Signed staged archive installs in draft | Sandbox installer rejects the packaged archive root directory |
 | [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
-| [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Storage repair and memory proof open | Bound memory use in BlobDelta file operations |
+| [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Bounded repair passes native tests. Integration open. | Bound memory use in BlobDelta file operations |
 
 Tower verifies the local version 6 inputs for #2076. The host queue retains the issue and its hosted producer requirement.
 
@@ -40,7 +40,7 @@ GitHub confirms six completed closures.
 
 The #891 request identifier reaches the command session. The test verifies a signal sent with that identifier.
 The first wire event still does not carry an identifier. Preserve the open issue for this case.
-The #2141 range operations and rename still read all file chunks. Retain this issue independently of #2142.
+The #2141 repair and #2142 overlay change have independent memory proofs.
 The other open items are #1137, #1799, #944, and #945.
 
 ### BlobDelta memory on master
@@ -58,6 +58,26 @@ All 15 existing BlobDelta tests pass.
 
 Memory increases with file size. The rename includes memory for the second stored copy until it removes the first copy.
 The raw samples are in `import-1637-master/blob-delta-probe.tsv` on Dark Tower.
+[#2141](https://github.com/ewe-studios/ewe_platform/issues/2141)
+
+### Bounded BlobDelta repair
+
+Dark Tower compares the current master `60469ec6c` with the repair using the same synthetic storage blocks.
+Each run uses 64-kibibyte blocks. The partial read and write each request four kibibytes.
+The table shows additional resident set size (RSS) above the loaded fixture.
+
+| File size in mebibytes | Master read / write / rename in kibibytes | Repair read / write / rename in kibibytes |
+| --- | --- | --- |
+| 16 | 16,092 / 32,452 / 32,324 | 128 / 184 / 128 |
+| 64 | 65,308 / 130,652 / 130,812 | 128 / 128 / 128 |
+| 143 | 147,436 / 293,788 / 293,724 | 128 / 128 / 128 |
+
+Native Linux and Windows each pass 23 blob delta tests and 18 provider adapter tests.
+Native Linux also passes all 98 downstream virtual file system tests.
+The macOS build passes the same tests before the final lint adjustment.
+The failure checks cover a partial write, a rename before and after commit, and cleanup retry.
+The legacy check reuses the original name and verifies that the moved file keeps its original data keys.
+The raw samples are in `blob-delta-60469ec6c` on Dark Tower.
 [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141)
 
 ### Native Docker source replay
@@ -86,7 +106,10 @@ An isolated check without getent preserves local installation with verified firm
 The same Arch-built operator installs and boots with Debian 13 GNU C Library 2.41 and Dark Tower virtualization.
 The local version 6 preset catalog installs with its checked archives and disposable signature.
 The [staged release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) gives the install commands.
-The [artifact-only hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536) checks the consolidated release.
+The first hosted package fails on a stale linked Firecracker dependency lock.
+The fixed linked graph passes Cargo metadata verification with `--locked`.
+The new artifact-only workflow starts from master revision `60469ec6c`.
+[Old package failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536/job/150885341522) · [Master package workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975)
 The producer artifact and the approved dual-architecture Docker registry reference are still required.
 
 ## Current work

@@ -316,8 +316,8 @@ fn connect_envelope(message: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A bearer access secret for the test host, and its public key.
-fn access_secret(ctx: &Ctx) -> (String, String) {
+/// Signed bearer credentials and their independent scopes for the test host.
+fn access_secrets(ctx: &Ctx) -> ([(String, String); 2], String) {
     use base64::Engine;
     use foundation_auth::secret::{SecretDomain, SecretIssuer, SecretRequest, SigningKey};
     use foundation_compact::Duration;
@@ -331,15 +331,28 @@ fn access_secret(ctx: &Ctx) -> (String, String) {
         ctx.clone(),
         Duration::from_hours(24),
     );
-    let token = issuer
-        .issue(&SecretRequest::access(
-            Duration::from_hours(1),
-            "https://agents.example.com",
-        ))
-        .expect("issue the access secret")
-        .encode()
-        .to_string();
-    (token, public)
+    let tokens = std::array::from_fn(|_| {
+        let secret = issuer
+            .issue(&SecretRequest::access(
+                Duration::from_hours(1),
+                "https://agents.example.com",
+            ))
+            .expect("issue the access secret");
+        let scope = foundation_auth::fingerprint::public_fingerprint_hex(secret.id().as_bytes());
+        (format!("Bearer {}", secret.encode().as_str()), scope)
+    });
+    assert_ne!(tokens[0].1, tokens[1].1);
+    (tokens, public)
+}
+
+struct WorkerState(PathBuf);
+
+impl Drop for WorkerState {
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::remove_dir_all(&self.0) {
+            eprintln!("could not remove local Worker state: {error}");
+        }
+    }
 }
 
 /// `cf-agent-rpc`: the Worker starts, answers CORS, refuses a forged header,
@@ -356,13 +369,20 @@ fn cf_agent_rpc_serves_connect() {
 
     let vendor = MockVendor::start(Vendor::WorkersAi);
     let ctx = Ctx::host();
-    let (token, public_key) = access_secret(&ctx);
+    let ([(bearer, first_scope), (second_bearer, second_scope)], public_key) = access_secrets(&ctx);
     let models = format!(
         "[{{\"name\":\"mock\",\"provider\":\"workers-ai\",\"model_id\":\"@cf/meta/llama-3.1-8b-instruct\",\"api_key_secret\":\"WORKERS_AI_API_TOKEN\",\"account_id\":\"mock\",\"base_url\":\"http://127.0.0.1:{}\"}}]",
         vendor.port
     );
+    let state_path = dir.join(".wrangler").join(format!("test-{first_scope}"));
+    std::fs::create_dir_all(state_path.parent().expect("parent directory"))
+        .expect("create local Worker state parent");
+    std::fs::create_dir(&state_path).expect("reserve fresh local Worker state");
+    let state = WorkerState(state_path);
     let worker = Miniflare::builder()
         .worker_dir(&dir)
+        .extra_arg("--persist-to")
+        .extra_arg(state.0.to_string_lossy())
         .compatibility_date("2025-09-01")
         .var("AGENT_RPC_PUBLIC_URL", "https://agents.example.com")
         .var("AGENT_RPC_MODELS", models)
@@ -372,15 +392,25 @@ fn cf_agent_rpc_serves_connect() {
         )
         .var("AGENT_RPC_CORS_ORIGINS", "https://app.example.com")
         .var("AGENT_RPC_TEST_RESET", "1")
+        .secret("AGENT_RPC_ARCHIVE_KEK", "42".repeat(32))
         .secret("WORKERS_AI_API_TOKEN", "mock")
         .secret("CLOUDFLARE_ACCOUNT_ID", "mock")
         .startup_timeout(Duration::from_secs(300))
         .build(ctx)
         .expect("start cf-agent-rpc under miniflare");
 
-    let bearer = format!("Bearer {token}");
     check_agent_auth(&worker, &bearer);
-    check_agent_instance(&worker, &bearer);
+    create_agent_instance(&worker, &bearer);
+    assert_eq!(reset_agent_instance(&worker, None), 200);
+
+    create_agent_instance(&worker, &second_bearer);
+    assert_eq!(reset_agent_instance(&worker, None), 404);
+    assert_eq!(reset_agent_instance(&worker, Some("unknown")), 404);
+    for scope in [first_scope, second_scope] {
+        assert_eq!(reset_agent_instance(&worker, Some(&scope)), 200);
+    }
+    assert!(agent_instance_present(&worker, &bearer));
+    assert!(agent_instance_present(&worker, &second_bearer));
 
     let mut chat = proto_string(1, "case-one");
     chat.extend(proto_string(2, "What is the capital of France?"));
@@ -409,6 +439,14 @@ fn cf_agent_rpc_serves_connect() {
         "the turn streamed events; stderr:\n{}",
         worker.stderr_tail()
     );
+    destroy_agent_instance(&worker, &bearer);
+    assert!(!agent_instance_present(&worker, &bearer));
+    assert!(agent_instance_present(&worker, &second_bearer));
+    destroy_agent_instance(&worker, &second_bearer);
+    assert!(!agent_instance_present(&worker, &second_bearer));
+}
+
+fn destroy_agent_instance(worker: &Miniflare, bearer: &str) {
     let destroy = proto_string(1, "case-one");
     let (destroy_status, _head, destroy_body) = worker
         .request_bytes(
@@ -417,7 +455,7 @@ fn cf_agent_rpc_serves_connect() {
             &[
                 ("Content-Type", "application/proto"),
                 ("Accept-Encoding", "identity"),
-                ("Authorization", bearer.as_str()),
+                ("Authorization", bearer),
             ],
             &destroy,
             Duration::from_secs(30),
@@ -498,7 +536,7 @@ fn check_agent_auth(worker: &Miniflare, bearer: &str) {
     );
 }
 
-fn check_agent_instance(worker: &Miniflare, bearer: &str) {
+fn create_agent_instance(worker: &Miniflare, bearer: &str) {
     let mut create = proto_string(1, "case-one");
     create.extend(proto_string(2, "mock"));
 
@@ -522,23 +560,26 @@ fn check_agent_instance(worker: &Miniflare, bearer: &str) {
         worker.stdout_tail(),
         worker.stderr_tail()
     );
+}
 
-    let (reset_status, _head, _reset_body) = worker
+fn reset_agent_instance(worker: &Miniflare, scope: Option<&str>) -> u16 {
+    let mut headers = vec![("x-ewe-instance", "case-one")];
+    if let Some(scope) = scope {
+        headers.push(("x-ewe-instance-scope", scope));
+    }
+    let (status, _head, _body) = worker
         .request(
             "POST",
             "/__test/reset",
-            &[("x-ewe-instance", "case-one")],
+            &headers,
             "",
             Duration::from_secs(20),
         )
         .expect("the object reset");
-    assert_eq!(
-        reset_status,
-        200,
-        "the instance object resets; stderr:\n{}",
-        worker.stderr_tail()
-    );
+    status
+}
 
+fn agent_instance_present(worker: &Miniflare, bearer: &str) -> bool {
     let (list_status, _head, list_body) = worker
         .request_bytes(
             "POST",
@@ -554,8 +595,5 @@ fn check_agent_instance(worker: &Miniflare, bearer: &str) {
         .expect("ListInstances");
     assert_eq!(list_status, 200, "ListInstances succeeds");
     let list_body = decode_body(&list_body);
-    assert!(
-        list_body.windows(8).any(|window| window == b"case-one"),
-        "the list names the instance; body: {list_body:?}"
-    );
+    list_body.windows(8).any(|window| window == b"case-one")
 }

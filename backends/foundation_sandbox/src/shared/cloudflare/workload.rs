@@ -29,6 +29,10 @@ pub(crate) const WORKLOAD_CANDIDATE_LABEL: &str = "ewe.workload-candidate";
 const WORKLOAD_SERVICE_PORT: &str = "workload:service-port";
 const WORKER_PUBLICATION: &str = "workload:worker";
 const RECORD: &str = "workload:receipt";
+const OWNER: &str = "workload:owner";
+
+/// The reserved header on private requests to the workload object.
+pub const WORKLOAD_OWNER_HEADER: &str = "ewe-forwarded-workload-owner";
 
 /// The limits for one prepared workload in a Cloudflare deployment.
 #[derive(Clone, Debug)]
@@ -85,6 +89,33 @@ impl WorkloadOwner {
             project,
             fingerprint: Sha256::digest(secret.expose().as_bytes()).into(),
         }
+    }
+
+    /// Identify a caller by the issuer and subject of a verified Access assertion.
+    #[must_use]
+    pub fn from_access(project: HostIdentity, issuer: &str, subject: &str) -> Self {
+        let fingerprint = Sha256::new()
+            .chain_update(b"ewe-cloudflare-access-workload-v1")
+            .chain_update((issuer.len() as u64).to_be_bytes())
+            .chain_update(issuer.as_bytes())
+            .chain_update(subject.as_bytes())
+            .finalize()
+            .into();
+        Self {
+            project,
+            fingerprint,
+        }
+    }
+
+    /// Decode authority delivered by the trusted Worker to its own project object.
+    ///
+    /// # Errors
+    /// Rejects absent, malformed, or foreign-project authority.
+    pub fn from_private_header(project: &HostIdentity, value: Option<&str>) -> SandboxResult<Self> {
+        value
+            .and_then(|value| serde_json::from_str::<Self>(value).ok())
+            .filter(|owner| owner.project() == project)
+            .ok_or_else(|| SandboxError::Unauthorized.into())
     }
 }
 
@@ -263,6 +294,18 @@ impl WorkloadSlot {
         self.write(&pending).await
     }
 
+    /// Verify the receipt owner before opening an activation response stream.
+    ///
+    /// # Errors
+    /// Reports an expired or foreign receipt, or a storage error.
+    pub async fn authorize_receipt(&self, ctx: &Ctx, owner: &WorkloadOwner) -> SandboxResult<()> {
+        let _access = self.access.lock().await;
+        if self.active(ctx).await?.owner != *owner {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        Ok(())
+    }
+
     /// Claim the verified bytes once, or read the result of a completed activation.
     /// # Errors
     /// Reports an expired, unverified, or foreign receipt, or a storage error.
@@ -302,6 +345,43 @@ impl WorkloadSlot {
             begin: Box::new(pending.begin),
             bytes: Box::pin(bytes),
         })
+    }
+
+    /// Bind an Access workload to its owner before activation can select it.
+    ///
+    /// # Errors
+    /// Reports a foreign owner or a storage error.
+    pub async fn bind_owner(&self, owner: &WorkloadOwner) -> SandboxResult<()> {
+        let _access = self.access.lock().await;
+        if let Some(current) = self.bound_owner().await? {
+            return if &current == owner {
+                Ok(())
+            } else {
+                Err(SandboxError::Unauthorized.into())
+            };
+        }
+        let bytes =
+            serde_json::to_vec(owner).map_err(|_| invalid("cannot encode workload owner"))?;
+        self.storage
+            .put_blob(OWNER, &bytes)
+            .await
+            .map_err(|error| blob_error(&error).into())
+    }
+
+    /// Read the owner of an Access workload after its upload receipt expires.
+    ///
+    /// # Errors
+    /// Reports invalid data or a storage error.
+    pub async fn bound_owner(&self) -> SandboxResult<Option<WorkloadOwner>> {
+        self.storage
+            .get_blob(OWNER)
+            .await
+            .map_err(|error| blob_error(&error))?
+            .map(|bytes| {
+                serde_json::from_slice(&bytes)
+                    .map_err(|_| invalid("cannot decode workload owner").into())
+            })
+            .transpose()
     }
 
     /// Record the selected workload and remove its staged archive.

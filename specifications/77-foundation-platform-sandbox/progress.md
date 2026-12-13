@@ -2240,3 +2240,11 @@ Build commit starts at 136.7895 seconds. The command publishes and exits at 143.
 The resulting portable disk passes all five read-only file system checks.
 Removal keeps the original Docker image and leaves no private guest control group.
 [Local Docker build guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#build-a-sandbox-image-from-a-local-docker-image)
+
+### 13 December 2026: Cancel one managed command
+
+Linux AMD64 passes 74 guest tests, including pending launch and repeated cancellation.
+Apple Silicon Docker runs a Linux Arm64 guest and passes the managed cancellation test.
+The selected command exits on signal 9. Another command exits with its expected code.
+The test stops the sandbox and checks the guest command path.
+See [Cancel one command](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#cancel-one-command-in-a-managed-sandbox).

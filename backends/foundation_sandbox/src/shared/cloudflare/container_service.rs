@@ -13,7 +13,8 @@ use futures::{Stream, StreamExt};
 
 use crate::shared::cloudflare::CloudflareConfig;
 use crate::shared::container::{ContainerControl, ContainerId};
-use crate::shared::control::{exec_session_with_id, SandboxProvider};
+use crate::shared::control::handle::exec_session_with_policy;
+use crate::shared::control::SandboxProvider;
 use crate::shared::error::SandboxError;
 use crate::shared::handles::ExecFileCalls;
 use crate::shared::ids::{ExecId, SandboxId};
@@ -260,13 +261,14 @@ impl ContainerService for ContainerControlService {
                 .map(std::time::Duration::from_millis),
             user: exec_request.user,
         };
-        let mut exec = exec_session_with_id(
+        let mut exec = exec_session_with_policy(
             self.ctx.clone(),
             self.limits.clone(),
             Arc::clone(&self.calls),
             command,
             exec_id,
             self.spawn.clone(),
+            exec_request.background,
         )
         .await
         .map_err(|error| self.connect_error(&error))?;

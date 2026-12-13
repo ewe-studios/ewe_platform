@@ -100,6 +100,7 @@ impl GuestServices {
         let mut delay = self.limits.start_retry_backoff;
         while !self.stopping.load(Ordering::Acquire) {
             let request = ExecRequest {
+                background: false,
                 exec_id: ExecId::generate(ctx).to_string(),
                 argv: service.command().to_vec(),
                 env: service.env().to_vec(),
@@ -148,7 +149,7 @@ impl GuestServices {
         if self.stopping.swap(true, Ordering::AcqRel) {
             return;
         }
-        let sessions = self.sessions.snapshot();
+        let sessions = self.sessions.close();
         for session in &sessions {
             signal(session, libc::SIGTERM);
         }

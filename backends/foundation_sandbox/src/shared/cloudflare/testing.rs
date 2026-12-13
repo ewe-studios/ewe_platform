@@ -1106,6 +1106,7 @@ pub fn control_exec_request_with_argv(
     let request = crate::shared::rpc::messages::Scoped {
         sandbox_id: id.to_string(),
         inner: crate::shared::rpc::messages::ExecRequest {
+            background: false,
             exec_id: exec_id.to_string(),
             argv: argv
                 .iter()

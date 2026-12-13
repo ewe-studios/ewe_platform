@@ -240,6 +240,9 @@ pub struct PrepareResponse {
 pub struct ExecRequest {
     /// The execution identifier that the caller chose, in `ExecId` shape.
     pub exec_id: String,
+    /// Keep an accepted invocation running after the response closes.
+    #[serde(default)]
+    pub background: bool,
     /// The argument vector.
     pub argv: Vec<String>,
     /// The environment entries.

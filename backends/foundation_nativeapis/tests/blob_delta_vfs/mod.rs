@@ -6,18 +6,19 @@
 
 use std::io::SeekFrom;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use foundation_core::valtron::{initialize_pool, valtron_test, PoolGuard};
 use foundation_db::traits::BlobListStream;
-use foundation_db::{BlobStore, MemoryStorage, StorageResult};
+use foundation_db::{BlobStore, MemoryStorage, StorageError, StorageResult};
 use foundation_nativeapis::native::vfs::blob_delta::{BlobDelta, BlobDeltaConfig};
 use foundation_nativeapis::shared::vfs::async_traits::{
     AsyncDeltaStore, AsyncSeekableVfsFile, AsyncVfsDirectory, AsyncVfsFile, AsyncVfsFileSystem,
 };
 use foundation_nativeapis::shared::vfs::sync_bridge::SyncFs;
 use foundation_nativeapis::shared::vfs::{DeltaStore, OpenMode, VfsFileSystem, VfsFileType};
+use futures_lite::StreamExt;
 
 fn delta() -> BlobDelta<MemoryStorage> {
     BlobDelta::from_store(
@@ -29,10 +30,28 @@ fn delta() -> BlobDelta<MemoryStorage> {
 }
 
 /// A blob store that counts every byte passed to `put_blob`.
-#[derive(Clone)]
 struct CountingStore {
     inner: MemoryStorage,
     written: Arc<AtomicUsize>,
+    read_data: AtomicUsize,
+    written_data: AtomicUsize,
+    failure: Mutex<Option<StoreFailure>>,
+}
+
+enum StoreFailure {
+    PutKey(String),
+    WriteDataAfter(usize),
+    DeleteDataAfter(usize),
+}
+
+#[derive(Clone, Copy)]
+enum BlobOperation {
+    Put,
+    Delete,
+}
+
+fn is_data_key(key: &str) -> bool {
+    key.starts_with("vfs/data/") || key.starts_with("vfs/data-id/")
 }
 
 impl CountingStore {
@@ -42,24 +61,61 @@ impl CountingStore {
             Self {
                 inner: MemoryStorage::new(),
                 written: Arc::clone(&written),
+                read_data: AtomicUsize::new(0),
+                written_data: AtomicUsize::new(0),
+                failure: Mutex::new(None),
             },
             written,
         )
+    }
+    fn should_fail(&self, operation: BlobOperation, key: &str) -> bool {
+        let mut failure = self.failure.lock().unwrap();
+        let fail = match (failure.as_mut(), operation) {
+            (Some(StoreFailure::PutKey(expected)), BlobOperation::Put) => expected == key,
+            (Some(StoreFailure::WriteDataAfter(left)), BlobOperation::Put)
+            | (Some(StoreFailure::DeleteDataAfter(left)), BlobOperation::Delete)
+                if is_data_key(key) =>
+            {
+                let fail = *left == 0;
+                *left = left.saturating_sub(1);
+                fail
+            }
+            _ => false,
+        };
+        if fail {
+            failure.take();
+        }
+        fail
     }
 }
 
 #[async_trait]
 impl BlobStore for CountingStore {
     async fn put_blob(&self, key: &str, data: &[u8]) -> StorageResult<()> {
+        if self.should_fail(BlobOperation::Put, key) {
+            return Err(StorageError::Generic("injected blob write error".into()));
+        }
         self.written.fetch_add(data.len(), Ordering::Relaxed);
+        if is_data_key(key) {
+            self.written_data.fetch_add(data.len(), Ordering::Relaxed);
+        }
         self.inner.put_blob(key, data).await
     }
 
     async fn get_blob(&self, key: &str) -> StorageResult<Option<Vec<u8>>> {
-        self.inner.get_blob(key).await
+        let value = self.inner.get_blob(key).await?;
+        if let Some(value) = &value {
+            if is_data_key(key) {
+                self.read_data.fetch_add(value.len(), Ordering::Relaxed);
+            }
+        }
+        Ok(value)
     }
 
     async fn delete_blob(&self, key: &str) -> StorageResult<()> {
+        if self.should_fail(BlobOperation::Delete, key) {
+            return Err(StorageError::Generic("injected blob delete error".into()));
+        }
         self.inner.delete_blob(key).await
     }
 
@@ -107,6 +163,222 @@ async fn write_at_honours_the_offset() {
     assert_eq!(f.read_at_async(5, 6).await.unwrap(), b"WORLD");
 }
 
+/// WHY: A rename must keep the file blocks at their existing keys.
+/// WHAT: Replacing a name moves the source metadata without reading or writing file bytes.
+#[valtron_test]
+async fn rename_changes_names_without_copying_blocks() {
+    let (store, _) = CountingStore::new();
+    let d = BlobDelta::from_store_with_config(
+        store,
+        BlobDeltaConfig::new().with_chunk_size(4),
+        foundation_context::Ctx::fixed(Arc::new(foundation_context::MonotonicClock::new())),
+    );
+    let from = d.create_async("/from".into(), 0o640).await.unwrap();
+    from.write_at_async(b"abcdefgh".to_vec(), 0).await.unwrap();
+    let to = d.create_async("/to".into(), 0o600).await.unwrap();
+    to.write_at_async(b"overwritten".to_vec(), 0).await.unwrap();
+    let old_inode = from.metadata_async().await.unwrap().inode;
+    d.store().read_data.store(0, Ordering::Relaxed);
+    d.store().written_data.store(0, Ordering::Relaxed);
+
+    d.rename_async("/from".into(), "/to".into()).await.unwrap();
+    assert_eq!(d.store().read_data.load(Ordering::Relaxed), 0);
+    assert_eq!(d.store().written_data.load(Ordering::Relaxed), 0);
+    assert!(!d.exists_async("/from".into()).await.unwrap());
+    assert_eq!(d.stat_async("/to".into()).await.unwrap().inode, old_inode);
+    assert_eq!(d.read_file_async("/to".into()).await.unwrap(), b"abcdefgh");
+}
+
+/// WHY: A failed rename commit must leave both original names visible after a restart.
+/// WHAT: The destination stage keeps its old data until the source commit succeeds.
+#[valtron_test]
+async fn failed_rename_commit_keeps_both_original_names() {
+    let (store, _) = CountingStore::new();
+    let ctx = foundation_context::Ctx::fixed(Arc::new(foundation_context::MonotonicClock::new()));
+    let d = BlobDelta::from_store(store, ctx.clone());
+    let from = d.create_async("/from".into(), 0o640).await.unwrap();
+    from.write_at_async(b"source".to_vec(), 0).await.unwrap();
+    let to = d.create_async("/to".into(), 0o600).await.unwrap();
+    to.write_at_async(b"destination".to_vec(), 0).await.unwrap();
+    *d.store().failure.lock().unwrap() = Some(StoreFailure::PutKey("vfs/meta/from".to_owned()));
+
+    let error = d
+        .rename_async("/from".into(), "/to".into())
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("injected blob write error"));
+    let reopened = BlobDelta::from_store(d.store().inner.clone(), ctx);
+    assert_eq!(
+        reopened.read_file_async("/from".into()).await.unwrap(),
+        b"source"
+    );
+    assert_eq!(
+        reopened.read_file_async("/to".into()).await.unwrap(),
+        b"destination"
+    );
+
+    reopened
+        .rename_async("/from".into(), "/to".into())
+        .await
+        .unwrap();
+    assert!(!reopened.exists_async("/from".into()).await.unwrap());
+    assert_eq!(
+        reopened.read_file_async("/to".into()).await.unwrap(),
+        b"source"
+    );
+}
+
+/// WHY: An interrupted cleanup must keep the newly committed name and reclaim old blocks.
+/// WHAT: A retry after reopening completes cleanup of the replaced file.
+#[valtron_test]
+async fn rename_retry_reclaims_displaced_blocks_after_commit() {
+    let (store, _) = CountingStore::new();
+    let ctx = foundation_context::Ctx::fixed(Arc::new(foundation_context::MonotonicClock::new()));
+    let config = BlobDeltaConfig::new().with_chunk_size(4);
+    let d = BlobDelta::from_store_with_config(store, config, ctx.clone());
+    let from = d.create_async("/from".into(), 0o640).await.unwrap();
+    from.write_at_async(b"source!".to_vec(), 0).await.unwrap();
+    let to = d.create_async("/to".into(), 0o600).await.unwrap();
+    to.write_at_async(b"destination".to_vec(), 0).await.unwrap();
+    *d.store().failure.lock().unwrap() = Some(StoreFailure::DeleteDataAfter(1));
+
+    let error = d
+        .rename_async("/from".into(), "/to".into())
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("injected blob delete error"));
+    let reopened = BlobDelta::from_store_with_config(d.store().inner.clone(), config, ctx);
+    assert!(!reopened.exists_async("/from".into()).await.unwrap());
+    assert_eq!(
+        reopened.read_file_async("/to".into()).await.unwrap(),
+        b"source!"
+    );
+
+    reopened
+        .rename_async("/from".into(), "/to".into())
+        .await
+        .unwrap();
+    let blocks = reopened
+        .store()
+        .list_blobs_after("vfs/data-id/", None, None)
+        .await
+        .unwrap();
+    let keys = blocks
+        .collect::<Vec<_>>()
+        .await
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(keys.len(), 2);
+}
+
+/// WHY: Existing files must survive a rename and reuse of their original name.
+/// WHAT: The renamed file keeps its legacy block keys after a different configured size.
+#[valtron_test]
+async fn rename_legacy_file_keeps_blocks_when_source_name_is_reused() {
+    let store = MemoryStorage::new();
+    store
+        .put_blob("vfs/data/original/0000000000000000", b"abcd")
+        .await
+        .unwrap();
+    store
+        .put_blob("vfs/data/original/0000000000000001", b"ef")
+        .await
+        .unwrap();
+    let d = BlobDelta::from_store_with_config(
+        store,
+        BlobDeltaConfig::new().with_chunk_size(8),
+        foundation_context::Ctx::fixed(Arc::new(foundation_context::MonotonicClock::new())),
+    );
+
+    assert_eq!(d.stat_async("/original".into()).await.unwrap().size, 6);
+    d.rename_async("/original".into(), "/renamed".into())
+        .await
+        .unwrap();
+    assert!(!d.exists_async("/original".into()).await.unwrap());
+    let fresh = d.create_async("/original".into(), 0o644).await.unwrap();
+    fresh.write_at_async(b"fresh".to_vec(), 0).await.unwrap();
+
+    assert_eq!(
+        d.read_file_async("/original".into()).await.unwrap(),
+        b"fresh"
+    );
+    assert_eq!(
+        d.read_file_async("/renamed".into()).await.unwrap(),
+        b"abcdef"
+    );
+    assert_eq!(
+        d.store()
+            .get_blob("vfs/data/original/0000000000000001")
+            .await
+            .unwrap(),
+        Some(b"ef".to_vec())
+    );
+}
+
+/// WHY: A small positioned read must not load the rest of the file.
+/// WHAT: The store reads only the two blocks that contain the requested bytes.
+#[valtron_test]
+async fn range_read_loads_only_overlapping_blocks() {
+    let (store, _) = CountingStore::new();
+    let d = BlobDelta::from_store_with_config(
+        store,
+        BlobDeltaConfig::new().with_chunk_size(4),
+        foundation_context::Ctx::fixed(Arc::new(foundation_context::MonotonicClock::new())),
+    );
+    let f = d.create_async("/range".into(), 0o644).await.unwrap();
+    f.write_at_async(b"abcdefghijklmnop".to_vec(), 0)
+        .await
+        .unwrap();
+    d.store().read_data.store(0, Ordering::Relaxed);
+
+    assert_eq!(f.read_at_async(5, 3).await.unwrap(), b"defgh");
+    assert_eq!(d.store().read_data.load(Ordering::Relaxed), 8);
+}
+
+/// WHY: A short positioned write must not read unchanged file blocks.
+/// WHAT: The store reads only the modified block and the change keeps the other bytes.
+#[valtron_test]
+async fn range_write_loads_only_overlapping_blocks() {
+    let (store, _) = CountingStore::new();
+    let d = BlobDelta::from_store_with_config(
+        store,
+        BlobDeltaConfig::new().with_chunk_size(4),
+        foundation_context::Ctx::fixed(Arc::new(foundation_context::MonotonicClock::new())),
+    );
+    let f = d.create_async("/range".into(), 0o644).await.unwrap();
+    f.write_at_async(b"abcdefghijklmnop".to_vec(), 0)
+        .await
+        .unwrap();
+    d.store().read_data.store(0, Ordering::Relaxed);
+
+    assert_eq!(f.write_at_async(b"XY".to_vec(), 1).await.unwrap(), 2);
+    assert_eq!(d.store().read_data.load(Ordering::Relaxed), 4);
+    assert_eq!(f.read_at_async(16, 0).await.unwrap(), b"aXYdefghijklmnop");
+}
+
+/// WHY: A failed block update can leave an acknowledged prefix of the caller's write.
+/// WHAT: The write reports the saved prefix and exposes its size before the caller retries.
+#[valtron_test]
+async fn partial_write_reports_saved_prefix_after_block_failure() {
+    let (store, _) = CountingStore::new();
+    let d = BlobDelta::from_store_with_config(
+        store,
+        BlobDeltaConfig::new().with_chunk_size(4),
+        foundation_context::Ctx::fixed(Arc::new(foundation_context::MonotonicClock::new())),
+    );
+    let f = d.create_async("/partial".into(), 0o644).await.unwrap();
+    f.write_at_async(b"base".to_vec(), 0).await.unwrap();
+    *d.store().failure.lock().unwrap() = Some(StoreFailure::WriteDataAfter(1));
+
+    assert_eq!(f.write_at_async(b"abcdefgh".to_vec(), 4).await.unwrap(), 4);
+    assert_eq!(f.size_async().await.unwrap(), 8);
+    assert_eq!(f.read_at_async(16, 0).await.unwrap(), b"baseabcd");
+
+    assert_eq!(f.write_at_async(b"efgh".to_vec(), 8).await.unwrap(), 4);
+    assert_eq!(f.read_at_async(16, 0).await.unwrap(), b"baseabcdefgh");
+}
+
 #[valtron_test]
 async fn read_only_files_reject_writes_and_truncate() {
     let d = delta();
@@ -124,6 +396,29 @@ async fn truncate_persists() {
     f.truncate_async(3).await.unwrap();
     assert_eq!(d.read_file_async("/t".into()).await.unwrap(), b"abc");
     assert_eq!(d.stat_async("/t".into()).await.unwrap().size, 3);
+}
+
+/// WHY: Shrinking a file should remove its tail without loading the whole file.
+/// WHAT: Shrink keeps the prefix and a later extension fills the gap with zeros.
+#[valtron_test]
+async fn truncate_shrinks_without_reading_discarded_blocks() {
+    let (store, _) = CountingStore::new();
+    let d = BlobDelta::from_store_with_config(
+        store,
+        BlobDeltaConfig::new().with_chunk_size(4),
+        foundation_context::Ctx::fixed(Arc::new(foundation_context::MonotonicClock::new())),
+    );
+    let f = d.create_async("/range".into(), 0o644).await.unwrap();
+    f.write_at_async(b"abcdefghijklmnop".to_vec(), 0)
+        .await
+        .unwrap();
+    d.store().read_data.store(0, Ordering::Relaxed);
+
+    f.truncate_async(2).await.unwrap();
+    assert!(d.store().read_data.load(Ordering::Relaxed) <= 4);
+    assert_eq!(f.read_at_async(64, 0).await.unwrap(), b"ab");
+    f.truncate_async(7).await.unwrap();
+    assert_eq!(f.read_at_async(64, 0).await.unwrap(), b"ab\0\0\0\0\0");
 }
 
 #[valtron_test]
@@ -252,7 +547,10 @@ async fn blob_delta_reset_clears_everything() {
 
     assert!(!d.exists_async("/d/a".into()).await.unwrap());
     assert!(!d.exists_async("/d".into()).await.unwrap());
-    assert!(d.list_whiteouts_async("/".into()).await.unwrap().is_empty());
+    assert_eq!(
+        d.list_whiteouts_async("/".into()).await.unwrap(),
+        Vec::<(String, u64)>::new()
+    );
 }
 
 #[valtron_test]

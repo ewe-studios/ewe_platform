@@ -701,6 +701,7 @@ fn remote_exec(
         let exec_id = ExecId::generate(&ctx);
         let stdin = !matches!(&command.stdin, StdinMode::Null);
         let request = ExecRequest {
+            background: false,
             exec_id: exec_id.to_string(),
             argv: command.argv,
             env: command.env,
