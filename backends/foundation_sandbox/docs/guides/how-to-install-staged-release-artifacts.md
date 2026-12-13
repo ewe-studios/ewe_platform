@@ -35,6 +35,8 @@ The installer verifies the archives and registers `ewe/alpine:3.22.8` and `ewe/l
 The first name identifies the distribution and version. The second identifies the upstream Linux version.
 A matching libkrun install uses `ewe/linux-kernel:6.12.62`.
 A fresh installation keeps sandbox data under `$HOME/config/ewe_sandbox`.
+For installation as root, use a home owned by root under directories that root controls.
+Use the same home for the subsequent driver checks and boots.
 
 A repeat installation keeps the verified artifacts. Retain them for later sandboxes.
 To verify a boot on a Linux execution host with Firecracker, run:

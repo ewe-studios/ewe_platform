@@ -581,3 +581,11 @@ The linked metadata check passes on the corrected draft. Start the replacement w
 
 The current master release tool reproduces the local catalog bytes from the same saved artifacts.
 The archive checks verify that inventory. Hosted assembly still needs the approved registry reference and producer artifact.
+
+### Keep privileged release proof data under a protected home
+
+The privileged libkrun installer checks ownership and permissions of its runtime directory and all parents.
+Changing only the package destination leaves the runtime home under the runner-owned directory.
+Use the protected home for installs, boots, and checks of the catalog and state.
+Use the privileged reader to check the guest record directory.
+[Issue #2194](https://github.com/ewe-studios/ewe_platform/issues/2194)
