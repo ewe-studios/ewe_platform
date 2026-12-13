@@ -1561,3 +1561,14 @@ A checkout with automatic conversion reproduces the missing enumeration assertio
 The Git attributes keep line feed for the Cloudflare source and manifest files.
 
 [#524](https://github.com/ewe-studios/ewe_platform/issues/524)
+
+### Verified Access workload ownership
+
+The personal provisioning path removes the legacy sandbox token.
+The earlier Worker accepts the signed assertion but fails staging when the Durable Object reads the missing token.
+The Worker now derives the workload owner from the verified issuer and subject with the installed project identity.
+A private request carries the derived owner into the Durable Object. The public entry removes an inbound copy of this header.
+The active workload keeps the owner after the temporary receipt expires.
+The replacement checks the previous workload's owner before selecting a new route.
+
+[#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)

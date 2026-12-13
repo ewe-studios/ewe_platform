@@ -249,7 +249,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Hosted reproduction verified; plan pending | Pass the verified Access principal to named Cloudflare workload handlers |
+| [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Local Worker and native checks pass; hosted Access unavailable | Pass the verified Access principal to named Cloudflare workload handlers |
 | [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784) | high | Needs hosted proof | Connect named sandbox deploy to Cloudflare workload formats |
 | [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Needs hosted proof | Handle initial Workers route propagation after named deployment |
 | [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Existing proof | Order Worker publication cleanup after the receipt settles |
@@ -371,7 +371,7 @@ The Access handler verifies the principal. Stage and activation still require a 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Gap confirmed | Pass the verified Access principal to named Cloudflare workload handlers |
+| [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Local Worker and native checks pass; hosted Access unavailable | Pass the verified Access principal to named Cloudflare workload handlers |
 
 [Remote workload guide](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane)
 

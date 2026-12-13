@@ -2,8 +2,11 @@
 
 use std::sync::OnceLock;
 
+use foundation_auth::client_auth::AuthMethod;
 use foundation_auth::{AccessAssertionConfig, AccessAssertionVerifier};
 use foundation_netio::HttpClientBuilder;
+use foundation_sandbox::host_client::{HostIdentity, HOST_IDENTITY_BINDING};
+use foundation_sandbox::shared::cloudflare::workload::WorkloadOwner;
 use foundation_sandbox::shared::error::SandboxError;
 use futures::lock::Mutex;
 use worker::{Env, Request, Response};
@@ -70,7 +73,25 @@ pub(super) async fn handle(request: Request, env: Env) -> worker::Result<Respons
     for name in private {
         headers.delete(&name)?;
     }
-    super::handle_authorized(request, env).await
+    let owner = match env.var("EWE_SANDBOX_OWNER_EMAIL") {
+        Ok(email) if email.to_string().eq_ignore_ascii_case(&user.email) => {
+            let AuthMethod::Jwt { issuer } = &user.principal.method else {
+                return super::connect_error_response(&request, &[], SandboxError::Unauthorized);
+            };
+            let project = env
+                .var(HOST_IDENTITY_BINDING)?
+                .to_string()
+                .parse::<HostIdentity>()
+                .map_err(|error| worker::Error::RustError(error.to_string()))?;
+            Some(WorkloadOwner::from_access(
+                project,
+                issuer,
+                &user.principal.subject,
+            ))
+        }
+        _ => None,
+    };
+    super::handle_authorized(request, env, owner.as_ref()).await
 }
 
 fn verifier(env: &Env) -> Option<Mutex<AccessAssertionVerifier>> {

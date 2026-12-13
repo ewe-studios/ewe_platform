@@ -150,6 +150,7 @@ fn route_unknown_method() {
         path("Unknown"),
         format!("{SANDBOX_SERVICE_PREFIX}Get/extra"),
         "/index/x".to_string(),
+        "/__ewe/workload-owner".to_string(),
         "/ewe.sandbox.container.v1.ContainerService/Unknown".to_string(),
         String::new(),
     ] {
