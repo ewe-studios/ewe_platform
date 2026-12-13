@@ -19,6 +19,12 @@ pub use host::{
     RemoteRegion, TitlebarOptions, WindowBounds, WindowOptions,
 };
 
+#[cfg(all(
+    feature = "desktop-test-control",
+    any(target_os = "macos", target_os = "windows", target_os = "linux")
+))]
+pub use host::DesktopControl;
+
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use stream::DesktopStreams;
 
@@ -27,7 +33,7 @@ use foundation_ui_wire::{OwnedFrame, Platform, WireLimits};
 
 use crate::{CoreError, EventInput, NativeCore};
 use view::DesktopUpdate;
-pub use view::{DesktopNode, DesktopView};
+pub use view::{DesktopDirection, DesktopNode, DesktopView};
 
 /// A desktop action has a valid reply only if the host can present its view.
 #[derive(Debug, Display, Error)]

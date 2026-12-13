@@ -24,6 +24,7 @@ app = ["dep:foundation_wasm_ui", "dep:foundation_wasm"]
 desktop = ["dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
 desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/desktop-launch"]
 desktop-test = ["dep:foundation_mobile", "dep:image", "desktop-hello", "tasks", "test-infrastructure"]
+desktop-test-control = ["desktop"]
 test-infrastructure = ["dep:foundation_testing", "dep:foundation_core", "dep:foundation_http", "dep:foundation_ui", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
 window-inspection-tests = ["dep:foundation_inspect", "dep:foundation_mobile", "dep:foundation_ui"]
 hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
@@ -161,6 +162,11 @@ required-features = ["window-inspection-tests"]
 [[test]]
 name = "integration"
 path = "tests/mod.rs"
+
+[[test]]
+name = "desktop_language"
+path = "tests/desktop_language/mod.rs"
+required-features = ["desktop"]
 
 [lints]
 workspace = true

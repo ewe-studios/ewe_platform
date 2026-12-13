@@ -140,61 +140,17 @@ impl DesktopApplication {
         &mut self,
         request: WindowRequest,
     ) -> Result<WindowObservation, DesktopError> {
-        if request.timeout_millis == 0
-            || request.timeout_millis > i64::MAX as u64
-            || request.window == Some(0)
-        {
-            return Err(DesktopError::InvalidRequest(
-                "use a positive timeout and window identifier",
-            ));
-        }
-        if request.pixels.iter().any(|sample| {
-            sample.x_percent >= 100 || sample.y_percent >= 100 || sample.colors.is_empty()
-        }) {
-            return Err(DesktopError::InvalidRequest(
-                "use percentages below 100 and supply colors",
-            ));
-        }
-        if request.text_change.as_ref().is_some_and(|change| {
-            !request
-                .required
-                .iter()
-                .any(|selector| selector.id == change.id)
-        }) {
-            return Err(DesktopError::InvalidRequest(
-                "the changing element must be required",
-            ));
-        }
+        validate_request(&request)?;
         if let Some(status) = self.child.try_wait()? {
             return Err(DesktopError::ApplicationExited(status));
         }
-        let tools = Arc::clone(&self.tools);
-        let pid = self.id();
-        blocking::unblock(move || {
-            let mut command = observer_command(&tools);
-            command.arg(pid.to_string());
-            let mut config = tempfile::NamedTempFile::new_in(tools.path())?;
-            serde_json::to_writer(config.as_file_mut(), &request)?;
-            config.as_file_mut().flush()?;
-            command.arg(config.path());
-            let output = run(&mut command, "Native window observer")?;
-            let observation: WindowObservation = serde_json::from_slice(&output)?;
-            if observation.window == 0 || request.window.is_some_and(|id| id != observation.window)
-            {
-                return Err(DesktopError::InvalidWindow);
-            }
-            if let Some(path) = request.capture {
-                let mut header = [0; 24];
-                fs::File::open(path)?.read_exact(&mut header)?;
-                if &header[..16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
-                    || header[16..20] == [0; 4]
-                    || header[20..24] == [0; 4]
-                {
-                    return Err(DesktopError::InvalidCapture);
-                }
-            }
-            Ok(observation)
-        })
+        observe_process(
+            self.id(),
+            Arc::clone(&self.tools),
+            request,
+            #[cfg(target_os = "macos")]
+            false,
+        )
         .await
     }
 
@@ -287,6 +243,138 @@ impl Drop for DesktopApplication {
             tracing::error!(%error, "Stop test desktop process");
         }
     }
+}
+
+/// Read the current window through the operating system accessibility service.
+///
+/// On macOS, this observer selects a nonactivating popup panel.
+pub struct CurrentApplicationInspector {
+    #[cfg(target_os = "linux")]
+    ctx: foundation_context::Ctx,
+    #[cfg(not(target_os = "linux"))]
+    tools: Arc<TempDir>,
+}
+
+impl CurrentApplicationInspector {
+    /// Prepare the system observer for the current application.
+    ///
+    /// # Errors
+    /// The system observer cannot start.
+    pub async fn prepare(
+        #[cfg(target_os = "linux")] ctx: &foundation_context::Ctx,
+    ) -> Result<Self, DesktopError> {
+        #[cfg(target_os = "linux")]
+        {
+            std::future::ready(Ok(Self { ctx: ctx.clone() })).await
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let tools = blocking::unblock(prepare_observer).await?;
+            Ok(Self {
+                tools: Arc::new(tools),
+            })
+        }
+    }
+
+    /// Observe a window owned by the current process without input.
+    ///
+    /// # Errors
+    /// The request contains input steps, the observer is unavailable, or the window is absent.
+    pub async fn observe(&self, request: WindowRequest) -> Result<WindowObservation, DesktopError> {
+        validate_request(&request)?;
+        if !request.steps.is_empty() {
+            return Err(DesktopError::InvalidRequest(
+                "Current application observation is read-only",
+            ));
+        }
+        let pid = std::process::id();
+        #[cfg(target_os = "linux")]
+        {
+            super::linux::observe(
+                pid,
+                &request,
+                super::linux::LinuxInspectionTiming::default(),
+                &self.ctx,
+            )
+            .await
+            .map_err(DesktopError::Linux)
+        }
+        #[cfg(not(target_os = "linux"))]
+        observe_process(
+            pid,
+            Arc::clone(&self.tools),
+            request,
+            #[cfg(target_os = "macos")]
+            true,
+        )
+        .await
+    }
+}
+
+fn validate_request(request: &WindowRequest) -> Result<(), DesktopError> {
+    if request.timeout_millis == 0
+        || request.timeout_millis > i64::MAX as u64
+        || request.window == Some(0)
+    {
+        return Err(DesktopError::InvalidRequest(
+            "use a positive timeout and window identifier",
+        ));
+    }
+    if request.pixels.iter().any(|sample| {
+        sample.x_percent >= 100 || sample.y_percent >= 100 || sample.colors.is_empty()
+    }) {
+        return Err(DesktopError::InvalidRequest(
+            "use percentages below 100 and supply colors",
+        ));
+    }
+    if request.text_change.as_ref().is_some_and(|change| {
+        !request
+            .required
+            .iter()
+            .any(|selector| selector.id == change.id)
+    }) {
+        return Err(DesktopError::InvalidRequest(
+            "the changing element must be required",
+        ));
+    }
+    Ok(())
+}
+
+async fn observe_process(
+    pid: u32,
+    tools: Arc<TempDir>,
+    request: WindowRequest,
+    #[cfg(target_os = "macos")] popup_panel: bool,
+) -> Result<WindowObservation, DesktopError> {
+    blocking::unblock(move || {
+        let mut command = observer_command(&tools);
+        command.arg(pid.to_string());
+        let mut config = tempfile::NamedTempFile::new_in(tools.path())?;
+        serde_json::to_writer(config.as_file_mut(), &request)?;
+        config.as_file_mut().flush()?;
+        command.arg(config.path());
+        #[cfg(target_os = "macos")]
+        if popup_panel {
+            command.arg("--popup-panel");
+        }
+        let output = run(&mut command, "Native window observer")?;
+        let observation: WindowObservation = serde_json::from_slice(&output)?;
+        if observation.window == 0 || request.window.is_some_and(|id| id != observation.window) {
+            return Err(DesktopError::InvalidWindow);
+        }
+        if let Some(path) = request.capture {
+            let mut header = [0; 24];
+            fs::File::open(path)?.read_exact(&mut header)?;
+            if &header[..16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
+                || header[16..20] == [0; 4]
+                || header[20..24] == [0; 4]
+            {
+                return Err(DesktopError::InvalidCapture);
+            }
+        }
+        Ok(observation)
+    })
+    .await
 }
 
 fn run(command: &mut Command, tool: &'static str) -> Result<Vec<u8>, DesktopError> {

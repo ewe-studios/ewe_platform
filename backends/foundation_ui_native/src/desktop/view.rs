@@ -35,6 +35,16 @@ enum Selector {
     Node(u32),
 }
 
+/// The flow of text and inline controls.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum DesktopDirection {
+    /// Start at the left edge.
+    #[default]
+    LeftToRight,
+    /// Start at the right edge.
+    RightToLeft,
+}
+
 /// A renderable node from a verified Foundation desktop view.
 #[derive(Clone)]
 pub struct DesktopNode {
@@ -42,12 +52,15 @@ pub struct DesktopNode {
     id: u32,
     name: Option<String>,
     label: Option<String>,
+    language: Option<String>,
+    direction: Option<DesktopDirection>,
     text: Option<String>,
     image_source: Option<String>,
     kind: NodeKind,
     axis: Axis,
     alignment: Option<Alignment>,
     spacing: Option<LengthT>,
+    padding: Option<LengthT>,
     width: Option<LengthT>,
     height: Option<LengthT>,
     classes: Option<String>,
@@ -172,6 +185,8 @@ impl DesktopView {
                 target.classes = content.classes;
                 target.placeholder = content.placeholder;
                 target.label = content.label;
+                target.language = content.language;
+                target.direction = content.direction;
                 target.enabled = content.enabled;
                 target.hidden = content.hidden;
                 target.width = content.width;
@@ -187,7 +202,7 @@ impl DesktopView {
         }
         if !matches!(
             target.kind,
-            NodeKind::STACK | NodeKind::OVERLAY | NodeKind::MODAL
+            NodeKind::STACK | NodeKind::SCROLL | NodeKind::OVERLAY | NodeKind::MODAL
         ) {
             return Err(malformed("Only a container accepts placed child controls"));
         }
@@ -437,12 +452,15 @@ fn register_node(
                 id,
                 name: None,
                 label: None,
+                language: None,
+                direction: None,
                 text: None,
                 image_source: None,
                 kind,
                 axis: Axis::Vertical,
                 alignment: None,
                 spacing: None,
+                padding: None,
                 width: None,
                 height: None,
                 classes: None,
@@ -475,6 +493,9 @@ fn apply(
                 NodeKind::STACK
                     | NodeKind::TEXT
                     | NodeKind::IMAGE
+                    | NodeKind::SCROLL
+                    | NodeKind::NAVIGATION_TITLE
+                    | NodeKind::SHEET_TITLE
                     | NodeKind::BUTTON
                     | NodeKind::TOGGLE
                     | NodeKind::TEXT_INPUT
@@ -506,6 +527,14 @@ fn apply(
                     node.name = Some(name);
                 }
                 (PropId::A11Y_LABEL, PropValueT::Text(value)) => node.label = value.v,
+                (PropId::LANG, PropValueT::Text(value)) => node.language = value.v,
+                (PropId::DIR, PropValueT::Text(value)) => {
+                    node.direction = Some(match value.v.as_deref() {
+                        Some("ltr") => DesktopDirection::LeftToRight,
+                        Some("rtl") => DesktopDirection::RightToLeft,
+                        _ => return Err(malformed("Invalid desktop reading direction")),
+                    });
+                }
                 (PropId::SOURCE, PropValueT::Text(value)) if node.kind == NodeKind::IMAGE => {
                     node.image_source = value.v;
                 }
@@ -515,16 +544,20 @@ fn apply(
                     node.axis = value.v;
                 }
                 (PropId::ALIGN, PropValueT::Alignment(value)) => node.alignment = Some(value.v),
-                (PropId::SPACING, PropValueT::Length(value)) => {
-                    let spacing = value
+                (PropId::SPACING | PropId::PADDING, PropValueT::Length(value)) => {
+                    let length = value
                         .v
                         .filter(|length| {
                             length.value.is_finite()
                                 && length.value >= 0.0
                                 && matches!(length.unit, LengthUnit::Point | LengthUnit::Percent)
                         })
-                        .ok_or_else(|| malformed("Invalid stack spacing"))?;
-                    node.spacing = Some(spacing);
+                        .ok_or_else(|| malformed("Invalid layout spacing or padding"))?;
+                    if row.prop == PropId::SPACING {
+                        node.spacing = Some(length);
+                    } else {
+                        node.padding = Some(length);
+                    }
                 }
                 (PropId::WIDTH | PropId::HEIGHT, PropValueT::Length(value)) => {
                     let length = value
@@ -591,7 +624,7 @@ fn apply(
             let parent = find(nodes, row.parent_id)?;
             if !matches!(
                 parent.node.kind,
-                NodeKind::STACK | NodeKind::OVERLAY | NodeKind::MODAL
+                NodeKind::STACK | NodeKind::SCROLL | NodeKind::OVERLAY | NodeKind::MODAL
             ) {
                 return Err(malformed("Only a container can contain child controls"));
             }
@@ -677,6 +710,18 @@ impl DesktopNode {
         self.label.as_deref()
     }
 
+    /// Return the language declared on this node, if it has one.
+    #[must_use]
+    pub fn language(&self) -> Option<&str> {
+        self.language.as_deref()
+    }
+
+    /// Return the declared direction. Children without one inherit it.
+    #[must_use]
+    pub fn direction(&self) -> Option<DesktopDirection> {
+        self.direction
+    }
+
     /// The text content for this element.
     #[must_use]
     pub fn text(&self) -> Option<&str> {
@@ -711,6 +756,12 @@ impl DesktopNode {
     #[must_use]
     pub fn spacing(&self) -> Option<&LengthT> {
         self.spacing.as_ref()
+    }
+
+    /// Return the inset on all four sides of this node.
+    #[must_use]
+    pub fn padding(&self) -> Option<&LengthT> {
+        self.padding.as_ref()
     }
 
     /// The requested element width.

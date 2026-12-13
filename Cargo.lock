@@ -2829,6 +2829,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_i18n",
  "foundation_i18n_build",
+ "foundation_netio",
  "foundation_resources",
  "foundation_ui_http",
  "foundation_ui_native",
