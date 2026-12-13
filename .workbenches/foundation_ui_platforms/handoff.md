@@ -6,7 +6,8 @@ The [release conditions](RELEASE.md) apply to each story. The [progress record](
 ## Hosted checks
 
 The checks below belong to commit `eeec76f64`. Read the pull request for later commits and results.
-The pull request targets `feature/gpui-ui-followup` in [pull request 2123](https://github.com/ewe-studios/ewe_platform/pull/2123).
+These checks run before [pull request 2123](https://github.com/ewe-studios/ewe_platform/pull/2123) merges.
+Pull request 2151 now targets `master`.
 The package matrix runs on pull requests into `master` or `platform/release`.
 
 | Check | Coverage for this change | Result observed |
@@ -36,6 +37,7 @@ cargo test --locked -p foundation_ui_native --features test-infrastructure --tes
 
 Run the [source map check](checks/source-map/check.md) after workbench edits.
 Use the [web component review](web-components.md) to find tests and reuse for each browser control.
+The locked Cargo metadata gate passes on macOS for all 42 nested manifests after the master merge.
 The catalog consumer builds and resolves translated templates in a full view and a named update.
 The scanner checks both conditional branches and keeps private values out of the catalog.
 Use qualified macro paths. The scanner reports direct imports of bare macro names.

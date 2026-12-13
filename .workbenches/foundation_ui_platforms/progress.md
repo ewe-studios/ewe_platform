@@ -69,3 +69,7 @@ An unchanged consumer build stays fresh. See [issue 2163](https://github.com/ewe
 The [web component review](web-components.md) maps each browser control and behavior to the eight stories.
 The review records 53 passing Rust component tests, three passing matrix tests, and 206 passing Node tests on macOS.
 The Chrome switch result supplies real browser evidence for the portable control. The other host cases remain open.
+
+Pull request 2151 merges the current `master` and refreshes 35 standalone Cargo lockfiles.
+The full dependency gate checks 42 nested manifests on macOS after preparing the service sources.
+The browser suites still pass 206 tests with one legacy fixture skip. See [issue 2155](https://github.com/ewe-studios/ewe_platform/issues/2155).

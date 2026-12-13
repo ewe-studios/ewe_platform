@@ -1605,6 +1605,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_i18n"
+version = "0.0.1"
+dependencies = [
+ "foundation_context",
+]
+
+[[package]]
 name = "foundation_macros"
 version = "0.0.27"
 dependencies = [
@@ -1613,6 +1620,7 @@ dependencies = [
  "flate2",
  "foundation_nostd",
  "foundation_theme",
+ "foundation_ui_template",
  "new_mime_guess",
  "phf_codegen",
  "proc-macro-crate",
@@ -1729,6 +1737,7 @@ dependencies = [
  "foundation_compact",
  "foundation_context",
  "foundation_errstacks",
+ "foundation_i18n",
  "foundation_macros",
  "foundation_ui_traits",
  "foundation_ui_wire",
@@ -1744,8 +1753,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_ui_template"
+version = "0.0.1"
+dependencies = [
+ "foundation_ui_traits",
+ "proc-macro2",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "foundation_ui_traits"
 version = "0.0.7"
+dependencies = [
+ "foundation_i18n",
+]
 
 [[package]]
 name = "foundation_ui_wire"

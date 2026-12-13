@@ -66,3 +66,7 @@ The unchanged consumer build stays fresh after this change. See [issue 2163](htt
 The web component crate supplies browser presentation. The portable switch uses the shared wire vocabulary and a named action.
 A behavior name can reach several hosts. The component still needs a host control and a matching interaction check on each one.
 The numeric field stores a number, so its committed value cannot retain text with trailing characters during correction.
+
+Standalone workspaces keep their own Cargo lockfiles. The template parser dependency reaches several of them through `foundation_macros`.
+Refresh the locks with each standalone manifest. Use locked dependency resolution to check the result.
+The master merge also brings the AgentRPC dependency change in [issue 2155](https://github.com/ewe-studios/ewe_platform/issues/2155).

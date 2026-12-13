@@ -1796,7 +1796,6 @@ dependencies = [
  "js-sys",
  "prost",
  "prost-types",
- "qrcode",
  "ring",
  "serde",
  "serde_json",
@@ -2808,6 +2807,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_i18n"
+version = "0.0.1"
+
+[[package]]
 name = "foundation_infracore"
 version = "0.0.1"
 dependencies = [
@@ -2860,6 +2863,7 @@ dependencies = [
  "flate2",
  "foundation_nostd",
  "foundation_theme",
+ "foundation_ui_template",
  "new_mime_guess",
  "phf_codegen",
  "proc-macro-crate",
@@ -2891,6 +2895,7 @@ dependencies = [
  "foundation_nostd",
  "foundation_reactor",
  "foundation_vfs",
+ "futures-util",
  "io-uring",
  "libc",
  "regex",
@@ -3019,6 +3024,22 @@ dependencies = [
 [[package]]
 name = "foundation_theme"
 version = "0.0.6"
+
+[[package]]
+name = "foundation_ui_template"
+version = "0.0.1"
+dependencies = [
+ "foundation_ui_traits",
+ "proc-macro2",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "foundation_ui_traits"
+version = "0.0.7"
+dependencies = [
+ "foundation_i18n",
+]
 
 [[package]]
 name = "foundation_vectors"
@@ -4956,12 +4977,6 @@ checksum = "f29a7c4c7a84cef41a53d338a2d10d4f1b043ea5c3dde26db22ee2c9c1b1c75b"
 dependencies = [
  "prost",
 ]
-
-[[package]]
-name = "qrcode"
-version = "0.14.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
 name = "quote"
