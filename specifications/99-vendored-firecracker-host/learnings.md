@@ -566,3 +566,7 @@ The operator reads the results in order and waits for the utility to exit.
 A missing utility returns a typed input and output error. Numeric addresses still resolve.
 [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145)
 The runtime can keep its verified bundled firmware when a network lookup fails.
+
+The linked Firecracker product has its own dependency lock.
+A release run started before the lock change stops during its package build.
+The linked metadata check with `--locked` passes on the corrected release source.

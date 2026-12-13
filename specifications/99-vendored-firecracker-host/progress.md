@@ -818,5 +818,8 @@ The process trace confirms the host getent tool resolves `api.github.com`.
 Install and doctor checks pass. The installed catalog matches the local version 6 file.
 The libkrun guest reports Linux 6.12.62 and Alpine 3.22.8. The agent program runs and the disk digest is unchanged.
 With getent absent, the packaged install uses the verified bundled firmware and local catalog.
-The [artifact-only workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536) checks the consolidated hosted package and installed boot.
+The first artifact-only run stops before packaging because the linked Firecracker lock is stale.
+The linked graph passes `cargo metadata --locked` on the new consolidated source `0d7d70f2b`.
+The replacement workflow checks the package and installed boot on that source.
+[First AMD64 job](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536/job/150885341522) · [Replacement workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49055360558)
 [Installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145)

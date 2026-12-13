@@ -83,7 +83,10 @@ An isolated check without getent preserves local installation with verified firm
 The same Arch-built operator installs and boots with Debian 13 GNU C Library 2.41 and Dark Tower virtualization.
 The local version 6 preset catalog installs with its checked archives and disposable signature.
 The [staged release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) gives the install commands.
-The [artifact-only hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536) checks the consolidated release.
+The first hosted build detects a stale linked Firecracker lock before it emits an archive.
+The linked lock passes its local check on consolidated revision `0d7d70f2b`.
+The artifact-only replacement run uses that revision.
+[Lock failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536/job/150885341522) · [Replacement run](https://github.com/ewe-studios/ewe_platform/actions/runs/49055360558)
 The producer artifact and the approved dual-architecture Docker registry reference are still required.
 
 ## Current work
