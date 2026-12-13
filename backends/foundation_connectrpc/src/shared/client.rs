@@ -558,14 +558,25 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         // Build the full procedure URL.
         let url = build_url(&self.config.url, &spec.procedure);
 
-        // Check GET eligibility.
-        if self.enable_http_get && idempotency == IdempotencyLevel::NoSideEffects {
-            return self
-                .call_unary_get_or_fallback(call_ctx, request, url)
-                .await;
+        // Poll cancellation first so a canceled caller cannot open a connection.
+        // A deadline that fires inside the call still returns its own error.
+        let signal = call_ctx.cancel_signal().clone();
+        let cancel = async move { signal.cancelled().await };
+        let call = async move {
+            if self.enable_http_get && idempotency == IdempotencyLevel::NoSideEffects {
+                self.call_unary_get_or_fallback(call_ctx, request, url)
+                    .await
+            } else {
+                self.call_unary_post(call_ctx, request, url).await
+            }
+        };
+        futures::pin_mut!(cancel, call);
+        match futures::future::select(cancel, call).await {
+            futures::future::Either::Left(((), _call)) => {
+                Err(ConnectError::canceled("call canceled").into())
+            }
+            futures::future::Either::Right((result, _cancel)) => result,
         }
-
-        self.call_unary_post(call_ctx, request, url).await
     }
 
     /// Server-streaming RPC: one request, stream of responses.

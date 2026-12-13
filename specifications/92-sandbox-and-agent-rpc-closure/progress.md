@@ -2609,3 +2609,11 @@ Locked metadata passes for both standalone manifests.
 The full Plan check reaches a separate stale lockfile in the native file adapter integration.
 
 [#2155](https://github.com/ewe-studios/ewe_platform/issues/2155)
+
+### Unary call cancellation
+
+The unary client polls its linked caller cancellation signal during both HTTP methods.
+Apple Silicon passes 37 client, deadline, and server cancellation tests.
+The focused test also checks that cancellation closes the response pipe.
+
+[#1564](https://github.com/ewe-studios/ewe_platform/issues/1564)
