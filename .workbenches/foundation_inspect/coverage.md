@@ -4,10 +4,31 @@ Foundation Inspect owns all 62 rules on this page. The workbench owner updates e
 Use the [pinned check index](https://github.com/ewe-studios/ewe-skills/blob/518c51818fadccf7f29ab5c88b8d6dc85a0cc104/ewe-skills/skills/letsdesign/checks/index.md) for the source catalog.
 The definitions adapt Impeccable under the Apache License, Version 2.0, copyright Paul Bakaus.
 
+Hypertext Markup Language (HTML) describes documents. Scalable Vector Graphics (SVG) describes vector images.
+
+## Compare the rule inventory
+
+The local Lets Design index, its 62 check files and the matrix have the same rule identifiers.
+The index and check files agree on names, categories and severities. The matrix matches each declared surface and severity.
+
+| Count | Catalog entries |
+| --- | --- |
+| Category | 31 slop, 31 quality |
+| Severity | 2 errors, 44 warnings, 16 advisories |
+| Surface | 58 browser, 49 HTML, 36 server, 21 SVG, 0 native |
+| Engine | 58 browser, 46 static HTML, 23 regular expression |
+| Ewe evidence | 2 partial implementations, 60 pending rules |
+
+A rule can use several surfaces and engines. The scratchpad's severity summary is older than its individual rows.
+The local self-contained validator passes all 62 files. It checks definition structure. Rule tests must verify behavior.
+Follow the linked rule definition for exact thresholds, units and exemptions. The matrix names where each check starts.
+Use the source rule's footer transition for skipped headings. Ewe reports incomplete separator evidence as unknown.
+Treat keyboard order, touch size and reduced motion as separate platform checks. See the [shared driver plan](stories/01-capture-the-running-interface/plans/shared-driver.md).
+
 ## Read the matrix
 
 - **Declared surfaces** come from the source definition. `server` uses supplied response content. `browser` uses a running document.
-- `html` means a Hypertext Markup Language (HTML) file. `svg` means a Scalable Vector Graphics (SVG) file.
+- `html` and `svg` use files in the corresponding format.
 - WebAssembly (Wasm) is the compiled form of the Rust rule core that runs in a browser.
 - **Current evidence and gap** records measured results for implemented rules. For pending rules it names the observations still needed.
 - **Next validation** names a first comparison. Every rule also needs the examples in the [release conditions](RELEASE.md).

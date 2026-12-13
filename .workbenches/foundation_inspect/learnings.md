@@ -14,13 +14,22 @@
 
 - Browser protocol mouse events use page viewport coordinates.
 - The current Chrome launch opens a normal window. Target creation can bring that window to the foreground.
-- Browser launch and target creation have separate activation controls. The local Chrome version still needs a controlled check.
+- Browser launch and target creation have separate activation controls. Headless preflight confirms the target control in Chrome 158.
 - The isolated Linux guest captures frames without using the Mac desktop or its pointer.
 - Browser tests create a fresh profile. Teardown removes this profile and its origin storage.
 - A migration test can copy an earlier database into the test origin. Open the new engine at that same origin.
 - Browser protocol evaluation waits for returned promises. Start a held read without returning its pending promise.
 - The visible Mac guard detects pointer movement before target creation. It limits shutdown to the process with the unique test profile.
-- Headless capability discovery can confirm protocol support before a visible test runs.
+- The guard detects a movement. It cannot identify what moved the pointer. No page input or window receipt follows the stop.
+- A headless preflight proves protocol support. A completed guarded run must prove visible focus and pointer isolation.
+
+## Rule inventory
+
+- The local check index and definition files agree on all 62 rules. The workbench matches their identifiers, surfaces and severities.
+- The definitions carry the exact units, threshold comparisons and exemptions. A fixture pair tests the boundary in the applicable unit.
+- The skipped-heading rule grants a limited footer transition. A later skip in the same footer can produce a finding.
+- The source limits the separator scan. The Ewe evaluator reports a capped scan as unknown when the count is incomplete.
+- Preserve source declarations, accessibility facts, renderer measurements, pixels and timed samples in distinct evidence fields.
 
 ## Android device evidence
 

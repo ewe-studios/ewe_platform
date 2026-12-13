@@ -15,12 +15,27 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - The Gallery route passes 20 Hypertext Transfer Protocol (HTTP) integration tests on macOS.
 - The worker isolation route passes 13 static-file tests. It preserves the media type, length, and body bytes.
 
+### Delivered revisions and local review
+
+- `8916f9510` moves desktop inspection into Foundation UI. `591ebd949` moves the shared native test fixtures.
+- `d4759d4f3` adds typed browser controls and test profiles. `db491db06` adds the directory picker fixture.
+- `fa8b80ded` adds the browser Turso adapter. Its direct contract passes in headless macOS Chrome and on the isolated Kiri display.
+- The direct contract verifies an earlier Gallery database, typed rows, errors, rollback and browser restart.
+- Gallery integration remains in the worktree. The Rust host replies at the [local-only manual Gallery address](http://127.0.0.1:54682/?mode=local).
+- Both manual delivery pages return status 200 and both isolation headers.
+- In a fresh headless Chrome profile, open Local first and Remote in a second tab at the same origin.
+- Local opens the File menu. Remote reports an exclusive database file access error and cannot open File.
+- Closing the first document and reloading Remote restores its File menu. A fresh Remote-only profile also works.
+- The reproduction uses default Chrome permissions and opens no native picker dialog.
+- The log is `.gallery-acceptance.local/two-tab-default-origin-recovery.log`. [Issue #2205](https://github.com/ewe-studios/ewe_platform/issues/2205) tracks the fix.
+- The [shared driver plan](stories/01-capture-the-running-interface/plans/shared-driver.md) awaits review.
+
 ### Visible Mac pointer proof
 
 - Headless preflight confirms that the installed Chrome supports opening a window without requesting focus.
 - Three earlier attempts stop during launch checks or driver setup. They send no page input.
 - The final attempt detects physical pointer movement before target creation. The guard stops only its test profile process.
-- No visible test window, page input receipt, or captures exist. The guard reports no focus change before the stop.
+- The run produces no visible-window receipt, page input receipt or captures. The guard reports no focus change before the stop.
 - The headless test log is `.gallery-acceptance.local/headless-navigation.log`.
 - The final technical test log is `.gallery-acceptance.local/mac-pointer-guarded-demo.log`.
 - The final guard log is `.gallery-acceptance.local/mac-pointer-proof-20261213-211359/guard.log`.
@@ -33,7 +48,7 @@ export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/
 PRIMAL_TEST_HEADFUL=0 cargo test --locked -p foundation_browser --features browser-tests --test navigation -- --test-threads=1
 ```
 
-The guarded run uses the Mac pointer fixture and a 45-second guard deadline.
+The guarded run uses the local-only fixture `backends/foundation_browser/tests/mac_pointer.rs` and a 45-second guard deadline.
 Its protocol command timeout is three seconds.
 `cargo test --locked -p foundation_browser --features browser-tests --test mac_pointer visible_chrome_preserves_system_pointer_and_focus -- --nocapture` exits with status 101.
 

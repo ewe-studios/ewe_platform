@@ -28,8 +28,9 @@ The coordinator reviews the evidence against the [approved architecture](../../s
 | 1 | [Capture the running interface](stories/01-capture-the-running-interface/STORY.md) | Identify the selected document or window and preserve its original measurements. |
 | 2 | [Observe the open view](stories/01-capture-the-running-interface/features/01-observe-the-open-view.md) | Recheck after an edit. Reproduce the old result from the old snapshot. |
 | 3 | [Measurement and replay plan](stories/01-capture-the-running-interface/plans/01-observe-the-open-view.md) | Distinguish complete evidence from absent or partial observations. |
-| 4 | [Rule coverage](coverage.md) | Track each of the 62 source rules, applicable surfaces, evidence and remaining tests. |
-| 5 | [Release conditions](RELEASE.md) | Require proof before claiming that a rule works on a host. |
+| 4 | [Shared driver plan for review](stories/01-capture-the-running-interface/plans/shared-driver.md) | Review one handler, private requests, explicit activation and platform adapters. |
+| 5 | [Rule coverage](coverage.md) | Track each of the 62 source rules, applicable surfaces, evidence and remaining tests. |
+| 6 | [Release conditions](RELEASE.md) | Require proof before claiming that a rule works on a host. |
 
 The first two rules cover skipped headings and em dash use. The full catalog remains in scope.
 The source definitions set the thresholds and exemptions. Native adaptations require independent evidence.
