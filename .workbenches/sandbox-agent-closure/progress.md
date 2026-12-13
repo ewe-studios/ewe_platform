@@ -3,22 +3,21 @@
 ## Current delivery on 14 December 2026
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 188 unique issues: 84 open and 104 closed, including three retired.
+It tracks 192 issue records. GitHub lists 79 open and 113 closed.
 
 | Worker | Assigned | Open | Closed |
 | --- | --- | --- | --- |
-| [Agent and Cloudflare](workers/agent_specs/progress.md) | 88 | 30 | 58 |
-| [Host and sandbox integration](workers/host_specs/progress.md) | 67 | 43 | 24 |
-| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 33 | 11 | 22 |
+| [Agent and Cloudflare](workers/agent_specs/progress.md) | 89 | 26 | 63 |
+| [Host and sandbox integration](workers/host_specs/progress.md) | 68 | 41 | 27 |
+| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 35 | 12 | 23 |
 
-Master `e3772ac4d` includes [#2177](https://github.com/ewe-studios/ewe_platform/pull/2177) and [#2176](https://github.com/ewe-studios/ewe_platform/pull/2176). It also includes [#2172](https://github.com/ewe-studios/ewe_platform/pull/2172).
-It includes the BlobDelta repair, managed command cancellation, scoped Worker reset, and verified Access ownership handoff.
-Hosted two-owner acceptance remains open for #2167. New follow-ups stay open: #2196 and #2197 belong to `agent_specs`, #2198, #2218, and #2228 belong to `tower_checks`, and #2199, #2204, and #2226 belong to `host_specs`.
+Master `c090346bc` includes merged [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240), #2177, and #2176.
+The audit Plan failed because the nested Firecracker lock did not include the newly enabled image dependencies. The repair adds the local `ext4-view` patch so the linked product keeps the signed timestamp reader. Targeted locked metadata and the full CI lockfile check pass.
+The merged sandbox run passed 453 tests and failed the boundary scan because the importer contains `block_on`. Issue #2260 is open for `tower_checks` to fix. Issue #2262 is open for `agent_specs` to reject conflicting model secret sources.
+Issues #2006 and #2226 remain open for master verification. Hosted two-owner acceptance remains open for #2167. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
 
-The new integration branch is `consolidation/sandbox-ai-rpc-followup-2226` in the existing Mac `closure-integration` worktree.
-It starts from master `e3772ac4d` with the approved records and the #2226 test gate.
-Merged #2177 delivered Docker live inspection, the Worker index migration, the native key diagnostic fixture, runtime guards, deployment formatting, #2195 guest console handling, and #2194 protected release staging.
-Hosted run `49116859306` passes the #2204 standalone log-level assertion, both Firecracker guest cases, and 454 tests. Its Firecracker artifact demo passes. The #2194 release rehearsal `49106191533` passes, including the protected-home boot. The `foundation_ai` job in audit run `49116859324` fails on the Android feature set because the binding provider tests import cfg-gated types. The local #2226 module gate passes the exact Android Clippy profile, all three Worker REST tests, all three binding tests with `multi`, and the `foundation_ai_agentrpc` WebAssembly Worker check. The audit run remains queued. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
+`host_specs` is repairing #2006 on `fix/2006-nested-firecracker-lockfile` in the existing Mac `closure-integration` worktree. The topic starts from master `c090346bc`.
+The shared handoff owns the current assignment and issue state. This workbench keeps the lockfile cause and verification evidence.
 
 The owner orders `host_specs` to finish specification 77 before specification 99. `agent_specs` handles specification 83 before specification 92. `tower_checks` handles disk builder Task 02 before Task 100. These are ordered assignments, not active implementation claims.
 [Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859306) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859324) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)

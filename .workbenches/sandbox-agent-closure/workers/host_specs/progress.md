@@ -1,10 +1,10 @@
 # host_specs progress
 
-14 December 2026 · 67 issues · 43 open · 24 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
+14 December 2026 · 68 issues · 41 open · 27 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
 
 Use Mac worktree `release-producer`. Its last topic is `fix/944-managed-command-cancellation` at `0578dd171`.
-Use `closure-integration` for follow-up branch `consolidation/sandbox-ai-rpc-followup-2226` at `a62c3d609`.
-The current master checkpoint is `e3772ac4d`. Preserve local fixtures when fetching or switching branches.
+Use `closure-integration` for lock repair branch `fix/2006-nested-firecracker-lockfile` from master `c090346bc`.
+Preserve local fixtures when fetching or switching branches.
 The tables use original issue titles from GitHub.
 
 ## Build and test hosts
@@ -16,9 +16,9 @@ Use only Kiri for Mac containers. Kiri is ready on MacSSD. Verify the selected r
 
 ## Current checks
 
-Hosted run `49116859306` passes at `f21b74625`. It passes the #2204 standalone log-level assertion, both Firecracker guest cases, and 454 tests. Its Firecracker artifact demo passes. Release rehearsal `49106191533` passes the protected-home boot. Audit run `49116859324` remains queued, and its completed `foundation_ai` job fails on native `android` because the binding test module imports types disabled without `multi`.
-The pending #2226 gate matches the provider's `multi` or WebAssembly condition. Local `uat` all-targets Clippy passes for `android`. The three Worker REST tests pass. The three binding tests pass with `multi`. `foundation_ai_agentrpc` passes its `worker` feature check for `wasm32-unknown-unknown`.
-[Sandbox end-to-end](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859306) · [Audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859324) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
+Master run `49143991631` failed Plan because nested `foundation_sandbox` dependencies were absent from `infrastructure/sandbox_firecracker_host/Cargo.lock`. The nested workspace also needed a local patch to `patches/ext4-view` to preserve the signed timestamp fix.
+The targeted `cargo metadata --locked --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml` check now passes. `cargo tree --locked` resolves `ext4-view` from the local patch. The full `foundation_ci check-lockfiles` command is in progress.
+[Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49143991631/job/151176559163) · [Merged sandbox run](https://github.com/ewe-studios/ewe_platform/actions/runs/49143991320)
 
 ## Hosted failure repairs in draft #2177
 
@@ -279,10 +279,11 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Open | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Open | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
 | [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
-| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Open | The earlier console drain and power-off fix remains. Tower built the patched guest from a source snapshot based on `5fad9ac22` with nightly-2026-09-20, profile `agent`, and target `x86_64-unknown-linux-musl`. Features: `slave,cli,control,firecracker`. SHA-256: `12726a5babf57f67ab80faea37bd6fd3174ecf32ace802a104ace725db1d55c7`. Both physical Firecracker cases pass. Hosted run `49116859306` passes all 454 tests, including the standalone and Firecracker cases. | Keep Firecracker guest listener errors visible during startup |
-| [#2204](https://github.com/ewe-studios/ewe_platform/issues/2204) | high | Open | The standalone stderr assertion and both physical Firecracker checks pass. Hosted run `49116859306` passes the standalone assertion and both guest cases. Keep this issue open until the change reaches master and its gate passes. | Restore standalone slave debug and trace output before listener parsing |
+| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Closed | Master run [49144444898](https://github.com/ewe-studios/ewe_platform/actions/runs/49144444898) on `c090346bc` passes `firecracker::e2e::e2e_bad_listen_arg`; the test asserts the serial console contains the listener diagnostic. Tower's physical receipts also verify guest power-off and console output. | Keep Firecracker guest listener errors visible during startup |
+| [#2204](https://github.com/ewe-studios/ewe_platform/issues/2204) | high | Closed | Master run [49144444898](https://github.com/ewe-studios/ewe_platform/actions/runs/49144444898) passes `standalone_slave_log_level_controls_only_standard_error`, `e2e_bad_listen_arg`, and `e2e_command`. The standalone test asserts debug and trace output appears only on standard error. | Restore standalone slave debug and trace output before listener parsing |
 | [#2226](https://github.com/ewe-studios/ewe_platform/issues/2226) | high | Open | Assigned to `host_specs`. The native `android` audit profile imports binding test types while `multi` is disabled. Gate the test module like the provider. Exact local Clippy passes. All three Worker REST tests pass without `multi`. All three binding tests pass with `multi`. | Gate Worker AI binding tests behind provider feature support |
-| [#2199](https://github.com/ewe-studios/ewe_platform/issues/2199) | low | Open | The user guide links to `e2e_bad_listen_arg`, and the test links back to the guide. | Link the Firecracker listener test to its usage guide |
+| [#2006](https://github.com/ewe-studios/ewe_platform/issues/2006) | high | Open | The nested linked Firecracker workspace has `ext4-view` and `foundation_diskimage` lock entries. Its manifest patches `ext4-view` to the workspace reader. Targeted locked metadata, the source tree check, and the full CI lockfile check pass. Keep open for master verification. | Plan job fails on the nested sandbox_firecracker_host lockfile |
+| [#2199](https://github.com/ewe-studios/ewe_platform/issues/2199) | low | Closed | The test comment and guide link to each other. The guide index links the Firecracker test directory to the guide. Master run `49144444898` passes the Linux KVM test. | Link the Firecracker listener test to its usage guide |
 
 ### Enrollment and readiness
 

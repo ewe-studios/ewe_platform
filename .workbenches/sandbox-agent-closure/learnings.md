@@ -1,5 +1,13 @@
 # Verification findings
 
+## Nested Cargo workspace lockfiles
+
+A nested Cargo workspace has its own lockfile and patch table. A patch in the root workspace does not apply to it.
+The linked Firecracker product enables the sandbox image feature. Its nested lock therefore needs the disk builder packages and a local `ext4-view` patch.
+Without that patch, Cargo resolves the registry release and drops the signed timestamp fix for #2218.
+Regenerate the nested lock after changing the nested manifest, then check it with `cargo metadata --locked`.
+See [issue 2006](https://github.com/ewe-studios/ewe_platform/issues/2006).
+
 ## Follow-up checks on 14 December 2026
 
 The curated queue has 188 unique issues. It has 84 open issues and 104 closed issues, including three retired reports. Follow-ups #2196 through #2204 and #2218, #2226, and #2228 belong to `agent_specs`, `tower_checks`, and `host_specs`.

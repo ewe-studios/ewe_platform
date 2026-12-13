@@ -1104,6 +1104,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "crc"
+version = "3.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5eb8a2a1cd12ab0d987a5d5e825195d372001a4094a0376319d5a0ad71c1ba0d"
+dependencies = [
+ "crc-catalog",
+]
+
+[[package]]
+name = "crc-catalog"
+version = "2.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "217698eaf96b4a3f0bc4f3662aaa55bdf913cd54d7204591faa790070c6d0853"
+
+[[package]]
 name = "crc32c"
 version = "0.6.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1693,6 +1708,14 @@ version = "0.0.0"
 dependencies = [
  "firecracker",
  "foundation_sandbox",
+]
+
+[[package]]
+name = "ext4-view"
+version = "1.0.0"
+dependencies = [
+ "bitflags 2.13.1",
+ "crc",
 ]
 
 [[package]]
@@ -2814,6 +2837,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_diskimage"
+version = "0.0.1"
+dependencies = [
+ "blocking",
+ "derive_more",
+ "flate2",
+ "sha2 0.11.1",
+ "tar",
+ "tempfile",
+]
+
+[[package]]
 name = "foundation_errstacks"
 version = "0.0.4"
 dependencies = [
@@ -3012,6 +3047,7 @@ dependencies = [
  "bytes",
  "clap",
  "derive_more",
+ "ext4-view",
  "flate2",
  "foundation_api_common",
  "foundation_auth",
@@ -3024,6 +3060,7 @@ dependencies = [
  "foundation_core",
  "foundation_deployment_cloudflare",
  "foundation_deployment_docker",
+ "foundation_diskimage",
  "foundation_errstacks",
  "foundation_http",
  "foundation_logging",
