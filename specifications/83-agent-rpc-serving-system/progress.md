@@ -25,6 +25,12 @@ A nullable claim token protects a replacement reservation from old cleanup and m
 Version two adds that token to existing indexes.
 The native failure tests and the local Worker persistence and failure fixture pass on macOS. [#2196](https://github.com/ewe-studios/ewe_platform/issues/2196)
 
+## Master index migration proof
+
+The unmodified master revision `c090346bc` passes the Worker persistence fixture with Wrangler 4.170.0.
+The fixture checks the fresh, composite, and scoped layouts, object addresses, and credential state after restart.
+GitHub closed [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005).
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Last updated: 2026-12-12 (the fetch transport moved to spec 85; the container control and the
