@@ -559,3 +559,14 @@ This check has no two approved owner sign-ins or separate model route credential
 The two-owner test remains open. The check creates no personal Worker or Access policy.
 
 [Personal Worker guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md)
+
+### Worker index and credential persistence
+
+Apple Silicon reproduces the old index on exact master revision `11ac769c1`.
+The candidate migrates the composite and scoped indexes and preserves their object addresses.
+The second Worker verifies the same index version and destroys the legacy object through the public service.
+A new registration with the same name uses the scoped object address.
+The exact master Worker also verifies that its D1 client registration and credential revocation survive a restart.
+The fixture removes the local storage directory.
+
+[#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) · [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002)

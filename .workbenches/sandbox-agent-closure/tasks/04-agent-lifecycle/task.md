@@ -84,3 +84,18 @@ Scenario: The owner explicitly cancels creation
 Keep operations that explicitly depend on a live caller separate. Do not remove cancellation guards globally.
 Test a lost acknowledgement, a duplicate retry, a failed provision, and a cancellation that races completion.
 Never report that a timed-out request created a sandbox without evidence of acceptance.
+
+## Worker storage compatibility
+
+The approved migration preserves records from the index with a composite scope and name key.
+That release addressed each Durable Object by its unscoped name.
+Use the scoped key for index ownership. Keep the previous object address for each migrated row.
+Current records retain their scoped object addresses. New records use scoped addresses.
+
+Use an atomic Cloudflare database (D1) batch to add the version marker with the index change.
+An interrupted migration preserves the prior index. A second Worker verifies the completed schema.
+Exercise two starts against the same D1 database and confirm owners still resolve their prior object addresses.
+
+The full Worker host stores client registration and credential revocation in D1.
+Use separate Worker instances over the same persisted database to verify both records after a restart.
+The thin orchestrator retains its documented per-isolate lifetime.

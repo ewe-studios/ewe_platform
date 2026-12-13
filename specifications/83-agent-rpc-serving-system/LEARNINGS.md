@@ -1571,3 +1571,14 @@ Owner checks, streamed replies, and cleanup share a future of 23,144 bytes.
 Pin the fixture future on the heap at its call site.
 The default profile compiles the fixture. The minimal profile does not enable it.
 The GGUF lint command needs the pinned llama.cpp source and a working native compiler launcher.
+
+### Worker index and credential persistence
+
+The earliest composite index stored the owner scope and the instance name.
+Revision `313136991` addressed the Durable Object by the unscoped name.
+The migration separates the scoped index key from the original object address.
+Rebuilding the index and writing its version in one Cloudflare database (D1) batch prevents a partial upgrade.
+The oldest objects kept the registration and session settings in memory but stored session data in SQL.
+The index migration cannot recover settings or their links if that Worker never persisted them.
+
+[#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) · [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002)
