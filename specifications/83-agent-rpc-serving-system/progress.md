@@ -7,6 +7,11 @@ The [migration guide](../../backends/foundation_ai_agentrpc/README.md#migrate-mo
 On macOS, 39 local tests pass. The WebAssembly Worker build and local Worker migration and model turn also pass.
 The deployment plan rejects conflicting sources for one binding. [#931](https://github.com/ewe-studios/ewe_platform/issues/931) · [#2262](https://github.com/ewe-studios/ewe_platform/issues/2262)
 
+## Instance table migration
+
+The Worker adds the delivery column only if the instance table lacks it.
+Local migration, model turn, and restart checks pass on macOS with fresh and older tables. [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264)
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Last updated: 2026-12-12 (the fetch transport moved to spec 85; the container control and the
