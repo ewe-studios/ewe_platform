@@ -9,7 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { MorphDom } from "../../runtimes/foundation-wasm-ui.js";
+import { MorphDom } from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
 import { MockDocument } from "../mock-dom.js";
 
 const doc = () => new MockDocument();

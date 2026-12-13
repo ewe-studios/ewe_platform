@@ -1450,6 +1450,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_i18n"
+version = "0.0.1"
+
+[[package]]
 name = "foundation_infracore"
 version = "0.0.1"
 dependencies = [
@@ -1478,6 +1482,7 @@ dependencies = [
  "flate2",
  "foundation_nostd",
  "foundation_theme",
+ "foundation_ui_template",
  "new_mime_guess",
  "phf_codegen",
  "proc-macro-crate",
@@ -1578,6 +1583,22 @@ dependencies = [
 [[package]]
 name = "foundation_theme"
 version = "0.0.6"
+
+[[package]]
+name = "foundation_ui_template"
+version = "0.0.1"
+dependencies = [
+ "foundation_ui_traits",
+ "proc-macro2",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "foundation_ui_traits"
+version = "0.0.7"
+dependencies = [
+ "foundation_i18n",
+]
 
 [[package]]
 name = "foundation_vfs"

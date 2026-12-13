@@ -149,7 +149,10 @@ Libraries return values from the running application. Keep operating system tool
 
 #### Runtime and test ownership
 
-1. Place the web capability in `backends/foundation_wasm_ui/runtimes/foundation-ui-stats.js`. Ship it as a separate file with its own import path.
+The [platform inspection plan](../../../foundation_ui_platforms/runtime-catalog.md#platform-inspection-in-foundation_ui) assigns reusable observations to each platform module in `foundation_ui`.
+Hello keeps the expected values and checks below.
+
+1. Place the web capability in `backends/foundation_wasm_jsruntime/runtimes/foundation-ui-stats.js`. Ship it as a separate file with its own import path.
    Generate both bundles on every build.
    Production loads `bundle.js` with the application runtime alone.
    Development and tests load `bundle.tools.js` with the same application runtime plus the tooling and measurement capabilities.
@@ -260,7 +263,7 @@ Keep the command entry point with the macOS executable. Verify both consumers th
 Limit the desktop Swift entry point to command input, library calls, and output.
 Keep window selection, capture, matching, and validation inside the library targets. Remove redundant desktop forwarding code.
 
-Move Linux observation into the optional inspection feature of `foundation_gpui`. Replace the Python observer with the Rust driver.
+Move the Rust Linux observer from `foundation_gpui` into `foundation_ui/gpui/inspection`.
 Verify window selection, element text, bounds, screenshots, and pixel samples on X11 and Sway.
 Run the existing local and server Hello scenarios on both displays. Preserve the existing visual expectations and design assets.
 Give each observation capability its own acceptance suite. Share its examples across the applicable protocol drivers.

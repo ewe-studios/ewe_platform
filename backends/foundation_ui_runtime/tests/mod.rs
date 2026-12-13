@@ -38,6 +38,7 @@ mod support;
 mod view_data_tests;
 #[cfg(not(target_family = "wasm"))]
 mod view_fail_tests;
+mod view_language_tests;
 mod view_lower_tests;
 #[cfg(not(target_family = "wasm"))]
 mod view_macro_tests;

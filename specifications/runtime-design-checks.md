@@ -26,8 +26,8 @@ Evaluate each rule against one recorded snapshot so the result can be replayed.
 It also owns the versioned measurement and finding contracts.
 The same component delivers a Rust crate and a JavaScript package.
 Rust consumers call the crate directly. JavaScript consumers import the package and can explicitly load the compiled Rust rules through Wasm.
-`foundation_ui_native` consumes the platform crates through optional dependencies for the selected host.
-Each platform crate separates its application support from its optional inspection tools.
+The [component plan](../.workbenches/foundation_ui_platforms/runtime-catalog.md#platform-inspection-in-foundation_ui) assigns inspection adapters to platform modules inside `foundation_ui`.
+`foundation_ui_native` selects the required tools. Each platform keeps inspection optional.
 `foundation_browser` consumes that contract and drives a browser through the Chrome DevTools Protocol (CDP).
 The rule engine compiles without a browser, a display server, or native desktop dependencies.
 
@@ -37,8 +37,9 @@ The rule engine compiles without a browser, a display server, or native desktop 
 | `foundation_inspect/src/wasm/` | Expose the shared core through the existing Foundation Wasm host conventions. | Use `foundation_wasm` where its host and guest interfaces fit. |
 | `foundation_inspect/src/wasmbindgen/` | Provide JavaScript bindings if a consumer needs the separate `wasm-bindgen` interface. | Gate the adapter and dependency behind their own feature. |
 | `foundation_inspect/js/` | Own the browser fact collector, runner, and selected JavaScript rule classes. Use the same rule definitions and parity fixtures as Rust. | Publish this code as an independent npm package. Its JavaScript entry points work without Wasm. |
-| `foundation_gpui` | Own GPUI host support and desktop tooling in Rust. Its inspection adapter reads live window facts. | The optional inspection feature consumes the shared fact contract. |
-| `foundation_mobile` | Own mobile platform support in Rust. Share common code and isolate Android and iOS device operations. | Gate platform tooling separately from application support. Inspection consumes the shared fact contract. |
+| `foundation_ui/gpui/inspection` | Move the current `foundation_gpui` inspector into the GPUI core. Read live window facts. | Keep desktop dependencies optional. |
+| `foundation_ui/web/inspection` | Adapt browser measurements for component checks. | Reuse `foundation_browser` and the independent `foundation_testbed` runner. |
+| `foundation_ui/ios/inspection` and `foundation_ui/android/inspection` | Adapt each device's measurements to the shared contract. | Reuse common report conversion in `foundation_mobile`. |
 | `mobile/ios/` and `mobile/android/` | Own the Swift and Kotlin operations that require native device interfaces. | Return measured values and identify unavailable facts. |
 | Runtime consumers | The tooling for `foundation_ui_runtime`, `foundation_wasm_ui`, and other consumers can select inspection package exports. | Each consumer decides which exports to bundle. Production application bundles omit tooling by default. |
 

@@ -68,7 +68,7 @@ The host sends input events. The service returns updates to named parts of the v
 | Desktop | Add text input, keyboard text events, overlay and modal rendering, and border utilities to the production GPUI window. GPUI is Zed's Rust UI framework. |
 | Desktop service | Reuse `run_remote_action` and its action transport. Keep network reads off the window thread. |
 | Web and mobile | Reuse the runtime action bridge, native text field, and modal. Map the border style on each host. |
-| Test support | Extend the existing observation interfaces where a host cannot send input, sample a field border, or locate the modal. |
+| Test support | Use the [platform inspection plan](../../../foundation_ui_platforms/runtime-catalog.md#platform-inspection-in-foundation_ui) for input, border samples and modal observations. |
 
 Retain the current field value until the user changes it or the application replaces the form.
 Keep concurrent edit replies from changing the value or the result of a later submission.

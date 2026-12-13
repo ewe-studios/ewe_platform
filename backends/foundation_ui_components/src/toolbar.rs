@@ -66,10 +66,8 @@ pub fn toolbar(
         .into_iter()
         .map(|slot| {
             let mut h = slot.render(ctx, rcv);
-            h.attributes.push((
-                AttrName::from_static("data-composite-item"),
-                Cow::Borrowed("true"),
-            ));
+            h.attributes
+                .push((AttrName::from_static("data-composite-item"), "true".into()));
             h
         })
         .collect();

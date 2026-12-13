@@ -43,6 +43,7 @@ private class Core : ActionCore {
     val caps = mutableListOf<ByteArray>()
     var reply: ByteArray? = null
     var fail = false
+    var waitForReply: CompletableDeferred<Unit>? = null
 
     override fun hello() = byteArrayOf()
 
@@ -53,6 +54,7 @@ private class Core : ActionCore {
     override suspend fun trigger(reference: String, event: EventInput): ByteArray? {
         if (fail) error("action refused")
         events += reference to event
+        waitForReply?.await()
         return reply
     }
 }
@@ -129,6 +131,38 @@ class RuntimeTest {
         core.fail = true
         bridge.send(EventId.TAP, 42u)
         assertEquals("ActionFailed", error)
+    }
+
+    @Test
+    fun switchSendsOneChangeAndLockedSwitchSendsNothing() {
+        val store = NodeStore(Clock())
+        val core = Core()
+        val bridge = EventBridge(store, core, CoroutineScope(Dispatchers.Unconfined))
+        store.create(42u, NodeKind.TOGGLE, 0)
+        val toggle = requireNotNull(store.record(42u))
+        toggle.actions[EventId.CHANGE] = "server:product_updates"
+        toggle.props[PropId.ID] = Property.Text("product-updates")
+
+        toggle.props[PropId.ENABLED] = Property.Flag(false)
+        bridge.send(EventId.CHANGE, toggle.id, checked = true)
+        assertTrue(core.events.isEmpty())
+
+        toggle.props[PropId.ENABLED] = Property.Flag(true)
+        val waitForReply = CompletableDeferred<Unit>()
+        core.waitForReply = waitForReply
+        bridge.send(EventId.CHANGE, toggle.id, checked = true)
+        bridge.send(EventId.CHANGE, toggle.id, checked = true)
+        val (reference, event) = core.events.single()
+        assertEquals("server:product_updates", reference)
+        assertEquals("true", event.value)
+        assertTrue(event.checked)
+
+        toggle.props[PropId.CHECKED] = Property.Flag(true)
+        waitForReply.complete(Unit)
+        bridge.send(EventId.CHANGE, toggle.id, checked = true)
+        bridge.send(EventId.CHANGE, toggle.id, checked = false)
+        assertEquals(listOf("true", "false"), core.events.map { it.second.value })
+        assertFalse(core.events.last().second.checked)
     }
 
     @Test

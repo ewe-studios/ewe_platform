@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {ViewRecovery} from "../../runtimes/foundation-ui-recovery.js";
+import {ViewRecovery} from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-recovery.js";
 
 test("one recovery retains content, combines expired streams and discards late results", async () => {
   let content = "old", loads = 0;
@@ -45,7 +45,7 @@ test("a failed snapshot preserves the view and explicit retry resets the budget"
 });
 
 test("an expired listener keeps its shared connection while the other view advances", async () => {
-  const {ConnectionManager} = await import("../../runtimes/foundation-ui-connections.js");
+  const {ConnectionManager} = await import("../../../foundation_wasm_jsruntime/runtimes/foundation-ui-connections.js");
   const manager = new ConnectionManager();
   let channel, closed = 0;
   manager.register("websocket",(_,events) => { channel = events; return {close(){closed++;}}; });

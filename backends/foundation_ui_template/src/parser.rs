@@ -25,13 +25,13 @@ pub(crate) fn is_void_element(tag: &str) -> bool {
 
 /// A parse failure: the offending span plus the spec-table message.
 #[derive(Debug)]
-pub(crate) struct ParseError {
+pub struct ParseError {
     pub span: Span,
     pub message: String,
 }
 
 impl ParseError {
-    pub(super) fn new(span: Span, message: impl Into<String>) -> Self {
+    pub fn new(span: Span, message: impl Into<String>) -> Self {
         Self {
             span,
             message: message.into(),
@@ -39,10 +39,10 @@ impl ParseError {
     }
 }
 
-pub(crate) type ParseResult<T> = Result<T, ParseError>;
+pub type ParseResult<T> = Result<T, ParseError>;
 
 /// One parsed template node.
-pub(crate) enum ParsedNode {
+pub enum ParsedNode {
     Element {
         tag: String,
         tag_span: Span,
@@ -58,7 +58,9 @@ pub(crate) enum ParsedNode {
     /// Holds a generated expression for the selected children after numbering.
     BranchValue(TokenStream),
     /// Literal text content (quoted strings AND bare token runs).
-    Text(String),
+    Text(String, Span),
+    /// An authored message with a complete text boundary.
+    AuthoredText(String, Span),
     /// A `{ ... }` slot — the expression tokens, untouched.
     Slot(TokenStream),
     /// `<Fragment>{expr}…</Fragment>` (spec-42 feature 00 §6): a compile-time
@@ -83,7 +85,9 @@ pub(crate) enum ParsedNode {
     },
 }
 
-pub(super) fn core_tag(tag: &str) -> bool {
+/// Reports whether a tag names a Foundation control.
+#[must_use]
+pub fn core_tag(tag: &str) -> bool {
     matches!(
         tag,
         "Stack"
@@ -115,13 +119,13 @@ pub(super) fn core_tag(tag: &str) -> bool {
     )
 }
 
-pub(super) enum ActionTarget {
+pub enum ActionTarget {
     Rust(syn::Path),
     Host(String),
 }
 
 /// One parsed attribute.
-pub(crate) enum ParsedAttr {
+pub enum ParsedAttr {
     Action {
         event: String,
         target: ActionTarget,
@@ -131,6 +135,8 @@ pub(crate) enum ParsedAttr {
     Static {
         name: String,
         value: String,
+        span: Span,
+        authored: bool,
     },
     /// `name={expr}` — REACTIVE: re-evaluated in an effect on signal change.
     Dynamic {
@@ -269,18 +275,18 @@ fn parse_nodes(cursor: &mut Cursor) -> ParseResult<Vec<ParsedNode>> {
                 };
                 // A quoted string contributes its CONTENT; other literals
                 // (numbers) their token text.
-                match syn::parse2::<syn::LitStr>(quote::quote!(#lit)) {
-                    Ok(s) => text.push_word(&s.value()),
-                    Err(_) => text.push_word(&lit.to_string()),
-                }
+                let span = lit.span();
+                let word = lit.to_string();
+                let string = syn::parse2::<syn::LitStr>(TokenTree::Literal(lit).into());
+                text.push_word(&string.map_or(word, |literal| literal.value()), span);
             }
             Some(_) => {
                 // Bare text run: idents and puncts up to the next structural
                 // token, joined with punct-aware spacing ("Count" ':' -> "Count:").
                 let token = cursor.next().expect("peeked");
                 match &token {
-                    TokenTree::Punct(p) => text.push_punct(p.as_char()),
-                    other => text.push_word(&other.to_string()),
+                    TokenTree::Punct(p) => text.push_punct(p.as_char(), p.span()),
+                    other => text.push_word(&other.to_string(), other.span()),
                 }
             }
             None => unreachable!("guarded by is_empty"),
@@ -291,6 +297,7 @@ fn parse_nodes(cursor: &mut Cursor) -> ParseResult<Vec<ParsedNode>> {
 /// Accumulates a bare-text run between structural tokens.
 struct TextRun {
     buf: String,
+    span: Option<Span>,
     /// Suppress the space before the next word (set after a punct).
     glue_next: bool,
 }
@@ -299,11 +306,13 @@ impl TextRun {
     fn new() -> Self {
         Self {
             buf: String::new(),
+            span: None,
             glue_next: false,
         }
     }
 
-    fn push_word(&mut self, word: &str) {
+    fn push_word(&mut self, word: &str, span: Span) {
+        self.span.get_or_insert(span);
         if !self.buf.is_empty() && !self.glue_next {
             self.buf.push(' ');
         }
@@ -311,16 +320,21 @@ impl TextRun {
         self.glue_next = false;
     }
 
-    fn push_punct(&mut self, ch: char) {
+    fn push_punct(&mut self, ch: char, span: Span) {
+        self.span.get_or_insert(span);
         self.buf.push(ch);
         self.glue_next = true;
     }
 
     fn flush(&mut self, nodes: &mut Vec<ParsedNode>) {
+        let span = self.span.take();
         if !self.buf.is_empty() {
-            nodes.push(ParsedNode::Text(std::mem::take(&mut self.buf)));
-            self.glue_next = false;
+            nodes.push(ParsedNode::Text(
+                std::mem::take(&mut self.buf),
+                span.unwrap_or_else(Span::call_site),
+            ));
         }
+        self.glue_next = false;
     }
 }
 
@@ -692,6 +706,8 @@ fn parse_mount_stream(cursor: &mut Cursor, tag_span: Span) -> ParseResult<Parsed
     let mut output = vec![ParsedAttr::Static {
         name: "protocol".into(),
         value: "frame".into(),
+        span: tag_span,
+        authored: false,
     }];
     let mut seen = std::collections::HashSet::new();
     for mut attr in attrs {
@@ -832,15 +848,21 @@ fn parse_attributes(
                     let TokenTree::Literal(lit) = cursor.next().expect("peeked") else {
                         unreachable!()
                     };
-                    let value = syn::parse2::<syn::LitStr>(quote::quote!(#lit))
+                    let span = lit.span();
+                    let value = syn::parse2::<syn::LitStr>(TokenTree::Literal(lit).into())
                         .map_err(|_| {
                             ParseError::new(
-                                lit.span(),
+                                span,
                                 format!("html!: unterminated string in attr '{name}' of '<{tag}>'"),
                             )
                         })?
                         .value();
-                    attrs.push(ParsedAttr::Static { name, value });
+                    attrs.push(ParsedAttr::Static {
+                        name,
+                        value,
+                        span,
+                        authored: false,
+                    });
                 }
                 _ => {
                     return Err(ParseError::new(
@@ -854,6 +876,8 @@ fn parse_attributes(
             attrs.push(ParsedAttr::Static {
                 name,
                 value: String::from("true"),
+                span: name_span,
+                authored: false,
             });
         }
     }
@@ -880,6 +904,8 @@ fn parse_primal_attribute(
         return Ok(ParsedAttr::Static {
             name,
             value: String::from("true"),
+            span,
+            authored: false,
         });
     }
     Err(ParseError::new(
@@ -939,11 +965,6 @@ fn consume_closing_tag(cursor: &mut Cursor, expected: &str, open_span: Span) -> 
     Ok(())
 }
 
-// Error-message tests live HERE rather than in `tests/` because a
-// `proc-macro = true` crate may only export procedural macros — the parser
-// cannot be reached from an integration test, and asserting exact messages
-// from `tests/` would require a compile-fail harness (new dependency).
-
 fn parse_action(cursor: &mut Cursor, event: &str, span: Span) -> ParseResult<ParsedAttr> {
     if !matches!(event, "tap" | "change" | "submit" | "focus" | "blur") {
         return Err(ParseError::new(
@@ -969,7 +990,7 @@ fn parse_action(cursor: &mut Cursor, event: &str, span: Span) -> ParseResult<Par
             ActionTarget::Rust(path)
         }
         Some(TokenTree::Literal(lit)) => {
-            let value = syn::parse2::<syn::LitStr>(quote::quote!(#lit))
+            let value = syn::parse2::<syn::LitStr>(TokenTree::Literal(lit).into())
                 .ok()
                 .map(|s| s.value());
             let valid = value
@@ -1002,7 +1023,7 @@ fn check_core_property(cursor: &Cursor, tag: &str, name: &str, span: Span) -> Pa
     if name == "presentation" {
         let value = cursor
             .peek2()
-            .and_then(|token| syn::parse2::<syn::LitStr>(quote::quote!(#token)).ok());
+            .and_then(|token| syn::parse2::<syn::LitStr>(token.clone().into()).ok());
         let replacement = match value.as_ref().map(syn::LitStr::value).as_deref() {
             Some("navigation-title") => "<NavigationTitle>",
             Some("toolbar-action") => "<ToolbarButton>",
@@ -1061,7 +1082,7 @@ fn check_core_property(cursor: &Cursor, tag: &str, name: &str, span: Span) -> Pa
         let Some(TokenTree::Literal(lit)) = cursor.peek2() else {
             return Ok(());
         };
-        let Ok(literal) = syn::parse2::<syn::LitStr>(quote::quote!(#lit)) else {
+        let Ok(literal) = syn::parse2::<syn::LitStr>(TokenTree::Literal(lit.clone()).into()) else {
             return Ok(());
         };
         (literal.value(), literal.span())

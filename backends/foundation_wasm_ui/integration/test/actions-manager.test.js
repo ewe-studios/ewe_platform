@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {JsActionRegistry, WebActionManager, installActionRuntime} from "../../runtimes/foundation-ui-actions.js";
-import * as wire from "../../runtimes/foundation-ui-wire.js";
+import {JsActionRegistry, WebActionManager, installActionRuntime} from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-actions.js";
+import * as wire from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-wire.js";
 
 function element(id, state, root) {
   const attrs = new Map([["primal-id", String(id)]]);
@@ -41,6 +41,27 @@ test("bound element supplies the state, input and node on each request", async (
   assert.equal(a.input().value(), "buy milk");
   assert.deepEqual([...a.stateArray()], [255,0]);
   assert.equal(b.stateArray(), null);
+});
+test("portable switch changes carry checked state and disabled switches send nothing", async () => {
+  const {manager, errors, requests} = setup();
+  const toggle = Object.assign(element(44), {
+    tagName: "INPUT", type: "checkbox", value: "updates", checked: true,
+    classList: {contains: name => name === "ewe-toggle"},
+    matches(selector) { return selector === ":disabled" && this.disabled; },
+  });
+  await manager.trigger("server:save", toggle, {type: "change"});
+  toggle.checked = false;
+  await manager.trigger("server:save", toggle, {type: "change"});
+  toggle.disabled = true;
+  await manager.trigger("server:save", toggle, {type: "change"});
+  toggle.disabled = false;
+  toggle.classList.contains = () => false;
+  await manager.trigger("server:save", toggle, {type: "change"});
+  assert.deepEqual(errors, []);
+  assert.deepEqual(requests.map(frame => {
+    const input = frame.kind(new wire.FrameRequest()).action().input();
+    return [input.value(), input.checked()];
+  }), [["true", true], ["false", false], ["updates", false]]);
 });
 test("busy group releases after a failed request", async () => {
   let reject;
@@ -123,7 +144,7 @@ test("caps mark missing controls and reject server requests before sending", asy
 });
 
 test("server-only installation wires an existing control", async () => {
-  const ui = await import("../../runtimes/foundation-wasm-ui.js");
+  const ui = await import("../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js");
   const {MockDocument} = await import("../mock-dom.js");
   const doc = new MockDocument();
   doc.body = doc.createElement("body");

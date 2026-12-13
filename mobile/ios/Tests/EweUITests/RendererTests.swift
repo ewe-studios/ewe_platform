@@ -137,6 +137,31 @@ final class RendererTests: XCTestCase {
     XCTAssertTrue(event.checked)
   }
 
+  @MainActor func testSwitchSendsOneChangeAndKeepsItsNamedIdentity() async throws {
+    let store = NodeStore()
+    let core = CapturingCore()
+    let bridge = EventBridge(store: store, core: core)
+    let control = try XCTUnwrap(store.make(42, .toggle, 0))
+    control.props[.id] = .text("product-updates")
+    control.actions[.change] = "server:product_updates"
+    control.props[.enabled] = .bool(false)
+    bridge.send(.change, node: 42, checked: true)
+
+    control.props[.enabled] = .bool(true)
+    let sent = expectation(description: "Send one switch change")
+    core.invoked = { sent.fulfill() }
+    bridge.send(.change, node: 42, checked: true)
+    bridge.send(.change, node: 42, checked: true)
+    await fulfillment(of: [sent], timeout: 2)
+    XCTAssertEqual(core.events.map(\.value), ["true"])
+    XCTAssertEqual(core.events.map(\.checked), [true])
+
+    let replacement = try XCTUnwrap(store.make(43, .toggle, 0))
+    replacement.props[.id] = .text("product-updates")
+    replacement.props[.checked] = .bool(true)
+    XCTAssertEqual(replacement.renderIdentity, control.renderIdentity)
+  }
+
   @MainActor func testTapReadsFreshAttachmentAndLaterChannelFrame() async throws {
     let channels = FakeChannels()
     let host = LiveMountHost(factory: channels)

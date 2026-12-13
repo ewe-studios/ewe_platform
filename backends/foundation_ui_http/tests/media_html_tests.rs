@@ -1,4 +1,5 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use foundation_i18n::{MessageKey, RenderLanguage, Resolver};
 use foundation_netio::shared::http::{HttpRequestReader, IncomingRequestParts};
 use foundation_ui_http::{http, Html, MediaHtmlRoute, ViewError, ViewRequest};
 use foundation_ui_runtime::{
@@ -10,6 +11,7 @@ use foundation_ui_runtime::{
 use foundation_ui_wire::{read_frame, writer::ClientCaps, PlacementKind, Platform, WireLimits};
 use futures_lite::future::block_on;
 use std::{
+    borrow::Cow,
     fmt::Write as _,
     io::{Cursor, Read},
     net::{TcpListener, TcpStream},
@@ -102,7 +104,16 @@ fn request_route(
     accept: &[&str],
     platform: Option<Platform>,
 ) -> ResultBytes {
-    let ctx = http::Ctx::host();
+    request_route_with_context(http::Ctx::host(), route, target, accept, platform)
+}
+
+fn request_route_with_context(
+    ctx: http::Ctx,
+    route: impl http::Serve,
+    target: &str,
+    accept: &[&str],
+    platform: Option<Platform>,
+) -> ResultBytes {
     let mut app: http::shared::app::HttpApp<Arc<dyn http::Serve>> =
         http::shared::app::HttpApp::with_context(ctx.clone());
     app.router.at("/", http::get(route)).unwrap();
@@ -174,6 +185,80 @@ fn request_route(
         body.to_vec()
     };
     ResultBytes { head, body }
+}
+
+struct FileIndex;
+
+impl RenderPlatform for FileIndex {
+    type State = ();
+    type Input = String;
+    const NAME: &'static str = "file-index";
+
+    async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
+        let filename = ctx.inner().alias("uploaded-file");
+        let sensitive_name = format!("{} <&>", filename.value());
+        let exact_filename = String::from("File");
+        index_content(
+            ctx,
+            html! {
+                <div id="content">
+                    <Button id="file-command" a11y_label="File" on:tap="host:File">File</Button>
+                    <p id="file-row">{exact_filename.as_str()}</p>
+                    <p id="escaped-file">{sensitive_name.as_str()}</p>
+                    <textarea id="text-value">File</textarea>
+                    <select id="files">
+                        <option id="implicit-value">File</option>
+                        <option id="explicit-value" value="File">File</option>
+                    </select>
+                    <style>File</style>
+                </div>
+            },
+        )
+        .await
+    }
+}
+
+#[derive(Default)]
+struct FileCatalog(AtomicUsize);
+
+impl Resolver for FileCatalog {
+    fn pattern(&self, language: &str, message: MessageKey) -> Option<Cow<'_, str>> {
+        assert_eq!(message.source(), "File");
+        assert_eq!(language, "fr");
+        self.0.fetch_add(1, Ordering::Relaxed);
+        Some("Fichier".into())
+    }
+}
+
+// WHY: The first browser document bypasses the frame renderer.
+// WHAT: It resolves the command and explicit option label. It preserves form values and private data.
+#[test]
+fn first_document_resolves_only_display_text() {
+    let ctx = http::Ctx::host();
+    let catalog = Arc::new(FileCatalog::default());
+    ctx.store(RenderLanguage::new("fr", 1, catalog.clone()));
+    let filename = ctx.alias("uploaded-file");
+    let route = MediaHtmlRoute::new(|request: ViewRequest| async move {
+        render_index(&FileIndex, &request.render_context())
+            .await
+            .map_err(|error| ViewError::Render(error.to_string()))
+    })
+    .with_document(document);
+    let result = request_route_with_context(ctx, route, "/", &["text/html"], None);
+    let body = String::from_utf8(result.body).unwrap();
+
+    assert!(body.starts_with("<!DOCTYPE html><html lang=\"fr\">"));
+    assert!(body.contains(
+        "id=\"file-command\" aria-label=\"Fichier\" primal:onclick=\"host:File\">Fichier</button>"
+    ));
+    assert!(body.contains("id=\"file-row\"><span"));
+    assert!(body.contains(">File</span></p>"));
+    assert!(body.contains(&format!("{} &lt;&amp;&gt;", filename.value())));
+    assert!(body.contains("id=\"text-value\">File</textarea>"));
+    assert!(body.contains("id=\"implicit-value\">File</option>"));
+    assert!(body.contains("id=\"explicit-value\" value=\"File\">Fichier</option>"));
+    assert!(body.contains(">File</style>"));
+    assert_eq!(catalog.0.load(Ordering::Relaxed), 3);
 }
 
 fn separator(bytes: &[u8], pattern: &[u8]) -> usize {

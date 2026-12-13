@@ -1,5 +1,8 @@
 package ewe.ui.runtime
 
+import ewe.ui.EventId
+import ewe.ui.NodeKind
+import ewe.ui.PropId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -27,6 +30,8 @@ class EventBridge(
     private val core: ActionCore,
     private val scope: CoroutineScope,
 ) {
+    private val pendingSwitches = mutableSetOf<UInt>()
+
     init {
         store.onCaps = { frame ->
             try {
@@ -43,7 +48,7 @@ class EventBridge(
 
     /** Find a named element in the view without exposing its renderer handle. */
     fun containsElement(name: String, view: String): Boolean =
-        store.viewStore(view)?.nodes?.any { it.props[ewe.ui.PropId.ID] == Property.Text(name) } == true
+        store.viewStore(view)?.nodes?.any { it.props[PropId.ID] == Property.Text(name) } == true
 
     /** Send typed input to a host action in a named view. */
     suspend fun <T> triggerStructured(reference: String, view: String, value: T, encode: (T) -> String) {
@@ -67,7 +72,16 @@ class EventBridge(
         val record = store.record(node) ?: return
         val reference = record.actions[event] ?: return
         val name = Names.eventId[event]?.lowercase() ?: return
-        val input = EventInput(node, name, value, checked, record.parent ?: 0u, record.state, json)
+        val switchChange = record.kind == NodeKind.TOGGLE && event == EventId.CHANGE && json == null
+        if (switchChange) {
+            if (record.props[PropId.ENABLED] == Property.Flag(false) ||
+                record.props[PropId.HIDDEN] == Property.Flag(true) ||
+                (record.props[PropId.CHECKED] == Property.Flag(true)) == checked ||
+                !pendingSwitches.add(node)
+            ) return
+        }
+        val input = EventInput(node, name, if (switchChange) checked.toString() else value,
+            checked, record.parent ?: 0u, record.state, json)
         scope.launch {
             try {
                 core.trigger(reference, input)?.let { store.receive(it) }
@@ -75,6 +89,8 @@ class EventBridge(
                 throw cancel
             } catch (error: Exception) {
                 store.onError?.invoke("ActionFailed", error.message.orEmpty())
+            } finally {
+                if (switchChange) pendingSwitches.remove(node)
             }
         }
     }

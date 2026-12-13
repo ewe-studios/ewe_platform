@@ -1,0 +1,32 @@
+[package]
+name = "foundation_i18n_consumer"
+version = "0.0.1"
+publish = false
+autotests = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[package.metadata.foundation-i18n]
+namespace = "foundation.test.catalog-consumer"
+
+[dependencies]
+foundation_context.workspace = true
+foundation_i18n = { workspace = true, features = ["context"] }
+foundation_macros.workspace = true
+foundation_ui_runtime.workspace = true
+
+[dev-dependencies]
+foundation_ui_wire.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[build-dependencies]
+foundation_i18n_build.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/mod.rs"
+
+[lints]
+workspace = true

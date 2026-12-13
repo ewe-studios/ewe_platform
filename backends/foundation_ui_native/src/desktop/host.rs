@@ -14,11 +14,14 @@ use foundation_ui_wire::{Axis, NodeKind, OwnedFrame, Platform, WireLimits};
 use futures_util::StreamExt as _;
 use gpui::{
     div, img, relative, AnyElement, AppContext as _, BackgroundExecutor, Context, Entity, Image,
-    ImageFormat, InteractiveElement, IntoElement, ParentElement, QuitMode, Render, RenderImage,
-    Rgba, Role, StatefulInteractiveElement, Styled, Task, Window, WindowAppearance,
+    ImageFormat, InteractiveElement, IntoElement, KeyBinding, ParentElement, QuitMode, Render,
+    RenderImage, Rgba, Role, StatefulInteractiveElement, Styled, Task, Toggled, Window,
+    WindowAppearance,
 };
 
 pub use gpui::{point, px, size, Bounds, TitlebarOptions, WindowBounds, WindowOptions};
+
+gpui::actions!(foundation_desktop, [FocusNext, FocusPrevious]);
 
 /// Bundled application artwork and colors for the startup screen.
 pub struct LaunchAssets {
@@ -299,6 +302,10 @@ where
     gpui_platform::application()
         .with_quit_mode(QuitMode::LastWindowClosed)
         .run(move |cx| {
+            cx.bind_keys([
+                KeyBinding::new("tab", FocusNext, None),
+                KeyBinding::new("shift-tab", FocusPrevious, None),
+            ]);
             cx.spawn(async move |cx| {
                 let image = cx.update(|cx| launch.image.to_image_data(cx.svg_renderer()));
                 let splash = match image {
@@ -317,12 +324,17 @@ where
                 };
                 let opened = cx
                     .update(|cx| {
-                        cx.open_window(options, |_, cx| {
-                            cx.new(|_| View {
-                                content: None,
-                                splash,
-                                utilities: Rc::new(utilities),
-                                error: None,
+                        cx.open_window(options, |window, cx| {
+                            cx.new(|cx| {
+                                let focus = cx.focus_handle();
+                                window.focus(&focus, cx);
+                                View {
+                                    content: None,
+                                    splash,
+                                    utilities: Rc::new(utilities),
+                                    error: None,
+                                    focus,
+                                }
                             })
                         })
                     })
@@ -441,6 +453,7 @@ struct View {
     splash: Splash,
     utilities: Rc<NativeUtilities>,
     error: Option<String>,
+    focus: gpui::FocusHandle,
 }
 
 struct Surface {
@@ -672,6 +685,10 @@ impl Surface {
 impl Render for View {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
+            .id("foundation-desktop-window")
+            .track_focus(&self.focus)
+            .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
+            .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
             .relative()
             .size_full()
             .bg(gpui::white())
@@ -788,6 +805,9 @@ fn element(
             )
             .into_any_element(),
         );
+    }
+    if node.kind() == NodeKind::TOGGLE {
+        return Some(render_switch(node, surface, dark, cx));
     }
     // Foundation allocates the numeric handle. Use it as the internal identity only.
     let mut view = div().id(node.id() as usize);
@@ -974,6 +994,80 @@ fn element(
             )
             .into_any_element(),
     )
+}
+
+fn render_switch(
+    node: &DesktopNode,
+    surface: &Surface,
+    dark: bool,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    // Keep a named switch focused when a swap gives it a new wire identifier.
+    let view = if let Some(name) = node.name() {
+        div()
+            .id(format!("foundation-switch-{name}"))
+            .accessibility_id(name.to_owned())
+    } else {
+        div().id(node.id() as usize)
+    };
+    let label = node.label().or_else(|| node.text()).unwrap_or_default();
+    let track_color = match (node.is_checked(), dark) {
+        (true, _) => 0x0024_5CCC,
+        (false, true) => 0x0059_5D67,
+        (false, false) => 0x0062_6570,
+    };
+    let mut track = div()
+        .flex()
+        .items_center()
+        .w(px(40.0))
+        .h(px(24.0))
+        .p(px(2.0))
+        .rounded_full()
+        .bg(gpui::rgb(track_color));
+    if node.is_checked() {
+        track = track.justify_end();
+    }
+    let track = track.child(div().size(px(20.0)).rounded_full().bg(gpui::white()));
+    let mut control = style::apply(
+        view.flex()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .border_2()
+            .border_color(gpui::transparent_black()),
+        node,
+        &surface.utilities,
+        dark,
+    )
+    .role(Role::Switch)
+    .aria_label(label.to_owned())
+    .aria_toggled(if node.is_checked() {
+        Toggled::True
+    } else {
+        Toggled::False
+    })
+    .aria_disabled(!node.is_enabled())
+    .child(node.text().unwrap_or(label).to_owned())
+    .child(track);
+    if node.is_enabled() {
+        control = control
+            .focusable()
+            .tab_stop(true)
+            .focus_visible(|style| style.border_color(gpui::rgb(0x0041_69E1)));
+        if let Some((reference, event)) = node.switch_action().filter(|_| surface.core.is_some()) {
+            let reference = reference.to_owned();
+            control = control
+                .cursor_pointer()
+                .on_click(cx.listener(move |view, _, window, cx| {
+                    view.activate(reference.clone(), event.clone(), window, cx);
+                }));
+        }
+    } else {
+        control = control.opacity(0.6);
+    }
+    control.into_any_element()
 }
 
 fn collect_input_ids(node: &DesktopNode, out: &mut Vec<u32>) {

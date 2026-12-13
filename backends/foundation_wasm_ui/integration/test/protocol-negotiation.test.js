@@ -12,7 +12,7 @@ import {
   ProtocolHandler,
   SSETransport,
   WebSocketTransport,
-} from "../../runtimes/foundation-wasm-ui.js";
+} from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
 
 /** Envelope-frame a payload: [protocol][version][len u32 LE][payload]. */
 function frame(protocol, version, payload) {

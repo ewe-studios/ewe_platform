@@ -7412,6 +7412,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_i18n"
+version = "0.0.1"
+dependencies = [
+ "foundation_context",
+]
+
+[[package]]
+name = "foundation_i18n_build"
+version = "0.0.1"
+dependencies = [
+ "foundation_context",
+ "foundation_i18n",
+ "foundation_ui_template",
+ "hex",
+ "proc-macro2",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "syn 2.0.119",
+ "tempfile",
+ "toml 0.9.6",
+ "unic-langid",
+]
+
+[[package]]
+name = "foundation_i18n_consumer"
+version = "0.0.1"
+dependencies = [
+ "foundation_context",
+ "foundation_i18n",
+ "foundation_i18n_build",
+ "foundation_macros",
+ "foundation_ui_runtime",
+ "foundation_ui_wire",
+ "serde_json",
+ "toml 0.9.6",
+]
+
+[[package]]
 name = "foundation_infracore"
 version = "0.0.1"
 dependencies = [
@@ -7554,6 +7593,7 @@ dependencies = [
  "foundation_jsonschema",
  "foundation_nostd",
  "foundation_theme",
+ "foundation_ui_template",
  "futures",
  "new_mime_guess",
  "phf_codegen 0.14.0",
@@ -8240,6 +8280,7 @@ dependencies = [
  "blocking",
  "foundation_core",
  "foundation_http",
+ "foundation_i18n",
  "foundation_macros",
  "foundation_netio",
  "foundation_signals",
@@ -8344,6 +8385,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_errstacks",
+ "foundation_i18n",
  "foundation_macros",
  "foundation_ui_traits",
  "foundation_ui_wire",
@@ -8360,9 +8402,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_ui_template"
+version = "0.0.1"
+dependencies = [
+ "foundation_ui_traits",
+ "proc-macro2",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "foundation_ui_traits"
 version = "0.0.7"
 dependencies = [
+ "foundation_i18n",
  "trybuild",
 ]
 
