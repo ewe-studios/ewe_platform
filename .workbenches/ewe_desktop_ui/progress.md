@@ -1298,3 +1298,32 @@ Timing starts before dispatch and ends at the first matching decoded image.
 
 The memory sum counts shared pages once for each process that maps them.
 The click test waits for each image. It does not verify rapid clicks during pending actions.
+
+## Shared Gallery browser preparation, 14 December 2026
+
+The Gallery uses the [shared browser build](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery-build.md).
+The prepared application and worker WebAssembly (Wasm) binaries contain 1,826,732 and 1,891,850 bytes.
+Only the worker contains the SQLite engine.
+The native host serves both documents and all four assets. Each asset's checksum matches the preparation record.
+Both documents and the worker use the required cross-origin isolation headers.
+
+The default Gallery tests pass 11 cases when the browser preparation record does not exist.
+The focused two-tab check passes both modes. The larger startup run passes 24 of 26 cases.
+Both failures wait for the browser readiness marker in the two-tab case. The test owner checks them separately.
+The performance run passes both modes and browser restarts with saved images.
+
+| Headless thumbnail switch | Median (milliseconds) | 95th percentile (milliseconds) |
+| --- | ---: | ---: |
+| Local, 40 samples | 74.10 | 141.52 |
+| Remote, 40 samples | 72.95 | 97.53 |
+
+The evidence is in `.gallery-acceptance.local/shared-gallery-build/`.
+
+The build script rejects copied receipts with a stale worker input or a changed worker binary.
+It stages resources from the original receipt. These checks use a separate output directory.
+A follow-up diagnostic run passes all 26 startup cases.
+See `.gallery-acceptance.local/crate-move/fresh-gallery/diagnostics/startup.log`.
+Keep the intermittent two-tab failure open while the test owner collects additional runs.
+
+Strict Clippy passes for Gallery with the browser test feature.
+A second preparation leaves the valid receipt unchanged.

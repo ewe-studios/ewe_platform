@@ -1,11 +1,16 @@
 # Run Gallery in a browser
 
 Use the workspace Rust toolchain and configured Cargo storage.
-The preparation script installs the pinned WebAssembly (Wasm) tools and builds the Gallery and its SQLite worker from the Rust lockfile.
-It writes both sets of assets to `.gallery-acceptance.local/framework/gallery/pkg/`.
+Install the pinned WebAssembly (Wasm) tool and prepare both Gallery modules.
+The host build checks the preparation record and stages all four assets in the Cargo output directory.
 
 ```sh
-bash ci/prepare-gallery-browser.sh
+mise trust --yes mise.toml
+mise install --locked --yes github:wasm-bindgen/wasm-bindgen
+rustup target add wasm32-unknown-unknown
+export WASM_BINDGEN="$(mise which wasm-bindgen)"
+cargo run --locked --profile uat -p ewe_ui -- browser-prepare \
+  --manifest-path backends/foundation_ui_native/examples/ui_gallery/Cargo.toml
 cargo run --locked --profile uat -p ui_gallery --features server --bin gallery
 ```
 
@@ -26,10 +31,15 @@ cargo run --locked --profile uat -p ui_gallery --features server --bin gallery -
 The Server source returns an entity tag (ETag) and a JSON document with an `images` array.
 Each reference contains `id`, `name`, `version`, and `location`. The browser also accepts `url` for `location`.
 Image locations under `/images/` use the snapshot service's origin through the Gallery host.
-Use `--wasm-dir` or `EWE_GALLERY_WASM_DIR` to read a prepared artifact directory.
+Use `--wasm-dir` or `EWE_GALLERY_WASM_DIR` to read an external artifact directory.
+For a server-only build with external assets, set `EWE_GALLERY_WASM_DIR` before the Cargo command.
+The host checks that the directory has all four assets before it starts.
+Prepare the browser again after a source or configuration change.
 See `--help` for the listen address, port, and request timeout options.
 
 ## Run browser checks
+
+Run the preparation command before the browser checks.
 
 ```sh
 cargo test --locked --profile uat -p ui_gallery --test units

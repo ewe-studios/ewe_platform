@@ -53,8 +53,10 @@ pub struct HostConfig {
 pub fn wasm_dir() -> PathBuf {
     std::env::var_os("EWE_GALLERY_WASM_DIR").map_or_else(
         || {
-            Path::new(env!("EWE_GALLERY_WORKSPACE_DIR"))
-                .join(".gallery-acceptance.local/framework/gallery/pkg")
+            option_env!("EWE_STAGED_RESOURCES").map_or_else(
+                || Path::new(env!("OUT_DIR")).join("resources/web"),
+                PathBuf::from,
+            )
         },
         PathBuf::from,
     )
@@ -208,7 +210,7 @@ fn require_file(path: &Path) -> io::Result<()> {
     Err(io::Error::new(
         io::ErrorKind::NotFound,
         format!(
-            "Missing Gallery artifact {}. Run ci/prepare-gallery-browser.sh",
+            "Missing Gallery artifact {}. Run ewe_ui browser-prepare for ui_gallery",
             path.display()
         ),
     ))

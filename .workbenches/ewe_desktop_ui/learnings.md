@@ -1016,3 +1016,14 @@ Check native library combinations before enabling the new provider. See [issue 2
   See [issue 2225](https://github.com/ewe-studios/ewe_platform/issues/2225).
 - Both delivery modes retain all 1,001 image identifiers and positions after a browser restart with the upstream server offline.
   The last image has position 1000 because the first position is zero.
+
+## Separate Gallery preparation from the host build
+
+The shared producer builds the application and SQLite worker in separate Cargo calls.
+The host build reads the checksummed receipt and stages the browser files.
+The Wasm build script returns before it tries to stage browser files.
+
+The receipt hashes the workspace manifest and lockfile.
+A change to those files requires a new preparation, even if the application source is unchanged.
+A successful focused browser run can still miss a failure seen after other startup cases.
+Keep both the separate and broader check results.
