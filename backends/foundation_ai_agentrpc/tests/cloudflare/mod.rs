@@ -16,3 +16,6 @@ mod plan;
 /// The thin orchestrator and the scope-in-name rule (test cases 1, 2 and 6,
 /// and issue #987).
 mod orchestrator;
+
+#[cfg(feature = "multi")]
+mod index_migration;

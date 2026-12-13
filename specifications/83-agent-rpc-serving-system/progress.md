@@ -12,6 +12,12 @@ The deployment plan rejects conflicting sources for one binding. [#931](https://
 The Worker adds the delivery column only if the instance table lacks it.
 Local migration, model turn, and restart checks pass on macOS with fresh and older tables. [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264)
 
+## Worker index migration metadata
+
+The Worker checks all index column names before it selects the migration.
+Three focused macOS tests pass. They check malformed results, the three source layouts, and the version check after migration.
+The local Worker persistence fixture also passes with Wrangler 4.170.0. [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197)
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Last updated: 2026-12-12 (the fetch transport moved to spec 85; the container control and the

@@ -13,6 +13,12 @@ The Worker now checks the instance table before it adds the delivery column.
 The check avoids a repeated schema change and reports errors from the database.
 The local fixture checks the column and its default after the first open and after a restart.
 
+## Decode index metadata before schema selection
+
+The index migration now returns a storage error when a column name cannot be decoded.
+A test injects a bad row after a valid name. This proves an earlier match cannot hide the bad row.
+The valid migration still uses one atomic batch and preserves the previous object addresses.
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Updated after each milestone/task (see
