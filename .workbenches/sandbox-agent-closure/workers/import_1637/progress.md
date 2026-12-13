@@ -1,6 +1,6 @@
 # import_1637 progress
 
-14 December 2026 · 33 issues · 11 open · 22 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
+14 December 2026 · 33 issues · 5 open · 28 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
 
 ## Current assignment
 
@@ -11,18 +11,18 @@ The original `import_1637` test evidence stays in the dated sections below.
 
 The [host queue](../host_specs/progress.md) owns [#944](https://github.com/ewe-studios/ewe_platform/issues/944), which is closed on master.
 It also owns [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076). Tower verifies the release artifacts and the separate boot gate.
-Tower owns #2218 timestamp verification and #2228 registry-test sizing. Both issues stay open and queued.
+Tower verified #2218 timestamp handling and #2228 registry-test sizing on master. Both issues are closed.
 
 ### Active release and storage follow-ups
 
 | Issue | Severity | GitHub | Work state | Source title |
 | --- | --- | --- | --- | --- |
-| [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Open | Resolver repair on master #2157. Signed installation and guest boot pass on Arch and Debian. Hosted package replay remains queued. | Staged AMD64 operator crashes in host name resolution on Arch Linux |
-| [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Open | Installer repair on master #2157. Exact signed archive install passes on Tower. Hosted package replay remains queued. | Sandbox installer rejects the packaged archive root directory |
+| [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Closed | The static resolver test passes on Dark Tower Arch. The exact hosted AMD64 package installs libkrun and verifies catalog assets on glibc 2.44. See [Arch package verification](#arch-packaged-operator-and-resolver-verification-on-14-december-2026). | Staged AMD64 operator crashes in host name resolution on Arch Linux |
+| [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Closed | Master #2157 accepts the package root directory. The signed installer and packaged operator boot pass in run 49106191533. See [hosted release verification](#hosted-release-verification-on-14-december-2026). | Sandbox installer rejects the packaged archive root directory |
 | [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Open | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Closed | Completed on master #2172. Native macOS, Linux, and Windows each pass 41 checks. Measured peak is 128 KiB per operation. | Bound memory use in BlobDelta file operations |
 | [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) | low | Open | Assigned to `tower_checks`. Move the receipt limit into `ImageLimits` and test its default, custom value, and rejection behavior. | Configure the image verification receipt size limit |
-| [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194) | high | Open | Tower replay and replacement rehearsal `49106191533` pass, including the protected-home boot. Keep the issue open pending master verification. | Use a protected home in the privileged sandbox release proof |
+| [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194) | high | Closed | Master includes the protected-home workflow. Replacement rehearsal `49106191533` passes the protected-home boot. See [hosted release verification](#hosted-release-verification-on-14-december-2026). | Use a protected home in the privileged sandbox release proof |
 
 ### Image import and storage
 
@@ -167,6 +167,28 @@ The repair gives privileged checks a root-owned home and preserves the unsafe-pa
 The replacement rehearsal waits for its Ubuntu planner runner.
 The release issue still requires the version 6 preset producer artifact, an approved producer run, and pinned Docker and Worker image digests.
 [Boot failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975/job/151002780087) · [Repair branch](https://github.com/ewe-studios/ewe_platform/commit/57f53c18f7dd54a4806f860dcefb5ade087cab23) · [Replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
+
+### Hosted release verification on 14 December 2026
+
+Master revision [`c090346bcc07ddcfc483bcea092292d3f8973edc`](https://github.com/ewe-studios/ewe_platform/commit/c090346bcc07ddcfc483bcea092292d3f8973edc) includes both fixes.
+The replacement rehearsal [`49106191533`](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) passes package builds on Linux, macOS, and Windows.
+Its signed installer test passes. The packaged operator installs and boots a Firecracker guest.
+The workflow places the privileged home below `/var/lib/ewe-ci.LMToNB/` and keeps the unsafe `/tmp` rejection test.
+This verifies the archive-root fix in [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) and the protected-home fix in [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194).
+
+### Arch packaged operator and resolver verification on 14 December 2026
+
+Dark Tower runs Arch Linux kernel `7.2.3-arch1-3` with GNU C Library (glibc) `2.44`.
+The package archive comes from hosted run [`49106191533`](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533).
+Its SHA-256 digest is `692863b4c71f0d48fabb710883cc9a975376b120bba995682f65c06f84621217`.
+I signed the exact archive with a disposable test key and verified its manifest before installation.
+The isolated installer placed the packaged operator under the assigned EweStore lane.
+The operator completed `install --driver=libkrun --release-catalog` and reported `libkrun ready`.
+It verified the host hypervisor and installed the catalog guest and kernel assets.
+The static GNU resolver regression test passes 1 test with `--target x86_64-unknown-linux-gnu` and target-specific `+crt-static` flags.
+The test log is `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/static-gnu-dns.log`.
+The operator log is `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/rehearsal/install-libkrun-complete.log`.
+This verifies [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) on the reported host.
 
 ### Docker container information
 
