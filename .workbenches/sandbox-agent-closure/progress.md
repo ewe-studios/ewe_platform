@@ -59,7 +59,7 @@ Thirty macOS tests pass. The local Worker fixture passes with Wrangler 4.170.0 a
 - [Task 01](tasks/01-private-libkrun/task.md) keeps two executable types. Signed standalone download, update, offline repair, and boot succeeded on supported hosts in the local proofs.
 - [Task 02](tasks/02-image-verification/task.md) approves the three image verification modes. #980 is closed. The owner approved the separate [disk import integration plan](https://github.com/ewe-studios/ewe_platform/blob/6a835841f268de7a876a30ca029164f596a55f27/.workbenches/foundation-diskimage/tasks/02-integrate-sandbox-import/task.md) in commit `6a835841f`. `tower_checks` starts work on `feature/sandbox-diskimage-integration`.
 - [Task 03](tasks/03-operator-and-runtime/task.md) approves inspection, managed command cancellation, and safe runtime recovery. Keep the remaining restart checks visible.
-- [Task 04](tasks/04-agent-lifecycle/task.md) preserves accepted creation across disconnect. The owner approves the breaking #191 tool interface. Implementation and three-platform plus deterministic verification remain queued.
+- [Task 04](tasks/04-agent-lifecycle/task.md) preserves accepted creation across disconnect. The owner approves the breaking #191 tool interface. The agentic and tool suites pass on macOS and Linux. Four isolated deterministic tests pass. Windows verification remains open.
 - [Task 05](tasks/05-cloudflare/task.md) records the authorized provider cleanup and its verified results.
 - [Task 06](tasks/06-release-and-safety/task.md) records the approved key lifecycle, emulator, and dependency decisions. #447 retains residual updates after the compatible subset merged.
 - Use Tower EweStore for Linux and Windows. Use native macOS and Kiri only for the appropriate Mac checks.

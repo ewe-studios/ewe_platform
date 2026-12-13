@@ -16,6 +16,7 @@ use crate::types::{
     Args, ExecutionHint, TextContent, Tool, ToolArguments, ToolDeclarations, UserModelContent,
 };
 use async_trait::async_trait;
+use foundation_context::Ctx;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -40,6 +41,13 @@ pub enum ToolError {
     Execution { tool: String, reason: String },
     /// Tool execution exceeded its deadline (valtron-driven timeout, F11).
     Timeout { tool: String },
+    /// A required effect is absent from the tool context.
+    MissingEnvironment { tool: String, service: String },
+    /// The execution deadline stopped this call. The call cannot be retried automatically.
+    ExecutionDeadline {
+        tool: String,
+        cleanup_error: Option<String>,
+    },
     /// Tool execution was cancelled via steering signal.
     Cancelled(String),
     /// The tool is registered but `shed` hasn't returned it yet, so the model
@@ -58,6 +66,19 @@ impl std::fmt::Display for ToolError {
                 write!(f, "execution error in {tool}: {reason}")
             }
             ToolError::Timeout { tool } => write!(f, "timeout in {tool}"),
+            ToolError::MissingEnvironment { tool, service } => {
+                write!(f, "missing {service} for {tool}")
+            }
+            ToolError::ExecutionDeadline {
+                tool,
+                cleanup_error,
+            } => {
+                write!(f, "execution deadline in {tool}")?;
+                if let Some(error) = cleanup_error {
+                    write!(f, ", cleanup failed: {error}")?;
+                }
+                Ok(())
+            }
             ToolError::Cancelled(tool) => write!(f, "cancelled: {tool}"),
             ToolError::NotActive(tool) => write!(
                 f,
@@ -356,7 +377,11 @@ pub trait ToolImpl: Send + Sync {
     /// Run the tool with validated arguments. Async (async-first).
     /// Cancellation = valtron stops polling the future and drops it —
     /// drop-based cleanup handles process kills, connection closes, etc.
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError>;
+    async fn execute(
+        &self,
+        ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError>;
 }
 
 // ---------------------------------------------------------------------------
@@ -365,7 +390,7 @@ pub trait ToolImpl: Send + Sync {
 type FnToolFuture = core::pin::Pin<
     Box<dyn core::future::Future<Output = Result<ToolCallResult, ToolError>> + Send>,
 >;
-type FnToolRun = dyn for<'a> Fn(ToolArgs<'a>) -> FnToolFuture + Send + Sync;
+type FnToolRun = dyn for<'a> Fn(Ctx, ToolArgs<'a>) -> FnToolFuture + Send + Sync;
 
 /// A tool built from a closure instead of a struct with an `impl ToolImpl`.
 ///
@@ -378,7 +403,7 @@ type FnToolRun = dyn for<'a> Fn(ToolArgs<'a>) -> FnToolFuture + Send + Sync;
 ///     "greet",
 ///     "Greet someone by name.",
 ///     Args::new(scheme::object().required("name", scheme::string()).build()),
-///     |args: ToolArgs<'_>| {
+///     |_ctx, args: ToolArgs<'_>| {
 ///         let name = args.str("name").map(str::to_owned);
 ///         async move { Ok(ToolCallResult::text(format!("Hello, {}!", name?))) }
 ///     },
@@ -406,7 +431,7 @@ impl FnTool {
         run: F,
     ) -> Self
     where
-        F: for<'a> Fn(ToolArgs<'a>) -> Fut + Send + Sync + 'static,
+        F: for<'a> Fn(Ctx, ToolArgs<'a>) -> Fut + Send + Sync + 'static,
         Fut: core::future::Future<Output = Result<ToolCallResult, ToolError>> + Send + 'static,
     {
         Self {
@@ -414,7 +439,7 @@ impl FnTool {
             description: description.into(),
             category: "custom".into(),
             arguments,
-            run: Box::new(move |args| Box::pin(run(args))),
+            run: Box::new(move |ctx, args| Box::pin(run(ctx, args))),
         }
     }
 
@@ -447,8 +472,12 @@ impl ToolImpl for FnTool {
         }))
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
-        (self.run)(ToolArgs::new(&self.name, &arguments)).await
+    async fn execute(
+        &self,
+        ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
+        (self.run)(ctx, ToolArgs::new(&self.name, &arguments)).await
     }
 }
 
@@ -516,8 +545,12 @@ impl ToolError {
     #[must_use]
     pub fn kind(&self) -> ToolErrorKind {
         match self {
-            ToolError::Timeout { .. } => ToolErrorKind::Timeout,
-            ToolError::Execution { .. } | ToolError::Cancelled(_) => ToolErrorKind::Execution,
+            ToolError::Timeout { .. } | ToolError::ExecutionDeadline { .. } => {
+                ToolErrorKind::Timeout
+            }
+            ToolError::Execution { .. }
+            | ToolError::MissingEnvironment { .. }
+            | ToolError::Cancelled(_) => ToolErrorKind::Execution,
             ToolError::InvalidArguments { .. }
             | ToolError::UnknownTool(_)
             | ToolError::NotActive(_) => ToolErrorKind::InvalidArguments,
@@ -551,7 +584,9 @@ impl Default for ToolRetryConfig {
 impl ToolRetryConfig {
     #[must_use]
     pub fn should_retry(&self, err: &ToolError, attempt: u32) -> bool {
-        attempt < self.max_retries && self.retry_on.contains(&err.kind())
+        !matches!(err, ToolError::ExecutionDeadline { .. })
+            && attempt < self.max_retries
+            && self.retry_on.contains(&err.kind())
     }
 
     #[must_use]
@@ -582,7 +617,7 @@ pub struct WorkflowResult {
 /// ```ignore
 /// let mgr = ToolCallManager::new(session_id);
 /// mgr.register(Arc::new(MyTool::new()));
-/// let result = mgr.execute_one(&request).await?;
+/// let result = mgr.execute_one(ctx, &request).await?;
 /// ```
 pub struct ToolCallManager {
     inner: Arc<ToolCallManagerInner>,
@@ -902,6 +937,7 @@ impl ToolCallManager {
     /// Returns [`ToolError`] if validation fails.
     pub async fn execute_one(
         &self,
+        ctx: Ctx,
         request: &ToolCallRequest,
     ) -> Result<ToolCallResult, ToolError> {
         use futures_lite::FutureExt;
@@ -922,7 +958,7 @@ impl ToolCallManager {
         // down the agent (or wedge the driving valtron task). A panic becomes a
         // ToolError::Execution the loop handles like any other tool failure.
         let name = request.name.clone();
-        match std::panic::AssertUnwindSafe(tool.execute(request.arguments.clone()))
+        match std::panic::AssertUnwindSafe(tool.execute(ctx, request.arguments.clone()))
             .catch_unwind()
             .await
         {
@@ -1077,12 +1113,13 @@ impl ToolCallManager {
     /// Returns [`ToolError`] if execution fails.
     pub async fn execute_with_retry(
         &self,
+        ctx: Ctx,
         request: &ToolCallRequest,
         config: &ToolRetryConfig,
     ) -> Result<ToolCallResult, ToolError> {
         let mut attempt = 0u32;
         loop {
-            match self.execute_one(request).await {
+            match self.execute_one(ctx.clone(), request).await {
                 Ok(result) => return Ok(result),
                 Err(e) if config.should_retry(&e, attempt) => {
                     attempt += 1;

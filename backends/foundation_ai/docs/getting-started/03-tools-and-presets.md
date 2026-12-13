@@ -92,17 +92,22 @@ let tools = ToolShed::new()
 
 ## 3. The shell tool: `bash`
 
-```rust
-use foundation_ai::agentic::tools::files::BashTool;
+On the native host, install the process runner in the session context.
+The host effect environment installs the timer.
 
-let tools = ToolShed::new().tool(BashTool::new()); // adds `bash`
+```rust
+use foundation_ai::agentic::{ToolShed, tools::files::BashTool};
+
+let ctx = foundation_core::env::try_host()?;
+ctx.store(foundation_tasks::TaskEnv::native(&ctx.fork()));
+let tools = ToolShed::new().tool(BashTool::new());
+// Pass ctx and tools to the session builder.
 ```
 
-`bash` runs a shell command and captures stdout/stderr/exit. It is **native
-only** — on wasm the tool returns a clear "unsupported on this target" error
-rather than silently doing nothing. Command execution is intentionally separate
-from the VFS: file tools swap the FS base, but running a process only makes sense
-on a native host.
+The tool captures the exit code, standard output, and standard error.
+It uses `sh` on Unix and `cmd.exe` on Windows. WebAssembly returns an unsupported error.
+When the deadline expires, the runner stops the command tree and collects its exit status.
+Use `BashTool::with_timeout` to change the deadline.
 
 ---
 

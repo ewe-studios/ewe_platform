@@ -1,4 +1,5 @@
 use foundation_ai::types::{Tool, ToolDefinition};
+use foundation_context::Ctx;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -21,7 +22,11 @@ impl ToolImpl for EchoTool {
         }))
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         let msg = arguments
             .get("message")
             .and_then(|v| match v {
@@ -59,7 +64,10 @@ fn register_and_execute() {
             depends_on: vec![],
             execution_hint: ExecutionHint::default(),
         };
-        let result = mgr.execute_one(&request).await.unwrap();
+        let result = mgr
+            .execute_one(foundation_context::Ctx::host(), &request)
+            .await
+            .unwrap();
         if let UserModelContent::Text(tc) = result.content {
             assert_eq!(tc.content, "echo: hello");
         }
@@ -81,7 +89,10 @@ fn unknown_tool_returns_error() {
             depends_on: vec![],
             execution_hint: ExecutionHint::default(),
         };
-        let err = mgr.execute_one(&request).await.unwrap_err();
+        let err = mgr
+            .execute_one(foundation_context::Ctx::host(), &request)
+            .await
+            .unwrap_err();
         assert_eq!(err, ToolError::UnknownTool("nonexistent".into()));
     });
 }

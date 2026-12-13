@@ -26,6 +26,13 @@ The token protects the later attempt from a cleanup or metadata update for the e
 The Worker keeps the original claim if it cannot confirm the outcome.
 The runtime fixture injects cleanup and update errors and checks that the index retains the original record.
 
+## Shell cancellation
+
+The earlier shell timeout stopped waiting and left the process running.
+The task runner keeps ownership until the shell exits or it stops the process tree.
+A deadline cancels only that call. The tool manager does not run the timed-out shell command again.
+The agent loop copies the session services while using the executor clock. The session abort test verifies that this path cancels a running command.
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Updated after each milestone/task (see

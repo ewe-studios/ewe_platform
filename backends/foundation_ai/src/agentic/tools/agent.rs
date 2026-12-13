@@ -265,7 +265,7 @@ where
     // ------------------------------------------------------------------
 
     /// `start` — schedule a sub-agent turn, return immediately.
-    async fn start(&self, args: &ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn start(&self, ctx: Ctx, args: &ToolArguments) -> Result<ToolCallResult, ToolError> {
         if self.depth >= self.max_depth {
             return Err(ToolError::Execution {
                 tool: TOOL.into(),
@@ -323,7 +323,7 @@ where
                     reason: format!("failed to create the sub-agent's stores: {e}"),
                 })?;
 
-        let mut builder = AgentSession::builder(self.router.clone(), self.ctx.clone())
+        let mut builder = AgentSession::builder(self.router.clone(), ctx)
             .with_session_id(child_session_id.clone())
             .with_doc_store(doc_store)
             .with_memory_store(memory_store)
@@ -699,10 +699,14 @@ where
         )
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         let command = ToolArgs::new(TOOL, &arguments).str("command")?;
         match command {
-            "start" => self.start(&arguments).await,
+            "start" => self.start(ctx, &arguments).await,
             "check" => self.check(&arguments),
             "result" => self.result(&arguments),
             "pause" => self.pause(&arguments),
