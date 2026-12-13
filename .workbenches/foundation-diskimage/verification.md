@@ -128,3 +128,24 @@ The local continuous integration plan selects `foundation_diskimage` for the top
 Run [the native image check](stories/01-build-image/checks/01-native-image/check.md) to repeat the tests.
 See the [Linux ext4 format](https://www.kernel.org/doc/html/latest/filesystems/ext4/) and
 [the independent reader](https://docs.rs/ext4-view/1.0.0/ext4_view/) for the two implementations.
+
+## Production integration baseline
+
+Tests use master revision `00b57f3599967652d68168891b371de8c5caaea6` before Task 02 implementation.
+Dark Tower verifies the archive digest and the 150,026,240-byte size.
+The three fixtures contain 143 files, one file, and 9,152 files.
+Each fixture contains 149,946,368 payload bytes.
+
+| Native host | Checks | Result |
+| --- | --- | --- |
+| AMD64 Arch Linux | Image builder acceptance | 10 pass |
+| AMD64 Arch Linux | Image and importer tests, excluding end-to-end tests | 80 pass |
+| AMD64 Arch Linux | Sandboxfile tests | 31 pass |
+| AMD64 Windows Server 2022 | Image builder acceptance | 10 pass |
+
+The two hosts produce byte-identical 256 MiB disks from the fixed archive.
+Linux checks all five filesystem stages and all 143 file digests and metadata values on both disks.
+The builder records 7.387 seconds on Linux and 5.112 seconds on Windows in the workspace test profile.
+These are single fixture checks. Use the comparison above for paired measurements.
+Dark Tower keeps the logs in the assigned lane at `integration-baseline-00b57f359`.
+[Repeat the image check](stories/01-build-image/checks/01-native-image/check.md) · [Sandbox image guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)

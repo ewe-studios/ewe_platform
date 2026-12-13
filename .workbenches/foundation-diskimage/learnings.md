@@ -29,3 +29,10 @@ The native builder writes a second copy of file data in its anonymous payload fi
 The repaired Firecracker path needs more than 150 seconds to import the fixture on Linux.
 Measure the Linux filesystem check after the timed import. The host builder checks its image before publication.
 The [verification record](verification.md) identifies the staging build, timing limits, and memory measurements.
+
+## Production format review
+
+The guest extractor preserves the security capability attribute and ignores other extended attribute records.
+It rejects old GNU sparse headers.
+The prototype rejects unknown archive extensions. It currently drops fractional modification time.
+Add explicit format checks before making the host builder the default.

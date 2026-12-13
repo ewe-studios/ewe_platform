@@ -4,7 +4,7 @@
 
 ## Active unit
 
-Review the prototype and compare it with guest extraction.
+Prepare [Task 02](tasks/02-integrate-sandbox-import/task.md) for owner approval.
 
 ## Done
 
@@ -14,16 +14,22 @@ Review the prototype and compare it with guest extraction.
 - Verified all 143 files and matched the exact-capacity disk digest across hosts.
 - Ran three paired exact-capacity comparisons on the Mac.
 - Ran three paired exact-capacity comparisons on Linux with the staged Firecracker repair.
+- Merged the [prototype](https://github.com/ewe-studios/ewe_platform/pull/2143).
+- Recorded the production integration scope and verification checks.
+- Rechecked the fixtures and current importer at master revision `00b57f359`.
+- Verified matching Linux and Windows disks from the fixed comparison archive.
 
 ## Next
 
-Review [the prototype pull request](https://github.com/ewe-studios/ewe_platform/pull/2143).
+Confirm the production plan with the owner. Use the existing import and store entry points.
 
 ## Blockers
 
 The Linux comparison uses the staged repair for the earlier guest import failure.
-The performance decision remains open for review. [Issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
+The production plan and archive format policy await owner approval.
+The macOS Cargo volume must meet the project storage limit before native builds.
+[Issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
 
 ## Last check report
 
-See [native prototype results](verification.md).
+See [native prototype results and the production baseline](verification.md).
