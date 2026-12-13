@@ -15,6 +15,7 @@ function startWorker(options) {
 }
 
 const build = resolve(process.argv[2] ?? "build");
+const legacyDeliveryTable = process.argv.includes("--legacy-delivery-table");
 const state = await mkdtemp(join(tmpdir(), "agent-state-test-"));
 const fixture = join(build, basename(state) + ".mjs");
 const principal = "migration-test";
@@ -88,10 +89,24 @@ const current = `
     constructor(state, env) {
       super(state, env);
       this.sql = state.storage.sql;
+      if (env.TEST_LEGACY_DELIVERY_TABLE === "1") {
+        this.sql.exec(\`CREATE TABLE IF NOT EXISTS agent_instances (
+          scope TEXT NOT NULL, name TEXT NOT NULL, model TEXT NOT NULL,
+          session_id TEXT NOT NULL, system_prompt TEXT, max_tokens INTEGER,
+          temperature REAL, created_ms INTEGER NOT NULL, turns INTEGER NOT NULL,
+          PRIMARY KEY (scope, name)
+        )\`);
+      }
     }
 
     fetch(request) {
-      if (new URL(request.url).pathname === "/fixture/rows") {
+      const path = new URL(request.url).pathname;
+      if (path === "/fixture/delivery-column") {
+        return Response.json(this.sql.exec(
+          "SELECT name, dflt_value FROM pragma_table_info('agent_instances') WHERE name = 'text_delivery'"
+        ).toArray());
+      }
+      if (path === "/fixture/rows") {
         const memories = this.sql.exec("SELECT key, value, created_at, updated_at FROM agent_rpc_kv").toArray();
         const documents = this.sql.exec("SELECT collection_key, doc_id, content FROM documents").toArray();
         return Response.json({ memories, documents });
@@ -119,7 +134,7 @@ const current = `
   export default class FixtureWorker extends production {
     fetch(request) {
       const path = new URL(request.url).pathname;
-      if (path === "/fixture/rows") {
+      if (path === "/fixture/rows" || path === "/fixture/delivery-column") {
         return this.env.AGENT_RUNTIME.getByName("old-object").fetch(request);
       }
       if (!path.startsWith("/ewe.agent_rpc.v1.AgentService/")) {
@@ -154,6 +169,12 @@ function call(worker, procedure, body = {}, extraHeaders = {}) {
   });
 }
 
+async function checkDeliveryColumn(worker) {
+  const response = await worker.dispatchFetch("http://localhost/fixture/delivery-column");
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.deepEqual(await response.json(), [{ name: "text_delivery", dflt_value: "'delta'" }]);
+}
+
 async function checkRestoredAgent(phase) {
   let modelCalled = false;
   const worker = startWorker({
@@ -182,6 +203,7 @@ async function checkRestoredAgent(phase) {
     bindings: {
       AGENT_RPC_MIGRATE_SANDBOX_STATE: "1",
       TEST_INTERRUPT_IMPORT: phase === "interrupt" ? "1" : "0",
+      TEST_LEGACY_DELIVERY_TABLE: legacyDeliveryTable && phase === "interrupt" ? "1" : "0",
       SANDBOX_TOKEN: "test",
       AGENT_RPC_PUBLIC_URL: "http://localhost",
       AGENT_RPC_MODELS: JSON.stringify([{
@@ -206,6 +228,7 @@ async function checkRestoredAgent(phase) {
       assert.equal(external.status, 404, await external.text());
       const interrupted = await call(worker, "ListInstances");
       assert.ok(interrupted.status >= 500, await interrupted.text());
+      await checkDeliveryColumn(worker);
       return;
     }
 
@@ -214,6 +237,7 @@ async function checkRestoredAgent(phase) {
       assert.equal(response.status, 200, await response.clone().text());
       const list = await listResponse(response);
       assert.equal(list.instances?.length ?? 0, 0, "deleted state must stay deleted");
+      await checkDeliveryColumn(worker);
       return;
     }
 

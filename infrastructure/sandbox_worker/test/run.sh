@@ -225,6 +225,7 @@ EOF
     fi
     export EWE_SANDBOX_WORKER_TOKEN="${TOKEN}"
     EWE_WRANGLER_BIN="${WRANGLER[0]}" node "${SCRIPT_DIR}/agent_migration.mjs"
+    EWE_WRANGLER_BIN="${WRANGLER[0]}" node "${SCRIPT_DIR}/agent_migration.mjs" build --legacy-delivery-table
     python3 "${SCRIPT_DIR}/agent_service.py" "${DEPLOYED_URL}"
 fi
 

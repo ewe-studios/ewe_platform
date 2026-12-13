@@ -67,6 +67,7 @@ Both issues stay open until master contains those changes.
 
 The owner approves the breaking #191 public tool interface in Task 04. Pass Valtron context through every tool call. Read process controls and timers from context. Use the existing cross-platform runner. Kill only the timed-out command tree and return one timeout result. Implementation is queued and the issue stays open.
 Owner decision for #931 is recorded in [Task 04](../../tasks/04-agent-lifecycle/task.md#model-secret-references-for-issue-931). Use typed `SecretRef` objects with `worker_secret` names or `secrets_store` bindings. Reject strings and migrate callers and fixtures. `agent_specs` owns implementation and verification in specification 83, before specification 92.
+[#2264](https://github.com/ewe-studios/ewe_platform/issues/2264) checks the instance delivery column before adding it. The fresh and older table migration tests pass on macOS. #2197 covers the separate index database.
 
 The old guard reports 25 violations after it reads the pinned Firecracker submodule.
 The updated guard passes with 17 allowlisted reads and zero violations in that prepared checkout.

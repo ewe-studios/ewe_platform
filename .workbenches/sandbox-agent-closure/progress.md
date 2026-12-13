@@ -34,6 +34,12 @@ The deployment plan rejects conflicting sources for one binding name. [#2262](ht
 On macOS, 39 local tests pass. The Worker WebAssembly check, development build, and local migration and model turn pass.
 Three tests that require hosted credentials stay skipped.
 
+### Instance table migration
+
+The Worker reads the instance table column names before it adds `text_delivery`.
+On macOS, both local migration and model-turn tests pass with the development WebAssembly build.
+The tests start with a fresh or older table and restart the Worker. The logs show no duplicate-column error. [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264)
+
 ### Decisions and remaining gates
 
 - [Task 01](tasks/01-private-libkrun/task.md) keeps two executable types. Signed standalone download, update, offline repair, and boot succeeded on supported hosts in the local proofs.

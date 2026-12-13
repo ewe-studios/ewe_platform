@@ -7,6 +7,12 @@ The sandbox preset uses its parser for the model reference during admission.
 The parser rejects old strings, unknown fields, and invalid names. Errors give the required structure and omit the input.
 An equal reference can share a deployment binding. A different source for that binding causes a configuration error.
 
+## Delivery column migration
+
+The Worker now checks the instance table before it adds the delivery column.
+The check avoids a repeated schema change and reports errors from the database.
+The local fixture checks the column and its default after the first open and after a restart.
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Updated after each milestone/task (see
