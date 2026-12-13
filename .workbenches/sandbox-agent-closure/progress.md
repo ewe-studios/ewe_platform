@@ -3,18 +3,18 @@
 ## Current delivery on 14 December 2026
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 192 issue records. GitHub lists 79 open and 113 closed.
+It tracks 193 issue records. GitHub lists 77 open and 116 closed.
 
 | Worker | Assigned | Open | Closed |
 | --- | --- | --- | --- |
-| [Agent and Cloudflare](workers/agent_specs/progress.md) | 89 | 26 | 63 |
+| [Agent and Cloudflare](workers/agent_specs/progress.md) | 90 | 27 | 63 |
 | [Host and sandbox integration](workers/host_specs/progress.md) | 68 | 41 | 27 |
-| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 35 | 12 | 23 |
+| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 35 | 9 | 26 |
 
 Master `c090346bc` includes merged [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240), #2177, and #2176.
 The audit Plan failed because the nested Firecracker lock did not include the newly enabled image dependencies. The repair adds the local `ext4-view` patch so the linked product keeps the signed timestamp reader. Targeted locked metadata and the full CI lockfile check pass.
-The merged sandbox run passed 453 tests and failed the boundary scan because the importer contains `block_on`. Issue #2260 is open for `tower_checks` to fix. Issue #2262 is open for `agent_specs` to reject conflicting model secret sources.
-Issues #2006 and #2226 remain open for master verification. Hosted two-owner acceptance remains open for #2167. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
+The merged sandbox run passed 453 tests and failed the boundary scan because the importer used `block_on`. Candidate `446535b36` removes that wait and passes the boundary, importer, and registry tests. Keep #2260 open until the consolidated master gate passes.
+Agent commits `63af37471`, `8946beef5`, and `1b23e14ea` cover #931, #2262, #2264, and #2197. Keep those issues open until the consolidated checks pass. Issues #2006 and #2226 remain open for master verification. Hosted two-owner acceptance remains open for #2167. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
 
 `host_specs` is repairing #2006 on `fix/2006-nested-firecracker-lockfile` in the existing Mac `closure-integration` worktree. The topic starts from master `c090346bc`.
 The shared handoff owns the current assignment and issue state. This workbench keeps the lockfile cause and verification evidence.

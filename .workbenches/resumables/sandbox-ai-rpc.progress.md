@@ -2,7 +2,7 @@
 
 14 December 2026 · master `c090346bc` · Merged changes [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240)
 
-The initial review covers 149 open issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. Follow-up checks add #2174, #2175, #2183, and #2193 through #2204. New checks add #2218, #2226, and #2228. Include #2234, #2006, #2260, and #2262. This queue has 192 issues. GitHub lists 79 open and 113 closed.
+The initial review covers 149 open issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. Follow-up checks add #2174, #2175, #2183, and #2193 through #2204. New checks add #2218, #2226, and #2228. Include #2234, #2006, #2260, #2262, #2264, and #2197. This queue has 193 issues. GitHub lists 77 open and 116 closed.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -228,9 +228,9 @@ Open issues remain eligible for their assigned worker. The work state records ap
 
 | Worker | Mac directory | Active branch | Total | Open | Closed |
 | --- | --- | --- | --- | --- | --- |
-| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/931-typed-model-secret-ref` | 89 | 26 | 63 |
+| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/931-typed-model-secret-ref` | 90 | 27 | 63 |
 | [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `closure-integration` | `fix/2006-nested-firecracker-lockfile` | 68 | 41 | 27 |
-| [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `feature/sandbox-diskimage-integration` | 35 | 13 | 22 |
+| [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `feature/sandbox-diskimage-integration` | 35 | 9 | 26 |
 
 ### Next actions by worker
 
@@ -294,7 +294,8 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | medium | Closed | GitHub closed this issue. See the report for its disposition. | agent-rpc: the remote catalog cannot serve Workers AI through the Worker AI binding |
 | [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | medium | Closed | GitHub closed this issue. See the report for its disposition. | cf-sandbox-demo: the third model path is a deterministic echo, not a model |
 | [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Open | Owner decision is recorded in [Task 04](../sandbox-agent-closure/tasks/04-agent-lifecycle/task.md#model-secret-references-for-issue-931). Use typed `SecretRef` objects, reject string forms, and migrate callers and fixtures. `agent_specs` owns specification 83. | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
-| [#2262](https://github.com/ewe-studios/ewe_platform/issues/2262) | medium | Open | Assigned to `agent_specs`. Keep duplicate entries when their sources match. Return a configuration error when one binding name refers to different sources. | Reject conflicting sources for an agent model secret binding |
+| [#2262](https://github.com/ewe-studios/ewe_platform/issues/2262) | medium | Open | Candidate `63af37471` adds source conflict validation and passes 39 local tests, Worker WebAssembly checks, and local migration and model-turn checks. Keep open until the consolidated master gate passes. | Reject conflicting sources for an agent model secret binding |
+| [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264) | medium | Open | Candidate `8946beef5` reads instance table columns before adding `text_delivery`. Fresh and older table migration tests pass on macOS. Keep open until the consolidated master gate passes. | Check the agent instance table before adding its delivery column |
 | [#677](https://github.com/ewe-studios/ewe_platform/issues/677) | medium | Open | Gap confirmed | foundation_ai: provider backends still mint IDs from the global scru128 generator |
 | [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Open | Owner approved a breaking public tool interface in Task 04. Valtron context supplies process controls and timers. Use the cross-platform runner. Kill only the timed-out command tree and return one timeout result. Native three-platform and deterministic verification remain queued. | foundation_ai: BashTool timeout stops waiting but never kills the child process |
 | [#470](https://github.com/ewe-studios/ewe_platform/issues/470) | low | Open | Gap confirmed | foundation_ai keeps two #[deprecated] builder shims |
@@ -322,7 +323,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#2183](https://github.com/ewe-studios/ewe_platform/issues/2183) | low | Closed | The stale clock allowlist repair passes on the guard topic in merged change #2177. | Clock parameter guard retains a stale environment example entry |
 | [#2193](https://github.com/ewe-studios/ewe_platform/issues/2193) | low | Closed | Pinned Rust formatter repair verified in merged change #2177. | Deployment platform imports fail pinned CI formatting |
 | [#2196](https://github.com/ewe-studios/ewe_platform/issues/2196) | medium | Open | Assigned to `agent_specs`. Build the client before reservation, preserve storage errors, and test rollback and metadata failures. | AgentRPC Worker create can leave a stale name reservation and hide storage errors |
-| [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197) | low | Open | Assigned to `agent_specs`. Decode column names before choosing a migration and return decode errors without changing the schema. | AgentRPC Worker migration ignores schema metadata decoding errors |
+| [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197) | low | Open | Candidate `1b23e14ea` decodes index metadata before choosing a migration and returns decode errors. Twenty native tests and the pinned Worker database fixture pass. Keep open until the consolidated master gate passes. | AgentRPC Worker migration ignores schema metadata decoding errors |
 
 ### Hosted streams and connections
 
@@ -518,8 +519,8 @@ The #1637 record retains the original controls.
 
 | Issue | Severity | GitHub | Work state | Source title |
 | --- | --- | --- |
-| [#2234](https://github.com/ewe-studios/ewe_platform/issues/2234) | high | Open | Master includes the bounded reader through #2240. Verify Linux release staging. | Linux release Python importer calls removed layer_reader |
-| [#2260](https://github.com/ewe-studios/ewe_platform/issues/2260) | high | Open | Remove the synchronous wait from the importer. Keep the cancellation checks. | Keep the sandbox image importer async at the disk builder boundary |
+| [#2234](https://github.com/ewe-studios/ewe_platform/issues/2234) | high | Closed | Master run [49144444898](https://github.com/ewe-studios/ewe_platform/actions/runs/49144444898) passes the 15-test Linux importer suite and explicit release-layer compile check. | Linux release Python importer calls removed layer_reader |
+| [#2260](https://github.com/ewe-studios/ewe_platform/issues/2260) | high | Open | Candidate `446535b36` awaits the image builder through its cancellation race. The boundary, 15 importer tests, and 7 registry tests pass. Keep open until the consolidated master gate passes. | Keep the sandbox image importer async at the disk builder boundary |
 | [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Open | Resolver repair on master #2157. Signed installation and guest boot pass on Arch and Debian. Hosted package replay remains queued. | Staged AMD64 operator crashes in host name resolution on Arch Linux |
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Open | Installer repair on master #2157. Exact signed archive install passes on Tower. Hosted package replay remains queued. | Sandbox installer rejects the packaged archive root directory |
 | [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Open | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
@@ -534,8 +535,8 @@ The #1637 record retains the original controls.
 | [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Closed | Draft package verification passed | Native libkrun image tar import times out during transfer |
 | [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Closed | Closed after native cold build and cleanup | Profile the slow Sandboxfile import of a local Docker image |
 | [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | Open | Queued | Measure slow macOS image commit fallback on external HFS Plus |
-| [#2218](https://github.com/ewe-studios/ewe_platform/issues/2218) | medium | Open | Master includes the signed timestamp fix. Repeat the valid and invalid timestamp checks. | ext4-view rejects valid pre-epoch inode timestamps during image verification |
-| [#2228](https://github.com/ewe-studios/ewe_platform/issues/2228) | low | Open | Both tests use 16 mebibytes on master. Repeat the registry checks. | Bound registry blob cache tests to a small disk image |
+| [#2218](https://github.com/ewe-studios/ewe_platform/issues/2218) | medium | Closed | Master run [49144444898](https://github.com/ewe-studios/ewe_platform/actions/runs/49144444898) passes 15 importer tests, including signed and invalid timestamp cases. | ext4-view rejects valid pre-epoch inode timestamps during image verification |
+| [#2228](https://github.com/ewe-studios/ewe_platform/issues/2228) | low | Closed | Master run [49144444898](https://github.com/ewe-studios/ewe_platform/actions/runs/49144444898) passes all 7 registry tests with the 16 MiB cache fixtures. | Bound registry blob cache tests to a small disk image |
 | [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Closed | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
 | [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Closed | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
 | [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Closed | Key contract verified | foundation_sandbox: the image key derivation differs between feature 12 and the code |

@@ -1,6 +1,6 @@
 # import_1637 progress
 
-14 December 2026 · 33 issues · 11 open · 22 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
+14 December 2026 · 33 issues · 8 open · 25 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
 
 ## Current assignment
 
@@ -11,7 +11,7 @@ The original `import_1637` test evidence stays in the dated sections below.
 
 The [host queue](../host_specs/progress.md) owns [#944](https://github.com/ewe-studios/ewe_platform/issues/944), which is closed on master.
 It also owns [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076). Tower verifies the release artifacts and the separate boot gate.
-Tower owns #2218 timestamp verification and #2228 registry-test sizing. Both issues stay open and queued.
+Master run `49144444898` on `c090346bc` verifies #2218, #2228, and #2234. The focused importer suite passes 15 tests, the registry suite passes 7 tests, and the Linux release-layer check passes. These three issues are closed.
 
 ### Active release and storage follow-ups
 
@@ -31,8 +31,9 @@ Tower owns #2218 timestamp verification and #2228 registry-test sizing. Both iss
 | [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Closed | Draft package verification passed | Native libkrun image tar import times out during transfer |
 | [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Closed | Closed after native cold build and cleanup | Profile the slow Sandboxfile import of a local Docker image |
 | [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | Open | Queued | Measure slow macOS image commit fallback on external HFS Plus |
-| [#2218](https://github.com/ewe-studios/ewe_platform/issues/2218) | medium | Open | Assigned to `tower_checks`. Check that valid pre-epoch PAX timestamps survive independent ext4 traversal and publication. Keep the invalid timestamp case and typed rejection. | ext4-view rejects valid pre-epoch inode timestamps during image verification |
-| [#2228](https://github.com/ewe-studios/ewe_platform/issues/2228) | low | Open | Assigned to `tower_checks`. Set a small explicit image size in both registry cache test imports. Keep the blob-retention assertions. | Bound registry blob cache tests to a small disk image |
+| [#2218](https://github.com/ewe-studios/ewe_platform/issues/2218) | medium | Closed | Master run `49144444898` passes 15 importer tests on Apple Silicon and Linux, including signed and invalid timestamp checks. | ext4-view rejects valid pre-epoch inode timestamps during image verification |
+| [#2228](https://github.com/ewe-studios/ewe_platform/issues/2228) | low | Closed | Master run `49144444898` passes all 7 registry tests, including both blob-retention tests with 16 MiB images. | Bound registry blob cache tests to a small disk image |
+| [#2234](https://github.com/ewe-studios/ewe_platform/issues/2234) | high | Closed | Master run `49144444898` passes the 15-test Linux importer suite and the explicit Linux release-layer compile check. | Linux release Python importer calls removed layer_reader |
 | [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Closed | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
 | [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Closed | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
 | [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Closed | Key contract verified | foundation_sandbox: the image key derivation differs between feature 12 and the code |
