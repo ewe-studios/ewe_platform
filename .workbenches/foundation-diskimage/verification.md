@@ -142,10 +142,20 @@ Each fixture contains 149,946,368 payload bytes.
 | AMD64 Arch Linux | Image and importer tests, excluding end-to-end tests | 80 pass |
 | AMD64 Arch Linux | Sandboxfile tests | 31 pass |
 | AMD64 Windows Server 2022 | Image builder acceptance | 10 pass |
+| Apple Silicon macOS | Image builder acceptance | 10 pass |
 
-The two hosts produce byte-identical 256 MiB disks from the fixed archive.
-Linux checks all five filesystem stages and all 143 file digests and metadata values on both disks.
-The builder records 7.387 seconds on Linux and 5.112 seconds on Windows in the workspace test profile.
+All three hosts produce byte-identical 256 MiB disks from the fixed archive.
+Linux checks all five filesystem stages and all 143 file digests and metadata values on both AMD64 disks.
+The macOS tools perform the same filesystem and payload checks on the native output.
+The builder records 7.387 seconds on Linux, 5.112 seconds on Windows, and 6.184 seconds on macOS.
+Each builder uses the workspace test profile. The Mac process peaks at 7,028,736 resident bytes.
 These are single fixture checks. Use the comparison above for paired measurements.
+
+The Mac also composes a fresh boot disk with the Arm64 Alpine base, payload, and workspace layers.
+The signed staged macOS operator starts and stops that disk with libkrun in 3.31 seconds.
+The guest reports `aarch64`, Alpine 3.22.8, and 143 payload files.
+It reads the expected first file digest, owner, group, and mode.
+The read-only boot keeps the disk digest unchanged.
+
 Dark Tower keeps the logs in the assigned lane at `integration-baseline-00b57f359`.
 [Repeat the image check](stories/01-build-image/checks/01-native-image/check.md) · [Sandbox image guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)

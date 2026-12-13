@@ -17,7 +17,8 @@ Prepare [Task 02](tasks/02-integrate-sandbox-import/task.md) for owner approval.
 - Merged the [prototype](https://github.com/ewe-studios/ewe_platform/pull/2143).
 - Recorded the production integration scope and verification checks.
 - Rechecked the fixtures and current importer at master revision `00b57f359`.
-- Verified matching Linux and Windows disks from the fixed comparison archive.
+- Verified matching Linux, macOS, and Windows disks from the fixed comparison archive.
+- Booted a newly composed Arm64 disk with native Apple Silicon libkrun.
 
 ## Next
 
@@ -27,7 +28,6 @@ Confirm the production plan with the owner. Use the existing import and store en
 
 The Linux comparison uses the staged repair for the earlier guest import failure.
 The production plan and archive format policy await owner approval.
-The macOS Cargo volume must meet the project storage limit before native builds.
 [Issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
 
 ## Last check report
