@@ -106,13 +106,35 @@ async fn supported_index_layouts_keep_their_original_object_addresses() {
 #[valtron_test]
 async fn the_migrated_index_checks_its_version_without_a_write() {
     let db = IndexDb {
-        columns: vec![column("object_key"), column("object_name")],
+        columns: vec![
+            column("object_key"),
+            column("object_name"),
+            column("claim_token"),
+        ],
         ..Default::default()
     };
 
     migrate_index(&db).await.expect("current schema");
     let queries = db.queries.lock().expect("query record");
-    assert_eq!(queries.len(), 2);
+    assert_eq!(queries.len(), 3);
     assert!(queries[1].sql.contains("agent_rpc_index_migrations"));
     assert!(db.batches.lock().expect("batch record").is_empty());
+}
+
+#[valtron_test]
+async fn the_address_layout_gains_a_nullable_claim_token_in_one_batch() {
+    let db = IndexDb {
+        columns: vec![column("object_key"), column("object_name")],
+        ..Default::default()
+    };
+    migrate_index(&db)
+        .await
+        .expect("address migration already applied");
+    let batches = db.batches.lock().expect("batch record");
+    let [batch] = batches.as_slice() else {
+        panic!("the additive migration and its marker share one batch");
+    };
+    assert_eq!(batch.len(), 2);
+    assert!(batch[0].sql.contains("ADD COLUMN claim_token TEXT"));
+    assert!(batch[1].sql.contains("VALUES (2)"));
 }

@@ -19,6 +19,13 @@ The index migration now returns a storage error when a column name cannot be dec
 A test injects a bad row after a valid name. This proves an earlier match cannot hide the bad row.
 The valid migration still uses one atomic batch and preserves the previous object addresses.
 
+## Worker create claim tokens
+
+The Worker records a unique token for each pending reservation. A later attempt can use the same name and timestamp.
+The token protects the later attempt from a cleanup or metadata update for the earlier one.
+The Worker keeps the original claim if it cannot confirm the outcome.
+The runtime fixture injects cleanup and update errors and checks that the index retains the original record.
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Updated after each milestone/task (see

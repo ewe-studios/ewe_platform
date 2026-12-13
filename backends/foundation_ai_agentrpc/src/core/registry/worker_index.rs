@@ -8,7 +8,8 @@ use crate::error::{AgentRpcError, AgentRpcResult};
 pub const INDEX_TABLE: &str = "agent_rpc_instances";
 
 const INDEX_MIGRATIONS: &str = "agent_rpc_index_migrations";
-const INDEX_VERSION: u8 = 1;
+const ADDRESS_VERSION: u8 = 1;
+const CLAIM_VERSION: u8 = 2;
 const MIGRATING_TABLE: &str = "agent_rpc_instances_migrating";
 
 fn index_schema(table: &str) -> SqlStatement {
@@ -20,7 +21,8 @@ fn index_schema(table: &str) -> SqlStatement {
          name TEXT NOT NULL, \
          model TEXT NOT NULL, \
          created_ms INTEGER NOT NULL, \
-         turns INTEGER NOT NULL DEFAULT 0)"
+         turns INTEGER NOT NULL DEFAULT 0, \
+         claim_token TEXT)"
     ))
 }
 
@@ -45,7 +47,22 @@ pub async fn migrate_index(database: &dyn SqlExecutor) -> AgentRpcResult<()> {
         .collect::<Result<Vec<_>, _>>()
         .map_err(|error| AgentRpcError::Storage(format!("read index column name: {error}")))?;
     if names.contains(&"object_name") {
-        return verify_index_version(database).await;
+        verify_index_version(database, ADDRESS_VERSION).await?;
+        if names.contains(&"claim_token") {
+            return verify_index_version(database, CLAIM_VERSION).await;
+        }
+        return apply_index_migration(
+            database,
+            vec![
+                SqlStatement::plain(format!(
+                    "ALTER TABLE {INDEX_TABLE} ADD COLUMN claim_token TEXT"
+                )),
+                SqlStatement::plain(format!(
+                    "INSERT INTO {INDEX_MIGRATIONS} (version) VALUES ({CLAIM_VERSION})"
+                )),
+            ],
+        )
+        .await;
     }
 
     let mut statements = vec![
@@ -53,7 +70,7 @@ pub async fn migrate_index(database: &dyn SqlExecutor) -> AgentRpcResult<()> {
             "CREATE TABLE IF NOT EXISTS {INDEX_MIGRATIONS} (version INTEGER NOT NULL PRIMARY KEY)"
         )),
         SqlStatement::plain(format!(
-            "INSERT INTO {INDEX_MIGRATIONS} (version) VALUES ({INDEX_VERSION})"
+            "INSERT INTO {INDEX_MIGRATIONS} (version) VALUES ({ADDRESS_VERSION}), ({CLAIM_VERSION})"
         )),
     ];
     if names.is_empty() {
@@ -76,19 +93,26 @@ pub async fn migrate_index(database: &dyn SqlExecutor) -> AgentRpcResult<()> {
         ]);
     }
 
+    apply_index_migration(database, statements).await
+}
+
+async fn apply_index_migration(
+    database: &dyn SqlExecutor,
+    statements: Vec<SqlStatement>,
+) -> AgentRpcResult<()> {
     if let Err(error) = database.transaction(statements).await {
         // A second Worker can finish this migration after the column read.
-        if verify_index_version(database).await.is_err() {
+        if verify_index_version(database, CLAIM_VERSION).await.is_err() {
             return Err(AgentRpcError::Storage(error.to_string()).into());
         }
     }
     Ok(())
 }
 
-async fn verify_index_version(database: &dyn SqlExecutor) -> AgentRpcResult<()> {
+async fn verify_index_version(database: &dyn SqlExecutor, version: u8) -> AgentRpcResult<()> {
     let rows = database
         .query(SqlStatement::plain(format!(
-            "SELECT version FROM {INDEX_MIGRATIONS} WHERE version = {INDEX_VERSION}"
+            "SELECT version FROM {INDEX_MIGRATIONS} WHERE version = {version}"
         )))
         .await
         .map_err(|error| AgentRpcError::Storage(error.to_string()))?;

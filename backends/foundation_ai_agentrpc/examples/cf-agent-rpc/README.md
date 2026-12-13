@@ -108,6 +108,8 @@ node test/worker-persistence.mjs
 ```
 
 The test checks the composite and scoped index layouts and a fresh database.
+It also verifies the additive claim token migration and injects failures in reservation cleanup and metadata updates.
+Both failures reach the caller. The test checks that the original reservation or accepted instance stays available.
 It restarts the Worker with the same local storage. A registered client remains valid and a revoked credential stays rejected.
 The fixture removes the local database and object storage on exit.
 

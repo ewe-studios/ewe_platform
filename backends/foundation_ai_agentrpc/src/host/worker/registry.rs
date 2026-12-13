@@ -17,6 +17,7 @@ use std::sync::Arc;
 
 use crate::core::config::RegistryConfig;
 use crate::core::model::{AgentRpcFuture, Device, ModelKind};
+use crate::core::registry::worker_create::IndexClaim;
 use crate::core::registry::worker_index::migrate_index;
 pub use crate::core::registry::worker_index::INDEX_TABLE;
 use crate::core::registry::{
@@ -39,6 +40,7 @@ use crate::host::worker::do_client::InstanceStub;
 pub struct DurableObjectRegistry {
     env: worker::Env,
     index: Arc<D1WasmStorage>,
+    executor: D1Executor,
     config: RegistryConfig,
     limits: ServeLimits,
     ctx: Ctx,
@@ -66,11 +68,13 @@ impl DurableObjectRegistry {
         ctx: Ctx,
     ) -> AgentRpcResult<Self> {
         let database = Arc::new(database);
-        migrate_index(&D1Executor::new(database.clone())).await?;
+        let executor = D1Executor::new(database.clone());
+        migrate_index(&executor).await?;
         let index = Arc::new(D1WasmStorage::new(database, "agent_rpc"));
         Ok(Self {
             env,
             index,
+            executor,
             config,
             limits,
             ctx,
@@ -78,7 +82,6 @@ impl DurableObjectRegistry {
     }
 
     fn stub(&self, caller: &Caller, object_name: &str) -> AgentRpcResult<InstanceStub> {
-        let _ = &self.limits;
         InstanceStub::new(&self.env, object_name, caller.principal.subject.as_str())
     }
 
@@ -239,84 +242,31 @@ impl InstanceRegistry for DurableObjectRegistry {
     ) -> AgentRpcFuture<'a, InstanceInfo> {
         Box::pin(async move {
             self.validate_name(&spec.name)?;
-            let scope = caller.scope.as_key().to_string();
             let key = Self::key(caller, &spec.name);
-            let count = self
-                .rows(
-                    &format!("SELECT COUNT(*) AS n FROM {INDEX_TABLE} WHERE scope = ?"),
-                    &[DataValue::Text(scope.clone())],
-                )
-                .await?
-                .first()
-                .and_then(|row| row.get_by_name::<i64>("n").ok())
-                .unwrap_or(0);
-            if u64::try_from(count).unwrap_or(u64::MAX)
-                >= u64::try_from(self.config.max_instances).unwrap_or(u64::MAX)
-            {
-                return Err(AgentRpcError::InstanceLimit(self.config.max_instances).into());
-            }
-
-            let now = foundation_compact::time::unix_millis(self.ctx.clock().wall_now());
-            let model = spec.model.name.clone().unwrap_or_default();
-            let reserved = self
-                .execute(
-                    &format!(
-                        "INSERT INTO {INDEX_TABLE} (object_key, object_name, scope, name, model, created_ms, turns) \
-                         VALUES (?, ?, ?, ?, ?, ?, 0)"
-                    ),
-                    &[
-                        DataValue::Text(key.clone()),
-                        DataValue::Text(key.clone()),
-                        DataValue::Text(scope.clone()),
-                        DataValue::Text(spec.name.clone()),
-                        DataValue::Text(model),
-                        DataValue::Integer(now),
-                    ],
-                )
-                .await;
-            if reserved.is_err() {
-                return Err(AgentRpcError::InstanceExists(spec.name).into());
-            }
-
-            let stub = self.stub(caller, &key)?;
-            let body = match stub
-                .unary(
-                    crate::proto::v1::agent_service::procedure::CREATE_INSTANCE,
-                    create_request(&spec).encode_to_vec(),
-                )
-                .await
-            {
-                Ok(body) => body,
-                Err(error) => {
-                    // The DO did not create the instance: release the name.
-                    let _ = self
-                        .execute(
-                            &format!("DELETE FROM {INDEX_TABLE} WHERE object_key = ?"),
-                            &[DataValue::Text(key)],
-                        )
-                        .await;
-                    return Err(error);
-                }
-            };
-            let info = pb::InstanceInfo::decode_from_slice(&body).map_err(|error| {
-                ErrorTrace::new(AgentRpcError::Transport(format!(
-                    "the instance info did not decode: {error}"
-                )))
+            let env = self.ctx.env().ok_or_else(|| {
+                AgentRpcError::Config("the Worker has no effect environment".into())
             })?;
-            let _ = self
-                .execute(
-                    &format!(
-                        "UPDATE {INDEX_TABLE} SET model = ?, created_ms = ?, turns = ? \
-                         WHERE object_key = ?"
-                    ),
-                    &[
-                        DataValue::Text(info.model.clone()),
-                        DataValue::Integer(i64::try_from(info.created_unix_ms).unwrap_or(now)),
-                        DataValue::Integer(i64::try_from(info.turns).unwrap_or(0)),
-                        DataValue::Text(key),
-                    ],
+            let token = env.ids().next_id().to_string();
+            let claim = IndexClaim {
+                key: &key,
+                scope: caller.scope.as_key(),
+                name: &spec.name,
+                model: spec.model.name.as_deref().unwrap_or_default(),
+                created_ms: foundation_compact::time::unix_millis(self.ctx.clock().wall_now()),
+                token: &token,
+                max_instances: self.config.max_instances,
+            };
+            let request = create_request(&spec).encode_to_vec();
+            let info = claim
+                .create(
+                    &self.executor,
+                    || self.stub(caller, &key),
+                    |stub| async move {
+                        stub.create_instance(request, self.limits.max_request_bytes)
+                            .await
+                    },
                 )
-                .await;
+                .await?;
             Ok(InstanceInfo {
                 name: info.name,
                 model: info.model,

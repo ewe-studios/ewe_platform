@@ -18,6 +18,13 @@ The Worker checks all index column names before it selects the migration.
 Three focused macOS tests pass. They check malformed results, the three source layouts, and the version check after migration.
 The local Worker persistence fixture also passes with Wrangler 4.170.0. [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197)
 
+## Worker create failure handling
+
+The scope limit check and reservation now use one SQL statement.
+A nullable claim token protects a replacement reservation from old cleanup and metadata writes.
+Version two adds that token to existing indexes.
+The native failure tests and the local Worker persistence and failure fixture pass on macOS. [#2196](https://github.com/ewe-studios/ewe_platform/issues/2196)
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Last updated: 2026-12-12 (the fetch transport moved to spec 85; the container control and the

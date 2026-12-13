@@ -46,6 +46,14 @@ The Worker decodes all index column names before it selects a migration.
 Twenty native tests pass on macOS. They include malformed metadata, supported layouts, and the current schema check.
 The minimal library check and local Worker persistence fixture pass. The fixture uses Wrangler 4.170.0. [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197)
 
+### Worker create reservations
+
+The Worker builds the object client before it reserves the name.
+One SQL statement checks the scope limit and claims the name.
+Index version two adds an optional token that ties cleanup and metadata updates to the original reservation.
+A confirmed rejection can release its claim. A lost reply retains the same claim.
+Thirty macOS tests pass. The local Worker fixture passes with Wrangler 4.170.0 and checks both failed cleanup and failed metadata writes. [#2196](https://github.com/ewe-studios/ewe_platform/issues/2196)
+
 ### Decisions and remaining gates
 
 - [Task 01](tasks/01-private-libkrun/task.md) keeps two executable types. Signed standalone download, update, offline repair, and boot succeeded on supported hosts in the local proofs.
