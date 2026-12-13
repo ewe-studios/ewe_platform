@@ -52,8 +52,8 @@ Keep cancellation guards for operations that require a live caller.
 
 | Worker | Mac directory | Branch | Issues |
 | --- | --- | --- | --- |
-| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 80 |
-| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/two-sandbox-executables` | 62 |
+| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/standalone-locks-followup` | 80 |
+| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/447-sandbox-dependency-maintenance` | 62 |
 | [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `fix/sandbox-release-install-2145-2146` | 29 |
 
 ## Completion rules
@@ -62,7 +62,7 @@ Keep cancellation guards for operations that require a live caller.
 - Use a separate branch for handoff changes. Never push directly to master.
 - Keep follow-up product changes in pull request 2157. Wait for owner approval before any merge.
 
-- Check high severity issues first within each related group. Keep the image import worker on #1637 until it passes.
+- Check high severity issues first within each related group. Use the current worker queues after the verified #1637 fix.
 - Coordinate shared source files before edits. Only the integration owner updates the shared branch.
 - Record test evidence and the remote revision for each fix. Link a guide for each sandbox workflow.
 - For duplicates, link the surviving issue. For obsolete reports, give evidence and the decision.
@@ -92,11 +92,11 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#905](https://github.com/ewe-studios/ewe_platform/issues/905) | medium | Master evidence verified | foundation_agent_rpc: the enroll CSR comes from OS entropy, so a DST run is not replayable |
-| [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | medium | Master evidence verified | foundation_agent_rpc: accept_access_secrets has no test |
+| [#905](https://github.com/ewe-studios/ewe_platform/issues/905) | medium | Closed on master | foundation_agent_rpc: the enroll CSR comes from OS entropy, so a DST run is not replayable |
+| [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | medium | Closed on master | foundation_agent_rpc: accept_access_secrets has no test |
 | [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | medium | Certificate compatibility approved | foundation_agent_rpc: the legacy certificate service refuses RefreshAccess |
 | [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | low | Activity recording approved | foundation_agent_rpc no longer records a client's last-seen time |
-| [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Master evidence verified | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
+| [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Closed on master | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | medium | Draft verification passed | foundation_agent_rpc: the thin orchestrator keeps instances per isolate |
 | [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Gap confirmed | foundation_agent_rpc: the D1 object_key index needs a migration note |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | low | Explicit owner selection approved | foundation_agent_rpc: the test reset hook needs one owner |
@@ -105,22 +105,22 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | low | Draft verification passed | foundation_agent_rpc: LocalCatalog and BackgroundLoader have no test |
+| [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | low | Closed on master | foundation_agent_rpc: LocalCatalog and BackgroundLoader have no test |
 | [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | medium | Hosted evidence verified | agent-rpc: the remote catalog cannot serve Workers AI through the Worker AI binding |
 | [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | medium | Hosted evidence verified | cf-sandbox-demo: the third model path is a deterministic echo, not a model |
 | [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Existing evidence verified | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
 | [#677](https://github.com/ewe-studios/ewe_platform/issues/677) | medium | Gap confirmed | foundation_ai: provider backends still mint IDs from the global scru128 generator |
 | [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Gap confirmed | foundation_ai: BashTool timeout stops waiting but never kills the child process |
 | [#470](https://github.com/ewe-studios/ewe_platform/issues/470) | low | Gap confirmed | foundation_ai keeps two #[deprecated] builder shims |
-| [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Existing evidence verified | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
-| [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | low | Draft strict lint passed | infrastructure_llama_bindings: build.rs produces 51 clippy warnings under -D warnings |
+| [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Closed on master | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
+| [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | low | Closed on master | infrastructure_llama_bindings: build.rs produces 51 clippy warnings under -D warnings |
 
 ### Agent builds and tests
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#2155](https://github.com/ewe-studios/ewe_platform/issues/2155) | medium | Draft standalone locks pass | Refresh the AgentRPC WebAssembly integration lockfile |
-| [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | medium | Master evidence verified | Case-duplicate spec 83 learnings files break checkouts on macOS |
+| [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | medium | Closed on master | Case-duplicate spec 83 learnings files break checkouts on macOS |
 | [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | medium | Draft Mac lint passed | Restore the strict AgentRPC package check |
 | [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | low | Draft verification passed | Make cf-agent-loop pass standalone strict Wasm Clippy |
 | [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | low | Existing evidence verified | macOS native SSE reconnect fixture can stall with default test threads |
@@ -139,7 +139,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Local Worker verified | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
 | [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Local Worker verified | Cloudflare product stream test times out during the sandbox proof |
 | [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Needs current Linux proof | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
-| [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Master tests verified | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
+| [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Closed on master | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | [Cancellation policy approved](../sandbox-agent-closure/tasks/04-agent-lifecycle/task.md#approved-cancellation-policy) | Stop pending ConnectRPC unary calls when the caller cancels |
 | [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Existing proof | foundation_sandbox: the port client send and send_sse methods return unsupported |
 | [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | medium | Existing evidence verified | foundation_sandbox: the internal ContainerService cannot feed or signal a remote command |
@@ -151,28 +151,28 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784) | high | Needs hosted proof | Connect named sandbox deploy to Cloudflare workload formats |
 | [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Check evidence | Handle initial Workers route propagation after named deployment |
 | [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Check evidence | Order Worker publication cleanup after the receipt settles |
-| [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Draft fixture verified | Report the registry stage when a Cloudflare image push times out |
-| [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Draft fixture verified | Two-agent demo can call Create before its control socket accepts requests |
-| [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Draft fixture verified | The Cloudflare demo buffers a control error before applying its limit |
-| [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | [Temporary demos approved](../sandbox-agent-closure/tasks/05-cloudflare/task.md#temporary-demonstrations) | The persistent Cloudflare demo has no scheduled probe |
-| [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Draft fixture verified | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
+| [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Closed on master | Report the registry stage when a Cloudflare image push times out |
+| [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Closed on master | Two-agent demo can call Create before its control socket accepts requests |
+| [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Closed on master | The Cloudflare demo buffers a control error before applying its limit |
+| [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Closed as obsolete | The persistent Cloudflare demo has no scheduled probe |
+| [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Closed on master | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
 | [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Needs platform proof | foundation_deployment_platform: the CLI image flow test is missing |
 | [#924](https://github.com/ewe-studios/ewe_platform/issues/924) | medium | Existing evidence verified | foundation_sandbox: the provider id maps Docker and Cloudflare drivers to Firecracker |
-| [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | medium | Existing evidence verified | spec77: the plans name ewe_deployables::cloudflare, which spec 70 deleted |
+| [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | medium | Closed on master | spec77: the plans name ewe_deployables::cloudflare, which spec 70 deleted |
 
 ### Cloudflare builds and generation
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2125](https://github.com/ewe-studios/ewe_platform/issues/2125) | high | Draft hosted smoke passed | Fix the missing timer build error in the Cloudflare demo |
+| [#2125](https://github.com/ewe-studios/ewe_platform/issues/2125) | high | Closed on master | Fix the missing timer build error in the Cloudflare demo |
 | [#1802](https://github.com/ewe-studios/ewe_platform/issues/1802) | low | Needs platform proof | Synchronize the generated Cloudflare public import order |
 | [#1702](https://github.com/ewe-studios/ewe_platform/issues/1702) | medium | Needs platform proof | Cloudflare generation removes the typed DNS patch |
-| [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695) | medium | Draft wire regression passed | Generate a usable Cloudflare DNS batch patch item |
+| [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695) | medium | Closed on master | Generate a usable Cloudflare DNS batch patch item |
 | [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | low | Draft Mac verification passed | Focused macOS sandbox tests report unused Cloudflare helpers |
 | [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | low | Draft verification passed | Remove WebAssembly warnings surfaced by the sandbox Worker build |
 | [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | medium | Needs platform proof | Standalone Cloudflare examples use a missing Cargo profile |
 | [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | medium | Needs Linux profile proof | Gate Cloudflare test helpers by their sandbox consumers |
-| [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | low | Existing evidence verified | ci: the sandbox-cloudflare job may need more than 60 minutes |
+| [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | low | Closed on master | ci: the sandbox-cloudflare job may need more than 60 minutes |
 | [#960](https://github.com/ewe-studios/ewe_platform/issues/960) | low | Draft test compiles | foundation_sandbox: the product PID 1 test depends on /bin/ps, which ubuntu:24.04 may omit |
 | [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | low | Draft documentation verified | foundation_sandbox: the product donor check uses the image layer, not docker export |
 
@@ -193,14 +193,14 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | --- | --- | --- | --- |
 | [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | medium | Line-ending fixture verified | Windows checkout changes vendored Cloud KMS protocol hashes |
 | [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | high | Needs platform proof | Shared Cloud KMS bindings create a package publishing cycle |
-| [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | high | Existing evidence verified | Live Google key creation omits the cryptoKeys collection path |
+| [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | high | Closed on master | Live Google key creation omits the cryptoKeys collection path |
 | [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499) | medium | Manifest verified on Mac | foundation_gcp_kms proto_manifest test fails on Windows |
-| [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | low | Draft dual emulator proof passed | The localgcp provider cannot run two deployments in one process |
-| [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | medium | Existing evidence verified | foundation_deployment and foundation_gcp_kms are absent from the CI matrix |
+| [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | low | Closed on master | The localgcp provider cannot run two deployments in one process |
+| [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | medium | Closed on master | foundation_deployment and foundation_gcp_kms are absent from the CI matrix |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | medium | Gap confirmed | The AWS and GCP KMS backends read credentials from global variables |
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | medium | Gap confirmed | foundation-ci live-kms duplicates the KMS test-resource deployment |
 | [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | [Lifecycle repair approved](../sandbox-agent-closure/tasks/06-release-and-safety/task.md) | Manual live KMS task provisions keys before selecting disabled tests |
-| [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136) | medium | Draft signed fixture passed | Keep the runtime release fixture key at the test boundary |
+| [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136) | medium | Closed on master | Keep the runtime release fixture key at the test boundary |
 | [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | medium | Gap confirmed | Cloud KMS gRPC path: H2Transport is h2c only, so the real Cloud KMS endpoint (TLS) is unreachable |
 | [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | low | Draft documentation verified | Spec 92 feature 03: the task table names GenerateDataKey and ScheduleKeyDeletion, which Cloud KMS v1 does not define |
 | [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | low | Needs platform proof | localgcp Cloud KMS: Encrypt ignores additional_authenticated_data and Decrypt returns garbage instead of an error for a wrong key |
@@ -222,7 +222,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Draft verification passed | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Draft verification passed | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
-| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Blocked on preset producer | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
+| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Local version 6 verified; hosted producer open | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Draft operator command verified | Expose the installed sandbox operator version |
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |
@@ -318,7 +318,7 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- |
-| [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Release installation repair in progress | Staged AMD64 operator crashes in host name resolution on Arch Linux |
+| [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Static signed install and guest boot pass in draft | Staged AMD64 operator crashes in host name resolution on Arch Linux |
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Signed staged archive installs in draft | Sandbox installer rejects the packaged archive root directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Storage repair and memory proof open | Bound memory use in BlobDelta file operations |
 
@@ -332,9 +332,9 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
 | [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
 | [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Key contract verified | foundation_sandbox: the image key derivation differs between feature 12 and the code |
-| [#979](https://github.com/ewe-studios/ewe_platform/issues/979) | low | Existing limit verified | foundation_sandbox: create_blank borrows the artifact idle timeout for mkfs |
+| [#979](https://github.com/ewe-studios/ewe_platform/issues/979) | low | Closed on master | foundation_sandbox: create_blank borrows the artifact idle timeout for mkfs |
 | [#855](https://github.com/ewe-studios/ewe_platform/issues/855) | low | Stream example updated | spec 77 feature 03: the download example points at a curl caller |
-| [#854](https://github.com/ewe-studios/ewe_platform/issues/854) | low | Existing fix verified | sandbox: HostFs has no set_mode or remove_file for the artifact unpack |
+| [#854](https://github.com/ewe-studios/ewe_platform/issues/854) | low | Closed on master | sandbox: HostFs has no set_mode or remove_file for the artifact unpack |
 
 ### Image builds and nested guests
 
@@ -359,6 +359,6 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Pin contract verified | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
 | [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Draft ARM64 verification passed | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
 | [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Existing fix verified | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
-| [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Existing fix verified | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
+| [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Closed on master | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
 | [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
-| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Draft serial slave checks passed | The Linux test run with --test-threads=1 hangs at the first slave test |
+| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Closed on master | The Linux test run with --test-threads=1 hangs at the first slave test |

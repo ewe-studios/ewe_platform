@@ -8,16 +8,17 @@ The tables use original issue titles from GitHub.
 
 ## Current owner
 
-Tower checks owns 26 inherited issues and three release issues.
-GitHub confirms 18 closed inherited issues and eight open inherited issues.
+Tower checks owns 26 inherited issues and three follow-up issues.
+GitHub confirms 19 closed inherited issues and seven open inherited issues.
 The remaining sections keep the original test evidence.
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- |
-| [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Arch install and boot pass in draft | Staged AMD64 operator crashes in host name resolution on Arch Linux |
+| [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Static signed install and guest boot pass in draft | Staged AMD64 operator crashes in host name resolution on Arch Linux |
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Signed staged archive installs in draft | Sandbox installer rejects the packaged archive root directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Storage repair and memory proof open | Bound memory use in BlobDelta file operations |
-| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Local version 6 passes. Hosted producer and registry reference are open. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
+
+Tower verifies the local version 6 inputs for #2076. The host queue retains the issue and its hosted producer requirement.
 
 ## Master closure audit
 
@@ -203,9 +204,9 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
 | [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
 | [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Key contract verified | foundation_sandbox: the image key derivation differs between feature 12 and the code |
-| [#979](https://github.com/ewe-studios/ewe_platform/issues/979) | low | Closed on master proof | foundation_sandbox: create_blank borrows the artifact idle timeout for mkfs |
+| [#979](https://github.com/ewe-studios/ewe_platform/issues/979) | low | Closed on master | foundation_sandbox: create_blank borrows the artifact idle timeout for mkfs |
 | [#855](https://github.com/ewe-studios/ewe_platform/issues/855) | low | Stream example updated | spec 77 feature 03: the download example points at a curl caller |
-| [#854](https://github.com/ewe-studios/ewe_platform/issues/854) | low | Closed on master proof | sandbox: HostFs has no set_mode or remove_file for the artifact unpack |
+| [#854](https://github.com/ewe-studios/ewe_platform/issues/854) | low | Closed on master | sandbox: HostFs has no set_mode or remove_file for the artifact unpack |
 
 ### Image builds and nested guests
 
@@ -230,6 +231,6 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Pin contract verified | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
 | [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Fix verified | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
 | [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Request identifier kept. First wire event proof open. | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
-| [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Closed on master proof | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
+| [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Closed on master | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
 | [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
-| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Serial path verified | The Linux test run with --test-threads=1 hangs at the first slave test |
+| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Closed on master | The Linux test run with --test-threads=1 hangs at the first slave test |
