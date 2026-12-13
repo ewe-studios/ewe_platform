@@ -6,6 +6,8 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 
 - All eight shared browser tests pass in headless Chrome on macOS. The run takes 37.83 seconds.
 - The tests cover typed document state, private storage, timers, deferred reads, and browser profile reuse.
+- The focused headless check confirms the directory picker returns the prepared private directory.
+- The check rejects a missing directory and restores the original picker after one call.
 - The profile test closes and restarts Chrome. It rejects a concurrent launch and removes the profile after its last handle drops.
 - The Kiri Linux guest verifies visible Chrome on an isolated X Virtual Framebuffer (Xvfb) display.
 - Seven of eight cases pass in Kiri. The last case waits on its held read during test setup.

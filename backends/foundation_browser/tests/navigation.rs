@@ -293,6 +293,24 @@ fn origin_storage_can_prepare_and_remove_private_test_data() {
     storage
         .write_file_from_url(directory, file, "/resource")
         .expect("stream the resource into private storage");
+    page.eval("globalThis.originalDirectoryPicker = window.showDirectoryPicker")
+        .unwrap();
+    assert!(storage
+        .provide_picker_directory("missing directory")
+        .is_err());
+    storage
+        .provide_picker_directory(directory)
+        .expect("provide the private directory handle");
+    assert_eq!(
+        page.eval("showDirectoryPicker().then(async directory => (await directory.getFileHandle('quoted\".txt')).name)")
+            .unwrap(),
+        file
+    );
+    assert_eq!(
+        page.eval("window.showDirectoryPicker === globalThis.originalDirectoryPicker")
+            .unwrap(),
+        true
+    );
     storage
         .provide_picker_files(directory, &[file])
         .expect("provide the private handle");

@@ -74,6 +74,26 @@ impl<'page> OriginStorage<'page> {
         Ok(())
     }
 
+    /// Supply a private directory handle for the next call to the page's directory picker.
+    ///
+    /// # Errors
+    /// The browser cannot open the specified directory.
+    pub fn provide_picker_directory(&self, directory: &str) -> Result<()> {
+        let directory = json!(directory);
+        self.page.eval(&format!(
+            r"(async directory => {{
+                const root = await navigator.storage.getDirectory();
+                const handle = await root.getDirectoryHandle(directory);
+                const pick = window.showDirectoryPicker;
+                window.showDirectoryPicker = async () => {{
+                    window.showDirectoryPicker = pick;
+                    return handle;
+                }};
+            }})({directory})"
+        ))?;
+        Ok(())
+    }
+
     /// Remove a text key from an existing `IndexedDB` store.
     ///
     /// Returns whether the record existed. The transaction commits before the method returns.
