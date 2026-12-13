@@ -50,6 +50,43 @@ Read each demonstration before assigning an outcome. A demonstration supplies ex
 
 ## Design
 
+### Component ownership
+
+The owner agrees to one component library for all four platforms.
+The current `foundation_ui_components` package becomes `foundation_ui` in the target design.
+The [web component review](web-components.md) describes the current code and the proposed boundaries.
+The package name and code layout remain unchanged until migration.
+
+| Target owner | Responsibility |
+| --- | --- |
+| `foundation_ui/shared/ui_base` | Define component states, allowed transitions, validation, named actions and accessibility requirements. |
+| `foundation_ui/web` | Adapt the existing browser components. Preserve form submission, keyboard handling and styling hooks. |
+| `foundation_ui/gpui` | Map controls to desktop elements and manage focus, pointer and keyboard interaction. |
+| `foundation_ui/ios` | Map controls to Apple components and accessibility services. |
+| `foundation_ui/android` | Map controls to Android components and accessibility services. |
+| Application hosting | Keep local and server delivery for the browser, desktop, iOS and Android. Reuse the same views and named actions. |
+
+### Current host paths
+
+The [application guide](../../backends/foundation_ui_native/README.md) covers all four platforms.
+The [shared runtime](../../backends/foundation_ui_runtime/src/view/platform.rs) dispatches the view for each platform.
+Mobile and desktop can reuse its web method. The selected host determines how to present the result.
+
+| Path | Current responsibility |
+| --- | --- |
+| Desktop, iOS and Android | [NativeCore](../../backends/foundation_ui_native/src/core.rs) selects one of these three platforms and delivers frames. |
+| Browser with local actions | The [browser application](../../examples/ui_todo/src/web.rs) uses `foundation_wasm_ui::actions::LocalApp`. |
+| Server delivery | The [Hello server](../../backends/foundation_ui_native/tests/acceptance/hello/app/server.rs) uses `foundation_ui_http` to serve a browser document or a native frame. |
+
+Keep all three paths during the refactor. The component ownership decision leaves the hosting package layout open.
+
+These paths identify responsibilities. The migration plan must specify which packages compile the adapters.
+Keep browser receivers, desktop window types and mobile framework types outside the shared rules.
+Reuse the existing rendering context, wire format and action registry.
+Keep dependencies one way. The component library must not import the native host that consumes it.
+
+### Rendering and actions
+
 ```mermaid
 flowchart TD
     A[Application state and named actions] --> B[Foundation primitives and components]

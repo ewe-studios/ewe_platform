@@ -70,3 +70,9 @@ The numeric field stores a number, so its committed value cannot retain text wit
 Standalone workspaces keep their own Cargo lockfiles. The template parser dependency reaches several of them through `foundation_macros`.
 Refresh the locks with each standalone manifest. Use locked dependency resolution to check the result.
 The master merge also brings the AgentRPC dependency change in [issue 2155](https://github.com/ewe-studios/ewe_platform/issues/2155).
+
+## Component ownership
+
+Kit separates switch interaction from presentation, but both layers use desktop types. Foundation can share the change rule while each adapter manages focus.
+The shared view can serve all four platforms. The `NativePlatform` enumeration lists only desktop, iOS and Android.
+A shared web method does not imply a browser target in `NativeCore`. See the [decision](WORKBENCH.md#component-ownership).

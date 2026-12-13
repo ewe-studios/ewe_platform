@@ -73,3 +73,7 @@ The Chrome switch result supplies real browser evidence for the portable control
 Pull request 2151 merges the current `master` and refreshes 35 standalone Cargo lockfiles.
 The full dependency gate checks 42 nested manifests on macOS after preparing the service sources.
 The browser suites still pass 206 tests with one legacy fixture skip. See [issue 2155](https://github.com/ewe-studios/ewe_platform/issues/2155).
+
+## Component ownership
+
+The owner agrees that `foundation_ui` owns shared components and platform adapters. The design keeps browser, server and native delivery. The final hosting package layout remains open. The rename and migration remain pending. See the [decision](WORKBENCH.md#component-ownership).

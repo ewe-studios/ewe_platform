@@ -1,6 +1,8 @@
 # Reuse the web components across the platform stories
 
-Keep `foundation_ui_components` as the browser component library. It supplies controls, styles through attributes, and reusable browser interaction.
+The [ownership decision](WORKBENCH.md#component-ownership) puts all component definitions and platform adapters under `foundation_ui`.
+Move the reusable parts of `foundation_ui_components` into the web adapter during migration.
+The source links below refer to the current package. They describe behavior to preserve or repair.
 Share typed values and named actions through the existing Foundation view and wire libraries. Let each host manage focus and gestures.
 Use the [goal](GOAL.md), [component and Base catalog](catalog.md), and [release checks](RELEASE.md) to decide what still needs evidence.
 
@@ -12,6 +14,29 @@ Use the [goal](GOAL.md), [component and Base catalog](catalog.md), and [release 
 - Accessible Rich Internet Applications (ARIA) attributes describe accessible names, roles and state.
 - WebAssembly (Wasm) runs compiled Rust in the browser. A wire frame carries a typed view or its updates.
 - A signal reports changes to a value. A slot holds content supplied by the caller.
+
+## What to reuse from each library
+
+The local [Kit Base](../ewe_desktop_ui/research/gpui-kit-base.md) separates interaction from the [styled controls](../ewe_desktop_ui/research/gpui-kit-components.md).
+Both libraries use GPUI, the desktop rendering framework. Apply the separation to Foundation. Keep desktop types in its adapter.
+
+| Control | Kit reference | Foundation behavior to retain | Shared rule |
+| --- | --- | --- | --- |
+| [Switch](stories/02-choose/catalog.md) | Base requests a change. The styled switch draws the track and thumb. | Preserve the browser form name and value. Use the existing named change action. | Accept one changed value when enabled. Reject locked requests and repeated values. |
+| [Number input](stories/03-enter/catalog.md) | Base steps with decimal precision and stops at the bounds. | Retain editable text, keyboard input and native form submission. | Keep invalid draft text separate from the accepted number. Validate grouping and range before submission. |
+| [Dialog](stories/07-interrupt/catalog.md) | Base distinguishes dismissal reasons. The styled layer tracks the opener. | Use the browser dialog and its accessible title and description. | Keep cancel and confirm distinct. Restore focus without taking it from a newer target. |
+
+### Questions and answers
+
+**Who commits the value?** The application owns the accepted value. Shared rules validate a requested change.
+The adapter presents the result. It also keeps local focus, selection and gestures.
+
+**What does the host own?** Each host starts its application and delivers events.
+The [host paths](WORKBENCH.md#current-host-paths) include local browser actions and server rendering as well as native frames.
+The component library owns control behavior and its platform presentation.
+
+**Can the shared layer use the current browser signals directly?** The existing switch requires a browser receiver and specific signal types.
+Keep those connections in the web adapter so that other hosts can use the same rules.
 
 ## Keep the boundary between shared views and the browser
 
