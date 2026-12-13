@@ -102,6 +102,8 @@ foundation_deployment_platform = { path = "../foundation_deployment_platform", v
 # (feature 10). The driver uses them as they are; it adds no request body of its
 # own (invariant I9).
 foundation_deployment_docker = { path = "../foundation_deployment_docker", version = "0.1.9", default-features = false, features = ["docker"], optional = true }
+foundation_diskimage = { path = "../foundation_diskimage", version = "0.0.1", optional = true }
+ext4-view = { workspace = true, optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.2.5", default-features = false, features = ["cloudflare_access"], optional = true }
@@ -246,7 +248,7 @@ installer-runtime = ["control", "artifacts-remote", "libkrun", "dep:foundation_t
 # Alpine source. It needs the image store (`control`), the Alpine archive
 # (`artifacts`) and the Docker Engine client (`docker`). The store itself stays
 # under `control`, so a default build keeps it.
-images = ["control", "artifacts", "docker"]
+images = ["control", "artifacts", "docker", "dep:foundation_diskimage", "dep:ext4-view"]
 # The operator's private process mode loads libkrun and runs the virtual machine.
 libkrun-runner = ["cli", "dep:libloading"]
 # The `Provider` facade over any control plane (feature 06). The `Provider`

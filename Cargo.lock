@@ -5242,8 +5242,6 @@ dependencies = [
 [[package]]
 name = "ext4-view"
 version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ecf6379b7cfeace5e109ccc51955afc05f5f7f2466ae0cf2697bda46afd01e6"
 dependencies = [
  "bitflags 2.13.2",
  "crc",
@@ -7997,6 +7995,7 @@ dependencies = [
  "bytes",
  "clap",
  "derive_more",
+ "ext4-view",
  "flate2",
  "foundation_api_common",
  "foundation_auth",
@@ -8012,6 +8011,7 @@ dependencies = [
  "foundation_deployment_cloudflare",
  "foundation_deployment_docker",
  "foundation_deployment_platform",
+ "foundation_diskimage",
  "foundation_errstacks",
  "foundation_http",
  "foundation_logging",

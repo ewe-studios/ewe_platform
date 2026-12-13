@@ -373,6 +373,37 @@ impl RawRoot {
         panic!("missing inode for {wanted:?}");
     }
 
+    fn xattrs(&mut self, inode: u32) -> std::collections::BTreeMap<(u8, Vec<u8>), Vec<u8>> {
+        let block = self.inode_word(inode, 0x68);
+        assert_ne!(block, 0);
+        self.disk
+            .seek(SeekFrom::Start(u64::from(block) * 4096))
+            .unwrap();
+        let mut bytes = [0; 4096];
+        self.disk.read_exact(&mut bytes).unwrap();
+        assert_eq!(
+            u32::from_le_bytes(bytes[..4].try_into().unwrap()),
+            0xea02_0000
+        );
+        let mut entries = std::collections::BTreeMap::new();
+        let mut cursor = 32;
+        while bytes[cursor..cursor + 4] != [0; 4] {
+            let len = usize::from(bytes[cursor]);
+            let index = bytes[cursor + 1];
+            let offset = usize::from(u16::from_le_bytes(
+                bytes[cursor + 2..cursor + 4].try_into().unwrap(),
+            ));
+            let size = usize::try_from(u32::from_le_bytes(
+                bytes[cursor + 8..cursor + 12].try_into().unwrap(),
+            ))
+            .unwrap();
+            let name = bytes[cursor + 16..cursor + 16 + len].to_vec();
+            entries.insert((index, name), bytes[offset..offset + size].to_vec());
+            cursor += (16 + len).next_multiple_of(4);
+        }
+        entries
+    }
+
     fn inode_word(&mut self, inode: u32, field: u64) -> u32 {
         word(
             &mut self.disk,
@@ -386,4 +417,190 @@ fn word(file: &mut File, offset: u64) -> u32 {
     file.seek(SeekFrom::Start(offset)).unwrap();
     file.read_exact(&mut bytes).unwrap();
     u32::from_le_bytes(bytes)
+}
+
+const CAPABILITY: &[u8] = &[1, 0, 0, 2, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const ACL: &[u8] = &[
+    2, 0, 0, 0, 1, 0, 7, 0, 255, 255, 255, 255, 4, 0, 5, 0, 255, 255, 255, 255, 32, 0, 1, 0, 255,
+    255, 255, 255,
+];
+const EXT4_ACL: &[u8] = &[1, 0, 0, 0, 1, 0, 7, 0, 4, 0, 5, 0, 32, 0, 1, 0];
+const BINARY_ATTRIBUTE: &[u8] = b"\x00raw\nvalue=\xff\0";
+
+#[test]
+#[traced_test]
+fn preserves_sparse_inode_and_binary_attributes() {
+    let mut archive = Archive::new();
+    archive.pax(&[
+        ("GNU.sparse.major", b"1"),
+        ("GNU.sparse.minor", b"0"),
+        ("GNU.sparse.realsize", b"16384"),
+        ("GNU.sparse.name", b"sparse"),
+        ("mtime", b"1650000000.987654321"),
+        ("SCHILY.xattr.security.capability", CAPABILITY),
+        ("SCHILY.xattr.user.binary", BINARY_ATTRIBUTE),
+        ("SCHILY.xattr.system.posix_acl_access", ACL),
+    ]);
+    let mut packed = b"3\n1\n2\n10\n2\n8193\n4\n".to_vec();
+    packed.resize(512, 0);
+    packed.extend_from_slice(b"abcdefgh");
+    archive.file(b"stored", &packed).link(b"alias", b"sparse");
+
+    let case = ImageCase::new();
+    let largest_request = Arc::new(AtomicUsize::new(0));
+    let source = ShortReads {
+        bytes: Cursor::new(archive.finish()),
+        largest_request: Arc::clone(&largest_request),
+    };
+    let mut request = case.request(vec![Layer::new(source, Compression::Tar)]);
+    request.limits = request.limits.with_buffer_bytes(31);
+    let report = build_and_verify(request).unwrap();
+    assert!(largest_request.load(Ordering::Relaxed) <= 31);
+    let image = Ext4::load_from_path(case.request(Vec::new()).output).unwrap();
+    assert_eq!(report.payload_bytes, 8);
+    let mut expected = vec![0; 16384];
+    expected[1..3].copy_from_slice(b"ab");
+    expected[10..12].copy_from_slice(b"cd");
+    expected[8193..8197].copy_from_slice(b"efgh");
+    assert_eq!(image.read("/sparse").unwrap(), expected);
+    assert_eq!(image.read("/alias").unwrap(), expected);
+    let time = image.metadata("/alias").unwrap().modified();
+    assert_eq!(time.seconds(), 1_650_000_000);
+    assert_eq!(time.nanoseconds(), 987_654_321);
+
+    let path = case.request(Vec::new()).output;
+    let mut inspection = RawRoot::new(&path);
+    let inode = inspection.inode(b"sparse");
+    assert_eq!(inspection.inode(b"alias"), inode);
+    // Two data blocks and one attribute block, in units of 512 bytes.
+    assert_eq!(inspection.inode_word(inode, 0x1c), 24);
+    let attrs = inspection.xattrs(inode);
+    assert_eq!(attrs[&(1, b"binary".to_vec())], BINARY_ATTRIBUTE);
+    assert_eq!(attrs[&(6, b"capability".to_vec())], CAPABILITY);
+    assert_eq!(attrs[&(2, Vec::new())], EXT4_ACL);
+    check_with_e2fsprogs(&path, case.directory.path());
+}
+
+#[test]
+#[traced_test]
+fn preserves_legacy_sparse_maps() {
+    let mut gnu = Archive::new();
+    gnu.old_sparse(16_384, &[(4097, b"old")]);
+    let mut pax_v0 = Archive::new();
+    pax_v0
+        .pax(&[
+            ("GNU.sparse.size", b"16384"),
+            ("GNU.sparse.numblocks", b"1"),
+            ("GNU.sparse.offset", b"4097"),
+            ("GNU.sparse.numbytes", b"3"),
+        ])
+        .file(b"sparse", b"old");
+    let mut pax_v1 = Archive::new();
+    pax_v1
+        .pax(&[
+            ("GNU.sparse.size", b"16384"),
+            ("GNU.sparse.numblocks", b"1"),
+            ("GNU.sparse.map", b"4097,3"),
+        ])
+        .file(b"sparse", b"old");
+    for source in [gnu, pax_v0, pax_v1] {
+        let case = ImageCase::new();
+        let (report, image) = case.build(vec![layer(source.finish())]);
+        assert_eq!(report.payload_bytes, 3);
+        let mut expected = vec![0; 16_384];
+        expected[4097..4100].copy_from_slice(b"old");
+        assert_eq!(image.read("/sparse").unwrap(), expected);
+        let mut disk = RawRoot::new(&case.request(Vec::new()).output);
+        let inode = disk.inode(b"sparse");
+        assert_eq!(disk.inode_word(inode, 0x1c), 8);
+    }
+}
+
+#[test]
+#[traced_test]
+fn invalid_metadata_never_replaces_the_image() {
+    let case = ImageCase::new();
+    let output = case.request(Vec::new()).output;
+    fs::write(&output, b"previous").unwrap();
+
+    let mut conflicting = Archive::new();
+    conflicting
+        .pax(&[
+            ("SCHILY.xattr.user.key", b"one"),
+            ("SCHILY.xattr.user.key", b"two"),
+        ])
+        .file(b"app", b"");
+    let mut overlap = Archive::new();
+    overlap
+        .pax(&[
+            ("GNU.sparse.size", b"4096"),
+            ("GNU.sparse.numblocks", b"2"),
+            ("GNU.sparse.map", b"1,3,2,1"),
+        ])
+        .file(b"app", b"data");
+    let mut invalid_capability = Archive::new();
+    invalid_capability
+        .pax(&[("SCHILY.xattr.security.capability", b"short")])
+        .file(b"app", b"");
+    for source in [conflicting, overlap, invalid_capability] {
+        let error = build_and_verify(case.request(vec![layer(source.finish())])).unwrap_err();
+        assert!(matches!(error, BuildError::Unsupported { .. }), "{error}");
+        assert_eq!(fs::read(&output).unwrap(), b"previous");
+        assert_eq!(case.total_files(), 1);
+    }
+
+    let mut sparse = Archive::new();
+    sparse
+        .pax(&[
+            ("GNU.sparse.size", b"4096"),
+            ("GNU.sparse.numblocks", b"1"),
+            ("GNU.sparse.map", b"1000,2"),
+        ])
+        .file(b"app", b"hi");
+    let body = sparse.finish();
+    for limits in [
+        Limits::default().with_expanded_bytes(2000),
+        Limits::default().with_archive_metadata_entry_bytes(8),
+        Limits::default().with_archive_metadata_bytes(8),
+    ] {
+        let mut request = case.request(vec![layer(body.clone())]);
+        request.limits = limits;
+        assert!(matches!(
+            build_and_verify(request),
+            Err(BuildError::Limit { .. })
+        ));
+        assert_eq!(fs::read(&output).unwrap(), b"previous");
+        assert_eq!(case.total_files(), 1);
+    }
+}
+
+fn check_with_e2fsprogs(image: &Path, scratch: &Path) {
+    use std::process::Command;
+
+    let Some(tools) = std::env::var_os("EWE_TEST_E2FSPROGS_DIR") else {
+        return;
+    };
+    let tools = Path::new(&tools);
+    let fsck = Command::new(tools.join("e2fsck"))
+        .arg("-fn")
+        .arg(image)
+        .output()
+        .unwrap();
+    assert!(fsck.status.success(), "{fsck:?}");
+    for (name, expected) in [
+        ("security.capability", CAPABILITY),
+        ("user.binary", BINARY_ATTRIBUTE),
+    ] {
+        let output = scratch.join("attribute");
+        let result = Command::new(tools.join("debugfs"))
+            .args([
+                "-R",
+                &format!("ea_get -f {} /alias {name}", output.display()),
+            ])
+            .arg(image)
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+        assert_eq!(fs::read(output).unwrap(), expected);
+    }
 }

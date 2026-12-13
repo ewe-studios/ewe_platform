@@ -16,6 +16,40 @@ impl Archive {
         }
     }
 
+    pub fn pax(&mut self, entries: &[(&str, &[u8])]) -> &mut Self {
+        let entries = entries.iter().map(|&(key, value)| (key, value));
+        self.tar.append_pax_extensions(entries).unwrap();
+        self
+    }
+
+    pub fn old_sparse(&mut self, size: u64, ranges: &[(u64, &[u8])]) -> &mut Self {
+        let mut header = Header::new_gnu();
+        header.set_entry_type(EntryType::GNUSparse);
+        header.set_path("sparse").unwrap();
+        header.set_mode(0o644);
+        header.set_uid(OWNER.into());
+        header.set_gid(GROUP.into());
+        header.set_size(ranges.iter().map(|(_, data)| data.len() as u64).sum());
+        let gnu = header.as_gnu_mut().unwrap();
+        gnu.set_real_size(size);
+        for (slot, (offset, bytes)) in gnu.sparse.iter_mut().zip(ranges) {
+            slot.set_offset(*offset);
+            slot.set_length(bytes.len() as u64);
+        }
+        header.set_cksum();
+        self.tar
+            .append(
+                &header,
+                ranges
+                    .iter()
+                    .flat_map(|(_, bytes)| bytes.iter().copied())
+                    .collect::<Vec<_>>()
+                    .as_slice(),
+            )
+            .unwrap();
+        self
+    }
+
     pub fn file(&mut self, name: &[u8], bytes: &[u8]) -> &mut Self {
         self.regular(name, bytes.len() as u64, bytes)
     }

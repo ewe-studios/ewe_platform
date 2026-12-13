@@ -23,6 +23,23 @@ Remove only those resources after success, failure or explicit cancellation. Ver
 A failed deployment must never delete an existing resource with the same name.
 Apply the [cancellation policy](../04-agent-lifecycle/task.md#approved-cancellation-policy) when the caller loses its connection.
 
+## Hosted ownership check for issues 2167, 1784 and 1881
+
+The owner approves two temporary Worker deployments within one Cloudflare account.
+Use the existing account only. This approval does not cover a second account.
+The agent service worker (`agent_specs`) checks access before creating resources.
+The account holds both projects. Each project uses a different approved Cloudflare Access identity.
+
+1. Confirm that the account permits the test and both users can sign in.
+2. Use separate browser profiles and separate client registries.
+3. Deploy the same workload name with a different response in each project.
+4. Check each user's own service and reject requests to the other user's service.
+5. Verify that neither user can change the other deployment.
+6. Remove the temporary resources and verify their absence.
+
+Follow the [remote workload guide](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane).
+Keep hosted acceptance open if either identity is unavailable.
+
 ## Existing applications
 
 The owner authorizes the removal of the four remaining applications only after dependency checks.

@@ -11,26 +11,26 @@ use std::time::Duration;
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::artifacts::sha256_hex;
+use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::native::images::import::{
     ImageImporter, ImageSource, ImportOptions, ImportReport,
 };
 use foundation_sandbox::native::images::registry::{
-    digest_hex, OciDescriptor, OciReference, RegistryClient, RegistryOptions,
+    OciDescriptor, OciReference, RegistryClient, RegistryOptions, digest_hex,
 };
-use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::control::testing::{
-    in_memory_connector, FakeProcessSpawner, ScriptedSlave, SimDriver,
+    FakeProcessSpawner, ScriptedSlave, SimDriver, in_memory_connector,
 };
 use foundation_sandbox::shared::control::{
     ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider,
 };
 use foundation_sandbox::shared::driver::SandboxDriver;
-use foundation_sandbox::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
+use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
 use foundation_sandbox::shared::spec::GuestArch;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::registry_server::{BlobBody, FakeRegistry};
 use super::support::TempDir;
@@ -99,6 +99,9 @@ fn tar_with(path: &str, contents: &[u8]) -> Vec<u8> {
     header.set_path(path).expect("the header path is set");
     header.set_size(u64::try_from(contents.len()).unwrap());
     header.set_mode(0o644);
+    header.set_uid(0);
+    header.set_gid(0);
+    header.set_mtime(0);
     header.set_cksum();
     builder
         .append(&header, contents)
@@ -170,7 +173,6 @@ struct Harness {
     importer: ImageImporter,
     registry: FakeRegistry,
     driver: Arc<SimDriver>,
-    slave: Arc<ScriptedSlave>,
     directory: TempDir,
     store: ImageStore,
     ctx: Ctx,
@@ -192,9 +194,7 @@ impl Harness {
         let directory = TempDir::new("registry-import");
         super::support::inject_files(&ctx, &directory);
         let slave_path = directory.path().join("agent_sandbox");
-        let mkfs_path = directory.path().join("mkfs.ext4");
         std::fs::write(&slave_path, b"slave").expect("the guest helper");
-        std::fs::write(&mkfs_path, b"mkfs").expect("the formatter fixture");
         let spawner = Arc::new(FakeProcessSpawner::new());
         spawner.with_native_probe_output("mkfs.ext4", |_| Ok(()));
         let config = HostConfig {
@@ -208,7 +208,7 @@ impl Harness {
             libkrun_probe_timeout: HostConfig::default().libkrun_probe_timeout,
             terminate_grace: foundation_sandbox::shared::host::HostConfig::default()
                 .terminate_grace,
-            mkfs_ext4_path: Some(mkfs_path),
+            mkfs_ext4_path: None,
             driver_order: vec![DriverId::Firecracker],
             artifact_limits: ArtifactLimits::default(),
             image_limits: limits,
@@ -236,7 +236,6 @@ impl Harness {
             importer,
             registry,
             driver,
-            slave,
             directory,
             store,
             ctx,
@@ -254,6 +253,7 @@ impl Harness {
             ImageSource::Oci(self.source(tag)),
             ImportOptions {
                 tag: local.map(str::to_string),
+                size_mib: 64,
                 ..ImportOptions::default()
             },
         )
@@ -326,7 +326,7 @@ fn pull_import_ok() {
         )
     );
     assert_eq!(report.dropped_config, vec!["ExposedPorts".to_string()]);
-    assert_eq!(harness.driver.launch_calls(), 1, "one fill sandbox");
+    assert_eq!(harness.driver.launch_calls(), 0, "the host builds the disk");
     assert_eq!(harness.image_count(), 1);
     assert_eq!(harness.work_files(), 0);
     // The store resolves the tag that the import set.
@@ -359,7 +359,7 @@ fn two_tags_one_image() {
     );
     assert_eq!(
         harness.driver.launch_calls(),
-        1,
+        0,
         "a cache hit fills nothing"
     );
     assert_eq!(
@@ -432,7 +432,7 @@ fn pull_fault_matrix() {
     fault_authentication();
     fault_digest();
     fault_media_type();
-    fault_unpack();
+    fault_invalid_layer();
 }
 
 /// A reference that does not parse names the reference field.
@@ -553,25 +553,23 @@ fn fault_media_type() {
     );
 }
 
-/// A layer that does not unpack names the layer index.
-fn fault_unpack() {
+/// Invalid layer data returns a typed error and leaves no committed image.
+fn fault_invalid_layer() {
     let harness = Harness::new(0x517);
-    let layer = tar_with("app", b"hello");
-    add_image(&harness.registry, &["1"], &layer, PLAIN_LAYER, &config());
-    harness.slave.with_unpack_error(SandboxError::SlaveError {
-        code: SlaveErrorCode::Io,
-        errno: None,
-        message: "the layer is bad".to_string(),
-    });
+    add_image(
+        &harness.registry,
+        &["1"],
+        b"invalid archive",
+        PLAIN_LAYER,
+        &config(),
+    );
     let error = harness
         .import("1", None)
-        .expect_err("a failed unpack fails the import");
-    let SandboxError::SlaveError { message, .. } = error.current_context() else {
-        panic!("the error is a SlaveError: {error:?}");
-    };
+        .expect_err("invalid layer data fails the import");
     assert!(
-        message.starts_with("layer 0:"),
-        "the error names the layer index: {message}"
+        matches!(error.current_context(), SandboxError::Io { .. })
+            || matches!(error.current_context(), SandboxError::InvalidSpec { .. }),
+        "invalid layers return a typed error: {error:?}"
     );
     assert_eq!(harness.image_count(), 0);
     assert_eq!(harness.work_files(), 0);
@@ -691,6 +689,13 @@ fn set_modified(path: &Path, time: foundation_compact::SystemTime) {
         .expect("sets the fixture timestamp");
 }
 
+fn small_cache_import_options() -> ImportOptions {
+    ImportOptions {
+        size_mib: 16,
+        ..ImportOptions::default()
+    }
+}
+
 #[test]
 fn blob_cache_keeps_a_recent_blob() {
     let _serial = crate::control::support::serial();
@@ -717,7 +722,7 @@ fn blob_cache_keeps_a_recent_blob() {
     let importer_b = harness.importer.clone();
     crate::pool::block_on(importer_a.import(
         ImageSource::Oci(harness.source("a")),
-        ImportOptions::default(),
+        small_cache_import_options(),
     ))
     .expect("the first image imports");
 
@@ -731,7 +736,7 @@ fn blob_cache_keeps_a_recent_blob() {
 
     crate::pool::block_on(importer_b.import(
         ImageSource::Oci(harness.source("b")),
-        ImportOptions::default(),
+        small_cache_import_options(),
     ))
     .expect("the second image imports");
 
@@ -774,7 +779,7 @@ fn blob_cache_removes_an_old_blob() {
     let importer_b = harness.importer.clone();
     crate::pool::block_on(importer_a.import(
         ImageSource::Oci(harness.source("a")),
-        ImportOptions::default(),
+        small_cache_import_options(),
     ))
     .expect("the first image imports");
 
@@ -787,7 +792,7 @@ fn blob_cache_removes_an_old_blob() {
 
     crate::pool::block_on(importer_b.import(
         ImageSource::Oci(harness.source("b")),
-        ImportOptions::default(),
+        small_cache_import_options(),
     ))
     .expect("the second image imports");
 

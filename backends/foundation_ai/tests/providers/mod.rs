@@ -1,4 +1,5 @@
 mod anthropic_messages_provider;
+#[cfg(any(feature = "multi", target_family = "wasm"))]
 mod binding_ai_provider;
 mod embedding_provider_tests;
 mod huggingface_gguf_provider;
