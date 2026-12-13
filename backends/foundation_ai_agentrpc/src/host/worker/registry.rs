@@ -25,7 +25,9 @@ use crate::proto::v1 as pb;
 use base64::Engine;
 use buffa::Message;
 use foundation_context::Ctx;
+use foundation_core::durable::sql::{SqlExecutor, SqlStatement};
 use foundation_db::wasm::bindgen::cf::D1Database;
+use foundation_db::wasm::wasm_storage::D1Executor;
 use foundation_db::{D1WasmStorage, DataValue, QueryStore, SqlRow};
 use foundation_errstacks::ErrorTrace;
 
@@ -34,6 +36,90 @@ use crate::host::worker::do_client::InstanceStub;
 
 /// The D1 table of the instance index.
 pub const INDEX_TABLE: &str = "agent_rpc_instances";
+
+const INDEX_MIGRATIONS: &str = "agent_rpc_index_migrations";
+const INDEX_VERSION: u8 = 1;
+const MIGRATING_TABLE: &str = "agent_rpc_instances_migrating";
+
+fn index_schema(table: &str) -> SqlStatement {
+    SqlStatement::plain(format!(
+        "CREATE TABLE {table} (\
+         object_key TEXT NOT NULL PRIMARY KEY, \
+         object_name TEXT NOT NULL, \
+         scope TEXT NOT NULL, \
+         name TEXT NOT NULL, \
+         model TEXT NOT NULL, \
+         created_ms INTEGER NOT NULL, \
+         turns INTEGER NOT NULL DEFAULT 0)"
+    ))
+}
+
+async fn migrate_index(database: Arc<D1Database>) -> AgentRpcResult<()> {
+    let database = D1Executor::new(database);
+    let columns = database
+        .query(SqlStatement::plain(format!(
+            "SELECT name FROM pragma_table_info('{INDEX_TABLE}')"
+        )))
+        .await
+        .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+    let has_column = |name: &str| {
+        columns
+            .iter()
+            .any(|row| row.text(0).is_ok_and(|value| value == name))
+    };
+    if has_column("object_name") {
+        return verify_index_version(&database).await;
+    }
+
+    let mut statements = vec![
+        SqlStatement::plain(format!(
+            "CREATE TABLE IF NOT EXISTS {INDEX_MIGRATIONS} (version INTEGER NOT NULL PRIMARY KEY)"
+        )),
+        SqlStatement::plain(format!(
+            "INSERT INTO {INDEX_MIGRATIONS} (version) VALUES ({INDEX_VERSION})"
+        )),
+    ];
+    if columns.is_empty() {
+        statements.push(index_schema(INDEX_TABLE));
+    } else {
+        let (key, destination) = if has_column("object_key") {
+            ("object_key", "object_key")
+        } else {
+            // The composite-key schema addressed the object by its plain name.
+            ("scope || '/' || name", "name")
+        };
+        statements.extend([
+            index_schema(MIGRATING_TABLE),
+            SqlStatement::plain(format!(
+                "INSERT INTO {MIGRATING_TABLE} (object_key, object_name, scope, name, model, created_ms, turns) \
+                 SELECT {key}, {destination}, scope, name, model, created_ms, turns FROM {INDEX_TABLE}"
+            )),
+            SqlStatement::plain(format!("DROP TABLE {INDEX_TABLE}")),
+            SqlStatement::plain(format!("ALTER TABLE {MIGRATING_TABLE} RENAME TO {INDEX_TABLE}")),
+        ]);
+    }
+
+    if let Err(error) = database.transaction(statements).await {
+        // A second Worker can finish this migration after the column read.
+        if verify_index_version(&database).await.is_err() {
+            return Err(AgentRpcError::Storage(error.to_string()).into());
+        }
+    }
+    Ok(())
+}
+
+async fn verify_index_version(database: &D1Executor) -> AgentRpcResult<()> {
+    let rows = database
+        .query(SqlStatement::plain(format!(
+            "SELECT version FROM {INDEX_MIGRATIONS} WHERE version = {INDEX_VERSION}"
+        )))
+        .await
+        .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+    if rows.is_empty() {
+        return Err(AgentRpcError::Storage("the index migration marker is absent".into()).into());
+    }
+    Ok(())
+}
 
 /// The Worker's registry over the D1 index and the instance Durable Objects.
 pub struct DurableObjectRegistry {
@@ -65,19 +151,9 @@ impl DurableObjectRegistry {
         limits: ServeLimits,
         ctx: Ctx,
     ) -> AgentRpcResult<Self> {
-        let index = Arc::new(D1WasmStorage::new(Arc::new(database), "agent_rpc"));
-        index
-            .execute_batch(&format!(
-                "CREATE TABLE IF NOT EXISTS {INDEX_TABLE} (\
-                 object_key TEXT NOT NULL PRIMARY KEY, \
-                 scope TEXT NOT NULL, \
-                 name TEXT NOT NULL, \
-                 model TEXT NOT NULL, \
-                 created_ms INTEGER NOT NULL, \
-                 turns INTEGER NOT NULL DEFAULT 0)"
-            ))
-            .await
-            .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+        let database = Arc::new(database);
+        migrate_index(database.clone()).await?;
+        let index = Arc::new(D1WasmStorage::new(database, "agent_rpc"));
         Ok(Self {
             env,
             index,
@@ -87,11 +163,25 @@ impl DurableObjectRegistry {
         })
     }
 
-    /// The generated client for `name`, with the principal forwarded.
-    fn stub(&self, caller: &Caller, name: &str) -> AgentRpcResult<InstanceStub> {
+    fn stub(&self, caller: &Caller, object_name: &str) -> AgentRpcResult<InstanceStub> {
         let _ = &self.limits;
-        let object_name = object_key(&caller.scope, name);
-        InstanceStub::new(&self.env, &object_name, caller.principal.subject.as_str())
+        InstanceStub::new(&self.env, object_name, caller.principal.subject.as_str())
+    }
+
+    async fn registered_stub(&self, caller: &Caller, name: &str) -> AgentRpcResult<InstanceStub> {
+        let rows = self
+            .rows(
+                &format!("SELECT object_name FROM {INDEX_TABLE} WHERE object_key = ?"),
+                &[DataValue::Text(Self::key(caller, name))],
+            )
+            .await?;
+        let row = rows
+            .first()
+            .ok_or_else(|| AgentRpcError::InstanceNotFound(name.to_string()))?;
+        let object_name = row
+            .get_by_name::<String>("object_name")
+            .map_err(|_| AgentRpcError::Storage("the index row has no object address".into()))?;
+        self.stub(caller, &object_name)
     }
 
     /// The Durable Object name and D1 key of one instance.
@@ -133,13 +223,13 @@ impl DurableObjectRegistry {
         };
         let rows = self
             .rows(
-                &format!("SELECT object_key FROM {INDEX_TABLE} WHERE {filter} LIMIT 2"),
+                &format!("SELECT object_name FROM {INDEX_TABLE} WHERE {filter} LIMIT 2"),
                 &params,
             )
             .await?;
         match rows.as_slice() {
             [row] => row
-                .get_by_name::<String>("object_key")
+                .get_by_name::<String>("object_name")
                 .map_err(|_| AgentRpcError::Storage("the index row has no key".to_string()).into()),
             _ => Err(AgentRpcError::InstanceNotFound(name.to_string()).into()),
         }
@@ -257,10 +347,11 @@ impl InstanceRegistry for DurableObjectRegistry {
             let reserved = self
                 .execute(
                     &format!(
-                        "INSERT INTO {INDEX_TABLE} (object_key, scope, name, model, created_ms, turns) \
-                         VALUES (?, ?, ?, ?, ?, 0)"
+                        "INSERT INTO {INDEX_TABLE} (object_key, object_name, scope, name, model, created_ms, turns) \
+                         VALUES (?, ?, ?, ?, ?, ?, 0)"
                     ),
                     &[
+                        DataValue::Text(key.clone()),
                         DataValue::Text(key.clone()),
                         DataValue::Text(scope.clone()),
                         DataValue::Text(spec.name.clone()),
@@ -273,7 +364,7 @@ impl InstanceRegistry for DurableObjectRegistry {
                 return Err(AgentRpcError::InstanceExists(spec.name).into());
             }
 
-            let stub = self.stub(caller, &spec.name)?;
+            let stub = self.stub(caller, &key)?;
             let body = match stub
                 .unary(
                     crate::proto::v1::agent_service::procedure::CREATE_INSTANCE,
@@ -381,7 +472,7 @@ impl InstanceRegistry for DurableObjectRegistry {
 
     fn destroy<'a>(&'a self, caller: &'a Caller, name: &'a str) -> AgentRpcFuture<'a, ()> {
         Box::pin(async move {
-            let stub = self.stub(caller, name)?;
+            let stub = self.registered_stub(caller, name).await?;
             stub.unary(
                 crate::proto::v1::agent_service::procedure::DESTROY_INSTANCE,
                 pb::DestroyInstanceRequest {
@@ -407,9 +498,7 @@ impl InstanceRegistry for DurableObjectRegistry {
         prompt: String,
     ) -> AgentRpcFuture<'a, TurnEventStream> {
         Box::pin(async move {
-            // A turn on a name that the index does not hold is a not-found.
-            let _ = self.get(caller, name).await?;
-            let stub = self.stub(caller, name)?;
+            let stub = self.registered_stub(caller, name).await?;
             let chat = pb::ChatRequest {
                 instance: name.to_string(),
                 prompt,
