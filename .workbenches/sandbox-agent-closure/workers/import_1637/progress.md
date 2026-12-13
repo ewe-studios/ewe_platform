@@ -21,7 +21,7 @@ Master run `49144444898` on `c090346bc` verifies #2218, #2228, and #2234. The fo
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Open | Installer repair on master #2157. Exact signed archive install passes on Tower. Hosted package replay remains queued. | Sandbox installer rejects the packaged archive root directory |
 | [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Open | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Closed | Completed on master #2172. Native macOS, Linux, and Windows each pass 41 checks. Measured peak is 128 KiB per operation. | Bound memory use in BlobDelta file operations |
-| [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) | low | Open | Assigned to `tower_checks`. Move the receipt limit into `ImageLimits` and test its default, custom value, and rejection behavior. | Configure the image verification receipt size limit |
+| [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) | low | Open | Tower implementation is commit [`0242ad2e1`](https://github.com/ewe-studios/ewe_platform/commit/0242ad2e1). Local tests pass. Keep open pending master verification. | Configure the image verification receipt size limit |
 | [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194) | high | Open | Tower replay and replacement rehearsal `49106191533` pass, including the protected-home boot. Keep the issue open pending master verification. | Use a protected home in the privileged sandbox release proof |
 
 ### Image import and storage
@@ -326,3 +326,12 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The 120-second override passes all 18 Linux Arm64 execution tests. An emulated Linux AMD64 run has 65 passes and three separate confinement failures.
 - The emulated run reports no deadline failure. Current confinement failures remain visible.
 - The initial review keeps the synchronous snapshot and calls for a separate current-state inspection. The proof is above.
+
+### Verification receipt limit configuration on 14 December 2026
+
+`ImageLimits` sets the verification receipt read limit to 2,048 bytes by default.
+The `with_verification_receipt_max_bytes` builder sets a custom limit.
+The verifier reads at most the limit plus one byte and ignores larger receipts.
+The new test confirms an oversized valid receipt triggers a full disk recheck.
+The image store test suite passes 11 tests with locked offline dependencies.
+Issue [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) stays open pending master verification.

@@ -375,3 +375,43 @@ fn verification_policies_check_the_current_disk() {
     assert_ne!(std::fs::read(&receipt).expect("receipt"), previous);
     crate::pool::block_on(manual.verify(&image)).expect("explicit verify on intact disk");
 }
+
+#[test]
+fn verification_receipt_limit_is_configurable_and_rejects_oversized_receipts() {
+    use foundation_sandbox::native::images::ImageStore;
+    use foundation_sandbox::shared::limits::ImageLimits;
+
+    let defaults = ImageLimits::default();
+    assert_eq!(defaults.verification_receipt_max_bytes, 2 * 1024);
+
+    let (store, dir, ctx) = support::store("verification-receipt-limit");
+    let work = dir.path().join("verified.ext4");
+    std::fs::write(&work, b"known bytes").expect("work disk");
+    let image = crate::pool::block_on(store.commit(
+        work,
+        support::manifest(GuestArch::host()),
+        Some("verified"),
+    ))
+    .expect("committed image");
+    let (disk, _) = crate::pool::block_on(store.resolve(&image)).expect("first verification");
+    let receipt = disk.with_file_name(".verification-v1");
+    let valid_receipt = std::fs::read(&receipt).expect("receipt exists");
+    let limit = valid_receipt.len() + 8;
+    let limits = ImageLimits::default().with_verification_receipt_max_bytes(limit);
+    assert_eq!(limits.verification_receipt_max_bytes, limit);
+
+    let mut oversized_receipt = valid_receipt;
+    oversized_receipt.resize(limit + 1, b' ');
+    std::fs::write(&receipt, oversized_receipt).expect("oversized valid receipt");
+
+    let verifier = ImageStore::new(ctx, support::host(&dir, limits));
+    crate::pool::block_on(verifier.resolve(&image)).expect("disk is reverified");
+    assert_eq!(verifier.verification_reads(), 1);
+    assert!(
+        std::fs::metadata(&receipt)
+            .expect("replacement receipt")
+            .len()
+            <= limit as u64,
+        "the replacement receipt fits the configured limit"
+    );
+}

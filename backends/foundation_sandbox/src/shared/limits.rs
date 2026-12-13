@@ -407,6 +407,10 @@ pub struct ImageLimits {
     /// Verification policy for stored images. Defaults to on-change.
     #[serde(default)]
     pub verification: ImageVerification,
+    /// Maximum bytes to read from a cached verification receipt.
+    /// The default is 2,048 bytes.
+    #[serde(default = "image_verification_receipt_max_bytes")]
+    pub verification_receipt_max_bytes: usize,
     /// The size of a blank work image in mebibytes.
     ///
     /// Default 4096. The file is sparse, so its disk use is its content; a
@@ -456,10 +460,15 @@ fn image_format_timeout() -> Duration {
     Duration::from_mins(5)
 }
 
+fn image_verification_receipt_max_bytes() -> usize {
+    2 * 1024
+}
+
 impl Default for ImageLimits {
     fn default() -> Self {
         Self {
             verification: ImageVerification::default(),
+            verification_receipt_max_bytes: image_verification_receipt_max_bytes(),
             default_size_mib: 4096,
             format_timeout: image_format_timeout(),
             work_max_age: Duration::from_hours(24),
@@ -476,6 +485,13 @@ impl ImageLimits {
     #[must_use]
     pub fn with_verification(mut self, verification: ImageVerification) -> Self {
         self.verification = verification;
+        self
+    }
+
+    /// Replaces [`Self::verification_receipt_max_bytes`].
+    #[must_use]
+    pub fn with_verification_receipt_max_bytes(mut self, value: usize) -> Self {
+        self.verification_receipt_max_bytes = value;
         self
     }
 
