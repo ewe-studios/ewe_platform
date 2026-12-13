@@ -153,7 +153,7 @@ run = "cargo run --locked --profile uat -p foundation_wasm_ui --features tasks -
 
 [tasks."ui-web:test"]
 description = "Test browser frames and component behaviours"
-run = "node --test backends/foundation_wasm_ui/integration/test/*.test.js backends/foundation_ui_components/integration/test/*.test.js"
+run = "node --test backends/foundation_wasm_ui/integration/test/*.test.js backends/foundation_ui/integration/test/*.test.js"
 
 [tasks."ui-wire:generate"]
 description = "Generate and bundle the user interface wire bindings"

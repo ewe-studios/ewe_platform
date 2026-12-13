@@ -84,6 +84,12 @@ The slider and the two indicators use the same percentage calculation for their 
 The reactive markup contains field attributes before the receiver applies their values. Check the receiver operations for the values.
 The local Kit checkout moved past the source map revision. Use an exact Git archive of the recorded revision to check the original source links.
 
+The default `foundation_ui` build needs only the shared rules. The `web` feature adds browser dependencies.
+The old package can forward types and functions through re-exports. Existing callers use the same types as the new web imports.
+The browser comparison test reads the Rust behavior source. Move its lookup with the source so the same assertions still run.
+The Rust cases read wire names from the published name tables in their own test target.
+When moving a workspace crate in a shared checkout, keep both manifests ready for the next Cargo command.
+
 ## Inspection ownership
 
 The current `foundation_gpui` package supplies window inspection. The native desktop host uses upstream GPUI for rendering.

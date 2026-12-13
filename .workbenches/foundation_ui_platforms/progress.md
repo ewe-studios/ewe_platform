@@ -76,7 +76,7 @@ The browser suites still pass 206 tests with one legacy fixture skip. See [issue
 
 ## Component ownership
 
-The owner agrees that `foundation_ui` owns shared components and platform adapters. The design keeps browser, server and native delivery. The owner confirms that `foundation_ui_native` stays separate and retains its current responsibilities. The rename and migration remain pending. See the [decision](WORKBENCH.md#component-ownership).
+The owner agrees that `foundation_ui` owns shared components and platform adapters. The design keeps browser, server and native delivery. The owner confirms that `foundation_ui_native` stays separate and retains its current responsibilities. See the [decision](WORKBENCH.md#component-ownership).
 
 The shared branch `feature/ui-gallery-foundations` starts from `00b57f359`. It carries the foundation and Gallery tracks in [pull request 2178](https://github.com/ewe-studios/ewe_platform/pull/2178).
 `shared/ui_base` now supplies checkbox state, toggle selection and range calculations. The browser components use these rules.
@@ -84,7 +84,20 @@ The checkbox action test checks the named input and its form name and value. It 
 The [portable component check](checks/portable-components/check.md) passes 60 Rust cases on macOS. Two existing documentation examples stay ignored.
 The browser suites pass 206 cases with one legacy fixture skip. Formatting, strict component linting and the WebAssembly compile check pass.
 The source map passes for 28 scenarios and 47 documents using the pinned Kit revision.
-The next step moves the component and inspection sources into `foundation_ui`.
+
+### Web package migration
+
+`foundation_ui` now owns `shared/ui_base` and the optional `web` module. The default dependency tree contains only `foundation_ui`.
+The compatibility package keeps the previous component imports. The new crate supplies the browser implementation, tests and behavior matrix.
+On macOS, all four portable cases pass without browser dependencies. The web run passes 60 Rust cases and the compatibility example passes.
+Formatting and strict Clippy pass for both configurations. Two existing web documentation examples stay ignored.
+The native web build and all three WebAssembly configurations compile. The default native host also compiles.
+The placement check passes for the component library, compatibility package and authentication package.
+The browser suites pass 206 cases with one legacy fixture skip. Both mobile behavior matrix checks and two Python cases pass.
+All 42 nested lockfiles resolve with locked Cargo metadata. Only the workspace lockfile changes. Both changed workflows pass the workflow lint check.
+The authentication package drops its unused component dependency. See [issue 456](https://github.com/ewe-studios/ewe_platform/issues/456).
+The authentication package compiles with all features. The compiler reports its unused browser runtime dependency. See [issue 2182](https://github.com/ewe-studios/ewe_platform/issues/2182).
+The platform inspection and native adapter moves remain open.
 
 ## Platform inspection plan
 

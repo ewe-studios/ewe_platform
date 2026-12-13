@@ -58,9 +58,9 @@ Read each demonstration before assigning an outcome. A demonstration supplies ex
 It builds on the existing Foundation runtimes for rendering, state and named actions.
 `foundation_ui_native` remains a separate package and keeps all its current responsibilities.
 The component refactor leaves its application entry points and delivery paths intact.
-The current `foundation_ui_components` package becomes `foundation_ui` in the target design.
-The [web component review](web-components.md) describes the current code and the proposed boundaries.
-The package name and code layout remain unchanged until migration.
+`foundation_ui` owns the shared rules and the web implementation.
+The `foundation_ui_components` compatibility package forwards the existing browser imports.
+The [web component review](web-components.md) describes the current code and the platform boundaries.
 
 | Target owner | Responsibility |
 | --- | --- |

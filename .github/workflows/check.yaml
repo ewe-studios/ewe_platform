@@ -335,9 +335,9 @@ jobs:
           cargo run --locked --profile uat -p foundation_ui_native --features tasks --bin native-task -- task run native:bindings:generate --check
 
       - name: Test the browser frame and action runtimes
-        if: matrix.package == 'foundation_wasm_ui' || matrix.package == 'foundation_ui_components'
+        if: matrix.package == 'foundation_wasm_ui' || matrix.package == 'foundation_ui'
         shell: bash
-        run: node --test backends/foundation_wasm_ui/integration/test/*.test.js backends/foundation_ui_components/integration/test/*.test.js
+        run: node --test backends/foundation_wasm_ui/integration/test/*.test.js backends/foundation_ui/integration/test/*.test.js
 
       - name: Verify the wire bindings and browser fixtures
         if: matrix.package == 'foundation_ui_wire'
@@ -582,9 +582,9 @@ jobs:
           docker exec ci cargo run --locked --profile uat -p foundation_ci -- toolchain-wire
 
       - name: Test the browser frame and action runtimes
-        if: matrix.package == 'foundation_wasm_ui' || matrix.package == 'foundation_ui_components'
+        if: matrix.package == 'foundation_wasm_ui' || matrix.package == 'foundation_ui'
         shell: bash
-        run: docker exec ci sh -c 'node --test backends/foundation_wasm_ui/integration/test/*.test.js backends/foundation_ui_components/integration/test/*.test.js'
+        run: docker exec ci sh -c 'node --test backends/foundation_wasm_ui/integration/test/*.test.js backends/foundation_ui/integration/test/*.test.js'
 
       - name: Verify the wire bindings and browser fixtures
         if: matrix.package == 'foundation_ui_wire'

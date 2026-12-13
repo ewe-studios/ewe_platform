@@ -328,6 +328,12 @@ runs = ["", "native-manifest"]
 [packages.foundation_gpui]
 runs = ["", "inspection"]
 
+[packages.foundation_ui]
+runs = ["", "web"]
+clippy-runs = ["", "web"]
+wasm = "enforce"
+wasm-runs = ["", "web"]
+
 [packages.foundation_ui_gpu]
 wasm = "enforce"
 

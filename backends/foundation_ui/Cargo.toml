@@ -1,0 +1,44 @@
+[package]
+name = "foundation_ui"
+version = "0.1.5"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+description = "Shared user interface component rules and platform adapters."
+
+[features]
+default = []
+web = ["dep:foundation_signals", "dep:foundation_ui_traits", "dep:foundation_ui_wire", "dep:foundation_wasm_ui"]
+
+[dependencies]
+# The browser adapter uses the single-threaded signal runtime without the standard library.
+foundation_signals = { path = "../foundation_signals", version = "0.0.8", default-features = false, features = ["single_threaded"], optional = true }
+foundation_ui_traits = { workspace = true, optional = true }
+foundation_ui_wire = { path = "../foundation_ui_wire", version = "0.0.8", default-features = false, optional = true }
+foundation_wasm_ui = { path = "../foundation_wasm_ui", version = "0.1.14", default-features = false, optional = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serial_test.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-test.workspace = true
+
+[[test]]
+name = "ui_base"
+path = "tests/shared/mod.rs"
+
+[[test]]
+name = "behaviour_matrix_tests"
+path = "tests/behaviour_matrix_tests.rs"
+required-features = ["web"]
+
+[[test]]
+name = "components_tests"
+path = "tests/components_tests.rs"
+required-features = ["web"]
