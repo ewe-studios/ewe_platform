@@ -70,7 +70,7 @@ impl InitialHost {
                     "name": "fixture",
                     "provider": "openrouter",
                     "model_id": "test/model",
-                    "api_key_secret": "TEST_ROTATION_MODEL_KEY"
+                    "api_key_secret": {"kind":"worker_secret","name":"TEST_ROTATION_MODEL_KEY"}
                 }
             }))
             .expect("encode the old manifest"),

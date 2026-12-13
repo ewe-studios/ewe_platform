@@ -26,6 +26,14 @@ All four packages and catalog assembly pass in the [master rehearsal](https://gi
 The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) passes its plan and hosted boot.
 The owner approved the automated #2076 version 6 preset producer in [Task 06](tasks/06-release-and-safety/task.md#automated-preset-production-for-issue-2076). `host_specs` owns production after specification 77. `tower_checks` verifies the packages. The producer artifact, run, and pinned image digests remain missing.
 
+### Model secret references
+
+[#931](https://github.com/ewe-studios/ewe_platform/issues/931) replaces model secret strings with typed objects in the agent configuration.
+The native service, Cloudflare Worker, and sandbox preset use one parser. The example manifests and fixtures use the new form.
+The deployment plan rejects conflicting sources for one binding name. [#2262](https://github.com/ewe-studios/ewe_platform/issues/2262)
+On macOS, 39 local tests pass. The Worker WebAssembly check, development build, and local migration and model turn pass.
+Three tests that require hosted credentials stay skipped.
+
 ### Decisions and remaining gates
 
 - [Task 01](tasks/01-private-libkrun/task.md) keeps two executable types. Signed standalone download, update, offline repair, and boot succeeded on supported hosts in the local proofs.

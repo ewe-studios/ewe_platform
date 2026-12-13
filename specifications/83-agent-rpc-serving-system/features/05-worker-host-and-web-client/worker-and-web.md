@@ -50,7 +50,7 @@ command = "worker-build --release"
 
 [vars]
 AGENT_RPC_PUBLIC_URL = "https://agents.example.com/rpc"
-AGENT_RPC_MODELS = '[{"name":"llama-3.1-8b","provider":"workers-ai","model_id":"@cf/meta/llama-3.1-8b-instruct","api_key_secret":"WORKERS_AI_API_TOKEN"}]'
+AGENT_RPC_MODELS = '[{"name":"llama-3.1-8b","provider":"workers-ai","model_id":"@cf/meta/llama-3.1-8b-instruct","api_key_secret":{"kind":"worker_secret","name":"WORKERS_AI_API_TOKEN"}}]'
 AGENT_RPC_SECRET_PUBLIC_KEYS = '[{"kid":"k1","alg":"ed25519","public_key":"<base64url>"}]'
 AGENT_RPC_CORS_ORIGINS = "https://app.example.com"
 
@@ -193,7 +193,7 @@ impl WorkerHost {
         let http: DynNetClient = HttpClientBuilder::new().build();
         // The same model list as the DOs. Building it makes no network call.
         let catalog: Arc<dyn ModelCatalog> =
-            Arc::new(RemoteCatalog::from_config(&config.models, &|name| secret(bindings, name), http)?);
+            Arc::new(RemoteCatalog::from_config(&config.models, &|reference| secret(bindings, reference), http)?);
         let registry = Arc::new(DurableObjectRegistry::new(
             bindings.durable_object("AGENT_INSTANCES")?,
             D1WasmStorage::new(d1, "agent_rpc"),
@@ -461,7 +461,7 @@ How it works:
 1. The operator stores the key: `npx wrangler secret put OPENAI_API_KEY` for one Worker, or adds it
    to the account's Secrets Store when several Workers share one key.
 2. `AGENT_RPC_MODELS` names the secret for each model, never the key:
-   `{"name":"gpt-4o","provider":"openai","model_id":"gpt-4o","api_key_secret":"OPENAI_API_KEY"}`.
+   `{"name":"gpt-4o","provider":"openai","model_id":"gpt-4o","api_key_secret":{"kind":"worker_secret","name":"OPENAI_API_KEY"}}`.
 3. At isolate start, `WorkerHost::new` reads each named secret one time:
 
 ```rust
@@ -481,20 +481,22 @@ pub enum SecretRef {
 pub async fn read_api_keys(
     bindings: &worker::Env,
     models: &[ApiModelConfig],
-) -> AgentRpcResult<HashMap<String, Zeroizing<String>>> { todo!("T21") }
+) -> AgentRpcResult<HashMap<SecretRef, Zeroizing<String>>> { todo!("T21") }
 ```
 
-What the code does: `SecretRef` says where a key lives. `read_api_keys` reads each one, keeps it
-in a `Zeroizing` string, and fails with the secret's name if one is missing. `api_key_secret` in
-`ApiModelConfig` accepts a plain name (a Worker secret, as today) or a `SecretRef` object.
+`ApiModelConfig.api_key_secret` requires a `SecretRef` object.
+Use `{"kind":"worker_secret","name":"OPENAI_API_KEY"}` for a Worker secret.
+Use `{"kind":"secrets_store","binding":"MODEL_KEY"}` for a Secrets Store binding.
+The parser rejects strings and invalid references before the host looks up a key.
+A configuration error omits the invalid input.
+`read_api_keys` reads each reference once and keeps its key in a `Zeroizing` string.
 
 4. `RemoteCatalog::from_config` gets the keys through its `secrets` function and builds each
    provider client. The key stays in the provider client and goes only into the
    `Authorization` header of the model request.
 
-The native host uses the same `SecretRef` idea with an environment variable or a secret file (a
-path in configuration, mode 0600). More native sources, such as systemd credentials, come with
-[feature 08](../08-key-protection-at-rest/key-protection.md).
+The native host uses the same parser. It passes the reference's binding name to its secret resolver.
+See the [migration guide](../../../../backends/foundation_ai_agentrpc/README.md#migrate-model-secret-references).
 
 Rotation: put the new value with the same secret name and redeploy. Cloudflare starts new isolates
 with the new value. Revoke the old key at the provider after the deploy.

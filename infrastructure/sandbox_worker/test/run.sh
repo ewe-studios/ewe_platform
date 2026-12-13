@@ -209,7 +209,7 @@ if [ -z "${DEPLOYED_URL}" ]; then
 SANDBOX_TOKEN=${TOKEN}
 AGENT_RPC_PUBLIC_URL=${DEPLOYED_URL}
 AGENT_RPC_LOCAL_PRINCIPAL=local-tests
-AGENT_RPC_MODELS='[{"name":"fake","provider":"openrouter","model_id":"fake","base_url":"http://127.0.0.1:${MODEL_PORT}","api_key_secret":"MODEL_API_KEY"}]'
+AGENT_RPC_MODELS='[{"name":"fake","provider":"openrouter","model_id":"fake","base_url":"http://127.0.0.1:${MODEL_PORT}","api_key_secret":{"kind":"worker_secret","name":"MODEL_API_KEY"}}]'
 MODEL_API_KEY=test
 EOF
 

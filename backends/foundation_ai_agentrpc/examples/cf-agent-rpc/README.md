@@ -29,7 +29,7 @@ Every setting is a Worker var or binding:
 | Name | Kind | Meaning |
 |---|---|---|
 | `AGENT_RPC_PUBLIC_URL` | var | The public base URL; the audience of a bearer secret |
-| `AGENT_RPC_MODELS` | var | JSON list of remote models; each names a secret |
+| `AGENT_RPC_MODELS` | var | JSON list of remote models with [typed secret references](../../README.md#migrate-model-secret-references) |
 | `AGENT_RPC_SECRET_PUBLIC_KEYS` | var | JSON list of the public keys that verify bearer secrets |
 | `AGENT_RPC_CORS_ORIGINS` | var | The exact origins that a browser may call from |
 | `AGENT_RPC_DB` | D1 binding | The trust store and the instance index |

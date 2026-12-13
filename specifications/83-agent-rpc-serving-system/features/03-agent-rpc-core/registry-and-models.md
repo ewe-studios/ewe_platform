@@ -423,7 +423,7 @@ pub struct ApiModelConfig {
     pub model_id: String,
     pub base_url: Option<String>,
     /// The name of the secret that holds the API key (never the key itself).
-    pub api_key_secret: String,
+    pub api_key_secret: SecretRef,
 }
 
 /// Remote models only. Nothing loads; `resolve` returns a stored handle.
