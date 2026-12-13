@@ -1559,5 +1559,6 @@ The Windows checkout can convert the generated Rust source and package manifests
 The shared-types assertion and drift checker compare exact text.
 A checkout with automatic conversion reproduces the missing enumeration assertion.
 The Git attributes keep line feed for the Cloudflare source and manifest files.
+Windows Server 2022 verifies the checked-out bytes with automatic conversion enabled.
 
 [#524](https://github.com/ewe-studios/ewe_platform/issues/524)

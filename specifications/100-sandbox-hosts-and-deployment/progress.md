@@ -2330,6 +2330,9 @@ The hosted named program and two-owner proofs both remain open.
 
 A Git checkout with automatic Windows line ending conversion reproduces the old shared-types assertion failure.
 The corrected attributes preserve the original bytes of all 155 Cloudflare source and manifest files in that check.
-All four Cloudflare generator tests pass on Apple Silicon. The hosted Windows rerun remains pending.
+All four Cloudflare generator tests pass on Apple Silicon and native Windows Server 2022.
+The native Windows checkout converts all 155 files before the fix and preserves line feed for all 155 after it.
+The checked rules, generated files, and tests match merged master `8d0b08bb1`.
+The native test removes both disposable checkouts and the test target.
 
 [#524](https://github.com/ewe-studios/ewe_platform/issues/524)

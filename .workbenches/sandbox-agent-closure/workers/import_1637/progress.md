@@ -72,6 +72,16 @@ The [staged release guide](../../../../backends/foundation_sandbox/docs/guides/h
 The [artifact-only hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536) checks the consolidated release.
 The producer artifact and the approved dual-architecture Docker registry reference are still required.
 
+## Native Windows checkout handoff
+
+Dark Tower runs Windows Server 2022 build 20348.587 with Git 2.56.0.windows.1.
+The exact parent `2eba70a26` converts all 155 files when `core.autocrlf=true`.
+The fixed commit `f6f32d249` preserves the original line feed in all 155 files.
+All four locked native Cloudflare generator tests pass in 10.71 seconds.
+The Git rules, generated inputs, and tests match merged master `8d0b08bb1`.
+GitHub shows issue 524 closed. Tower keeps the logs and removes both disposable checkouts and the test target.
+[#524](https://github.com/ewe-studios/ewe_platform/issues/524)
+
 ## Current work
 
 Pull request 2121 contains the #1637 fix and guide at `451f9744b`. The remote files match the reviewed files.
