@@ -147,6 +147,11 @@ The check covers the earlier Gallery database, typed rows, stream errors, rollba
 The logs are in `.artefacts/foundation-ui-platforms/browser-turso/`.
 The broader WebAssembly lint reports existing findings in `foundation_core`. See [issue 741](https://github.com/ewe-studios/ewe_platform/issues/741).
 
+The shared adapter coordinates two tabs on one origin. See [issue 2205](https://github.com/ewe-studios/ewe_platform/issues/2205).
+The browser waits for a lock before it opens the private file. It closes the file before it releases the lock.
+Both headless macOS tests pass. The new test verifies timeout, cursor release, rollback, and recovery after the browser process stops.
+Gallery integration has its own acceptance results.
+
 ## Native acceptance checkout
 
 The platform branch contains all 76 Hello and Greeting acceptance files from `gpui-renderer` at `0d2e437fa`.

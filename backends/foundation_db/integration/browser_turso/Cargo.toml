@@ -18,7 +18,7 @@ foundation_db = { workspace = true, features = ["browser-turso"] }
 futures-lite.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-web-sys = { workspace = true, features = ["Document", "Element", "Location", "Node", "Window"] }
+web-sys = { workspace = true, features = ["Document", "Element", "EventTarget", "Location", "Node", "Window"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 foundation_browser.workspace = true

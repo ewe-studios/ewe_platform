@@ -113,6 +113,11 @@ Restart the browser with the same test profile and server origin to check persis
 Use a newly created fixture profile and seed the database before the first connection.
 This verifies the file format and preserves any personal browser profile.
 
+Turso keeps exclusive access to both the private database file and its write-ahead log.
+Two tabs can use one file when each opens it under the same lock and closes it before release.
+A dropped Rust cursor gives up its connection reference. Its browser cleanup retains the lock until the file closes.
+Waiting for that cleanup prevents an immediate close from failing solely because the cancellation still runs.
+
 ## Native acceptance checkout
 
 The Hello and Greeting Git trees match across both checkouts. The parent test directory differs because the platform branch adds Choose.

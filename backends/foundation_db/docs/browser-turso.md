@@ -13,11 +13,19 @@ let database = BrowserTursoStore::connect("example.sqlite3", "/turso/main.es.js"
 ```
 
 Keep the database file name and origin the same to reopen the same data.
-Use a file name without directory separators. If the browser cannot open persistent storage, the call returns a connection error.
-Hold one connection for the application's storage service. Drop or drain its row streams before closing the connection.
+Use a file name without directory separators. The browser needs the Web Locks application programming interface (API).
+Each operation holds an exclusive browser lock until Turso closes the database and its write-ahead log.
+Tabs on the same origin can share the file. A tab that uses an older adapter can still hold the file open.
+Reload or close that tab if the browser reports that the file is already open.
 
 Use `query` and poll the row stream for results. Turso supplies one row at a time.
-Dropping a stream releases its prepared statement. Await `close` when the application needs to reopen the file immediately.
+Drain or drop a stream before waiting for another operation on the same file.
+An idle stream releases its statement and database lock. The next poll reports an error.
+The default lock wait and stream idle limits are 30 seconds each. Set other limits with `connect_with_config`.
+Await `close` after dropping or draining all row streams.
+
 Use `execute_batch_statements` to commit parameterized statements as one immediate transaction.
+Put connection-local settings and their statements in one operation. Each operation opens a fresh database connection.
+Track a reusable connection scope in [issue 2207](https://github.com/ewe-studios/ewe_platform/issues/2207).
 
 The [browser contract](../../../.workbenches/foundation_ui_platforms/checks/browser-turso/check.md) checks the bundle and the storage behavior.

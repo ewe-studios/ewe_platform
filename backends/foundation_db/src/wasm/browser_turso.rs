@@ -1,6 +1,6 @@
 //! Persistent Turso queries in a browser with a private file system.
 
-use std::{fmt, sync::Arc};
+use std::{fmt, sync::Arc, time::Duration};
 
 use foundation_compact::SendWrapper;
 use futures_util::stream;
@@ -16,7 +16,12 @@ extern "C" {
     type TursoCursor;
 
     #[wasm_bindgen(catch, js_name = connectTurso)]
-    async fn connect_turso(name: &str, module_url: &str) -> Result<TursoConnection, JsValue>;
+    async fn connect_turso(
+        name: &str,
+        module_url: &str,
+        lock_timeout_ms: u32,
+        cursor_idle_ms: u32,
+    ) -> Result<TursoConnection, JsValue>;
 
     #[wasm_bindgen(method, catch, js_name = openCursor)]
     fn open_cursor(
@@ -44,7 +49,40 @@ extern "C" {
     async fn cancel(this: &TursoCursor) -> Result<(), JsValue>;
 }
 
-/// A persistent Turso connection for the application's browser origin.
+/// Time limits for accessing an origin's private database.
+#[derive(Debug, Clone, Copy)]
+#[must_use]
+pub struct BrowserTursoConfig {
+    lock_timeout: Duration,
+    cursor_idle_timeout: Duration,
+}
+
+impl BrowserTursoConfig {
+    /// Set how long to wait for another operation to release the file.
+    pub fn lock_timeout(mut self, timeout: Duration) -> Self {
+        self.lock_timeout = timeout;
+        self
+    }
+
+    /// Set how long a row stream can pause between rows before it closes.
+    pub fn cursor_idle_timeout(mut self, timeout: Duration) -> Self {
+        self.cursor_idle_timeout = timeout;
+        self
+    }
+}
+
+impl Default for BrowserTursoConfig {
+    fn default() -> Self {
+        Self {
+            lock_timeout: Duration::from_secs(30),
+            cursor_idle_timeout: Duration::from_secs(30),
+        }
+    }
+}
+
+/// Access a persistent Turso file for the application's browser origin.
+///
+/// Each operation opens the file while it owns the origin's lock for the file.
 pub struct BrowserTursoStore {
     connection: Arc<BrowserConnection>,
 }
@@ -63,6 +101,22 @@ impl BrowserTursoStore {
     /// # Errors
     /// Returns an error for an invalid file name or if the module or file cannot open.
     pub async fn connect(database_name: &str, module_url: &str) -> StorageResult<Self> {
+        Self::connect_with_config(database_name, module_url, BrowserTursoConfig::default()).await
+    }
+
+    /// Open a private browser database with custom lock and row stream limits.
+    ///
+    /// The default limits are 30 seconds each. Drain or drop the row stream
+    /// before waiting for another operation on the same file.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid file name or timeout, or if the module
+    /// or persistent file cannot open.
+    pub async fn connect_with_config(
+        database_name: &str,
+        module_url: &str,
+        config: BrowserTursoConfig,
+    ) -> StorageResult<Self> {
         if matches!(database_name, "" | "." | ".." | ":memory:")
             || database_name.starts_with("file:")
             || database_name.contains(['/', '\\', '\0'])
@@ -71,9 +125,14 @@ impl BrowserTursoStore {
                 "Use a persistent browser database file name.".into(),
             ));
         }
-        let connection = SendWrapper::new(connect_turso(database_name, module_url))
-            .await
-            .map_err(|error| StorageError::Connection(js_message(error)))?;
+        let connection = SendWrapper::new(connect_turso(
+            database_name,
+            module_url,
+            browser_timeout(config.lock_timeout)?,
+            browser_timeout(config.cursor_idle_timeout)?,
+        ))
+        .await
+        .map_err(|error| StorageError::Connection(js_message(error)))?;
         Ok(Self {
             connection: Arc::new(BrowserConnection(Some(SendWrapper::new(connection)))),
         })
@@ -117,18 +176,16 @@ impl Drop for BrowserConnection {
 
 struct BrowserCursor {
     handle: Option<SendWrapper<TursoCursor>>,
-    connection: Arc<BrowserConnection>,
+    _connection: Arc<BrowserConnection>,
 }
 
 impl Drop for BrowserCursor {
     fn drop(&mut self) {
         if let Some(cursor) = self.handle.take() {
-            let connection = Arc::clone(&self.connection);
             spawn_local(async move {
                 if let Err(error) = cursor.cancel().await {
                     tracing::warn!(message = %js_message(error), "Could not close the browser Turso cursor");
                 }
-                drop(connection);
             });
         }
     }
@@ -144,7 +201,7 @@ impl QueryStore for BrowserTursoStore {
             .map_err(backend_error)?;
         let cursor = BrowserCursor {
             handle: Some(SendWrapper::new(cursor)),
-            connection: Arc::clone(&self.connection),
+            _connection: Arc::clone(&self.connection),
         };
         Ok(AsyncQueryStream::new(stream::try_unfold(
             cursor,
@@ -254,6 +311,15 @@ fn decode_value(value: &JsValue) -> StorageResult<DataValue> {
     Err(conversion_error(
         "Turso returned an unknown SQL value type.",
     ))
+}
+
+fn browser_timeout(timeout: Duration) -> StorageResult<u32> {
+    // The browser timer takes a positive signed 32-bit count of milliseconds.
+    let milliseconds = i32::try_from(timeout.as_millis())
+        .ok()
+        .filter(|value| *value > 0)
+        .ok_or_else(|| StorageError::Connection("Use a valid browser Turso timeout.".into()))?;
+    Ok(milliseconds.cast_unsigned())
 }
 
 fn closed() -> StorageError {

@@ -2,12 +2,16 @@
 
 #![cfg(target_arch = "wasm32")]
 
+use std::time::Duration;
+
 use foundation_db::{
-    wasm::browser_turso::BrowserTursoStore, DataValue, FromDataValue, QueryStore, SqlRow,
-    StorageError, StorageResult,
+    wasm::browser_turso::{BrowserTursoConfig, BrowserTursoStore},
+    DataValue, FromDataValue, QueryStore, SqlRow, StorageError, StorageResult,
 };
 use futures_lite::StreamExt;
 use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::{js_sys::Promise, JsFuture};
+use web_sys::Element;
 
 const ABOVE_SAFE_INTEGER: i64 = i64::MAX;
 const BELOW_SAFE_INTEGER: i64 = i64::MIN;
@@ -26,6 +30,13 @@ fn start() -> Result<(), JsValue> {
         let result = match path.as_str() {
             "/write" => write().await,
             "/reopen" => reopen().await,
+            "/tabs/init" => create_shared_table().await,
+            "/tabs/hold" => hold_shared_cursor(&receipt, Duration::from_secs(30)).await,
+            "/tabs/idle" => hold_shared_cursor(&receipt, Duration::from_secs(2)).await,
+            "/tabs/timeout" => verify_lock_timeout().await,
+            "/tabs/first" => advance_shared_value(2, 4).await,
+            "/tabs/second" => advance_shared_value(4, 6).await,
+            "/tabs/recover" => recover_shared_value().await,
             _ => Err(failure("Unknown Turso contract route.")),
         };
         let message = match result {
@@ -109,6 +120,127 @@ async fn reopen() -> StorageResult<()> {
     verify_values(&db).await?;
     verify_rollback(&db).await?;
     db.close().await
+}
+
+async fn create_shared_table() -> StorageResult<()> {
+    let db = open().await?;
+    db.execute_batch("CREATE TABLE shared (id INTEGER PRIMARY KEY, value INTEGER NOT NULL);")
+        .await?;
+    db.execute("INSERT INTO shared VALUES (1, 2), (2, 0)", &[])
+        .await?;
+    db.close().await
+}
+
+async fn hold_shared_cursor(receipt: &Element, lease: Duration) -> StorageResult<()> {
+    let button = receipt
+        .owner_document()
+        .and_then(|document| document.get_element_by_id("check-expiry"))
+        .ok_or_else(|| failure("The cursor fixture control is missing."))?;
+    let click = Promise::new(&mut |resolve, reject| {
+        let callback = Closure::once_into_js(move || {
+            let result = resolve.call0(&JsValue::UNDEFINED);
+            assert!(result.is_ok(), "Resolve the browser fixture action.");
+        });
+        if let Err(error) =
+            button.add_event_listener_with_callback("click", callback.unchecked_ref())
+        {
+            let result = reject.call1(&JsValue::UNDEFINED, &error);
+            assert!(result.is_ok(), "Reject the browser fixture action.");
+        }
+    });
+    let db = open_with(BrowserTursoConfig::default().cursor_idle_timeout(lease)).await?;
+    let mut rows = db
+        .query("SELECT value FROM shared ORDER BY id", &[])
+        .await?;
+    require(
+        rows.next().await.transpose()?.is_some(),
+        "Turso could not hold the first row of a shared cursor.",
+    )?;
+    receipt.set_text_content(Some("holding"));
+    JsFuture::from(click)
+        .await
+        .map_err(|error| failure(&format!("Wait for the browser fixture action: {error:?}")))?;
+    require(
+        matches!(rows.next().await, Some(Err(StorageError::Backend(message))) if message.contains("expired while idle")),
+        "An expired cursor did not report its error.",
+    )?;
+    drop(rows);
+    db.close().await
+}
+
+async fn verify_lock_timeout() -> StorageResult<()> {
+    let result =
+        open_with(BrowserTursoConfig::default().lock_timeout(Duration::from_millis(100))).await;
+    require(
+        matches!(result, Err(StorageError::Connection(message)) if message.contains("Timed out waiting")),
+        "A busy tab did not report the database lock timeout.",
+    )
+}
+
+async fn advance_shared_value(before: i64, after: i64) -> StorageResult<()> {
+    let first = open().await?;
+    let second = open().await?;
+    require(
+        shared_value(&first).await? == before,
+        "A new tab read the wrong committed value.",
+    )?;
+
+    let mut single_row = first
+        .query("SELECT value FROM shared WHERE id = 1", &[])
+        .await?;
+    require(
+        single_row.next().await.transpose()?.is_some(),
+        "The read returned no row.",
+    )?;
+    drop(single_row);
+    let add = (
+        "UPDATE shared SET value = value + 1 WHERE id = 1".to_owned(),
+        Vec::new(),
+    );
+    let duplicate = ("INSERT INTO shared VALUES (1, -1)".to_owned(), Vec::new());
+    let bad = [add.clone(), duplicate];
+    let good = [add.clone(), add];
+    let (rolled_back, committed) = futures_lite::future::zip(
+        first.execute_batch_statements(&bad),
+        second.execute_batch_statements(&good),
+    )
+    .await;
+    require(
+        rolled_back.is_err(),
+        "A batch that violated a key constraint succeeded.",
+    )?;
+    committed?;
+    require(
+        shared_value(&first).await? == after && shared_value(&second).await? == after,
+        "The two stores did not observe the committed transaction after rollback.",
+    )?;
+    first.close().await?;
+    second.close().await
+}
+
+async fn recover_shared_value() -> StorageResult<()> {
+    let db = open().await?;
+    require(
+        shared_value(&db).await? == 6,
+        "Restart changed committed rows.",
+    )?;
+    db.execute("UPDATE shared SET value = value + 1 WHERE id = 1", &[])
+        .await?;
+    require(
+        shared_value(&db).await? == 7,
+        "Recovery did not release the file for writing.",
+    )?;
+    db.close().await
+}
+
+async fn shared_value(db: &BrowserTursoStore) -> StorageResult<i64> {
+    one(db, "SELECT value FROM shared WHERE id = 1", &[])
+        .await?
+        .get::<i64>(0)
+}
+
+async fn open_with(config: BrowserTursoConfig) -> StorageResult<BrowserTursoStore> {
+    BrowserTursoStore::connect_with_config("ewe-gallery.sqlite3", "/turso/main.es.js", config).await
 }
 
 async fn open() -> StorageResult<BrowserTursoStore> {
