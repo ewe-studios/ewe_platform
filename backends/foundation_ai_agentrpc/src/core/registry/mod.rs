@@ -14,6 +14,9 @@
 #[cfg(any(feature = "multi", feature = "worker", feature = "dst"))]
 pub mod local;
 
+#[cfg(any(feature = "worker", feature = "multi"))]
+pub mod worker_index;
+
 #[cfg(any(feature = "multi", feature = "worker", feature = "dst"))]
 pub use local::{
     CreateHookFn, DestroyHookFn, DestroyHookFuture, InMemoryStores, LocalInstanceRegistry,

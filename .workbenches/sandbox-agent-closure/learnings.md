@@ -14,6 +14,12 @@ The development WebAssembly glue printed the SQLite exception. The fixture still
 The Worker now reads the column names and reports read, decode, and write failures.
 The index database has a separate migration. [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264) · [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197)
 
+## Worker index schema selection
+
+The old index migration treated a failed column name decode as a missing column.
+That could select a migration for a different layout. The Worker now reports the error before it issues any schema changes.
+The tests pass a bad row after valid names for each layout discriminator. [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197)
+
 ## Follow-up checks on 14 December 2026
 
 The curated queue has 188 unique issues. It has 84 open issues and 104 closed issues, including three retired reports. Follow-ups #2196 through #2204 and #2218, #2226, and #2228 belong to `agent_specs`, `tower_checks`, and `host_specs`.

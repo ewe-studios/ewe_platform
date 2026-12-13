@@ -41,6 +41,12 @@ The Worker reads the instance table column names before it adds `text_delivery`.
 On macOS, both local migration and model-turn tests pass with the development WebAssembly build.
 The tests start with a fresh or older table and restart the Worker. The logs show no duplicate-column error. [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264)
 
+### Worker index metadata
+
+The Worker decodes all index column names before it selects a migration.
+Twenty native tests pass on macOS. They include malformed metadata, supported layouts, and the current schema check.
+The minimal library check and local Worker persistence fixture pass. The fixture uses Wrangler 4.170.0. [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197)
+
 ### Decisions and remaining gates
 
 - [Task 01](tasks/01-private-libkrun/task.md) keeps two executable types. Signed standalone download, update, offline repair, and boot succeeded on supported hosts in the local proofs.
