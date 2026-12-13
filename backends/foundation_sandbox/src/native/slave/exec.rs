@@ -10,7 +10,8 @@ use std::io;
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::path::Path;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, Weak};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
@@ -109,6 +110,7 @@ pub(crate) struct EventSink {
 struct SinkInner {
     queue: VecDeque<ExecEventMsg>,
     closed: bool,
+    detached: bool,
     next_seq: u64,
 }
 
@@ -120,6 +122,7 @@ impl EventSink {
             inner: Mutex::new(SinkInner {
                 queue: VecDeque::new(),
                 closed: false,
+                detached: false,
                 next_seq: 0,
             }),
             changed: Arc::new(Notify::new()),
@@ -133,6 +136,9 @@ impl EventSink {
         loop {
             {
                 let mut inner = self.lock();
+                if inner.detached {
+                    return true;
+                }
                 if inner.closed {
                     return false;
                 }
@@ -148,7 +154,7 @@ impl EventSink {
             let changed = Arc::clone(&self.changed);
             super::wait::until(changed, || {
                 let inner = self.lock();
-                inner.closed || inner.queue.len() < self.capacity
+                inner.detached || inner.closed || inner.queue.len() < self.capacity
             })
             .await;
         }
@@ -157,13 +163,22 @@ impl EventSink {
     /// Whether a sender can add an event without a wait.
     fn has_room(&self) -> bool {
         let inner = self.lock();
-        inner.closed || inner.queue.len() < self.capacity
+        inner.detached || inner.closed || inner.queue.len() < self.capacity
     }
 
     /// Closes the sink. Every parked sender and receiver wakes.
     fn close(&self) {
         self.lock().closed = true;
         self.changed.notify();
+    }
+
+    fn detach(&self) {
+        let mut inner = self.lock();
+        inner.queue.clear();
+        inner.detached = true;
+        drop(inner);
+        self.changed.notify();
+        self.room.notify();
     }
 
     /// Takes one event, or parks until one arrives or the sink closes.
@@ -193,7 +208,7 @@ impl EventSink {
             self.room.notify();
             return PopState::Event(event);
         }
-        if inner.closed {
+        if inner.closed || inner.detached {
             return PopState::Closed;
         }
         PopState::Empty
@@ -374,6 +389,8 @@ pub struct Session {
     pub exec_id: ExecId,
     /// The process identifier, which is also the process group identifier.
     pub pid: i32,
+    children: Weak<ChildTable>,
+    background: bool,
     sink: EventSink,
     input: Option<Arc<InputQueue>>,
     state: Mutex<SessionState>,
@@ -442,11 +459,15 @@ impl Session {
     }
 
     fn expire(&self) {
+        let Some(children) = self.children.upgrade() else {
+            return;
+        };
+        let children = children.lock();
         let mut state = self.lock();
-        if state.caller_gone || state.exit.is_some() {
+        if state.caller_gone || !self.owns_child(&children) {
             return;
         }
-        match self.signal_group(libc::SIGKILL) {
+        match sys::kill_group(self.pid, libc::SIGKILL) {
             Ok(()) => state.timed_out = true,
             Err(error) if error.raw_os_error() == Some(libc::ESRCH) => {}
             Err(error) => tracing::warn!(%error, "cannot stop the command at its deadline"),
@@ -458,7 +479,26 @@ impl Session {
     /// # Errors
     /// The operating system error of `kill`.
     pub(crate) fn signal_group(&self, signal: i32) -> io::Result<()> {
-        sys::kill_group(self.pid, signal)
+        let Some(children) = self.children.upgrade() else {
+            return Ok(());
+        };
+        let children = children.lock();
+        if self.owns_child(&children) {
+            match sys::kill_group(self.pid, signal) {
+                Err(error) if error.raw_os_error() == Some(libc::ESRCH) => {
+                    sys::kill(self.pid, signal)
+                }
+                result => result,
+            }
+        } else {
+            Ok(())
+        }
+    }
+
+    fn owns_child(&self, children: &HashMap<i32, Arc<Self>>) -> bool {
+        children
+            .get(&self.pid)
+            .is_some_and(|child| std::ptr::eq(child.as_ref(), self))
     }
 
     /// Ends both pumps, which close their pipes.
@@ -489,13 +529,84 @@ impl Session {
 /// Every live session, by identifier.
 #[derive(Default)]
 pub struct SessionTable {
-    sessions: Mutex<HashMap<ExecId, Arc<Session>>>,
+    closed: AtomicBool,
+    sessions: Mutex<HashMap<ExecId, SessionSlot>>,
     /// The identifiers that ended most recently, bounded by the session limit.
     ///
     /// A signal can arrive just after the session left the table. The feature
     /// says that a session whose program already exited accepts the call and
     /// does nothing, so the slave remembers the last finished identifiers.
-    finished: Mutex<VecDeque<(ExecId, usize)>>,
+    finished: Mutex<VecDeque<FinishedInvocation>>,
+}
+
+struct FinishedInvocation {
+    id: ExecId,
+    limit: usize,
+    background: bool,
+    exit: Option<(Option<i32>, Option<i32>)>,
+}
+
+#[derive(Default)]
+struct SessionSlot {
+    background: bool,
+    session: Option<Arc<Session>>,
+    cancelled: bool,
+}
+
+/// An invocation entry held from acceptance through process registration.
+pub struct Reservation {
+    table: Arc<SessionTable>,
+    id: ExecId,
+    limit: usize,
+    active: bool,
+}
+
+impl Reservation {
+    /// Starts the process and records its handle in one registry operation.
+    ///
+    /// # Errors
+    /// Returns the launch error or a cancellation that arrived before launch.
+    pub fn launch(
+        &self,
+        start: impl FnOnce() -> SandboxResult<Arc<Session>>,
+    ) -> SandboxResult<Arc<Session>> {
+        let mut sessions = self.table.lock();
+        let slot = sessions.get_mut(&self.id).ok_or_else(|| {
+            slave_error(
+                SlaveErrorCode::NotFound,
+                None,
+                "the invocation has no reservation",
+            )
+        })?;
+        if slot.cancelled {
+            return Err(slave_error(
+                SlaveErrorCode::SpawnFailed,
+                None,
+                "the invocation was cancelled before launch",
+            ));
+        }
+        if slot.session.is_some() {
+            return Err(slave_error(
+                SlaveErrorCode::AlreadyExists,
+                None,
+                "the invocation already has a process",
+            ));
+        }
+        let session = start()?;
+        slot.session = Some(Arc::clone(&session));
+        Ok(session)
+    }
+}
+
+impl Drop for Reservation {
+    fn drop(&mut self) {
+        if self.active {
+            if let Some(session) = self.table.get(&self.id) {
+                let _ = session.signal_group(libc::SIGKILL);
+            }
+            self.table.finish(&self.id, self.limit, None);
+        }
+    }
 }
 
 impl SessionTable {
@@ -505,57 +616,148 @@ impl SessionTable {
         Self::default()
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<ExecId, Arc<Session>>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<ExecId, SessionSlot>> {
         self.sessions
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Adds a session. It reports `false` when a running session holds the
-    /// identifier. A session that ended does not hold it.
-    fn insert(&self, session: Arc<Session>) -> bool {
+    /// Reserves an execution identifier before the process starts.
+    ///
+    /// # Errors
+    /// Returns an error if the identifier is in use or the table is full.
+    pub fn reserve(
+        self: &Arc<Self>,
+        id: ExecId,
+        limit: usize,
+        background: bool,
+    ) -> SandboxResult<Reservation> {
         let mut sessions = self.lock();
-        if let Some(existing) = sessions.get(&session.exec_id) {
-            if !existing.is_finished() {
-                return false;
+        if self.closed.load(Ordering::Relaxed) {
+            return Err(slave_error(
+                SlaveErrorCode::BadRequest,
+                None,
+                "the slave is shutting down",
+            ));
+        }
+        let reusable = sessions.get(&id).is_some_and(|slot| {
+            !slot.background
+                && slot.session.as_ref().is_some_and(|session| {
+                    let state = session.snapshot();
+                    state.caller_gone && state.exit.is_some()
+                })
+        });
+        if (sessions.contains_key(&id) && !reusable)
+            || self
+                .finished_lock()
+                .iter()
+                .any(|entry| entry.id == id && (background || entry.background))
+        {
+            return Err(slave_error(
+                SlaveErrorCode::AlreadyExists,
+                None,
+                format!("exec_id {id} is in use"),
+            ));
+        }
+        if !reusable && sessions.len() >= limit {
+            return Err(SandboxError::TooManySessions.into());
+        }
+        sessions.insert(
+            id.clone(),
+            SessionSlot {
+                background,
+                ..SessionSlot::default()
+            },
+        );
+        Ok(Reservation {
+            table: Arc::clone(self),
+            id,
+            limit,
+            active: true,
+        })
+    }
+
+    /// Signals a registered invocation or marks a pending launch for cancellation.
+    ///
+    /// # Errors
+    /// Returns the operating system error if it cannot deliver the signal.
+    pub fn signal(&self, id: &ExecId, signal: i32) -> io::Result<bool> {
+        let mut sessions = self.lock();
+        match sessions.get_mut(id) {
+            Some(slot) => {
+                if signal == libc::SIGKILL {
+                    if slot.cancelled {
+                        return Ok(true);
+                    }
+                    if let Some(session) = &slot.session {
+                        session.signal_group(signal)?;
+                    }
+                    slot.cancelled = true;
+                } else if let Some(session) = &slot.session {
+                    session.signal_group(signal)?;
+                } else {
+                    return Ok(false);
+                }
+                Ok(true)
             }
-        }
-        sessions.insert(session.exec_id.clone(), session);
-        true
-    }
-
-    /// Remembers that `exec_id` ended, so a late signal is accepted.
-    pub(crate) fn remember_finished(&self, exec_id: &ExecId, limit: usize) {
-        let mut finished = self
-            .finished
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        finished.push_back((exec_id.clone(), limit.max(1)));
-        let total: usize = finished.iter().map(|(_, limit)| *limit).max().unwrap_or(1);
-        while finished.len() > total {
-            finished.pop_front();
+            None => Ok(self.is_recently_finished(id)),
         }
     }
 
-    /// Whether `exec_id` ended recently.
-    #[must_use]
-    pub fn is_recently_finished(&self, exec_id: &ExecId) -> bool {
+    fn finished_lock(&self) -> std::sync::MutexGuard<'_, VecDeque<FinishedInvocation>> {
         self.finished
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Whether this invocation ended recently.
+    #[must_use]
+    pub fn is_recently_finished(&self, exec_id: &ExecId) -> bool {
+        self.finished_lock()
             .iter()
-            .any(|(known, _)| known == exec_id)
+            .any(|entry| &entry.id == exec_id)
+    }
+
+    /// Looks up the recorded exit code and signal for a completed invocation.
+    #[must_use]
+    pub fn completed_status(&self, exec_id: &ExecId) -> Option<(Option<i32>, Option<i32>)> {
+        self.finished_lock()
+            .iter()
+            .rev()
+            .find(|entry| &entry.id == exec_id)?
+            .exit
     }
 
     /// Finds a session.
     #[must_use]
     pub fn get(&self, exec_id: &ExecId) -> Option<Arc<Session>> {
-        self.lock().get(exec_id).cloned()
+        self.lock().get(exec_id)?.session.clone()
     }
 
-    /// Removes a session.
-    pub(crate) fn remove(&self, exec_id: &ExecId) {
-        self.lock().remove(exec_id);
+    fn finish(&self, id: &ExecId, limit: usize, expected: Option<&Session>) {
+        let mut sessions = self.lock();
+        if let Some(expected) = expected {
+            if !sessions
+                .get(id)
+                .and_then(|slot| slot.session.as_deref())
+                .is_some_and(|session| std::ptr::eq(session, expected))
+            {
+                return;
+            }
+        }
+        if let Some(slot) = sessions.remove(id) {
+            let mut finished = self.finished_lock();
+            finished.push_back(FinishedInvocation {
+                id: id.clone(),
+                limit: limit.max(1),
+                background: slot.background,
+                exit: slot.session.and_then(|session| session.snapshot().exit),
+            });
+            let total = finished.iter().map(|entry| entry.limit).max().unwrap_or(1);
+            while finished.len() > total {
+                finished.pop_front();
+            }
+        }
     }
 
     /// The number of live sessions.
@@ -570,10 +772,28 @@ impl SessionTable {
         self.len() == 0
     }
 
+    /// Closes the registry, cancels pending launches and returns active processes.
+    pub(super) fn close(&self) -> Vec<Arc<Session>> {
+        let mut sessions = self.lock();
+        self.closed.store(true, Ordering::Relaxed);
+        sessions
+            .values_mut()
+            .filter_map(|slot| {
+                if slot.session.is_none() {
+                    slot.cancelled = true;
+                }
+                slot.session.clone()
+            })
+            .collect()
+    }
+
     /// Every live session.
     #[must_use]
     pub fn snapshot(&self) -> Vec<Arc<Session>> {
-        self.lock().values().cloned().collect()
+        self.lock()
+            .values()
+            .filter_map(|slot| slot.session.clone())
+            .collect()
     }
 }
 
@@ -581,11 +801,10 @@ impl SessionTable {
 
 /// The events of one `Exec` call.
 ///
-/// When the caller drops it before the program ended, the slave kills the
-/// process group and removes the session.
+/// Dropping an attached stream stops its process group. Dropping a background
+/// stream releases output without stopping the invocation.
 pub struct SessionStream {
     session: Arc<Session>,
-    table: Arc<SessionTable>,
 }
 
 impl Stream for SessionStream {
@@ -598,18 +817,17 @@ impl Stream for SessionStream {
 
 impl Drop for SessionStream {
     fn drop(&mut self) {
+        if self.session.background {
+            self.session.sink.detach();
+            if let Some(input) = &self.session.input {
+                input.close();
+            }
+            return;
+        }
         if !self.session.is_finished() {
             self.session.mark_caller_gone();
             let _ = self.session.signal_group(libc::SIGKILL);
         }
-        // Remember the identifier before the entry leaves the table: a signal
-        // that arrives between the two must find one of them.
-        self.table.remember_finished(
-            &self.session.exec_id,
-            self.session.limits.max_exec_sessions as usize,
-        );
-        // The identifier is free at once, so a new `Exec` may use it.
-        self.table.remove(&self.session.exec_id);
         self.session.sink.close();
         self.session.stop_pumps();
     }
@@ -638,17 +856,35 @@ pub(crate) async fn start(
     table: &Arc<SessionTable>,
     request: &ExecRequest,
 ) -> SandboxResult<(Arc<Session>, SessionStream)> {
-    let exec_id = parse_exec_id(&request.exec_id)?;
+    let reservation = reserve_request(prepare, table, request)?;
+    start_reserved(ctx, prepare, children, reservation, request).await
+}
+
+pub(super) fn reserve_request(
+    prepare: &PrepareRecord,
+    table: &Arc<SessionTable>,
+    request: &ExecRequest,
+) -> SandboxResult<Reservation> {
+    table.reserve(
+        parse_exec_id(&request.exec_id)?,
+        prepare.limits().max_exec_sessions as usize,
+        request.background,
+    )
+}
+
+pub(super) async fn start_reserved(
+    ctx: &Ctx,
+    prepare: &PrepareRecord,
+    children: &Arc<ChildTable>,
+    mut reservation: Reservation,
+    request: &ExecRequest,
+) -> SandboxResult<(Arc<Session>, SessionStream)> {
     if request.argv.is_empty() {
         return Err(slave_error(
             SlaveErrorCode::BadRequest,
             None,
             "argv is empty",
         ));
-    }
-    let limits = prepare.limits();
-    if table.len() >= limits.max_exec_sessions as usize {
-        return Err(SandboxError::TooManySessions.into());
     }
     let cwd = match &request.cwd {
         Some(cwd) => {
@@ -670,17 +906,6 @@ pub(crate) async fn start(
             format!("the work directory must be absolute: {cwd}"),
         ));
     }
-    if table
-        .get(&exec_id)
-        .is_some_and(|session| !session.is_finished())
-    {
-        return Err(SandboxError::SlaveError {
-            code: SlaveErrorCode::AlreadyExists,
-            errno: None,
-            message: format!("exec_id {} is in use", request.exec_id),
-        }
-        .into());
-    }
     let exec_root = prepare.exec_root.clone();
     // The user of the command is part of the image, not of the slave: the
     // names come from the guest files.
@@ -700,7 +925,7 @@ pub(crate) async fn start(
         ctx,
         prepare,
         children,
-        exec_id.clone(),
+        &reservation,
         request,
         &cwd,
         &environment,
@@ -708,18 +933,6 @@ pub(crate) async fn start(
         user.as_ref().map(|user| (user.uid, user.gid)),
     )
     .await?;
-
-    if !table.insert(Arc::clone(&spawned.session)) {
-        // Another call took the identifier between the checks and here.
-        children.lock().remove(&spawned.session.pid);
-        let _ = spawned.session.signal_group(libc::SIGKILL);
-        return Err(SandboxError::SlaveError {
-            code: SlaveErrorCode::AlreadyExists,
-            errno: None,
-            message: format!("exec_id {} is in use", request.exec_id),
-        }
-        .into());
-    }
 
     let deadline = request
         .timeout_ms
@@ -734,14 +947,13 @@ pub(crate) async fn start(
         })
         .await;
     if !started {
-        table.remove(&spawned.session.exec_id);
         return Err(SandboxError::StreamLost.into());
     }
 
-    spawn_pumps(&spawned, table, deadline);
+    spawn_pumps(&spawned, &reservation.table, deadline);
+    reservation.active = false;
     let stream = SessionStream {
         session: Arc::clone(&spawned.session),
-        table: Arc::clone(table),
     };
     Ok((spawned.session, stream))
 }
@@ -755,7 +967,7 @@ async fn spawn_process(
     ctx: &Ctx,
     prepare: &PrepareRecord,
     children: &Arc<ChildTable>,
-    exec_id: ExecId,
+    reservation: &Reservation,
     request: &ExecRequest,
     cwd: &str,
     environment: &[(String, String)],
@@ -798,7 +1010,7 @@ async fn spawn_process(
     };
     // The lock covers the fork and the insert, so a child that exits at once is
     // in the table before the reaper looks.
-    let (pid, session) = {
+    let session = reservation.launch(|| {
         let mut child_guard = children.lock();
         let pid = fork_process(&ForkInputs {
             stdin_fd: stdin_read.as_ref().map_or(-1, AsRawFd::as_raw_fd),
@@ -815,8 +1027,10 @@ async fn spawn_process(
         .map_err(|error| spawn_io(&error))?;
         let changed = Arc::new(Notify::new());
         let session = Arc::new(Session {
-            exec_id,
+            exec_id: reservation.id.clone(),
             pid,
+            children: Arc::downgrade(children),
+            background: request.background,
             sink: EventSink::new(limits.event_queue_len as usize, Arc::clone(&changed)),
             input: if request.stdin {
                 Some(Arc::new(InputQueue::new(limits.input_queue_bytes as usize)))
@@ -830,8 +1044,8 @@ async fn spawn_process(
             ctx: ctx.clone(),
         });
         child_guard.insert(pid, Arc::clone(&session));
-        (pid, session)
-    };
+        Ok(session)
+    })?;
 
     // The parent ends.
     drop(stdin_read);
@@ -850,10 +1064,7 @@ async fn spawn_process(
         sys::set_nonblocking(write.as_raw_fd()).map_err(|error| spawn_io(&error))?;
     }
 
-    if let Err(error) = wait_for_start(ctx, &status_read).await {
-        children.lock().remove(&pid);
-        return Err(error);
-    }
+    wait_for_start(ctx, &status_read).await?;
 
     Ok(Spawned {
         session,
@@ -1489,8 +1700,15 @@ async fn exit_watch(session: Arc<Session>, table: Arc<SessionTable>, deadline: O
         session.mark_finished();
         session.sink.close();
         session.stop_pumps();
-        table.remember_finished(&session.exec_id, session.limits.max_exec_sessions as usize);
-        table.remove(&session.exec_id);
+        super::wait::until(Arc::clone(&session.changed), || {
+            session.snapshot().exit.is_some()
+        })
+        .await;
+        table.finish(
+            &session.exec_id,
+            session.limits.max_exec_sessions as usize,
+            Some(&session),
+        );
         return;
     }
     if waited == ExitWait::TimedOut {
@@ -1498,14 +1716,17 @@ async fn exit_watch(session: Arc<Session>, table: Arc<SessionTable>, deadline: O
         session.stop_pumps();
     }
     let (code, signal) = session.snapshot().exit.unwrap_or((None, None));
+    table.finish(
+        &session.exec_id,
+        session.limits.max_exec_sessions as usize,
+        Some(&session),
+    );
     let _ = session
         .sink
         .send(ExecEventKind::Exit { code, signal })
         .await;
     session.sink.close();
     session.mark_finished();
-    table.remember_finished(&session.exec_id, session.limits.max_exec_sessions as usize);
-    table.remove(&session.exec_id);
     session.stop_pumps();
 }
 

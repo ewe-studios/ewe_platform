@@ -283,6 +283,7 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
         root_mode: RootMode::ReadOnly,
     });
     roundtrip(&ExecRequest {
+        background: false,
         exec_id: "0123456789abcdef".to_string(),
         argv: vec![text.to_string()],
         env: vec![("K".to_string(), text.to_string())],
@@ -380,6 +381,7 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
     roundtrip(&Scoped {
         sandbox_id: "0123456789ab".to_string(),
         inner: ExecRequest {
+            background: false,
             exec_id: "0123456789abcdef".to_string(),
             argv: vec![text.to_string()],
             env: Vec::new(),

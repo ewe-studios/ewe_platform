@@ -121,6 +121,29 @@ An overdue command returns `SandboxError::ExecTimeout`. The guest stops and reap
 Stop the sandbox when no other command needs it.
 The [Linux Arm64 check](../../tests/slave/exec.rs) verifies expiry with the response stream open.
 
+## Cancel one command in a managed sandbox
+
+Use a preview operator and a Linux sandbox that runs the guest executor.
+On the execution host, start two commands on the same managed sandbox.
+
+```rust
+let selected = sandbox.exec(Command::new(["/bin/sleep", "60"])).await?;
+let independent = sandbox.exec(Command::new(["/bin/echo", "still running"])).await?;
+selected.signal(libc::SIGKILL).await?;
+let status = selected.wait().await?;
+let other_status = independent.wait().await?;
+```
+
+The selected command exits on signal 9. The independent command exits with code 0.
+The sandbox stays ready. Stop it with the normal sandbox stop command when you finish.
+Docker Engine execution through a raw container handle reports unsupported for per-command signaling.
+
+An authenticated sandbox client can set `background` on its scoped `Exec` request.
+A background invocation continues when its response stream disconnects.
+Use the same sandbox and execution identifier in `ExecSignal` to cancel it.
+The guest retains recent terminal results within its session limit.
+The [guest executor tests](../../tests/slave/exec.rs) check these paths on Linux.
+
 ## Set the wait before a forced stop
 
 On the execution host, set `EWE_SANDBOX_TERMINATE_GRACE_MS` before you start the operator.

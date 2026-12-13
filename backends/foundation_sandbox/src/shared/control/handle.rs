@@ -371,6 +371,18 @@ pub async fn exec_session_with_id(
     exec_id: ExecId,
     spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
 ) -> SandboxResult<ExecHandle> {
+    exec_session_with_policy(ctx, limits, calls, command, exec_id, spawn, false).await
+}
+
+pub(crate) async fn exec_session_with_policy(
+    ctx: Ctx,
+    limits: SandboxLimits,
+    calls: Arc<dyn ExecFileCalls>,
+    command: Command,
+    exec_id: ExecId,
+    spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
+    background: bool,
+) -> SandboxResult<ExecHandle> {
     if command.timeout.is_some() && ctx.require_env().is_err() {
         return Err(SandboxError::HostNotConfigured.into());
     }
@@ -379,6 +391,7 @@ pub async fn exec_session_with_id(
         .timeout
         .map(|timeout| u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX));
     let request = ExecRequest {
+        background,
         exec_id: exec_id.to_string(),
         argv: command.argv.clone(),
         env: command.env.clone(),

@@ -552,6 +552,7 @@ pub fn plain_prepare(workdir: &str) -> PrepareRequest {
 #[must_use]
 pub fn exec_request(exec_id: &str, argv: &[&str]) -> ExecRequest {
     ExecRequest {
+        background: false,
         exec_id: exec_id.to_string(),
         argv: argv.iter().map(|value| (*value).to_string()).collect(),
         env: Vec::new(),

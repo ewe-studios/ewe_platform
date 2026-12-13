@@ -253,6 +253,7 @@ pub async fn exec(
     let body = serde_json::to_vec(&Scoped {
         sandbox_id: id.to_string(),
         inner: foundation_sandbox::shared::rpc::messages::ExecRequest {
+            background: false,
             exec_id,
             argv,
             env: Vec::new(),
