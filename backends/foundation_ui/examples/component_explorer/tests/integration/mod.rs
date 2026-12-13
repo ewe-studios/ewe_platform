@@ -1,3 +1,6 @@
+#[cfg(feature = "server")]
+mod server_sessions;
+
 use component_explorer::language::CASES;
 use foundation_core::valtron::valtron_test;
 use foundation_ui_native::{EventInput, NativeCore, NativePlatform};
@@ -84,8 +87,17 @@ async fn named_cases_use_the_application_frames_and_keep_private_values() {
                     assert_eq!(named(&store, "catalog-title")["text"], "Composants");
                     tap(&core, &mut store, case.name).await;
                     command(&store, "Fichier");
+                    tap(&core, &mut store, "language-ar").await;
+                    command(&store, "ملف");
+                    let layout = named(&store, "language-case");
+                    assert_eq!(layout["props"]["LANG"], "ar");
+                    assert_eq!(layout["props"]["DIR"], "rtl");
+                    assert_eq!(named(&store, "private-file-name")["text"], "File");
                     tap(&core, &mut store, "language-en").await;
                     command(&store, "File");
+                    let layout = named(&store, "language-case");
+                    assert_eq!(layout["props"]["LANG"], "en");
+                    assert_eq!(layout["props"]["DIR"], "ltr");
                     assert_eq!(named(&store, "files-heading")["text"], "Files");
                 }
                 "missing-command" => {

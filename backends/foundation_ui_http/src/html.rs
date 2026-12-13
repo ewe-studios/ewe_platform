@@ -185,6 +185,8 @@ fn web_property(
         (_, PropValueT::Text(_)) => {
             let name = match prop {
                 PropId::ID => "id",
+                PropId::LANG => "lang",
+                PropId::DIR => "dir",
                 PropId::A11Y_LABEL => "aria-label",
                 PropId::SOURCE => "src",
                 PropId::PLACEHOLDER => "placeholder",

@@ -41,6 +41,9 @@ Native keyboard focus and spoken output remain open.
 The on-device iOS fixture builds both library slices and runs on the same simulator.
 Real taps verify its catalog, French labels, private file name, menu activation and file refresh.
 Both iOS hosts run all seven cases. The server app resumes its original French case after the checks.
+The updated server preview checks Japanese and Arabic headings, menu counts, selection and the catalog.
+Both languages stay active when the catalog opens the list update case. Refresh keeps the locale and file name.
+The preview returns to English, then stays open in French with Fichier, Archive and the original File name.
 
 The generated Android applications run all seven cases in both delivery modes on Android application programming interface (API) 36 emulators.
 The hosts use the staged 0.1.6 mobile library. The on-device build runs the same Rust application through its generated library.
@@ -50,10 +53,20 @@ Android keyboard focus and spoken output remain open.
 
 The iOS server view keeps the French command in light and dark appearance. The large text check increases its accessible frame height.
 The case heading wraps at the larger text size. The check restores the original display settings.
-Selecting Arabic changes the command text while the screen keeps left-to-right layout. See [issue 2259](https://github.com/ewe-studios/ewe_platform/issues/2259).
+The initial Arabic mobile preview had a left-to-right layout. See [issue 2259](https://github.com/ewe-studios/ewe_platform/issues/2259).
+Wire vocabulary 14 sends the language and direction on the named view. Earlier clients still receive its translated text.
+Both Chromium delivery modes move the Arabic command to the right. Returning to English moves it back to the left.
+The command keeps keyboard focus. Catalog navigation retains the language and the private file name stays literal.
+The Android Core handshake test verifies both the current and previous wire vocabulary. It does not run an Android screen.
 Other display settings, reduced motion and spoken accessibility still need live checks.
-Chromium, iOS and Android check the file-list and locale changes in order. The overlap case still needs simultaneous requests.
-Two server views currently share state. See [issue 2252](https://github.com/ewe-studios/ewe_platform/issues/2252).
+
+The runtime test pauses a render during its first message lookup. The active render keeps its original language after the context changes.
+The next render uses the new language. Both change directions pass.
+Chromium, iOS and Android check file updates and language changes in order. The live application update overlap remains open.
+
+Two browser tabs on one server keep separate language, menu and list state.
+The server frame tests cover missing, invalid, expired and evicted view tokens. A forced collision preserves the first document.
+See [issue 2252](https://github.com/ewe-studios/ewe_platform/issues/2252).
 
 ## Logs
 
@@ -64,9 +77,14 @@ The Apple Device Hub window is in `ios-french-final-native-window.png`.
 The device accessibility snapshot is in `ios-french-accessibility.json`.
 The on-device iOS build and install logs start with `story-01-ios-native-`.
 The on-device command captures start with `ios-on-device-`. Both iOS case runs are in `story-01-ios-case-matrix.log`.
-The final restored server view is `ios-server-restored-after-cases.png`.
+The final restored server view is `ios-four-locales-restored-french.png`.
+The Japanese and Arabic captures start with `ios-four-locales-ja` and `ios-four-locales-ar`.
+The current live preview log is `story-01-four-locales-ios-live.log`.
 The dark appearance, text size and direction captures start with `ios-french-dark`, `ios-french-large-text` and `ios-arabic-direction`.
 The Chromium captures use `local-` and `server-` names under `browser-captures/`.
+See `story-01-final-direction-sessions-chromium.log` for the three live browser tests.
+The native frame, handshake and server session results are in `story-01-final-android-hello-and-session.log`.
+The paused render test results are in `story-01-language-overlap.log`.
 The Android capture and accessibility files start with `android-`.
 The action results are in `story-01-android-observations.log` and `story-01-android-on-device-observations.log`.
 The macOS desktop launcher passes a build check. Native desktop interaction remains open on macOS, Linux X11, Linux Wayland and Windows.

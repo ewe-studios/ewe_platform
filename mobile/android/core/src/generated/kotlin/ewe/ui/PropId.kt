@@ -25,5 +25,7 @@ class PropId private constructor() {
         const val PRESENTATION: UShort = 17u
         const val UTILITY_CLASSES: UShort = 18u
         const val ID: UShort = 19u
+        const val LANG: UShort = 20u
+        const val DIR: UShort = 21u
     }
 }

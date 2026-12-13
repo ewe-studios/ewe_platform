@@ -1,13 +1,14 @@
 use std::{net::TcpListener, path::Path, sync::Arc, thread, time::Duration};
 
 use component_explorer::language::CASES;
-use foundation_browser::{BrowserDriver, LaunchConfig, Page, supervisor::TestBrowserProfile, web};
+use foundation_browser::{supervisor::TestBrowserProfile, web, BrowserDriver, LaunchConfig, Page};
 use foundation_context::Ctx;
 use foundation_core::valtron::block_on_future_scoped;
 use foundation_ui_http::http::{
-    Serve, ShutdownSignal, get,
+    get,
     native::handlers::static_file::{StaticFileConfig, StaticFileHandler},
     shared::app::HttpApp,
+    Serve, ShutdownSignal,
 };
 
 const TIMEOUT: Duration = Duration::from_secs(8);
@@ -66,7 +67,11 @@ fn click(page: &Page<'_>, name: &str) {
     control.click().unwrap();
 }
 
-fn run_browser(app: HttpApp<Arc<dyn Serve>>, ctx: Ctx, check: impl FnOnce(&Page<'_>, &str)) {
+fn run_browser(
+    app: HttpApp<Arc<dyn Serve>>,
+    ctx: Ctx,
+    check: impl FnOnce(&BrowserDriver, &Page<'_>, &str),
+) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     let stop = Arc::new(ShutdownSignal::new());
@@ -86,7 +91,7 @@ fn run_browser(app: HttpApp<Arc<dyn Serve>>, ctx: Ctx, check: impl FnOnce(&Page<
         .test_profile(profile);
     let browser = BrowserDriver::launch(config).unwrap();
     let page = browser.new_page().unwrap();
-    check(&page, &format!("http://{address}"));
+    check(&browser, &page, &format!("http://{address}"));
     drop(page);
     browser.close().expect("Close the isolated browser");
 }
@@ -306,6 +311,30 @@ const TRANSLATIONS: &[Translation] = &[
     },
 ];
 
+fn check_direction(page: &Page<'_>, id: &str, tag: &str) {
+    let direction = if tag == "ar" { "rtl" } else { "ltr" };
+    let root = page.locator(&format!("#{id}"));
+    assert_eq!(root.attribute("lang").unwrap().as_deref(), Some(tag));
+    assert_eq!(root.attribute("dir").unwrap().as_deref(), Some(direction));
+    let child = if id == "language-case" {
+        "file-command"
+    } else {
+        "catalog-title"
+    };
+    assert_eq!(
+        page.eval(&format!(
+            "getComputedStyle(document.getElementById('{child}')).direction"
+        ))
+        .unwrap(),
+        direction
+    );
+    if id == "language-case" {
+        let on_right = page.eval("(() => { const body = document.getElementById('language-content').getBoundingClientRect(); const button = document.getElementById('file-command').getBoundingClientRect(); return button.left + button.width / 2 > body.left + body.width / 2; })()")
+            .unwrap();
+        assert_eq!(on_right.as_bool(), Some(direction == "rtl"));
+    }
+}
+
 fn check_translations(page: &Page<'_>) {
     let label_ids = [
         "language-navigation",
@@ -334,6 +363,7 @@ fn check_translations(page: &Page<'_>) {
             read(page, id, expected);
         }
         command(page, translation.labels[3]);
+        check_direction(page, "language-case", translation.tag);
         assert_focused(page, "file-command");
         for (tag, endonym) in [
             ("en", "English"),
@@ -350,6 +380,7 @@ fn check_translations(page: &Page<'_>) {
         command(page, translation.labels[3]);
         click(page, "show-catalog");
         read(page, "catalog-title", translation.labels[1]);
+        check_direction(page, "component-catalog", translation.tag);
         read(page, "command-group", translation.headings[0]);
         read(page, "catalog-group", translation.headings[1]);
         for (case, expected) in CASES.iter().zip(translation.cases) {
@@ -357,6 +388,7 @@ fn check_translations(page: &Page<'_>) {
         }
         click(page, "updated-list");
         read(page, "language-heading", translation.cases[2]);
+        check_direction(page, "language-case", translation.tag);
         command(page, translation.labels[3]);
         click(page, "show-catalog");
         read(page, "catalog-title", translation.labels[1]);
@@ -377,7 +409,7 @@ fn language_cases_use_the_explorer_document_and_actions() {
     let ctx = foundation_core::env::host();
     let mut app = component_explorer::server::app(ctx.clone()).unwrap();
     super::focus_fixture::mount(&mut app);
-    run_browser(app, ctx, |page, address| {
+    run_browser(app, ctx, |_, page, address| {
         check_cases(page, "server", |page, name| {
             page.goto(&format!("{address}/language/{name}")).unwrap();
             wait_until_ready(page);
@@ -424,7 +456,7 @@ fn language_cases_use_the_installed_web_application() {
     app.router
         .at("/*", get(StaticFileHandler::new(dist)))
         .unwrap();
-    run_browser(app, ctx, |page, address| {
+    run_browser(app, ctx, |_, page, address| {
         check_cases(page, "local", |page, name| {
             page.goto(address).unwrap();
             wait_until_ready(page);
@@ -441,5 +473,56 @@ fn language_cases_use_the_installed_web_application() {
         click(page, "focused-command");
         read(page, "language-navigation", "Language");
         check_translations(page);
+    });
+}
+#[test]
+#[ignore = "Requires an installed Chromium browser"]
+fn server_documents_keep_independent_languages_and_files() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |browser, first, address| {
+        first
+            .goto(&format!("{address}/language/focused-command"))
+            .unwrap();
+        wait_until_ready(first);
+        click(first, "language-fr");
+        command(first, "Fichier");
+        click(first, "file-command");
+        read(first, "file-menu-count", "Ouvertures du menu Fichier : 1");
+        click(first, "refresh-file-list");
+        read(first, "next-file", "Archive");
+
+        let second = browser.new_page().unwrap();
+        second
+            .goto(&format!("{address}/language/private-name"))
+            .unwrap();
+        wait_until_ready(&second);
+        second.activate().unwrap();
+        click(&second, "language-ja");
+        command(&second, "ファイル");
+        read(&second, "private-file-name", "File {draft}");
+        read(&second, "next-file", "Notes");
+
+        first.activate().unwrap();
+        click(first, "show-catalog");
+        read(first, "catalog-title", "Composants");
+        click(first, "focused-command");
+        command(first, "Fichier");
+        read(first, "next-file", "Archive");
+        read(first, "private-file-name", "File");
+        read(first, "file-menu-count", "Ouvertures du menu Fichier : 1");
+        click(first, "refresh-file-list");
+        read(first, "next-file", "Notes");
+
+        second.activate().unwrap();
+        click(&second, "show-catalog");
+        read(&second, "catalog-title", "コンポーネント");
+        click(&second, "private-name");
+        command(&second, "ファイル");
+        click(&second, "refresh-file-list");
+        read(&second, "next-file", "Archive");
+        read(&second, "private-file-name", "File {draft}");
+        command(first, "Fichier");
+        read(first, "next-file", "Notes");
     });
 }

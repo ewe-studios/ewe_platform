@@ -8,7 +8,7 @@ use foundation_ui_wire::{
 #[test]
 fn js_file_matches_tables() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../foundation_wasm_ui/runtimes/foundation-ui-vocab.js");
+        .join("../foundation_wasm_jsruntime/runtimes/foundation-ui-vocab.js");
     let expected = vocab_js();
     if std::env::var_os("UPDATE_FIXTURES").as_deref() == Some(std::ffi::OsStr::new("1")) {
         fs::write(&path, &expected).unwrap();

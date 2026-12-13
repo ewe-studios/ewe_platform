@@ -45,7 +45,7 @@ foundation_ui_wire = { path = "../foundation_ui_wire", version = "0.0.6" }
 ```
 
 The generated types and read functions are exported directly from `foundation_ui_wire`.
-A browser can import the [JavaScript module](../foundation_wasm_ui/runtimes/foundation-ui-wire.js) as an ECMAScript module.
+A browser can import the [JavaScript module](../foundation_wasm_jsruntime/runtimes/foundation-ui-wire.js) as an ECMAScript module.
 
 ## Read a frame
 
@@ -302,7 +302,7 @@ mise run ui-wire:check
 ```
 
 Rust bindings live in [src/generated/](src/generated/). TypeScript, Swift and Kotlin bindings live in [generated/](generated/).
-The browser consumes the [bundled JavaScript module](../foundation_wasm_ui/runtimes/foundation-ui-wire.js).
+The browser consumes the [bundled JavaScript module](../foundation_wasm_jsruntime/runtimes/foundation-ui-wire.js).
 The Rust verifier checks unknown union table locations before the reader returns a view. The drift check regenerates into a temporary directory and compares outputs.
 Change the schema or generator to update generated code. Rust callers can disable the default `std` feature for targets with allocation and no standard library.
 
@@ -326,7 +326,7 @@ It then checks each form against the native and web mount surfaces.
 Regenerate the JavaScript vocabulary after a change to its Rust tables. Check the generated module syntax.
 
 ```sh
-node --check backends/foundation_wasm_ui/runtimes/foundation-ui-vocab.js
+node --check backends/foundation_wasm_jsruntime/runtimes/foundation-ui-vocab.js
 ```
 
 ## Inspect a native renderer operation

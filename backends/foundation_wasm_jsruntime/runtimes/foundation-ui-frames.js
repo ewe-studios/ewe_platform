@@ -197,6 +197,8 @@ function applyProp(node, id, type, value) {
   }
   switch (prop) {
     case "ID": node.setAttribute("id", v); break;
+    case "LANG": node.setAttribute("lang", v); break;
+    case "DIR": node.setAttribute("dir", v); break;
     case "ALIGN": node.style.alignItems = ["flex-start", "center", "flex-end", "stretch"][v]; break;
     case "AXIS": node.style.flexDirection = v === wire.Axis.Horizontal ? "row" : "column"; break;
     case "FONT": node.style.font = "var(--ewe-font-" + value.id + ")"; break;
@@ -769,15 +771,19 @@ export class FrameApplicator {
       const replacement = this.node(reader.rootNode(), true);
       // Keep the focused field, its text, and its selection across a named swap.
       if (this.preserveNamedInput(target, replacement)) return;
-      const restoreFocus = this.document.activeElement === target &&
-        [wire.SelectorKind.Id, wire.SelectorKind.TypedId].includes(selector?.kind) &&
-        target.tagName === "BUTTON" && replacement.tagName === "BUTTON" &&
-        target.id === replacement.id && target.getAttribute("role") === replacement.getAttribute("role");
+      const focused = this.document.activeElement;
+      let nextFocus;
+      if (focused?.tagName === "BUTTON" && focused.id && target.contains(focused) &&
+          [wire.SelectorKind.Id, wire.SelectorKind.TypedId].includes(selector?.kind)) {
+        nextFocus = replacement.id === focused.id ? replacement :
+          Array.from(replacement.querySelectorAll("[id]")).find(node => node.id === focused.id);
+      }
       this.discard(target);
       target.replaceWith(replacement);
-      if (restoreFocus && this.document.activeElement === this.document.body &&
-          !replacement.matches(":disabled") && !replacement.closest("[hidden], [inert]")) {
-        replacement.focus({ preventScroll: true });
+      if (this.document.activeElement === this.document.body && nextFocus?.tagName === "BUTTON" &&
+          nextFocus.getAttribute("role") === focused.getAttribute("role") &&
+          !nextFocus.matches(":disabled") && !nextFocus.closest("[hidden], [inert]")) {
+        nextFocus.focus({ preventScroll: true });
       }
       return;
     }

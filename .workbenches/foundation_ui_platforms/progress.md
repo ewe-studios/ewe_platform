@@ -240,3 +240,17 @@ The local build calls the same Rust registry through the generated native bindin
 The overlap, speech and native desktop interaction remain open in the evidence record.
 
 See [layout issue 2245](https://github.com/ewe-studios/ewe_platform/issues/2245), [focus issue 2246](https://github.com/ewe-studios/ewe_platform/issues/2246), and [language issue 2247](https://github.com/ewe-studios/ewe_platform/issues/2247).
+
+### Verify direction and separate server documents
+
+The language root sends its language and direction through wire vocabulary 14.
+The current Android Core hello selects these properties. A hello at vocabulary 13 keeps the translated labels and omits the new properties.
+Both Chromium modes keep focus while they change direction. English restores the left-to-right layout after Arabic.
+The same server keeps its two browser documents independent. Six Explorer integration tests and three live Chromium tests pass.
+The integration tests also cover token validation, expiration, capacity and collisions.
+The Rust wire suite passes 104 tests. The existing TypeScript fixture suite passes 12 tests.
+
+A controlled render overlaps a language change in both directions. The active render keeps its language until it finishes.
+The live list update overlap, spoken output and unverified release hosts remain open in the [story evidence](stories/01-read-in-my-language/evidence.md).
+
+See [session issue 2252](https://github.com/ewe-studios/ewe_platform/issues/2252), [direction issue 2259](https://github.com/ewe-studios/ewe_platform/issues/2259) and [wire path issue 2266](https://github.com/ewe-studios/ewe_platform/issues/2266).

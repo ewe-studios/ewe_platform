@@ -17,9 +17,14 @@ use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{RenderPlatform, Target, full_view, place, template_types::Html},
+    view::{full_view, place, template_types::Html, RenderPlatform, Target},
 };
 use foundation_ui_wire::{ErrorCode, PlacementKind};
+
+#[cfg(all(feature = "server", not(target_family = "wasm")))]
+pub(super) mod sessions;
+#[cfg(all(feature = "server", not(target_family = "wasm")))]
+use sessions::{SessionToken, Sessions};
 
 mod generated {
     include!(concat!(env!("OUT_DIR"), "/i18n.catalog.rs"));
@@ -99,6 +104,13 @@ impl Locale {
         }
     }
 
+    const fn direction(self) -> &'static str {
+        match self {
+            Self::Arabic => "rtl",
+            Self::English | Self::French | Self::Japanese => "ltr",
+        }
+    }
+
     fn from_tag(tag: &str) -> Option<Self> {
         [Self::English, Self::French, Self::Japanese, Self::Arabic]
             .into_iter()
@@ -109,6 +121,8 @@ impl Locale {
 struct State {
     case: LanguageCase,
     selected_locale: Option<Locale>,
+    #[cfg(all(feature = "server", not(target_family = "wasm")))]
+    session_token: Option<SessionToken>,
     file_name: &'static str,
     show_archive: bool,
     menu_open: bool,
@@ -120,6 +134,8 @@ impl State {
         Self {
             case,
             selected_locale: None,
+            #[cfg(all(feature = "server", not(target_family = "wasm")))]
+            session_token: None,
             file_name: if case.name == "private-name" {
                 "File {draft}"
             } else {
@@ -129,6 +145,25 @@ impl State {
             menu_open: false,
             menu_opens: 0,
         }
+    }
+
+    fn change_case(&mut self, case: LanguageCase) {
+        if self.case.name != case.name {
+            *self = Self {
+                selected_locale: self.selected_locale,
+                #[cfg(all(feature = "server", not(target_family = "wasm")))]
+                session_token: self.session_token,
+                ..Self::new(case)
+            };
+        }
+    }
+
+    fn action_value(&self, argument: &'static str) -> Cow<'static, str> {
+        #[cfg(all(feature = "server", not(target_family = "wasm")))]
+        if let Some(token) = self.session_token {
+            return Cow::Owned(token.value(argument));
+        }
+        Cow::Borrowed(argument)
     }
 
     fn locale(&self) -> Locale {
@@ -173,8 +208,26 @@ impl Resolver for CaseCatalog {
 
 struct Session(Mutex<State>);
 
+impl Session {
+    fn with<T>(&self, f: impl FnOnce(&mut State) -> T) -> Result<T, ErrorTrace<ActionError>> {
+        let mut state = self
+            .0
+            .lock()
+            .map_err(|_| input_error("Cannot read the language session"))?;
+        Ok(f(&mut state))
+    }
+}
+
 pub(super) fn install(ctx: &Ctx) {
     ctx.store(Session(Mutex::new(State::new(CASES[0]))));
+}
+
+#[cfg(all(feature = "server", not(target_family = "wasm")))]
+pub(super) fn install_server(ctx: &Ctx) {
+    ctx.store(Sessions::new(
+        ctx.get_cloned::<sessions::SessionConfig>()
+            .unwrap_or_default(),
+    ));
 }
 
 pub(super) fn register<const SERVER: bool>(
@@ -192,35 +245,62 @@ fn input_error(message: &'static str) -> ErrorTrace<ActionError> {
     ErrorTrace::new(ActionError::new(ErrorCode::InvalidInput, message))
 }
 
-fn with_state<T>(
+#[cfg(all(feature = "server", not(target_family = "wasm")))]
+fn server_sessions(ctx: &Context) -> Result<Arc<Sessions>, ErrorTrace<ActionError>> {
+    ctx.get::<Sessions>()
+        .ok_or_else(|| input_error("The explorer view service is unavailable"))
+}
+
+#[cfg(all(feature = "server", not(target_family = "wasm")))]
+fn new_document(
     ctx: &Context,
-    f: impl FnOnce(&mut State) -> T,
+    case: LanguageCase,
+) -> Result<Arc<Session>, ErrorTrace<ActionError>> {
+    server_sessions(ctx)?.create(ctx.inner(), State::new(case))
+}
+
+fn with_state<const SERVER: bool, T>(
+    ctx: &Context,
+    value: &str,
+    f: impl FnOnce(&mut State, &str) -> T,
 ) -> Result<T, ErrorTrace<ActionError>> {
+    if SERVER {
+        #[cfg(all(feature = "server", not(target_family = "wasm")))]
+        {
+            let (token, argument) = SessionToken::split(value)?;
+            return server_sessions(ctx)?
+                .get(ctx.inner(), token)?
+                .with(|state| f(state, argument));
+        }
+        #[cfg(not(all(feature = "server", not(target_family = "wasm"))))]
+        return Err(input_error("The explorer server is unavailable"));
+    }
     let session = ctx
         .get::<Session>()
         .ok_or_else(|| input_error("The language session is unavailable"))?;
-    let mut state = session
-        .0
-        .lock()
-        .map_err(|_| input_error("Cannot read the language session"))?;
-    Ok(f(&mut state))
+    session.with(|state| f(state, value))
 }
 
 const fn origin<const SERVER: bool>() -> Origin {
-    if SERVER { Origin::Server } else { Origin::Host }
+    if SERVER {
+        Origin::Server
+    } else {
+        Origin::Host
+    }
 }
 
-pub(super) fn catalog<const SERVER: bool>(render: &Ctx) -> Html {
+fn catalog<const SERVER: bool>(state: &State, render: &Ctx) -> Html {
+    let locale = state.locale();
     let group = |group| {
         CASES.iter().filter(|case| case.group == group).map(|case| {
-            foundation_ui_runtime::html! { <Button id={case.name} value={case.name} on:tap={Open::<SERVER>}>{(case.title)(render)}</Button> }
+            foundation_ui_runtime::html! { <Button id={case.name} value={state.action_value(case.name)} on:tap={Open::<SERVER>}>{(case.title)(render)}</Button> }
         }).collect::<Vec<_>>()
     };
     foundation_ui_runtime::html! {
-        <Stack id="component-catalog">
+        <Stack id="component-catalog" lang={locale.tag()} dir={locale.direction()}>
             <NavigationTitle id="catalog-title">Components</NavigationTitle>
-            <Scroll>
-                <Stack class="explorer-catalog" align="start" padding="20" spacing="22">
+            <Scroll id="catalog-scroll">
+                <Stack id="catalog-content" class="explorer-catalog" align="start" padding="20" spacing="22">
                     <SheetTitle id="command-group">Language and commands</SheetTitle>
                     {group(Group::Command)}
                     <SheetTitle id="catalog-group">Message catalog</SheetTitle>
@@ -231,9 +311,9 @@ pub(super) fn catalog<const SERVER: bool>(render: &Ctx) -> Html {
     }
 }
 
-fn file_command<const SERVER: bool>() -> Html {
+fn file_command<const SERVER: bool>(state: &State) -> Html {
     foundation_ui_runtime::html! {
-        <Button id="file-command" a11y_label="File" on:tap={OpenFile::<SERVER>}>File</Button>
+        <Button id="file-command" a11y_label="File" value={state.action_value("")} on:tap={OpenFile::<SERVER>}>File</Button>
     }
 }
 
@@ -272,56 +352,32 @@ fn file_menu(state: &State, render: &Ctx) -> Html {
     }
 }
 
-struct ScreenCopy {
-    navigation: Html,
-    catalog: Html,
-    heading: Html,
-    files: Html,
-    command: Html,
-    menu: Html,
-    counter: Html,
-    selected: Html,
-    refresh: Html,
-    options: Html,
-}
-
-impl ScreenCopy {
-    fn new<const SERVER: bool>(state: &State, render: &Ctx) -> Self {
-        let title = (state.case.title)(render);
-        let selected = foundation_i18n::text!(render, "Selected photo: {photo}", photo = 2);
-        Self {
-            navigation: foundation_ui_runtime::html! { <NavigationTitle id="language-navigation">Language</NavigationTitle> },
-            catalog: foundation_ui_runtime::html! { <Button id="show-catalog" on:tap={Catalog::<SERVER>}>Components</Button> },
-            heading: foundation_ui_runtime::html! { <SheetTitle id="language-heading">{title}</SheetTitle> },
-            files: foundation_ui_runtime::html! { <SheetTitle id="files-heading">Files</SheetTitle> },
-            command: file_command::<SERVER>(),
-            menu: file_menu(state, render),
-            counter: counter(render),
-            selected: foundation_ui_runtime::html! { <Text id="selected-photo">{selected}</Text> },
-            refresh: foundation_ui_runtime::html! { <Button id="refresh-file-list" on:tap={RefreshList::<SERVER>}>Refresh file list</Button> },
-            options: foundation_ui_runtime::html! { <SheetTitle id="language-options">Language options</SheetTitle> },
-        }
-    }
-}
-
 fn screen<const SERVER: bool>(state: &State, render: &Ctx) -> Html {
-    let copy = ScreenCopy::new::<SERVER>(state, render);
+    let title = (state.case.title)(render);
+    let selected = foundation_i18n::text!(render, "Selected photo: {photo}", photo = 2);
+    let locale = state.locale();
     foundation_ui_runtime::html! {
-        <Stack id="language-case">
-            {copy.navigation}
-            <Scroll>
-                <Stack class="explorer-language" align="start" padding="20" spacing="24">
-                    <Stack align="start" spacing="12">{copy.catalog}{copy.heading}</Stack>
-                    <Stack align="start" spacing="12">
-                        {copy.files}{copy.command}{copy.menu}{file_list(state)}
-                        {copy.counter}{copy.selected}{copy.refresh}
+        <Stack id="language-case" lang={locale.tag()} dir={locale.direction()}>
+            <NavigationTitle id="language-navigation">Language</NavigationTitle>
+            <Scroll id="language-scroll">
+                <Stack id="language-content" class="explorer-language" align="start" padding="20" spacing="24">
+                    <Stack id="language-header" align="start" spacing="12">
+                        <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
+                        <SheetTitle id="language-heading">{title}</SheetTitle>
                     </Stack>
-                    <Stack align="start" spacing="22">
-                        {copy.options}
-                        <Button id="language-en" value="en" on:tap={ChangeLocale::<SERVER>}>{"English"}</Button>
-                        <Button id="language-fr" value="fr" on:tap={ChangeLocale::<SERVER>}>{"Français"}</Button>
-                        <Button id="language-ja" value="ja" on:tap={ChangeLocale::<SERVER>}>{"日本語"}</Button>
-                        <Button id="language-ar" value="ar" on:tap={ChangeLocale::<SERVER>}>{"العربية"}</Button>
+                    <Stack id="language-file-details" align="start" spacing="12">
+                        <SheetTitle id="files-heading">Files</SheetTitle>
+                        {file_command::<SERVER>(state)}{file_menu(state, render)}{file_list(state)}
+                        {counter(render)}
+                        <Text id="selected-photo">{selected}</Text>
+                        <Button id="refresh-file-list" value={state.action_value("")} on:tap={RefreshList::<SERVER>}>Refresh file list</Button>
+                    </Stack>
+                    <Stack id="language-controls" align="start" spacing="22">
+                        <SheetTitle id="language-options">Language options</SheetTitle>
+                        <Button id="language-en" lang="en" dir="ltr" value={state.action_value("en")} on:tap={ChangeLocale::<SERVER>}>{"English"}</Button>
+                        <Button id="language-fr" lang="fr" dir="ltr" value={state.action_value("fr")} on:tap={ChangeLocale::<SERVER>}>{"Français"}</Button>
+                        <Button id="language-ja" lang="ja" dir="ltr" value={state.action_value("ja")} on:tap={ChangeLocale::<SERVER>}>{"日本語"}</Button>
+                        <Button id="language-ar" lang="ar" dir="rtl" value={state.action_value("ar")} on:tap={ChangeLocale::<SERVER>}>{"العربية"}</Button>
                     </Stack>
                 </Stack>
             </Scroll>
@@ -335,12 +391,12 @@ fn render_context(ctx: &Context, state: &State) -> Context {
     Context::for_render_on_platform(snapshot, ctx.surface(), ctx.platform())
 }
 
-fn show_catalog<const SERVER: bool>(ctx: &Context) -> ActionResult {
-    let render = with_state(ctx, |state| render_context(ctx, state))?;
+fn show_catalog<const SERVER: bool>(ctx: &Context, state: &State) -> ActionResult {
+    let render = render_context(ctx, state);
     full_view(
         &render,
         ctx.receiver(),
-        &catalog::<SERVER>(render.inner()),
+        &catalog::<SERVER>(state, render.inner()),
         None::<&()>,
     )
 }
@@ -353,16 +409,23 @@ impl<const SERVER: bool> RenderPlatform for Catalog<SERVER> {
         Some(origin::<SERVER>())
     }
 
-    async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
-        show_catalog::<SERVER>(ctx)
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        #[cfg(all(feature = "server", not(target_family = "wasm")))]
+        if SERVER && event.event_name.is_empty() && event.input_value.is_empty() {
+            return new_document(ctx, CASES[0])?
+                .with(|state| show_catalog::<SERVER>(ctx, state))?;
+        }
+        with_state::<SERVER, _>(ctx, &event.input_value, |state, _| {
+            show_catalog::<SERVER>(ctx, state)
+        })?
     }
 }
 
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 pub(super) fn initial_catalog(ctx: &Context) -> Result<Html, ErrorTrace<ActionError>> {
-    with_state(ctx, |state| {
+    new_document(ctx, CASES[0])?.with(|state| {
         ctx.inner().store(state.render_language());
-        catalog::<true>(ctx.inner())
+        catalog::<true>(state, ctx.inner())
     })
 }
 
@@ -371,8 +434,7 @@ pub(super) fn initial_case(
     ctx: &Context,
     case: LanguageCase,
 ) -> Result<Html, ErrorTrace<ActionError>> {
-    with_state(ctx, |state| {
-        *state = State::new(case);
+    new_document(ctx, case)?.with(|state| {
         ctx.inner().store(state.render_language());
         screen::<true>(state, ctx.inner())
     })
@@ -409,21 +471,17 @@ impl<const SERVER: bool> RenderPlatform for Open<SERVER> {
     }
 
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
-        let case = if event.event_name.is_empty() {
-            self.0
-        } else {
-            CASES
-                .iter()
-                .copied()
-                .find(|case| case.name == event.input_value)
-                .ok_or_else(|| input_error("Choose a registered language case"))?
-        };
-        with_state(ctx, |state| {
-            if state.case.name != case.name {
-                let selected_locale = state.selected_locale;
-                *state = State::new(case);
-                state.selected_locale = selected_locale;
-            }
+        with_state::<SERVER, _>(ctx, &event.input_value, |state, argument| {
+            let case = if event.event_name.is_empty() {
+                self.0
+            } else {
+                CASES
+                    .iter()
+                    .copied()
+                    .find(|case| case.name == argument)
+                    .ok_or_else(|| input_error("Choose a registered language case"))?
+            };
+            state.change_case(case);
             let render = render_context(ctx, state);
             full_view(
                 &render,
@@ -444,27 +502,17 @@ impl<const SERVER: bool> RenderPlatform for ChangeLocale<SERVER> {
     }
 
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
-        let locale = Locale::from_tag(&event.input_value)
-            .ok_or_else(|| input_error("Choose a supported language"))?;
-        with_state(ctx, |state| {
+        with_state::<SERVER, _>(ctx, &event.input_value, |state, argument| {
+            let locale = Locale::from_tag(argument)
+                .ok_or_else(|| input_error("Choose a supported language"))?;
             state.selected_locale = Some(locale);
             let render = render_context(ctx, state);
-            let copy = ScreenCopy::new::<SERVER>(state, render.inner());
-            for (name, view) in [
-                ("language-navigation", copy.navigation),
-                ("show-catalog", copy.catalog),
-                ("language-heading", copy.heading),
-                ("files-heading", copy.files),
-                ("file-command", copy.command),
-                ("file-menu", copy.menu),
-                ("photo-counter", copy.counter),
-                ("selected-photo", copy.selected),
-                ("refresh-file-list", copy.refresh),
-                ("language-options", copy.options),
-            ] {
-                update(ctx, &render, name, view)?;
-            }
-            Ok(())
+            update(
+                ctx,
+                &render,
+                "language-case",
+                screen::<SERVER>(state, render.inner()),
+            )
         })?
     }
 }
@@ -477,8 +525,8 @@ impl<const SERVER: bool> RenderPlatform for RefreshList<SERVER> {
         Some(origin::<SERVER>())
     }
 
-    async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
-        with_state(ctx, |state| {
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        with_state::<SERVER, _>(ctx, &event.input_value, |state, _| {
             state.show_archive = !state.show_archive;
             update(
                 ctx,
@@ -498,8 +546,8 @@ impl<const SERVER: bool> RenderPlatform for OpenFile<SERVER> {
         Some(origin::<SERVER>())
     }
 
-    async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
-        with_state(ctx, |state| {
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        with_state::<SERVER, _>(ctx, &event.input_value, |state, _| {
             if !state.menu_open {
                 state.menu_open = true;
                 state.menu_opens += 1;

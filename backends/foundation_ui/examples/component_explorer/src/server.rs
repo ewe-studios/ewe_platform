@@ -11,6 +11,8 @@ use foundation_wasm_jsruntime::BROWSER_MODULES;
 
 use crate::language;
 
+pub use crate::language::sessions::SessionConfig;
+
 const ASSETS: &str = "/assets/";
 const RUNTIME: &str = "foundation-ui-bootstrap.js";
 const BROWSER_ENTRY: &str = r"
@@ -31,6 +33,7 @@ fn document(view: Html) -> Html {
 /// Return an error if the action or resource route cannot register.
 pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
     crate::install(&ctx);
+    language::install_server(&ctx);
     let mut app = HttpApp::with_context(ctx);
     let catalog = MediaHtmlRoute::new(|request: ViewRequest| async move {
         language::initial_catalog(&request.render_context())

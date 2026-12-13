@@ -194,3 +194,20 @@ Remove the temporary nested browser target link after packaging. See [issue 2257
 
 The Android device manager can include the SDK version twice in the system image path.
 Check that the fixture image path resolves under its selected SDK. See [issue 2258](https://github.com/ewe-studios/ewe_platform/issues/2258).
+
+## Carry the language and direction with the view
+
+The view root holds `lang` and `dir`. Its content inherits both properties.
+Keep the file name as raw text. Each language option can set its own language and direction.
+Replace the named view after a language change. Reuse its action names and keep the current app values.
+The previous vocabulary omits these two properties and still receives the view elements and translated text.
+
+Keep the wire generator path aligned with the crate that serves the browser assets.
+The generator and its tests use `foundation_wasm_jsruntime/runtimes`. See [issue 2266](https://github.com/ewe-studios/ewe_platform/issues/2266).
+
+Allocate a server document when its initial route or catalog action opens. Use the existing action value to return its opaque token.
+Prune idle documents and retire the least recently used idle document at capacity. Keep a document active while an action uses it.
+Check a generated token for a collision before removing another document. Reject missing, invalid and expired tokens.
+
+An interactive Android host negotiates the vocabulary through its compiled Rust Core.
+The Kotlin subscription version does not change that handshake. Rebuild the Native Core library when the vocabulary changes.

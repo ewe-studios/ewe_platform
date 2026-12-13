@@ -74,6 +74,9 @@ pub fn property(
                 .is_some_and(|n| n.eq_ignore_ascii_case(wire_name))
         })
         .ok_or_else(bad)?;
+    if prop == PropId::DIR && !matches!(value, "ltr" | "rtl") {
+        return Err(bad());
+    }
     let v = match prop_kind(prop).ok_or_else(bad)? {
         PropKind::Text => PropValueT::Text(Box::new(table!(TextValueT {
             v: Some(value.to_owned())

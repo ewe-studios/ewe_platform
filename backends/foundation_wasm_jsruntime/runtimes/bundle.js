@@ -6542,6 +6542,8 @@
         PropId2[PropId2["PRESENTATION"] = 17] = "PRESENTATION";
         PropId2[PropId2["UTILITY_CLASSES"] = 18] = "UTILITY_CLASSES";
         PropId2[PropId2["ID"] = 19] = "ID";
+        PropId2[PropId2["LANG"] = 20] = "LANG";
+        PropId2[PropId2["DIR"] = 21] = "DIR";
         return PropId2;
     })(PropId || {});
     var SetProp = class _SetProp {
@@ -9279,7 +9281,7 @@
         unionToUiOperation: unionToUiOperation,
         unionToWebOperation: unionToWebOperation
     };
-    const VOCABULARY_VERSION = 13;
+    const VOCABULARY_VERSION = 14;
     const STRUCTURED_INPUT_VERSION = 9;
     const PROP_KIND = Object.freeze([
         null,
@@ -9300,6 +9302,8 @@
         "Length",
         "Bool",
         null,
+        "Text",
+        "Text",
         "Text",
         "Text"
     ]);
@@ -13187,6 +13191,12 @@
             case "ID":
                 node.setAttribute("id", v);
                 break;
+            case "LANG":
+                node.setAttribute("lang", v);
+                break;
+            case "DIR":
+                node.setAttribute("dir", v);
+                break;
             case "ALIGN":
                 node.style.alignItems = [
                     "flex-start",
@@ -13931,14 +13941,18 @@
                 this.applyNested(reader, index);
                 const replacement = this.node(reader.rootNode(), true);
                 if (this.preserveNamedInput(target, replacement)) return;
-                const restoreFocus = this.document.activeElement === target && [
+                const focused = this.document.activeElement;
+                let nextFocus;
+                if (focused?.tagName === "BUTTON" && focused.id && target.contains(focused) && [
                     mod.SelectorKind.Id,
                     mod.SelectorKind.TypedId
-                ].includes(selector?.kind) && target.tagName === "BUTTON" && replacement.tagName === "BUTTON" && target.id === replacement.id && target.getAttribute("role") === replacement.getAttribute("role");
+                ].includes(selector?.kind)) {
+                    nextFocus = replacement.id === focused.id ? replacement : Array.from(replacement.querySelectorAll("[id]")).find((node)=>node.id === focused.id);
+                }
                 this.discard(target);
                 target.replaceWith(replacement);
-                if (restoreFocus && this.document.activeElement === this.document.body && !replacement.matches(":disabled") && !replacement.closest("[hidden], [inert]")) {
-                    replacement.focus({
+                if (this.document.activeElement === this.document.body && nextFocus?.tagName === "BUTTON" && nextFocus.getAttribute("role") === focused.getAttribute("role") && !nextFocus.matches(":disabled") && !nextFocus.closest("[hidden], [inert]")) {
+                    nextFocus.focus({
                         preventScroll: true
                     });
                 }
@@ -14929,7 +14943,7 @@
         }
         hello() {
             const b = new Builder();
-            const hello = new ClientHelloT(13, Platform.Web, MountSurface.Web, 0n, true, this.deps.server?.requestTag ?? 0n);
+            const hello = new ClientHelloT(14, Platform.Web, MountSurface.Web, 0n, true, this.deps.server?.requestTag ?? 0n);
             return finishRequest(b, new FrameRequestT(null, hello).pack(b), 0n, 0n);
         }
         applyCaps(caps) {
