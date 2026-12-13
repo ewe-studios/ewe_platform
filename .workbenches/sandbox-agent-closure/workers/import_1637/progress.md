@@ -40,6 +40,23 @@ The first wire event still does not carry an identifier. Preserve the open issue
 The #2141 range operations and rename still read all file chunks. Retain this issue independently of #2142.
 The other open items are #1137, #1799, #944, and #945.
 
+### BlobDelta memory on master
+
+The native AMD64 probe uses the same master source, 64-kibibyte storage chunks, and a synthetic memory provider.
+Each process loads its fixture before it resets the resident set size (RSS) peak.
+The range read and range write each request four kibibytes. The rename changes the file name.
+All 15 existing BlobDelta tests pass.
+
+| File size in mebibytes | Extra peak read memory in kibibytes | Extra peak write memory in kibibytes | Extra peak rename memory in kibibytes |
+| --- | ---: | ---: | ---: |
+| 16 | 16,140 | 32,352 | 32,480 |
+| 64 | 65,328 | 130,748 | 130,888 |
+| 143 | 147,148 | 293,692 | 293,748 |
+
+Memory increases with file size. The rename includes memory for the second stored copy until it removes the first copy.
+The raw samples are in `import-1637-master/blob-delta-probe.tsv` on Dark Tower.
+[#2141](https://github.com/ewe-studios/ewe_platform/issues/2141)
+
 ### Native Docker source replay
 
 The #1685 Docker export retains the historical tag and matches its 251,666,944-byte archive size.
