@@ -159,3 +159,30 @@ The read-only boot keeps the disk digest unchanged.
 
 Dark Tower keeps the logs in the assigned lane at `integration-baseline-00b57f359`.
 [Repeat the image check](stories/01-build-image/checks/01-native-image/check.md) · [Sandbox image guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+
+## Task 02 native archive metadata check
+
+On Apple Silicon macOS, all 13 crate acceptance tests pass with the pinned Rust nightly.
+The fixture checks binary Linux file capabilities and user attributes through a second hard link.
+It also checks binary Portable Operating System Interface (POSIX) access control lists and nanosecond modification times.
+Three older sparse map forms and the GNU version 1.0 sparse format preserve data and holes.
+Malformed metadata and limit failures preserve the previous disk.
+
+Independent tools from `e2fsprogs` 1.47.4 confirm a clean fourth extended filesystem (ext4) image.
+The tools read binary capability and user attribute values from the image and match them to the input bytes.
+The tests also verify that input read requests respect the configured 31-byte buffer limit.
+Unknown metadata and attributes that cannot fit one 4,096-byte attribute block return an unsupported data error.
+
+Run the following commands in the assigned Mac worktree.
+Set `EWE_TEST_E2FSPROGS_DIR` to the native tools directory to run the external checks.
+Use the configured Cargo home for this worktree.
+
+```sh
+cargo +nightly-2026-09-20 test --locked --offline --profile uat -p foundation_diskimage
+cargo +nightly-2026-09-20 clippy --locked --offline --profile uat -p foundation_diskimage --all-targets --no-deps -- -D warnings
+cargo +nightly-2026-09-20 fmt -p foundation_diskimage -- --check
+```
+
+All three commands pass.
+The production importer, native Linux and Windows checks, and integrated guest boots remain open.
+See the [metadata acceptance tests](../../backends/foundation_diskimage/tests/acceptance/scenarios.rs).

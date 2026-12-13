@@ -3,6 +3,7 @@
 ## Index
 
 - [Bounded overlay copy](#bounded-overlay-copy)
+- [Native archive metadata](#native-archive-metadata)
 
 ## Bounded overlay copy
 
@@ -34,7 +35,7 @@ The [verification record](verification.md) identifies the staging build, timing 
 
 The guest extractor preserves the security capability attribute and ignores other extended attribute records.
 It rejects old GNU sparse headers.
-The prototype rejects unknown archive extensions. It currently drops fractional modification time.
+The original prototype rejected sparse archives and discarded fractional modification time.
 Add explicit format checks before making the host builder the default.
 
 ## Production importer approval
@@ -42,3 +43,20 @@ Add explicit format checks before making the host builder the default.
 The owner approved Task 02 revision `6a835841f268de7a876a30ca029164f596a55f27` on 13 December 2026.
 The production route must preserve the current store, cache, cancellation, and verification boundaries.
 The next check maps source formats and cache keys before source changes.
+
+## Native archive metadata
+
+An extended attribute stores a named byte value on a file.
+Linux stores file privileges in the `security.capability` attribute.
+The tape archive (tar) extension declares the length of each record.
+Read each record by that length because a binary value can contain a line break or a zero byte.
+Apply these values only to the image.
+
+A sparse file stores data ranges and leaves holes that read as zeros.
+Validate the ordered ranges and charge the logical size against the expansion limit before writing blocks.
+A hard link uses the target inode, so both names retain the same attributes, times, and ranges.
+
+The fourth extended filesystem (ext4) uses one 4,096-byte attribute block per inode in this writer.
+Attribute headers, names, and padding occupy part of that block.
+The builder returns an unsupported data error when a file's attributes do not fit.
+Unknown archive encodings also return an unsupported data error.

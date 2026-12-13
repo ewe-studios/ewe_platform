@@ -14,6 +14,7 @@ use sha2::{Digest as _, Sha256};
 use tempfile::NamedTempFile;
 
 mod ext4;
+mod metadata;
 mod overlay;
 
 /// A disk image build error.
@@ -54,7 +55,8 @@ impl From<std::num::TryFromIntError> for BuildError {
 pub struct Limits {
     /// Largest payload buffer. The default is 32 kibibytes, like Go copy.
     pub buffer_bytes: usize,
-    /// Total payload bytes across all layers. The default is 8 gibibytes.
+    /// Total logical file bytes across all layers, including sparse holes.
+    /// The default is 8 gibibytes.
     pub expanded_bytes: u64,
     /// Total archive entries across all layers. The default is 100,000.
     pub entries: u32,
@@ -62,6 +64,10 @@ pub struct Limits {
     pub path_bytes: usize,
     /// Largest archive end padding. The default is 64 kibibytes.
     pub archive_padding_bytes: usize,
+    /// Largest archive metadata header or sparse map. The default is 128 kibibytes.
+    pub archive_metadata_entry_bytes: usize,
+    /// Total archive metadata across all layers. The default is 16 mebibytes.
+    pub archive_metadata_bytes: u64,
     /// Largest disk. The default is 16 gibibytes.
     pub capacity_bytes: u64,
 }
@@ -102,6 +108,20 @@ impl Limits {
         self
     }
 
+    /// Set the limit for one archive metadata header or sparse map.
+    #[must_use]
+    pub fn with_archive_metadata_entry_bytes(mut self, bytes: usize) -> Self {
+        self.archive_metadata_entry_bytes = bytes;
+        self
+    }
+
+    /// Set the total archive metadata limit.
+    #[must_use]
+    pub fn with_archive_metadata_bytes(mut self, bytes: u64) -> Self {
+        self.archive_metadata_bytes = bytes;
+        self
+    }
+
     /// Set the largest available disk capacity.
     #[must_use]
     pub fn with_capacity_bytes(mut self, bytes: u64) -> Self {
@@ -118,6 +138,8 @@ impl Default for Limits {
             entries: 100_000,
             path_bytes: 4096,
             archive_padding_bytes: 64 * 1024,
+            archive_metadata_entry_bytes: 128 * 1024,
+            archive_metadata_bytes: 16 * 1024 * 1024,
             capacity_bytes: 16 * 1024 * 1024 * 1024,
         }
     }

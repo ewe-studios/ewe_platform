@@ -21,16 +21,20 @@ Map importer routes, archive compatibility, cache keys, and publication before s
 - Rechecked the fixtures and current importer at master revision `00b57f359`.
 - Verified matching Linux, macOS, and Windows disks from the fixed comparison archive.
 - Booted a newly composed Arm64 disk with native Apple Silicon libkrun.
+- Verified native Linux file capabilities, other supported extended attributes, fractional modification times, and sparse files on Apple Silicon.
+- Passed 13 crate acceptance tests. Independent filesystem tools confirmed a clean image and exact binary attribute values.
 
 ## Next
 
-Complete the route map, then connect supported archive streams to the existing store entry point.
+Complete the importer route and its compatibility checks.
+Run native Linux and Windows checks and real guest boots on the integrated candidate.
 
 ## Known gaps
 
-The host builder rejects unknown extensions and sparse archive records.
-The guest extractor keeps the security capability attribute and ignores other extended attributes.
-The host builder drops fractional modification time. Resolve each format difference before changing the default.
+The builder rejects unknown archive extensions and extended attributes that exceed one filesystem attribute block.
+The block is 4,096 bytes and also holds attribute headers, names, and padding.
+The existing guest extractor keeps the security capability attribute and ignores other extended attributes.
+The production import and compatibility checks remain open.
 [Issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
 
 ## Last check report
