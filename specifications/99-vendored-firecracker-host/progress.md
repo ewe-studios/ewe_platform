@@ -794,3 +794,11 @@ The staged Arm64 operator boots the Alpine and agent preset disks with jailed Fi
 The guests report Arm64, Alpine 3.22.8, and the expected kernel releases 6.1.155 and 6.12.62.
 The agent command runs inside each preset guest. The original disk digests match after both runs.
 [Nested Arm64 setup](../../ci/sandbox-agent-demo/nested-arm64.md) · [Hosted Arm64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150731052673)
+
+### Static GNU host name resolution
+
+The Dark Tower static Linux resolver check keeps IPv4, IPv6, scoped address and port behavior.
+A private mount hides getent. The second check reports a typed error for a host name and resolves a numeric address.
+The release package uses the same static Rust compiler target feature for the operator and its dependencies.
+The current hosted package and installed boot are checked on the consolidated release branch.
+[Installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145)
