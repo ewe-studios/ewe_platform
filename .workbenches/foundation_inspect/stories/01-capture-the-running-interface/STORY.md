@@ -22,3 +22,5 @@ When the observer supplies no heading levels, the inspection reports an unknown 
 ## Feature
 
 [Observe the open view](features/01-observe-the-open-view.md).
+
+[Measurement and replay plan](plans/01-observe-the-open-view.md)

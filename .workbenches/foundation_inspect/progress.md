@@ -2,6 +2,40 @@
 
 The [approved specification](../../specifications/runtime-design-checks.md) defines the inspection contracts.
 
+## Current validation on master
+
+- The [coverage matrix](coverage.md) matches all 62 pinned source identifiers, surfaces, and severities.
+- Two rules have executable evidence. The other 60 need observation adapters, evaluators, and acceptance suites.
+- The browser collector keeps partial separator counts and identifies each limit that stops collection.
+- The Rust rule reports unknown for a partial count. The Chromium tests increase each limit and replay the earlier observation.
+- The Rust acceptance driver serves the runtime from its current source directory. Both application profiles pass.
+- The browser and Rust suite passes 25 acceptance cases, one live named-element case, and two window contract cases.
+- The runtime generator verifies the JavaScript tools bundle and its two updated inspection modules.
+- Both WebAssembly (Wasm) guest suites pass all nine shared rule examples in Chromium.
+- Three mobile image sampling and color checks pass in a native Rust build.
+- The macOS desktop inspection target builds. The live application takes foreground focus when it starts.
+- The browser polling code uses bounded duration subtraction. Its smoke test and three runtime helper tests pass.
+- Strict Clippy passes for Foundation Browser and Foundation Inspect. Cargo reports two existing manifest warnings.
+- Follow the [release conditions](RELEASE.md) before claiming support on another host.
+
+Track partial separator evidence in [issue 1885](https://github.com/ewe-studios/ewe_platform/issues/1885).
+Track the runtime acceptance path in [issue 2158](https://github.com/ewe-studios/ewe_platform/issues/2158).
+Track the browser timeout lint in [issue 2165](https://github.com/ewe-studios/ewe_platform/issues/2165).
+
+### Open checks
+
+- Run the desktop cases in a test display session. The macOS build check provides no live observations.
+- Obtain fresh Android and iOS device reports and captures. The historic report directories are absent here.
+- The assigned inspection worker, `inspection_owner`, owns the iOS report export repair.
+  The current Hello export keeps the images but omits the reports required for replay. [Issue 2164](https://github.com/ewe-studios/ewe_platform/issues/2164)
+- Manage the shared build storage separately. The status check reports 359,636 megabytes against its 80 gigabyte limit.
+
+### Bundle integration
+
+The switch change in [pull request 2151](https://github.com/ewe-studios/ewe_platform/pull/2151) also updates the generated tools bundle.
+When both changes enter one checkout, combine their source changes and run the runtime generator again.
+Run the profile checks against the regenerated bundle.
+
 ## Android device evidence
 
 - The device host fixture exposes named controls for the greeting and refresh button.

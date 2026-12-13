@@ -6,7 +6,7 @@
     reason = "Test DSL keeps receiver and fixture shapes uniform"
 )]
 
-use ewe_specs::{Fixture, scenario, specification};
+use ewe_specs::{scenario, specification, Fixture};
 
 use super::protocol_drivers::{
     browser::Browser,
@@ -51,11 +51,10 @@ where
         &mut self,
         profile: ApplicationProfile,
     ) -> ApplicationProfile {
-        assert!(
-            self.fixture
-                .protocol_driver()
-                .application_is_packaged(profile)
-        );
+        assert!(self
+            .fixture
+            .protocol_driver()
+            .application_is_packaged(profile));
         profile
     }
 
@@ -67,6 +66,7 @@ where
         assert_eq!(startup.application_text, "Accounts");
         assert!(!startup.inspection_available);
         assert_eq!(startup.inspected_heading, None);
+        assert_eq!(startup.partial_copy, None);
         assert_eq!(startup.loaded_scripts, [BrowserScript::Application]);
     }
 
@@ -74,6 +74,7 @@ where
         assert_eq!(startup.application_text, "Accounts");
         assert!(startup.inspection_available);
         assert_eq!(startup.inspected_heading.as_deref(), Some("Accounts"));
+        assert_eq!(startup.partial_copy, Some(true));
         assert_eq!(
             startup.loaded_scripts,
             [BrowserScript::ApplicationWithTools]

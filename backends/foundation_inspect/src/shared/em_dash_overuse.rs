@@ -38,6 +38,15 @@ pub(super) fn evaluate(snapshot: &Snapshot, settings: &RuleSettings) -> CheckRes
         return result;
     };
 
+    if !copy.separator_limits.is_empty() {
+        result.status = Status::Unknown;
+        result.inputs["separator_limits"] = json!(copy.separator_limits);
+        result
+            .notes
+            .push("The list separator count is incomplete.".into());
+        return result;
+    }
+
     let text = collapse_whitespace(&copy.text);
     let adjusted = count_dashes(&text).saturating_sub(copy.separator_count as usize);
     let text_len = text.encode_utf16().count();

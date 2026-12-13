@@ -12,8 +12,8 @@ fn selects_the_runtime_file_names() {
 fn loads_the_bundled_runtime_sources() {
     let production = runtime_source(Runtime::Production);
     let tools = runtime_source(Runtime::Tools);
-    assert!(!production.is_empty());
-    assert!(!tools.is_empty());
+    assert_ne!(production, b"");
+    assert_ne!(tools, b"");
     assert_ne!(production, tools);
 }
 
