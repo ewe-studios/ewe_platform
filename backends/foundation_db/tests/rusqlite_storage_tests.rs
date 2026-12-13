@@ -20,16 +20,14 @@ async fn memory() -> RusqliteStore {
 }
 
 async fn count(store: &RusqliteStore) -> i64 {
-    store
+    let rows = store
         .query("SELECT count(*) FROM items", &[])
         .await
         .unwrap()
-        .next()
+        .collect_all()
         .await
-        .unwrap()
-        .unwrap()
-        .get(0)
-        .unwrap()
+        .unwrap();
+    rows[0].get(0).unwrap()
 }
 
 #[test]
@@ -277,6 +275,21 @@ fn rejects_operations_above_the_queue_capacity() {
         ));
         assert!(cursor.next().await.unwrap().is_ok());
         assert!(cursor.next().await.is_none());
+        store
+            .execute_batch("CREATE TABLE items (value INTEGER)")
+            .await
+            .unwrap();
+        for value in 0..16 {
+            assert!(matches!(
+                store.query("SELECT * FROM missing", &[]).await,
+                Err(StorageError::Rusqlite(_))
+            ));
+            store
+                .execute("INSERT INTO items VALUES (?)", &[DataValue::Integer(value)])
+                .await
+                .unwrap();
+        }
+        assert_eq!(count(&store).await, 16);
         store.close().await.unwrap();
     });
 }

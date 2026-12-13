@@ -154,3 +154,11 @@ An owner can exit after a write starts. The client reports an unknown outcome an
 Native applications must keep libsql and bundled SQLite in separate executable files. See [issue 2221](https://github.com/ewe-studios/ewe_platform/issues/2221).
 The client rejects a reply from an earlier owner with the same request number.
 Two failed opens of a damaged browser database leave its bytes unchanged.
+
+## Release SQLite capacity before completion
+
+Linux can receive the last cursor reply before the worker releases its queue slot.
+A caller at capacity one then gets a queue error after it drains the cursor.
+Release the statement, queue slot and connection lease before sending the terminal reply.
+Apply the same ordering to write results and query startup errors.
+See [issue 2223](https://github.com/ewe-studios/ewe_platform/issues/2223).

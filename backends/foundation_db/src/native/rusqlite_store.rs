@@ -43,8 +43,8 @@ enum Operation {
 
 struct Command {
     operation: Operation,
-    _admission: SemaphoreGuardArc,
-    _lease: MutexGuardArc<()>,
+    admission: SemaphoreGuardArc,
+    lease: MutexGuardArc<()>,
 }
 
 #[derive(Clone)]
@@ -136,8 +136,8 @@ impl RusqliteStore {
         self.commands
             .send(Command {
                 operation,
-                _admission: admission,
-                _lease: lease,
+                admission,
+                lease,
             })
             .await
             .map_err(|_| worker_closed())
@@ -328,9 +328,18 @@ fn run_worker(
     if opened.try_send(Ok(())).is_err() {
         return;
     }
-    while let Ok(command) = operations.recv_blocking() {
+    while let Ok(Command {
+        operation,
+        admission,
+        lease,
+    }) = operations.recv_blocking()
+    {
         let timeout = config.lock_timeout();
-        match command.operation {
+        let release = || {
+            drop(admission);
+            drop(lease);
+        };
+        match operation {
             Operation::Query {
                 sql,
                 params,
@@ -338,7 +347,7 @@ fn run_worker(
                 expired,
                 ready,
             } => {
-                run_query(
+                let terminal = run_query(
                     &connection,
                     ctx,
                     config,
@@ -348,12 +357,17 @@ fn run_worker(
                     &expired,
                     &ready,
                 );
+                release();
+                if let Some(terminal) = terminal {
+                    terminal.reply(&ready);
+                }
             }
             Operation::Execute(sql, params, reply) => {
                 if !reply.is_closed() {
                     let result = with_busy_deadline(ctx, timeout, || {
                         Ok(connection.execute(&sql, bind(&params))? as u64)
                     });
+                    release();
                     let _ = reply.try_send(result);
                 }
             }
@@ -361,6 +375,7 @@ fn run_worker(
                 if !reply.is_closed() {
                     let result =
                         with_busy_deadline(ctx, timeout, || Ok(connection.execute_batch(&sql)?));
+                    release();
                     let _ = reply.try_send(result);
                 }
             }
@@ -373,9 +388,13 @@ fn run_worker(
                             config.max_batch_len(),
                         )
                     });
-                    let _ = reply.try_send(result);
-                    if !connection.is_autocommit() {
+                    let closed = !connection.is_autocommit();
+                    if closed {
                         operations.close();
+                    }
+                    release();
+                    let _ = reply.try_send(result);
+                    if closed {
                         return;
                     }
                 }
@@ -385,8 +404,27 @@ fn run_worker(
                     .close()
                     .map_err(|(_, error)| StorageError::from(error));
                 operations.close();
+                release();
                 let _ = reply.try_send(result);
                 return;
+            }
+        }
+    }
+}
+
+enum QueryTerminal {
+    Start(StorageError),
+    Read(RowRequest, StorageResult<Option<SqlRow>>),
+}
+
+impl QueryTerminal {
+    fn reply(self, ready: &Reply<()>) {
+        match self {
+            Self::Start(error) => {
+                let _ = ready.try_send(Err(error));
+            }
+            Self::Read(reply, row) => {
+                let _ = reply.try_send(row);
             }
         }
     }
@@ -405,14 +443,11 @@ fn run_query(
     requests: &Receiver<RowRequest>,
     expired: &AtomicBool,
     ready: &Reply<()>,
-) {
+) -> Option<QueryTerminal> {
     let mut statement =
         match with_busy_deadline(ctx, config.lock_timeout(), || Ok(connection.prepare(sql)?)) {
             Ok(statement) => statement,
-            Err(error) => {
-                let _ = ready.try_send(Err(error));
-                return;
-            }
+            Err(error) => return Some(QueryTerminal::Start(error)),
         };
     let columns = statement
         .column_names()
@@ -420,32 +455,27 @@ fn run_query(
         .collect::<Vec<_>>();
     let mut rows = match statement.query(bind(params)) {
         Ok(rows) => rows,
-        Err(error) => {
-            let _ = ready.try_send(Err(error.into()));
-            return;
-        }
+        Err(error) => return Some(QueryTerminal::Start(error.into())),
     };
-    if ready.try_send(Ok(())).is_err() {
-        return;
-    }
+    ready.try_send(Ok(())).ok()?;
     loop {
         let reply = match block_on(with_timeout(requests.recv(), config.idle_timeout(), ctx)) {
             Ok(Ok(reply)) => reply,
-            Ok(Err(_)) => return,
+            Ok(Err(_)) => return None,
             Err(_) => {
                 expired.store(true, Ordering::Release);
-                return;
+                return None;
             }
         };
         if reply.is_closed() {
-            return;
+            return None;
         }
         let row = with_busy_deadline(ctx, config.lock_timeout(), || {
             rows.next()?.map(|row| owned_row(&columns, row)).transpose()
         });
-        let done = !matches!(row, Ok(Some(_)));
-        if reply.try_send(row).is_err() || done {
-            return;
+        if !matches!(row, Ok(Some(_))) {
+            return Some(QueryTerminal::Read(reply, row));
         }
+        reply.try_send(row).ok()?;
     }
 }

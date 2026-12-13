@@ -202,3 +202,10 @@ A separate mixed-feature test confirms that the SQLite guard rejects the file op
 The linker reports duplicate symbols in that test. Gallery's native dependency graph contains bundled SQLite and excludes libsql.
 The package inventory includes both new browser crates and enables their WebAssembly build checks.
 See the [browser check](checks/browser-rusqlite/check.md) and the [SQLite usage guide](../../backends/foundation_db/docs/rusqlite.md).
+
+## Native SQLite completion order, 14 December 2026
+
+Six native checks pass on macOS and Linux. Strict Clippy passes on macOS.
+The Linux check runs in the existing x86-64 Kiri container.
+The queue capacity test covers cursor completion, query errors and repeated writes.
+See [issue 2223](https://github.com/ewe-studios/ewe_platform/issues/2223).
