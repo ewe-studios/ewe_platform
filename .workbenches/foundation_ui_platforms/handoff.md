@@ -25,7 +25,7 @@ The Android example run covers starter applications. The workbench still needs t
 Run these commands from the assigned worktree on the Mac. Use the configured target link.
 
 ```sh
-export CARGO_HOME=/Volumes/MacMaster/cargoHomes/foundation-ui-platforms
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
 cargo test --locked -p foundation_i18n -p foundation_i18n_build -p foundation_i18n_consumer -p foundation_ui_template
 cargo test --locked -p foundation_ui_runtime --test integration view_
 cargo test --locked -p foundation_ui_http --test integration first_document_resolves_only_display_text
@@ -35,6 +35,7 @@ cargo test --locked -p foundation_ui_native --features test-infrastructure --tes
 ```
 
 Run the [source map check](checks/source-map/check.md) after workbench edits.
+Use the [web component review](web-components.md) to find tests and reuse for each browser control.
 The catalog consumer builds and resolves translated templates in a full view and a named update.
 The scanner checks both conditional branches and keeps private values out of the catalog.
 Use qualified macro paths. The scanner reports direct imports of bare macro names.

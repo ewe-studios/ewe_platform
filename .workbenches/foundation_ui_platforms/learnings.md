@@ -62,3 +62,7 @@ Use separate author keys when messages share a source pattern and have different
 A missing default stores the source pattern. An empty reviewed value stays empty.
 Cargo repeats a build if it watches a missing file. Watch the package directory to detect new catalog files.
 The unchanged consumer build stays fresh after this change. See [issue 2163](https://github.com/ewe-studios/ewe_platform/issues/2163).
+
+The web component crate supplies browser presentation. The portable switch uses the shared wire vocabulary and a named action.
+A behavior name can reach several hosts. The component still needs a host control and a matching interaction check on each one.
+The numeric field stores a number, so its committed value cannot retain text with trailing characters during correction.

@@ -9,7 +9,7 @@ stack: [rust, swift, kotlin, javascript]
 
 ## Component and Base catalog
 
-[Full component list with named parts](catalog.md) · [Source map](source-map.md) · [Verification status](handoff.md)
+[Full component list with named parts](catalog.md) · [Source map](source-map.md) · [Web component review](web-components.md) · [Verification status](handoff.md)
 
 Open a story number for its rules, source lines and validation steps. The columns list the exact Kit module names.
 One module can supply several controls. For example, `button` supplies Button, ButtonGroup, DropdownButton, Toggle and ToggleGroup.

@@ -65,3 +65,7 @@ The build keeps reviewed inputs and accepts both generated formats as input.
 On macOS, 15 generator tests, seven consumer tests, formatting and strict linting pass.
 A Cargo build checks source and catalog changes. Restoring the inputs restores both output files byte for byte.
 An unchanged consumer build stays fresh. See [issue 2163](https://github.com/ewe-studios/ewe_platform/issues/2163).
+
+The [web component review](web-components.md) maps each browser control and behavior to the eight stories.
+The review records 53 passing Rust component tests, three passing matrix tests, and 206 passing Node tests on macOS.
+The Chrome switch result supplies real browser evidence for the portable control. The other host cases remain open.
