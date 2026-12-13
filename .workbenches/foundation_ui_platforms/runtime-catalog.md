@@ -76,7 +76,7 @@ The target `foundation_ui/gpui` core owns reusable desktop capabilities and tool
 
 1. Move the inspector, process support and platform dependencies together. Keep inspection optional for desktop builds.
 2. Keep reusable focus, input and accessibility mappings in the desktop core. Let the host own windows and frame delivery.
-3. Preserve the [native test exports](../../backends/foundation_ui_native/src/test_infrastructure/desktop.rs). Switch both [native feature paths](../../backends/foundation_ui_native/Cargo.toml) and [inspection tests](../../backends/foundation_ui_native/tests/inspection_spec) together.
+3. Preserve the [native test exports](../../backends/foundation_ui_native/src/infrastructure/testing/desktop.rs). Switch both [native feature paths](../../backends/foundation_ui_native/Cargo.toml) and [inspection tests](../../backends/foundation_ui_native/tests/inspection_spec) together.
 4. Keep the dependency direction from `foundation_ui_native` to `foundation_ui`. Prevent a return dependency, including optional features.
 5. Update workspace membership, [build checks](../../ci/packages.toml) and lockfiles. Remove the old package after consumers migrate.
 6. Check the default and inspection builds. Check that browser and mobile builds exclude desktop tooling.

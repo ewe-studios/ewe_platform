@@ -36,7 +36,7 @@ pub(crate) struct AndroidGreetingDriver {
     adb: ProcessCommand,
     options: Options,
     session: Option<android::ApplicationSession>,
-    server: Option<foundation_ui_native::test_infrastructure::ServerStub>,
+    server: Option<foundation_ui_native::infrastructure::testing::ServerStub>,
 }
 
 impl Default for AndroidGreetingDriver {
@@ -95,7 +95,7 @@ impl GreetingProtocol for AndroidGreetingDriver {
             .expect("install the fixture effects");
         ctx.store(foundation_ui_runtime::view::ViewIds::range(1, u32::MAX));
         let server = blocking::unblock(move || {
-            foundation_ui_native::test_infrastructure::ServerStub::start(ctx, None)
+            foundation_ui_native::infrastructure::testing::ServerStub::start(ctx, None)
         })
         .await
         .expect("start the fixture server");

@@ -99,6 +99,11 @@ The saved capture test can check window pixel sampling without opening an applic
 Use desktop target dependency tables and an optional feature to keep the observer out of portable builds.
 The compile check verifies the native test exports. The live Gallery test must verify local and server window behavior.
 
+## Native test infrastructure
+
+The test modules can move under `infrastructure::testing` without changing the fixture types.
+The previous import path aliases the new module under the same feature and target gates.
+
 ## Native acceptance checkout
 
 The Hello and Greeting Git trees match across both checkouts. The parent test directory differs because the platform branch adds Choose.

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use foundation_context::Ctx;
 use foundation_netio::shared::http::{SimpleMethod, SimpleResponse};
 use foundation_ui_http::{Html, MediaHtmlRoute, ViewError};
-use foundation_ui_native::{test_infrastructure::ServerStub, NativeCore, NativePlatform};
+use foundation_ui_native::{infrastructure::testing::ServerStub, NativeCore, NativePlatform};
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction},
     html,

@@ -4,7 +4,7 @@ use crate::infra::fixtures::media_route;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use foundation_core::valtron::valtron_test;
 use foundation_netio::{shared::http::SimpleHeader, PreparedRequestBuilder};
-use foundation_ui_native::{test_infrastructure::ServerStub, NativePlatform};
+use foundation_ui_native::{infrastructure::testing::ServerStub, NativePlatform};
 use foundation_ui_runtime::network::client_hello;
 use foundation_ui_wire::{
     read_frame, writer::ClientCaps, Frame, PlacementKind, Platform, PropId, WireLimits,

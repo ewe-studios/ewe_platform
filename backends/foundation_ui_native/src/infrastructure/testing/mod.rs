@@ -664,12 +664,10 @@ impl ServerStub {
                 let handler = handler.clone();
                 async move {
                     let response = handler.respond(&ctx, request).await?;
-                    let frame = match response {
-                        Response::Frame(FrameBody::Stream(frame))
-                        | Response::Frame(FrameBody::Encoded(frame)) => frame,
-                        _ => {
-                            return Err(ViewError::Render("Expected an action frame".into()));
-                        }
+                    let Response::Frame(FrameBody::Stream(frame) | FrameBody::Encoded(frame)) =
+                        response
+                    else {
+                        return Err(ViewError::Render("Expected an action frame".into()));
                     };
                     let mut bytes = Vec::new();
                     StreamFrameWriter::length_prefixed(&mut bytes)

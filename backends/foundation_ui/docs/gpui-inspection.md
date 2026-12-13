@@ -9,7 +9,7 @@ Use the same inspector to read named text, measure bounds, send input or capture
 The inspector owns the capture directory and application process. Await `shutdown` at the end of the test.
 
 Use `DesktopApplication::inspect` when the test needs the shared window facts from `foundation_inspect`.
-Existing native tests can use `foundation_ui_native::test_infrastructure::desktop` for fixture and server setup.
+Existing native tests can use `foundation_ui_native::infrastructure::testing::desktop` for fixture and server setup.
 
 ## Platform observers
 

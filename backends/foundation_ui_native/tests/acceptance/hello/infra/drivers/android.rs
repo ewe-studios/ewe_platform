@@ -20,7 +20,7 @@ use foundation_ui_native::tasks::{
     NativeBuildEnv,
 };
 
-use foundation_ui_native::test_infrastructure::{
+use foundation_ui_native::infrastructure::testing::{
     IndexRepresentation, RemoteApplication, ServerStub,
 };
 

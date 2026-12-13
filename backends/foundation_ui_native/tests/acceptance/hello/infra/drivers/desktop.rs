@@ -8,7 +8,7 @@ use std::{
 
 use foundation_ui_native::{
     desktop::{DesktopNode, DesktopView},
-    test_infrastructure::{
+    infrastructure::testing::{
         desktop::{
             ElementRole, ElementSelector, PixelSample, TextChange, WindowInspector,
             WindowObservation, WindowRequest,

@@ -24,6 +24,6 @@ The saved capture test reads the first and last pixels and rejects a position ou
 The native test executable must link against the new inspection exports.
 The default `foundation_ui` tree contains only `foundation_ui`. The browser and mobile trees exclude the desktop inspection dependencies.
 
-Run the native test executable in the isolated sessions defined by the [native test guide](../../../../backends/foundation_ui_native/docs/usage/testing.md).
-Use Dark Tower for Linux X11, Linux Wayland and Windows. Use an isolated session for macOS.
-Record the platform, command, result and captures. Keep compile evidence distinct from a live window observation.
+Use the [Gallery acceptance plan](../../../ewe_desktop_ui/stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md) for live observation in local and server modes.
+Use Dark Tower for Linux X11, Linux Wayland and Windows. Use a visible macOS session and reserve an isolated session for any input tests.
+Record the platform, command, result and captures. Keep compile evidence distinct from a live Gallery observation.

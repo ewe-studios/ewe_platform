@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use foundation_netio::shared::http::{SimpleMethod, SimpleResponse};
 use foundation_ui_http::MediaHtmlRoute;
-use foundation_ui_native::test_infrastructure::{ServerStub, APP_ASSET_PREFIX};
+use foundation_ui_native::infrastructure::testing::{ServerStub, APP_ASSET_PREFIX};
 use foundation_wasm_jsruntime::{DirectoryData, Embedded};
 
 use super::{application, web};
@@ -70,7 +70,7 @@ pub(crate) async fn register_assets(server: &ServerStub, runtime: &str) {
         .expect("prepare the fixture stylesheet");
     assert_eq!(
         status,
-        foundation_ui_native::test_infrastructure::Status::NoContent
+        foundation_ui_native::infrastructure::testing::Status::NoContent
     );
 }
 

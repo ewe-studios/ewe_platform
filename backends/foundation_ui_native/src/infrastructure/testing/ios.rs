@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 
 use crate::tasks::device::ios::Simulator;
 
-/// A loopback service for one XCTest case.
+/// A loopback service for one `XCTest` case.
 pub struct Mailbox<T> {
     server: TestHttpServer,
     commands: Arc<Mutex<VecDeque<String>>>,
@@ -66,13 +66,14 @@ impl<T: DeserializeOwned + Send + 'static> Default for Mailbox<T> {
 }
 
 impl<T> Mailbox<T> {
-    /// Return the address for the XCTest command service.
+    /// Return the address for the `XCTest` command service.
     #[must_use]
     pub fn address(&self) -> String {
         self.server.url("")
     }
 
     /// Run the simulator test while its host requests observations.
+    #[must_use]
     pub fn start(self, simulator: Simulator, command: ProcessCommand) -> TestSession<T> {
         let (done, finished) = async_channel::bounded(1);
         let runner = Box::pin(simulator.clone().supervise(command, async move {
@@ -138,7 +139,7 @@ impl<T> TestSession<T> {
         }
     }
 
-    /// Ask XCTest to finish and wait for the result.
+    /// Ask `XCTest` to finish and wait for the result.
     ///
     /// # Errors
     /// Returns a runner or completion channel error.
@@ -146,7 +147,7 @@ impl<T> TestSession<T> {
         self.finish_with_attachments(None).await
     }
 
-    /// Ask XCTest to finish, wait for the result, and export requested attachments.
+    /// Ask `XCTest` to finish, wait for the result, and export requested attachments.
     ///
     /// # Errors
     /// Returns a runner, completion channel, or attachment export error.

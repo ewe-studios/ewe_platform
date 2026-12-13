@@ -1,7 +1,7 @@
 //! The fixtures that bind a Hello host to its driver.
 
 use ewe_specs::AsyncFixture;
-use foundation_ui_native::test_infrastructure::RemoteApplication;
+use foundation_ui_native::infrastructure::testing::RemoteApplication;
 
 use crate::infra::drivers::server::RemoteHelloDriver;
 

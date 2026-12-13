@@ -2,7 +2,7 @@
 
 use std::process::Command;
 
-use foundation_ui_native::test_infrastructure::desktop::{
+use foundation_ui_native::infrastructure::testing::desktop::{
     DesktopApplication, DesktopError, WindowRequest,
 };
 

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use foundation_ui_native::test_infrastructure::{
+use foundation_ui_native::infrastructure::testing::{
     RemoteApplication, RemoteFixture, RemoteObservation,
 };
 

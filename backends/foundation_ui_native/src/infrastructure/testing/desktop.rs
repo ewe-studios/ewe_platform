@@ -112,7 +112,8 @@ impl DesktopApplication {
                 .into());
             }
             timer.sleep_until(ctx.clone(), now + interval).await;
-            request.timeout_millis = (remaining - interval)
+            request.timeout_millis = remaining
+                .saturating_sub(interval)
                 .as_millis()
                 .try_into()
                 .unwrap_or(u64::MAX)

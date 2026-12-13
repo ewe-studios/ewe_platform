@@ -22,15 +22,15 @@ use foundation_core::env as host_env;
 use foundation_mobile::inspection::read_text_attachment;
 use foundation_tasks::{TaskContext, TaskEnv, TaskError, TaskResult};
 use foundation_testing::http::{HttpResponse, TestHttpServer};
+use foundation_ui_native::infrastructure::testing::{
+    IndexRepresentation, RemoteApplication, ServerStub,
+};
 use foundation_ui_native::tasks::{
     device::ios::{
         destination_id, stage_application, stage_project, Simulator, SimulatorApplication,
     },
     fixture::{lock_prepared, prepare_target, FixtureTarget, PreparedTarget},
     NativeBuildEnv,
-};
-use foundation_ui_native::test_infrastructure::{
-    IndexRepresentation, RemoteApplication, ServerStub,
 };
 
 pub(crate) struct IosDriver {

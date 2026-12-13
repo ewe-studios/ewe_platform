@@ -11,7 +11,7 @@ use foundation_netio::{
     },
     PreparedRequestBuilder,
 };
-use foundation_ui_native::test_infrastructure::{
+use foundation_ui_native::infrastructure::testing::{
     Exchange, PreparedResponse, Selection, ServerStub,
 };
 use foundation_ui_wire::{ops, MessageT};

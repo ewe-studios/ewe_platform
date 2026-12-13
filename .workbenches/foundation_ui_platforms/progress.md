@@ -121,6 +121,19 @@ The command output is under `.artefacts/foundation-ui-platforms/gpui-inspection-
 Use Gallery alone for live acceptance in both local and server modes. Its desktop registration remains open.
 Dark Tower accepts the configured Secure Shell (SSH) connection. Sway, Xvfb, xprop, grim, xdotool and wtype are installed.
 
+## Move the native test infrastructure
+
+Use `foundation_ui_native::infrastructure::testing` for shared native test fixtures.
+The `test-infrastructure` feature still enables these fixtures. The previous public import path aliases the same module.
+The native test imports and [test guide](../../backends/foundation_ui_native/docs/usage/testing.md) use the new path.
+The move also resolves eight lint findings in the relocated fixtures.
+
+Formatting, strict lint for the test fixture feature, and the default native build pass on macOS.
+The native acceptance targets compile. Three loopback server fixture tests pass. The Gallery acceptance target compiles with the new fixture imports.
+The broader lint check reports 15 findings in existing native task code. See [issue 2202](https://github.com/ewe-studios/ewe_platform/issues/2202).
+The all-target inspection build reports a feature-gated dependency warning. See [issue 2201](https://github.com/ewe-studios/ewe_platform/issues/2201).
+Use the output under `.artefacts/foundation-ui-platforms/native-infrastructure-testing/` to review the checks.
+
 ## Native acceptance checkout
 
 The platform branch contains all 76 Hello and Greeting acceptance files from `gpui-renderer` at `0d2e437fa`.

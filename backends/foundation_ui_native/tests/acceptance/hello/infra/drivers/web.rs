@@ -10,7 +10,7 @@ use std::{panic::AssertUnwindSafe, time::Duration};
 
 use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig, Page};
 use foundation_context::Ctx;
-use foundation_ui_native::test_infrastructure::{
+use foundation_ui_native::infrastructure::testing::{
     IndexRepresentation, RemoteApplication, ServerStub,
 };
 use foundation_wasm_jsruntime::{DirectoryData, Embedded};
@@ -79,7 +79,7 @@ async fn register_assets_with_runtime(server: &ServerStub, runtime: &str) {
         .expect("prepare the fixture stylesheet");
     assert_eq!(
         status,
-        foundation_ui_native::test_infrastructure::Status::NoContent
+        foundation_ui_native::infrastructure::testing::Status::NoContent
     );
 }
 
