@@ -130,6 +130,13 @@ fn copy(key: &str, ctx: &Ctx) -> Option<(Cow<'static, str>, Cow<'static, str>)> 
                 "Remove a pending attachment before its retry completes."
             ),
         ),
+        _ => return copy_navigation(key, ctx),
+    };
+    Some(copy)
+}
+
+fn copy_navigation(key: &str, ctx: &Ctx) -> Option<(Cow<'static, str>, Cow<'static, str>)> {
+    let copy = match key {
         "focused-command" => (
             foundation_i18n::text!(ctx, "Use a focused command"),
             foundation_i18n::text!(ctx, "Send a command to the focused control."),

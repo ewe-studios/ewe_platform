@@ -39,6 +39,10 @@ const INITIAL_DRAFT: &str = "I will review the brief.";
 const INITIAL_DOCUMENT: &str = "Project brief\nAdd one review note.";
 
 #[derive(Debug, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The controls store independent sample choices"
+)]
 pub(super) struct State {
     attachment: Option<Attachment>,
     held: Option<AttachmentAttempt>,
@@ -171,6 +175,10 @@ struct ServerField;
 
 #[foundation_ui_runtime::view_defaults(name = "edit_explorer_message_sample")]
 impl RenderPlatform for LocalField {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         field::<false, _>(ctx, "", &event)
     }
@@ -185,6 +193,10 @@ impl RenderPlatform for ServerField {
         Some(Origin::Server)
     }
 
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
         field::<true, _>(ctx, &event.state, &event)
     }

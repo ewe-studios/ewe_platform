@@ -5,9 +5,9 @@ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroU32};
 use foundation_context::Ctx;
 use foundation_ui::{
     components::{
+        menus::{DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
         ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, Slider, Switch,
         Toggle, Toolbar,
-        menus::{DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
     },
     shared::{
         slider::{SliderRange, SliderScale},
@@ -16,18 +16,18 @@ use foundation_ui::{
 };
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{RenderPlatform, template_types::Html, typed_action_reference},
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 use foundation_ui_wire::MountSurface;
 
 use crate::{
     catalog::replace_sample_target,
-    document::{Document, input_error, with_state},
+    document::{input_error, with_state, Document},
 };
 
 use super::{
-    Category, Panel, Site,
     sample_actions::{self, Family, Update},
+    Category, Panel, Site,
 };
 
 #[derive(Debug, Default)]
@@ -45,6 +45,10 @@ struct MenuSample {
 }
 
 #[derive(Debug, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The controls store independent sample choices"
+)]
 pub(super) struct State {
     picker: BTreeMap<&'static str, Picker>,
     menu: BTreeMap<&'static str, MenuSample>,
@@ -144,7 +148,7 @@ impl Family for Commands {
                     }
                     "more" => menu.nested = !menu.nested,
                     "primary" if key == "DropdownButton" => {
-                        menu.result = Some("Default export".into())
+                        menu.result = Some("Default export".into());
                     }
                     "search" | "report" => {
                         menu.result = Some(
@@ -376,71 +380,81 @@ fn change_action<const SERVER: bool>() -> String {
     }
 }
 
+fn change_picker<const SERVER: bool, T>(
+    ctx: &Context,
+    document: &mut Document,
+    event: &Interaction<T>,
+) -> Option<ActionResult> {
+    for key in ["Combobox", "Command", "Select", "Toolbar"] {
+        let Ok(site) = Site::for_panel(document, key) else {
+            continue;
+        };
+        let prefix = picker_prefix(key);
+        let query = format!("{prefix}-query");
+        let trigger = format!("{prefix}-trigger");
+        let input = event.input_value.as_str();
+        if event.event_name == "change" && site.owns(document, &query, event) {
+            let picker = document
+                .panel_state
+                .settings_samples
+                .picker
+                .entry(key)
+                .or_default();
+            input.clone_into(&mut picker.query);
+            return Some(replace_sample_target::<SERVER>(
+                ctx,
+                document,
+                key,
+                site,
+                &format!("{prefix}-results"),
+            ));
+        }
+        if event.event_name == "tap" && site.owns(document, &trigger, event) {
+            let picker = document
+                .panel_state
+                .settings_samples
+                .picker
+                .entry(key)
+                .or_default();
+            picker.open = match input {
+                "open" => true,
+                "close" => false,
+                _ => return Some(Err(input_error("Open or close the named picker"))),
+            };
+            picker.query.clear();
+            return Some(site.replace::<SERVER>(ctx, document, key));
+        }
+        if matches!(event.event_name.as_str(), "tap" | "change")
+            && options(key).iter().any(|&(value, _, enabled)| {
+                enabled
+                    && value == input
+                    && site.owns(document, &format!("{prefix}-{value}"), event)
+            })
+        {
+            let picker = document
+                .panel_state
+                .settings_samples
+                .picker
+                .entry(key)
+                .or_default();
+            picker.selected = Some(input.to_owned());
+            picker.open = false;
+            picker.query.clear();
+            return Some(site.replace::<SERVER>(ctx, document, key));
+        }
+    }
+    None
+}
+
 fn change<const SERVER: bool, T>(
     ctx: &Context,
     token: &str,
     event: &Interaction<T>,
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
-        for key in ["Combobox", "Command", "Select", "Toolbar"] {
-            let Ok(site) = Site::for_panel(document, key) else {
-                continue;
-            };
-            let prefix = picker_prefix(key);
-            let query = format!("{prefix}-query");
-            let trigger = format!("{prefix}-trigger");
-            let input = event.input_value.as_str();
-            if event.event_name == "change" && site.owns(document, &query, event) {
-                let picker = document
-                    .panel_state
-                    .settings_samples
-                    .picker
-                    .entry(key)
-                    .or_default();
-                picker.query = input.to_owned();
-                return replace_sample_target::<SERVER>(
-                    ctx,
-                    document,
-                    key,
-                    site,
-                    &format!("{prefix}-results"),
-                );
-            }
-            if event.event_name == "tap" && site.owns(document, &trigger, event) {
-                let picker = document
-                    .panel_state
-                    .settings_samples
-                    .picker
-                    .entry(key)
-                    .or_default();
-                picker.open = match input {
-                    "open" => true,
-                    "close" => false,
-                    _ => return Err(input_error("Open or close the named picker")),
-                };
-                picker.query.clear();
-                return site.replace::<SERVER>(ctx, document, key);
-            }
-            if matches!(event.event_name.as_str(), "tap" | "change")
-                && options(key).iter().any(|&(value, _, enabled)| {
-                    enabled
-                        && value == input
-                        && site.owns(document, &format!("{prefix}-{value}"), event)
-                })
-            {
-                let picker = document
-                    .panel_state
-                    .settings_samples
-                    .picker
-                    .entry(key)
-                    .or_default();
-                picker.selected = Some(input.to_owned());
-                picker.open = false;
-                picker.query.clear();
-                return site.replace::<SERVER>(ctx, document, key);
-            }
+        if let Some(update) = change_picker::<SERVER, _>(ctx, document, event) {
+            return update;
         }
-
         let key = ["Radio", "Settings", "Slider", "Toggle", "Toolbar"]
             .into_iter()
             .find(|&key| {
@@ -523,6 +537,10 @@ impl RenderPlatform for LocalChange {
     type Input = String;
     const NAME: &'static str = "explorer_settings_change";
 
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         change::<false, _>(ctx, "", &event)
     }
@@ -537,6 +555,10 @@ impl RenderPlatform for ServerChange {
         Some(Origin::Server)
     }
 
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
         change::<true, _>(ctx, &event.state, &event)
     }

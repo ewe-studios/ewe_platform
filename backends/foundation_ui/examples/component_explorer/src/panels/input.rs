@@ -1,4 +1,4 @@
-//! Submit a controlled text draft through the public TextInput.
+//! Submit a controlled text draft through the public `TextInput`.
 
 use std::borrow::Cow;
 
@@ -9,7 +9,7 @@ use foundation_ui::{
 };
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{RenderPlatform, template_types::Html, typed_action_reference},
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
 use super::Site;

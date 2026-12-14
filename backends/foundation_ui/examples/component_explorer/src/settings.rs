@@ -14,13 +14,13 @@ use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{RenderPlatform, full_view_with_mount, template_types::Html, typed_action_reference},
+    view::{full_view_with_mount, template_types::Html, typed_action_reference, RenderPlatform},
 };
 use foundation_ui_wire::MountSurface;
 
 use crate::{
     catalog::Catalog,
-    document::{self, CaseState, Document, input_error},
+    document::{self, input_error, CaseState, Document},
 };
 
 const PRODUCT_UPDATES: &str = "product-updates-switch";

@@ -8,12 +8,12 @@ use foundation_ui::components::Tab;
 use foundation_ui_runtime::action::ActionError;
 use foundation_ui_runtime::{
     action::{ActionResult, Context, Interaction, Origin},
-    view::{RenderPlatform, core_kind, template_types::Html, typed_action_reference},
+    view::{core_kind, template_types::Html, typed_action_reference, RenderPlatform},
 };
 use foundation_ui_wire::{
-    EventId, MountSurface, Platform, PropId,
-    vocab::{VOCAB_VERSIONS, VOCABULARY_VERSION, VocabVersion, vocab_version},
+    vocab::{vocab_version, VocabVersion, VOCABULARY_VERSION, VOCAB_VERSIONS},
     writer::ClientCaps,
+    EventId, MountSurface, Platform, PropId,
 };
 
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
@@ -22,7 +22,7 @@ use crate::document::{initial_view, with_new_document};
 use crate::{
     collection,
     document::{
-        Document, input_error, open_view, origin, render_context, uses_mounted_updates, with_state,
+        input_error, open_view, origin, render_context, uses_mounted_updates, with_state, Document,
     },
     interrupt, language, message, order, panels, settings, visuals, workspace,
 };
@@ -236,50 +236,46 @@ impl<const SERVER: bool> RenderPlatform for SelectCategory<SERVER> {
             state.check_event(name, &event)?;
             let trigger = match state.section {
                 Section::Components => {
-                    match name {
-                        "gallery-category" => state.category_open = !state.category_open,
-                        _ => {
-                            state.category = if name == "category-all" {
-                                None
-                            } else {
-                                let key = name
-                                    .strip_prefix("category-")
-                                    .ok_or_else(|| input_error("Choose a component category"))?;
-                                Some(
-                                    panels::Category::ALL
-                                        .into_iter()
-                                        .find(|category| category.key() == key)
-                                        .ok_or_else(|| {
-                                            input_error("Choose a component category")
-                                        })?,
-                                )
-                            };
-                            state.category_open = false;
-                            replace_results::<SERVER>(ctx, state)?;
-                        }
+                    if name == "gallery-category" {
+                        state.category_open = !state.category_open;
+                    } else {
+                        state.category = if name == "category-all" {
+                            None
+                        } else {
+                            let key = name
+                                .strip_prefix("category-")
+                                .ok_or_else(|| input_error("Choose a component category"))?;
+                            Some(
+                                panels::Category::ALL
+                                    .into_iter()
+                                    .find(|category| category.key() == key)
+                                    .ok_or_else(|| input_error("Choose a component category"))?,
+                            )
+                        };
+                        state.category_open = false;
+                        replace_results::<SERVER>(ctx, state)?;
                     }
                     "gallery-category"
                 }
                 Section::Stories => {
-                    match name {
-                        "story-category" => state.story_category_open = !state.story_category_open,
-                        _ => {
-                            state.story_category = if name == "story-category-all" {
-                                None
-                            } else {
-                                let key = name
-                                    .strip_prefix("story-category-")
-                                    .ok_or_else(|| input_error("Choose a story category"))?;
-                                Some(
-                                    StoryCategory::ALL
-                                        .into_iter()
-                                        .find(|category| category.key() == key)
-                                        .ok_or_else(|| input_error("Choose a story category"))?,
-                                )
-                            };
-                            state.story_category_open = false;
-                            replace_results::<SERVER>(ctx, state)?;
-                        }
+                    if name == "story-category" {
+                        state.story_category_open = !state.story_category_open;
+                    } else {
+                        state.story_category = if name == "story-category-all" {
+                            None
+                        } else {
+                            let key = name
+                                .strip_prefix("story-category-")
+                                .ok_or_else(|| input_error("Choose a story category"))?;
+                            Some(
+                                StoryCategory::ALL
+                                    .into_iter()
+                                    .find(|category| category.key() == key)
+                                    .ok_or_else(|| input_error("Choose a story category"))?,
+                            )
+                        };
+                        state.story_category_open = false;
+                        replace_results::<SERVER>(ctx, state)?;
                     }
                     "story-category"
                 }
@@ -449,12 +445,12 @@ pub(super) fn refresh_preview<const SERVER: bool>(
     let render = render_context(ctx, state);
     let view = panels::preview::<SERVER>(panel, state, render.inner(), render.surface());
     let mount = state.mounted_view()?;
-    let named = names
+    let projected = names
         .iter()
         .map(|name| format!("gallery-{name}"))
         .filter(|name| mount.contains(name))
         .collect::<Vec<_>>();
-    let names = named.iter().map(String::as_str).collect::<Vec<_>>();
+    let names = projected.iter().map(String::as_str).collect::<Vec<_>>();
     mount.refresh(&render, ctx.receiver(), &view, &names)
 }
 

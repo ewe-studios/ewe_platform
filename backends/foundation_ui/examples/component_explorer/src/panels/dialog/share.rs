@@ -276,6 +276,10 @@ struct ServerShare;
 
 #[foundation_ui_runtime::view_defaults(name = "change_explorer_sample_share")]
 impl RenderPlatform for LocalShare {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         change::<false, _>(ctx, "", &event)
     }
@@ -290,6 +294,10 @@ impl RenderPlatform for ServerShare {
         Some(Origin::Server)
     }
 
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
         change::<true, _>(ctx, &event.state, &event)
     }

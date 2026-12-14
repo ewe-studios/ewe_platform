@@ -52,6 +52,10 @@ impl<F: Family> RenderPlatform for Local<F> {
     type Input = String;
     const NAME: &'static str = F::ACTION;
 
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         apply::<false, F, _>(ctx, "", &event)
     }
@@ -66,6 +70,10 @@ impl<F: Family> RenderPlatform for Server<F> {
         Some(Origin::Server)
     }
 
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
         apply::<true, F, _>(ctx, &event.state, &event)
     }

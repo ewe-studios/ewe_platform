@@ -63,7 +63,6 @@ workflow details at 1320 by 1000 and 640 by 760 pixels. The Share form and
 access menu fit in both windows. The file, recipient, note, Cancel and Share
 stay visible. The capture also showed a joined sentence and a tight access
 chevron. Use one localized notice sentence and add space around the chevron.
-A separate light capture is pending.
 
 The first corrected Linux snapshot passes all 59 simulated desktop checks.
 Integration finds an assertion that scans the entire wire tree for the words
@@ -80,6 +79,12 @@ The Mac review recaptures 84 components and 28 Stories in each of two dark
 desktop windows. The window sizes are 1320 by 1000 and 640 by 760 pixels.
 Share and its access menu stay readable in both sizes. Both capture runs verify
 all 47 scoped source and record hashes before releasing the window.
+
+A separate Mac review opens a 1320 by 1000 light window from signed revision
+`a689211b4e1575e0248d0e48c419a4b7525cf7e5`. It verifies all 84 components,
+all 28 Stories and both Share layouts in 146 images. The launch selects
+the light appearance for that process. Linux and Windows keep their
+separate test evidence.
 
 ### Earlier Windows snapshot
 
@@ -100,3 +105,17 @@ At the same earlier revision, the [hosted Linux desktop job](https://github.com/
 passes both X11 and Wayland sessions. Each session passes all four locale and
 overlap-order cases, the Local and Server language cases, the Stories scroll
 case and 50 simulated Explorer tests.
+
+## Explorer lint repair
+
+The [hosted package check](https://github.com/ewe-studios/ewe_platform/actions/runs/49386326494/job/152018334506)
+reports 49 unique lint sites at the earlier Phase 2 revision.
+See [issue 2420](https://github.com/ewe-studios/ewe_platform/issues/2420).
+
+The strict macOS Clippy command passes all targets and all features.
+The source fixture includes the signed Windows harness repair `a689211b4e15`.
+The application and test changes preserve each named action and case.
+
+After the lint repair, macOS passes 44 integration and 60 simulated desktop
+tests with zero ignored. The behavior run uses the assigned worktree and the
+initial native lint changes. The later native lint work has its own checks.

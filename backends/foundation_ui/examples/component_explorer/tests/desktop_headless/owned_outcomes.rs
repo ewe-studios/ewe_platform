@@ -81,10 +81,10 @@ impl Catalog {
             }
             Step::Absent(name) => assert!(find(self.view.root(), name).is_none(), "Remove {name}"),
             Step::Text(name, expected) => {
-                assert_eq!(self.node(name).text(), Some(expected), "{name}")
+                assert_eq!(self.node(name).text(), Some(expected), "{name}");
             }
             Step::Label(name, expected) => {
-                assert_eq!(self.node(name).label(), Some(expected), "{name}")
+                assert_eq!(self.node(name).label(), Some(expected), "{name}");
             }
             Step::Class(name, expected) => assert!(
                 self.node(name)

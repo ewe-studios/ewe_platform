@@ -43,3 +43,13 @@ expression for the Share notice to preserve its spacing.
 
 A wire snapshot can contain more than one named sample. Scope a label assertion
 to the component under test when a Story uses the same visible title.
+
+## Keep lint fixes at the reported scope
+
+Some asynchronous registry callbacks only queue an immediate named update.
+The registry interface still requires the asynchronous method. Place its lint
+expectation on the method. Put separate sample choices in the same form state
+only when the choices can change independently.
+
+Keep long scenario checks readable by naming each component outcome. The outer
+test still runs the same outcome for every registered component or story.

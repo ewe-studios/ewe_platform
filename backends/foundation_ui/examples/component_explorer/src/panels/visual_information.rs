@@ -50,6 +50,10 @@ enum Loading {
 }
 
 #[derive(Debug, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The controls store independent sample choices"
+)]
 pub(super) struct State {
     image_failed: Option<usize>,
     image_position: CarouselState,
@@ -132,10 +136,10 @@ impl Family for Visuals {
             ("Chart", "update") => state.chart_increased = true,
             ("Chart", "reset") => state.chart_increased = false,
             ("DescriptionList", "vertical") => {
-                state.description_vertical = !state.description_vertical
+                state.description_vertical = !state.description_vertical;
             }
             ("DescriptionList", "bordered") => {
-                state.description_bordered = !state.description_bordered
+                state.description_bordered = !state.description_bordered;
             }
             ("DescriptionList", "reset") => {
                 state.description_vertical = false;
@@ -425,10 +429,10 @@ fn carousel<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html 
 }
 
 fn chart<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
-    let tuesday = if state.chart_increased { 9 } else { 7 };
+    let tuesday: u32 = if state.chart_increased { 9 } else { 7 };
     let signed = BarChart::new("chart-signed", "chart-visit-summary", "Daily visits").render(&[
         BarValue::new("chart-monday", "Monday", 4),
-        BarValue::new("chart-tuesday", "Tuesday", tuesday),
+        BarValue::new("chart-tuesday", "Tuesday", i64::from(tuesday)),
         BarValue::new("chart-adjustment", "Adjustment", -3),
     ]);
     let update = b::<SERVER>(
@@ -437,7 +441,7 @@ fn chart<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
         foundation_i18n::text!(ctx, "Increase Tuesday visits"),
     );
     if detail {
-        chart_families(tuesday as u32, signed, update)
+        chart_families(tuesday, signed, update)
     } else {
         foundation_ui_runtime::html! { <Stack spacing="8">{signed}{update}</Stack> }
     }
@@ -557,7 +561,7 @@ fn glyph(name: &'static str, alternate: bool) -> Html {
     Icon::new(name, "")
         .render_inline(vec![DrawingMark {
             name: "search-lens".into(),
-            color: 0x2457C5FF,
+            color: 0x2457_C5FF,
             stroke_width: 0.08,
             commands: vec![
                 DrawingCommand::Move([0.2, 0.4]),

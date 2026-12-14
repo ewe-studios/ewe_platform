@@ -35,6 +35,10 @@ use super::{
 use crate::document::{input_error, with_state, Document};
 
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The controls store independent sample choices"
+)]
 pub(super) struct State {
     accordion: Accordion,
     accordion_multiple: bool,
@@ -744,7 +748,7 @@ fn apply_gesture<const SERVER: bool, S>(
             let state = &mut doc.panel_state.navigation;
             match (source, event.event_name.as_str()) {
                 ("accordion-notices", "change") => {
-                    state.accordion_notices = checked_input(&event.input_value)?
+                    state.accordion_notices = checked_input(&event.input_value)?;
                 }
                 ("dock-split-target", "tap") => {
                     state.dock.move_to_split(
@@ -766,10 +770,10 @@ fn apply_gesture<const SERVER: bool, S>(
                 ("grid-layout-activity", "tap") => state.grid_last = "Selected activity",
                 ("grid-layout-status", "tap") => state.grid_last = "Selected status",
                 ("group-box-notices", "change") => {
-                    state.email_notices = checked_input(&event.input_value)?
+                    state.email_notices = checked_input(&event.input_value)?;
                 }
                 ("group-box-summaries", "change") => {
-                    state.summaries = checked_input(&event.input_value)?
+                    state.summaries = checked_input(&event.input_value)?;
                 }
                 ("resizable-divider", "change") => {
                     let width = event
@@ -799,6 +803,10 @@ struct LocalGesture;
 struct ServerGesture;
 #[foundation_ui_runtime::view_defaults(name = "change_explorer_navigation_gesture")]
 impl RenderPlatform for LocalGesture {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         apply_gesture::<false, _>(ctx, "", &event)
     }
@@ -810,6 +818,10 @@ impl RenderPlatform for ServerGesture {
     fn origin() -> Option<Origin> {
         Some(Origin::Server)
     }
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
         apply_gesture::<true, _>(ctx, &event.state, &event)
     }

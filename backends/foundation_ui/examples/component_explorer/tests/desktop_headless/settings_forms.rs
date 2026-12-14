@@ -650,7 +650,7 @@ async fn settings_and_forms_details_use_readable_fields_in_both_modes() {
 
 #[valtron_test]
 async fn calendar_detail_scrolls_to_the_last_date_in_a_narrow_window() {
-    use gpui::{ScrollDelta, ScrollEvent, point, size};
+    use gpui::{point, size, ScrollDelta, ScrollEvent};
 
     for server in [false, true] {
         let mut desktop = open_panel(server, "Calendar").await;

@@ -38,3 +38,17 @@ The manual review capture remains a separate opt-in mode.
 
 On Dark Tower, run the two Explorer targets in the same command with `desktop-headless-acceptance`.
 This configuration also includes the two Integration cases with the native desktop feature.
+
+## Strict Explorer lint
+
+Run the same strict command as the hosted package job. Use the assigned
+Cargo registry and lockfile.
+
+```sh
+cargo clippy --locked --offline --profile uat --all-targets --no-deps \
+  --manifest-path backends/foundation_ui/examples/component_explorer/Cargo.toml \
+  --all-features -- -D warnings
+```
+
+Run the Explorer integration and simulated desktop checks above after a lint
+repair. Also compile the browser acceptance target through the all-target check.

@@ -38,6 +38,11 @@ fn check_catalog(page: &Page<'_>, address: &str, mode: &str) {
     .expect("Search leaves just the Checkbox panel");
     assert_focused(page, "component-search");
 
+    check_checkbox_workflow(page, mode);
+    check_story_locale(page);
+}
+
+fn check_checkbox_workflow(page: &Page<'_>, mode: &str) {
     click(page, "gallery-checkbox-notes");
     block_on_future_scoped(page.wait_for_observation(
         "mixed gallery preview",
@@ -108,6 +113,13 @@ fn check_catalog(page: &Page<'_>, address: &str, mode: &str) {
     let restored_focus = page.eval("document.activeElement.id").unwrap();
     capture(page, mode, "checkbox-return");
 
+    assert_eq!(
+        restored_focus, "Checkbox",
+        "Back must restore the component row focus"
+    );
+}
+
+fn check_story_locale(page: &Page<'_>) {
     click(page, "catalog-stories");
     read(page, "catalog-section-title", "Stories");
     assert_eq!(
@@ -116,7 +128,7 @@ fn check_catalog(page: &Page<'_>, address: &str, mode: &str) {
         "z"
     );
     page.locator("#story-search").press("Backspace").unwrap();
-    read(page, "focused-command", "Change language while working");
+    read(page, "focused-command", "Use a focused command");
     click(page, "focused-command");
     read(page, "file-command", "File");
     click(page, "language-fr");
@@ -142,10 +154,6 @@ fn check_catalog(page: &Page<'_>, address: &str, mode: &str) {
             .as_deref(),
         Some("Tous les fichiers")
     );
-    assert_eq!(
-        restored_focus, "Checkbox",
-        "Back must restore the component row focus"
-    );
 }
 
 // Why: The server catalog must keep independent search and navigation across requests.
@@ -156,7 +164,7 @@ fn server_catalog_restores_the_component_after_the_related_workflow() {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();
     run_browser(app, ctx, |_, page, address| {
-        check_catalog(page, address, "server")
+        check_catalog(page, address, "server");
     });
 }
 
@@ -168,7 +176,7 @@ fn local_catalog_restores_the_component_after_the_related_workflow() {
     let ctx = foundation_core::env::host();
     let app = local_app(ctx.clone());
     run_browser(app, ctx, |_, page, address| {
-        check_catalog(page, address, "local")
+        check_catalog(page, address, "local");
     });
 }
 

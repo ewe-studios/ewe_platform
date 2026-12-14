@@ -139,7 +139,10 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
     }
     mount_frame_cases(&mut app)?;
     for (path, content) in visuals::ASSETS {
-        let mime = if path.ends_with(".svg") {
+        let mime = if std::path::Path::new(path)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("svg"))
+        {
             "image/svg+xml"
         } else {
             "image/png"

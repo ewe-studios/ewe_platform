@@ -298,6 +298,10 @@ struct ServerQuery;
 
 #[foundation_ui_runtime::view_defaults(name = "search_explorer_label")]
 impl RenderPlatform for LocalQuery {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         query::<false, _>(ctx, "", &event)
     }
@@ -310,6 +314,10 @@ impl RenderPlatform for ServerQuery {
     fn origin() -> Option<Origin> {
         Some(Origin::Server)
     }
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
         query::<true, _>(ctx, &event.state, &event)
     }

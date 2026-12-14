@@ -2,7 +2,7 @@
 
 use foundation_core::valtron::valtron_test;
 use foundation_ui_native::desktop::{px, HeadlessDesktop};
-use gpui::{point, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
 
 use super::{explorer, type_into};
 
@@ -18,7 +18,7 @@ fn wheel(desktop: &mut HeadlessDesktop, name: &str, x: f32, y: f32) {
     desktop.scroll_event(ScrollEvent {
         position: bounds.center(),
         delta: ScrollDelta::Pixels(point(px(x), px(y))),
-        modifiers: Default::default(),
+        modifiers: Modifiers::default(),
         touch_phase: TouchPhase::Moved,
         source: ScrollSource::Pointer,
     });

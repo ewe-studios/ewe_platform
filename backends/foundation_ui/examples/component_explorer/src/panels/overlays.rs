@@ -20,6 +20,10 @@ use super::{
 };
 
 #[derive(Debug, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The controls store independent sample choices"
+)]
 pub(super) struct State {
     warning_dismissed: bool,
     confirmation: bool,
@@ -56,8 +60,12 @@ impl Family for Samples {
             ("AlertDialog", "cancel" | "reset") => state.confirmation = false,
             ("HoverCard", "toggle") => state.hover_open = !state.hover_open,
             ("HoverCard", "reset") => state.hover_open = false,
-            ("Notification", "first") if state.notice_one => return Ok(Update::Refresh(&["notification-task-one"])),
-            ("Notification", "second") if state.notice_two => return Ok(Update::Refresh(&["notification-task-two"])),
+            ("Notification", "first") if state.notice_one => {
+                return Ok(Update::Refresh(&["notification-task-one"]))
+            }
+            ("Notification", "second") if state.notice_two => {
+                return Ok(Update::Refresh(&["notification-task-two"]))
+            }
             ("Notification", "first") => state.notice_one = true,
             ("Notification", "second") => state.notice_two = true,
             ("Notification", "reset") => {

@@ -37,6 +37,10 @@ const ROW_HEIGHT: NonZeroU32 = NonZeroU32::new(28).unwrap();
 const VIRTUAL_REGION: &str = "virtual-list-rows";
 
 #[derive(Debug, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The controls store independent sample choices"
+)]
 pub(super) struct State {
     sorted: bool,
     loaded: bool,
@@ -131,6 +135,10 @@ struct ServerRows;
 
 #[foundation_ui_runtime::view_defaults(name = "change_explorer_collection_rows")]
 impl RenderPlatform for LocalRows {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         rows::<false, _>(ctx, "", &event)
     }
@@ -145,6 +153,10 @@ impl RenderPlatform for ServerRows {
         Some(Origin::Server)
     }
 
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
         rows::<true, _>(ctx, &event.state, &event)
     }
@@ -158,6 +170,115 @@ fn row_action<const SERVER: bool>() -> String {
     }
 }
 
+fn update_table_viewport<const SERVER: bool>(
+    ctx: &Context,
+    document: &mut Document,
+    value: &str,
+) -> ActionResult {
+    let request: VirtualListViewport = value
+        .parse()
+        .map_err(|_| input_error("Read a valid table range"))?;
+    let site = Site::for_panel(document, "DataTable")?;
+    let state = &mut document.panel_state.collections;
+    if state.table_view == Some(request) {
+        return Ok(());
+    }
+    state.table_view = Some(request);
+    state.loaded |= request.end() >= INITIAL_TABLE_ROWS;
+    site.replace::<SERVER>(ctx, document, "DataTable")
+}
+
+fn update_collection_search<const SERVER: bool>(
+    ctx: &Context,
+    document: &mut Document,
+    key: &'static str,
+    value: &str,
+) -> ActionResult {
+    let site = Site::for_panel(document, key)?;
+    let state = &mut document.panel_state.collections;
+    if key == "Empty" {
+        value.clone_into(&mut state.empty_query);
+    } else {
+        value.clone_into(&mut state.list_query);
+        state.list_row = None;
+    }
+    crate::catalog::replace_sample_target::<SERVER>(
+        ctx,
+        document,
+        key,
+        site,
+        if key == "Empty" {
+            "empty-results"
+        } else {
+            "list-results"
+        },
+    )
+}
+
+fn update_virtual_rows<const SERVER: bool>(
+    state: &mut State,
+    source: &str,
+    event: &str,
+    value: &str,
+) -> Result<bool, foundation_errstacks::ErrorTrace<foundation_ui_runtime::action::ActionError>> {
+    if source == "virtual-list-reset" && event == "tap" {
+        state.virtual_list = None;
+    } else {
+        let list = state
+            .virtual_list
+            .get_or_insert_with(virtual_list::<SERVER>);
+        let keys = virtual_keys();
+        if source == VIRTUAL_REGION && event == "viewport" {
+            let request = value
+                .parse()
+                .map_err(|_| input_error("Read a valid row range"))?;
+            if !list.update_viewport(&keys, request) {
+                return Ok(false);
+            }
+        } else if event == "tap" && source == "virtual-list-top" {
+            list.reveal(&keys, "virtual-list-row-1");
+        } else if event == "tap" {
+            let row = if source == "virtual-list-restore" {
+                "virtual-list-row-50"
+            } else if source == "virtual-list-next" {
+                "virtual-list-row-51"
+            } else {
+                value
+            };
+            list.reveal(&keys, row);
+            list.select(&keys, row);
+        } else {
+            return Err(input_error("Use a named row or viewport action"));
+        }
+    }
+    Ok(true)
+}
+
+fn update_selected_row(state: &mut State, key: &str, value: &str) {
+    match key {
+        "DataTable" => state.table_selection = Some(value.to_owned()),
+        "List" => {
+            state.list_row = value
+                .strip_prefix("list-item-")
+                .and_then(|n| n.parse().ok());
+        }
+        "Tree" => match value {
+            "expand:tree-select-documents" => state.tree_open = true,
+            "collapse:tree-select-documents" => {
+                state.tree_open = false;
+                state.tree_menu = false;
+            }
+            "context:tree-select-brief" => {
+                state.tree_menu = true;
+                state.tree_selection = Some("tree-select-brief".into());
+            }
+
+            row => state.tree_selection = Some(row.to_owned()),
+        },
+        _ => unreachable!("Validate the collection control"),
+    }
+}
+
 fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T>) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let value = event.input_value.as_str();
@@ -165,45 +286,21 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
             Site::for_panel(document, key).is_ok_and(|site| site.owns(document, name, event))
         };
         if event.event_name == "viewport" && owns("DataTable", TABLE_VIEWPORT) {
-            let request: VirtualListViewport = value
-                .parse()
-                .map_err(|_| input_error("Read a valid table range"))?;
-            let site = Site::for_panel(document, "DataTable")?;
-            let state = &mut document.panel_state.collections;
-            if state.table_view == Some(request) {
-                return Ok(());
-            }
-            state.table_view = Some(request);
-            state.loaded |= request.end() >= INITIAL_TABLE_ROWS;
-            return site.replace::<SERVER>(ctx, document, "DataTable");
+            return update_table_viewport::<SERVER>(ctx, document, value);
         }
         if matches!(event.event_name.as_str(), "change" | "submit") {
-            let key = if owns("Empty", "empty-search") {
-                "Empty"
-            } else if owns("List", "list-search") {
-                "List"
-            } else {
-                return Err(input_error("Search a named collection"));
-            };
-            let site = Site::for_panel(document, key)?;
-            let state = &mut document.panel_state.collections;
-            if key == "Empty" {
-                state.empty_query = value.to_owned();
-            } else {
-                state.list_query = value.to_owned();
-                state.list_row = None;
-            }
-            return crate::catalog::replace_sample_target::<SERVER>(
-                ctx,
-                document,
-                key,
-                site,
-                if key == "Empty" {
-                    "empty-results"
-                } else {
-                    "list-results"
-                },
-            );
+            let key = ["Empty", "List"]
+                .into_iter()
+                .find(|key| {
+                    let name = if *key == "Empty" {
+                        "empty-search"
+                    } else {
+                        "list-search"
+                    };
+                    owns(key, name)
+                })
+                .ok_or_else(|| input_error("Search a named collection"))?;
+            return update_collection_search::<SERVER>(ctx, document, key, value);
         }
         let key = if owns("VirtualList", "virtual-list-restore")
             || owns("VirtualList", "virtual-list-top")
@@ -217,12 +314,12 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
             "DataTable"
         } else if value.starts_with("list-item-") && owns("List", value) {
             "List"
-        } else if value.starts_with("tree-select-") && owns("Tree", value) {
-            "Tree"
-        } else if value.split_once(':').is_some_and(|(_, row)| {
-            (row == "tree-select-documents" && owns("Tree", "tree-select-documents-expansion"))
-                || (row == "tree-select-brief" && owns("Tree", "tree-select-brief-context"))
-        }) {
+        } else if (value.starts_with("tree-select-") && owns("Tree", value))
+            || value.split_once(':').is_some_and(|(_, row)| {
+                (row == "tree-select-documents" && owns("Tree", "tree-select-documents-expansion"))
+                    || (row == "tree-select-brief" && owns("Tree", "tree-select-brief-context"))
+            })
+        {
             "Tree"
         } else {
             "Pagination"
@@ -244,69 +341,30 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
             }
             document.panel_state.collections.page = page;
         } else if key == "VirtualList" {
-            let restore = owns(key, "virtual-list-restore");
-            let next = owns(key, "virtual-list-next");
-            let top = owns(key, "virtual-list-top");
-            let reset = owns(key, "virtual-list-reset");
-            let viewport = owns(key, VIRTUAL_REGION);
-            let state = &mut document.panel_state.collections;
-            if reset && event.event_name == "tap" {
-                state.virtual_list = None;
-            } else {
-                let list = state
-                    .virtual_list
-                    .get_or_insert_with(virtual_list::<SERVER>);
-                let keys = virtual_keys();
-                if viewport && event.event_name == "viewport" {
-                    let request = value
-                        .parse()
-                        .map_err(|_| input_error("Read a valid row range"))?;
-                    if !list.update_viewport(&keys, request) {
-                        return Ok(());
-                    }
-                } else if event.event_name == "tap" && top {
-                    list.reveal(&keys, "virtual-list-row-1");
-                } else if event.event_name == "tap" {
-                    let row = if restore {
-                        "virtual-list-row-50"
-                    } else if next {
-                        "virtual-list-row-51"
-                    } else {
-                        value
-                    };
-                    list.reveal(&keys, row);
-                    list.select(&keys, row);
-                } else {
-                    return Err(input_error("Use a named row or viewport action"));
-                }
+            let source = [
+                "virtual-list-restore",
+                "virtual-list-next",
+                "virtual-list-top",
+                "virtual-list-reset",
+                VIRTUAL_REGION,
+            ]
+            .into_iter()
+            .find(|name| owns(key, name))
+            .unwrap_or(value);
+            if !update_virtual_rows::<SERVER>(
+                &mut document.panel_state.collections,
+                source,
+                &event.event_name,
+                value,
+            )? {
+                return Ok(());
             }
         } else {
             if event.event_name != "tap" {
                 return Err(input_error("Choose a named row"));
             }
             let state = &mut document.panel_state.collections;
-            match key {
-                "DataTable" => state.table_selection = Some(value.to_owned()),
-                "List" => {
-                    state.list_row = value
-                        .strip_prefix("list-item-")
-                        .and_then(|n| n.parse().ok())
-                }
-                "Tree" => match value {
-                    "expand:tree-select-documents" => state.tree_open = true,
-                    "collapse:tree-select-documents" => {
-                        state.tree_open = false;
-                        state.tree_menu = false;
-                    }
-                    "context:tree-select-brief" => {
-                        state.tree_menu = true;
-                        state.tree_selection = Some("tree-select-brief".into());
-                    }
-
-                    row => state.tree_selection = Some(row.to_owned()),
-                },
-                _ => unreachable!("Validate the collection control"),
-            }
+            update_selected_row(state, key, value);
         }
         site.replace::<SERVER>(ctx, document, key)
     })?

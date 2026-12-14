@@ -2,19 +2,19 @@
 
 use std::{
     borrow::Cow,
-    future::{Future, ready},
+    future::{ready, Future},
     num::{NonZeroU64, NonZeroUsize},
 };
 
 use foundation_context::Ctx;
 use foundation_ui::{
     components::{
-        Button, InputGroup, NumberInput, NumberInputRange, Rating, Speech, Step, Stepper,
-        TextInput, Textarea,
         fields::{
             Calendar, CalendarDate, ColorPicker, DatePicker, DatePickerLabels, DateRange, OtpInput,
             Question, Questionnaire, RgbColor, Time, TimeField, TimeFieldLabels,
         },
+        Button, InputGroup, NumberInput, NumberInputRange, Rating, Speech, Step, Stepper,
+        TextInput, Textarea,
     },
     shared::{
         speech::{SpeechAttempt, SpeechError, SpeechRecognizer, SpeechState},
@@ -25,15 +25,15 @@ use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{RenderPlatform, template_types::Html, typed_action_reference},
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 use foundation_ui_wire::{MountSurface, NodeKind};
 
 use super::{
-    Category, Panel, Site,
     sample_actions::{self, Family, Update},
+    Category, Panel, Site,
 };
-use crate::document::{Document, input_error, with_state};
+use crate::document::{input_error, with_state, Document};
 
 #[derive(Debug)]
 pub(super) struct State {
@@ -218,12 +218,9 @@ fn month_layout(calendar: &mut Html, ctx: &Ctx, prefix: &str, preview: bool) {
 }
 
 fn style_picker_calendar(node: &mut Html, ctx: &Ctx) {
-    match node.tag.as_ref().and_then(|tag| tag.name()) {
-        Some("Modal") => {
-            crate::catalog::sample_class(node, "explorer-calendar-modal");
-            node.attributes.push(("width".into(), "94%".into()));
-        }
-        _ => {}
+    if let Some("Modal") = node.tag.as_ref().and_then(|tag| tag.name()) {
+        crate::catalog::sample_class(node, "explorer-calendar-modal");
+        node.attributes.push(("width".into(), "94%".into()));
     }
     let calendar = node.attributes.iter().any(|(name, value)| {
         name.name() == Some("id") && value.as_ref() == "date-picker-range-calendar"
@@ -355,19 +352,8 @@ impl Family for Commands {
     }
 }
 
-fn render<const SERVER: bool>(
-    document: &Document,
-    ctx: &Ctx,
-    _surface: MountSurface,
-    site: Site,
-    key: &'static str,
-) -> Html {
-    let state = &document.panel_state.forms_samples;
-    let action = action::<SERVER>();
-    let button = |command, label| {
-        sample_actions::button::<SERVER, Commands>(key, command, label).render(true)
-    };
-    let content = match key {
+fn date_control(state: &State, ctx: &Ctx, site: Site, key: &str, action: String) -> Html {
+    match key {
         "Calendar" => {
             let preview = matches!(site, Site::Preview);
             let mut view = if preview {
@@ -399,30 +385,44 @@ fn render<const SERVER: bool>(
             style_picker_calendar(&mut control, ctx);
             foundation_ui_runtime::html! { <Stack>{control}<Text id="date-picker-result">{result}</Text></Stack> }
         }
-        "Form" => {
-            let email = named::<SERVER>("form-email", "Email").render(state.email.clone());
-            let bio = named::<SERVER>("form-bio", "Biography").render(state.bio.clone());
-            let birthday =
-                named::<SERVER>("form-birthday", "Birthday").render(state.birthday.clone());
-            let email_label = foundation_i18n::text!(ctx, "Email");
-            let bio_label = foundation_i18n::text!(ctx, "Biography");
-            let birthday_label = foundation_i18n::text!(ctx, "Birthday");
-            let label = foundation_ui_runtime::html! { <Text>{email_label}</Text> };
-            let (above, below) = if state.label_below {
-                (None, Some(label))
-            } else {
-                (Some(label), None)
-            };
-            let change = button("labels", "Move Email label");
-            foundation_ui_runtime::html! {
-                <Stack>
-                    <Stack class="explorer-form-field">{above}{email}{below}</Stack>
-                    <Stack class="explorer-form-field"><Text>{bio_label}</Text>{bio}</Stack>
-                    <Stack class="explorer-form-field"><Text>{birthday_label}</Text>{birthday}</Stack>
-                    {change}
-                </Stack>
-            }
-        }
+        _ => unreachable!("Render a registered calendar or color control"),
+    }
+}
+
+fn form_fields<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+    let email = named::<SERVER>("form-email", "Email").render(state.email.clone());
+    let bio = named::<SERVER>("form-bio", "Biography").render(state.bio.clone());
+    let birthday = named::<SERVER>("form-birthday", "Birthday").render(state.birthday.clone());
+    let email_label = foundation_i18n::text!(ctx, "Email");
+    let bio_label = foundation_i18n::text!(ctx, "Biography");
+    let birthday_label = foundation_i18n::text!(ctx, "Birthday");
+    let label = foundation_ui_runtime::html! { <Text>{email_label}</Text> };
+    let (above, below) = if state.label_below {
+        (None, Some(label))
+    } else {
+        (Some(label), None)
+    };
+    let change = sample_actions::button::<SERVER, Commands>("Form", "labels", "Move Email label")
+        .render(true);
+    foundation_ui_runtime::html! {
+        <Stack>
+            <Stack class="explorer-form-field">{above}{email}{below}</Stack>
+            <Stack class="explorer-form-field"><Text>{bio_label}</Text>{bio}</Stack>
+            <Stack class="explorer-form-field"><Text>{birthday_label}</Text>{birthday}</Stack>
+            {change}
+        </Stack>
+    }
+}
+
+fn entry_control<const SERVER: bool>(
+    state: &State,
+    ctx: &Ctx,
+    site: Site,
+    key: &str,
+    action: String,
+) -> Html {
+    match key {
+        "Form" => form_fields::<SERVER>(state, ctx),
         "InputGroup" => {
             let draft = InputGroup::new(
                 "input-group-editable",
@@ -492,11 +492,34 @@ fn render<const SERVER: bool>(
             if state.questionnaire_error {
                 form.external_error("reason", "Enter more detail");
             }
-            let error = button("error", "Apply server error");
+            let error =
+                sample_actions::button::<SERVER, Commands>(key, "error", "Apply server error")
+                    .render(true);
             let invalid = form.validate().err();
             let control = form.render_form("Submit answers", invalid.as_deref());
             let note = state.questionnaire_note.clone();
             foundation_ui_runtime::html! { <Stack>{control}{error}<Text id="questionnaire-result">{note}</Text></Stack> }
+        }
+        _ => unreachable!("Render a registered form input"),
+    }
+}
+
+fn render<const SERVER: bool>(
+    document: &Document,
+    ctx: &Ctx,
+    _surface: MountSurface,
+    site: Site,
+    key: &'static str,
+) -> Html {
+    let state = &document.panel_state.forms_samples;
+    let action = action::<SERVER>();
+    let button = |command, label| {
+        sample_actions::button::<SERVER, Commands>(key, command, label).render(true)
+    };
+    let content = match key {
+        "Calendar" | "ColorPicker" | "DatePicker" => date_control(state, ctx, site, key, action),
+        "Form" | "InputGroup" | "NumberInput" | "OtpInput" | "Questionnaire" => {
+            entry_control::<SERVER>(state, ctx, site, key, action)
         }
         "Rating" => {
             let labels = [
@@ -678,6 +701,104 @@ impl SpeechRecognizer for DemoRecognizer {
     }
 }
 
+async fn change_speech<const SERVER: bool, T>(
+    ctx: &Context,
+    token: &str,
+    event: &Interaction<T>,
+) -> ActionResult {
+    let (mut speech, attempt, revision) = with_state::<SERVER, _>(ctx, token, |document, _| {
+        let state = &document.panel_state.forms_samples;
+        (
+            state.speech.clone(),
+            state.speech_attempt,
+            state.speech_revision,
+        )
+    })?;
+    let attempt = match event.input_value.as_str() {
+        "start" => Some(
+            speech
+                .start(&DemoRecognizer)
+                .await
+                .map_err(|_| input_error("Start the demo recognizer once"))?,
+        ),
+        "cancel" => {
+            speech
+                .cancel(&DemoRecognizer)
+                .await
+                .map_err(|_| input_error("Cancel the demo recognizer"))?;
+            if let Some(attempt) = attempt {
+                speech.accept_final(attempt, "Late sample response".into());
+            }
+            None
+        }
+        _ => return Err(input_error("Use a named speech action")),
+    };
+    with_state::<SERVER, _>(ctx, token, |document, _| {
+        let (site, key, _) = locate(document, event)?;
+        let state = &mut document.panel_state.forms_samples;
+        if state.speech_revision != revision {
+            return Err(input_error("Use the current recognition attempt"));
+        }
+        state.speech = speech;
+        state.speech_attempt = attempt;
+        state.speech_revision = state.speech_revision.saturating_add(1);
+        site.replace::<SERVER>(ctx, document, key)
+    })?
+}
+
+fn change_date<const SERVER: bool>(
+    state: &mut State,
+    key: &str,
+    value: &str,
+    event: &str,
+) -> ActionResult {
+    match key {
+        "Calendar" => {
+            let chosen: CalendarDate = value
+                .parse()
+                .map_err(|_| input_error("Choose a calendar day"))?;
+            if chosen == blocked_day()
+                || !DateRange::new(date(2028, 2, 1), date(2028, 3, 31)).contains(chosen)
+            {
+                return Err(input_error("Choose an available calendar day"));
+            }
+            state.calendar = Some(chosen);
+        }
+        "ColorPicker" => {
+            let picker = state
+                .color
+                .get_or_insert_with(|| color_picker(action::<SERVER>()));
+            picker.edit(value);
+        }
+        "DatePicker" => {
+            let picker = state
+                .date
+                .get_or_insert_with(|| date_picker(action::<SERVER>()));
+            match value {
+                DatePicker::OPEN => {
+                    picker.open();
+                }
+                DatePicker::CONFIRM => {
+                    picker.confirm();
+                }
+                DatePicker::CANCEL => {
+                    picker.cancel();
+                }
+                _ if event == "submit" => {
+                    picker.edit_date(value);
+                }
+                _ => {
+                    if let Ok(date) = value.parse::<CalendarDate>() {
+                        picker.select(date);
+                    }
+                }
+            }
+        }
+        _ => unreachable!("Dispatch a registered calendar or color control"),
+    }
+    Ok(())
+}
+
 async fn change<const SERVER: bool, T>(
     ctx: &Context,
     token: &str,
@@ -688,45 +809,7 @@ async fn change<const SERVER: bool, T>(
         Ok::<_, foundation_errstacks::ErrorTrace<ActionError>>(key)
     })??;
     if key == "Speech" {
-        let (mut speech, attempt, revision) =
-            with_state::<SERVER, _>(ctx, token, |document, _| {
-                let state = &document.panel_state.forms_samples;
-                (
-                    state.speech.clone(),
-                    state.speech_attempt,
-                    state.speech_revision,
-                )
-            })?;
-        let attempt = match event.input_value.as_str() {
-            "start" => Some(
-                speech
-                    .start(&DemoRecognizer)
-                    .await
-                    .map_err(|_| input_error("Start the demo recognizer once"))?,
-            ),
-            "cancel" => {
-                speech
-                    .cancel(&DemoRecognizer)
-                    .await
-                    .map_err(|_| input_error("Cancel the demo recognizer"))?;
-                if let Some(attempt) = attempt {
-                    speech.accept_final(attempt, "Late sample response".into());
-                }
-                None
-            }
-            _ => return Err(input_error("Use a named speech action")),
-        };
-        return with_state::<SERVER, _>(ctx, token, |document, _| {
-            let (site, key, _) = locate(document, event)?;
-            let state = &mut document.panel_state.forms_samples;
-            if state.speech_revision != revision {
-                return Err(input_error("Use the current recognition attempt"));
-            }
-            state.speech = speech;
-            state.speech_attempt = attempt;
-            state.speech_revision = state.speech_revision.saturating_add(1);
-            site.replace::<SERVER>(ctx, document, key)
-        })?;
+        return change_speech::<SERVER, _>(ctx, token, event).await;
     }
 
     with_state::<SERVER, _>(ctx, token, |document, _| {
@@ -734,46 +817,8 @@ async fn change<const SERVER: bool, T>(
         let value = event.input_value.as_str();
         let state = &mut document.panel_state.forms_samples;
         match key {
-            "Calendar" => {
-                let chosen: CalendarDate = value
-                    .parse()
-                    .map_err(|_| input_error("Choose a calendar day"))?;
-                if chosen == blocked_day()
-                    || !DateRange::new(date(2028, 2, 1), date(2028, 3, 31)).contains(chosen)
-                {
-                    return Err(input_error("Choose an available calendar day"));
-                }
-                state.calendar = Some(chosen);
-            }
-            "ColorPicker" => {
-                let picker = state
-                    .color
-                    .get_or_insert_with(|| color_picker(action::<SERVER>()));
-                picker.edit(value);
-            }
-            "DatePicker" => {
-                let picker = state
-                    .date
-                    .get_or_insert_with(|| date_picker(action::<SERVER>()));
-                match value {
-                    DatePicker::OPEN => {
-                        picker.open();
-                    }
-                    DatePicker::CONFIRM => {
-                        picker.confirm();
-                    }
-                    DatePicker::CANCEL => {
-                        picker.cancel();
-                    }
-                    _ if event.event_name == "submit" => {
-                        picker.edit_date(value);
-                    }
-                    _ => {
-                        if let Ok(date) = value.parse::<CalendarDate>() {
-                            picker.select(date);
-                        }
-                    }
-                }
+            "Calendar" | "ColorPicker" | "DatePicker" => {
+                change_date::<SERVER>(state, key, value, &event.event_name)?;
             }
             "Form" => match field {
                 "form-email" => state.email.clone_from(&event.input_value),
@@ -786,7 +831,7 @@ async fn change<const SERVER: bool, T>(
                     .parse::<u64>()
                     .ok()
                     .filter(|value| (1..=10).contains(value))
-                    .ok_or_else(|| input_error("Choose a quantity from 1 to 10"))?
+                    .ok_or_else(|| input_error("Choose a quantity from 1 to 10"))?;
             }
             "OtpInput" => {
                 let mut control = otp(action::<SERVER>());
@@ -799,10 +844,10 @@ async fn change<const SERVER: bool, T>(
                     .get_or_insert_with(|| questionnaire(action::<SERVER>()));
                 match field {
                     "questionnaire-profile-submit" => {
-                        state.questionnaire_note = form
-                            .validate()
-                            .map(|values| values.values().cloned().collect::<Vec<_>>().join(", "))
-                            .unwrap_or_else(|_| "Correct the flagged answer".into());
+                        state.questionnaire_note = form.validate().map_or_else(
+                            |_| "Correct the flagged answer".into(),
+                            |values| values.values().cloned().collect::<Vec<_>>().join(", "),
+                        );
                     }
                     "questionnaire-profile-reason" => {
                         if form.answer("reason", value) {
@@ -819,12 +864,12 @@ async fn change<const SERVER: bool, T>(
                     .parse::<usize>()
                     .ok()
                     .filter(|value| (1..=5).contains(value))
-                    .ok_or_else(|| input_error("Choose a rating from one to five"))?
+                    .ok_or_else(|| input_error("Choose a rating from one to five"))?;
             }
-            "Stepper" => state.step = value.to_owned(),
-            "Textarea" if field == "textarea-notes" => state.notes = value.to_owned(),
+            "Stepper" => value.clone_into(&mut state.step),
+            "Textarea" if field == "textarea-notes" => value.clone_into(&mut state.notes),
             "Textarea" => {
-                state.chat = value.to_owned();
+                value.clone_into(&mut state.chat);
                 if event.event_name == "submit" {
                     state.chat_count = state.chat_count.saturating_add(1);
                 }

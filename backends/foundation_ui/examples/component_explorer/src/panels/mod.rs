@@ -11,8 +11,8 @@ use foundation_ui_runtime::{
 use foundation_ui_wire::{MountSurface, NodeKind};
 
 use crate::{
-    catalog::{Section, refresh_panel, refresh_preview, replace_sample},
-    document::{Document, input_error},
+    catalog::{refresh_panel, refresh_preview, replace_sample, Section},
+    document::{input_error, Document},
 };
 
 mod button;
