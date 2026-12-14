@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use foundation_compact::Instant;
 use foundation_context::Ctx;
 use serde::{Deserialize, Serialize};
 
@@ -108,6 +109,7 @@ pub(super) fn prepare(
     cwd: PathBuf,
     stdout: PathBuf,
     stderr: PathBuf,
+    startup_budget: Duration,
 ) -> SandboxResult<Start> {
     let listeners = bind_published(&launch.config, ctx)?;
     let maximum = launch
@@ -140,7 +142,13 @@ pub(super) fn prepare(
             body,
             spec: ProcessSpec {
                 program,
-                args: vec!["fc_publish".into(), descriptor.to_string()],
+                args: vec![
+                    "fc_publish".into(),
+                    descriptor.to_string(),
+                    u64::try_from(startup_budget.as_millis())
+                        .unwrap_or(u64::MAX)
+                        .to_string(),
+                ],
                 env: Vec::new(),
                 cwd,
                 stdout,
@@ -225,11 +233,20 @@ fn inherited(fd: i32) -> io::Result<OwnedFd> {
     Ok(unsafe { OwnedFd::from_raw_fd(fd) })
 }
 
-fn receive_launch(channel: &mut UnixStream) -> io::Result<Bootstrap> {
+fn receive_launch(
+    ctx: &Ctx,
+    channel: &mut UnixStream,
+    startup_budget: Duration,
+) -> io::Result<Bootstrap> {
+    // The operator passes its remaining startup budget before the child reads the config.
+    let deadline = ctx
+        .clock()
+        .now()
+        .checked_add(startup_budget)
+        .ok_or_else(|| invalid("the published guest launch deadline does not fit"))?;
     let limits = SandboxLimits::default();
-    let deadline = std::time::Instant::now() + limits.boot_timeout;
     let mut len = [0; 4];
-    read_before(channel, &mut len, deadline)?;
+    read_before(ctx, channel, &mut len, deadline)?;
     let len = u32::from_ne_bytes(len) as usize;
     if len > limits.max_message_bytes {
         return Err(invalid(
@@ -237,18 +254,19 @@ fn receive_launch(channel: &mut UnixStream) -> io::Result<Bootstrap> {
         ));
     }
     let mut body = vec![0; len];
-    read_before(channel, &mut body, deadline)?;
+    read_before(ctx, channel, &mut body, deadline)?;
     channel.set_read_timeout(None)?;
     Ok(serde_json::from_slice(&body)?)
 }
 
 fn read_before(
+    ctx: &Ctx,
     channel: &mut UnixStream,
     mut bytes: &mut [u8],
-    deadline: std::time::Instant,
+    deadline: Instant,
 ) -> io::Result<()> {
     while !bytes.is_empty() {
-        let budget = deadline.saturating_duration_since(std::time::Instant::now());
+        let budget = deadline.saturating_duration_since(ctx.clock().now());
         if budget.is_zero() || STOP.load(Ordering::Relaxed) {
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
@@ -339,8 +357,8 @@ fn install_shutdown() -> io::Result<()> {
     Ok(())
 }
 
-pub(crate) fn run(descriptor: i32) -> i32 {
-    match run_from_operator(descriptor) {
+pub(crate) fn run(descriptor: i32, startup_millis: u64) -> i32 {
+    match run_from_operator(descriptor, Duration::from_millis(startup_millis)) {
         Ok(code) => code,
         Err(error) => {
             eprintln!("ewe_sandbox: Firecracker publication: {error}");
@@ -349,15 +367,18 @@ pub(crate) fn run(descriptor: i32) -> i32 {
     }
 }
 
-fn run_from_operator(descriptor: i32) -> Result<i32, Box<dyn std::error::Error>> {
+fn run_from_operator(
+    descriptor: i32,
+    startup_budget: Duration,
+) -> Result<i32, Box<dyn std::error::Error>> {
     if descriptor < FIRST_PRIVATE_FD {
         return Err(invalid("the published guest needs a private launch descriptor").into());
     }
     install_shutdown()?;
     let mut channel = UnixStream::from(inherited(descriptor)?);
-    let bootstrap = receive_launch(&mut channel)?;
-    let listeners = receive_listeners(&bootstrap, descriptor)?;
     let ctx = Ctx::host();
+    let bootstrap = receive_launch(&ctx, &mut channel, startup_budget)?;
+    let listeners = receive_listeners(&bootstrap, descriptor)?;
     let env = foundation_core::env::system(&ctx)?;
     ctx.store(native_host_file_system()?);
     supervise(ctx, env, bootstrap.launch, listeners, channel).map_err(Into::into)
@@ -534,7 +555,7 @@ fn process_parent(pid: u32) -> io::Result<u32> {
     let stat = std::fs::read(format!("/proc/{pid}/stat"))?;
     let record = stat.rsplit(|byte| *byte == b')').next().unwrap_or_default();
     let parent = record
-        .split(|byte| byte.is_ascii_whitespace())
+        .split(u8::is_ascii_whitespace)
         .filter(|field| !field.is_empty())
         .nth(1)
         .and_then(|bytes| std::str::from_utf8(bytes).ok())
@@ -628,47 +649,17 @@ pub(super) async fn recover(
     let vsock = root.join("v.sock");
     let socket = root.join(SOCKET);
     let interval = record.spec.limits.start_retry_backoff;
-    let maximum = record
-        .spec
-        .limits
-        .max_message_bytes
-        .min(SandboxLimits::default().max_message_bytes);
-    let read_limit = (maximum as u64).saturating_add(1);
-    let (bytes, committed) = match fs
-        .read_file_prefix_async(root.join(IDENTITY), read_limit)
-        .await
-    {
-        Ok(bytes) => (bytes, true),
-        Err(error) if missing(error.current_context()) => {
-            match fs
-                .read_file_prefix_async(root.join(STARTING), read_limit)
-                .await
-            {
-                Ok(bytes) => (bytes, false),
-                Err(error) if missing(error.current_context()) => {
-                    // A legacy or interrupted launch has no identity. Keep the record if a socket
-                    // still accepts connections or the previous process might still be running.
-                    if socket_owner(&socket)?.is_some()
-                        || socket_owner(&api)?.is_some()
-                        || socket_owner(&vsock)?.is_some()
-                        || recorded_process_is_live(host, &fs, root).await?
-                    {
-                        return Err(network_error(
-                            "the live published guest has no verified identity",
-                        )
-                        .into());
-                    }
-                    return Ok(None);
-                }
-                Err(error) => return Err(network_error(error).into()),
-            }
+    let Some((saved, committed)) = read_identity(&fs, root, &record.spec.limits).await? else {
+        // A legacy or interrupted launch has no identity. Preserve live or uncertain state.
+        if socket_owner(&socket)?.is_some()
+            || socket_owner(&api)?.is_some()
+            || socket_owner(&vsock)?.is_some()
+            || recorded_process_is_live(host, &fs, root).await?
+        {
+            return Err(network_error("the live published guest has no verified identity").into());
         }
-        Err(error) => return Err(network_error(error).into()),
+        return Ok(None);
     };
-    if bytes.len() > maximum {
-        return Err(network_error("the published guest identity exceeds its record size").into());
-    }
-    let saved: Identity = serde_json::from_slice(&bytes).map_err(network_error)?;
     if saved.id != record.id
         || saved.helper == saved.monitor
         || saved.published != record.spec.published_tcp
@@ -731,6 +722,34 @@ pub(super) async fn recover(
         monitor,
         dns_proxy: saved.dns_proxy,
     }))
+}
+
+async fn read_identity(
+    fs: &foundation_nativeapis::native::vfs::NativeFs,
+    root: &Path,
+    limits: &SandboxLimits,
+) -> SandboxResult<Option<(Identity, bool)>> {
+    let maximum = limits
+        .max_message_bytes
+        .min(SandboxLimits::default().max_message_bytes);
+    let read_limit = (maximum as u64).saturating_add(1);
+    for (file, committed) in [(IDENTITY, true), (STARTING, false)] {
+        match fs.read_file_prefix_async(root.join(file), read_limit).await {
+            Ok(bytes) => {
+                if bytes.len() > maximum {
+                    return Err(network_error(
+                        "the published guest identity exceeds its record size",
+                    )
+                    .into());
+                }
+                let saved = serde_json::from_slice(&bytes).map_err(network_error)?;
+                return Ok(Some((saved, committed)));
+            }
+            Err(error) if missing(error.current_context()) => {}
+            Err(error) => return Err(network_error(error).into()),
+        }
+    }
+    Ok(None)
 }
 
 fn missing(error: &foundation_nativeapis::shared::vfs::VfsError) -> bool {

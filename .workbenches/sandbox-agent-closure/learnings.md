@@ -469,4 +469,6 @@ A process identifier can be reused. A socket path can also be replaced.
 Check the helper socket identity, both monitor socket owners, and the guest process tree before reattachment.
 The helper promotes the private startup identity only after the manager saves the ready record.
 If the acknowledgement is lost after promotion, the helper keeps the service active.
+The operator sends its remaining time budget before the child reads the launch configuration.
+A partial request uses the same deadline for the length field and request body.
 The writable image lease stays in the helper until the guest processes exit.
