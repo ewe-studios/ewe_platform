@@ -2,6 +2,13 @@
 
 #![cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 
+mod collections;
+mod content;
+mod dialog;
+mod fields;
+mod messages;
+mod overlays;
+
 use foundation_core::valtron::valtron_test;
 use foundation_ui_native::{
     desktop::{DesktopDirection, DesktopError, DesktopView},

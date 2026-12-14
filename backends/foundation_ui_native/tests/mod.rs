@@ -10,6 +10,11 @@ mod core_tests;
     any(target_os = "macos", target_os = "linux", target_os = "windows")
 ))]
 mod desktop_checkbox_tests;
+#[cfg(all(
+    feature = "desktop",
+    any(target_os = "macos", target_os = "linux", target_os = "windows")
+))]
+mod desktop_settings_forms_tests;
 
 #[cfg(feature = "tasks")]
 mod tasks;

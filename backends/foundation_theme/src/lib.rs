@@ -27,9 +27,9 @@ use alloc::borrow::Cow;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Write as _;
-#[cfg(feature = "native-manifest")]
-pub use utilities::NativeUtilities;
 use utilities::{shared_utilities, PORTABLE_LAYOUT_UTILITIES};
+#[cfg(feature = "native-manifest")]
+pub use utilities::{NativeStyleValues, NativeUtilities};
 
 /// One design token: a `name` within a `category`, a `light` value, and an
 /// optional explicit `dark` value (auto-derived for colors when absent).
@@ -100,6 +100,8 @@ impl ThemeToken {
 pub struct GeneratedTheme {
     css: Cow<'static, str>,
     tokens: Cow<'static, [ThemeToken]>,
+    #[cfg(feature = "native-manifest")]
+    native_styles: Option<NativeStyleValues>,
 }
 
 impl GeneratedTheme {
@@ -110,6 +112,8 @@ impl GeneratedTheme {
         Self {
             css: Cow::Borrowed(css),
             tokens: Cow::Borrowed(tokens),
+            #[cfg(feature = "native-manifest")]
+            native_styles: None,
         }
     }
 
@@ -120,6 +124,8 @@ impl GeneratedTheme {
         Self {
             css: Cow::Owned(css),
             tokens: Cow::Owned(tokens),
+            #[cfg(feature = "native-manifest")]
+            native_styles: None,
         }
     }
 

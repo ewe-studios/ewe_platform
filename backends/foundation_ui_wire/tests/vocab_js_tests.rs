@@ -125,6 +125,44 @@ const EXPECTED_WEB_MAPPINGS: &[WebMapping] = &[
         "ewe-checkbox",
         &[("type", "checkbox")],
     ),
+    (NodeKind::RADIO, "input", "ewe-radio", &[("type", "radio")]),
+    (
+        NodeKind::TOGGLE_BUTTON,
+        "button",
+        "ewe-toggle-button",
+        &[("type", "button")],
+    ),
+    (NodeKind::TEXTAREA, "textarea", "ewe-textarea", &[]),
+    (
+        NodeKind::TOOLBAR,
+        "div",
+        "ewe-toolbar",
+        &[("role", "toolbar")],
+    ),
+    (
+        NodeKind::SLIDER,
+        "input",
+        "ewe-slider",
+        &[("type", "range")],
+    ),
+    (
+        NodeKind::SELECT,
+        "div",
+        "ewe-select",
+        &[("role", "combobox")],
+    ),
+    (
+        NodeKind::COMBOBOX,
+        "div",
+        "ewe-combobox",
+        &[("role", "combobox")],
+    ),
+    (
+        NodeKind::COMMAND,
+        "div",
+        "ewe-command",
+        &[("role", "group")],
+    ),
 ];
 
 #[test]

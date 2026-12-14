@@ -26,6 +26,12 @@ impl TextInput {
         }
     }
 
+    /// Return the stable name of this field.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
     /// Send the current value to the registered action when the user submits it.
     #[must_use]
     pub fn with_submit(mut self, action: impl Into<Cow<'static, str>>) -> Self {
@@ -43,14 +49,32 @@ impl TextInput {
     /// Render the current draft. Keep later validation updates outside the field.
     #[must_use]
     pub fn render(&self, draft: impl Into<HtmlText>) -> Html {
+        self.render_enabled(draft, true)
+    }
+
+    /// Render the draft with or without editing and submission.
+    #[must_use]
+    pub fn render_enabled(&self, draft: impl Into<HtmlText>, enabled: bool) -> Html {
+        self.render_as("TextInput", draft, enabled)
+    }
+
+    pub(super) fn render_as(
+        &self,
+        kind: &'static str,
+        draft: impl Into<HtmlText>,
+        enabled: bool,
+    ) -> Html {
         let mut attributes = vec![
             ("id".into(), self.name.clone().into()),
             ("a11y_label".into(), self.accessibility_label.clone()),
             ("value".into(), draft.into()),
         ];
-        if let Some(reference) = &self.submit {
+        if !enabled {
+            attributes.push(("enabled".into(), "false".into()));
+        }
+        if let Some(reference) = self.submit.as_ref().filter(|_| enabled) {
             attributes.push(("ewe:on:submit".into(), reference.clone().into()));
         }
-        Html::view_element("TextInput", attributes, self.attach_state)
+        Html::view_element(kind, attributes, self.attach_state && enabled)
     }
 }

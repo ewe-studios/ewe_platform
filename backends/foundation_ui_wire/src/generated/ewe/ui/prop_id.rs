@@ -18,13 +18,13 @@ pub const ENUM_MIN_PROP_ID: u16 = 0;
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
-pub const ENUM_MAX_PROP_ID: u16 = 22;
+pub const ENUM_MAX_PROP_ID: u16 = 26;
 #[deprecated(
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_PROP_ID: [PropId; 23] = [
+pub const ENUM_VALUES_PROP_ID: [PropId; 27] = [
     PropId::UNKNOWN,
     PropId::PADDING,
     PropId::SPACING,
@@ -48,6 +48,10 @@ pub const ENUM_VALUES_PROP_ID: [PropId; 23] = [
     PropId::LANG,
     PropId::DIR,
     PropId::INDETERMINATE,
+    PropId::RANGE_MIN,
+    PropId::RANGE_MAX,
+    PropId::RANGE_STEP,
+    PropId::EXPANDED,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -78,9 +82,13 @@ impl PropId {
     pub const LANG: Self = Self(20);
     pub const DIR: Self = Self(21);
     pub const INDETERMINATE: Self = Self(22);
+    pub const RANGE_MIN: Self = Self(23);
+    pub const RANGE_MAX: Self = Self(24);
+    pub const RANGE_STEP: Self = Self(25);
+    pub const EXPANDED: Self = Self(26);
 
     pub const ENUM_MIN: u16 = 0;
-    pub const ENUM_MAX: u16 = 22;
+    pub const ENUM_MAX: u16 = 26;
     pub const ENUM_VALUES: &'static [Self] = &[
         Self::UNKNOWN,
         Self::PADDING,
@@ -105,6 +113,10 @@ impl PropId {
         Self::LANG,
         Self::DIR,
         Self::INDETERMINATE,
+        Self::RANGE_MIN,
+        Self::RANGE_MAX,
+        Self::RANGE_STEP,
+        Self::EXPANDED,
     ];
     /// Returns the variant's name or "" if unknown.
     pub fn variant_name(self) -> Option<&'static str> {
@@ -132,6 +144,10 @@ impl PropId {
             Self::LANG => Some("LANG"),
             Self::DIR => Some("DIR"),
             Self::INDETERMINATE => Some("INDETERMINATE"),
+            Self::RANGE_MIN => Some("RANGE_MIN"),
+            Self::RANGE_MAX => Some("RANGE_MAX"),
+            Self::RANGE_STEP => Some("RANGE_STEP"),
+            Self::EXPANDED => Some("EXPANDED"),
             _ => None,
         }
     }

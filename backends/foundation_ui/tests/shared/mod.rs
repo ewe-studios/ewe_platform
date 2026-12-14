@@ -100,3 +100,6 @@ mod tabs;
 mod rows;
 
 mod recovery;
+
+#[cfg(feature = "components")]
+mod settings_forms;

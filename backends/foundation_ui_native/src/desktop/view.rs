@@ -1,11 +1,15 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
+    num::NonZeroU32,
     sync::Arc,
 };
 
 use super::DesktopError;
 use crate::EventInput;
-use foundation_ui::shared::ui_base::CheckState;
+use foundation_ui::{
+    gpui::NativeMenuCommand,
+    shared::{slider::SliderRange, tabs::REVEAL_TAB_FOCUS_CLASS, ui_base::CheckState},
+};
 use foundation_ui_runtime::action::ActionRef;
 use foundation_ui_wire::{
     vocab, writer::columnar_rows, Alignment, Axis, EventId, LengthT, LengthUnit, LiveMountT,
@@ -81,6 +85,10 @@ pub struct DesktopNode {
     enabled: bool,
     checked: bool,
     indeterminate: bool,
+    slider_min: Option<u32>,
+    slider_max: Option<u32>,
+    slider_step: Option<NonZeroU32>,
+    expanded: bool,
     tab_selected: Option<bool>,
     value: Option<String>,
     state: Vec<u8>,
@@ -91,6 +99,29 @@ pub struct DesktopNode {
 struct StagedNode {
     node: DesktopNode,
     children: Vec<u32>,
+}
+
+fn focus_reveal_target<'a>(
+    node: &'a DesktopNode,
+    focused_id: u32,
+    scope: Option<(&'a DesktopNode, usize)>,
+) -> Option<(&'a DesktopNode, usize)> {
+    if node.id() == focused_id {
+        return scope;
+    }
+    let tracks_reveal = node.tracks_focus_reveal();
+    node.children()
+        .iter()
+        .filter(|child| !child.is_hidden())
+        .enumerate()
+        .find_map(|(index, child)| {
+            let scope = if tracks_reveal {
+                Some((node, index))
+            } else {
+                scope
+            };
+            focus_reveal_target(child, focused_id, scope)
+        })
 }
 
 impl DesktopView {
@@ -127,6 +158,25 @@ impl DesktopView {
         limits: &WireLimits,
     ) -> Result<(), DesktopError> {
         self.apply(DesktopUpdate::from_frame(frame, limits)?, None)
+    }
+
+    /// Find the marked scroll region and visible row that contain a focused node.
+    #[must_use]
+    pub fn focus_reveal_target(&self, focused_id: u32) -> Option<(&DesktopNode, usize)> {
+        (!self.0.is_hidden()).then_some(())?;
+        focus_reveal_target(&self.0, focused_id, None)
+    }
+
+    /// Resolve a system menu action through its matching enabled command in the current frame.
+    #[must_use]
+    pub fn native_menu_action(&self, command: &NativeMenuCommand) -> Option<(&str, EventInput)> {
+        let path = find_path(&self.0, &Selector::Named(command.target().to_owned()))?;
+        let target = path
+            .iter()
+            .fold(&self.0, |node, &index| &node.children[index]);
+        let (reference, input) = target.tap_action()?;
+        (reference == command.reference() && input.value == command.value())
+            .then_some((reference, input))
     }
 
     pub(crate) fn region_instance(&self, name: &str) -> Option<Arc<()>> {
@@ -247,15 +297,7 @@ impl DesktopView {
             *target = content;
             return Ok(());
         }
-        if !matches!(
-            target.kind,
-            NodeKind::STACK
-                | NodeKind::SCROLL
-                | NodeKind::OVERLAY
-                | NodeKind::MODAL
-                | NodeKind::SEGMENTED_CONTROL
-                | NodeKind::LIST
-        ) {
+        if !is_container(target.kind) {
             return Err(malformed("Only a container accepts placed child controls"));
         }
         let child = placement
@@ -538,6 +580,10 @@ fn register_node(
                 enabled: true,
                 checked: false,
                 indeterminate: false,
+                slider_min: None,
+                slider_max: None,
+                slider_step: None,
+                expanded: false,
                 tab_selected: None,
                 value: None,
                 state: Vec::new(),
@@ -567,6 +613,14 @@ fn apply(
                     | NodeKind::BUTTON
                     | NodeKind::TOGGLE
                     | NodeKind::CHECKBOX
+                    | NodeKind::RADIO
+                    | NodeKind::TOGGLE_BUTTON
+                    | NodeKind::TEXTAREA
+                    | NodeKind::TOOLBAR
+                    | NodeKind::SLIDER
+                    | NodeKind::SELECT
+                    | NodeKind::COMBOBOX
+                    | NodeKind::COMMAND
                     | NodeKind::TEXT_INPUT
                     | NodeKind::SEARCH_INPUT
                     | NodeKind::SUBMIT_BUTTON
@@ -603,7 +657,10 @@ fn apply(
             ActionRef::parse(&reference).map_err(|_| malformed("Invalid action reference"))?;
             match (node.kind, row.event) {
                 (
-                    NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON | NodeKind::CANCEL_BUTTON,
+                    NodeKind::BUTTON
+                    | NodeKind::SUBMIT_BUTTON
+                    | NodeKind::CANCEL_BUTTON
+                    | NodeKind::RADIO,
                     EventId::TAP,
                 ) => {
                     node.tap = Some(reference);
@@ -612,14 +669,18 @@ fn apply(
                     NodeKind::TEXT_INPUT
                     | NodeKind::SEARCH_INPUT
                     | NodeKind::TOGGLE
-                    | NodeKind::CHECKBOX,
+                    | NodeKind::CHECKBOX
+                    | NodeKind::TOGGLE_BUTTON
+                    | NodeKind::TEXTAREA
+                    | NodeKind::SLIDER,
                     EventId::CHANGE,
                 ) => {
                     node.change = Some(reference);
                 }
-                (NodeKind::TEXT_INPUT | NodeKind::SEARCH_INPUT, EventId::SUBMIT) => {
-                    node.submit = Some(reference)
-                }
+                (
+                    NodeKind::TEXT_INPUT | NodeKind::SEARCH_INPUT | NodeKind::TEXTAREA,
+                    EventId::SUBMIT,
+                ) => node.submit = Some(reference),
                 _ => {
                     return Err(DesktopError::Unsupported {
                         operation: "Invalid action binding for this desktop control",
@@ -630,15 +691,7 @@ fn apply(
         UiOperationT::AppendChild(row) => {
             find(nodes, row.child_id)?;
             let parent = find(nodes, row.parent_id)?;
-            if !matches!(
-                parent.node.kind,
-                NodeKind::STACK
-                    | NodeKind::SCROLL
-                    | NodeKind::OVERLAY
-                    | NodeKind::MODAL
-                    | NodeKind::SEGMENTED_CONTROL
-                    | NodeKind::LIST
-            ) {
+            if !is_container(parent.node.kind) {
                 return Err(malformed("Only a container can contain child controls"));
             }
             parent.children.push(row.child_id);
@@ -650,6 +703,22 @@ fn apply(
         }
     }
     Ok(())
+}
+
+fn is_container(kind: NodeKind) -> bool {
+    matches!(
+        kind,
+        NodeKind::STACK
+            | NodeKind::SCROLL
+            | NodeKind::OVERLAY
+            | NodeKind::MODAL
+            | NodeKind::SEGMENTED_CONTROL
+            | NodeKind::LIST
+            | NodeKind::TOOLBAR
+            | NodeKind::SELECT
+            | NodeKind::COMBOBOX
+            | NodeKind::COMMAND
+    )
 }
 
 fn set_property(
@@ -720,7 +789,10 @@ fn set_property(
         (PropId::HIDDEN, PropValueT::Bool(value)) => node.hidden = value.v,
         (PropId::ENABLED, PropValueT::Bool(value)) => node.enabled = value.v,
         (PropId::CHECKED, PropValueT::Bool(value))
-            if matches!(node.kind, NodeKind::TOGGLE | NodeKind::CHECKBOX) =>
+            if matches!(
+                node.kind,
+                NodeKind::TOGGLE | NodeKind::CHECKBOX | NodeKind::RADIO | NodeKind::TOGGLE_BUTTON
+            ) =>
         {
             node.checked = value.v;
         }
@@ -730,13 +802,46 @@ fn set_property(
         (PropId::CHECKED, PropValueT::Bool(value)) if node.kind == NodeKind::BUTTON => {
             node.tab_selected = Some(value.v);
         }
+        (PropId::RANGE_MIN | PropId::RANGE_MAX | PropId::RANGE_STEP, PropValueT::Text(value))
+            if node.kind == NodeKind::SLIDER =>
+        {
+            let number = value
+                .v
+                .as_deref()
+                .and_then(|text| text.parse::<u32>().ok())
+                .ok_or_else(|| malformed("Invalid slider bound or step"))?;
+            match property {
+                PropId::RANGE_MIN => node.slider_min = Some(number),
+                PropId::RANGE_MAX => node.slider_max = Some(number),
+                _ => {
+                    node.slider_step = Some(
+                        NonZeroU32::new(number)
+                            .ok_or_else(|| malformed("Slider step must be positive"))?,
+                    )
+                }
+            }
+        }
+        (PropId::EXPANDED, PropValueT::Bool(value))
+            if matches!(
+                node.kind,
+                NodeKind::SELECT | NodeKind::COMBOBOX | NodeKind::COMMAND
+            ) =>
+        {
+            node.expanded = value.v;
+        }
         (PropId::VALUE, PropValueT::Text(value))
             if matches!(
                 node.kind,
                 NodeKind::BUTTON
                     | NodeKind::TEXT_INPUT
                     | NodeKind::SEARCH_INPUT
+                    | NodeKind::TEXTAREA
                     | NodeKind::CANCEL_BUTTON
+                    | NodeKind::RADIO
+                    | NodeKind::SLIDER
+                    | NodeKind::SELECT
+                    | NodeKind::COMBOBOX
+                    | NodeKind::COMMAND
             ) =>
         {
             node.value = value.v;
@@ -896,6 +1001,14 @@ impl DesktopNode {
         self.classes.as_deref().unwrap_or_default()
     }
 
+    pub(super) fn tracks_focus_reveal(&self) -> bool {
+        self.kind == NodeKind::SCROLL
+            && self
+                .classes()
+                .split_whitespace()
+                .any(|class| class == REVEAL_TAB_FOCUS_CLASS)
+    }
+
     /// Whether the element is hidden.
     #[must_use]
     pub fn is_hidden(&self) -> bool {
@@ -905,7 +1018,10 @@ impl DesktopNode {
     /// The registered tap action and its event input for an enabled button.
     #[must_use]
     pub fn tap_action(&self) -> Option<(&str, EventInput)> {
-        let reference = self.tap.as_deref().filter(|_| self.enabled)?;
+        let reference = self
+            .tap
+            .as_deref()
+            .filter(|_| self.enabled && (self.kind != NodeKind::RADIO || !self.checked))?;
         Some((
             reference,
             EventInput {
@@ -968,8 +1084,59 @@ impl DesktopNode {
         ))
     }
 
+    /// The change action and requested pressed state for a toggle button.
+    #[must_use]
+    pub fn toggle_action(&self) -> Option<(&str, EventInput)> {
+        if self.kind != NodeKind::TOGGLE_BUTTON {
+            return None;
+        }
+        self.checked_change(!self.checked)
+    }
+
+    /// Read the bounds and step of a slider with a valid range.
+    #[must_use]
+    pub fn slider_range(&self) -> Option<SliderRange> {
+        SliderRange::new(self.slider_min?, self.slider_max?, self.slider_step?)
+    }
+
+    /// Read the current slider value after range and step validation.
+    #[must_use]
+    pub fn slider_value(&self) -> Option<u32> {
+        let range = self.slider_range()?;
+        self.value()?.parse().ok().map(|value| range.snap(value))
+    }
+
+    /// Request a distinct, snapped value for an enabled slider.
+    #[must_use]
+    pub fn slider_action(&self, requested: u32) -> Option<(&str, EventInput)> {
+        let value = self.slider_range()?.snap(requested);
+        if self.slider_value()? == value {
+            return None;
+        }
+        Some((
+            self.change_action()?,
+            EventInput {
+                node_id: self.id,
+                event_name: "change".into(),
+                value: value.to_string(),
+                checked: false,
+                parent_node: self.parent,
+                state: self.state.clone(),
+            },
+        ))
+    }
+
     pub(super) fn is_text_field(&self) -> bool {
-        matches!(self.kind, NodeKind::TEXT_INPUT | NodeKind::SEARCH_INPUT)
+        matches!(
+            self.kind,
+            NodeKind::TEXT_INPUT | NodeKind::SEARCH_INPUT | NodeKind::TEXTAREA
+        )
+    }
+
+    /// Whether Enter adds a newline instead of submitting the current draft.
+    #[must_use]
+    pub fn inserts_newline_on_enter(&self) -> bool {
+        self.kind == NodeKind::TEXTAREA && self.enabled && self.submit_action().is_none()
     }
 
     pub(super) fn text_input_event(&self, event_name: &str) -> EventInput {
@@ -989,8 +1156,38 @@ impl DesktopNode {
         self.submit.as_deref().filter(|_| self.enabled)
     }
 
-    pub(super) fn tab_selected(&self) -> Option<bool> {
+    /// Whether a tab button represents the selected item.
+    #[must_use]
+    pub fn tab_selected(&self) -> Option<bool> {
         self.tab_selected
+    }
+
+    /// Whether a choice control displays its list of options.
+    #[must_use]
+    pub fn is_expanded(&self) -> bool {
+        self.expanded
+    }
+
+    /// Report whether the field must hide its current text from paint and accessibility.
+    #[must_use]
+    pub fn is_masked_input(&self) -> bool {
+        self.is_text_field()
+            && self
+                .classes()
+                .split_ascii_whitespace()
+                .any(|class| class == "masked-input")
+    }
+
+    /// Return the visible field value for the current local edit, or for its mounted state.
+    /// Masked input exposes one placeholder character per entered character.
+    #[must_use]
+    pub fn display_value<'a>(&'a self, local: Option<&'a str>) -> std::borrow::Cow<'a, str> {
+        let value = local.or_else(|| self.value()).unwrap_or_default();
+        if self.is_masked_input() {
+            std::borrow::Cow::Owned("•".repeat(value.chars().count()))
+        } else {
+            std::borrow::Cow::Borrowed(value)
+        }
     }
 
     /// The current text value of a text field or button.

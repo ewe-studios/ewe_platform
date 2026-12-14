@@ -18,13 +18,13 @@ pub const ENUM_MIN_NODE_KIND: u16 = 0;
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
-pub const ENUM_MAX_NODE_KIND: u16 = 27;
+pub const ENUM_MAX_NODE_KIND: u16 = 35;
 #[deprecated(
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_NODE_KIND: [NodeKind; 28] = [
+pub const ENUM_VALUES_NODE_KIND: [NodeKind; 36] = [
     NodeKind::UNKNOWN,
     NodeKind::STACK,
     NodeKind::TEXT,
@@ -53,6 +53,14 @@ pub const ENUM_VALUES_NODE_KIND: [NodeKind; 28] = [
     NodeKind::DRAWING_SURFACE,
     NodeKind::SEARCH_INPUT,
     NodeKind::CHECKBOX,
+    NodeKind::RADIO,
+    NodeKind::TOGGLE_BUTTON,
+    NodeKind::TEXTAREA,
+    NodeKind::TOOLBAR,
+    NodeKind::SLIDER,
+    NodeKind::SELECT,
+    NodeKind::COMBOBOX,
+    NodeKind::COMMAND,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -88,9 +96,17 @@ impl NodeKind {
     pub const DRAWING_SURFACE: Self = Self(25);
     pub const SEARCH_INPUT: Self = Self(26);
     pub const CHECKBOX: Self = Self(27);
+    pub const RADIO: Self = Self(28);
+    pub const TOGGLE_BUTTON: Self = Self(29);
+    pub const TEXTAREA: Self = Self(30);
+    pub const TOOLBAR: Self = Self(31);
+    pub const SLIDER: Self = Self(32);
+    pub const SELECT: Self = Self(33);
+    pub const COMBOBOX: Self = Self(34);
+    pub const COMMAND: Self = Self(35);
 
     pub const ENUM_MIN: u16 = 0;
-    pub const ENUM_MAX: u16 = 27;
+    pub const ENUM_MAX: u16 = 35;
     pub const ENUM_VALUES: &'static [Self] = &[
         Self::UNKNOWN,
         Self::STACK,
@@ -120,6 +136,14 @@ impl NodeKind {
         Self::DRAWING_SURFACE,
         Self::SEARCH_INPUT,
         Self::CHECKBOX,
+        Self::RADIO,
+        Self::TOGGLE_BUTTON,
+        Self::TEXTAREA,
+        Self::TOOLBAR,
+        Self::SLIDER,
+        Self::SELECT,
+        Self::COMBOBOX,
+        Self::COMMAND,
     ];
     /// Returns the variant's name or "" if unknown.
     pub fn variant_name(self) -> Option<&'static str> {
@@ -152,6 +176,14 @@ impl NodeKind {
             Self::DRAWING_SURFACE => Some("DRAWING_SURFACE"),
             Self::SEARCH_INPUT => Some("SEARCH_INPUT"),
             Self::CHECKBOX => Some("CHECKBOX"),
+            Self::RADIO => Some("RADIO"),
+            Self::TOGGLE_BUTTON => Some("TOGGLE_BUTTON"),
+            Self::TEXTAREA => Some("TEXTAREA"),
+            Self::TOOLBAR => Some("TOOLBAR"),
+            Self::SLIDER => Some("SLIDER"),
+            Self::SELECT => Some("SELECT"),
+            Self::COMBOBOX => Some("COMBOBOX"),
+            Self::COMMAND => Some("COMMAND"),
             _ => None,
         }
     }

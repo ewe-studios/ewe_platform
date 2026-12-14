@@ -21,6 +21,15 @@ The public view shows the available navigation controls and the selected page.
 The vertical layout shows several items from the active position in order.
 The page control keeps its named action, stable value, and signed state request.
 
+Run the desktop contract through the native decoder and action registry.
+
+```sh
+cargo test --locked --offline --profile uat -p foundation_ui_native \
+  --features desktop --test desktop_visual_components
+```
+
+The desktop contract uses no visible window. It checks named controls and actual action replies.
+
 See the [Visual information feature](../../stories/06-understand/features/01-outcome.md).
 
 [Results](progress.md) · [Findings](learnings.md)

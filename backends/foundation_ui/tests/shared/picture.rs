@@ -18,7 +18,7 @@ fn picture_renders_a_named_description_when_the_source_is_unavailable() {
         .iter()
         .any(|(key, value)| { key.name() == Some("id") && value.as_ref() == "trend-description" }));
     assert_eq!(
-        description.text.as_ref().unwrap().as_ref(),
+        description.children[0].text.as_ref().unwrap().as_ref(),
         "Visits rise over five days."
     );
 }
@@ -47,7 +47,7 @@ fn picture_keeps_its_source_and_visible_description_together() {
             .any(|(key, value)| { key.name() == Some(name) && value.as_ref() == expected }));
     }
     assert_eq!(
-        description.text.as_ref().unwrap().as_ref(),
+        description.children[0].text.as_ref().unwrap().as_ref(),
         "Visits rise over five days."
     );
 }

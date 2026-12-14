@@ -1,5 +1,8 @@
 //! Keep a tab selected when the host moves it into an overflow menu.
 
+/// Mark a scroll region that keeps the keyboard focus in view.
+pub const REVEAL_TAB_FOCUS_CLASS: &str = "reveal-tab-focus";
+
 /// The active tab key in application state.
 #[derive(Clone, Debug)]
 pub struct TabState<T> {

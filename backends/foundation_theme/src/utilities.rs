@@ -14,6 +14,10 @@ pub(super) const PORTABLE_LAYOUT_UTILITIES: &[(&str, &str, &str)] = &[
 #[cfg(feature = "native-manifest")]
 pub type NativeUtilities = BTreeMap<String, BTreeMap<&'static str, [String; 2]>>;
 
+/// The resolved native style values, including property names supplied in a manifest.
+#[cfg(feature = "native-manifest")]
+pub type NativeStyleValues = BTreeMap<String, BTreeMap<String, [String; 2]>>;
+
 pub(super) fn shared_utilities(category: &str) -> &'static [(&'static str, &'static str)] {
     match category {
         "color" => &[
@@ -31,6 +35,15 @@ pub(super) fn shared_utilities(category: &str) -> &'static [(&'static str, &'sta
 
 #[cfg(feature = "native-manifest")]
 impl GeneratedTheme {
+    /// Add the named light and dark style values from a native theme manifest.
+    ///
+    /// # Errors
+    /// The manifest must contain a map of classes and property value pairs.
+    pub fn with_native_manifest(mut self, manifest: &str) -> Result<Self, serde_json::Error> {
+        self.native_styles = Some(serde_json::from_str(manifest)?);
+        Ok(self)
+    }
+
     /// Export the same light and dark utility values that the browser stylesheet uses.
     /// Each entry has a property name, a light value, and a dark value.
     ///
@@ -38,11 +51,11 @@ impl GeneratedTheme {
     /// Serialization to a string cannot fail for this map of string keys and values.
     #[must_use]
     pub fn native_manifest(&self) -> String {
-        serde_json::to_string(&self.native_utilities())
+        serde_json::to_string(&self.native_style_values())
             .expect("A map of strings always has a JSON representation")
     }
 
-    /// Resolve the light and dark property values for each native utility.
+    /// Resolve the generated utility values with the library's static property names.
     #[must_use]
     pub fn native_utilities(&self) -> NativeUtilities {
         let mut entries = BTreeMap::new();
@@ -76,6 +89,31 @@ impl GeneratedTheme {
                 .entry(String::from(class))
                 .or_default()
                 .insert(property, [String::from(value), String::from(value)]);
+        }
+        entries
+    }
+
+    /// Resolve the generated utility values and apply any application manifest overrides.
+    #[must_use]
+    pub fn native_style_values(&self) -> NativeStyleValues {
+        let mut entries: NativeStyleValues = self
+            .native_utilities()
+            .into_iter()
+            .map(|(class, properties)| {
+                let owned = properties
+                    .into_iter()
+                    .map(|(property, values)| (String::from(property), values))
+                    .collect();
+                (class, owned)
+            })
+            .collect();
+        if let Some(styles) = &self.native_styles {
+            for (class, properties) in styles {
+                entries
+                    .entry(class.clone())
+                    .or_default()
+                    .extend(properties.clone());
+            }
         }
         entries
     }

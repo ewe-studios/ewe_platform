@@ -6,6 +6,7 @@ mod action_transport;
 pub use action_transport::HttpActionTransport;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod host;
+mod modal;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod stream;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
@@ -32,6 +33,7 @@ use derive_more::{Display, Error};
 use foundation_ui_wire::{OwnedFrame, Platform, WireLimits};
 
 use crate::{CoreError, EventInput, NativeCore};
+pub use modal::DesktopModalFocus;
 use view::DesktopUpdate;
 pub use view::{DesktopDirection, DesktopNode, DesktopView};
 

@@ -1,0 +1,20 @@
+# Desktop Settings and Forms findings
+
+## Check both desktop container placement paths
+
+The first Radio test fails because the portable frame has no desktop Radio node.
+The typed Radio node preserves the option name, current state, and selection value.
+Select, Combobox, Command, and Toolbar also need a container rule.
+Both initial child mounting and later named placement use the same rule.
+
+## Retain the values supported by each host
+
+Desktop uses the extended wire vocabulary. Native mobile keeps version 15.
+The JavaScript (JS) vocabulary must match the Rust node and property tables.
+The full wire test covers both the previous versions and the new entries.
+
+## Keep input state and action eligibility together
+
+A disabled field keeps its value and label. The desktop host skips its focus and edit handlers.
+A mixed macOS Checkbox requires numeric accessibility value 2. The adapter otherwise maps it to a true Boolean.
+A cancelled speech attempt releases its identity. A later result can only commit for the active attempt.

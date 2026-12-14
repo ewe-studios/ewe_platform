@@ -1,0 +1,977 @@
+//! Named controls for dates, time, colors, verification codes, and questions.
+
+use alloc::{
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet},
+    format,
+    string::{String, ToString},
+    vec::Vec,
+};
+use core::{fmt, num::NonZeroUsize, str::FromStr};
+
+use foundation_ui_traits::{Html, HtmlText};
+
+use super::{
+    collections::{named, text},
+    Button, TextInput,
+};
+
+/// A validated date in the Gregorian calendar.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct CalendarDate {
+    year: u16,
+    month: u8,
+    day: u8,
+}
+
+impl CalendarDate {
+    /// Construct a date in years 1 through 9999.
+    #[must_use]
+    pub const fn new(year: u16, month: u8, day: u8) -> Option<Self> {
+        let leap =
+            year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+        let days = match month {
+            2 if leap => 29,
+            2 => 28,
+            4 | 6 | 9 | 11 => 30,
+            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+            _ => return None,
+        };
+        if year == 0 || year > 9999 || day == 0 || day > days {
+            return None;
+        }
+        Some(Self { year, month, day })
+    }
+}
+
+impl fmt::Display for CalendarDate {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(out, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
+    }
+}
+
+/// The supplied text does not identify a valid date in year-month-day order.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct InvalidDate;
+
+impl FromStr for CalendarDate {
+    type Err = InvalidDate;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        let (year, rest) = value.split_once('-').ok_or(InvalidDate)?;
+        let (month, day) = rest.split_once('-').ok_or(InvalidDate)?;
+        if !exact_digits(year, 4) || !exact_digits(month, 2) || !exact_digits(day, 2) {
+            return Err(InvalidDate);
+        }
+        Self::new(
+            year.parse().map_err(|_| InvalidDate)?,
+            month.parse().map_err(|_| InvalidDate)?,
+            day.parse().map_err(|_| InvalidDate)?,
+        )
+        .ok_or(InvalidDate)
+    }
+}
+
+fn exact_digits(value: &str, width: usize) -> bool {
+    value.len() == width && value.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+/// An inclusive date range with its endpoints in chronological order.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DateRange {
+    /// The first allowed date.
+    pub start: CalendarDate,
+    /// The last allowed date.
+    pub end: CalendarDate,
+}
+
+impl DateRange {
+    /// Order the endpoints in chronological order.
+    #[must_use]
+    pub fn new(first: CalendarDate, second: CalendarDate) -> Self {
+        Self {
+            start: first.min(second),
+            end: first.max(second),
+        }
+    }
+
+    /// Test whether the range contains this date.
+    #[must_use]
+    pub fn contains(self, date: CalendarDate) -> bool {
+        (self.start..=self.end).contains(&date)
+    }
+}
+
+impl fmt::Display for DateRange {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.start == self.end {
+            self.start.fmt(out)
+        } else {
+            write!(out, "{} – {}", self.start, self.end)
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct AllowedDates {
+    bounds: Option<DateRange>,
+    disabled: BTreeSet<CalendarDate>,
+}
+
+impl AllowedDates {
+    fn accepts(&self, date: CalendarDate) -> bool {
+        self.bounds.is_none_or(|bounds| bounds.contains(date)) && !self.disabled.contains(&date)
+    }
+}
+
+/// A named group of selectable dates with an application-owned visible range.
+#[derive(Clone, Debug)]
+pub struct Calendar {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    action: Cow<'static, str>,
+    allowed: AllowedDates,
+    selected: Option<CalendarDate>,
+}
+
+impl Calendar {
+    /// Define a named calendar and its date-selection action.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            action: action.into(),
+            allowed: AllowedDates::default(),
+            selected: None,
+        }
+    }
+
+    /// Set the inclusive bounds for selection.
+    #[must_use]
+    pub fn with_bounds(mut self, bounds: DateRange) -> Self {
+        self.allowed.bounds = Some(bounds);
+        self
+    }
+
+    /// Set the dates that are unavailable within the visible range.
+    #[must_use]
+    pub fn with_disabled(mut self, dates: impl IntoIterator<Item = CalendarDate>) -> Self {
+        self.allowed.disabled.extend(dates);
+        self
+    }
+
+    /// Select a different enabled date.
+    pub fn select(&mut self, date: CalendarDate) -> bool {
+        if self.selected == Some(date) || !self.allowed.accepts(date) {
+            return false;
+        }
+        self.selected = Some(date);
+        true
+    }
+
+    /// Return the current selected date.
+    #[must_use]
+    pub const fn selected(&self) -> Option<CalendarDate> {
+        self.selected
+    }
+
+    /// Render the supplied dates in reading order and use the supplied display labels.
+    #[must_use]
+    pub fn render(
+        &self,
+        days: impl IntoIterator<Item = (CalendarDate, impl Into<HtmlText>)>,
+    ) -> Html {
+        let mut calendar = named("Stack", self.name.clone(), Some(self.label.clone()));
+        calendar
+            .children
+            .extend(days.into_iter().map(|(date, label)| {
+                Button::new(format!("{}-{date}", self.name), label, self.action.clone())
+                    .with_value(date.to_string())
+                    .with_selected(self.selected == Some(date))
+                    .render(self.allowed.accepts(date))
+            }));
+        calendar
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum PendingDate {
+    #[default]
+    Empty,
+    First(CalendarDate),
+    Complete(DateRange),
+}
+
+/// A named date or date-range field with explicit confirmation.
+#[derive(Clone, Debug)]
+pub struct DatePicker {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    action: Cow<'static, str>,
+    allowed: AllowedDates,
+    range: bool,
+    open: bool,
+    current: Option<DateRange>,
+    pending: PendingDate,
+    invalid_draft: bool,
+    draft: String,
+}
+
+impl DatePicker {
+    /// Create a field for one date.
+    #[must_use]
+    pub fn date(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            action: action.into(),
+            allowed: AllowedDates::default(),
+            range: false,
+            open: false,
+            current: None,
+            pending: PendingDate::Empty,
+            invalid_draft: false,
+            draft: String::new(),
+        }
+    }
+
+    /// Create a field that commits only after both endpoints exist.
+    #[must_use]
+    pub fn range(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            range: true,
+            ..Self::date(name, label, action)
+        }
+    }
+
+    /// Limit selection to an inclusive range.
+    #[must_use]
+    pub fn with_bounds(mut self, bounds: DateRange) -> Self {
+        self.allowed.bounds = Some(bounds);
+        self
+    }
+
+    /// Exclude specific dates from selection.
+    #[must_use]
+    pub fn with_disabled(mut self, dates: impl IntoIterator<Item = CalendarDate>) -> Self {
+        self.allowed.disabled.extend(dates);
+        self
+    }
+
+    /// Open the editor for this date field.
+    pub fn open(&mut self) -> bool {
+        if self.open {
+            return false;
+        }
+        self.open = true;
+        self.pending = PendingDate::Empty;
+        self.invalid_draft = false;
+        true
+    }
+
+    /// Keep the current typed text and accept it only when it is an allowed date.
+    pub fn edit_date(&mut self, value: &str) -> bool {
+        if !self.open {
+            return false;
+        }
+        self.draft.clear();
+        self.draft.push_str(value);
+        if let Ok(date) = value.parse() {
+            if self.select(date) {
+                return true;
+            }
+        }
+        self.invalid_draft = true;
+        false
+    }
+
+    /// Update the draft with an allowed date from the calendar.
+    pub fn select(&mut self, date: CalendarDate) -> bool {
+        if !self.open || !self.allowed.accepts(date) {
+            return false;
+        }
+        self.invalid_draft = false;
+        self.pending = match (self.range, self.pending) {
+            (false, _) => PendingDate::Complete(DateRange::new(date, date)),
+            (true, PendingDate::First(first)) => PendingDate::Complete(DateRange::new(first, date)),
+            (true, _) => PendingDate::First(date),
+        };
+        self.draft = match self.pending {
+            PendingDate::First(first) => first.to_string(),
+            PendingDate::Complete(range) => range.to_string(),
+            PendingDate::Empty => String::new(),
+        };
+        true
+    }
+
+    /// Commit a complete selection and close the editor.
+    pub fn confirm(&mut self) -> bool {
+        let PendingDate::Complete(selection) = self.pending else {
+            return false;
+        };
+        if !self.open || self.invalid_draft {
+            return false;
+        }
+        self.current = Some(selection);
+        self.open = false;
+        self.pending = PendingDate::Empty;
+        true
+    }
+
+    /// Close the editor and restore the display of the last committed value.
+    pub fn cancel(&mut self) -> bool {
+        if !self.open {
+            return false;
+        }
+        self.open = false;
+        self.pending = PendingDate::Empty;
+        self.invalid_draft = false;
+        self.draft = self
+            .current
+            .map_or_else(String::new, |date| date.to_string());
+        true
+    }
+
+    /// Return the last confirmed date or range.
+    #[must_use]
+    pub const fn committed(&self) -> Option<DateRange> {
+        self.current
+    }
+
+    /// Return the currently displayed draft, including invalid text.
+    #[must_use]
+    pub fn draft(&self) -> &str {
+        &self.draft
+    }
+
+    /// Render the named editable date value.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        TextInput::new(self.name.clone(), self.label.clone())
+            .with_submit(self.action.clone())
+            .render(self.draft.clone())
+    }
+
+    /// Render the available days while the date field is open.
+    #[must_use]
+    pub fn render_days(
+        &self,
+        days: impl IntoIterator<Item = (CalendarDate, impl Into<HtmlText>)>,
+    ) -> Option<Html> {
+        self.open.then(|| {
+            Calendar {
+                name: format!("{}-calendar", self.name).into(),
+                label: self.label.clone(),
+                action: self.action.clone(),
+                allowed: self.allowed.clone(),
+                selected: match self.pending {
+                    PendingDate::Empty => None,
+                    PendingDate::First(date) => Some(date),
+                    PendingDate::Complete(range) => Some(range.end),
+                },
+            }
+            .render(days)
+        })
+    }
+}
+
+/// A valid time of day in 24-hour storage.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Time {
+    hour: u8,
+    minute: u8,
+    second: u8,
+}
+
+impl Time {
+    /// Construct a time with hours 0 through 23 and minutes and seconds 0 through 59.
+    #[must_use]
+    pub const fn new(hour: u8, minute: u8, second: u8) -> Option<Self> {
+        if hour < 24 && minute < 60 && second < 60 {
+            Some(Self {
+                hour,
+                minute,
+                second,
+            })
+        } else {
+            None
+        }
+    }
+}
+
+/// The displayed hour cycle. The time of day stays the same.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum HourCycle {
+    /// Show hours 0 through 23.
+    #[default]
+    TwentyFour,
+    /// Show hours 1 through 12 and a period label.
+    Twelve,
+}
+
+/// One independently editable time field segment.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TimeSegment {
+    /// Hours within the current day.
+    Hour,
+    /// Minutes within the current hour.
+    Minute,
+    /// Seconds within the current minute.
+    Second,
+}
+
+/// A named editable time field with a separate display format.
+#[derive(Clone, Debug)]
+pub struct TimeField {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    action: Cow<'static, str>,
+    value: Time,
+    cycle: HourCycle,
+    seconds: bool,
+    enabled: bool,
+    draft: Option<String>,
+}
+
+impl TimeField {
+    /// Set the initial committed time and its edit action.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        time: Time,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            action: action.into(),
+            value: time,
+            cycle: HourCycle::default(),
+            seconds: false,
+            enabled: true,
+            draft: None,
+        }
+    }
+
+    /// Return the committed time of day.
+    #[must_use]
+    pub const fn value(&self) -> Time {
+        self.value
+    }
+
+    /// Change the display cycle without changing the time of day.
+    pub fn set_hour_cycle(&mut self, cycle: HourCycle) {
+        if self.cycle != cycle {
+            self.cycle = cycle;
+            self.draft = None;
+        }
+    }
+
+    /// Show or hide the seconds part of the format.
+    pub fn set_seconds(&mut self, seconds: bool) {
+        if self.seconds != seconds {
+            self.seconds = seconds;
+            self.draft = None;
+        }
+    }
+
+    /// Allow or reject keyboard and application edits.
+    pub const fn set_enabled(&mut self, enabled: bool) {
+        self.enabled = enabled;
+    }
+
+    /// Step an enabled segment and wrap within its own range.
+    pub fn step(&mut self, segment: TimeSegment, delta: i16) -> bool {
+        if !self.enabled || (segment == TimeSegment::Second && !self.seconds) {
+            return false;
+        }
+        let (selected, base) = match segment {
+            TimeSegment::Hour => (&mut self.value.hour, 24),
+            TimeSegment::Minute => (&mut self.value.minute, 60),
+            TimeSegment::Second => (&mut self.value.second, 60),
+        };
+        let next = (i32::from(*selected) + i32::from(delta)).rem_euclid(base);
+        let next = u8::try_from(next).expect("Time segment is at most 59");
+        let changed = next != *selected;
+        *selected = next;
+        self.draft = None;
+        changed
+    }
+
+    /// Validate edited text without changing the old value when the text is invalid.
+    pub fn edit(&mut self, input: &str) -> bool {
+        if !self.enabled {
+            return false;
+        }
+        let Some(value) = self.parse(input) else {
+            self.draft = Some(String::from(input));
+            return false;
+        };
+        self.draft = None;
+        let changed = self.value != value;
+        self.value = value;
+        changed
+    }
+
+    fn parse(&self, input: &str) -> Option<Time> {
+        let (value, period) = if self.cycle == HourCycle::Twelve {
+            let (value, period) = input.split_once(' ')?;
+            (value, Some(period))
+        } else {
+            (input, None)
+        };
+        let mut segments = value.split(':');
+        let hour = segments.next()?;
+        let minute = segments.next()?;
+        let second = segments.next();
+        if segments.next().is_some()
+            || !exact_digits(hour, 2)
+            || !exact_digits(minute, 2)
+            || second.is_some_and(|second| !self.seconds || !exact_digits(second, 2))
+        {
+            return None;
+        }
+        let mut hour: u8 = hour.parse().ok()?;
+        if let Some(period) = period {
+            if !(1..=12).contains(&hour) {
+                return None;
+            }
+            hour = match period {
+                "AM" => hour % 12,
+                "PM" => hour % 12 + 12,
+                _ => return None,
+            };
+        }
+        let seconds = second.map_or(Some(self.value.second), |value| value.parse().ok())?;
+        Time::new(hour, minute.parse().ok()?, seconds)
+    }
+
+    /// Format the committed value with the selected hour cycle and precision.
+    #[must_use]
+    pub fn display(&self) -> String {
+        let (hour, period) = match (self.cycle, self.value.hour) {
+            (HourCycle::TwentyFour, hour) => (hour, ""),
+            (HourCycle::Twelve, hour) => {
+                ((hour + 11) % 12 + 1, if hour < 12 { " AM" } else { " PM" })
+            }
+        };
+        if self.seconds {
+            format!(
+                "{hour:02}:{:02}:{:02}{period}",
+                self.value.minute, self.value.second
+            )
+        } else {
+            format!("{hour:02}:{:02}{period}", self.value.minute)
+        }
+    }
+
+    /// Render the text and its submit action using the current availability.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let value = self.draft.clone().unwrap_or_else(|| self.display());
+        field(&self.name, &self.label, value, &self.action, self.enabled)
+    }
+}
+
+/// An opaque red, green, and blue color value.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RgbColor(u32);
+
+impl RgbColor {
+    /// Parse exactly six hexadecimal digits, with an optional number sign.
+    #[must_use]
+    pub fn parse(value: &str) -> Option<Self> {
+        let digits = value.strip_prefix('#').unwrap_or(value);
+        if digits.len() != 6 || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return None;
+        }
+        u32::from_str_radix(digits, 16).ok().map(Self)
+    }
+}
+
+impl fmt::Display for RgbColor {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(out, "#{:06x}", self.0)
+    }
+}
+
+/// A named palette and hexadecimal color field with a separate preview value.
+#[derive(Clone, Debug)]
+pub struct ColorPicker {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    action: Cow<'static, str>,
+    committed: RgbColor,
+    preview: Option<RgbColor>,
+    draft: String,
+}
+
+impl ColorPicker {
+    /// Set the color, name and action for this picker.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        value: RgbColor,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            action: action.into(),
+            committed: value,
+            preview: None,
+            draft: value.to_string(),
+        }
+    }
+
+    /// Preview a color without changing the committed value.
+    pub const fn preview(&mut self, color: RgbColor) {
+        self.preview = Some(color);
+    }
+
+    /// Stop previewing a different color.
+    pub const fn clear_preview(&mut self) {
+        self.preview = None;
+    }
+
+    /// Return the color used for the current preview.
+    #[must_use]
+    pub fn displayed(&self) -> RgbColor {
+        self.preview.unwrap_or(self.committed)
+    }
+
+    /// Return the last accepted color.
+    #[must_use]
+    pub const fn committed(&self) -> RgbColor {
+        self.committed
+    }
+
+    /// Return the hexadecimal draft, including invalid text.
+    #[must_use]
+    pub fn draft(&self) -> &str {
+        &self.draft
+    }
+
+    /// Accept a valid hexadecimal input and preserve invalid text for correction.
+    pub fn edit(&mut self, value: &str) -> bool {
+        if let Some(color) = RgbColor::parse(value) {
+            return self.choose(color);
+        }
+        self.draft.clear();
+        self.draft.push_str(value);
+        false
+    }
+
+    /// Commit a swatch or a parsed hexadecimal value.
+    pub fn choose(&mut self, color: RgbColor) -> bool {
+        let changed = self.committed != color;
+        self.committed = color;
+        self.preview = None;
+        self.draft = color.to_string();
+        changed
+    }
+
+    /// Render the named hexadecimal field and the caller's available swatches.
+    #[must_use]
+    pub fn render(
+        &self,
+        swatches: impl IntoIterator<Item = (impl AsRef<str>, impl Into<HtmlText>, RgbColor)>,
+    ) -> Html {
+        let mut picker = named("Stack", self.name.clone(), Some(self.label.clone()));
+        let field = TextInput::new(format!("{}-value", self.name), self.label.clone())
+            .with_submit(self.action.clone())
+            .render(self.draft.clone());
+        picker.children.push(field);
+        picker
+            .children
+            .extend(swatches.into_iter().map(|(key, label, color)| {
+                Button::new(
+                    format!("{}-{}", self.name, key.as_ref()),
+                    label,
+                    self.action.clone(),
+                )
+                .with_value(color.to_string())
+                .with_selected(self.committed == color)
+                .render(true)
+            }));
+        picker
+    }
+}
+
+/// A private fixed-width verification code and its completion state.
+pub struct OtpInput {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    action: Cow<'static, str>,
+    length: NonZeroUsize,
+    entered: String,
+    enabled: bool,
+}
+
+impl OtpInput {
+    /// Create an enabled field for a code of the specified length.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        length: NonZeroUsize,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            action: action.into(),
+            length,
+            entered: String::new(),
+            enabled: true,
+        }
+    }
+
+    /// Append a batch of digits. Emit a code only when this batch completes it.
+    pub fn input(&mut self, value: &str) -> Option<String> {
+        if !self.enabled || value.is_empty() {
+            return None;
+        }
+        let digits = value.chars().map(code_digit).collect::<Option<String>>()?;
+        if digits.len() > self.length.get().saturating_sub(self.entered.len()) {
+            return None;
+        }
+        self.entered.push_str(&digits);
+        if self.entered.len() == self.length.get() {
+            Some(self.entered.clone())
+        } else {
+            None
+        }
+    }
+
+    /// Remove the last entered digit when editing is enabled.
+    pub fn backspace(&mut self) -> bool {
+        self.enabled && self.entered.pop().is_some()
+    }
+
+    /// Allow or stop further entry.
+    pub const fn set_enabled(&mut self, enabled: bool) {
+        self.enabled = enabled;
+    }
+
+    /// Return the number of entered digits without exposing those digits.
+    #[must_use]
+    pub const fn entered(&self) -> usize {
+        self.entered.len()
+    }
+
+    /// Render one named verification field. The view carries only its masked value.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let mut control = field(
+            &self.name,
+            &self.label,
+            "•".repeat(self.entered()),
+            &self.action,
+            self.enabled,
+        );
+        control
+            .attributes
+            .push(("class".into(), "masked-input".into()));
+        control
+    }
+}
+
+fn code_digit(value: char) -> Option<char> {
+    match value {
+        '0'..='9' => Some(value),
+        '０'..='９' => char::from_u32(value as u32 - '０' as u32 + '0' as u32),
+        _ => None,
+    }
+}
+
+fn field(
+    name: &Cow<'static, str>,
+    label: &HtmlText,
+    value: String,
+    action: &Cow<'static, str>,
+    enabled: bool,
+) -> Html {
+    let input = TextInput::new(name.clone(), label.clone());
+    if enabled {
+        input.with_submit(action.clone()).render(value)
+    } else {
+        let mut input = input.render(value);
+        input.attributes.push(("enabled".into(), "false".into()));
+        input
+    }
+}
+
+/// One named required or optional item in a questionnaire.
+#[derive(Clone, Debug)]
+pub struct Question {
+    key: String,
+    label: HtmlText,
+    required: bool,
+    choices: Vec<(String, HtmlText)>,
+}
+
+impl Question {
+    /// Define an item that must have a valid answer.
+    #[must_use]
+    pub fn required(key: impl Into<String>, label: impl Into<HtmlText>) -> Self {
+        Self {
+            required: true,
+            ..Self::optional(key, label)
+        }
+    }
+
+    /// Define an item that may be left empty.
+    #[must_use]
+    pub fn optional(key: impl Into<String>, label: impl Into<HtmlText>) -> Self {
+        Self {
+            key: key.into(),
+            label: label.into(),
+            required: false,
+            choices: Vec::new(),
+        }
+    }
+
+    /// Add a validated choice and its display label.
+    #[must_use]
+    pub fn with_choice(mut self, key: impl Into<String>, label: impl Into<HtmlText>) -> Self {
+        let key = key.into();
+        if !self.choices.iter().any(|(existing, _)| existing == &key) {
+            self.choices.push((key, label.into()));
+        }
+        self
+    }
+}
+
+/// A named questionnaire with ordered validation and retained answers.
+#[derive(Clone, Debug)]
+pub struct Questionnaire {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    action: Cow<'static, str>,
+    questions: Vec<Question>,
+    answers: BTreeMap<String, String>,
+    errors: BTreeMap<String, HtmlText>,
+}
+
+impl Questionnaire {
+    /// Create an empty questionnaire. Question keys must be unique.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        questions: impl IntoIterator<Item = Question>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            action: action.into(),
+            questions: questions.into_iter().collect(),
+            answers: BTreeMap::new(),
+            errors: BTreeMap::new(),
+        }
+    }
+
+    /// Accept one permitted answer and clear the previous error for that item.
+    pub fn answer(&mut self, key: &str, value: &str) -> bool {
+        let Some(question) = self.questions.iter().find(|question| question.key == key) else {
+            return false;
+        };
+        if !question.choices.is_empty()
+            && !question.choices.iter().any(|(choice, _)| choice == value)
+        {
+            return false;
+        }
+        if self.answers.get(key).is_some_and(|answer| answer == value) {
+            return false;
+        }
+        self.answers.insert(String::from(key), String::from(value));
+        self.errors.remove(key);
+        true
+    }
+
+    /// Apply an external error to a known item without changing any answer.
+    pub fn external_error(&mut self, key: &str, message: impl Into<HtmlText>) -> bool {
+        if !self.questions.iter().any(|question| question.key == key) {
+            return false;
+        }
+        self.errors.insert(String::from(key), message.into());
+        true
+    }
+
+    /// Validate in display order. Return the first invalid key or all accepted answers.
+    /// # Errors
+    /// Return the key of the first item with a missing answer or an external error.
+    pub fn validate(&self) -> Result<&BTreeMap<String, String>, String> {
+        for question in &self.questions {
+            let missing = question.required
+                && self
+                    .answers
+                    .get(&question.key)
+                    .is_none_or(|answer| answer.trim().is_empty());
+            if missing || self.errors.contains_key(&question.key) {
+                return Err(question.key.clone());
+            }
+        }
+        Ok(&self.answers)
+    }
+
+    /// Render each question and its own validation message.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let mut form = named("Stack", self.name.clone(), Some(self.label.clone()));
+        for question in &self.questions {
+            let name = format!("{}-{}", self.name, question.key);
+            let value = self.answers.get(&question.key);
+            let mut item = named(
+                "Stack",
+                format!("{name}-item"),
+                Some(question.label.clone()),
+            );
+            if question.choices.is_empty() {
+                item.children.push(
+                    TextInput::new(name.clone(), question.label.clone())
+                        .with_submit(self.action.clone())
+                        .render(value.cloned().unwrap_or_default()),
+                );
+            } else {
+                item.children
+                    .extend(question.choices.iter().map(|(choice, label)| {
+                        Button::new(
+                            format!("{name}-{choice}"),
+                            label.clone(),
+                            self.action.clone(),
+                        )
+                        .with_value(choice.clone())
+                        .with_selected(value == Some(choice))
+                        .render(true)
+                    }));
+            }
+            if let Some(message) = self.errors.get(&question.key) {
+                let mut message = text(message.clone());
+                message
+                    .attributes
+                    .push(("id".into(), format!("{name}-error").into()));
+                item.children.push(message);
+            }
+            form.children.push(item);
+        }
+        form
+    }
+}

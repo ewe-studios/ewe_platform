@@ -25,6 +25,10 @@ const PROPS: &[(PropId, PropKind)] = &[
     (PropId::LANG, PropKind::Text),
     (PropId::DIR, PropKind::Text),
     (PropId::INDETERMINATE, PropKind::Bool),
+    (PropId::RANGE_MIN, PropKind::Text),
+    (PropId::RANGE_MAX, PropKind::Text),
+    (PropId::RANGE_STEP, PropKind::Text),
+    (PropId::EXPANDED, PropKind::Bool),
 ];
 
 #[test]

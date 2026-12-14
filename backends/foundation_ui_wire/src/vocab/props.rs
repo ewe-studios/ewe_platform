@@ -60,9 +60,11 @@ pub fn prop_kind(prop: PropId) -> Option<PropKind> {
         PropId::ALIGN => PropKind::Alignment,
         PropId::COLOR | PropId::BACKGROUND => PropKind::ColorToken,
         PropId::FONT => PropKind::FontToken,
-        PropId::ENABLED | PropId::CHECKED | PropId::HIDDEN | PropId::INDETERMINATE => {
-            PropKind::Bool
-        }
+        PropId::ENABLED
+        | PropId::CHECKED
+        | PropId::HIDDEN
+        | PropId::INDETERMINATE
+        | PropId::EXPANDED => PropKind::Bool,
         PropId::A11Y_LABEL
         | PropId::VALUE
         | PropId::SOURCE
@@ -70,7 +72,10 @@ pub fn prop_kind(prop: PropId) -> Option<PropKind> {
         | PropId::ID
         | PropId::LANG
         | PropId::DIR
-        | PropId::UTILITY_CLASSES => PropKind::Text,
+        | PropId::UTILITY_CLASSES
+        | PropId::RANGE_MIN
+        | PropId::RANGE_MAX
+        | PropId::RANGE_STEP => PropKind::Text,
         PropId::AXIS => PropKind::Axis,
         _ => return None,
     };

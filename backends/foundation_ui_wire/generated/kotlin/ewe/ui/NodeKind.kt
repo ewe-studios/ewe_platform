@@ -33,5 +33,13 @@ class NodeKind private constructor() {
         const val DRAWING_SURFACE: UShort = 25u
         const val SEARCH_INPUT: UShort = 26u
         const val CHECKBOX: UShort = 27u
+        const val RADIO: UShort = 28u
+        const val TOGGLE_BUTTON: UShort = 29u
+        const val TEXTAREA: UShort = 30u
+        const val TOOLBAR: UShort = 31u
+        const val SLIDER: UShort = 32u
+        const val SELECT: UShort = 33u
+        const val COMBOBOX: UShort = 34u
+        const val COMMAND: UShort = 35u
     }
 }

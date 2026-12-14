@@ -25,5 +25,9 @@ export enum PropId {
   ID = 19,
   LANG = 20,
   DIR = 21,
-  INDETERMINATE = 22
+  INDETERMINATE = 22,
+  RANGE_MIN = 23,
+  RANGE_MAX = 24,
+  RANGE_STEP = 25,
+  EXPANDED = 26
 }

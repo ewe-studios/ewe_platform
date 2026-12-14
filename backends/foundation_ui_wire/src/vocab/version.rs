@@ -7,8 +7,11 @@ pub const MANAGED_CONNECTION_VERSION: u32 = 10;
 /// The first vocabulary with names for shared elements and receiving views.
 pub const PORTABLE_TARGET_VERSION: u32 = 11;
 
+/// The latest vocabulary implemented by the native mobile renderers.
+pub const MOBILE_VOCABULARY_VERSION: u32 = 15;
+
 /// The latest supported vocabulary.
-pub const VOCABULARY_VERSION: u32 = 15;
+pub const VOCABULARY_VERSION: u32 = 16;
 
 /// The highest vocabulary numbers that one version supports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,9 +199,21 @@ pub static VOCAB_VERSIONS: &[VocabVersion] = &[
         max_mobile_behaviour: 0,
     },
     VocabVersion {
-        version: VOCABULARY_VERSION,
+        version: MOBILE_VOCABULARY_VERSION,
         max_node_kind: 27,
         max_prop_id: 22,
+        max_event_id: 5,
+        max_tag_id: 114,
+        max_attr_id: 81,
+        max_native_command: 3,
+        max_behaviour: 4,
+        max_web_behaviour: 0,
+        max_mobile_behaviour: 0,
+    },
+    VocabVersion {
+        version: VOCABULARY_VERSION,
+        max_node_kind: 35,
+        max_prop_id: 26,
         max_event_id: 5,
         max_tag_id: 114,
         max_attr_id: 81,

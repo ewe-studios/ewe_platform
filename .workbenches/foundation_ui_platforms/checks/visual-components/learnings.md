@@ -2,6 +2,8 @@
 
 The image source and description have separate roles. The description remains visible if the source is absent.
 The caller can configure the image size through its theme classes.
+The desktop frame writer reads text children. Text stored directly on a tagged element does not reach the desktop.
+The Picture acceptance exposed this problem when the action opened the unavailable image.
 
 The movement rule returns a different item or no destination. One-item and empty sequences cannot navigate.
 The renderer uses the same rule as the application action to enable each navigation control.
@@ -11,4 +13,12 @@ The desktop host can activate named buttons with the pointer, Enter, or Space.
 Direction keys and swipe gestures need a host event path for the carousel group.
 The library checks inspect view data and state. Live desktop input checks remain separate.
 
+The desktop system menu stores a named command from the Foundation menu definition.
+Before dispatch, the host compares the command reference and value with the current enabled control.
+The mounted view supplies the current action state at dispatch.
+
 [Desktop direction input issue #2349](https://github.com/ewe-studios/ewe_platform/issues/2349)
+[Picture caption issue #2352](https://github.com/ewe-studios/ewe_platform/issues/2352)
+[Desktop layout gesture issue #2353](https://github.com/ewe-studios/ewe_platform/issues/2353)
+[Live region announcement issue #2354](https://github.com/ewe-studios/ewe_platform/issues/2354)
+[Focus reveal viewport issue #2355](https://github.com/ewe-studios/ewe_platform/issues/2355)

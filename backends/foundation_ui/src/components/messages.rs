@@ -1,0 +1,511 @@
+//! Named message content, attachment actions, and document state.
+
+use alloc::{borrow::Cow, format, string::String, vec::Vec};
+use core::ops::Range;
+
+use foundation_ui_traits::{Html, HtmlText};
+
+use super::{
+    collections::{named, text},
+    Button, Textarea,
+};
+use crate::shared::attachment::{AttachmentAttempt, AttachmentRetry, AttachmentStatus};
+
+/// One named attachment with separate retry and remove actions.
+#[derive(Clone, Debug)]
+pub struct Attachment {
+    name: Cow<'static, str>,
+    file: HtmlText,
+    retry: Button,
+    remove: Button,
+    state: AttachmentRetry,
+}
+
+impl Attachment {
+    /// Create a failed attachment that the user can retry or remove.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        file: impl Into<HtmlText>,
+        retry_label: impl Into<HtmlText>,
+        remove_label: impl Into<HtmlText>,
+        retry_action: impl Into<Cow<'static, str>>,
+        remove_action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        let name = name.into();
+        Self {
+            file: file.into(),
+            retry: Button::new(format!("{name}-retry"), retry_label, retry_action),
+            remove: Button::new(format!("{name}-remove"), remove_label, remove_action),
+            name,
+            state: AttachmentRetry::default(),
+        }
+    }
+
+    /// Start one retry and return its identity.
+    pub fn retry(&mut self) -> Option<AttachmentAttempt> {
+        self.state.retry()
+    }
+
+    /// Resolve the current attempt. Existing or removed files ignore late results.
+    pub fn complete(&mut self, attempt: AttachmentAttempt, succeeded: bool) -> bool {
+        self.state.complete(attempt, succeeded)
+    }
+
+    /// Remove this attachment and invalidate its active attempt.
+    pub fn remove(&mut self) {
+        self.state.remove();
+    }
+
+    /// Return the current transfer status.
+    #[must_use]
+    pub const fn status(&self) -> AttachmentStatus {
+        self.state.status()
+    }
+
+    /// Render the file and available actions. Removed files have no view.
+    #[must_use]
+    pub fn render(&self) -> Option<Html> {
+        let status = self.status();
+        if status == AttachmentStatus::Removed {
+            return None;
+        }
+        let mut group = named("Stack", self.name.clone(), Some(self.file.clone()));
+        group.children.push(text(self.file.clone()));
+        if status != AttachmentStatus::Attached {
+            group
+                .children
+                .push(self.retry.render(status == AttachmentStatus::Failed));
+        }
+        group.children.push(self.remove.render(true));
+        Some(group)
+    }
+}
+
+/// Named message text with application-owned reactions.
+#[derive(Clone, Debug)]
+pub struct Bubble {
+    name: Cow<'static, str>,
+    content: HtmlText,
+    reactions: Vec<Html>,
+}
+
+impl Bubble {
+    /// Define the bubble name and message text.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, content: impl Into<HtmlText>) -> Self {
+        Self {
+            name: name.into(),
+            content: content.into(),
+            reactions: Vec::new(),
+        }
+    }
+
+    /// Add a named reaction with its current selected state.
+    #[must_use]
+    pub fn with_reaction(mut self, reaction: Html) -> Self {
+        self.reactions.push(reaction);
+        self
+    }
+
+    /// Render the message and the supplied reactions in reading order.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let mut group = named("Stack", self.name.clone(), None);
+        group.children.push(text(self.content.clone()));
+        group.children.extend(self.reactions.iter().cloned());
+        group
+    }
+}
+
+/// A named copy command that carries the displayed application value.
+#[derive(Clone, Debug)]
+pub struct Clipboard(Button);
+
+impl Clipboard {
+    /// Create a copy command and set its registered application action.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self(Button::new(name, label, action))
+    }
+
+    /// Render a copy command for the current content.
+    #[must_use]
+    pub fn render(&self, value: impl Into<HtmlText>) -> Html {
+        let mut button = self.0.render(true);
+        button.attributes.push(("value".into(), value.into()));
+        button
+    }
+
+    /// Send the action's text to the caller's clipboard writer.
+    pub fn copy<T>(&self, value: &str, write: impl FnOnce(&str) -> T) -> T {
+        write(value)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Change {
+    Context,
+    Removed,
+    Added,
+}
+
+/// One text line and its relationship to the compared versions.
+#[derive(Clone, Debug)]
+pub struct DiffLine {
+    content: HtmlText,
+    change: Change,
+}
+
+impl DiffLine {
+    /// Create an unchanged line.
+    #[must_use]
+    pub fn context(content: impl Into<HtmlText>) -> Self {
+        Self {
+            content: content.into(),
+            change: Change::Context,
+        }
+    }
+
+    /// Create a line removed from the new content.
+    #[must_use]
+    pub fn removed(content: impl Into<HtmlText>) -> Self {
+        Self {
+            content: content.into(),
+            change: Change::Removed,
+        }
+    }
+
+    /// Create a line added to the new content.
+    #[must_use]
+    pub fn added(content: impl Into<HtmlText>) -> Self {
+        Self {
+            content: content.into(),
+            change: Change::Added,
+        }
+    }
+}
+
+/// A named ordered diff with navigation between changes.
+#[derive(Clone, Debug)]
+pub struct Diff {
+    name: Cow<'static, str>,
+    lines: Vec<DiffLine>,
+    current: Option<usize>,
+}
+
+impl Diff {
+    /// Create a diff from an ordered set of document changes.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        lines: impl IntoIterator<Item = DiffLine>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            lines: lines.into_iter().collect(),
+            current: None,
+        }
+    }
+
+    /// Return the zero-based index of the current change.
+    #[must_use]
+    pub const fn current_change(&self) -> Option<usize> {
+        self.current
+    }
+
+    /// Visit the next change without passing the end of the document.
+    pub fn next_change(&mut self) -> Option<usize> {
+        let start = self.current.map_or(0, |index| index + 1);
+        let found = self
+            .lines
+            .iter()
+            .enumerate()
+            .skip(start)
+            .find(|(_, line)| line.change != Change::Context);
+        self.visit(found.map(|(index, _)| index))
+    }
+
+    /// Visit the previous change without passing the start of the document.
+    pub fn previous_change(&mut self) -> Option<usize> {
+        let end = self.current.unwrap_or(self.lines.len());
+        let found = self.lines[..end]
+            .iter()
+            .enumerate()
+            .rfind(|(_, line)| line.change != Change::Context);
+        self.visit(found.map(|(index, _)| index))
+    }
+
+    fn visit(&mut self, index: Option<usize>) -> Option<usize> {
+        if let Some(index) = index {
+            self.current = Some(index);
+        }
+        index
+    }
+
+    /// Render the ordered lines with their change type.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let mut diff = named("Stack", self.name.clone(), None);
+        for line in &self.lines {
+            let mut node = text(line.content.clone());
+            let classes = match line.change {
+                Change::Context => "diff-line diff-context",
+                Change::Removed => "diff-line diff-removed",
+                Change::Added => "diff-line diff-added",
+            };
+            node.attributes.push(("class".into(), classes.into()));
+            diff.children.push(node);
+        }
+        diff
+    }
+}
+
+/// Two read-only lines from the same position in two document revisions.
+#[derive(Clone, Debug)]
+pub struct EditorDiff {
+    name: Cow<'static, str>,
+    before: Vec<HtmlText>,
+    after: Vec<HtmlText>,
+    line: usize,
+}
+
+impl EditorDiff {
+    /// Define the two revisions. A removed or added line can have a blank peer.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        before: impl IntoIterator<Item = impl Into<HtmlText>>,
+        after: impl IntoIterator<Item = impl Into<HtmlText>>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            before: before.into_iter().map(Into::into).collect(),
+            after: after.into_iter().map(Into::into).collect(),
+            line: 0,
+        }
+    }
+
+    /// Reveal the corresponding lines when either revision has a line at the index.
+    pub fn reveal(&mut self, index: usize) -> bool {
+        if index >= self.before.len().max(self.after.len()) || index == self.line {
+            return false;
+        }
+        self.line = index;
+        true
+    }
+
+    /// Render the two read-only lines at the shared document position.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let mut group = named("Stack", self.name.clone(), None);
+        group.attributes.push(("axis".into(), "horizontal".into()));
+        let pane = |suffix, lines: &[HtmlText]| {
+            let mut line = text(lines.get(self.line).cloned().unwrap_or_else(|| "".into()));
+            line.attributes.extend([
+                ("id".into(), format!("{}-{suffix}", self.name).into()),
+                ("enabled".into(), "false".into()),
+            ]);
+            line
+        };
+        group
+            .children
+            .extend([pane("before", &self.before), pane("after", &self.after)]);
+        group
+    }
+}
+
+/// A named editable document and its current text.
+#[derive(Clone, Debug)]
+pub struct Editor {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    content: String,
+    submit: Cow<'static, str>,
+    read_only: bool,
+}
+
+impl Editor {
+    /// Define the field's name, accessible label, initial content, and submit action.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        content: impl Into<String>,
+        submit: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            content: content.into(),
+            submit: submit.into(),
+            read_only: false,
+        }
+    }
+
+    /// Apply a text edit if the range is valid UTF-8 and edits are allowed.
+    pub fn replace(&mut self, range: Range<usize>, text: &str) -> bool {
+        if self.read_only
+            || self
+                .content
+                .get(range.clone())
+                .is_none_or(|current| current == text)
+        {
+            return false;
+        }
+        self.content.replace_range(range, text);
+        true
+    }
+
+    /// Allow or prevent further edits and submissions.
+    pub const fn set_read_only(&mut self, read_only: bool) {
+        self.read_only = read_only;
+    }
+
+    /// Render the current document value with its available actions.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        Textarea::new(self.name.clone(), self.label.clone())
+            .with_submit(self.submit.clone())
+            .render(self.content.clone(), !self.read_only)
+    }
+}
+
+/// A named message with separate content and action parts.
+#[derive(Clone, Debug)]
+pub struct Message {
+    name: Cow<'static, str>,
+    sender: HtmlText,
+    bubbles: Vec<Html>,
+    actions: Vec<Html>,
+}
+
+impl Message {
+    /// Define the message key and sender.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, sender: impl Into<HtmlText>) -> Self {
+        Self {
+            name: name.into(),
+            sender: sender.into(),
+            bubbles: Vec::new(),
+            actions: Vec::new(),
+        }
+    }
+
+    /// Add a bubble in message reading order.
+    #[must_use]
+    pub fn with_bubble(mut self, bubble: Html) -> Self {
+        self.bubbles.push(bubble);
+        self
+    }
+
+    /// Add a named action to this message.
+    #[must_use]
+    pub fn with_action(mut self, action: Html) -> Self {
+        self.actions.push(action);
+        self
+    }
+
+    /// Render the sender, message parts, and commands in reading order.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let mut group = named("Stack", self.name.clone(), Some(self.sender.clone()));
+        group.children.push(text(self.sender.clone()));
+        group.children.extend(self.bubbles.iter().cloned());
+        group.children.extend(self.actions.iter().cloned());
+        group
+    }
+}
+
+/// A named conversation that keeps reading and streaming state by message key.
+#[derive(Clone, Debug)]
+pub struct MessageScroller {
+    name: Cow<'static, str>,
+    messages: Vec<(String, String)>,
+    reading: Option<String>,
+}
+
+impl MessageScroller {
+    /// Create the conversation in chronological order.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        messages: impl IntoIterator<Item = (impl Into<String>, String)>,
+    ) -> Self {
+        let mut result = Self {
+            name: name.into(),
+            messages: Vec::new(),
+            reading: None,
+        };
+        for (key, message) in messages {
+            let key = key.into();
+            if !result.contains(&key) {
+                result.messages.push((key, message));
+            }
+        }
+        result
+    }
+
+    /// Record the stable key of the message in the current reading position.
+    pub fn reading(&mut self, key: &str) -> bool {
+        if self.reading.as_deref() == Some(key) || !self.contains(key) {
+            return false;
+        }
+        self.reading = Some(String::from(key));
+        true
+    }
+
+    /// Return the message key in the current reading position.
+    #[must_use]
+    pub fn reading_key(&self) -> Option<&str> {
+        self.reading.as_deref()
+    }
+
+    /// Add one older message. An existing message keeps its identity and content.
+    pub fn prepend(&mut self, key: impl Into<String>, content: impl Into<String>) -> bool {
+        let key = key.into();
+        if self.contains(&key) {
+            return false;
+        }
+        self.messages.insert(0, (key, content.into()));
+        true
+    }
+
+    /// Extend a streaming response in its current row.
+    pub fn append_chunk(&mut self, key: &str, chunk: &str) -> bool {
+        let Some((_, message)) = self
+            .messages
+            .iter_mut()
+            .find(|(existing, _)| existing == key)
+        else {
+            return false;
+        };
+        if chunk.is_empty() {
+            return false;
+        }
+        message.push_str(chunk);
+        true
+    }
+
+    /// Render one ordered row per message key inside a desktop scroll region.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let mut group = named("Scroll", self.name.clone(), None);
+        group
+            .children
+            .extend(self.messages.iter().map(|(key, content)| {
+                let mut node = text(content.clone().into());
+                node.attributes.push(("id".into(), key.clone().into()));
+                node
+            }));
+        group
+    }
+
+    fn contains(&self, key: &str) -> bool {
+        self.messages.iter().any(|(existing, _)| existing == key)
+    }
+}

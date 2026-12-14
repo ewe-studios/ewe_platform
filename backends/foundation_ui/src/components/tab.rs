@@ -37,18 +37,30 @@ impl Tab {
     /// Render the choice and send its stable application value on activation.
     #[must_use]
     pub fn render(&self, value: impl Into<HtmlText>, selected: bool) -> Html {
+        self.render_enabled(value, selected, true)
+    }
+
+    /// Render a tab and omit activation when it is disabled.
+    #[must_use]
+    pub fn render_enabled(
+        &self,
+        value: impl Into<HtmlText>,
+        selected: bool,
+        enabled: bool,
+    ) -> Html {
         let selected = if selected { "true" } else { "false" };
-        let mut item = Html::view_element(
-            "Button",
-            vec![
-                ("id".into(), self.name.clone().into()),
-                ("a11y_label".into(), self.title.clone()),
-                ("checked".into(), selected.into()),
-                ("value".into(), value.into()),
-                ("ewe:on:tap".into(), self.action.clone().into()),
-            ],
-            self.attach_state,
-        );
+        let mut attributes = vec![
+            ("id".into(), self.name.clone().into()),
+            ("a11y_label".into(), self.title.clone()),
+            ("checked".into(), selected.into()),
+            ("value".into(), value.into()),
+        ];
+        if enabled {
+            attributes.push(("ewe:on:tap".into(), self.action.clone().into()));
+        } else {
+            attributes.push(("enabled".into(), "false".into()));
+        }
+        let mut item = Html::view_element("Button", attributes, self.attach_state && enabled);
         let mut text = Html::new();
         text.text = Some(self.title.clone());
         item.children.push(text);

@@ -57,7 +57,9 @@ impl Picture {
             vec![("id".into(), description_name.into().into())],
             false,
         );
-        description.text = Some(self.accessibility_label.clone());
+        let mut text = Html::new();
+        text.text = Some(self.accessibility_label.clone());
+        description.children.push(text);
 
         let mut content = Html::view_element("Stack", vec![], false);
         content

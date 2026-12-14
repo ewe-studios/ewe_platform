@@ -67,8 +67,16 @@ public enum ewe_ui_NodeKind: UInt16, Enum, Verifiable {
   case drawingSurface = 25
   case searchInput = 26
   case checkbox = 27
+  case radio = 28
+  case toggleButton = 29
+  case textarea = 30
+  case toolbar = 31
+  case slider = 32
+  case select = 33
+  case combobox = 34
+  case command = 35
 
-  public static var max: ewe_ui_NodeKind { return .checkbox }
+  public static var max: ewe_ui_NodeKind { return .command }
   public static var min: ewe_ui_NodeKind { return .unknown }
 }
 
@@ -100,8 +108,12 @@ public enum ewe_ui_PropId: UInt16, Enum, Verifiable {
   case lang = 20
   case dir = 21
   case indeterminate = 22
+  case rangeMin = 23
+  case rangeMax = 24
+  case rangeStep = 25
+  case expanded = 26
 
-  public static var max: ewe_ui_PropId { return .indeterminate }
+  public static var max: ewe_ui_PropId { return .expanded }
   public static var min: ewe_ui_PropId { return .unknown }
 }
 

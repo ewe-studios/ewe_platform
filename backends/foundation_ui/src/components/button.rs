@@ -14,6 +14,7 @@ pub struct Button {
     action: Cow<'static, str>,
     utility_classes: Option<Cow<'static, str>>,
     selected: Option<bool>,
+    value: Option<HtmlText>,
     attach_state: bool,
 }
 
@@ -31,6 +32,7 @@ impl Button {
             action: action.into(),
             utility_classes: None,
             selected: None,
+            value: None,
             attach_state: false,
         }
     }
@@ -46,6 +48,13 @@ impl Button {
     #[must_use]
     pub fn with_selected(mut self, selected: bool) -> Self {
         self.selected = Some(selected);
+        self
+    }
+
+    /// Send the caller-owned value with the activation action.
+    #[must_use]
+    pub fn with_value(mut self, value: impl Into<HtmlText>) -> Self {
+        self.value = Some(value.into());
         self
     }
 
@@ -69,6 +78,9 @@ impl Button {
         }
         if let Some(selected) = self.selected {
             attributes.push(("checked".into(), boolean_property(selected).into()));
+        }
+        if let Some(value) = &self.value {
+            attributes.push(("value".into(), value.clone()));
         }
         if enabled {
             attributes.push(("ewe:on:tap".into(), self.action.clone().into()));

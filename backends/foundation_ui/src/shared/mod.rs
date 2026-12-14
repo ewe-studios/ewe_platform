@@ -10,3 +10,7 @@ pub mod rows;
 
 pub mod attachment;
 pub mod carousel;
+
+pub mod slider;
+
+pub mod speech;
