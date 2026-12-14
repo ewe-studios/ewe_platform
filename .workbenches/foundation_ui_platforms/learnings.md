@@ -317,3 +317,11 @@ Keep the original action and file stream in the desktop client.
 
 Orca can log an utterance when Speech Dispatcher has no connected client.
 Check the selected voice and the recorded audio. The private connection uses the `unix_socket:` address prefix.
+
+## Check the audio at the time of a language change
+
+Orca can send the correct word while the audio service still waits for an earlier utterance.
+The Pulse compatibility layer stalls after the screen reader startup message on the private Wayland display.
+Direct PipeWire output and a running private audio device let the synthesizer deliver each word.
+Keep the timer for the speech demonstration separate from ordinary acceptance deadlines.
+Stop the private audio service after the recording. On this host it can hang during shutdown.

@@ -399,3 +399,9 @@ The test supervisor now handles the control requests outside the desktop client.
 Dark Tower passes all eight cases on X11 and Wayland. Both ordinary modes pass on each display.
 Both X11 modes produce the French spoken name. The revised Windows check remains open.
 See [desktop evidence](stories/01-read-in-my-language/desktop-evidence.md#windows-fixture-requests).
+
+## Story 01 speech on both Linux displays
+
+Local and Server modes pass the focused-command check with Orca on X11 and Wayland.
+The [four recordings](stories/01-read-in-my-language/desktop-evidence.md#linux-speech-while-the-command-keeps-focus) contain audio when the focused File command changes to Fichier.
+The private profile selects French. Automatic per-control voice selection remains open.

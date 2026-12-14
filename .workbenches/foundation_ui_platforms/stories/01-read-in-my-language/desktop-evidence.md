@@ -235,3 +235,29 @@ Automatic per-control voice selection remains open. [Issue #2267](https://github
 
 The accessibility checkout stores the recordings under `.gallery-acceptance.local/explorer-speech/`.
 See `local-private.xf1Hy62c` and `server-private.9TYnFhVQ` for `orca.log`, `speech-receipt`, `french.wav` and `french.png`.
+
+### Linux speech while the command keeps focus
+
+Dark Tower runs the focused-command case on both private displays.
+The test gives File focus before the file update and the French language action.
+It checks the same focus handle after both updates. Enter then opens the menu once.
+Orca announces File, then Fichier. Speech Dispatcher selects French (France) and sends Fichier to the synthesizer.
+
+The speech run uses a temporary copy of the desktop acceptance test.
+It waits four seconds before and after the French action so that the screen reader can finish.
+The application code and assertions stay the same.
+The regular test runs separately without these pauses.
+The temporary patch is `.gallery-acceptance.local/explorer-desktop/pace-only.diff` in the accessibility checkout.
+
+| Display | Mode | Fichier in the Orca log | Nonzero samples | Recording folder |
+| --- | --- | --- | ---: | --- |
+| X11 | Local | 16:10:46.651787 | 40,786 | `local-x11-direct.zBK1MtPw` |
+| X11 | Server | 16:11:28.413801 | 40,786 | `server-x11-direct.gNQCZoex` |
+| Wayland | Local | 16:08:33.876450 | 40,778 | `local-wayland-direct.S6JugYzk` |
+| Wayland | Server | 16:09:40.227203 | 40,778 | `server-wayland-direct.Em45HNmA` |
+
+All times use Hong Kong time on 14 December 2026.
+Each folder under `.gallery-acceptance.local/explorer-speech/` contains `orca.log`, `speech-logs/speech-dispatcher.log`, `explorer.log`, and the recording.
+The two-second `fichier.wav` segment starts at the first French command announcement in `french.wav`.
+The sample count checks for silence. The two speech logs identify the utterance and language.
+The private audio service needs forced cleanup after recording. That service runs outside the application.
