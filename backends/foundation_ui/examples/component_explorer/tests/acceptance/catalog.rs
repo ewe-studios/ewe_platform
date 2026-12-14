@@ -1,0 +1,173 @@
+use foundation_browser::Page;
+use foundation_core::valtron::block_on_future_scoped;
+
+use super::browser::{
+    assert_focused, capture, click, local_app, read, run_browser, wait_until_ready, POLL, TIMEOUT,
+};
+
+fn check_catalog(page: &Page<'_>, address: &str, mode: &str) {
+    page.goto(address).unwrap();
+    wait_until_ready(page);
+    read(page, "catalog-section-title", "Components");
+    click(page, "catalog-stories");
+    read(page, "catalog-section-title", "Stories");
+    page.locator("#story-search").fill("z").unwrap();
+    block_on_future_scoped(
+        page.wait_for_observation("filtered stories", TIMEOUT, POLL, || {
+            page.eval("document.getElementById('focused-command') === null")
+                .map(|gone| (gone.as_bool() == Some(true)).then_some(()))
+        }),
+    )
+    .expect("The story search hides nonmatching cases");
+    click(page, "catalog-components");
+    read(page, "catalog-section-title", "Components");
+
+    let search = page.locator("#component-search");
+    search.fill("z").unwrap();
+    read(page, "no-matching-components", "No matching components");
+    assert_focused(page, "component-search");
+    search.press("Backspace").unwrap();
+    read(page, "gallery-title-Checkbox", "Checkbox");
+    let previous_row = page.locator("#Checkbox").attribute("primal-id").unwrap();
+    search.fill("check").unwrap();
+    block_on_future_scoped(page.wait_for_observation("filtered components", TIMEOUT, POLL, || {
+        let id = page.locator("#Checkbox").attribute("primal-id")?;
+        page.eval("Array.from(document.querySelectorAll('#component-results-scroll button.explorer-card-open'), row => row.id).join(',')")
+            .map(|rows| (id.is_some() && id != previous_row && rows.as_str() == Some("Checkbox")).then_some(()))
+    }))
+    .expect("Search leaves just the Checkbox panel");
+    assert_focused(page, "component-search");
+
+    click(page, "gallery-checkbox-notes");
+    block_on_future_scoped(page.wait_for_observation(
+        "mixed gallery preview",
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval("document.getElementById('gallery-checkbox-all')?.indeterminate === true")
+                .map(|mixed| (mixed.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .expect("The preview becomes mixed without opening the detail");
+    click(page, "Checkbox");
+    read(page, "panel-title", "Checkbox");
+    read(page, "checkbox-selected-count", "Selected 1 of 2");
+    assert_eq!(
+        page.eval("document.getElementById('checkbox-all').type")
+            .unwrap(),
+        "checkbox"
+    );
+    assert_eq!(
+        page.eval("document.getElementById('checkbox-locked').disabled")
+            .unwrap(),
+        true
+    );
+    click(page, "checkbox-locked");
+    read(page, "checkbox-activation-count", "Checkbox activations: 1");
+    assert_eq!(
+        page.eval("document.getElementById('checkbox-locked').checked")
+            .unwrap(),
+        true
+    );
+
+    assert_eq!(
+        page.eval("document.getElementById('checkbox-all').indeterminate")
+            .unwrap(),
+        true
+    );
+    capture(page, mode, "checkbox-mixed");
+    click(page, "related-product-updates");
+    read(page, "accepted-setting-changes", "Accepted changes: 0");
+    click(page, "product-updates-switch");
+    read(page, "accepted-setting-changes", "Accepted changes: 1");
+
+    click(page, "show-catalog");
+    read(page, "panel-title", "Checkbox");
+    read(page, "checkbox-selected-count", "Selected 1 of 2");
+    click(page, "checkbox-all");
+    read(page, "checkbox-selected-count", "Selected 2 of 2");
+    read(page, "checkbox-activation-count", "Checkbox activations: 2");
+    assert_focused(page, "checkbox-all");
+    click(page, "panel-back");
+    block_on_future_scoped(page.wait_for_observation(
+        "component panel closes",
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval("document.getElementById('component-panel') === null")
+                .map(|closed| (closed.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .expect("Back closes the selected component panel");
+    read(page, "gallery-title-Checkbox", "Checkbox");
+    assert_eq!(
+        page.eval("document.getElementById('component-search').value")
+            .unwrap(),
+        "check"
+    );
+    let restored_focus = page.eval("document.activeElement.id").unwrap();
+    capture(page, mode, "checkbox-return");
+
+    click(page, "catalog-stories");
+    read(page, "catalog-section-title", "Stories");
+    assert_eq!(
+        page.eval("document.getElementById('story-search').value")
+            .unwrap(),
+        "z"
+    );
+    page.locator("#story-search").press("Backspace").unwrap();
+    read(page, "focused-command", "Change language while working");
+    click(page, "focused-command");
+    read(page, "file-command", "File");
+    click(page, "language-fr");
+    read(page, "file-command", "Fichier");
+    click(page, "show-catalog");
+    read(page, "catalog-section-title", "Scénarios");
+    click(page, "catalog-components");
+    block_on_future_scoped(
+        page.wait_for_observation("Components visible", TIMEOUT, POLL, || {
+            page.locator("#component-section")
+                .is_visible()
+                .map(|visible| visible.then_some(()))
+        }),
+    )
+    .expect("Open translated Components before activating its card");
+    read(page, "gallery-title-Checkbox", "Case à cocher");
+    click(page, "Checkbox");
+    read(page, "panel-title", "Case à cocher");
+    assert_eq!(
+        page.locator("#checkbox-all")
+            .attribute("aria-label")
+            .unwrap()
+            .as_deref(),
+        Some("Tous les fichiers")
+    );
+    assert_eq!(
+        restored_focus, "Checkbox",
+        "Back must restore the component row focus"
+    );
+}
+
+// Why: The server catalog must keep independent search and navigation across requests.
+// What: A browser opens Settings from Checkbox and returns to the filtered, focused row.
+#[test]
+#[ignore = "Requires an installed Chromium browser"]
+fn server_catalog_restores_the_component_after_the_related_workflow() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        check_catalog(page, address, "server")
+    });
+}
+
+// Why: Local and Server modes must offer the same catalog navigation.
+// What: The compiled browser application restores the filtered component and its focus.
+#[test]
+#[ignore = "Requires Chromium and the Component Explorer web build"]
+fn local_catalog_restores_the_component_after_the_related_workflow() {
+    let ctx = foundation_core::env::host();
+    let app = local_app(ctx.clone());
+    run_browser(app, ctx, |_, page, address| {
+        check_catalog(page, address, "local")
+    });
+}

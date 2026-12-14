@@ -2,7 +2,7 @@ use foundation_browser::Page;
 use foundation_core::valtron::block_on_future_scoped;
 
 use super::browser::{
-    capture, click, local_app, read, run_browser, wait_until_ready, POLL, TIMEOUT,
+    capture, click, local_app, open_story, read, run_browser, wait_until_ready, POLL, TIMEOUT,
 };
 
 fn image(page: &Page<'_>, source: &str, decoded: bool) {
@@ -98,7 +98,7 @@ fn visual_cases_use_the_installed_web_application() {
         check_images(page, "local", |page, case| {
             page.goto(address).unwrap();
             wait_until_ready(page);
-            click(page, case);
+            open_story(page, case);
         });
     });
 }

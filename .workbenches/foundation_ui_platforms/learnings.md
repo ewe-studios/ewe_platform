@@ -321,3 +321,18 @@ Start Sway with a short private runtime directory to keep the socket path within
 
 The [registry comparison](source-map.md#explorer-reference-update) adds Reveal Tab Focus to the original 83 panels.
 Count registered panels separately from files and workflow cases. The browser build excludes Shell.
+
+## Restore browser position through a replaced gallery
+
+The direct Back action keeps the scroll element mounted. A related story replaces the catalog tree.
+Save the named scroll element offset in its browser view before opening detail. Restore the offset before focusing the returning card.
+Keep the stored offset within the receiving view. Separate registered views can reuse the same element names.
+A disabled Button has no action binding. Replace the named sample when Save or Finish changes which actions are enabled.
+Use negotiated vocabulary to keep an unavailable Checkbox searchable with a localized update instruction.
+Keep the card detail Button a leaf with direct text. The desktop host rejects a Stack inside a Button.
+Keep the description and browser arrow as siblings. Use browser styling for the full-footer hit area.
+[Native gallery mount issue #2336](https://github.com/ewe-studios/ewe_platform/issues/2336)
+Use the native Switch accessible name as its visible label. Add explicit label text only on the browser.
+[Duplicate native Switch label issue #2337](https://github.com/ewe-studios/ewe_platform/issues/2337)
+Use `/catalog/frame` for the interactive native catalog. The published Android package requires an update for the current Checkbox vocabulary.
+[Published Android package issue #2335](https://github.com/ewe-studios/ewe_platform/issues/2335)

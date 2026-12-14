@@ -12927,7 +12927,37 @@
         const name = BehaviourId[id];
         return apply(node, name, args, SHARED[name]);
     }
-    function applyWebBehaviour(node, name, args = []) {
+    const namedScroll = new WeakMap();
+    function applyWebBehaviour(node, name, args = [], viewRegistry) {
+        if (name === "save_scroll_named" || name === "restore_scroll_named") {
+            const id = node.getAttribute("id");
+            if (!viewRegistry || !id) return false;
+            if (name === "save_scroll_named") {
+                let positions = namedScroll.get(viewRegistry);
+                if (!positions) namedScroll.set(viewRegistry, positions = new Map());
+                positions.set(id, {
+                    top: node.scrollTop,
+                    left: node.scrollLeft
+                });
+            } else {
+                const positions = namedScroll.get(viewRegistry);
+                const position = positions?.get(id);
+                if (position) {
+                    node.scrollTop = position.top;
+                    node.scrollLeft = position.left;
+                    positions.delete(id);
+                }
+            }
+            return true;
+        }
+        if (name === "focus_named") {
+            if (node.isConnected !== false && !node.matches(":disabled") && !node.closest("[hidden], [inert]")) {
+                node.focus({
+                    preventScroll: true
+                });
+            }
+            return true;
+        }
         const mode = name === "gestures" || name === "measure" ? args?.find((arg)=>arg.name === "mode")?.value?.v : undefined;
         const key = mode === undefined ? name : name + ":" + mode;
         return apply(node, key, args, Object.hasOwn(WEB_ONLY, name) ? WEB_ONLY[name] : custom.get(name));
@@ -13614,7 +13644,7 @@
                     if (nodeRegistry.get(id) !== node) continue;
                     const registry = this.deps.behaviours ?? mod2;
                     try {
-                        const applied = shared ? registry.applyBehaviour(node, name, args) : registry.applyWebBehaviour(node, name, args);
+                        const applied = shared ? registry.applyBehaviour(node, name, args) : registry.applyWebBehaviour(node, name, args, nodeRegistry);
                         if (!applied) this.report("UnknownBehaviour", {
                             unitIndex: index,
                             node: id,

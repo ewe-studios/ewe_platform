@@ -30,6 +30,22 @@ Keep each sample control separate from the link. Show its own focus indicator.
 Use a lighter border on dark surfaces. Maintain visible outlines for checked, mixed, disabled and focused states.
 Let translated names and descriptions wrap. Increase the card height before clipping a control or label.
 
+## Verified browser gallery
+
+These captures show Server mode in Chromium on macOS. The checkbox group has Notes selected and shows a mixed state.
+The desktop viewport is 1320 pixels wide. The phone viewport is 390 pixels wide.
+
+| Viewport | Light | Dark |
+| --- | --- | --- |
+| Desktop | [Light capture](gallery/verified-server-desktop-light.png) | [Dark capture](gallery/verified-server-desktop-dark.png) |
+| Phone | [Light capture](gallery/verified-server-phone-light.png) | [Dark capture](gallery/verified-server-phone-dark.png) |
+
+The browser shows three columns at desktop width and one at phone width. Both widths fit without horizontal scrolling.
+The browser restores the scroll position and keyboard focus after the detail and related story round trips.
+The macOS Local host mounts all six previews in one column. [Native macOS capture](gallery/verified-local-macos.png)
+Android Server opens the interactive catalog with a current source build of the platform library.
+Native adaptive layout, focus, scroll, and remaining platform checks are open.
+
 ## Original layouts and captures
 
 The following records show the earlier layouts and running language cases.

@@ -414,3 +414,17 @@ The owner agrees to keep eight stories and add 84 demonstrations.
 On 14 December 2026 the owner answers “yes” to approval of the [plan](stories/04-navigate/plans/01-outcome-explorer.md) and implementation.
 Commit `84d89d418` contains the reviewed plan and layouts. Work starts with navigation and Checkbox.
 The proposal preserves 28 workflow cases. No new panel has a verification result from this review.
+
+## Interactive Explorer gallery
+
+Components opens first with six interactive previews. Stories keeps the 28 existing workflow cases.
+The 84 entries in the reference inventory define the planned demonstration coverage.
+Chromium on macOS runs all six previews in Server mode. The desktop and phone captures show light and dark appearances.
+The browser restores focus to the selected card. At phone width, both return paths preserve the 173-pixel scroll offset.
+The 30 reference frame checks pass on macOS. They cover the legacy Android vocabulary notice and existing language navigation.
+All 19 registered Chromium acceptance checks pass in Server and Local delivery.
+See the [gallery captures](design/component-explorer.md#verified-browser-gallery) and [launch guide](../../backends/foundation_ui/examples/component_explorer/README.md#try-a-component).
+The macOS Local host mounts all six previews after the card Button becomes a leaf.
+Android Server opens the interactive gallery on the emulator with a current source library.
+Native adaptive layout, focus, scroll, and remaining platform checks are open.
+[Native adaptive layout issue #2338](https://github.com/ewe-studios/ewe_platform/issues/2338)

@@ -3,6 +3,8 @@
 #[cfg(feature = "server")]
 mod browser;
 #[cfg(feature = "server")]
+mod catalog;
+#[cfg(feature = "server")]
 mod collection;
 #[cfg(feature = "server")]
 mod focus_fixture;

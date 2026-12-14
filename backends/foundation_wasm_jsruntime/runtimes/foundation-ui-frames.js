@@ -489,7 +489,7 @@ export class FrameApplicator {
         if (nodeRegistry.get(id) !== node) continue;
         const registry = this.deps.behaviours ?? registryBehaviours;
         try {
-          const applied = shared ? registry.applyBehaviour(node, name, args) : registry.applyWebBehaviour(node, name, args);
+          const applied = shared ? registry.applyBehaviour(node, name, args) : registry.applyWebBehaviour(node, name, args, nodeRegistry);
           if (!applied) this.report("UnknownBehaviour", {unitIndex:index,node:id,name:String(name)});
         } catch (error) { this.report("BadFrame",{unitIndex:index,node:id,detail:error.message}); }
       }

@@ -39,6 +39,7 @@ pub struct Context {
     inner: Ctx,
     surface: MountSurface,
     platform: Platform,
+    client_caps: Option<ClientCaps>,
     state_root: Option<u32>,
     is_action: bool,
     pub(crate) child_caller: Option<Arc<dyn ChildActionCaller>>,
@@ -66,6 +67,7 @@ impl Context {
             inner,
             surface,
             platform,
+            client_caps: None,
             state_root: None,
             is_action: false,
             child_caller: None,
@@ -92,6 +94,7 @@ impl Context {
             inner,
             surface,
             platform,
+            client_caps: None,
             state_root,
             is_action: true,
             child_caller: None,
@@ -102,6 +105,7 @@ impl Context {
     pub(crate) fn for_index_action(&self) -> Self {
         let mut call =
             Self::for_action_on_platform(self.inner.clone(), self.surface, self.platform, None);
+        call.client_caps.clone_from(&self.client_caps);
         call.receiver.index = Some(Box::new(Mutex::new(None)));
         call
     }
@@ -158,6 +162,16 @@ impl Context {
     #[must_use]
     pub fn platform(&self) -> Platform {
         self.platform
+    }
+
+    /// Returns the negotiated capabilities for a remote action.
+    #[must_use]
+    pub fn client_caps(&self) -> Option<&ClientCaps> {
+        self.client_caps.as_ref()
+    }
+
+    pub(crate) fn set_client_caps(&mut self, caps: ClientCaps) {
+        self.client_caps = Some(caps);
     }
 
     #[must_use]

@@ -1,6 +1,8 @@
 use foundation_browser::Page;
 
-use super::browser::{assert_focused, click, local_app, read, run_browser, wait_until_ready};
+use super::browser::{
+    assert_focused, click, local_app, open_story, read, run_browser, wait_until_ready,
+};
 
 const SWITCH: &str = "product-updates-switch";
 const COUNT: &str = "accepted-setting-changes";
@@ -69,7 +71,7 @@ fn check_cases(page: &Page<'_>, open: impl Fn(&Page<'_>, &str)) {
 fn check_translated_settings(page: &Page<'_>, root: &str) {
     page.goto(root).unwrap();
     wait_until_ready(page);
-    click(page, "focused-command");
+    open_story(page, "focused-command");
     read(page, "language-navigation", "Language");
     click(page, "language-fr");
     read(page, "language-navigation", "Langue");
@@ -129,7 +131,7 @@ fn settings_cases_use_the_installed_web_application() {
         check_cases(page, |page, case| {
             page.goto(address).unwrap();
             wait_until_ready(page);
-            click(page, case);
+            open_story(page, case);
         });
         check_translated_settings(page, address);
     });

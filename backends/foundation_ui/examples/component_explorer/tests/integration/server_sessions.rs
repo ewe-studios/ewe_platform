@@ -446,6 +446,12 @@ async fn android_core_hello_enables_direction_in_server_action_frames() {
                 .dispatch(&connection, "server:component_catalog", None)
                 .await
         ));
+        if !has_metadata {
+            assert_eq!(
+                named(&view, "gallery-checkbox-client-notice")["text"],
+                "Update this client to try Checkbox."
+            );
+        }
         for (control, action) in [
             ("focused-command", "server:open_language"),
             ("language-ar", "server:change_language"),

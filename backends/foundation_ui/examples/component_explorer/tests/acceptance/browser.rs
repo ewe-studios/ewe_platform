@@ -74,6 +74,24 @@ pub(super) fn click(page: &Page<'_>, name: &str) {
     control.click().unwrap();
 }
 
+fn open_stories(page: &Page<'_>) {
+    let section = page.locator("#story-section");
+    if !section.is_visible().unwrap() {
+        click(page, "catalog-stories");
+        block_on_future_scoped(
+            page.wait_for_observation("Stories section", TIMEOUT, POLL, || {
+                section.is_visible().map(|visible| visible.then_some(()))
+            }),
+        )
+        .expect("Open the Stories section");
+    }
+}
+
+pub(super) fn open_story(page: &Page<'_>, name: &str) {
+    open_stories(page);
+    click(page, name);
+}
+
 pub(super) fn run_browser(
     app: HttpApp<Arc<dyn Serve>>,
     ctx: Ctx,
@@ -190,7 +208,7 @@ fn check_cases(page: &Page<'_>, mode: &str, open: impl Fn(&Page<'_>, &str)) {
             assert_focused(page, "file-command");
             page.eval("document.getElementById('show-catalog').click()")
                 .unwrap();
-            read(page, "catalog-title", "Composants");
+            read(page, "catalog-title", "Explorateur de composants");
             read(
                 page,
                 "focused-command",
@@ -202,7 +220,7 @@ fn check_cases(page: &Page<'_>, mode: &str, open: impl Fn(&Page<'_>, &str)) {
                 true
             );
             assert_focused(page, "");
-            click(page, "focused-command");
+            open_story(page, "focused-command");
             command(page, "Fichier");
             read(page, "next-file", "Archive");
             click(page, "refresh-file-list");
@@ -228,7 +246,7 @@ const TRANSLATIONS: &[Translation] = &[
         tag: "fr",
         labels: [
             "Langue",
-            "Composants",
+            "Explorateur de composants",
             "Fichiers",
             "Fichier",
             "Ouvertures du menu Fichier : 1",
@@ -253,7 +271,7 @@ const TRANSLATIONS: &[Translation] = &[
         tag: "ja",
         labels: [
             "言語",
-            "コンポーネント",
+            "コンポーネントエクスプローラー",
             "ファイル一覧",
             "ファイル",
             "［ファイル］メニューを開いた回数：1回",
@@ -278,7 +296,7 @@ const TRANSLATIONS: &[Translation] = &[
         tag: "ar",
         labels: [
             "اللغة",
-            "المكوّنات",
+            "مستكشف المكوّنات",
             "الملفات",
             "ملف",
             "عدد مرات فتح قائمة «ملف»: 1",
@@ -303,7 +321,7 @@ const TRANSLATIONS: &[Translation] = &[
         tag: "en",
         labels: [
             "Language",
-            "Components",
+            "Component Explorer",
             "Files",
             "File",
             "File menu opens: 1",
@@ -374,8 +392,22 @@ fn check_translations(page: &Page<'_>) {
             translation.tag
         ))
         .unwrap();
+        let catalog_control = match translation.tag {
+            "fr" => "Composants",
+            "ja" => "コンポーネント",
+            "ar" => "المكوّنات",
+            _ => "Components",
+        };
         for (id, expected) in label_ids.into_iter().zip(translation.labels) {
-            read(page, id, expected);
+            read(
+                page,
+                id,
+                if id == "show-catalog" {
+                    catalog_control
+                } else {
+                    expected
+                },
+            );
         }
         command(page, translation.labels[3]);
         check_direction(page, "language-case", translation.tag);
@@ -396,23 +428,24 @@ fn check_translations(page: &Page<'_>) {
         click(page, "show-catalog");
         read(page, "catalog-title", translation.labels[1]);
         check_direction(page, "component-catalog", translation.tag);
+        open_stories(page);
         read(page, "command-group", translation.headings[0]);
         read(page, "catalog-group", translation.headings[1]);
         for (case, expected) in CASES.iter().zip(translation.cases) {
             read(page, case.name, expected);
         }
-        click(page, "updated-list");
+        open_story(page, "updated-list");
         read(page, "language-heading", translation.cases[2]);
         check_direction(page, "language-case", translation.tag);
         command(page, translation.labels[3]);
         click(page, "show-catalog");
         read(page, "catalog-title", translation.labels[1]);
-        click(page, "private-name");
+        open_story(page, "private-name");
         read(page, "language-heading", translation.cases[5]);
         read(page, "private-file-name", "File {draft}");
         click(page, "show-catalog");
         read(page, "catalog-title", translation.labels[1]);
-        click(page, "focused-command");
+        open_story(page, "focused-command");
         read(page, "language-heading", translation.cases[0]);
         menu_opened = translation.labels[4];
     }
@@ -480,7 +513,7 @@ fn language_cases_use_the_installed_web_application() {
         check_cases(page, "local", |page, name| {
             page.goto(address).unwrap();
             wait_until_ready(page);
-            click(page, name);
+            open_story(page, name);
             let heading = if name == "updated-list" {
                 "Langue"
             } else {
@@ -490,7 +523,7 @@ fn language_cases_use_the_installed_web_application() {
         });
         page.goto(address).unwrap();
         wait_until_ready(page);
-        click(page, "focused-command");
+        open_story(page, "focused-command");
         read(page, "language-navigation", "Language");
         check_translations(page);
     });
@@ -525,8 +558,8 @@ fn server_documents_keep_independent_languages_and_files() {
 
         first.activate().unwrap();
         click(first, "show-catalog");
-        read(first, "catalog-title", "Composants");
-        click(first, "focused-command");
+        read(first, "catalog-title", "Explorateur de composants");
+        open_story(first, "focused-command");
         command(first, "Fichier");
         read(first, "next-file", "Archive");
         read(first, "private-file-name", "File");
@@ -536,8 +569,8 @@ fn server_documents_keep_independent_languages_and_files() {
 
         second.activate().unwrap();
         click(&second, "show-catalog");
-        read(&second, "catalog-title", "コンポーネント");
-        click(&second, "private-name");
+        read(&second, "catalog-title", "コンポーネントエクスプローラー");
+        open_story(&second, "private-name");
         command(&second, "ファイル");
         click(&second, "refresh-file-list");
         read(&second, "next-file", "Archive");

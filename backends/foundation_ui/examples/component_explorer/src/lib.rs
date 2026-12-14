@@ -1,4 +1,4 @@
-//! Present Foundation component cases through shared application state.
+//! Present Foundation component demonstrations and workflow cases.
 
 use foundation_context::Ctx;
 use foundation_ui_runtime::{
@@ -13,9 +13,12 @@ mod interrupt;
 pub mod language;
 mod message;
 mod order;
+mod panels;
 mod settings;
 mod visuals;
 mod workspace;
+
+pub use panels::REFERENCE_PANELS;
 
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 pub mod server;
@@ -32,7 +35,8 @@ pub fn install(ctx: &Ctx) {
 /// Return a registration error when action names conflict.
 pub fn registry<const SERVER: bool>() -> Result<ActionRegistry, RegistrationError> {
     let mut actions = ActionRegistry::new();
-    actions.register(catalog::Catalog::<SERVER>)?;
+    catalog::register::<SERVER>(&mut actions)?;
+    panels::register::<SERVER>(&mut actions)?;
     language::register::<SERVER>(&mut actions)?;
     settings::register::<SERVER>(&mut actions)?;
     order::register::<SERVER>(&mut actions)?;

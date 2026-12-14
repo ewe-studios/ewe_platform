@@ -1,7 +1,10 @@
+mod catalog;
 mod collection;
 mod experience;
 mod local_overlap;
 mod order;
+mod panels;
+
 #[cfg(feature = "server")]
 mod server_sessions;
 mod settings;
@@ -98,7 +101,10 @@ async fn named_cases_use_the_application_frames_and_keep_private_values() {
                         "Ouvertures du menu Fichier : 1"
                     );
                     tap(&core, &mut store, "show-catalog").await;
-                    assert_eq!(named(&store, "catalog-title")["text"], "Composants");
+                    assert_eq!(
+                        named(&store, "catalog-title")["text"],
+                        "Explorateur de composants"
+                    );
                     tap(&core, &mut store, case.name).await;
                     command(&store, "Fichier");
                     tap(&core, &mut store, "language-ar").await;
