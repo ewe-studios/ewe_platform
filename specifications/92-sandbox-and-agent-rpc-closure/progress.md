@@ -2671,3 +2671,13 @@ The retained record reopens through the owner-only file helper.
 The 35 file store tests and the WebAssembly compile check also pass.
 
 [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### AWS partial test deployment rollback
+
+The Amazon Web Services (AWS) provider reserves state before provisioning.
+It saves each known key before it starts another request.
+Rollback reports the provisioning error and any cleanup failure.
+Eleven locked Apple Silicon fake tests pass. They include existing records, invalid partial state, and failed writes.
+The test does not contact AWS or start the emulator.
+
+[Issue 2281](https://github.com/ewe-studios/ewe_platform/issues/2281)

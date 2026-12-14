@@ -1,6 +1,8 @@
 //! Verify live key cleanup with an in-memory HTTP client.
 
 use std::collections::VecDeque;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use foundation_core::valtron::valtron_test;
@@ -33,15 +35,31 @@ struct Reply {
     body: String,
 }
 
-struct FakeKms(Mutex<VecDeque<Reply>>);
+struct FakeKms {
+    replies: Mutex<VecDeque<Reply>>,
+    fail_write_after_second_key: Option<PathBuf>,
+}
 
 impl FakeKms {
     fn new(replies: impl IntoIterator<Item = Reply>) -> Arc<Self> {
-        Arc::new(Self(Mutex::new(replies.into_iter().collect())))
+        Arc::new(Self {
+            replies: Mutex::new(replies.into_iter().collect()),
+            fail_write_after_second_key: None,
+        })
+    }
+
+    fn fail_write_after_second_key(
+        replies: impl IntoIterator<Item = Reply>,
+        marker: PathBuf,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            replies: Mutex::new(replies.into_iter().collect()),
+            fail_write_after_second_key: Some(marker),
+        })
     }
 
     fn finished(&self) {
-        assert!(self.0.lock().expect("AWS reply queue").is_empty());
+        assert!(self.replies.lock().expect("AWS reply queue").is_empty());
     }
 }
 
@@ -52,7 +70,7 @@ impl HttpClient for FakeKms {
         request: PreparedRequest,
     ) -> Result<SimpleResponse<SendSafeBody>, HttpClientError> {
         let reply = self
-            .0
+            .replies
             .lock()
             .expect("AWS reply queue")
             .pop_front()
@@ -71,6 +89,13 @@ impl HttpClient for FakeKms {
         };
         let request: Value = serde_json::from_str(&body).expect("the AWS request JSON");
         assert_eq!(request.get("KeyId").and_then(Value::as_str), reply.key);
+        if let Some(marker) = self
+            .fail_write_after_second_key
+            .as_ref()
+            .filter(|_| reply.target == "TrentService.CreateKey" && reply.body.contains(SECOND_KEY))
+        {
+            std::fs::write(marker, []).expect("fail the next state write");
+        }
         Ok(SimpleResponse::new(
             reply.status,
             SimpleHeaders::new(),
@@ -327,5 +352,242 @@ async fn cleanup_rejects_a_mismatched_endpoint_before_contacting_aws() {
         .await
         .expect_err("reject the mismatched endpoint");
     assert!(failure.to_string().contains("saved service or endpoint"));
+    server.finished();
+}
+
+fn created(key: &'static str) -> Reply {
+    Reply {
+        target: "TrentService.CreateKey",
+        key: None,
+        status: Status::OK,
+        body: serde_json::json!({"KeyMetadata": {"KeyId": key}}).to_string(),
+    }
+}
+
+fn create_failure(status: Status) -> Reply {
+    Reply {
+        target: "TrentService.CreateKey",
+        key: None,
+        status,
+        body: r#"{"message":"the fixture refuses creation"}"#.into(),
+    }
+}
+
+fn fail_marked_write(path: &Path) -> io::Result<std::fs::File> {
+    match std::fs::remove_file(path.with_file_name("fail-next-state-write")) {
+        Ok(()) => Err(io::Error::other("injected state write failure")),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path),
+        Err(error) => Err(error),
+    }
+}
+
+#[valtron_test]
+async fn failed_second_create_keeps_the_first_key_when_rollback_fails() {
+    let server = FakeKms::new([
+        created(FIRST_KEY),
+        create_failure(Status::Forbidden),
+        schedule(
+            FIRST_KEY,
+            Status::Forbidden,
+            r#"{"message":"the fixture refuses cleanup"}"#,
+        ),
+        scheduled(FIRST_KEY),
+    ]);
+    let directory = tempfile::tempdir().expect("private test state");
+    let client = client(&directory, server.clone());
+    let provider = deployment();
+
+    let error = provider
+        .deploy(0, client.clone())
+        .await
+        .expect_err("the second creation fails")
+        .to_string();
+    assert!(error.contains("refuses creation"));
+    assert!(error.contains("refuses cleanup"));
+    assert!(error.contains(FIRST_KEY));
+    let state: Value = provider
+        .store(&client)
+        .get_typed("0")
+        .await
+        .expect("read retained state")
+        .expect("known key is retained");
+    assert_eq!(state["key_id"], FIRST_KEY);
+    assert!(state["wrong_key_id"].is_null());
+    assert_eq!(state["provisioning"], "known_resources");
+    assert!(!state.to_string().contains("test-secret"));
+    let existing = provider
+        .deploy(0, client.clone())
+        .await
+        .expect_err("retain the existing record");
+    assert!(existing
+        .to_string()
+        .contains("already has an ownership record"));
+    provider
+        .destroy(0, client)
+        .await
+        .expect("replay only the known key");
+    server.finished();
+}
+
+#[valtron_test]
+async fn an_unconfirmed_second_create_is_recorded_without_repeating_it() {
+    let server = FakeKms::new([
+        created(FIRST_KEY),
+        create_failure(Status::ServiceUnavailable),
+        scheduled(FIRST_KEY),
+    ]);
+    let directory = tempfile::tempdir().expect("private test state");
+    let client = client(&directory, server.clone());
+    let provider = deployment();
+
+    let error = provider
+        .deploy(0, client.clone())
+        .await
+        .expect_err("creation outcome is unknown");
+    assert!(error
+        .to_string()
+        .contains("creation of the second AWS key is unconfirmed"));
+    let state: Value = provider
+        .store(&client)
+        .get_typed("0")
+        .await
+        .expect("read retained state")
+        .expect("uncertain create is retained");
+    assert_eq!(state["key_id"], FIRST_KEY);
+    assert!(state["wrong_key_id"].is_null());
+    assert_eq!(state["provisioning"], "second_unconfirmed");
+    assert_eq!(state["key_deletion_scheduled"], true);
+
+    let replay = provider
+        .destroy(0, client)
+        .await
+        .expect_err("unknown resource cannot be resolved locally");
+    assert!(replay
+        .to_string()
+        .contains("creation of the second AWS key is unconfirmed"));
+    server.finished();
+}
+
+#[valtron_test]
+async fn failed_state_write_after_creation_rolls_back_both_known_keys() {
+    let directory = tempfile::tempdir().expect("private test state");
+    let marker = directory
+        .path()
+        .join("kms-state/resources-v1/fail-next-state-write");
+    let server = FakeKms::fail_write_after_second_key(
+        [
+            created(FIRST_KEY),
+            created(SECOND_KEY),
+            scheduled(FIRST_KEY),
+            schedule(
+                SECOND_KEY,
+                Status::Forbidden,
+                r#"{"message":"the fixture refuses cleanup"}"#,
+            ),
+            scheduled(SECOND_KEY),
+        ],
+        marker,
+    );
+    let mut client = client(&directory, server.clone());
+    Arc::get_mut(&mut client.state_store)
+        .expect("fresh test store")
+        .set_state_file_creator(fail_marked_write);
+    let provider = deployment();
+
+    let error = provider
+        .deploy(0, client.clone())
+        .await
+        .expect_err("saving the completed state fails")
+        .to_string();
+    assert!(error.contains("injected state write failure"));
+    assert!(error.contains("refuses cleanup"));
+    let state: Value = provider
+        .store(&client)
+        .get_typed("0")
+        .await
+        .expect("read recovery state")
+        .expect("unfinished rollback retains ownership");
+    assert_eq!(state["key_id"], FIRST_KEY);
+    assert_eq!(state["wrong_key_id"], SECOND_KEY);
+    assert_eq!(state["key_deletion_scheduled"], true);
+    assert_eq!(state["wrong_key_deletion_scheduled"], false);
+
+    provider
+        .destroy(0, client)
+        .await
+        .expect("replay only the remaining key");
+    server.finished();
+}
+
+#[valtron_test]
+async fn a_ready_legacy_record_blocks_a_second_deployment() {
+    let server = FakeKms::new([]);
+    let directory = tempfile::tempdir().expect("private test state");
+    let client = client(&directory, server.clone());
+    let provider = deployment();
+    store_record(&provider, &client, "https://kms.us-east-1.amazonaws.com").await;
+    let store = provider.store(&client);
+    let original: Option<Value> = store.get_typed("0").await.expect("read original record");
+
+    let error = provider
+        .deploy(0, client)
+        .await
+        .expect_err("the existing deployment keeps its ownership");
+    assert!(error
+        .to_string()
+        .contains("already has an ownership record"));
+    let saved: Option<Value> = store.get_typed("0").await.expect("read retained record");
+    assert_eq!(saved, original);
+    server.finished();
+}
+
+#[valtron_test]
+async fn inconsistent_partial_state_is_rejected_before_cleanup() {
+    let server = FakeKms::new([]);
+    let directory = tempfile::tempdir().expect("private test state");
+    let client = client(&directory, server.clone());
+    let provider = deployment();
+    let store = provider.store(&client);
+
+    for phase in ["first_unconfirmed", "second_unconfirmed"] {
+        store_record(&provider, &client, "https://kms.us-east-1.amazonaws.com").await;
+        let mut state: Value = store
+            .get_typed("0")
+            .await
+            .expect("read state")
+            .expect("existing record");
+        state["provisioning"] = Value::String(phase.into());
+        store
+            .store_typed("0", &state, &client.ctx)
+            .await
+            .expect("write inconsistent record");
+        let error = provider
+            .destroy(0, client.clone())
+            .await
+            .expect_err("the phase contradicts the recorded keys");
+        assert!(error.to_string().contains("invalid AWS key ownership"));
+        let saved: Option<Value> = store.get_typed("0").await.expect("read retained state");
+        assert_eq!(saved, Some(state));
+    }
+    server.finished();
+}
+
+#[valtron_test]
+async fn a_failed_reservation_stops_before_provisioning() {
+    let server = FakeKms::new([]);
+    let directory = tempfile::tempdir().expect("private test state");
+    let mut client = client(&directory, server.clone());
+    Arc::get_mut(&mut client.state_store)
+        .expect("fresh test store")
+        .set_state_file_creator(|_| Err(io::Error::other("the fixture cannot reserve ownership")));
+
+    let error = deployment()
+        .deploy(0, client)
+        .await
+        .expect_err("provisioning requires a recorded reservation");
+    assert!(error.to_string().contains("cannot reserve ownership"));
     server.finished();
 }

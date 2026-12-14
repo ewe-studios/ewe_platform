@@ -209,3 +209,13 @@ The state stores no provider credential. Dropping the live proof retains those f
 Hosted storage lasts only for the runner lifetime.
 
 [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Unconfirmed AWS creation
+
+An unconfirmed CreateKey response leaves a recorded phase.
+The request has no idempotency token.
+Cleanup uses only the resource identifiers that a successful response confirms.
+Later cleanup can complete known keys and still report the unconfirmed creation.
+A failed record write also triggers cleanup of the known resources in memory.
+
+[Issue 2281](https://github.com/ewe-studios/ewe_platform/issues/2281)

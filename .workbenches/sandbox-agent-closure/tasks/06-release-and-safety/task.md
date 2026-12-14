@@ -95,6 +95,15 @@ The generated types let the current client verify cleanup of each owned key.
 - Use fake provider replies to verify partial cleanup, replay, and malformed errors.
 - Record source revision, license, and generation checks with the change.
 
+## AWS partial deployment rollback for issue 2281
+
+Reserve the instance record before a provider operation.
+Save each confirmed key or emulator identity before the next operation.
+Keep an explicit unconfirmed state if a provider result cannot establish ownership.
+Rollback uses the existing cleanup code for known resources.
+It preserves the first error and reports each rollback error.
+Use fake provider and file writer responses to verify rollback and retained state.
+
 ## Delivery
 
 Use the assigned worktrees and the consolidated pull request. The owner retains merge and publication control.
