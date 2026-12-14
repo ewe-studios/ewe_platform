@@ -37,8 +37,11 @@ Issue [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) stays ope
 
 The #2076 producer now builds the Worker image without registry credentials.
 A separate tag-only job pushes it through the owner-reviewed `sandbox-image-push` environment.
-The environment allows only `agent_sandbox-v*` tags and has no credential yet.
-The version 6 catalog still needs a successful protected push and hosted verification.
+The environment has reviewer `influx6`, allows only `agent_sandbox-v*` tags, and has no credential.
+The offline release-tool fixture passes 1 of 1. It creates seven preset entries and validates a version 6 catalog with fixture inputs.
+Manual run [49248867751](https://github.com/ewe-studios/ewe_platform/actions/runs/49248867751) passes package builds, both Linux preset builds, and boot proof.
+It uses `sandbox_only=true`, so it skips private preset inputs and version 6 catalog generation.
+The hosted stable-tag producer and catalog still need the owner-issued push-only credential and one successful run.
 Issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open.
 
 ### Follow-up after merged #2291

@@ -23,6 +23,19 @@ Tower's fix is commit `fb377a7a4` and passes 10 synthetic credential tests. Rech
 WireGuard 0.0.12 is published. Pin commit `2e7137776` passes the offline operator CLI check.
 The final independent registry-backed Sandbox consumer check remains open under #2320.
 
+## Offline version 6 catalog check on 14 December 2026
+
+The exact offline fixture check passes at the current integrated source.
+`cargo test --locked --offline -p foundation_ci --test integration release_tools::sandbox_preset_manifest_completes_the_version_six_set -- --exact` passes 1 of 1.
+It creates seven preset entries and validates the version 6 catalog with fixture archives and digest-pinned image references.
+This checks the producer structure. It does not verify production archives, image digests, or registry uploads.
+Manual run [49248867751](https://github.com/ewe-studios/ewe_platform/actions/runs/49248867751) passes package builds, both native preset builds, and boot proof.
+The run uses `sandbox_only=true`. It skips private preset inputs and the version 6 catalog.
+The owner-reviewed `sandbox-image-push` environment has reviewer `influx6` and tag rule `agent_sandbox-v*`.
+The environment has no credential. No token was issued and no image was pushed.
+The release remains blocked on an owner-issued, short-lived push-only credential and one successful stable-tag producer and catalog run.
+The final registry-backed Sandbox package check remains open under #2320.
+
 
 The nested Firecracker lock and the Cloudflare registry pins are integrated on the follow-up branch.
 All four locked metadata checks pass for the root, Firecracker, Sandbox demo, and Worker manifests.
