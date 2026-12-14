@@ -158,7 +158,7 @@ libc = "0.2"
 [target.'cfg(target_os = "linux")'.dependencies]
 # The shared reactor and fd readiness: every pipe is non-blocking and parks an
 # async task until it is ready.
-foundation_reactor = { path = "../foundation_reactor", version = "0.0.7", optional = true }
+foundation_reactor = { path = "../foundation_reactor", version = "0.0.8", optional = true }
 # `fork`, `execve`, `mount`, `signalfd`, `openat2` and the other system calls.
 libc = { version = "0.2", optional = true }
 

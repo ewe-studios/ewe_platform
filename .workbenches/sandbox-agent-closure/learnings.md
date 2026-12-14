@@ -264,3 +264,7 @@ Release internationalization, UI traits, and the template in dependency order.
 Rust treats the same type from two package versions as two types.
 Registry verification detects mixed Core versions at the Reactor call boundary.
 Use consistent Core and Context pins for packages that exchange scheduler data.
+
+Reactor and Native APIs exchange the Core readiness waker.
+A Reactor release must use the same Core version as its Native APIs consumer.
+The registry package check reproduced the type mismatch before the version change.

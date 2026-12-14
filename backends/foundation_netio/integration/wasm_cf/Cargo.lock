@@ -429,7 +429,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_reactor"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "foundation_context",
  "foundation_core",

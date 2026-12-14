@@ -572,3 +572,13 @@ Ten macro hash tests and the host context test pass on Apple Silicon.
 Native API package verification still needs the matching Reactor version.
 
 [Issue #2289](https://github.com/ewe-studios/ewe_platform/issues/2289) · [Issue #2298](https://github.com/ewe-studios/ewe_platform/issues/2298)
+
+### Reactor registry dependency
+
+Reactor version 0.0.8 uses Core 0.0.28 and Context 0.0.6.
+The locked Cargo archive compiles with the published dependencies.
+The Apple Silicon Reactor suite passes 22 tests.
+Its existing documentation example remains ignored.
+All 24 changed lock files pass locked Cargo metadata checks.
+
+[Issue #2298](https://github.com/ewe-studios/ewe_platform/issues/2298)

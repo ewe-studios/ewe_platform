@@ -100,7 +100,7 @@ libc = "0.2"
 # The `raw_stream` body-read wake source registers its fd with the shared
 # reactor. Both paths exist only on Unix.
 socket2 = { version = "0.6" }
-foundation_reactor = { path = "../foundation_reactor", version = "0.0.7" }
+foundation_reactor = { path = "../foundation_reactor", version = "0.0.8" }
 
 [dev-dependencies]
 # `test-clock` provides `SimulatedClock`, so the load-tracker tests move the
