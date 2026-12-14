@@ -592,6 +592,7 @@ Each downloaded crate matches its reviewed package and registry SHA-256 digest.
 | [foundation_macros 0.0.28](https://crates.io/crates/foundation_macros/0.0.28) | 10 macro hash tests and paired archive verification | `2b96274eca6efd87fac53b7f718578b00ce05230d3bee3963f632b66b98614a4` |
 | [foundation_core 0.0.28](https://crates.io/crates/foundation_core/0.0.28) | Host context test and paired archive verification | `10f4518572ab8f01e48224688f21bda81f2c3693ff57182ff6152bf2b77cf54d` |
 | [foundation_reactor 0.0.8](https://crates.io/crates/foundation_reactor/0.0.8) | 22 readiness and configuration tests | `69abf73d9cdbbf53656514ac31858143fbffd2644c002fb3651e1822d9a8000e` |
+| [foundation_vfs 0.0.3](https://crates.io/crates/foundation_vfs/0.0.3) | 88 file system consumer tests | `98d3df435883dd992b45fa4214212545f173fa76c7da57b49f68440c674fa147` |
 
 The code generation tests use a nested crate in the workspace.
 Cargo excludes that fixture from the registry package.
@@ -668,3 +669,10 @@ Tasks activates the virtual file system (VFS) feature in Native APIs.
 That package check requires the VFS package to use Context 0.0.6.
 
 [Reactor source](https://github.com/ewe-studios/ewe_platform/commit/ac9a4d0870b5f2b6ee05b3d32c641dd62e685b53) · [Issue #2299](https://github.com/ewe-studios/ewe_platform/issues/2299)
+
+
+VFS version 0.0.3 comes from commit `b4f2aae70`.
+Its registry archive matches the reviewed package.
+Cargo verifies the Tasks filesystem feature with that package.
+
+[File system source](https://github.com/ewe-studios/ewe_platform/commit/b4f2aae70b2820ffd2318fe81d3b3385f40d66d9)
