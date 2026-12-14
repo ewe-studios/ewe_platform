@@ -44,4 +44,46 @@ It checks both guests after the first operator process exits. It then stops one 
 The live check passes on hosted Linux AMD64 and Dark Tower at revision `ea2d46d9b`.
 Both runs use Kernel-based Virtual Machine (KVM) support.
 The Dark Tower run leaves no Firecracker process or recovery run directory in the test lane.
-The current network helper loses its channel when the operator exits. The test uses guests without published services.
+The direct test uses guests without published services. The original network helper loses its channel when the operator exits.
+
+### Recover guests with published services
+
+The owner approves this design on 15 December 2026.
+Start one persistent child of `ewe_sandbox` for each published Firecracker guest.
+Keep the existing guest executable. Do not add another executable to the package.
+The child owns the network interface, relay, and port listeners until the guest stops.
+The main operator can exit without closing these resources.
+Store the process and socket identities in private guest state.
+Verify both identities before reconnecting or stopping the child.
+Reject stale or foreign identities without signalling another process.
+Keep direct guest recovery and cleanup working.
+
+The child keeps the network alive through a restart.
+
+```mermaid
+flowchart LR
+    A[Main operator] -->|Launch| B[Persistent operator child]
+    C[New operator] -->|Verify and reattach| B
+    B --> D[Network interface and relay]
+    B --> E[Published listeners]
+    D --> F[Firecracker guest]
+```
+
+```gherkin
+Scenario: Recover two published guests
+  Given two guests serve distinct replies on separate ports
+  When the main operator exits abruptly and a new operator starts
+  Then both original identifiers and ports return the original replies
+  When the owner stops the first guest
+  Then only the first port becomes available
+  And the second guest still replies
+
+Scenario: Reject a stale process or socket
+  Given a saved identity no longer matches the live process or socket
+  When the operator tries to restore or stop the guest
+  Then the operator rejects the record without signalling the foreign process
+```
+
+The implementation covers direct Firecracker launches with published Transmission Control Protocol (TCP) ports.
+The persistent child owns the network stack and uses the existing network helper for the private interface.
+The linked jail supervisor keeps its existing exit policy and requires separate approval for restart recovery.

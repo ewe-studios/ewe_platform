@@ -28,6 +28,10 @@ pub mod linked;
 #[path = "../firecracker_jail_os.rs"]
 pub(crate) mod jailer;
 
+#[cfg(all(target_os = "linux", feature = "cli"))]
+#[path = "../firecracker_publish.rs"]
+pub(crate) mod published;
+
 /// The test doubles of the driver (fake API, fake host).
 #[cfg(all(target_os = "linux", feature = "testing"))]
 pub mod testing;

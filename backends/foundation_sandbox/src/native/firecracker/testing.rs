@@ -18,6 +18,9 @@ use crate::native::firecracker::generated::vsock::Vsock;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::BoxFuture;
 
+#[cfg(feature = "cli")]
+pub use super::published::commit_identity as commit_published_identity;
+
 /// One call that the fake API received.
 #[allow(
     clippy::large_enum_variant,

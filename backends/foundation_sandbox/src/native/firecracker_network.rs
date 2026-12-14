@@ -102,6 +102,7 @@ pub const FRAME_DESCRIPTOR: i32 = 3;
 const MAX_FRAME_BYTES: usize = 65_535 + 14;
 
 /// One guest TCP port that the host answers.
+#[cfg_attr(feature = "cli", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TcpForward {
     /// The port on the guest-facing stack address.
@@ -111,6 +112,7 @@ pub struct TcpForward {
 }
 
 /// One guest UDP port that the host answers.
+#[cfg_attr(feature = "cli", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UdpForward {
     /// The port on the guest-facing stack address.
@@ -125,6 +127,7 @@ pub struct UdpForward {
 /// with the `with_` methods. The driver enables the guest network only when the
 /// caller passes this value to
 /// [`FirecrackerDriver::with_network`](super::firecracker::driver::FirecrackerDriver::with_network).
+#[cfg_attr(feature = "cli", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuestNetworkConfig {
     /// The guest interface name. Default [`DEFAULT_INTERFACE`].
@@ -647,6 +650,17 @@ impl NetworkRuntime {
         ctx: &Ctx,
         stats: Option<PathBuf>,
     ) -> SandboxResult<Self> {
+        let published = bind_published(config, ctx)?;
+        Self::start_with_listeners(config, frames, ctx, stats, published)
+    }
+
+    pub(crate) fn start_with_listeners(
+        config: &GuestNetworkConfig,
+        frames: UnixDatagram,
+        ctx: &Ctx,
+        stats: Option<PathBuf>,
+        published: Vec<(TcpListener, SocketAddr)>,
+    ) -> SandboxResult<Self> {
         frames
             .set_nonblocking(true)
             .map_err(|error| SandboxError::Io {
@@ -699,8 +713,6 @@ impl NetworkRuntime {
                 })?;
             listeners.push((listener, target));
         }
-
-        let published = bind_published(config, ctx)?;
 
         // One guest port has one forward. An explicit forward wins over the DNS
         // default, and the first DNS server is the resolver.
@@ -891,7 +903,7 @@ fn is_public_ipv4(address: Ipv4Addr) -> bool {
         )
 }
 
-fn bind_published(
+pub(crate) fn bind_published(
     config: &GuestNetworkConfig,
     ctx: &Ctx,
 ) -> SandboxResult<Vec<(TcpListener, SocketAddr)>> {

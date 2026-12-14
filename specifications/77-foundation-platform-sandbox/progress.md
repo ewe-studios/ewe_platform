@@ -2460,3 +2460,11 @@ The remaining sandbox runs a command and stops. The final List response is empty
 Linux AMD64 passes diagnosis and real guest launch with a private shared runtime at master `ff0e58a2b`.
 The signed test library also passes private sibling diagnosis, missing file rejection, and offline repair.
 [Private runtime guide](../../backends/foundation_sandbox/docs/guides/how-to-install-private-libkrun.md#linux-shared-runtime-verification)
+
+## Published Firecracker service recovery
+
+[Task 03](../../.workbenches/sandbox-agent-closure/tasks/03-operator-and-runtime/task.md#recover-guests-with-published-services) defines the approved restart behavior.
+The implementation prepares direct launches with published Transmission Control Protocol (TCP) ports for reattachment.
+The Linux Arm64 driver suite passes 36 tests. The test container has loopback access only.
+Issue [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) remains open pending the two-guest live restart check.
+The linked jail supervisor keeps its existing exit policy.

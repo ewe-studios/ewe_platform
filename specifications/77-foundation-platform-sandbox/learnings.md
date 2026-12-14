@@ -3384,3 +3384,9 @@ It also verifies another command, explicit stop, and an empty final list.
 The verified private generation supplies the firmware and shared library to the probe and guest launch.
 The real Linux library needs no private sibling. The signed test library checks that dependency separately.
 A trace verifies the absolute paths after the original extracted package moves.
+
+## Preserve the published network during operator restart
+
+The first operator can exit while its persistent child holds the guest network and published sockets.
+The child owns the writable image lease. The replacement operator checks the identity and uses the same lease holder.
+A failed start cannot commit its identity. Recover a ready guest only when the child commits that identity.

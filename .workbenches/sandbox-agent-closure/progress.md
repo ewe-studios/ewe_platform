@@ -601,3 +601,13 @@ Dark Tower passes the exact installer Docker-test lint profile on master `ff0e58
 Issue [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) is closed.
 The [strict Linux sandbox profiles](../../specifications/92-sandbox-and-agent-rpc-closure/features/11-green-the-landing/feature.md#strict-linux-package-checks-on-15-december-2026) pass with the #1581 repairs.
 The topic uses integration base `295b5806f`. Repeat the checks on master before closing #1581.
+
+## Published Firecracker recovery for issue 1580
+
+The native topic adds a persistent operator child for direct Firecracker launches with published Transmission Control Protocol (TCP) ports.
+The child keeps the listeners and a writable image lease until it collects the guest processes.
+The manager must save the ready record before it commits publication.
+The isolated Linux Arm64 run passes all 36 Firecracker driver tests.
+It checks stale ownership, pre-commit death, a partial start request, and a lost acknowledgement.
+The Linux two-guest service proof requires the manager changes and the live test topic.
+The linked jail supervisor retains its existing exit policy.
