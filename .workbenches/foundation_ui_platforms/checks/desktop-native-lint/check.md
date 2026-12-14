@@ -15,11 +15,18 @@ cargo clippy --locked --offline --profile uat -p foundation_ui_native \
   --all-features --all-targets --no-deps -- -D warnings
 ```
 
-On macOS, run the simulated desktop tests.
+On macOS, check the standalone desktop example feature.
+
+```sh
+cargo clippy --locked --offline --no-deps --profile uat -p foundation_ui_native \
+  --lib --features desktop-hello -- -D warnings
+```
+
+Run the simulated desktop tests.
 
 ```sh
 cargo test --locked --offline --profile uat -p foundation_ui_native \
-  --features desktop-headless-tests --test desktop_language \
+  --features desktop-hello,desktop-headless-tests --test desktop_language \
   --test desktop_visual_components --test integration --no-fail-fast
 ```
 

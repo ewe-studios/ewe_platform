@@ -21,3 +21,13 @@ The recorded check runs the all-feature command that failed in the hosted job.
 The hosted configuration stays the same.
 
 See [the check](check.md) and [the issue](https://github.com/ewe-studios/ewe_platform/issues/2192).
+
+## Standalone desktop feature
+
+The first macOS desktop-hello-only check reports seven missing components imports.
+The desktop feature now enables the public component module it imports.
+The same strict check passes with the existing lock file.
+All 192 simulated tests also pass with desktop-hello and desktop-headless-tests enabled.
+The Explorer acceptance feature graph contains the same package features before and after the change.
+
+See [the standalone desktop dependency issue](https://github.com/ewe-studios/ewe_platform/issues/2423).
