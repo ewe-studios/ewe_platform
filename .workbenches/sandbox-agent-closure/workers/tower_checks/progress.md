@@ -15,15 +15,16 @@ It awaits review and integration through PR #2321.
 
 Responsible worker: `tower_checks`.
 
-The owner-approved Wrangler 4.170.0 request used the configured account, `registry.cloudflare.com`, push-only scope, and 129600 requested minutes.
-The response matched the configured account and registry host. Its password decoded as a JWT with a future integer expiry.
-The JWT did not provide a verifiable non-empty `access` claim. The check stopped before permission and requested-duration validation.
-The credential was not stored in `sandbox-image-push`. No credential value was printed or saved in a file.
-The actual permission and expiry remain unknown. The request may have created a temporary credential that remains valid until its provider-set expiry.
-No retry was made. No other Cloudflare login or credential was accessed.
+Two owner-approved Wrangler requests ran against the configured account and `registry.cloudflare.com` with push-only scope and 129600 requested minutes.
+The first request failed the wrapper validation and did not store a credential.
+The second response matched the account and registry host. Its password had a future expiry, but no usable non-empty `access` claim.
+The check stopped before permission and provider-expiry validation. It did not store either credential.
+The actual permission and expiry remain unknown. The second request may have created a temporary credential that remains valid until its provider-set expiry.
+No further request ran. No other Cloudflare login or credential was accessed.
 
 The existing release issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076#issuecomment-7700646663) records the blocker.
-Synthetic validation passed for 90-day expiry, configured account, registry host, push-only permissions, and rejection cases.
-The credential fixture suite passes 10 tests.
-Future owner-approved issuance must test response parsing, claim validation, expiry checks, and stdin-only storage with synthetic inputs first.
-It must report only validated metadata and stop when any claim is missing or invalid.
+The provider documents only `account_id`, `registry_host`, `username`, and `password` in the credential response.
+The issuer now treats the password as opaque, records a conservative local deadline, and checks Basic login at the fixed registry root.
+The Basic login proves authentication only. It does not prove the granted permission or provider expiry.
+The synthetic suite passes 18 tests. It covers the API request, Basic login, validation, failure, and stdin-only storage path.
+No live credential, login, or registry operation ran for this implementation.
