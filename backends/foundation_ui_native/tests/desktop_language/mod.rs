@@ -318,3 +318,55 @@ fn desktop_accepts_an_empty_reply_for_a_mounted_view() {
     };
     assert_eq!(text.text(), Some("Notes"));
 }
+
+struct DesktopCancelView;
+
+#[foundation_ui_runtime::view_defaults(name = "desktop_cancel_contract")]
+impl RenderPlatform for DesktopCancelView {
+    async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
+        index_content(
+            ctx,
+            html! {
+                <Stack>
+                    <Modal id="confirm" a11y_label="Confirm">
+                        <CancelButton id="dismiss" value="keep-editing"
+                                      on:tap={DesktopCancelView}>Keep editing</CancelButton>
+                    </Modal>
+                </Stack>
+            },
+        )
+        .await
+    }
+}
+
+// WHY: A desktop dialog needs to bind its public cancel control.
+// WHAT: Mount the cancel control and verify its named tap action.
+#[valtron_test]
+async fn desktop_mounts_a_cancel_button_with_a_tap_binding() {
+    let mut actions = ActionRegistry::new();
+    actions
+        .register(DesktopCancelView)
+        .expect("Register the dialog view");
+    let ctx = foundation_core::env::host();
+    ctx.store(ViewIds::default());
+    let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+    let bytes = core
+        .open_index::<DesktopCancelView>()
+        .await
+        .expect("Open the dialog view");
+    let limits = WireLimits::default();
+    let frame = OwnedFrame::new(bytes, &limits).expect("Verify the dialog frame");
+    let view = DesktopView::from_frame(&frame, &limits).expect("Mount the dialog frame");
+    let [dialog] = view.root().children() else {
+        panic!("Expected one dialog");
+    };
+    let [cancel] = dialog.children() else {
+        panic!("Expected one cancel button");
+    };
+    assert_eq!(cancel.kind(), NodeKind::CANCEL_BUTTON);
+    assert_eq!(cancel.name(), Some("dismiss"));
+    let (reference, event) = cancel.tap_action().expect("Offer the cancel action");
+    assert_eq!(reference, "host:desktop_cancel_contract");
+    assert_eq!(event.event_name, "tap");
+    assert_eq!(event.value, "keep-editing");
+}

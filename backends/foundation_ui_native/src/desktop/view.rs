@@ -602,7 +602,10 @@ fn apply(
             let reference = row.action.ok_or_else(|| malformed("Missing action"))?;
             ActionRef::parse(&reference).map_err(|_| malformed("Invalid action reference"))?;
             match (node.kind, row.event) {
-                (NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON, EventId::TAP) => {
+                (
+                    NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON | NodeKind::CANCEL_BUTTON,
+                    EventId::TAP,
+                ) => {
                     node.tap = Some(reference);
                 }
                 (
