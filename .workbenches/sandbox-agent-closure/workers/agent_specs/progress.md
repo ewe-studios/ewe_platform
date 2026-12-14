@@ -992,3 +992,10 @@ The exact-master hosted Google Cloud job passes five TLS fixtures and one emulat
 The Google Cloud live gRPC acceptance remains open. No live credential is used in this verification.
 
 [Master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868) · [Hosted Google Cloud tests](https://github.com/ewe-studios/ewe_platform/actions/runs/49325908069)
+
+## Real Google Cloud gRPC acceptance gate
+
+Agent Specs owns [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362).
+The live workflow uses REST. The local gRPC tests use an emulator and fake credentials.
+The owner must confirm the test identity, project, location, ring, permissions, and destruction window before a real run.
+No live credential lookup or provider operation occurs during preflight.

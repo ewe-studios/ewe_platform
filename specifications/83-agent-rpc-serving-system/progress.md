@@ -1,5 +1,7 @@
 # Spec 83 Progress: Agent RPC
 
+**Current status, 15 December 2026.** See [feature acceptance and open gates](#feature-acceptance-on-15-december-2026).
+
 ## Model secret references for feature 05 (2026-12-14)
 
 The native service, Worker, and sandbox preset require typed model secret references.

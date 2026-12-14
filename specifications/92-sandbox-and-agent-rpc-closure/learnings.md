@@ -1838,3 +1838,14 @@ The local Google Cloud job tests the same secure transport that a live endpoint 
 It proves certificate checks, endpoint constraints and token redaction with a fake credential.
 The historical live cloud test exercises the REST backend.
 Keep the secure gRPC live acceptance separate from the transport fix.
+
+## Real Google Cloud gRPC acceptance budget
+
+The public workflow has a credential input for the older live REST test.
+No approval or credential availability is recorded for the new gRPC proof.
+The proof needs a billed test project, an enabled API, a dedicated ring and a scoped test identity.
+The typed provider creates two software key versions and schedules destruction for each version.
+Scheduled versions continue to incur charges until destruction finishes.
+The current request uses the default window.
+At 30 days, the two versions cost approximately USD 0.1184 before test operation charges.
+[Pricing](https://cloud.google.com/kms/pricing) · [Destruction timing](https://docs.cloud.google.com/kms/docs/key-states) · [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362)
