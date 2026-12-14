@@ -790,3 +790,76 @@ fn create_progress_orders_root_before_kernel() {
         None,
     );
 }
+
+#[test]
+fn published_guest_is_not_visible_as_ready_during_its_durable_write() {
+    use foundation_sandbox::shared::control::manager::Inner;
+    use foundation_sandbox::shared::control::testing::CountingStore;
+    use foundation_sandbox::shared::driver::StoredRecord;
+    use foundation_sandbox::shared::error::SandboxResult;
+    use foundation_sandbox::shared::ids::SandboxId;
+    use foundation_sandbox::shared::spec::{NetworkMode, PublishedTcpPort};
+    use foundation_sandbox::shared::BoxFuture;
+    use std::sync::{Mutex, Weak};
+
+    #[derive(Default)]
+    struct ObserveReady {
+        store: CountingStore,
+        manager: Mutex<Weak<Inner>>,
+    }
+
+    impl RecordStore for ObserveReady {
+        fn put(&self, record: StoredRecord) -> BoxFuture<'_, SandboxResult<()>> {
+            if record.state == SandboxState::Ready {
+                let inner = self
+                    .manager
+                    .lock()
+                    .expect("manager")
+                    .upgrade()
+                    .expect("inner");
+                assert_eq!(
+                    inner
+                        .record(&record.id)
+                        .expect("active record")
+                        .info()
+                        .state,
+                    SandboxState::Creating,
+                );
+            }
+            self.store.put(record)
+        }
+
+        fn remove(&self, id: &SandboxId) -> BoxFuture<'_, SandboxResult<()>> {
+            self.store.remove(id)
+        }
+
+        fn list(&self) -> BoxFuture<'_, SandboxResult<Vec<StoredRecord>>> {
+            self.store.list()
+        }
+    }
+
+    let _serial = support::serial();
+    let (ctx, _) = support::ctx(5);
+    let store = Arc::new(ObserveReady::default());
+    let manager = support::manager(
+        ctx,
+        vec![driver(DriverId::Firecracker)],
+        Arc::new(ScriptedSlave::new()),
+        ManagerConfig::default(),
+        Arc::clone(&store) as Arc<dyn RecordStore>,
+    );
+    *store.manager.lock().expect("manager") = Arc::downgrade(&manager.inner());
+    let mut settings = spec();
+    settings.driver = Some(DriverId::Firecracker);
+    settings.network = NetworkMode::Host;
+    settings.published_tcp.push(PublishedTcpPort {
+        host: "127.0.0.1:12345".parse().expect("host address"),
+        guest_port: 8080,
+    });
+    let handle = support::block_on(manager.create(settings)).expect("create");
+    assert_eq!(handle.info().state, SandboxState::Ready);
+    assert_eq!(
+        support::block_on(store.list()).expect("records")[0].state,
+        SandboxState::Ready
+    );
+}

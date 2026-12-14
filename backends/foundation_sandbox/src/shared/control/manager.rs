@@ -24,7 +24,7 @@ use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::images::ImageResolver;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::PrepareRequest;
-use crate::shared::spec::{RootFs, SandboxSpec};
+use crate::shared::spec::{NetworkMode, RootFs, SandboxSpec};
 use crate::shared::BoxFuture;
 
 /// What the manager does with its sandboxes when it is dropped.
@@ -194,6 +194,7 @@ pub struct Inner {
     reserved_names: Mutex<std::collections::BTreeSet<crate::shared::ids::SlaveName>>,
     stopped: Mutex<Vec<(SandboxId, ExitReport)>>,
     restored: AtomicBool,
+    restore_deferred: AtomicBool,
 }
 
 impl Inner {
@@ -544,6 +545,7 @@ impl SandboxManager {
                 reserved_names: Mutex::new(std::collections::BTreeSet::new()),
                 stopped: Mutex::new(Vec::new()),
                 restored: AtomicBool::new(false),
+                restore_deferred: AtomicBool::new(false),
             }),
         }
     }
@@ -575,7 +577,7 @@ impl SandboxManager {
     /// Loads the stored records and finds their substrates again.
     ///
     /// Call it one time, before the first request, in a control plane that can
-    /// restart while its sandboxes live. A second call does nothing.
+    /// restart while its sandboxes live. A later call retries deferred guests.
     ///
     /// # Errors
     /// The error of the record store.
@@ -583,6 +585,7 @@ impl SandboxManager {
         if self.inner.restored.swap(true, Ordering::SeqCst) {
             return Ok(());
         }
+        self.inner.restore_deferred.store(false, Ordering::SeqCst);
         let stored = match self.inner.store.list().await {
             Ok(records) => records,
             Err(error) => {
@@ -591,7 +594,19 @@ impl SandboxManager {
             }
         };
         for record in stored {
-            self.restore_one(record).await;
+            if self.inner.record(&record.id).is_none() {
+                self.restore_one(record).await;
+            }
+        }
+        if self.inner.restore_deferred.load(Ordering::SeqCst) {
+            self.inner.restored.store(false, Ordering::SeqCst);
+        }
+        Ok(())
+    }
+
+    async fn retry_deferred(&self, id: &SandboxId) -> SandboxResult<()> {
+        if self.inner.restore_deferred.load(Ordering::SeqCst) && self.inner.record(id).is_none() {
+            self.restore().await?;
         }
         Ok(())
     }
@@ -641,26 +656,73 @@ impl SandboxManager {
         let expired = stored
             .expires_at_unix_ms
             .is_some_and(|expires| now >= expires);
-        let attached = driver.attach(self.inner.ctx.clone(), &stored).await;
-        let Ok(Some(substrate)) = attached else {
-            self.remove_stored(&stored.id).await;
-            return;
+        let substrate = match driver.attach(self.inner.ctx.clone(), &stored).await {
+            Ok(Some(substrate)) => substrate,
+            Err(error) if Self::has_published_firecracker(&stored) => {
+                self.defer_publication(&stored, &error);
+                return;
+            }
+            Ok(None) | Err(_) => {
+                self.remove_stored(&stored.id).await;
+                return;
+            }
         };
-        if expired {
-            let handle: Arc<dyn SubstrateHandle> = Arc::from(substrate.handle);
-            let _ = handle.kill().await;
-            let _ = handle.cleanup().await;
-            self.remove_stored(&stored.id).await;
-            return;
-        }
-        if stored.state != SandboxState::Ready {
-            let handle: Arc<dyn SubstrateHandle> = Arc::from(substrate.handle);
-            let _ = handle.kill().await;
-            let _ = handle.cleanup().await;
-            self.remove_stored(&stored.id).await;
+        if expired || stored.state != SandboxState::Ready {
+            if !Self::has_published_firecracker(&stored) {
+                let _ = substrate.handle.kill().await;
+            }
+            self.discard_attached(&stored, substrate.handle.as_ref())
+                .await;
             return;
         }
         self.restore_ready(stored, substrate).await;
+    }
+
+    fn has_published_firecracker(stored: &StoredRecord) -> bool {
+        stored.driver == crate::shared::ids::DriverId::Firecracker
+            && stored.spec.network == NetworkMode::Host
+            && !stored.spec.published_tcp.is_empty()
+    }
+
+    fn defer_publication(&self, stored: &StoredRecord, reason: &dyn std::fmt::Display) {
+        self.inner.restore_deferred.store(true, Ordering::SeqCst);
+        tracing::warn!(%reason, id = %stored.id, "defer published Firecracker recovery");
+    }
+
+    async fn discard_attached(&self, stored: &StoredRecord, handle: &dyn SubstrateHandle) {
+        if Self::has_published_firecracker(stored) {
+            let deadline = self.inner.ctx.clock().now() + stored.spec.limits.shutdown_grace;
+            match futures::future::select(
+                handle.cleanup(),
+                Box::pin(wait_until(deadline, &self.inner.ctx)),
+            )
+            .await
+            {
+                futures::future::Either::Left((Ok(()), _)) => {}
+                futures::future::Either::Left((Err(error), _)) => {
+                    self.defer_publication(stored, &error);
+                    return;
+                }
+                futures::future::Either::Right(_) => {
+                    self.defer_publication(
+                        stored,
+                        &"cleanup did not confirm guest exit and port release",
+                    );
+                    return;
+                }
+            }
+        } else {
+            let _ = handle.cleanup().await;
+        }
+        self.remove_stored(&stored.id).await;
+    }
+
+    async fn defer_or_discard_ready(&self, stored: &StoredRecord, handle: &dyn SubstrateHandle) {
+        if Self::has_published_firecracker(stored) {
+            self.defer_publication(stored, &"the guest control service is unavailable");
+        } else {
+            self.discard_attached(stored, handle).await;
+        }
     }
 
     #[allow(
@@ -673,13 +735,13 @@ impl SandboxManager {
         let mounts = substrate.mounts.clone();
         let handle: Arc<dyn SubstrateHandle> = Arc::from(substrate.handle);
         let limits = stored.spec.limits.clone();
+        let persistent = Self::has_published_firecracker(&stored);
         let Ok(transport) = self
             .inner
             .connector
             .connect(&self.inner.ctx, &endpoint, &limits)
         else {
-            let _ = handle.cleanup().await;
-            self.remove_stored(&stored.id).await;
+            self.defer_or_discard_ready(&stored, handle.as_ref()).await;
             return;
         };
         let Ok(client) = crate::shared::control::SlaveClient::new(
@@ -687,8 +749,7 @@ impl SandboxManager {
             transport,
             limits.clone(),
         ) else {
-            let _ = handle.cleanup().await;
-            self.remove_stored(&stored.id).await;
+            self.defer_or_discard_ready(&stored, handle.as_ref()).await;
             return;
         };
         let client = Arc::new(client);
@@ -717,7 +778,8 @@ impl SandboxManager {
             match self.inner.slave_caller().info(call).await {
                 Ok(info) => break Ok(info),
                 Err(error)
-                    if Self::retryable_restore_info(&error)
+                    if !persistent
+                        && Self::retryable_restore_info(&error)
                         && self.inner.ctx.clock().now() < deadline =>
                 {
                     let next = self.inner.ctx.clock().now() + Duration::from_millis(100);
@@ -729,6 +791,13 @@ impl SandboxManager {
             }
         };
         if let Ok(mut info) = info {
+            if persistent && !info.prepared {
+                self.defer_publication(
+                    &stored,
+                    &"the published guest has no prepared control state",
+                );
+                return;
+            }
             if !info.prepared {
                 // A container that slept and started again lost the
                 // Prepare of its create. Prepare it again before the record
@@ -754,8 +823,7 @@ impl SandboxManager {
                     .await
                     .is_err()
                 {
-                    let _ = handle.cleanup().await;
-                    self.remove_stored(&stored.id).await;
+                    self.defer_or_discard_ready(&stored, handle.as_ref()).await;
                     return;
                 }
                 info.prepared = true;
@@ -784,8 +852,7 @@ impl SandboxManager {
             self.inner.insert(Arc::clone(&record));
             start_watcher(Arc::clone(&self.inner), record);
         } else {
-            let _ = handle.cleanup().await;
-            self.remove_stored(&stored.id).await;
+            self.defer_or_discard_ready(&stored, handle.as_ref()).await;
         }
     }
 
@@ -1083,9 +1150,13 @@ impl SandboxProvider for SandboxManager {
     ) -> BoxFuture<'_, SandboxResult<crate::shared::control::SandboxHandle>> {
         let inner = Arc::clone(&self.inner);
         send_box(async move {
+            self.retry_deferred(&id).await?;
             let record = inner.record(&id).ok_or_else(|| SandboxError::NotFound {
                 what: "sandbox".to_string(),
             })?;
+            if record.persistent_publication() && record.info().state == SandboxState::Creating {
+                return Err(SandboxError::SandboxStopped.into());
+            }
             if record.external_slave {
                 let client = record
                     .state
@@ -1114,6 +1185,7 @@ impl SandboxProvider for SandboxManager {
     fn stop(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<ExitReport>> {
         let inner = Arc::clone(&self.inner);
         send_box(async move {
+            self.retry_deferred(&id).await?;
             if let Some(record) = inner.record(&id) {
                 return super::stop::explicit_stop(inner, record, false).await;
             }
@@ -1129,6 +1201,7 @@ impl SandboxProvider for SandboxManager {
     fn kill(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<ExitReport>> {
         let inner = Arc::clone(&self.inner);
         send_box(async move {
+            self.retry_deferred(&id).await?;
             if let Some(record) = inner.record(&id) {
                 return super::stop::explicit_stop(inner, record, true).await;
             }
