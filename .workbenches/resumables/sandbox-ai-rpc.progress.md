@@ -2,8 +2,8 @@
 
 15 December 2026 · master `ff0e58a2` · Open draft [#2361](https://github.com/ewe-studios/ewe_platform/pull/2361)
 
-This queue covers 238 tracked issues. GitHub lists 86 open and 152 closed.
-Open issues by severity are 15 high, 40 medium, 30 low, and 1 unspecified.
+This queue covers 238 tracked issues. GitHub lists 85 open and 153 closed.
+Open issues by severity are 15 high, 39 medium, 30 low, and 1 unspecified.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
@@ -469,7 +469,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Closed | `host_specs` | Completed after the Dark Tower probe reports 1024 virtual processors and preserves the configured scheduling limit. | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Closed | `host_specs` | Closed after 8 release-tool and 9 signing-script fixture checks on matching master inputs. Stable publication remains separate. | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | `host_specs` | Run [49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158) passes package and native preset builds, assembles a version 3 catalog, and passes hosted installed-artifact boot. The exact version 6 producer fixture passes 1/1 with seven synthetic preset rows. The release installer suite passes 7/7 after fixing accepted test sockets to use blocking reads. These are fixture checks only. Real source-matched registry inputs, version 6 catalog generation, and installation remain unverified. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
-| [#2421](https://github.com/ewe-studios/ewe_platform/issues/2421) | medium | Open | `host_specs` | The embedded release installer fixture now sets accepted streams to blocking mode before reading. Focused and full release tests pass. Close with the fix commit. | Fix release installer fixture socket mode |
+| [#2421](https://github.com/ewe-studios/ewe_platform/issues/2421) | medium | Closed | `host_specs` | Fixed in [9e5786d0e](https://github.com/ewe-studios/ewe_platform/commit/9e5786d0e). Focused and full release installer tests pass. | Fix release installer fixture socket mode |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Closed | `host_specs` | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Closed | `host_specs` | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1848#issuecomment-7663928142) | Expose the installed sandbox operator version |
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Closed | `host_specs` | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |

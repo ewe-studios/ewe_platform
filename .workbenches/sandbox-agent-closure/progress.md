@@ -120,7 +120,7 @@ At this readback, the protected environment had reviewer `influx6`, tag policy `
 No further credential request or staging upload is authorized in this follow-up.
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 238 issue records. GitHub lists 86 open and 152 closed.
+It tracks 238 issue records. GitHub lists 85 open and 153 closed.
 
 | Worker | Worktree | Responsibility |
 |---|---|---|
