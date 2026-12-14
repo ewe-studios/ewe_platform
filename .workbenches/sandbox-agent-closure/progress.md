@@ -525,3 +525,6 @@ The [dependency audit](tasks/06-release-and-safety/dependency-audit.md) covers t
 Current master already removes the duplicate linked Firecracker patch for #2314.
 The lock refresh clears six unsoundness warnings across the two product locks.
 Keep #447 open. Issue #2317 tracks the incompatible cryptography changes.
+
+The follow-up for decision 26 confirms the old cryptography dependency on both Linux operator targets.
+The audit record identifies the required upgrade for each product lock.

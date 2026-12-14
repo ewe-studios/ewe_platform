@@ -1817,3 +1817,7 @@ The cleartext path is for loopback emulators.
 
 The resolver uses Rust 1.98. Deno still requires exactly `rand` 0.8.5.
 The linked operator excludes Deno. Updating `jwt-simple` there permits `rand` 0.8.8.
+
+Both product locks reject a direct update to patched `crypto-bigint`.
+The operator fix needs both `p256` and `jwt-simple` upgrades.
+The workspace also needs changes in the proxy and keychain.

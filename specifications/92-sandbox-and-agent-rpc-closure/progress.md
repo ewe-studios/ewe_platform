@@ -2709,3 +2709,6 @@ The gated live provider proof remains separate.
 [Task 06](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/dependency-audit.md) verifies both product locks on the audit branch.
 Locked metadata passes. The workspace retains 27 vulnerability reports. The linked operator retains two.
 Keep #447 open pending compatible fixes and a successful Dependabot run.
+
+The follow-up for feature 15 confirms the #2317 dependency paths on both Linux operator targets.
+The dependency upgrade needs review because the public signing-key variants expose dependency types.
