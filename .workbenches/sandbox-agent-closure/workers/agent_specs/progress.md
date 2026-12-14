@@ -593,6 +593,8 @@ Each downloaded crate matches its reviewed package and registry SHA-256 digest.
 | [foundation_core 0.0.28](https://crates.io/crates/foundation_core/0.0.28) | Host context test and paired archive verification | `10f4518572ab8f01e48224688f21bda81f2c3693ff57182ff6152bf2b77cf54d` |
 | [foundation_reactor 0.0.8](https://crates.io/crates/foundation_reactor/0.0.8) | 22 readiness and configuration tests | `69abf73d9cdbbf53656514ac31858143fbffd2644c002fb3651e1822d9a8000e` |
 | [foundation_vfs 0.0.3](https://crates.io/crates/foundation_vfs/0.0.3) | 88 file system consumer tests | `98d3df435883dd992b45fa4214212545f173fa76c7da57b49f68440c674fa147` |
+| [foundation_nativeapis 0.0.19](https://crates.io/crates/foundation_nativeapis/0.0.19) | 95 file system and network stack tests | `fc26d08e92e61c0a121e4ff9373adcdeee72c229931577cf2b20367da762e700` |
+| [foundation_wireguard 0.0.11](https://crates.io/crates/foundation_wireguard/0.0.11) | Unprivileged network data plane test | `15d3559c63fa851e71884434010a947106f631f0a7970863a2f4561ff6454a3a` |
 
 The code generation tests use a nested crate in the workspace.
 Cargo excludes that fixture from the registry package.
@@ -659,7 +661,7 @@ The Core and macros commit combines the previously verified Context and template
 | Issue | Owner | Current state |
 |---|---|---|
 | [#2296](https://github.com/ewe-studios/ewe_platform/issues/2296) | Agent specifications | Published Context with the required environment builders. |
-| [#2297](https://github.com/ewe-studios/ewe_platform/issues/2297) | Agent specifications | The external task discovery fixture fails on unchanged master. The other 20 task integration tests pass on the proposed pins. |
+| [#2297](https://github.com/ewe-studios/ewe_platform/issues/2297) | Agent specifications | The corrected child Cargo command passes discovery with stable and nightly parents. |
 | [#2298](https://github.com/ewe-studios/ewe_platform/issues/2298) | Agent specifications | Published Reactor with matching Core and Context versions. The default Native APIs archive now builds. |
 
 
@@ -676,3 +678,12 @@ Its registry archive matches the reviewed package.
 Cargo verifies the Tasks filesystem feature with that package.
 
 [File system source](https://github.com/ewe-studios/ewe_platform/commit/b4f2aae70b2820ffd2318fe81d3b3385f40d66d9)
+
+
+Native APIs 0.0.19 and WireGuard 0.0.11 come from commit `33db3356`.
+Their registry archives match the reviewed packages.
+Native APIs verifies with the file system and network stack features.
+WireGuard uses the previously published network transport dependency.
+The task discovery test change is an ancestor of the release commit.
+
+[Native and WireGuard source](https://github.com/ewe-studios/ewe_platform/commit/33db3356ff49aa8ef1e2d711617fa083e7fb2726) · [Task discovery fixture](https://github.com/ewe-studios/ewe_platform/commit/3e444672d3b57620c21b165853ef7a424729f123)
