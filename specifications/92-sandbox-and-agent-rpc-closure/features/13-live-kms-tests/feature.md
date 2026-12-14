@@ -92,6 +92,43 @@ The selector runs no deployment code. The selected test owns its deployment and 
 - The live tests run nightly with credentials and skip without them.
 - #984 closes with the red/green evidence.
 
+## Native key service credentials
+
+The native Agent Remote Procedure Call (RPC) host resolves the selected secret reference.
+Its key configuration chooses environment credentials, supplied references, or instance metadata.
+The backend receives this choice in the Key Management Service (KMS) configuration.
+It reports a missing or invalid credential before its first provider request.
+Instance metadata is an explicit configuration choice.
+
+```mermaid
+flowchart LR
+  A[Native host configuration] --> B[Resolve the selected secret reference]
+  A --> C[Select instance metadata]
+  B --> D[Key service backend]
+  C --> D
+  D --> E[Send requests with the selected credentials]
+```
+
+Supply the credential source when you construct the native `KmsConfig`.
+Use one of these choices.
+
+| Backend | Source | Host input |
+|---|---|---|
+| AWS | `AwsKmsCredentialSource::Environment` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and optional `AWS_SESSION_TOKEN` |
+| AWS | `AwsKmsCredentialSource::Supplied` | The selected access key, secret key, and optional session token references |
+| AWS | `AwsKmsCredentialSource::InstanceMetadata` | The instance role on an AWS host |
+| Google Cloud | `GcpKmsCredentialSource::Environment` | `GCP_ACCESS_TOKEN` |
+| Google Cloud | `GcpKmsCredentialSource::AccessToken` | The selected token reference |
+| Google Cloud | `GcpKmsCredentialSource::WorkloadIdentity` | The workload identity on a Google Cloud host |
+
+An explicit AWS endpoint takes precedence.
+With no endpoint in the configuration, the native host reads `AWS_ENDPOINT_URL_KMS`.
+The default is the regional AWS endpoint.
+A direct backend caller supplies the resolved credential with its builder.
+A direct caller can select metadata with `with_instance_metadata` or `with_workload_identity`.
+External model configuration is unchanged.
+Verify the credential checks and request headers with a fake transport.
+
 ## Verification status
 
 The integration branch contains emulator tests, live tests, and a nightly workflow that checks for credentials.

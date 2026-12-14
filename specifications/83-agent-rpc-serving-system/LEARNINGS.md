@@ -1648,3 +1648,12 @@ Otherwise startup fails at the earlier model validation step.
 The test uses an empty remote catalog to reach the signing-key diagnostic without loading a model.
 
 [#2175](https://github.com/ewe-studios/ewe_platform/issues/2175)
+
+### Key service credential boundary
+
+The native host resolves environment and file references only when it loads the selected key service.
+The configuration description can run without reading the credential.
+The request backend refuses absent, empty, or invalid credentials before a key service request.
+A metadata source must be selected explicitly. A failed supplied source never selects metadata.
+
+[Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)

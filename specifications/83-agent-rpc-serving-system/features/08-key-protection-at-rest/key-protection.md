@@ -423,19 +423,24 @@ pub trait KmsBackend: Send + Sync + 'static {
 pub enum KmsConfig {
     /// HashiCorp Vault Transit engine: `POST /v1/transit/encrypt/<key>`.
     VaultTransit { address: String, key_name: String, token_source: SecretRef },
-    /// AWS KMS `Encrypt` / `Decrypt`, signed with credentials from the
-    /// instance role (instance metadata service version 2).
-    AwsKms { region: String, key_id: String },
-    /// GCP Cloud KMS `encrypt` / `decrypt`, with a token from the
-    /// metadata server (the workload's service account).
-    GcpKms { key_name: String },
+    AwsKms {
+        region: String,
+        key_id: String,
+        credentials: AwsKmsCredentialSource,
+        endpoint: Option<String>,
+    },
+    GcpKms {
+        key_name: String,
+        credentials: GcpKmsCredentialSource,
+    },
 }
 ```
 
 What the code does: a backend encrypts and decrypts a DEK. `context` binds the call to one
-record (the AEAD associated data), and the KMS logs it. The host gets KMS credentials from the
-platform's workload identity, so no long-lived KMS secret is on the machine. Vault is the first
-backend, because it runs on bare metal and in every cloud. AWS and GCP follow.
+record with associated data. The native host resolves the configured credential references.
+It passes the values to the backend.
+The service can use a workload identity when the host explicitly selects metadata.
+[Native credential configuration](../../../92-sandbox-and-agent-rpc-closure/features/13-live-kms-tests/feature.md#native-key-service-credentials)
 
 ### 4.7 DST and tests
 

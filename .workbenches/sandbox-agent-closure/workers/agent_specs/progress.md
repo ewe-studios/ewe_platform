@@ -512,3 +512,13 @@ Eleven locked Apple Silicon fake tests pass. They include existing records, inva
 The test does not contact AWS or start the emulator.
 
 [Issue 2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Native key service credential selection
+
+The native host resolves the AWS and Google Cloud credential sources.
+It also resolves the AWS endpoint override after the explicit endpoint choice.
+The backend requires supplied credentials or an explicit metadata source.
+Four locked transport fakes and 12 native key-selection tests pass on Apple Silicon.
+The tests use fake credentials and send no requests to a live service.
+
+[Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)

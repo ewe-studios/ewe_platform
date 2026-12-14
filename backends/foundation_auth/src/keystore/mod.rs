@@ -43,7 +43,10 @@ pub use kek::{KekSource, KekSourceInfo};
 pub use kms::FakeKms;
 #[cfg(not(target_family = "wasm"))]
 pub use kms::{build_backend, RemoteKmsKek, VaultTransitBackend};
-pub use kms::{EnvelopeSealer, KmsBackend, KmsConfig, SecretRef};
+pub use kms::{
+    AwsKmsCredentialSource, EnvelopeSealer, GcpKmsCredentialSource, KmsBackend, KmsConfig,
+    SecretRef,
+};
 pub use material::{KeyMaterial, KeyProtection};
 pub use memory::MemoryKeyStore;
 #[cfg(not(target_family = "wasm"))]

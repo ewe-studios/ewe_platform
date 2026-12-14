@@ -4,6 +4,7 @@
 #[cfg(feature = "kms-aws")]
 mod aws_live;
 mod common;
+mod credentials;
 #[cfg(feature = "kms-gcp")]
 mod gcp_live;
 mod kms_envelope;
