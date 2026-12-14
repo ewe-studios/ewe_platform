@@ -532,3 +532,7 @@ The audit record identifies the required upgrade for each product lock.
 The direct P-256 update passes a macOS build check.
 Both Linux operator trees resolve the new authentication dependency.
 The older series remains through the public signing-key dependency.
+
+The keychain moves to `age` 0.13.0.
+All four macOS provisioning tests pass, including the legacy passphrase fixture.
+The #2317 advisory stays open in both graphs through `jwt-simple`.
