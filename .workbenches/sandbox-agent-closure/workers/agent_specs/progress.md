@@ -645,3 +645,13 @@ The Docker client decoder and mock daemon pass 15 tests.
 All affected locks pass locked Cargo metadata checks.
 
 [Issue #2304](https://github.com/ewe-studios/ewe_platform/issues/2304) · [Issue #2306](https://github.com/ewe-studios/ewe_platform/issues/2306) · [Issue #2308](https://github.com/ewe-studios/ewe_platform/issues/2308)
+
+### Catalog registry compatibility version
+
+The catalog reader keeps the strict version 4 gate on the 0.2 line.
+The old registry fixture migrates a version 4 flat list with version 0.1.0.
+The same list returns the expected version error with the normalized 0.2.0 archive.
+Keep version 0.1.0 for consumers that require the old migration.
+All 22 catalog tests and five changed lock checks pass.
+
+[Issue #2311](https://github.com/ewe-studios/ewe_platform/issues/2311)
