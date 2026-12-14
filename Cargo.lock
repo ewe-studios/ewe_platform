@@ -2831,6 +2831,7 @@ dependencies = [
  "foundation_i18n_build",
  "foundation_netio",
  "foundation_resources",
+ "foundation_tasks",
  "foundation_ui",
  "foundation_ui_http",
  "foundation_ui_native",
