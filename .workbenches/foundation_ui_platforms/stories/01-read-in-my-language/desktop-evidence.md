@@ -261,3 +261,43 @@ Each folder under `.gallery-acceptance.local/explorer-speech/` contains `orca.lo
 The two-second `fichier.wav` segment starts at the first French command announcement in `french.wav`.
 The sample count checks for silence. The two speech logs identify the utterance and language.
 The private audio service needs forced cleanup after recording. That service runs outside the application.
+
+### Chromium speech while the command keeps focus
+
+Dark Tower runs Chromium 152.0.7977.82, Orca 50.2, Speech Dispatcher 0.12.1 and eSpeak NG 1.52.0.
+Both Rust language tests pass on 14 December 2026. Times use Hong Kong time.
+
+| Mode | File in English | Fichier in French | Nonzero samples | Recording folder |
+| --- | --- | --- | ---: | --- |
+| Local | 16:22:38.112142 | 16:22:54.071421 | 40,806 | `local-browser-direct.kFHh8EoB` |
+| Server | 16:23:45.401549 | 16:24:01.384861 | 40,748 | `server-browser-direct.sFGWcpcO` |
+
+Use the following procedure to repeat the checks.
+
+1. Build the [Local web application](../../../../backends/foundation_ui/examples/component_explorer/README.md) with `ewe_ui build --target web`.
+2. Start a private X11 display with Xvfb, Openbox and a separate message bus through `dbus-run-session`.
+3. Use new home, runtime and configuration directories. Set `TMPDIR` to the short private runtime path for Chromium sockets.
+4. Create a private PipeWire sink named `ewe_story01`. Record its monitor with `parec`.
+5. Start private Speech Dispatcher with `AudioOutputMethod "pipewire"` and `LogLevel 5`.
+6. Set `LANG=fr_FR.UTF-8`, `LC_ALL=fr_FR.UTF-8`, `NO_AT_BRIDGE=0` and `GSETTINGS_BACKEND=keyfile` in that session.
+7. Run `gsettings set org.gnome.Orca.Document:/org/gnome/orca/default/document/ say-all-on-load false`. Start Orca with `--debug --debug-file orca.log`.
+8. Use a fresh Chromium profile with `translate.enabled=false` and `intl.accept_languages=fr-FR,fr,en,en-US`.
+9. Add `--force-renderer-accessibility`, `--disable-features=Translate` and `--password-store=basic` to the test browser arguments. Use no personal profile or credentials.
+10. In the temporary test copy, pause for 16 seconds before Tab, before the French action and after the focus assertion.
+11. Run the two Rust tests below. Use a fresh private session for each test.
+12. Confirm the File button keeps focus through the file update and the change to Fichier. Check that the menu opens once.
+13. Match both Orca utterances to their languages. Check that the output module receives Fichier and reports audio between start and end.
+14. Check two seconds of recorded audio from the French utterance. Stop the private services and discard the temporary test edits.
+
+```sh
+export PRIMAL_TEST_HEADFUL=1
+cargo test --locked --profile uat -p component_explorer --test acceptance \
+  browser::language_cases_use_the_installed_web_application -- --exact --ignored --test-threads=1
+cargo test --locked --profile uat -p component_explorer --test acceptance \
+  browser::language_cases_use_the_explorer_document_and_actions -- --exact --ignored --test-threads=1
+```
+
+The Rust test uses Tab to focus File. It dispatches the French action without moving keyboard focus.
+The recording covers this profile. Continuous page narration can suppress focus events.
+The extra pauses apply only to the speech check. The application and ordinary test deadlines stay unchanged.
+The accessibility checkout retains `.gallery-acceptance.local/explorer-desktop/browser-pace.diff` and the two recording folders under `.gallery-acceptance.local/explorer-speech/`.

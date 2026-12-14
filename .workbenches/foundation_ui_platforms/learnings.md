@@ -325,3 +325,10 @@ The Pulse compatibility layer stalls after the screen reader startup message on 
 Direct PipeWire output and a running private audio device let the synthesizer deliver each word.
 Keep the timer for the speech demonstration separate from ordinary acceptance deadlines.
 Stop the private audio service after the recording. On this host it can hang during shutdown.
+
+## Separate page narration from focus checks
+
+Orca ignores focus events while it reads the full page. Its debug log records this choice.
+Turn off automatic reading on page load in the private profile before checking a focused control.
+A four-second pause lets Orca queue Fichier, but earlier narration can still occupy the audio service.
+Wait for speech to finish. Compare each command with the output module events and the recording.

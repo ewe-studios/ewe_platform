@@ -13,7 +13,7 @@ Each pair gives Local and Server results, in that order.
 
 | Case | Browser | macOS panel | Linux X11 | Linux Wayland | Windows | iOS | Android |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `focused-command` | Separate / Separate | Partial / Partial | Pass / Pass | Pass / Pass | Partial / Partial | Partial / Partial | Separate / Separate |
+| `focused-command` | Pass / Pass | Partial / Partial | Pass / Pass | Pass / Pass | Partial / Partial | Partial / Partial | Separate / Separate |
 | `missing-command` | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
 | `updated-list` | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
 | `concurrent-list` | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Partial | Pass / Pass | Pass / Pass |
@@ -24,7 +24,7 @@ Each pair gives Local and Server results, in that order.
 ### Focus, speech and overlapping updates
 
 - [Linux](desktop-evidence.md#linux-speech-while-the-command-keeps-focus) keeps File focused during the change and records Orca speaking Fichier in both modes.
-- [Chromium](desktop-evidence.md#browser-speech-on-isolated-linux) checks keyboard focus during a scripted language action. A separate test focuses Fichier with Orca active.
+- [Chromium](desktop-evidence.md#chromium-speech-while-the-command-keeps-focus) keeps keyboard focus while Orca reads File in English and then Fichier in French.
 - [Android](../../checks/mobile-language/progress.md#android-verification-after-the-change) keeps keyboard focus after a tap on Français. [TalkBack](../../checks/mobile-language/progress.md#android-speech) reads Fichier in a separate run.
 - [iOS](../../checks/mobile-language/progress.md#apple-simulator-voiceover) reports Fichier Bouton after VoiceOver moves to the translated command. [Keyboard focus and Return](https://github.com/ewe-studios/ewe_platform/issues/2280) remain open.
 - [The macOS panel](../../checks/macos-language/progress.md) passes both update orders. VoiceOver and a normal application window remain open.
@@ -42,8 +42,8 @@ The focused command keeps keyboard focus when French replaces its label.
 An unrelated update keeps current focus. A disabled or removed button does not receive restored focus.
 Chromium exposes Fichier as the accessible name and French as the text language in both modes.
 Orca reads Fichier in both modes on an isolated Linux display.
-The test selects the French voice in Orca and verifies that Speech Dispatcher uses that voice.
-The installed Orca version does not automatically select a voice from the text language.
+The earlier container test selects the French voice explicitly.
+The Dark Tower test records both languages with a French locale and automatic page reading off.
 The catalog has 18 authored messages with French, Japanese and Arabic translations.
 The translation check verifies all message parameters. The local WebAssembly build and native frame integration pass with this catalog.
 Both headless browser tests check all four languages in the real explorer. They check the headings, captions, command, menu and catalog.

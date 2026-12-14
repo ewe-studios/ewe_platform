@@ -405,3 +405,9 @@ See [desktop evidence](stories/01-read-in-my-language/desktop-evidence.md#window
 Local and Server modes pass the focused-command check with Orca on X11 and Wayland.
 The [four recordings](stories/01-read-in-my-language/desktop-evidence.md#linux-speech-while-the-command-keeps-focus) contain audio when the focused File command changes to Fichier.
 The private profile selects French. Automatic per-control voice selection remains open.
+
+## Story 01 speech in Chromium
+
+Both [Chromium language tests](stories/01-read-in-my-language/desktop-evidence.md#chromium-speech-while-the-command-keeps-focus) pass with Orca active on Dark Tower.
+Local and Server keep keyboard focus while File changes to Fichier.
+The private profile uses English for File and French for Fichier. The audio service completes both French utterances.
