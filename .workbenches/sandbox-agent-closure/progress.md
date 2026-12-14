@@ -549,3 +549,9 @@ The run may build packages, assemble the available catalog, verify signatures, t
 It must not push a tag, publish a release, upload images, or deploy a Worker.
 A manual sandbox-only run without private registry inputs cannot prove the version 6 catalog.
 Keep #2076 open until one source revision produces and validates all required version 6 inputs.
+
+The live restart passes on hosted Linux AMD64 and native Dark Tower at `ea2d46d9b`.
+Both original guests accept commands after the old operator exits.
+The second guest accepts commands after the first guest stops.
+The test ends with no Firecracker process or recovery run directory in its test lane.
+[Hosted restart result](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441/job/151800186990)

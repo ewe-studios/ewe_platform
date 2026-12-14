@@ -435,3 +435,7 @@ The job uses `EWE_SANDBOX_E2E_REQUIRED=1`, the packaged Linux guest, and Firecra
 The full Firecracker suite reports 461 passed and 0 failed.
 The separate Cloudflare job also completed successfully. This hosted receipt covers the operator-exit recovery test.
 It does not prove version 6 catalog generation because the run did not supply private registry inputs.
+
+The native test uses the Dark Tower local network address from the configured Secure Shell helper.
+The EweStore mount has space even when the home filesystem is full.
+A scoped process check finds no Firecracker monitor in the test lane after the run.
