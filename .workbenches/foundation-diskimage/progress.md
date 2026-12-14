@@ -13,12 +13,18 @@ The integration source is candidate `eb8ee827c` on master base `e3772ac4d`.
 The owner approved publication of `foundation_diskimage` 0.0.1 and the signed timestamp reader on 14 December 2026.
 The clean source starts at consolidated candidate `67aca7e2a`.
 The reader package is `foundation_ext4_view` 1.0.1 and keeps the Rust library name `ext4_view`.
-The package manifests, provenance, and locks are ready on this branch.
+The package manifests, provenance, and locks landed in remote commit `251e9a48b`.
+The Docker registry credential helper landed in `719be4056` and the Docker protocol correction landed in `d4d6f9033`.
 The reader passes 58 tests and 2 documentation tests.
 The disk builder passes 13 acceptance tests, including the pre-epoch fractional timestamp case.
-The reader archive includes 50 files and passes package verification and the publication dry run.
-The disk builder package still needs registry resolution after the reader package is published.
-Next, commit and push the verified files, confirm the remote commit, publish the reader, then verify and publish the builder.
+The helper passes 9 synthetic tests. No real credential or registry write was used.
+The reader archive includes 50 files and passes package verification and publication dry run.
+[`foundation_ext4_view` 1.0.1](https://crates.io/crates/foundation_ext4_view/1.0.1) is published.
+The disk builder passes package verification, publication dry run, and a registry consumer check.
+[`foundation_diskimage` 0.0.1](https://crates.io/crates/foundation_diskimage/0.0.1) is published.
+Registry archive digests match clean source archives: reader `436dc088…040b05`; builder `9b883581…21bc45`.
+The normalized consumer resolves both published packages with a locked offline check.
+Next, obtain integrated review for the registry helper and include both package receipts in the release records.
 
 ## Importer async boundary repair
 

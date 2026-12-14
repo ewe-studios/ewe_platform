@@ -155,3 +155,6 @@ The upstream superblock fixture uses Git Large File Storage (Git LFS).
 A direct source download can return a short pointer file instead of the 1024-byte fixture.
 Check its declared object hash before packaging and tests.
 The signed timestamp reader passes the negative fractional timestamp `-1.5` through a built image.
+The first local package artifact kept its earlier version-control metadata after later source commits.
+Run `cargo package` again at the final commit before comparing its digest with the registry download.
+The fresh reader and disk builder archives match the downloaded registry archives byte for byte.
