@@ -139,8 +139,13 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
     }
     mount_frame_cases(&mut app)?;
     for (path, content) in visuals::ASSETS {
+        let mime = if path.ends_with(".svg") {
+            "image/svg+xml"
+        } else {
+            "image/png"
+        };
         app.router
-            .at(path, get(StaticAssetHandler::new(*content, "image/png")))?;
+            .at(path, get(StaticAssetHandler::new(*content, mime)))?;
     }
     for (name, contents) in BROWSER_MODULES {
         app.router.at(

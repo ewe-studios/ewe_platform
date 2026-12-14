@@ -282,3 +282,15 @@ pub(super) fn register<const SERVER: bool>(
 pub(super) fn initial_frame(ctx: &Context, case: InterruptCase) -> ActionResult {
     document::with_new_document(ctx, |state| open::<true>(ctx, state, case))?
 }
+
+pub(super) fn preview(case: InterruptCase, ctx: &Ctx) -> Html {
+    let title = foundation_i18n::text!(ctx, "Task options");
+    let action = if case.allow_finish {
+        foundation_i18n::text!(ctx, "Finish task")
+    } else {
+        foundation_i18n::text!(ctx, "Keep editing")
+    };
+    foundation_ui_runtime::html! {
+        <Stack align="start" spacing="6"><Text>{title}</Text><Text>{action}</Text></Stack>
+    }
+}

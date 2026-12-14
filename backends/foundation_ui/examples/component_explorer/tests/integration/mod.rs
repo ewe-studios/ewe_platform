@@ -8,6 +8,7 @@ mod panels;
 #[cfg(feature = "server")]
 mod server_sessions;
 mod settings;
+mod story_catalog;
 mod workspace;
 
 use component_explorer::language::CASES;

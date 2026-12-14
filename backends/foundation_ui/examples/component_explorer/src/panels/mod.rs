@@ -5,23 +5,32 @@ use std::borrow::Cow;
 use foundation_context::Ctx;
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, RegistrationError},
-    view::template_types::Html,
+    view::template_types::{Html, Part},
 };
 
-use foundation_ui_wire::MountSurface;
+use foundation_ui_wire::{MountSurface, NodeKind};
 
 use crate::{
-    catalog::{refresh_panel, refresh_preview, Section},
+    catalog::{refresh_panel, refresh_preview, replace_sample, Section},
     document::{input_error, Document},
 };
 
 mod button;
 mod checkbox;
+mod collections;
 mod dialog;
+mod forms_samples;
 mod input;
+mod language_samples;
+mod messages;
+mod navigation_samples;
+mod overlays;
 mod reference;
+mod sample_actions;
+mod settings_samples;
 mod switch;
 mod tabs;
+mod visual_information;
 
 pub use reference::REFERENCE_PANELS;
 
@@ -32,15 +41,23 @@ pub(super) enum Category {
     Forms,
     Navigation,
     Dialogs,
+    Collections,
+    Language,
+    Visuals,
+    Messages,
 }
 
 impl Category {
-    pub(super) const ALL: [Self; 5] = [
+    pub(super) const ALL: [Self; 9] = [
         Self::Settings,
         Self::Actions,
         Self::Forms,
         Self::Navigation,
         Self::Dialogs,
+        Self::Collections,
+        Self::Language,
+        Self::Visuals,
+        Self::Messages,
     ];
 
     pub(super) const fn key(self) -> &'static str {
@@ -50,6 +67,10 @@ impl Category {
             Self::Forms => "forms",
             Self::Navigation => "navigation",
             Self::Dialogs => "dialogs",
+            Self::Collections => "collections",
+            Self::Language => "language",
+            Self::Visuals => "visuals",
+            Self::Messages => "messages",
         }
     }
 
@@ -60,9 +81,16 @@ impl Category {
             Self::Forms => foundation_i18n::text!(ctx, "Forms"),
             Self::Navigation => foundation_i18n::text!(ctx, "Navigation"),
             Self::Dialogs => foundation_i18n::text!(ctx, "Dialogs"),
+            Self::Collections => foundation_i18n::text!(ctx, "Collections"),
+            Self::Language => foundation_i18n::text!(ctx, "Language"),
+            Self::Visuals => foundation_i18n::text!(ctx, "Visuals"),
+            Self::Messages => foundation_i18n::text!(ctx, "Messages"),
         }
     }
 }
+
+type Title = fn(&Ctx) -> Cow<'static, str>;
+type Render = fn(&Document, &Ctx, MountSurface, Site, &'static str) -> Html;
 
 #[derive(Clone, Copy, Debug)]
 enum Sample {
@@ -72,18 +100,49 @@ enum Sample {
     Input,
     Tabs,
     Dialog,
+    Family {
+        description: Title,
+        renders: [Render; 2],
+    },
 }
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Panel {
     pub(super) key: &'static str,
-    pub(super) title: fn(&Ctx) -> Cow<'static, str>,
+    pub(super) title: Title,
     pub(super) related_story: &'static str,
     pub(super) category: Category,
+    pub(super) minimum_node_kind: NodeKind,
     sample: Sample,
 }
 
 impl Panel {
+    pub(super) const fn new(
+        key: &'static str,
+        title: Title,
+        description: Title,
+        related_story: &'static str,
+        category: Category,
+        renders: [Render; 2],
+    ) -> Self {
+        Self {
+            key,
+            title,
+            related_story,
+            category,
+            minimum_node_kind: NodeKind::UNKNOWN,
+            sample: Sample::Family {
+                description,
+                renders,
+            },
+        }
+    }
+
+    pub(super) const fn requires(mut self, kind: NodeKind) -> Self {
+        self.minimum_node_kind = kind;
+        self
+    }
+
     pub(super) fn description(self, ctx: &Ctx) -> Cow<'static, str> {
         match self.sample {
             Sample::Checkbox => foundation_i18n::text!(ctx, "Select one file or the entire group."),
@@ -96,16 +155,18 @@ impl Panel {
             }
             Sample::Tabs => foundation_i18n::text!(ctx, "Keep the selected section close at hand."),
             Sample::Dialog => foundation_i18n::text!(ctx, "Act on a request and keep your draft."),
+            Sample::Family { description, .. } => description(ctx),
         }
     }
 }
 
-pub(super) const PANELS: &[Panel] = &[
+const ORIGINAL_PANELS: &[Panel] = &[
     Panel {
         key: "Checkbox",
         title: checkbox::title,
         related_story: "product-updates",
         category: Category::Settings,
+        minimum_node_kind: NodeKind::UNKNOWN,
         sample: Sample::Checkbox,
     },
     Panel {
@@ -113,6 +174,7 @@ pub(super) const PANELS: &[Panel] = &[
         title: switch::title,
         related_story: "product-updates",
         category: Category::Settings,
+        minimum_node_kind: NodeKind::UNKNOWN,
         sample: Sample::Switch,
     },
     Panel {
@@ -120,6 +182,7 @@ pub(super) const PANELS: &[Panel] = &[
         title: button::title,
         related_story: "product-updates",
         category: Category::Actions,
+        minimum_node_kind: NodeKind::UNKNOWN,
         sample: Sample::Button,
     },
     Panel {
@@ -127,6 +190,7 @@ pub(super) const PANELS: &[Panel] = &[
         title: input::title,
         related_story: "quantity-range",
         category: Category::Forms,
+        minimum_node_kind: NodeKind::UNKNOWN,
         sample: Sample::Input,
     },
     Panel {
@@ -134,6 +198,7 @@ pub(super) const PANELS: &[Panel] = &[
         title: tabs::title,
         related_story: "workspace-overflow",
         category: Category::Navigation,
+        minimum_node_kind: NodeKind::UNKNOWN,
         sample: Sample::Tabs,
     },
     Panel {
@@ -141,9 +206,30 @@ pub(super) const PANELS: &[Panel] = &[
         title: dialog::title,
         related_story: "interrupt-draft",
         category: Category::Dialogs,
+        minimum_node_kind: NodeKind::UNKNOWN,
         sample: Sample::Dialog,
     },
 ];
+
+pub(super) fn active() -> impl Iterator<Item = &'static Panel> {
+    [
+        ORIGINAL_PANELS,
+        settings_samples::PANELS,
+        forms_samples::PANELS,
+        language_samples::PANELS,
+        navigation_samples::PANELS,
+        collections::PANELS,
+        overlays::PANELS,
+        messages::PANELS,
+        visual_information::PANELS,
+    ]
+    .into_iter()
+    .flatten()
+}
+
+pub(super) fn by_key(key: &str) -> Option<&'static Panel> {
+    active().find(|panel| panel.key == key)
+}
 
 #[derive(Debug, Default)]
 pub(super) struct State {
@@ -153,6 +239,14 @@ pub(super) struct State {
     input: input::State,
     tabs: tabs::State,
     dialog: dialog::State,
+    settings_samples: settings_samples::State,
+    forms_samples: forms_samples::State,
+    collections: collections::State,
+    overlays: overlays::State,
+    messages: messages::State,
+    language: language_samples::State,
+    navigation: navigation_samples::State,
+    visuals: visual_information::State,
 }
 
 pub(super) fn render<const SERVER: bool>(
@@ -169,6 +263,9 @@ pub(super) fn render<const SERVER: bool>(
         Sample::Input => input::render::<SERVER>(&state.input, render),
         Sample::Tabs => tabs::render::<SERVER>(&state.tabs, render),
         Sample::Dialog => dialog::render::<SERVER>(&state.dialog, render),
+        Sample::Family { renders, .. } => {
+            family_view::<SERVER>(renders, panel.key, document, render, surface, Site::Detail)
+        }
     }
 }
 
@@ -181,26 +278,165 @@ pub(super) fn preview<const SERVER: bool>(
     let mut view = match panel.sample {
         Sample::Button => button::preview::<SERVER>(&document.panel_state.button, ctx),
         Sample::Dialog => dialog::preview::<SERVER>(&document.panel_state.dialog, ctx),
+        Sample::Family { renders, .. } => {
+            family_view::<SERVER>(renders, panel.key, document, ctx, surface, Site::Preview)
+        }
         _ => render::<SERVER>(panel, document, ctx, surface),
     };
     match panel.sample {
-        Sample::Checkbox => view.children.truncate(3),
-        Sample::Switch => view.children.truncate(1),
-        Sample::Input | Sample::Tabs => view.children.truncate(2),
-        Sample::Button | Sample::Dialog => {}
+        Sample::Checkbox => {
+            view.children.truncate(3);
+            if surface == MountSurface::Native {
+                for row in &mut view.children {
+                    row.children.reverse();
+                    row.attributes
+                        .push(("class".into(), "explorer-preview-checkbox-row".into()));
+                }
+            }
+        }
+
+        Sample::Switch => {
+            view.children.truncate(1);
+            view.children[0]
+                .attributes
+                .push(("class".into(), "explorer-preview-switch-container".into()));
+        }
+        Sample::Tabs => {
+            view.children.truncate(2);
+            view.children[0]
+                .attributes
+                .push(("class".into(), "explorer-preview-tab-row".into()));
+        }
+        Sample::Input => view.children.truncate(2),
+        Sample::Button | Sample::Dialog | Sample::Family { .. } => {}
     }
     namespace_preview(&mut view);
     view
 }
 
-pub(super) fn namespace_preview(view: &mut Html) {
-    for (attribute, value) in &mut view.attributes {
-        if attribute.name() == Some("id") {
-            *value = format!("gallery-{value}").into();
+fn family_view<const SERVER: bool>(
+    renders: [Render; 2],
+    key: &'static str,
+    document: &Document,
+    ctx: &Ctx,
+    surface: MountSurface,
+    site: Site,
+) -> Html {
+    let mut view = renders[usize::from(SERVER)](document, ctx, surface, site, key);
+    if SERVER {
+        bind_signed_state(&mut view);
+    }
+    view
+}
+
+fn bind_signed_state(view: &mut Html) {
+    let actionable = view
+        .attributes
+        .iter()
+        .any(|(name, _)| name.name().is_some_and(|name| name.starts_with("ewe:on:")));
+    if actionable {
+        let local = view.attributes.iter().find_map(|(name, value)| {
+            (name.name() == Some("primal-id"))
+                .then(|| value.parse::<u32>().ok())
+                .flatten()
+        });
+        if let Some(local) =
+            local.filter(|&id| !view.parts.iter().any(|part| part.marks_state_on(id)))
+        {
+            view.parts.push(Part::state_marker(local));
         }
     }
     for child in &mut view.children {
-        namespace_preview(child);
+        bind_signed_state(child);
+    }
+}
+
+pub(super) fn namespace_preview(view: &mut Html) {
+    let names = subtree_names(view);
+    prefix_preview(view, &names);
+}
+
+fn subtree_names(view: &Html) -> std::collections::BTreeSet<String> {
+    fn collect(view: &Html, names: &mut std::collections::BTreeSet<String>) {
+        names.extend(
+            view.attributes
+                .iter()
+                .filter(|(name, _)| name.name() == Some("id"))
+                .map(|(_, value)| value.to_string()),
+        );
+        for child in &view.children {
+            collect(child, names);
+        }
+    }
+    let mut names = std::collections::BTreeSet::new();
+    collect(view, &mut names);
+    names
+}
+
+fn prefix_preview(view: &mut Html, names: &std::collections::BTreeSet<String>) {
+    let selects_field = view.attributes.iter().any(|(name, value)| {
+        name.name() == Some("class")
+            && value
+                .split_ascii_whitespace()
+                .any(|class| class == "select-all-input")
+    });
+    let class = view.attributes.iter().find_map(|(name, value)| {
+        if name.name() != Some("id") {
+            return None;
+        }
+        match value.to_string().as_str() {
+            "checkbox-sample" => Some("explorer-preview-checkboxes"),
+            "switch-sample" => Some("explorer-preview-switch-container"),
+            "switch-enabled" => Some("explorer-preview-switch"),
+            "input-draft" | "dialog-form-input" => Some("explorer-preview-field"),
+            "button-save" | "dialog-open" => Some("explorer-preview-primary"),
+            "button-finish" => Some("explorer-preview-finish"),
+            "button-cancel" | "dialog-preview-cancel" | "dialog-close" => {
+                Some("explorer-preview-secondary")
+            }
+            "tabs-overview" | "tabs-details" => Some("explorer-section-tab explorer-preview-tab"),
+            _ => None,
+        }
+    });
+    if let Some(class) = class {
+        view.attributes.push(("class".into(), class.into()));
+    }
+    for (attribute, value) in &mut view.attributes {
+        match attribute.name() {
+            Some("id") => *value = format!("gallery-{value}").into(),
+            Some("value") if selects_field && names.contains(value.as_ref()) => {
+                *value = format!("gallery-{value}").into();
+            }
+            Some("drawing") => {
+                if let Some(mut drawing) = foundation_ui_wire::drawing::Drawing::from_attribute(value) {
+                    for mark in &mut drawing.marks {
+                        if names.contains(&mark.name) {
+                            mark.name = format!("gallery-{}", mark.name);
+                        }
+                    }
+                    *value = drawing.to_attribute().into();
+                }
+            }
+            Some("class") if value.contains("popup-anchor-") => {
+                let classes = value
+                    .split_ascii_whitespace()
+                    .map(|class| {
+                        match class
+                            .strip_prefix("popup-anchor-")
+                            .filter(|anchor| names.contains(*anchor))
+                        {
+                            Some(anchor) => Cow::Owned(format!("popup-anchor-gallery-{anchor}")),
+                            None => Cow::Borrowed(class),
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                *value = classes.join(" ").into();
+            }
+            _ => {}
+        }
+    }
+    for child in &mut view.children {
+        prefix_preview(child, names);
     }
 }
 
@@ -241,6 +477,15 @@ impl Site {
             .is_some_and(|mount| mount.owns_event(&self.name(name), event))
     }
 
+    pub(super) fn replace<const SERVER: bool>(
+        self,
+        ctx: &Context,
+        document: &mut Document,
+        key: &str,
+    ) -> ActionResult {
+        replace_sample::<SERVER>(ctx, document, key, self)
+    }
+
     pub(super) fn refresh<const SERVER: bool>(
         self,
         ctx: &Context,
@@ -263,5 +508,13 @@ pub(super) fn register<const SERVER: bool>(
     button::register::<SERVER>(actions)?;
     input::register::<SERVER>(actions)?;
     tabs::register::<SERVER>(actions)?;
-    dialog::register::<SERVER>(actions)
+    dialog::register::<SERVER>(actions)?;
+    settings_samples::register::<SERVER>(actions)?;
+    forms_samples::register::<SERVER>(actions)?;
+    collections::register::<SERVER>(actions)?;
+    overlays::register::<SERVER>(actions)?;
+    messages::register::<SERVER>(actions)?;
+    language_samples::register::<SERVER>(actions)?;
+    navigation_samples::register::<SERVER>(actions)?;
+    visual_information::register::<SERVER>(actions)
 }

@@ -284,3 +284,14 @@ pub(super) fn register<const SERVER: bool>(
 pub(super) fn initial_frame(ctx: &Context, case: MessageCase) -> ActionResult {
     document::with_new_document(ctx, |state| open::<true>(ctx, state, case))?
 }
+
+pub(super) fn preview(case: MessageCase, ctx: &Ctx) -> Html {
+    let status = if case.held {
+        foundation_i18n::text!(ctx, "Retry in progress")
+    } else {
+        foundation_i18n::text!(ctx, "Attachment failed")
+    };
+    foundation_ui_runtime::html! {
+        <Stack align="start" spacing="6"><Text>{"reference.pdf"}</Text><Text>{status}</Text></Stack>
+    }
+}

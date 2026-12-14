@@ -1,0 +1,37 @@
+---
+id: desktop-explorer-components
+scope: Explorer component panels and workflow cards
+trigger: workbench
+---
+
+# Check the desktop Explorer catalog
+
+Use the assigned source tree and Cargo storage. Run the application dispatch and simulated desktop suites.
+
+```sh
+cargo test --locked --offline --profile uat -p component_explorer --test integration
+cargo test --locked --offline --profile uat -p component_explorer \
+  --features desktop-headless-acceptance --test desktop_headless
+```
+
+- Verify the 84 active component keys and the 28 case cards in eight groups.
+- Open each named case and return to Stories in Local and Server modes.
+- Filter Stories and return from a case. Check the query and selected section.
+- Open and return from each Collections, Dialogs, and Messages component panel.
+- Edit the sample clipboard field, then copy it. Check the exact value and the named confirmation.
+- Reject a copy command. Check the error and confirm the simulated clipboard stays empty.
+- Change sample file access and cancel. Reopen the form and confirm that access remains unchanged.
+- Confirm new sample access and a note. Check the local result.
+- Use the simulated desktop viewport to check scroll and focus restoration.
+
+See the [approved task brief](../../stories/04-navigate/plans/01-outcome-explorer.md#phase-2-task-brief).
+
+## Hosted desktop run
+
+Use the existing `check.yaml` workflow with `packages=component_explorer,foundation_ui_native`.
+The Windows run uses the regular package tests and both Explorer desktop targets.
+The simulated desktop target has no window. The existing live acceptance target uses the isolated runner windows.
+The manual review capture remains a separate opt-in mode.
+
+On Dark Tower, run the two Explorer targets in the same command with `desktop-headless-acceptance`.
+This configuration also includes the two Integration cases with the native desktop feature.

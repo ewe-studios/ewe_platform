@@ -42,6 +42,28 @@ impl VisualCase {
     }
 }
 
+pub(super) fn preview(case: VisualCase, ctx: &Ctx) -> Html {
+    let mut sample = Visuals::new(case);
+    match case.name {
+        "visual-description" => {
+            sample.position.select(1, IMAGES.len());
+        }
+        "visual-recovery" => {
+            sample.position.select(2, IMAGES.len());
+        }
+        _ => {}
+    }
+    let (source, description) = sample.image(ctx);
+    let id = format!("story-preview-{}-image", case.name);
+    let caption = format!("story-preview-{}-description", case.name);
+    Picture::new(id, description)
+        .with_utility_classes("explorer-story-picture")
+        .render_with_description(
+            (source != "/explorer-media/unavailable.png").then(|| source.into()),
+            caption,
+        )
+}
+
 pub(super) const CASES: &[VisualCase] = &[
     VisualCase {
         name: "visual-next-image",
@@ -77,6 +99,14 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
     (
         "/explorer-media/shares.png",
         include_bytes!("../web/explorer-media/shares.png"),
+    ),
+    (
+        "/explorer-media/search.svg",
+        include_bytes!("../web/explorer-media/search.svg"),
+    ),
+    (
+        "/explorer-media/invalid-portrait.png",
+        include_bytes!("../web/explorer-media/invalid-portrait.png"),
     ),
 ];
 

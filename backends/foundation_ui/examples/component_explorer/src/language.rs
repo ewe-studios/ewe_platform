@@ -38,6 +38,35 @@ pub struct LanguageCase {
     pub(super) group: Group,
 }
 
+impl LanguageCase {
+    pub(super) fn title(self, ctx: &Ctx) -> Cow<'static, str> {
+        (self.title)(ctx)
+    }
+}
+
+pub(super) fn preview(case: LanguageCase, ctx: &Ctx) -> Html {
+    use foundation_ui::components::language::Label;
+
+    let id = format!("story-preview-{}-label", case.name);
+    let sample = match case.name {
+        "focused-command" => foundation_i18n::text!(ctx, "File"),
+        "missing-command" => "File".into(),
+        "updated-list" => foundation_i18n::text!(ctx, "File"),
+        "concurrent-list" => foundation_i18n::text!(ctx, "Notes"),
+        "private-name" => "File {draft}".into(),
+        "missing-counter" => "Photo 2 of 5".into(),
+        _ => foundation_i18n::text!(
+            ctx,
+            key = "photo-counter",
+            "Photo {current} of {total}",
+            current = 2,
+            total = 5
+        ),
+    };
+    let label = Label::new(id, sample).render();
+    foundation_ui_runtime::html! { <Stack align="center">{label}</Stack> }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Group {
     Command,

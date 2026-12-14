@@ -92,3 +92,43 @@ The palette fixture sends the same theme utilities as the desktop launcher and r
 [Nested sidebar routes issue #2388](https://github.com/ewe-studios/ewe_platform/issues/2388)
 [Description list border issue #2389](https://github.com/ewe-studios/ewe_platform/issues/2389)
 [Desktop system menu issue #2390](https://github.com/ewe-studios/ewe_platform/issues/2390)
+
+## Explorer integration
+
+The first Image headless check opened its detail and ran Retry and Reset.
+Back returned an empty named search value because the catalog only replaced the filtered results.
+The catalog now publishes the accepted search value on the original field.
+A negative control checks that the filter removes an unrelated card.
+
+Line, area and stacked charts cannot reuse the same series name in one detail.
+Each series supplies names for its datum nodes. The mount rejects duplicates.
+Individual series names keep the detail open in Local and Server modes.
+The preview must prefix both named labels and the drawing marks that refer to them.
+The first chart guide check cannot select a datum after preview namespacing.
+The final check uses the native arrow key and finds the label.
+
+A keyboard case previously opened the third Story even though its chevron was beyond the viewport.
+The pointer check measures 1796 pixels for the horizontal chevron origin in a 1320-pixel window.
+Explicit width on the catalog and Story group keeps the pointer target inside the results area.
+Back restores the same vertical position and focused Story in both modes.
+
+The native narrow Workspace previously put Notes in More at launch, including a wide launch.
+The desktop case now uses the shared responsive Tabs control.
+The wide strip and overflow share one Notes identity. Reselecting Notes keeps the action count at zero.
+
+The Story image reader expects the same named image identity across navigation.
+Replacing the sequence would change the image identity and break the existing frame check.
+The case continues to refresh the original named image and description.
+
+The initial Components scroll viewport measured 1483 pixels high in a 590-pixel test window.
+The sidebar and layout now permit shrinkage. The chevron fits inside the window while the results scroll.
+The pointer test restores the same filtered focus and row position after Back.
+
+The Marker action and its spinner initially used the same name.
+The separate indicator name keeps the action and loading state active.
+The simulated host reads live priority from the same native accessibility mapping.
+The debug accessibility report shows readable labels and omits live priority.
+
+The first guarded review build fails when the test scenario shadows the mutable launch assets.
+The test-control branch now retains a mutable binding after it takes the scenario.
+The guarded review binary and its window data helper both compile on macOS.

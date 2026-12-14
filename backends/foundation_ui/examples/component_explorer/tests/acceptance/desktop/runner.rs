@@ -15,6 +15,9 @@ use super::{
     TestResult,
 };
 
+pub(super) const STORIES_SCROLL_RECEIPT: &str =
+    "Stories wheel reached the final Messages case. Back returned to Stories.";
+
 pub(super) fn dedicated_runner() -> bool {
     env::var("GITHUB_ACTIONS").as_deref() == Ok("true")
         && env::var("RUNNER_ENVIRONMENT").as_deref() == Ok("github-hosted")
@@ -33,7 +36,7 @@ pub(super) fn run() -> TestResult {
 
     let timeout = test_timeout()?;
     let mut failures = Vec::new();
-    for mode in ["local", "server"] {
+    for mode in ["local", "server", "stories-scroll"] {
         if let Err(error) = run_child(mode, timeout, None) {
             failures.push(format!("{mode}: {error}"));
         }
@@ -46,10 +49,10 @@ pub(super) fn run() -> TestResult {
         }
     }
     if failures.is_empty() {
-        println!("Verified both desktop language receipts and four Server overlap receipts");
+        println!("Verified both desktop language receipts, the Stories scroll receipt, and four Server overlap receipts");
         Ok(())
     } else {
-        Err(format!("Desktop language failures: {}", failures.join("; ")).into())
+        Err(format!("Desktop acceptance failures: {}", failures.join("; ")).into())
     }
 }
 
@@ -92,6 +95,9 @@ fn run_child(mode: &str, timeout: Duration, overlap: Option<(ReplyOrder, &str)>)
             order.setting()
         );
         server_receipt(order, language)
+    } else if mode == "stories-scroll" {
+        println!("Start the Local Stories scroll case");
+        STORIES_SCROLL_RECEIPT.to_owned()
     } else {
         println!("Start the {mode} desktop language cases");
         receipt(mode)

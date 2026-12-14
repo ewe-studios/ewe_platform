@@ -111,3 +111,41 @@ The full macOS Visual test target passes 67 checks with zero ignored.
 | DropdownButton | Separate primary activation from the format trigger. Block both when locked and measure the popup against its trigger at the bottom edge. | Check appearance and physical input. |
 
 [Commands](check.md) · [Findings](learnings.md)
+
+## Explorer integration
+
+The macOS route run passes six checks in Local and signed Server modes.
+It opens all 27 Language, Navigation and Visual panels through their named catalog cards.
+It opens the 13 associated Stories and returns focus to each card.
+The scrolled Story test opens the real chevron with the pointer and restores its vertical position.
+The Image test checks native asset lookup, failure, detail, retry, reset, search and Back.
+Chart changes the Tuesday value and its summary. The preview guide reaches a named datum.
+The Workspace case moves Notes into More on resize without changing the selected tab.
+Reveal Tab Focus brings all 14 fields into view in both keyboard directions.
+
+The per-panel outcome and Reset checks are in `tests/desktop_headless/sample_outcomes.rs`.
+The caller enumerates all 27 panels and 13 cases in `tests/desktop_headless/sample_routes.rs`.
+
+| Test | Outcomes under check |
+| --- | --- |
+| `assigned_language_sample_outcomes` | Label highlighting and masking, direction, live messages, palette preview and apply, Reset. |
+| `assigned_navigation_sample_outcomes` | Disclosures, route readout, dock and tile moves, settings groups, resize, separators, feed selection, sidebar, status slots, Tabs, Welcome, and the field draft. |
+| `assigned_visual_sample_outcomes` | Portrait fallback, badge cap, carousel page and wrap, chart value, description order, glyph replacement, image retry, loading, and tag text. |
+| `assigned_story_routes_keep_the_catalog_focus_and_scrolled_position` | Seven language outcomes, three workspace outcomes, and three visual outcomes. It also checks Stories return focus and scroll position. |
+| `workspace_narrow_moves_the_same_named_tab_without_an_extra_selection` | Resize, More, stable tab name and selection count. |
+| `chart_preview_keeps_its_accessible_guides_after_namespacing` | Use the native arrow key to see a guide after the preview prefixes its datum names. |
+| `reveal_tab_focus_scrolls_fourteen_named_fields_in_both_directions` | All 14 fields appear during Tab and reverse Tab navigation. |
+| `components_back_restores_the_scrolled_image_arrow_and_filter` | Filter the Visuals category, scroll, click Image and restore its exact position. |
+
+Use `cargo test --locked --offline --profile uat -p component_explorer --features desktop-headless-acceptance --test desktop_headless`.
+The tests use the simulated desktop host without a visible window.
+The latest macOS outcome run passes all seven selected tests. Each test uses Local and signed Server delivery.
+It covers all 27 panel outcomes and all 13 Story outcomes from this scope.
+The filtered Components test restores the Image chevron, focus and vertical position.
+The Image case shows the second asset description after failure and can move to the third and first images.
+Linux and Windows application results are pending in this record.
+
+The guarded review target builds on macOS with the `--no-run` flag.
+The window data helper builds with Swift. The [review steps](review.md) describe the opt-in sweep.
+It maps both galleries, 84 component details and 28 Story details to capture paths.
+This build check opens no window.

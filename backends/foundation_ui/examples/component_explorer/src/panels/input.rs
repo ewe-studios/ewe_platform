@@ -3,7 +3,10 @@
 use std::borrow::Cow;
 
 use foundation_context::Ctx;
-use foundation_ui::components::TextInput;
+use foundation_ui::{
+    components::{Button, TextInput},
+    shared::phone_mask::PhoneMask,
+};
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
     view::{template_types::Html, typed_action_reference, RenderPlatform},
@@ -14,12 +17,17 @@ use super::Site;
 use crate::document::{input_error, with_state};
 
 const INPUT: &str = "input-draft";
+const PHONE: &str = "input-phone";
+const PHONE_RAW: &str = "input-phone-raw";
+const PHONE_FORMATTED: &str = "input-phone-formatted";
+const RESET: &str = "input-reset";
 const STATUS: &str = "input-status";
 const SUBMISSIONS: &str = "input-submission-count";
 
 #[derive(Debug, Default)]
 pub(super) struct State {
     draft: String,
+    phone: String,
     submitted: String,
     submissions: usize,
 }
@@ -48,7 +56,26 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         .push(("placeholder".into(), placeholder.into()));
     input
         .attributes
-        .push(("ewe:on:change".into(), action.into()));
+        .push(("ewe:on:change".into(), action.clone().into()));
+    let telephone = foundation_i18n::text!(ctx, "Phone number");
+    let phone = TextInput::new(PHONE, telephone)
+        .with_phone_mask()
+        .with_change(action.clone());
+    let phone = if SERVER {
+        phone.with_action_state()
+    } else {
+        phone
+    };
+    let phone = phone.render(state.phone.clone());
+    let raw = state.phone.clone();
+    let formatted = PhoneMask::format(&raw);
+    let reset = Button::new(RESET, foundation_i18n::text!(ctx, "Reset example"), action);
+    let reset = if SERVER {
+        reset.with_action_state()
+    } else {
+        reset
+    }
+    .render(true);
     let visible_label = foundation_ui_runtime::html! { <Text>{label}</Text> };
     let status = foundation_i18n::text!(
         ctx,
@@ -62,6 +89,10 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
             {visible_label}{input}
             <Text id={STATUS}>{status}</Text>
             <Text id={SUBMISSIONS}>{submissions}</Text>
+            {phone}
+            <Text id={PHONE_RAW}>{raw}</Text>
+            <Text id={PHONE_FORMATTED}>{formatted}</Text>
+            {reset}
         </Stack>
     }
 }
@@ -73,6 +104,31 @@ fn submit<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Input")?;
+        if site.owns(document, RESET, event) && event.event_name == "tap" {
+            document.panel_state.input = State::default();
+            return site.refresh::<SERVER>(
+                ctx,
+                document,
+                "Input",
+                &[
+                    INPUT,
+                    STATUS,
+                    SUBMISSIONS,
+                    PHONE,
+                    PHONE_RAW,
+                    PHONE_FORMATTED,
+                ],
+            );
+        }
+        if site.owns(document, PHONE, event) && event.event_name == "change" {
+            document.panel_state.input.phone = PhoneMask::raw(&event.input_value);
+            return site.refresh::<SERVER>(
+                ctx,
+                document,
+                "Input",
+                &[PHONE, PHONE_RAW, PHONE_FORMATTED],
+            );
+        }
         if !matches!(event.event_name.as_str(), "submit" | "input" | "change")
             || !site.owns(document, INPUT, event)
         {

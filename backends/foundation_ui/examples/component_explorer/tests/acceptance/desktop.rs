@@ -26,6 +26,9 @@ mod forms;
 mod native_server_overlap;
 #[path = "desktop/overlap.rs"]
 mod overlap;
+#[cfg(target_os = "macos")]
+#[path = "desktop/review.rs"]
+mod review;
 #[path = "desktop/runner.rs"]
 mod runner;
 
@@ -35,18 +38,21 @@ const INITIAL_VIEW: &str = "component_catalog";
 #[foundation_core::valtron::valtron(seed = 0)]
 fn main() -> TestResult {
     match std::env::var("EWE_EXPLORER_DESKTOP_MODE").as_deref() {
-        Ok("local") => run_window("local"),
-        Ok("server") => run_window("server"),
+        Ok("local") => run_window("local", false),
+        Ok("stories-scroll") => run_window("local", true),
+        #[cfg(target_os = "macos")]
+        Ok("review") => review::run(),
+        Ok("server") => run_window("server", false),
         Ok("all") => runner::run(),
         Ok("server-fixture") => overlap::serve_fixture(),
         Err(std::env::VarError::NotPresent) if runner::dedicated_runner() => runner::run(),
         _ => Err(
-            "Set EWE_EXPLORER_DESKTOP_MODE to local, server, or all on an isolated display".into(),
+            "Set EWE_EXPLORER_DESKTOP_MODE to local, server, stories-scroll, or all on an isolated display".into(),
         ),
     }
 }
 
-fn run_window(mode: &'static str) -> TestResult {
+fn run_window(mode: &'static str, stories_scroll: bool) -> TestResult {
     if cfg!(target_os = "macos") && std::env::var("EWE_EXPLORER_MAC_PANEL").as_deref() != Ok("1") {
         return Err("Set EWE_EXPLORER_MAC_PANEL=1 only for an approved, guarded panel test".into());
     }
@@ -91,18 +97,23 @@ fn run_window(mode: &'static str) -> TestResult {
         "Component explorer",
     )
     .with_test_scenario(move |control| async move {
-        let result = scenario(
-            control,
-            scenario_ctx,
-            scenario_core,
-            scenario_probe,
-            push_failure,
-        )
-        .await;
+        let result = if stories_scroll {
+            stories_scroll_scenario(control, &scenario_ctx).await
+        } else {
+            scenario(
+                control,
+                scenario_ctx,
+                scenario_core,
+                scenario_probe,
+                push_failure,
+            )
+            .await
+        };
         match &result {
+            Ok(()) if stories_scroll => println!("{}", runner::STORIES_SCROLL_RECEIPT),
             Ok(()) => println!("{}", runner::receipt(mode)),
             Err(error) => {
-                eprintln!("Desktop language cases failed in {mode} mode: {error}");
+                eprintln!("Desktop acceptance failed in {mode} mode: {error}");
                 // AppKit can terminate the process before the host returns the error.
                 #[cfg(target_os = "macos")]
                 std::process::exit(1);
@@ -116,6 +127,11 @@ fn run_window(mode: &'static str) -> TestResult {
         launch
     };
     let theme = GeneratedTheme::from_static("", &[]);
+    let theme = if stories_scroll {
+        theme.with_native_manifest(include_str!("../../native-theme.json"))?
+    } else {
+        theme
+    };
 
     if let Some(core) = local_core {
         run_action(
@@ -200,6 +216,29 @@ fn remote(
     Ok(())
 }
 
+async fn stories_scroll_scenario(mut app: DesktopControl, ctx: &Ctx) -> Result<(), DesktopError> {
+    let scroll = "story-results-scroll";
+    act(&mut app, ctx, "catalog-stories").await?;
+    let (_, limit) = app.scroll_travel(scroll)?;
+    check(limit > 0.0, "Stories must have a scrollable viewport")?;
+    app.wheel(scroll, -limit)?;
+    let (offset, _) = app.scroll_travel(scroll)?;
+    check(
+        (offset - limit).abs() < 1.0,
+        format!("A wheel reaches the final story: scroll {offset}/{limit}"),
+    )?;
+    act(&mut app, ctx, "message-held-retry").await?;
+    app.action_input("message-retry-attachment")?;
+    act(&mut app, ctx, "show-catalog").await?;
+    app.action_input("message-held-retry")?;
+    let (_, returned_limit) = app.scroll_travel(scroll)?;
+    check(
+        returned_limit > 0.0,
+        "Back returns to the scrollable Stories viewport",
+    )?;
+    Ok(())
+}
+
 async fn scenario(
     mut app: DesktopControl,
     ctx: Ctx,
@@ -219,6 +258,7 @@ async fn scenario(
     if let Some(probe) = server_probe {
         return probe.run(&mut app, &ctx, &observer).await;
     }
+    act(&mut app, &ctx, "catalog-stories").await?;
     components::settings(&mut app, &ctx, &observer).await?;
     forms::forms(&mut app, &ctx, &observer).await?;
     check_focused_command(&mut app, &ctx, &observer).await?;

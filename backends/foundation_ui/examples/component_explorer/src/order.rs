@@ -293,3 +293,16 @@ pub(super) fn register<const SERVER: bool>(
 pub(super) fn initial_frame(ctx: &Context, case: OrderCase) -> ActionResult {
     document::with_new_document(ctx, |state| open::<true>(ctx, state, case))?
 }
+
+pub(super) fn preview(case: OrderCase, ctx: &Ctx) -> Html {
+    let value = match case.name {
+        "quantity-range" => "12",
+        "quantity-correction" => "4",
+        _ => "4 units",
+    };
+    let label = foundation_i18n::text!(ctx, "Order quantity");
+    let range = foundation_i18n::text!(ctx, "Enter 1 to 10 units");
+    foundation_ui_runtime::html! {
+        <Stack align="start" spacing="6"><Text>{label}</Text><Text>{value}</Text><Text>{range}</Text></Stack>
+    }
+}

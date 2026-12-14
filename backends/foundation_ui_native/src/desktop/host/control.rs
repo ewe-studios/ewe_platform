@@ -177,6 +177,27 @@ impl DesktopControl {
         })
     }
 
+    /// List the mounted named tap actions in a visible subtree.
+    ///
+    /// # Errors
+    /// The parent is absent, ambiguous, or the owned window is closed.
+    pub fn named_actions(&mut self, parent: &str) -> Result<Vec<String>, DesktopError> {
+        self.with_surface(|surface, _, _| {
+            let mut names = Vec::new();
+            let mut pending = vec![named(surface, parent)?];
+            while let Some(node) = pending.pop() {
+                if node.is_hidden() {
+                    continue;
+                }
+                if let Some(name) = node.name().filter(|_| node.tap_action().is_some()) {
+                    names.push(name.to_owned());
+                }
+                pending.extend(node.children().iter().rev());
+            }
+            Ok(names)
+        })
+    }
+
     /// Hold the next successful action reply before it changes this window.
     ///
     /// A held reply keeps the ordinary action controls busy.
@@ -199,6 +220,68 @@ impl DesktopControl {
             });
             Ok(DesktopReplyHold { ready, release })
         })
+    }
+
+    /// Send a vertical pointer wheel step inside the named scroll viewport.
+    ///
+    /// # Errors
+    /// The control has no painted scroll viewport or the owned window closed.
+    pub fn wheel(&mut self, name: &str, delta_y: f32) -> Result<(), DesktopError> {
+        self.with_surface(|surface, window, cx| {
+            let handle = surface
+                .scroll_handles
+                .get(&named(surface, name)?.id())
+                .ok_or_else(|| failure("The control has no scroll handle"))?;
+            let bounds = handle.bounds();
+            if bounds.size.height <= gpui::px(0.0) {
+                return Err(failure("The scroll viewport has no painted height"));
+            }
+            window.dispatch_event(
+                PlatformInput::Scroll(gpui::ScrollEvent {
+                    position: bounds.center(),
+                    delta: gpui::ScrollDelta::Pixels(gpui::point(gpui::px(0.0), gpui::px(delta_y))),
+                    ..Default::default()
+                }),
+                cx,
+            );
+            Ok(())
+        })
+    }
+
+    /// Read the current and maximum vertical travel of the named scroll viewport.
+    ///
+    /// # Errors
+    /// The control has no scroll handle or the owned window closed.
+    pub fn scroll_travel(&mut self, name: &str) -> Result<(f32, f32), DesktopError> {
+        self.with_surface(|surface, _, _| {
+            let handle = surface
+                .scroll_handles
+                .get(&named(surface, name)?.id())
+                .ok_or_else(|| failure("The control has no scroll handle"))?;
+            Ok(((-handle.offset().y).into(), handle.max_offset().y.into()))
+        })
+    }
+
+    /// Read the painted height of the named scroll viewport, in points.
+    ///
+    /// # Errors
+    /// The viewport is absent, ambiguous, or the owned window is closed.
+    pub fn scroll_height(&mut self, name: &str) -> Result<f32, DesktopError> {
+        self.with_surface(|surface, _, _| {
+            let handle = surface
+                .scroll_handles
+                .get(&named(surface, name)?.id())
+                .ok_or_else(|| failure("The control has no scroll handle"))?;
+            Ok(handle.bounds().size.height.into())
+        })
+    }
+
+    /// Read the active appearance of the owned window.
+    ///
+    /// # Errors
+    /// The owned window is closed.
+    pub fn is_dark(&mut self) -> Result<bool, DesktopError> {
+        self.with_surface(|_, window, _| Ok(super::dark_appearance(window)))
     }
 
     /// Send Enter to the current focus through the window event handler.

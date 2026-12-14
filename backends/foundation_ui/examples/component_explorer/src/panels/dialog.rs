@@ -11,6 +11,8 @@ use foundation_ui_runtime::{
 
 use super::Site;
 
+mod share;
+
 use crate::document::{input_error, render_context, with_state};
 
 const PREVIEW_CANCEL: &str = "dialog-preview-cancel";
@@ -29,6 +31,7 @@ pub(super) struct State {
     preview_cancelled: bool,
     draft: String,
     form_value: String,
+    share: share::State,
 }
 
 pub(super) fn title(ctx: &Ctx) -> Cow<'static, str> {
@@ -101,11 +104,12 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         })
     };
     let slot = dialog_slot::<SERVER>(state, ctx);
+    let share = share::render::<SERVER>(&state.share, ctx);
     foundation_ui_runtime::html! {
         <Stack id="dialog-sample" align="start" spacing="12">
             <Stack align="start" spacing="8"><Text>{draft_label}</Text>{draft}</Stack>
             <Text id={DRAFT_STATUS}>{draft_status}</Text>
-            {open}{slot}
+            {open}{slot}{share}
         </Stack>
     }
 }
@@ -245,6 +249,7 @@ impl RenderPlatform for ServerChange {
 pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
+    share::register::<SERVER>(actions)?;
     if SERVER {
         actions.register(ServerChange)
     } else {

@@ -8,9 +8,13 @@ use foundation_ui::components::Tab;
 use foundation_ui_runtime::action::ActionError;
 use foundation_ui_runtime::{
     action::{ActionResult, Context, Interaction, Origin},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    view::{core_kind, template_types::Html, typed_action_reference, RenderPlatform},
 };
-use foundation_ui_wire::{vocab::vocab_version, writer::ClientCaps, MountSurface, NodeKind};
+use foundation_ui_wire::{
+    vocab::{vocab_version, VocabVersion, VOCABULARY_VERSION, VOCAB_VERSIONS},
+    writer::ClientCaps,
+    EventId, MountSurface, PropId,
+};
 
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 use crate::document::{initial_view, with_new_document};
@@ -20,77 +24,10 @@ use crate::{
     document::{
         input_error, open_view, origin, render_context, uses_mounted_updates, with_state, Document,
     },
-    interrupt,
-    language::{self, Group},
-    message, order, panels, settings, visuals, workspace,
+    interrupt, language, message, order, panels, settings, visuals, workspace,
 };
 
-fn stories<const SERVER: bool>(state: &Document, render: &Ctx) -> Html {
-    let query = state.story_search.trim().to_lowercase();
-    let matches = |title: &str| title.to_lowercase().contains(&query);
-    let group = |group| {
-        language::CASES.iter().filter(|case| case.group == group && matches(&(case.title)(render))).map(|case| {
-            foundation_ui_runtime::html! { <Button id={case.name} value={state.action_value(case.name)} on:tap={language::Open::<SERVER>}>{(case.title)(render)}</Button> }
-        }).collect::<Vec<_>>()
-    };
-    let settings = settings::CASES.iter().filter(|case| matches(&case.title(render))).map(|case| {
-        foundation_ui_runtime::html! {
-            <Button id={case.name} value={state.action_value(case.name)} on:tap={settings::Open::<SERVER>}>{case.title(render)}</Button>
-        }
-    }).collect::<Vec<_>>();
-    let forms = order::CASES.iter().filter(|case| matches(&case.title(render))).map(|case| {
-        foundation_ui_runtime::html! {
-            <Button id={case.name} value={state.action_value(case.name)} on:tap={order::Open::<SERVER>}>{case.title(render)}</Button>
-        }
-    }).collect::<Vec<_>>();
-    let workspaces = workspace::CASES.iter().filter(|case| matches(&case.title(render))).map(|case| {
-        foundation_ui_runtime::html! {
-            <Button id={case.name} value={state.action_value(case.name)} on:tap={workspace::Open::<SERVER>}>{case.title(render)}</Button>
-        }
-    }).collect::<Vec<_>>();
-    let collections = collection::CASES.iter().filter(|case| matches(&case.title(render))).map(|case| {
-        foundation_ui_runtime::html! {
-            <Button id={case.name} value={state.action_value(case.name)} on:tap={collection::Open::<SERVER>}>{case.title(render)}</Button>
-        }
-    }).collect::<Vec<_>>();
-    let visuals = visuals::CASES.iter().filter(|case| matches(&case.title(render))).map(|case| {
-        foundation_ui_runtime::html! {
-            <Button id={case.name} value={state.action_value(case.name)} on:tap={visuals::Open::<SERVER>}>{case.title(render)}</Button>
-        }
-    }).collect::<Vec<_>>();
-    let dialogs = interrupt::CASES.iter().filter(|case| matches(&case.title(render))).map(|case| {
-        foundation_ui_runtime::html! {
-            <Button id={case.name} value={state.action_value(case.name)} on:tap={interrupt::Open::<SERVER>}>{case.title(render)}</Button>
-        }
-    }).collect::<Vec<_>>();
-    let messages = message::CASES.iter().filter(|case| matches(&case.title(render))).map(|case| {
-        foundation_ui_runtime::html! {
-            <Button id={case.name} value={state.action_value(case.name)} on:tap={message::Open::<SERVER>}>{case.title(render)}</Button>
-        }
-    }).collect::<Vec<_>>();
-    foundation_ui_runtime::html! {
-        <Stack id="story-catalog-content" class="explorer-catalog" align="start" padding="20" spacing="22">
-                    <SheetTitle id="command-group">Language and commands</SheetTitle>
-                    {group(Group::Command)}
-                    <SheetTitle id="catalog-group">Message catalog</SheetTitle>
-                    {group(Group::Catalog)}
-                    <SheetTitle id="settings-group">Settings</SheetTitle>
-                    {settings}
-                    <SheetTitle id="form-group">Forms</SheetTitle>
-                    {forms}
-                    <SheetTitle id="workspace-group">Workspaces</SheetTitle>
-                    {workspaces}
-                    <SheetTitle id="collection-group">Collections</SheetTitle>
-                    {collections}
-                    <SheetTitle id="visual-group">Visual information</SheetTitle>
-                    {visuals}
-                    <SheetTitle id="dialog-group">Dialogs</SheetTitle>
-                    {dialogs}
-                    <SheetTitle id="message-group">Messages</SheetTitle>
-                    {messages}
-        </Stack>
-    }
-}
+mod stories;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) enum Section {
@@ -105,29 +42,33 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
     let components = state.section == Section::Components;
     let story_controls =
         show_search.then(|| search_field::<SERVER>(Section::Stories, state, render));
-    let story_content = stories::<SERVER>(state, render);
+    let story_content = stories::render::<SERVER>(state, render, ctx.surface());
     let component_content = components_view::<SERVER>(state, ctx, show_search);
     let title = section_title(state.section);
     let intro = foundation_i18n::text!(render, "Preview a control, then open its full example.");
     let choose = typed_action_reference::<SelectSection<SERVER>, String>();
     let components_label = foundation_i18n::text!(render, "Components");
     let stories_label = foundation_i18n::text!(render, "Stories");
-    let components_tab = Tab::new("catalog-components", components_label, choose.clone())
+    let mut components_tab = Tab::new("catalog-components", components_label, choose.clone())
         .render(state.action_value("catalog-components"), components);
-    let stories_tab = Tab::new("catalog-stories", stories_label, choose)
+    let mut stories_tab = Tab::new("catalog-stories", stories_label, choose)
         .render(state.action_value("catalog-stories"), !components);
+    for tab in [&mut components_tab, &mut stories_tab] {
+        tab.attributes
+            .push(("class".into(), "explorer-section-tab".into()));
+    }
     foundation_ui_runtime::html! {
         <Stack id="component-catalog" class="explorer-shell" lang={locale.tag()} dir={locale.direction()}>
-            <NavigationTitle id="catalog-title">Component Explorer</NavigationTitle>
+            <NavigationTitle id="catalog-title" class="explorer-heading">Component Explorer</NavigationTitle>
             <Text class="explorer-intro">{intro}</Text>
-            <SegmentedControl id="catalog-sections" class="explorer-sections" a11y_label="Catalog sections" axis="horizontal">
+            <SegmentedControl id="catalog-sections" class="explorer-sections tabs-strip" a11y_label="Catalog sections" axis="horizontal">
                 {components_tab}{stories_tab}
             </SegmentedControl>
             {title}
-            <Stack id="component-section" hidden={!components}>{component_content}</Stack>
-            <Stack id="story-section" hidden={components}>
+            <Stack id="component-section" class="explorer-component-section" hidden={!components}>{component_content}</Stack>
+            <Stack id="story-section" class="explorer-story-section remembered-view" hidden={components}>
                 {story_controls}
-                <Scroll id="story-results-scroll">{story_content}</Scroll>
+                <Scroll id="story-results-scroll" class="explorer-results preserve-viewport">{story_content}</Scroll>
             </Stack>
         </Stack>
     }
@@ -193,15 +134,15 @@ fn components_view<const SERVER: bool>(state: &Document, ctx: &Context, interact
     let render = ctx.inner();
     let search = interactive.then(|| search_field::<SERVER>(Section::Components, state, render));
     let category = category_control::<SERVER>(state, render);
-    let results = component_results::<SERVER>(state, render, interactive, ctx.surface());
+    let results = component_results::<SERVER>(state, ctx, interactive);
     let detail = panel_region::<SERVER>(state, ctx);
     foundation_ui_runtime::html! {
         <Stack id="component-layout" class="explorer-panels" align="start">
-            <Stack id="component-sidebar" hidden={state.panel_open} align="start">
+            <Stack id="component-sidebar" class="explorer-sidebar remembered-view" hidden={state.panel_open} align="start">
                 <Stack id="catalog-controls" class="explorer-controls" axis="horizontal" spacing="16">
                     {search}{category}
                 </Stack>
-                <Scroll id="component-results-scroll">{results}</Scroll>
+                <Scroll id="component-results-scroll" class="explorer-results preserve-viewport">{results}</Scroll>
             </Stack>
             {detail}
         </Stack>
@@ -217,14 +158,14 @@ fn category_control<const SERVER: bool>(state: &Document, render: &Ctx) -> Html 
         let name = format!("category-{}", category.key());
         let label = category.label(render);
         foundation_ui_runtime::html! {
-            <Button id={name.clone()} value={state.action_value(name)} on:tap={SelectCategory::<SERVER>}>{label}</Button>
+            <Button id={name.clone()} class="explorer-category-option" value={state.action_value(name)} on:tap={SelectCategory::<SERVER>}>{label}</Button>
         }
     }).collect::<Vec<_>>();
     foundation_ui_runtime::html! {
         <Stack id="gallery-category-control" class="explorer-category">
-            <Button id="gallery-category" value={state.action_value("gallery-category")} on:tap={SelectCategory::<SERVER>}>{summary}</Button>
+            <Button id="gallery-category" class="explorer-category-trigger" value={state.action_value("gallery-category")} on:tap={SelectCategory::<SERVER>}>{summary}</Button>
             <Stack id="gallery-category-options" class="explorer-category-options" hidden={!state.category_open}>
-                <Button id="category-all" value={state.action_value("category-all")} on:tap={SelectCategory::<SERVER>}>All categories</Button>
+                <Button id="category-all" class="explorer-category-option" value={state.action_value("category-all")} on:tap={SelectCategory::<SERVER>}>All categories</Button>
                 {choices}
             </Stack>
         </Stack>
@@ -284,12 +225,14 @@ impl<const SERVER: bool> RenderPlatform for SelectCategory<SERVER> {
 
 fn component_results<const SERVER: bool>(
     state: &Document,
-    render: &Ctx,
+    ctx: &Context,
     interactive: bool,
-    surface: MountSurface,
 ) -> Html {
+    let render = ctx.inner();
+    let surface = ctx.surface();
+    let vocabulary = client_vocabulary(ctx);
     let query = state.component_search.trim().to_lowercase();
-    let cards = panels::PANELS.iter().filter_map(|panel| {
+    let cards = panels::active().filter_map(|panel| {
         let title = (panel.title)(render);
         let description = panel.description(render);
         if state.category.is_some_and(|category| category != panel.category)
@@ -300,22 +243,35 @@ fn component_results<const SERVER: bool>(
         let id = format!("gallery-card-{}", panel.key);
         let preview_id = format!("gallery-preview-{}", panel.key);
         let title_id = format!("gallery-title-{}", panel.key);
-        let supported = panel_supported(panel.key, render.get::<ClientCaps>().as_deref());
+        let detail_supported = panel_supported::<SERVER>(panel, state, ctx, vocabulary);
+        let preview = (detail_supported && (interactive || vocabulary.version < VOCABULARY_VERSION))
+            .then(|| panels::preview::<SERVER>(panel, state, render, surface));
+        let supported = detail_supported && preview.as_ref().is_none_or(|preview| compatible_tree(preview, vocabulary));
         let preview = if supported {
-            interactive.then(|| panels::preview::<SERVER>(panel, state, render, surface))
+            preview.filter(|_| interactive)
         } else {
-            let notice = foundation_i18n::text!(render, "Update this client to try Checkbox.");
-            Some(foundation_ui_runtime::html! { <Text id="gallery-checkbox-client-notice">{notice}</Text> })
+            let notice_id = if panel.key == "Checkbox" {
+                "gallery-checkbox-client-notice".to_owned()
+            } else {
+                format!("gallery-client-notice-{}", panel.key)
+            };
+            let notice = if panel.key == "Checkbox" {
+                foundation_i18n::text!(render, "Update this client to try Checkbox.")
+            } else {
+                foundation_i18n::text!(render, "Update this client to try this component.")
+            };
+            Some(foundation_ui_runtime::html! { <Text id={notice_id}>{notice}</Text> })
         };
         let web = surface == MountSurface::Web;
-        let name = (!supported || web).then(|| foundation_ui_runtime::html! {
+        let name = foundation_ui_runtime::html! {
             <Text id={title_id} class="explorer-card-title">{title.clone()}</Text>
-        });
+        };
         let arrow = (supported && web).then(|| foundation_ui_runtime::html! {
             <Stack class="explorer-card-arrow"/>
         });
+        let control_text = if web { title.clone() } else { "→".into() };
         let control = supported.then(|| foundation_ui_runtime::html! {
-            <Button id={panel.key} class="explorer-card-open" value={state.action_value(panel.key)} on:tap={SelectPanel::<SERVER>}>{title}</Button>
+            <Button id={panel.key} class="explorer-card-open" a11y_label={title} value={state.action_value(panel.key)} on:tap={SelectPanel::<SERVER>}>{control_text}</Button>
         });
         let details = foundation_ui_runtime::html! {
             <Stack class="explorer-card-details">
@@ -345,11 +301,50 @@ fn component_results<const SERVER: bool>(
     }
 }
 
-fn panel_supported(key: &str, caps: Option<&ClientCaps>) -> bool {
-    key != "Checkbox"
-        || caps
-            .and_then(|caps| vocab_version(caps.vocabulary_version))
-            .is_none_or(|version| version.max_node_kind >= NodeKind::CHECKBOX.0)
+fn client_vocabulary(ctx: &Context) -> &'static VocabVersion {
+    let caps = ctx.get::<ClientCaps>();
+    let version = ctx.client_caps().or(caps.as_deref()).map_or_else(
+        || ClientCaps::native_current(ctx.platform()).vocabulary_version,
+        |caps| caps.vocabulary_version,
+    );
+    vocab_version(version).unwrap_or(&VOCAB_VERSIONS[0])
+}
+
+fn compatible_tree(view: &Html, version: &VocabVersion) -> bool {
+    if version.version >= VOCABULARY_VERSION {
+        return true;
+    }
+    let supported_kind = view
+        .tag
+        .as_ref()
+        .and_then(|tag| tag.name())
+        .and_then(core_kind)
+        .is_none_or(|kind| kind.0 <= version.max_node_kind);
+    supported_kind
+        && view.attributes.iter().all(|(name, _)| match name.name() {
+            Some("drawing") => PropId::DRAWING.0 <= version.max_prop_id,
+            Some("slider_scale") => PropId::SLIDER_SCALE.0 <= version.max_prop_id,
+            Some("ewe:on:viewport") => EventId::SCROLL_VIEWPORT.0 <= version.max_event_id,
+            _ => true,
+        })
+        && view
+            .children
+            .iter()
+            .all(|child| compatible_tree(child, version))
+}
+
+fn panel_supported<const SERVER: bool>(
+    panel: &panels::Panel,
+    state: &Document,
+    ctx: &Context,
+    version: &VocabVersion,
+) -> bool {
+    version.version >= VOCABULARY_VERSION
+        || (panel.minimum_node_kind.0 <= version.max_node_kind
+            && compatible_tree(
+                &panels::render::<SERVER>(panel, state, ctx.inner(), ctx.surface()),
+                version,
+            ))
 }
 
 fn replace_results<const SERVER: bool>(ctx: &Context, state: &mut Document) -> ActionResult {
@@ -357,11 +352,11 @@ fn replace_results<const SERVER: bool>(ctx: &Context, state: &mut Document) -> A
     let (id, content) = match state.section {
         Section::Components => (
             "catalog-content",
-            component_results::<SERVER>(state, render.inner(), true, ctx.surface()),
+            component_results::<SERVER>(state, &render, true),
         ),
         Section::Stories => (
             "story-catalog-content",
-            stories::<SERVER>(state, render.inner()),
+            stories::render::<SERVER>(state, render.inner(), ctx.surface()),
         ),
     };
     let token = SERVER.then(|| state.action_value(""));
@@ -378,10 +373,8 @@ pub(super) fn refresh_preview<const SERVER: bool>(
     key: &str,
     names: &[&str],
 ) -> ActionResult {
-    let panel = panels::PANELS
-        .iter()
-        .find(|panel| panel.key == key)
-        .ok_or_else(|| input_error("Open a registered demonstration"))?;
+    let panel =
+        panels::by_key(key).ok_or_else(|| input_error("Open a registered demonstration"))?;
     let render = render_context(ctx, state);
     let view = panels::preview::<SERVER>(panel, state, render.inner(), render.surface());
     let mount = state.mounted_view()?;
@@ -392,6 +385,77 @@ pub(super) fn refresh_preview<const SERVER: bool>(
         .collect::<Vec<_>>();
     let names = named.iter().map(String::as_str).collect::<Vec<_>>();
     mount.refresh(&render, ctx.receiver(), &view, &names)
+}
+
+pub(super) fn replace_sample<const SERVER: bool>(
+    ctx: &Context,
+    state: &mut Document,
+    key: &str,
+    site: panels::Site,
+) -> ActionResult {
+    let panel =
+        panels::by_key(key).ok_or_else(|| input_error("Open a registered demonstration"))?;
+    let render = render_context(ctx, state);
+    let (target, content) = match site {
+        panels::Site::Preview => {
+            let target = format!("gallery-preview-{key}");
+            let preview = panels::preview::<SERVER>(panel, state, render.inner(), render.surface());
+            let content = foundation_ui_runtime::html! {
+                <Stack id={target.clone()} class="explorer-card-preview">{preview}</Stack>
+            };
+            (target, content)
+        }
+        panels::Site::Detail => (
+            "panel-content".into(),
+            panel_content::<SERVER>(panel, state, &render),
+        ),
+    };
+    let token = SERVER.then(|| state.action_value(""));
+    state
+        .mount
+        .as_mut()
+        .ok_or_else(|| input_error("The catalog is no longer active"))?
+        .replace_named(&render, ctx.receiver(), &target, &content, token.as_ref())
+}
+
+pub(super) fn replace_sample_target<const SERVER: bool>(
+    ctx: &Context,
+    state: &mut Document,
+    key: &str,
+    site: panels::Site,
+    name: &str,
+) -> ActionResult {
+    fn find<'a>(view: &'a Html, name: &str) -> Option<&'a Html> {
+        if view
+            .attributes
+            .iter()
+            .any(|(key, value)| key.name() == Some("id") && value.as_ref() == name)
+        {
+            return Some(view);
+        }
+        view.children.iter().find_map(|child| find(child, name))
+    }
+
+    let panel =
+        panels::by_key(key).ok_or_else(|| input_error("Open a registered demonstration"))?;
+    let render = render_context(ctx, state);
+    let view = match site {
+        panels::Site::Preview => {
+            panels::preview::<SERVER>(panel, state, render.inner(), render.surface())
+        }
+        panels::Site::Detail => {
+            panels::render::<SERVER>(panel, state, render.inner(), render.surface())
+        }
+    };
+    let target = site.name(name);
+    let content =
+        find(&view, &target).ok_or_else(|| input_error("Find the named sample target"))?;
+    let token = SERVER.then(|| state.action_value(""));
+    state
+        .mount
+        .as_mut()
+        .ok_or_else(|| input_error("The catalog is no longer active"))?
+        .replace_named(&render, ctx.receiver(), &target, content, token.as_ref())
 }
 
 fn panel_region<const SERVER: bool>(state: &Document, render: &Context) -> Html {
@@ -405,14 +469,16 @@ fn panel_region<const SERVER: bool>(state: &Document, render: &Context) -> Html 
 
 fn show_panel<const SERVER: bool>(ctx: &Context, state: &mut Document) -> ActionResult {
     let render = render_context(ctx, state);
-    let shell = components_view::<SERVER>(state, &render, true);
+    let sidebar = foundation_ui_runtime::html! {
+        <Stack id="component-sidebar" class="explorer-sidebar remembered-view" hidden={state.panel_open} align="start"/>
+    };
     let panel = panel_region::<SERVER>(state, &render);
     let token = SERVER.then(|| state.action_value(""));
     let mount = state
         .mount
         .as_mut()
         .ok_or_else(|| input_error("The catalog is no longer active"))?;
-    mount.refresh(&render, ctx.receiver(), &shell, &["component-sidebar"])?;
+    mount.refresh(&render, ctx.receiver(), &sidebar, &["component-sidebar"])?;
     mount.replace_named(
         &render,
         ctx.receiver(),
@@ -423,9 +489,7 @@ fn show_panel<const SERVER: bool>(ctx: &Context, state: &mut Document) -> Action
 }
 
 fn active_panel(state: &Document) -> Option<&'static panels::Panel> {
-    panels::PANELS
-        .iter()
-        .find(|panel| Some(panel.key) == state.selected_panel)
+    state.selected_panel.and_then(panels::by_key)
 }
 
 fn related_story<const SERVER: bool>(state: &Document, name: &str) -> Option<Html> {
@@ -525,11 +589,9 @@ impl<const SERVER: bool> RenderPlatform for SelectPanel<SERVER> {
             if target == "panel-back" {
                 state.panel_open = false;
             } else {
-                let panel = panels::PANELS
-                    .iter()
-                    .find(|panel| panel.key == target)
+                let panel = panels::by_key(target)
                     .ok_or_else(|| input_error("Choose a registered demonstration"))?;
-                if !panel_supported(panel.key, ctx.client_caps()) {
+                if !panel_supported::<SERVER>(panel, state, ctx, client_vocabulary(ctx)) {
                     return Err(input_error("Update this client to open the component"));
                 }
                 if !state.panel_open && ctx.surface() == MountSurface::Web {
@@ -541,6 +603,16 @@ impl<const SERVER: bool> RenderPlatform for SelectPanel<SERVER> {
                 }
                 state.selected_panel = Some(panel.key);
                 state.panel_open = true;
+            }
+            if target == "panel-back" {
+                if let Some(key) = state.selected_panel.filter(|key| {
+                    state
+                        .mount
+                        .as_ref()
+                        .is_some_and(|mount| mount.contains(&format!("gallery-preview-{key}")))
+                }) {
+                    replace_sample::<SERVER>(ctx, state, key, panels::Site::Preview)?;
+                }
             }
             show_panel::<SERVER>(ctx, state)?;
             if target == "panel-back" && ctx.surface() == MountSurface::Web {
@@ -558,9 +630,13 @@ impl<const SERVER: bool> RenderPlatform for SelectPanel<SERVER> {
 }
 
 fn search_field<const SERVER: bool>(section: Section, state: &Document, render: &Ctx) -> Html {
-    let (id, query) = match section {
-        Section::Components => ("component-search", &state.component_search),
-        Section::Stories => ("story-search", &state.story_search),
+    let (id, query, classes) = match section {
+        Section::Components => (
+            "component-search",
+            &state.component_search,
+            "explorer-search explorer-controls-search",
+        ),
+        Section::Stories => ("story-search", &state.story_search, "explorer-search"),
     };
     let action = if SERVER {
         typed_action_reference::<ServerSearch, String>()
@@ -572,6 +648,7 @@ fn search_field<const SERVER: bool>(section: Section, state: &Document, render: 
         "SearchInput",
         vec![
             ("id".into(), id.into()),
+            ("class".into(), classes.into()),
             ("value".into(), query.clone().into()),
             ("a11y_label".into(), name.clone().into()),
             ("placeholder".into(), name.into()),
@@ -601,7 +678,12 @@ fn search<const SERVER: bool, T>(
             Section::Components => state.component_search.clone_from(&event.input_value),
             Section::Stories => state.story_search.clone_from(&event.input_value),
         }
-        replace_results::<SERVER>(ctx, state)
+        replace_results::<SERVER>(ctx, state)?;
+        let render = render_context(ctx, state);
+        let search = search_field::<SERVER>(state.section, state, render.inner());
+        state
+            .mounted_view()?
+            .refresh(&render, ctx.receiver(), &search, &[id])
     })?
 }
 

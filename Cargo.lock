@@ -2849,6 +2849,7 @@ dependencies = [
  "foundation_ui_runtime",
  "foundation_ui_wire",
  "foundation_wasm_jsruntime",
+ "gpui",
  "serde_json",
 ]
 

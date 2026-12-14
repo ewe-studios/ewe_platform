@@ -307,3 +307,15 @@ pub(super) fn register<const SERVER: bool>(
 pub(super) fn initial_frame(ctx: &Context, case: SettingCase) -> ActionResult {
     document::with_new_document(ctx, |state| open::<true>(ctx, state, case))?
 }
+
+pub(super) fn preview(case: SettingCase, ctx: &Ctx) -> Html {
+    let row = foundation_i18n::text!(ctx, "Update notifications");
+    let state = match case.locked {
+        Some(true) => foundation_i18n::text!(ctx, "On · Managed by your organization"),
+        Some(false) => foundation_i18n::text!(ctx, "Off · Managed by your organization"),
+        None => foundation_i18n::text!(ctx, "Off · Change this setting"),
+    };
+    foundation_ui_runtime::html! {
+        <Stack align="start" spacing="6"><Text>{row}</Text><Text>{state}</Text></Stack>
+    }
+}

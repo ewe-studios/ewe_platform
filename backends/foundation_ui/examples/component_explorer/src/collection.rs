@@ -321,3 +321,21 @@ pub(super) fn register<const SERVER: bool>(
 pub(super) fn initial_frame(ctx: &Context, case: CollectionCase) -> ActionResult {
     document::with_new_document(ctx, |state| open::<true>(ctx, state, case))?
 }
+
+pub(super) fn preview(case: CollectionCase, ctx: &Ctx) -> Html {
+    let first = if case.empty {
+        foundation_i18n::text!(ctx, "No rows")
+    } else if case.insertion {
+        foundation_i18n::text!(ctx, "Insert an earlier row")
+    } else {
+        foundation_i18n::text!(ctx, "Row 49")
+    };
+    let last = if case.empty {
+        foundation_i18n::text!(ctx, "The collection is empty")
+    } else {
+        foundation_i18n::text!(ctx, "Selected: Row 50")
+    };
+    foundation_ui_runtime::html! {
+        <Stack align="start" spacing="6"><Text>{first}</Text><Text>{last}</Text></Stack>
+    }
+}

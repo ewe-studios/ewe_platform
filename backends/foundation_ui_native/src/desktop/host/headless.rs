@@ -115,6 +115,30 @@ impl HeadlessDesktop {
         )
     }
 
+    /// Mount with the theme and image policy supplied to the desktop launch entry point.
+    #[must_use]
+    pub fn open_with_launch(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        theme: GeneratedTheme,
+        launch: &LaunchAssets,
+        local: bool,
+    ) -> Self {
+        let mut host = Self::open_fixture(
+            view,
+            core,
+            viewport,
+            launch.image_paths_for(local),
+            launch.route_history_capacity,
+            Rc::new(theme.native_style_values()),
+        );
+        if launch.reduce_motion {
+            host.set_reduce_motion(true);
+        }
+        host
+    }
+
     /// Mount a view with a specific inactive-route history capacity.
     #[must_use]
     pub fn open_with_route_history_capacity(
@@ -185,6 +209,25 @@ impl HeadlessDesktop {
             .read(|surface, _| named(surface.view.root(), name)?.tab_selected())
     }
 
+    /// Return the checked state of a named choice control.
+    #[must_use]
+    pub fn checked_flag(&self, name: &str) -> Option<bool> {
+        self.0
+            .read(|surface, _| named(surface.view.root(), name).map(DesktopNode::is_checked))
+    }
+
+    /// Read the native live priority assigned to a visible named region.
+    #[must_use]
+    pub fn live_priority(&self, name: &str) -> Option<accesskit::Live> {
+        self.0.read(|surface, _| {
+            let node = named(surface.view.root(), name)?;
+            let mut accessible = accesskit::Node::new(accesskit::Role::GenericContainer);
+            node.apply_live_region_accessibility(&mut accessible)
+                .then(|| accessible.live())
+                .flatten()
+        })
+    }
+
     /// Paint the current frame on the simulated platform and inspect its accessibility data.
     #[must_use]
     pub fn current_accessibility_tree(&self) -> Option<String> {
@@ -196,6 +239,12 @@ impl HeadlessDesktop {
     #[must_use]
     pub fn clipboard_text(&self) -> Option<String> {
         self.0.read(|_, cx| cx.read_from_clipboard()?.text())
+    }
+
+    /// Read the active command error from the simulated desktop surface.
+    #[must_use]
+    pub fn surface_error(&self) -> Option<String> {
+        self.0.read(|surface, _| surface.error.clone())
     }
 
     /// Install an application key binding on the simulated desktop platform.
@@ -265,6 +314,22 @@ impl HeadlessDesktop {
         true
     }
 
+    /// Run the current named tap action without moving focus to the control.
+    pub fn invoke_named(&mut self, name: &str) -> bool {
+        let invoked = self.0.update(|surface, window, cx| {
+            let Some((reference, event)) = named(surface.view.root(), name)
+                .and_then(DesktopNode::tap_action)
+                .map(|(reference, event)| (reference.to_owned(), event))
+            else {
+                return false;
+            };
+            surface.activate(reference, event, window, cx);
+            true
+        });
+        self.0.draw();
+        invoked
+    }
+
     /// Settle pending simulated work and draw the next frame.
     pub fn redraw(&mut self) {
         self.0.update(|_, _, _| {});
@@ -308,6 +373,14 @@ impl HeadlessDesktop {
     pub fn named_value(&self, name: &str) -> Option<String> {
         self.0
             .read(|surface, _| named(surface.view.root(), name)?.value().map(str::to_owned))
+    }
+
+    /// Read the current native text edit, including an uncommitted draft.
+    pub fn draft_value(&self, name: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            let node = named(surface.view.root(), name)?;
+            node.is_text_field().then(|| surface.input_value(node.id()))
+        })
     }
 
     /// Read the expanded state of a visible named control.

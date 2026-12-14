@@ -1,0 +1,969 @@
+//! Demonstrate desktop workspace controls with independent named state.
+
+use std::num::NonZeroUsize;
+
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
+use foundation_ui::{
+    components::{
+        dock::{DockEdge, DockGroup, DockLayout},
+        navigation::{
+            Accordion, AccordionItem, Breadcrumb, BreadcrumbItem, Collapsible, DockRegion,
+            GridCell, GridLayout, GridTile, GroupBox, NavigationTab, Resizable, RevealTabFocus,
+            Separator, SeparatorAxis, Shell, Sidebar, SidebarEntry, SidebarGroup, SidebarMode,
+            StatusBar, Tabs, Welcome,
+        },
+        Button, Switch, Tab, TextInput,
+    },
+    shared::ui_base::SwitchState,
+};
+use foundation_ui_runtime::{
+    action::{
+        ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
+    },
+    view::{
+        template_types::{Html, HtmlText},
+        typed_action_reference, RenderPlatform,
+    },
+};
+use foundation_ui_wire::MountSurface;
+
+use super::{
+    sample_actions::{self, Family, Update},
+    Category, Panel, Site,
+};
+use crate::document::{input_error, with_state, Document};
+
+#[derive(Debug)]
+pub(super) struct State {
+    accordion: Accordion,
+    accordion_multiple: bool,
+    accordion_notices: bool,
+    breadcrumb_documents: bool,
+    outer_open: bool,
+    inner_open: bool,
+    dock: DockLayout,
+    dock_bottom: &'static str,
+    grid: GridLayout,
+    grid_single: bool,
+    grid_editing: bool,
+    grid_last: &'static str,
+    email_notices: bool,
+    summaries: bool,
+    pane_width: u32,
+    separator_result: &'static str,
+    shell_feed: &'static str,
+    shell_changes: usize,
+    sidebar_route: &'static str,
+    sidebar_collapsed: bool,
+    sidebar_offcanvas: bool,
+    status_start: bool,
+    status_end: bool,
+    welcome_open: bool,
+    fields: [String; 14],
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            accordion: Accordion::new("accordion-sample", false),
+            accordion_multiple: false,
+            accordion_notices: false,
+            breadcrumb_documents: false,
+            outer_open: false,
+            inner_open: false,
+            dock: dock_layout(),
+            dock_bottom: "terminal",
+            grid: grid_layout(),
+            grid_single: false,
+            grid_editing: false,
+            grid_last: "Ready",
+            email_notices: false,
+            summaries: true,
+            pane_width: 220,
+            separator_result: "Choose an action",
+            shell_feed: "activity",
+            shell_changes: 0,
+            sidebar_route: "home",
+            sidebar_collapsed: false,
+            sidebar_offcanvas: false,
+            status_start: true,
+            status_end: true,
+            welcome_open: false,
+            fields: Default::default(),
+        }
+    }
+}
+
+fn dock_layout() -> DockLayout {
+    DockLayout::new([
+        DockGroup::new("side", ["explorer", "search"], "explorer")
+            .expect("Available Explorer group"),
+        DockGroup::new("editor", ["document"], "document").expect("Available editor group"),
+        DockGroup::new("bottom", ["terminal", "problems"], "terminal")
+            .expect("Available bottom group"),
+    ])
+    .expect("Distinct dock groups")
+}
+
+fn grid_layout() -> GridLayout {
+    GridLayout::new("grid-layout-content", NonZeroUsize::new(2).unwrap())
+        .with_placements([
+            GridTile::new("activity", GridCell::new(0, 0)),
+            GridTile::new("status", GridCell::new(1, 0)),
+        ])
+        .expect("Distinct dashboard tiles")
+}
+
+struct Navigation;
+
+impl Family for Navigation {
+    const ACTION: &'static str = "change_explorer_navigation_sample";
+
+    fn change(
+        doc: &mut Document,
+        key: &str,
+        command: &str,
+    ) -> Result<Update, ErrorTrace<ActionError>> {
+        let state = &mut doc.panel_state.navigation;
+        match (key, command) {
+            ("Accordion", "rich" | "plain") => {
+                let items = accordion_items::<false>(state);
+                state.accordion.toggle(&items, command);
+            }
+            ("Accordion", "mode") => {
+                state.accordion_multiple = !state.accordion_multiple;
+                state.accordion = Accordion::new("accordion-sample", state.accordion_multiple);
+            }
+            ("Accordion", "reset") => {
+                state.accordion = Accordion::new("accordion-sample", false);
+                state.accordion_multiple = false;
+                state.accordion_notices = false;
+            }
+            ("Breadcrumb", "documents") => state.breadcrumb_documents = true,
+            ("Breadcrumb", "home" | "reset") => state.breadcrumb_documents = false,
+            ("Collapsible", "outer") => state.outer_open = !state.outer_open,
+            ("Collapsible", "inner") => state.inner_open = !state.inner_open,
+            ("Collapsible", "reset") => {
+                state.outer_open = false;
+                state.inner_open = false;
+            }
+            ("Dock", "bottom") => {
+                let open = state.dock.group("bottom").is_some_and(DockGroup::is_open);
+                state.dock.set_open("bottom", !open);
+            }
+            ("Dock", "terminal") => state.dock_bottom = "terminal",
+            ("Dock", "problems") => state.dock_bottom = "problems",
+            ("Dock", "reset") => {
+                state.dock = dock_layout();
+                state.dock_bottom = "terminal";
+            }
+            ("GridLayout", "columns") => state.grid_single = !state.grid_single,
+            ("GridLayout", "edit") => {
+                state.grid_editing = !state.grid_editing;
+                state.grid.set_editing(state.grid_editing);
+            }
+            ("GridLayout", "reset") => {
+                state.grid = grid_layout();
+                state.grid_single = false;
+                state.grid_editing = false;
+                state.grid_last = "Ready";
+            }
+            ("GridLayout", "activity") => state.grid_last = "Selected activity",
+            ("GridLayout", "status") => state.grid_last = "Selected status",
+            ("GroupBox", "reset") => {
+                state.email_notices = false;
+                state.summaries = true;
+            }
+            ("Resizable", "compact") => state.pane_width = 140,
+            ("Resizable", "reset") => state.pane_width = 220,
+            ("Separator", "overview") => state.separator_result = "Selected Overview",
+            ("Separator", "docs") => state.separator_result = "Selected Documentation",
+            ("Separator", "reset") => state.separator_result = "Choose an action",
+            ("Shell", "activity" | "events") => {
+                let next = if command == "activity" {
+                    "activity"
+                } else {
+                    "events"
+                };
+                if state.shell_feed == next {
+                    return Ok(Update::None);
+                }
+                state.shell_feed = next;
+                state.shell_changes += 1;
+            }
+            ("Shell", "reset") => {
+                state.shell_feed = "activity";
+                state.shell_changes = 0;
+            }
+            ("Sidebar", "home" | "notes") => {
+                state.sidebar_route = if command == "home" { "home" } else { "notes" }
+            }
+            ("Sidebar", "toggle") => state.sidebar_collapsed = !state.sidebar_collapsed,
+            ("Sidebar", "mode") => state.sidebar_offcanvas = !state.sidebar_offcanvas,
+            ("Sidebar", "reset") => {
+                state.sidebar_route = "home";
+                state.sidebar_collapsed = false;
+                state.sidebar_offcanvas = false;
+            }
+            ("StatusBar", "start") => state.status_start = !state.status_start,
+            ("StatusBar", "end") => state.status_end = !state.status_end,
+            ("StatusBar", "reset") => {
+                state.status_start = true;
+                state.status_end = true;
+            }
+            ("Welcome", "open") => state.welcome_open = true,
+            ("Welcome", "reset") => state.welcome_open = false,
+            ("RevealTabFocus", "reset") => state.fields = Default::default(),
+            _ => return Err(input_error("Choose a navigation sample command")),
+        }
+        Ok(Update::Replace)
+    }
+}
+
+fn b<const SERVER: bool>(key: &str, command: &str, label: impl Into<HtmlText>) -> Html {
+    button::<SERVER>(key, command, label).render(true)
+}
+
+fn button<const SERVER: bool>(key: &str, command: &str, label: impl Into<HtmlText>) -> Button {
+    sample_actions::button::<SERVER, Navigation>(key, command, label)
+}
+
+fn tab<const SERVER: bool>(key: &str, command: &str, label: impl Into<HtmlText>) -> NavigationTab {
+    let tab = Tab::new(
+        sample_actions::name(key, command),
+        label,
+        sample_actions::action::<SERVER, Navigation>(),
+    );
+    let tab = if SERVER { tab.with_action_state() } else { tab };
+    NavigationTab::new(sample_actions::value(key, command), tab)
+}
+
+fn render<const SERVER: bool>(
+    doc: &Document,
+    ctx: &Ctx,
+    _: MountSurface,
+    site: Site,
+    key: &'static str,
+) -> Html {
+    let state = &doc.panel_state.navigation;
+    let detail = matches!(site, Site::Detail);
+    let demo = match key {
+        "Accordion" => accordion::<SERVER>(state, ctx, detail),
+        "Breadcrumb" => breadcrumb::<SERVER>(state, ctx, doc.locale().direction() == "rtl"),
+        "Collapsible" => collapsible::<SERVER>(state, ctx),
+        "Dock" => dock::<SERVER>(state, ctx, detail),
+        "GridLayout" => grid::<SERVER>(state, ctx, detail),
+        "GroupBox" => group_box::<SERVER>(state, ctx, detail),
+        "Resizable" => resizable::<SERVER>(state, ctx),
+        "Separator" => separator::<SERVER>(state, ctx, detail),
+        "Shell" => shell::<SERVER>(state),
+        "Sidebar" => sidebar::<SERVER>(state, ctx, detail),
+        "StatusBar" => status_bar::<SERVER>(state, ctx, detail),
+        "Welcome" => welcome::<SERVER>(state, ctx, detail),
+        "RevealTabFocus" => reveal::<SERVER>(state, detail),
+        _ => unreachable!("An active navigation panel has a registered renderer"),
+    };
+    let reset = detail.then(|| b::<SERVER>(key, "reset", foundation_i18n::text!(ctx, "Reset")));
+    let id = sample_actions::name(key, "demo");
+    foundation_ui_runtime::html! { <Stack id={id} spacing="8">{demo}{reset}</Stack> }
+}
+
+fn toggle<const SERVER: bool>(name: &'static str, label: &'static str, checked: bool) -> Html {
+    let toggle = Switch::new(name, label, gesture_action::<SERVER>());
+    let toggle = if SERVER {
+        toggle.with_action_state()
+    } else {
+        toggle
+    };
+    toggle.render(SwitchState {
+        checked,
+        enabled: true,
+    })
+}
+
+fn accordion_items<const SERVER: bool>(state: &State) -> [AccordionItem; 3] {
+    [
+        AccordionItem::new(
+            "plain",
+            Collapsible::new(
+                "accordion-plain-row",
+                "accordion-plain-content",
+                button::<SERVER>("Accordion", "plain", "Getting started"),
+            ),
+            foundation_ui_runtime::html! { <Text>Open a workspace to get started.</Text> },
+        ),
+        AccordionItem::new(
+            "rich",
+            Collapsible::new(
+                "accordion-rich-row",
+                "accordion-rich-content",
+                button::<SERVER>("Accordion", "rich", "Notifications"),
+            ),
+            toggle::<SERVER>(
+                "accordion-notices",
+                "Workspace notices",
+                state.accordion_notices,
+            ),
+        ),
+        AccordionItem::new(
+            "locked",
+            Collapsible::new(
+                "accordion-locked-row",
+                "accordion-locked-content",
+                button::<SERVER>("Accordion", "locked", "Locked"),
+            ),
+            foundation_ui_runtime::html! { <Text>Unavailable settings</Text> },
+        )
+        .with_enabled(false),
+    ]
+}
+
+fn accordion<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+    let sample = state.accordion.render(&accordion_items::<SERVER>(state));
+    let mode = detail.then(|| {
+        b::<SERVER>(
+            "Accordion",
+            "mode",
+            foundation_i18n::text!(ctx, "Toggle multiple selection"),
+        )
+    });
+    foundation_ui_runtime::html! { <Stack spacing="8">{sample}{mode}</Stack> }
+}
+
+fn breadcrumb<const SERVER: bool>(state: &State, ctx: &Ctx, rtl: bool) -> Html {
+    let sample = Breadcrumb::new("breadcrumb-sample", rtl).render(&[
+        BreadcrumbItem::Route(
+            button::<SERVER>("Breadcrumb", "home", foundation_i18n::text!(ctx, "Home")),
+            true,
+        ),
+        BreadcrumbItem::Route(
+            button::<SERVER>(
+                "Breadcrumb",
+                "documents",
+                foundation_i18n::text!(ctx, "Documents"),
+            ),
+            true,
+        ),
+        BreadcrumbItem::Location("breadcrumb-current".into(), "Report".into()),
+    ]);
+    let status = if state.breadcrumb_documents {
+        "Selected: Documents"
+    } else {
+        "Selected: Home"
+    };
+    foundation_ui_runtime::html! { <Stack>{sample}<Text id="breadcrumb-result">{status}</Text></Stack> }
+}
+
+fn collapsible<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+    let nested = Collapsible::new(
+        "collapsible-nested",
+        "collapsible-inner-content",
+        button::<SERVER>(
+            "Collapsible",
+            "inner",
+            foundation_i18n::text!(ctx, "Project details"),
+        ),
+    )
+    .with_retained_content(true)
+    .render(
+        state.inner_open,
+        true,
+        foundation_ui_runtime::html! { <Text>Project notes</Text> },
+    );
+    Collapsible::new(
+        "collapsible-sample",
+        "collapsible-outer-content",
+        button::<SERVER>(
+            "Collapsible",
+            "outer",
+            foundation_i18n::text!(ctx, "Workspace"),
+        ),
+    )
+    .with_retained_content(true)
+    .render(state.outer_open, true, nested)
+}
+
+fn gesture_button<const SERVER: bool>(name: &'static str, label: &'static str) -> Button {
+    let button = Button::new(name, label, gesture_action::<SERVER>());
+    if SERVER {
+        button.with_action_state()
+    } else {
+        button
+    }
+}
+
+fn dock<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+    let moved = state.dock.split_at("split").is_some();
+    let section = if moved {
+        "Explorer moved to Editor"
+    } else {
+        "Explorer and Search"
+    };
+    let explorer = (!moved).then(|| {
+        state.dock.panel_handle(
+            "explorer",
+            gesture_button::<SERVER>("dock-explorer", "Explorer"),
+        )
+    });
+    let target = (!moved).then(|| {
+        state.dock.split_target(
+            "editor",
+            "explorer",
+            gesture_button::<SERVER>("dock-split-target", "Move Explorer to editor edge"),
+        )
+    });
+    let split = moved.then(
+        || foundation_ui_runtime::html! { <Stack id="dock-split"><Text>Explorer</Text></Stack> },
+    );
+    let bottom = detail.then(|| {
+        let mut region = DockRegion::new(
+            "dock-bottom-region", Tabs::new("dock-bottom-tabs", sample_actions::value("Dock", state.dock_bottom)),
+            button::<SERVER>("Dock", "bottom", foundation_i18n::text!(ctx, "Bottom dock")),
+        );
+        region.set_open(state.dock.group("bottom").is_some_and(DockGroup::is_open));
+        region.render(&[tab::<SERVER>("Dock", "terminal", "Terminal"), tab::<SERVER>("Dock", "problems", "Problems")], &[
+            (sample_actions::value("Dock", "terminal").as_str(), foundation_ui_runtime::html! { <Text id="dock-terminal-pane">Terminal ready</Text> }),
+            (sample_actions::value("Dock", "problems").as_str(), foundation_ui_runtime::html! { <Text id="dock-problems-pane">No problems</Text> }),
+        ])
+    });
+    foundation_ui_runtime::html! {
+        <Stack spacing="8"><Text id="dock-result">{section}</Text><Stack axis="horizontal" spacing="12">{explorer}{target}{split}</Stack>{bottom}</Stack>
+    }
+}
+
+fn grid<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+    let columns = if state.grid_single { 1 } else { 2 };
+    let activity = state.grid.tile_handle(
+        "activity",
+        gesture_button::<SERVER>("grid-layout-activity", "Activity"),
+    );
+    let status = state.grid.tile_handle(
+        "status",
+        gesture_button::<SERVER>("grid-layout-status", "Status"),
+    );
+    let moved = state.grid.placement("activity") == Some(GridCell::new(1, 1));
+    let tiles = if moved {
+        vec![status, activity]
+    } else {
+        vec![activity, status]
+    };
+    let grid =
+        GridLayout::new("grid-layout-grid", NonZeroUsize::new(columns).unwrap()).render(tiles);
+    let edit = b::<SERVER>(
+        "GridLayout",
+        "edit",
+        foundation_i18n::text!(ctx, "Toggle editing"),
+    );
+    let reflow = b::<SERVER>(
+        "GridLayout",
+        "columns",
+        foundation_i18n::text!(ctx, "Toggle one column"),
+    );
+    let target = detail.then(|| {
+        state.grid.cell_target(
+            GridCell::new(1, 1),
+            gesture_button::<SERVER>("grid-layout-target", "Move activity tile")
+                .with_value("activity"),
+        )
+    });
+    let occupied = detail.then(|| {
+        state.grid.cell_target(
+            GridCell::new(1, 0),
+            gesture_button::<SERVER>("grid-layout-occupied", "Occupied cell"),
+        )
+    });
+    let result = state.grid_last;
+    foundation_ui_runtime::html! {
+        <Stack spacing="8">{grid}<Text id="grid-layout-result">{result}</Text>
+            <Stack axis="horizontal" spacing="8">{edit}{reflow}{target}{occupied}</Stack>
+        </Stack>
+    }
+}
+
+fn group_box<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+    let title = foundation_i18n::text!(ctx, "Email notifications");
+    let filled = GroupBox::new("group-box-email", Some(title.into()))
+        .with_style("group-box explorer-group-filled")
+        .render(
+            vec![toggle::<SERVER>(
+                "group-box-notices",
+                "New messages",
+                state.email_notices,
+            )],
+            None,
+        );
+    let outlined = detail.then(|| {
+        GroupBox::new("group-box-untitled", None)
+            .with_style("group-box explorer-group-outlined")
+            .render(
+                vec![toggle::<SERVER>(
+                    "group-box-summaries",
+                    "Weekly summaries",
+                    state.summaries,
+                )],
+                None,
+            )
+    });
+    foundation_ui_runtime::html! { <Stack spacing="8">{filled}{outlined}</Stack> }
+}
+
+fn resizable<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+    let panes = Resizable::new(
+        "resizable-sample",
+        "resizable-left",
+        120..=320,
+        state.pane_width,
+    )
+    .expect("A bounded sample pane")
+    .with_fixed_pane()
+    .with_divider(
+        "resizable-divider",
+        "Resize left pane",
+        gesture_action::<SERVER>(),
+    )
+    .render(
+        foundation_ui_runtime::html! { <Text>Files</Text> },
+        foundation_ui_runtime::html! { <Text>Editor</Text> },
+        false,
+    );
+    let compact = b::<SERVER>(
+        "Resizable",
+        "compact",
+        foundation_i18n::text!(ctx, "Compact left"),
+    );
+    let width = state.pane_width.to_string();
+    foundation_ui_runtime::html! { <Stack spacing="8">{panes}<Text id="resizable-width">{width}</Text>{compact}</Stack> }
+}
+
+fn separator<const SERVER: bool>(state: &State, _ctx: &Ctx, detail: bool) -> Html {
+    let first = b::<SERVER>("Separator", "overview", "Overview");
+    let second = b::<SERVER>("Separator", "docs", "Documentation");
+    let between = Separator::new("separator-contextual", SeparatorAxis::Vertical, true)
+        .render(Some("or".into()));
+    let line = detail.then(|| {
+        Separator::new(
+            "separator-horizontal-sample",
+            SeparatorAxis::Horizontal,
+            false,
+        )
+        .render(Some("Section".into()))
+    });
+    let result = state.separator_result;
+    foundation_ui_runtime::html! {
+        <Stack spacing="8"><Stack axis="horizontal" spacing="8">{first}{between}{second}</Stack>
+            {line}<Text id="separator-result">{result}</Text>
+        </Stack>
+    }
+}
+
+fn shell<const SERVER: bool>(state: &State) -> Html {
+    let activity = sample_actions::value("Shell", "activity");
+    let events = sample_actions::value("Shell", "events");
+    let tabs = Tabs::new(
+        "shell-tabs",
+        sample_actions::value("Shell", state.shell_feed),
+    );
+    let workspace = Shell::new("shell-sample").render(
+        &tabs, &[tab::<SERVER>("Shell", "activity", "Activity"), tab::<SERVER>("Shell", "events", "Events")],
+        &[
+            (activity.as_str(), foundation_ui_runtime::html! { <Text id="shell-activity-feed">Activity feed</Text> }),
+            (events.as_str(), foundation_ui_runtime::html! { <Text id="shell-events-feed">Events feed</Text> }),
+        ],
+    );
+    let changes = state.shell_changes.to_string();
+    foundation_ui_runtime::html! { <Stack>{workspace}<Text id="shell-changes">{changes}</Text></Stack> }
+}
+
+fn sidebar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+    let mode = if state.sidebar_offcanvas {
+        SidebarMode::Offcanvas
+    } else {
+        SidebarMode::Compact
+    };
+    let sidebar = Sidebar::new(
+        "sidebar-sample",
+        mode,
+        button::<SERVER>(
+            "Sidebar",
+            "toggle",
+            foundation_i18n::text!(ctx, "Toggle sidebar"),
+        ),
+    );
+    let groups = [
+        SidebarEntry::Route(tab::<SERVER>("Sidebar", "home", "Home")),
+        SidebarEntry::Group(SidebarGroup::new(
+            "sidebar-projects",
+            "Projects",
+            vec![SidebarEntry::Group(SidebarGroup::new(
+                "sidebar-project",
+                "Research project",
+                vec![SidebarEntry::Route(tab::<SERVER>(
+                    "Sidebar",
+                    "notes",
+                    "Research notes",
+                ))],
+            ))],
+        )),
+    ];
+    let sidebar = sidebar.render_grouped(
+        state.sidebar_collapsed,
+        &sample_actions::value("Sidebar", state.sidebar_route),
+        &groups,
+        Some(foundation_ui_runtime::html! { <Text id="sidebar-header">Workspace</Text> }),
+        Some(foundation_ui_runtime::html! { <Text id="sidebar-footer">Workspace settings</Text> }),
+    );
+    let current = if state.sidebar_route == "notes" {
+        "Research notes"
+    } else {
+        "Home"
+    };
+    let breadcrumb = Breadcrumb::new("sidebar-path", false).render(&[BreadcrumbItem::Location(
+        "sidebar-current".into(),
+        current.into(),
+    )]);
+    let change = detail.then(|| {
+        b::<SERVER>(
+            "Sidebar",
+            "mode",
+            foundation_i18n::text!(ctx, "Toggle offcanvas"),
+        )
+    });
+    foundation_ui_runtime::html! { <Stack spacing="8">{breadcrumb}{sidebar}{change}</Stack> }
+}
+
+fn status_bar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+    let bar = StatusBar::new("status-bar-sample").render(
+        state
+            .status_start
+            .then(|| foundation_ui_runtime::html! { <Text id="status-bar-line">Line 5</Text> }),
+        Some(foundation_ui_runtime::html! { <Text id="status-bar-document">Saved</Text> }),
+        state.status_end.then(
+            || foundation_ui_runtime::html! { <Text id="status-bar-language">English</Text> },
+        ),
+    );
+    let start = detail.then(|| {
+        b::<SERVER>(
+            "StatusBar",
+            "start",
+            foundation_i18n::text!(ctx, "Toggle start"),
+        )
+    });
+    let end = b::<SERVER>(
+        "StatusBar",
+        "end",
+        foundation_i18n::text!(ctx, "Toggle end"),
+    );
+    foundation_ui_runtime::html! { <Stack spacing="8">{bar}<Stack axis="horizontal" spacing="8">{start}{end}</Stack></Stack> }
+}
+
+fn welcome<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+    let open = b::<SERVER>(
+        "Welcome",
+        "open",
+        foundation_i18n::text!(ctx, "Open Welcome"),
+    );
+    let doc = state.welcome_open.then(|| {
+        let lines = if detail { 12 } else { 2 };
+        let paragraphs = (1..=lines)
+            .map(|line| {
+                let id = format!("welcome-paragraph-{line}");
+                let text = foundation_i18n::text!(
+                    ctx,
+                    "Step {line}. Choose a workspace and keep the selected view.",
+                    line = line
+                );
+                foundation_ui_runtime::html! { <Text id={id}>{text}</Text> }
+            })
+            .collect::<Vec<_>>();
+        let reading = Welcome::new("welcome-sample", "welcome-scroll")
+            .render(foundation_ui_runtime::html! { <Stack spacing="8">{paragraphs}</Stack> });
+        foundation_ui_runtime::html! { <Stack height="160">{reading}</Stack> }
+    });
+    foundation_ui_runtime::html! { <Stack spacing="8">{open}{doc}</Stack> }
+}
+
+fn reveal<const SERVER: bool>(state: &State, detail: bool) -> Html {
+    let length = if detail { state.fields.len() } else { 3 };
+    let fields = state
+        .fields
+        .iter()
+        .take(length)
+        .enumerate()
+        .map(|(i, value)| {
+            let number = i + 1;
+            let input = TextInput::new(
+                format!("reveal-tab-focus-field-{number}"),
+                format!("Field {number}"),
+            );
+            let input = if SERVER {
+                input.with_action_state()
+            } else {
+                input
+            };
+            let mut input = input.render(value.clone());
+            input
+                .attributes
+                .push(("ewe:on:change".into(), gesture_action::<SERVER>().into()));
+            input
+        })
+        .collect();
+    let demo = RevealTabFocus::new("reveal-tab-focus-scroll").render(fields);
+    let height = if detail { "230" } else { "108" };
+    foundation_ui_runtime::html! { <Stack height={height}>{demo}</Stack> }
+}
+
+fn checked_input(value: &str) -> Result<bool, ErrorTrace<ActionError>> {
+    match value {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err(input_error("Use a checked or unchecked navigation choice")),
+    }
+}
+
+fn apply_gesture<const SERVER: bool, S>(
+    ctx: &Context,
+    token: &str,
+    event: &Interaction<S>,
+) -> ActionResult {
+    with_state::<SERVER, _>(ctx, token, |doc, _| {
+        let candidates = [
+            ("Accordion", "accordion-notices"),
+            ("Dock", "dock-split-target"),
+            ("Dock", "dock-explorer"),
+            ("GridLayout", "grid-layout-target"),
+            ("GridLayout", "grid-layout-activity"),
+            ("GridLayout", "grid-layout-status"),
+            ("GroupBox", "group-box-notices"),
+            ("GroupBox", "group-box-summaries"),
+            ("Resizable", "resizable-divider"),
+        ];
+        let owned = candidates.iter().find_map(|&(key, source)| {
+            let site = Site::for_panel(doc, key).ok()?;
+            site.owns(doc, source, event).then_some((site, key, source))
+        });
+        if let Some((site, key, source)) = owned {
+            let state = &mut doc.panel_state.navigation;
+            match (source, event.event_name.as_str()) {
+                ("accordion-notices", "change") => {
+                    state.accordion_notices = checked_input(&event.input_value)?
+                }
+                ("dock-split-target", "tap") => {
+                    state.dock.move_to_split(
+                        &event.input_value,
+                        "editor",
+                        "split",
+                        DockEdge::Right,
+                    );
+                }
+                ("dock-explorer", "tap") => return Ok(()),
+                ("grid-layout-target", "tap") => {
+                    if state
+                        .grid
+                        .move_tile(&event.input_value, GridCell::new(1, 1))
+                    {
+                        state.grid_last = "Tile moved";
+                    }
+                }
+                ("grid-layout-activity", "tap") => state.grid_last = "Selected activity",
+                ("grid-layout-status", "tap") => state.grid_last = "Selected status",
+                ("group-box-notices", "change") => {
+                    state.email_notices = checked_input(&event.input_value)?
+                }
+                ("group-box-summaries", "change") => {
+                    state.summaries = checked_input(&event.input_value)?
+                }
+                ("resizable-divider", "change") => {
+                    let width = event
+                        .input_value
+                        .parse::<u32>()
+                        .map_err(|_| input_error("Use an integer pane width"))?;
+                    state.pane_width = width.clamp(120, 320);
+                }
+                _ => return Err(input_error("Use the navigation control's named action")),
+            }
+            return site.replace::<SERVER>(ctx, doc, key);
+        }
+        let site = Site::for_panel(doc, "RevealTabFocus")?;
+        if event.event_name == "change" {
+            if let Some(index) = (0..14)
+                .find(|i| site.owns(doc, &format!("reveal-tab-focus-field-{}", i + 1), event))
+            {
+                doc.panel_state.navigation.fields[index].clone_from(&event.input_value);
+                return Ok(());
+            }
+        }
+        Err(input_error("Use a mounted navigation gesture"))
+    })?
+}
+
+struct LocalGesture;
+struct ServerGesture;
+#[foundation_ui_runtime::view_defaults(name = "change_explorer_navigation_gesture")]
+impl RenderPlatform for LocalGesture {
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        apply_gesture::<false, _>(ctx, "", &event)
+    }
+}
+impl RenderPlatform for ServerGesture {
+    type State = String;
+    type Input = String;
+    const NAME: &'static str = "change_explorer_navigation_gesture";
+    fn origin() -> Option<Origin> {
+        Some(Origin::Server)
+    }
+    async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
+        apply_gesture::<true, _>(ctx, &event.state, &event)
+    }
+}
+
+fn gesture_action<const SERVER: bool>() -> String {
+    if SERVER {
+        typed_action_reference::<ServerGesture, String>()
+    } else {
+        typed_action_reference::<LocalGesture, String>()
+    }
+}
+
+pub(super) fn register<const SERVER: bool>(
+    actions: &mut ActionRegistry,
+) -> Result<(), RegistrationError> {
+    sample_actions::register::<SERVER, Navigation>(actions)?;
+    if SERVER {
+        actions.register(ServerGesture)
+    } else {
+        actions.register(LocalGesture)
+    }
+}
+
+pub(super) const PANELS: &[Panel] = &[
+    Panel::new(
+        "Accordion",
+        |ctx| foundation_i18n::text!(ctx, "Accordion"),
+        |ctx| foundation_i18n::text!(ctx, "Open a named section and reach its settings."),
+        "workspace-return",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Breadcrumb",
+        |ctx| foundation_i18n::text!(ctx, "Breadcrumb"),
+        |ctx| foundation_i18n::text!(ctx, "Follow a named route and read the current location."),
+        "workspace-return",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Collapsible",
+        |ctx| foundation_i18n::text!(ctx, "Collapsible"),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Open nested details and hide them when the workspace closes."
+            )
+        },
+        "workspace-return",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Dock",
+        |ctx| foundation_i18n::text!(ctx, "Dock"),
+        |ctx| foundation_i18n::text!(ctx, "Move Explorer to a split and reopen the bottom dock."),
+        "workspace-return",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "GridLayout",
+        |ctx| foundation_i18n::text!(ctx, "GridLayout"),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Move tiles and keep their names through a column change."
+            )
+        },
+        "workspace-narrow",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "GroupBox",
+        |ctx| foundation_i18n::text!(ctx, "GroupBox"),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Read named settings inside titled and untitled groups."
+            )
+        },
+        "workspace-return",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Resizable",
+        |ctx| foundation_i18n::text!(ctx, "Resizable"),
+        |ctx| foundation_i18n::text!(ctx, "Resize the left pane within its bounds."),
+        "workspace-narrow",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Separator",
+        |ctx| foundation_i18n::text!(ctx, "Separator"),
+        |ctx| foundation_i18n::text!(ctx, "Separate two named commands with a readable label."),
+        "workspace-return",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Shell",
+        |ctx| foundation_i18n::text!(ctx, "Shell"),
+        |ctx| foundation_i18n::text!(ctx, "Select one feed and keep one active workspace panel."),
+        "workspace-return",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Sidebar",
+        |ctx| foundation_i18n::text!(ctx, "Sidebar"),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Find a nested route and keep it selected when the sidebar closes."
+            )
+        },
+        "workspace-return",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "StatusBar",
+        |ctx| foundation_i18n::text!(ctx, "StatusBar"),
+        |ctx| foundation_i18n::text!(ctx, "Align workspace status as its end regions change."),
+        "workspace-narrow",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Welcome",
+        |ctx| foundation_i18n::text!(ctx, "Welcome"),
+        |ctx| foundation_i18n::text!(ctx, "Open the introduction and select its scrollable text."),
+        "workspace-return",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "RevealTabFocus",
+        |ctx| foundation_i18n::text!(ctx, "RevealTabFocus"),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Keep each named field visible during keyboard traversal."
+            )
+        },
+        "workspace-narrow",
+        Category::Navigation,
+        [render::<false>, render::<true>],
+    ),
+];

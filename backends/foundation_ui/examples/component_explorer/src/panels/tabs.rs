@@ -3,13 +3,13 @@
 use std::borrow::Cow;
 
 use foundation_context::Ctx;
-use foundation_ui::components::Tab;
+use foundation_ui::components::{
+    navigation::{NavigationTab, Tabs},
+    Button, Tab,
+};
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{
-        template_types::{Html, Part},
-        typed_action_reference, RenderPlatform,
-    },
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
 use super::Site;
@@ -20,11 +20,14 @@ const OVERVIEW: &str = "tabs-overview";
 const DETAILS: &str = "tabs-details";
 const SELECTED: &str = "tabs-selected";
 const COUNT: &str = "tabs-selection-count";
+const MORE: &str = "tabs-more";
+const RESET: &str = "tabs-reset";
 
 #[derive(Debug)]
 pub(super) struct State {
     selected: &'static str,
     selections: usize,
+    more: bool,
 }
 
 impl Default for State {
@@ -32,6 +35,7 @@ impl Default for State {
         Self {
             selected: "overview",
             selections: 0,
+            more: false,
         }
     }
 }
@@ -44,34 +48,53 @@ fn tab<const SERVER: bool>(
     id: &'static str,
     label: Cow<'static, str>,
     key: &'static str,
-    selected: bool,
-) -> Html {
+) -> NavigationTab {
     let action = if SERVER {
         typed_action_reference::<ServerSelect, String>()
     } else {
         typed_action_reference::<LocalSelect, String>()
     };
-    let mut tab = Tab::new(id, label, action).render(key, selected);
-    if SERVER {
-        tab.parts.push(Part::state_marker(0));
-    }
-    tab
+    let tab = Tab::new(id, label, action);
+    NavigationTab::new(key, if SERVER { tab.with_action_state() } else { tab })
 }
 
 pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let overview_label = foundation_i18n::text!(ctx, "Overview");
     let details_label = foundation_i18n::text!(ctx, "Details");
-    let overview = tab::<SERVER>(
-        OVERVIEW,
-        overview_label,
-        "overview",
-        state.selected == "overview",
-    );
-    let details = tab::<SERVER>(
-        DETAILS,
-        details_label,
-        "details",
-        state.selected == "details",
+    let choices = [
+        tab::<SERVER>(OVERVIEW, overview_label, "overview"),
+        tab::<SERVER>(DETAILS, details_label, "details"),
+        tab::<SERVER>(
+            "tabs-profile",
+            foundation_i18n::text!(ctx, "Profile"),
+            "profile",
+        )
+        .with_enabled(false),
+    ];
+    let action = if SERVER {
+        typed_action_reference::<ServerSelect, String>()
+    } else {
+        typed_action_reference::<LocalSelect, String>()
+    };
+    let more =
+        Button::new(MORE, foundation_i18n::text!(ctx, "More"), action.clone()).with_value("more");
+    let reset =
+        Button::new(RESET, foundation_i18n::text!(ctx, "Reset"), action).with_value("reset");
+    let more = if SERVER {
+        more.with_action_state()
+    } else {
+        more
+    };
+    let reset = if SERVER {
+        reset.with_action_state()
+    } else {
+        reset
+    }
+    .render(true);
+    let sample = Tabs::new("tabs-strip-sample", state.selected).render_responsive(
+        &choices,
+        1,
+        (&more, state.more),
     );
     let selected = match state.selected {
         "overview" => foundation_i18n::text!(ctx, "Overview is selected"),
@@ -80,9 +103,10 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let count = foundation_i18n::text!(ctx, "Tab changes: {count}", count = state.selections);
     foundation_ui_runtime::html! {
         <Stack id="tabs-sample" align="start" spacing="12">
-            <Stack axis="horizontal" align="center" spacing="10">{overview}{details}</Stack>
+            {sample}
             <Text id={SELECTED}>{selected}</Text>
             <Text id={COUNT}>{count}</Text>
+            {reset}
         </Stack>
     }
 }
@@ -97,12 +121,24 @@ fn select<const SERVER: bool, T>(
         let selected = match event.input_value.as_str() {
             "overview" if site.owns(document, OVERVIEW, event) => "overview",
             "details" if site.owns(document, DETAILS, event) => "details",
+            "more" if site.owns(document, MORE, event) => {
+                document.panel_state.tabs.more = !document.panel_state.tabs.more;
+                return site.replace::<SERVER>(ctx, document, "Tabs");
+            }
+            "reset" if site.owns(document, RESET, event) => {
+                document.panel_state.tabs = State::default();
+                return site.replace::<SERVER>(ctx, document, "Tabs");
+            }
             _ => return Err(input_error("Select a mounted tab")),
         };
         let state = &mut document.panel_state.tabs;
         if state.selected != selected {
             state.selected = selected;
             state.selections = state.selections.saturating_add(1);
+        }
+        if state.more {
+            state.more = false;
+            return site.replace::<SERVER>(ctx, document, "Tabs");
         }
         site.refresh::<SERVER>(ctx, document, "Tabs", &[OVERVIEW, DETAILS, SELECTED, COUNT])
     })?

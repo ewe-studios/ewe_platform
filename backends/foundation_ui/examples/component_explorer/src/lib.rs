@@ -8,9 +8,13 @@ use foundation_ui_runtime::{
 
 mod catalog;
 mod collection;
+#[cfg(feature = "desktop")]
+pub mod desktop_assets;
 mod document;
 mod interrupt;
 pub mod language;
+#[cfg(feature = "desktop")]
+mod media_files;
 mod message;
 mod order;
 mod panels;

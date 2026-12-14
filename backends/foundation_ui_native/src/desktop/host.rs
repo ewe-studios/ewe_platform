@@ -43,8 +43,8 @@ mod viewport;
 use super::{
     responsive_tabs::ResponsiveTabs, stream::stream_error, style, verify_reply_frame,
     view::set_live_region_accessibility, DesktopCarouselKey, DesktopControlKey, DesktopDirection,
-    DesktopError, DesktopModalFocus, DesktopNode, DesktopPickerFocus, DesktopStreams, DesktopUpdate,
-    DesktopView,
+    DesktopError, DesktopModalFocus, DesktopNode, DesktopPickerFocus, DesktopStreams,
+    DesktopUpdate, DesktopView,
 };
 use crate::{EventInput, HostTransport, NativeCore, NativePlatform};
 use foundation_core::valtron::Pipe;
@@ -446,14 +446,16 @@ pub fn run_frame(
 fn run_window<F>(
     options: WindowOptions,
     theme: GeneratedTheme,
-    mut launch: LaunchAssets,
+    launch: LaunchAssets,
     pending: impl FnOnce(BackgroundExecutor) -> F + 'static,
 ) -> Result<(), DesktopError>
 where
     F: Future<Output = Result<Content, DesktopError>>,
 {
     #[cfg(feature = "desktop-test-control")]
-    let (launch, options, test_scenario) = launch.take_scenario(options);
+    let (mut launch, options, test_scenario) = launch.take_scenario(options);
+    #[cfg(not(feature = "desktop-test-control"))]
+    let mut launch = launch;
     #[cfg(feature = "desktop-test-control")]
     let activate = test_scenario.is_none();
     #[cfg(not(feature = "desktop-test-control"))]
@@ -783,6 +785,19 @@ impl Surface {
         let Some(core) = self.core.clone() else {
             return;
         };
+        let clipboard_value = (event.event_name == "tap")
+            .then(|| find_node_id(self.view.root(), event.node_id))
+            .flatten()
+            .filter(|node| {
+                node.is_enabled()
+                    && super::keyboard::has_class(
+                        node,
+                        foundation_ui::components::messages::CLIPBOARD_VALUE_CLASS,
+                    )
+            })
+            .and_then(DesktopNode::value)
+            .filter(|value| *value == event.value.as_str())
+            .map(str::to_owned);
         self.pending = true;
         self.error = None;
         #[cfg(feature = "desktop-test-control")]
@@ -805,8 +820,14 @@ impl Surface {
                 let placed =
                     response.and_then(|update| surface.apply_update(update, None, window, cx));
                 match placed {
-                    Ok(()) if origin.is_some() => surface.focus_origin = origin,
-                    Ok(()) => {}
+                    Ok(()) => {
+                        if origin.is_some() {
+                            surface.focus_origin = origin;
+                        }
+                        if let Some(value) = clipboard_value {
+                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(value));
+                        }
+                    }
                     Err(error) => surface.error = Some(error.to_string()),
                 }
                 cx.notify();

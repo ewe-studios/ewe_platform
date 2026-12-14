@@ -223,3 +223,46 @@ fn gallery_footer_uses_one_pointer_target_at_wide_and_phone_widths() {
         }
     });
 }
+
+// Why: A Stories visitor must reach the last case on wide and narrow screens.
+// What: A trusted End key scrolls the final Messages case into view. Back returns to Stories.
+#[test]
+#[ignore = "Requires an installed Chromium browser"]
+fn stories_can_scroll_to_the_final_message_and_return() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        for width in [1320, 390] {
+            page.set_viewport(width, 900).unwrap();
+            page.goto(address).unwrap();
+            wait_until_ready(page);
+            click(page, "catalog-stories");
+            read(page, "catalog-section-title", "Stories");
+            let first = page.locator("#focused-command");
+            first.scroll_into_view().unwrap();
+            first.press("End").unwrap();
+            block_on_future_scoped(page.wait_for_observation(
+                "The final Messages case scrolls into the viewport",
+                TIMEOUT,
+                POLL,
+                || {
+                    page.eval(
+                        "(() => {
+                            const row = document.getElementById('message-held-retry');
+                            const bounds = row.getBoundingClientRect();
+                            return bounds.top >= 0 && bounds.bottom <= innerHeight;
+                        })()",
+                    )
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+                },
+            ))
+            .expect("Reach the final story with keyboard scrolling");
+
+            click(page, "message-held-retry");
+            read(page, "message-attachment-status", "Attachment failed");
+            click(page, "show-catalog");
+            read(page, "catalog-section-title", "Stories");
+            assert!(page.locator("#story-search").is_visible().unwrap());
+        }
+    });
+}

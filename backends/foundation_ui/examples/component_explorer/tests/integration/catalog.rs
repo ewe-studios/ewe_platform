@@ -151,3 +151,128 @@ fn explorer_reference_keys_cover_all_84_distinct_panels() {
         84
     );
 }
+
+pub(super) fn active_component_cards(store: &RefStore) -> Vec<String> {
+    let snapshot: serde_json::Value = serde_json::from_str(&store.snapshot_json()).unwrap();
+    snapshot["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|node| {
+            node["props"]["ID"]
+                .as_str()?
+                .strip_prefix("gallery-card-")
+                .map(str::to_owned)
+        })
+        .collect()
+}
+
+#[valtron_test]
+async fn active_component_cards_match_the_approved_reference_keys() {
+    use std::collections::BTreeSet;
+
+    let ctx = foundation_core::env::host();
+    component_explorer::install(&ctx);
+    let registry = component_explorer::registry::<false>().unwrap();
+    let core = NativeCore::builder(NativePlatform::Desktop, ctx, registry).build();
+    let mut store = RefStore::new();
+    let full = core
+        .trigger(
+            "host:component_catalog".into(),
+            EventInput::receiving_view(),
+        )
+        .await
+        .unwrap()
+        .expect("Receive the catalog");
+    assert!(store.receive(&full));
+    let keys = active_component_cards(&store);
+    let expected: BTreeSet<_> = component_explorer::REFERENCE_PANELS.into_iter().collect();
+    let active: BTreeSet<_> = keys.iter().map(String::as_str).collect();
+    assert_eq!(
+        active.len(),
+        keys.len(),
+        "Each active card has a unique key"
+    );
+    assert_eq!(active, expected);
+}
+
+#[valtron_test]
+async fn settings_and_forms_cards_open_exact_details_and_keep_the_filter() {
+    let ctx = foundation_core::env::host();
+    component_explorer::install(&ctx);
+    let registry = component_explorer::registry::<false>().unwrap();
+    let core = NativeCore::builder(NativePlatform::Desktop, ctx, registry).build();
+    let mut store = RefStore::new();
+    let full = core
+        .trigger(
+            "host:component_catalog".into(),
+            EventInput::receiving_view(),
+        )
+        .await
+        .unwrap()
+        .expect("Receive the catalog");
+    assert!(store.receive(&full));
+
+    for (category, expected) in [
+        (
+            "settings",
+            &[
+                "Checkbox", "Combobox", "Radio", "Select", "Settings", "Slider", "Switch", "Toggle",
+            ][..],
+        ),
+        (
+            "actions",
+            &[
+                "Button",
+                "Command",
+                "DropdownButton",
+                "Kbd",
+                "Menu",
+                "NativeMenu",
+                "Toolbar",
+            ][..],
+        ),
+        (
+            "forms",
+            &[
+                "Calendar",
+                "ColorPicker",
+                "DatePicker",
+                "Form",
+                "Input",
+                "InputGroup",
+                "NumberInput",
+                "OtpInput",
+                "Questionnaire",
+                "Rating",
+                "Speech",
+                "Stepper",
+                "Textarea",
+                "TimeField",
+            ][..],
+        ),
+    ] {
+        tap(&core, &mut store, "gallery-category").await;
+        tap(&core, &mut store, &format!("category-{category}")).await;
+        for key in expected {
+            assert!(active_component_cards(&store)
+                .iter()
+                .any(|active| active == key));
+            assert_eq!(
+                named(&store, &format!("gallery-preview-{key}"))["kind"],
+                "STACK"
+            );
+            tap(&core, &mut store, key).await;
+            assert_eq!(named(&store, "panel-title")["text"], *key);
+            assert_eq!(named(&store, "panel-content")["kind"], "STACK");
+            tap(&core, &mut store, "panel-back").await;
+            assert_eq!(
+                named(&store, "gallery-category")["text"]
+                    .as_str()
+                    .unwrap()
+                    .to_lowercase(),
+                category
+            );
+        }
+    }
+}

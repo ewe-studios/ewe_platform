@@ -10,9 +10,10 @@ publish = false
 [features]
 default = ["server"]
 server = ["dep:foundation_core", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime"]
-desktop = ["dep:foundation_core", "dep:foundation_netio", "dep:foundation_resources", "foundation_ui_native/desktop"]
+desktop = ["dep:foundation_core", "dep:foundation_netio", "dep:foundation_resources", "dep:gpui", "foundation_ui/gpui", "foundation_ui_native/desktop"]
 
 desktop-acceptance = ["desktop", "server", "foundation_ui_native/desktop-test-control", "foundation_ui_native/test-infrastructure"]
+desktop-headless-acceptance = ["desktop", "server", "foundation_ui_native/desktop-headless-tests"]
 
 overlap-acceptance = ["server", "foundation_ui_native/test-infrastructure"]
 
@@ -33,6 +34,7 @@ foundation_wasm_jsruntime = { workspace = true, optional = true }
 foundation_netio = { workspace = true, optional = true }
 foundation_resources = { workspace = true, optional = true }
 foundation_ui_native = { workspace = true, optional = true }
+gpui = { workspace = true, optional = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 foundation_browser.workspace = true
@@ -68,6 +70,11 @@ path = "tests/acceptance/desktop.rs"
 harness = false
 test = false
 required-features = ["desktop-acceptance"]
+
+[[test]]
+name = "desktop_headless"
+path = "tests/desktop_headless/mod.rs"
+required-features = ["desktop-headless-acceptance"]
 
 [lints]
 workspace = true

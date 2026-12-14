@@ -123,6 +123,9 @@ impl Bubble {
     }
 }
 
+/// Copies the current bound button value after a successful desktop action.
+pub const CLIPBOARD_VALUE_CLASS: &str = "clipboard-copy-value";
+
 /// A named copy command that carries the displayed application value.
 #[derive(Clone, Debug)]
 pub struct Clipboard(Button);
@@ -141,7 +144,11 @@ impl Clipboard {
     /// Render a copy command for the current content.
     #[must_use]
     pub fn render(&self, value: impl Into<HtmlText>) -> Html {
-        let mut button = self.0.render(true);
+        let mut button = self
+            .0
+            .clone()
+            .append_class(CLIPBOARD_VALUE_CLASS)
+            .render(true);
         button.attributes.push(("value".into(), value.into()));
         button
     }
