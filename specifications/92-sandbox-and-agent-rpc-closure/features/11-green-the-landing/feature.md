@@ -79,6 +79,9 @@ The seven profiles are no-default, no-default `slave,cli`, no-default `firecrack
 `cloudflare,testing`, `slave,cli,testing`, `images,docker,testing,slave`,
 and `images,docker,testing,slave,cli`.
 
+Sixteen focused tests pass on the same topic. They cover accepted creation, snapshot restore,
+recovery socket ownership, and the image command line.
+
 Keep #1581 open until the repairs reach master and the strict profiles pass there.
 The [exact master Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/49325907976/job/151781532334)
 stops earlier at the component explorer web lockfile. That hosted run provides no package lint result.

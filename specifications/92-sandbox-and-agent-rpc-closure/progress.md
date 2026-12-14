@@ -2822,3 +2822,7 @@ The #1581 topic passes all seven affected sandbox profiles at integration base `
 The repairs preserve the process checks, snapshot stream, image fixtures, and accepted creation tests.
 Keep [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) open until exact master verification.
 The repository Plan still has a separate component explorer lockfile failure under #2318.
+
+The focused Dark Tower test run passes 16 tests. It covers accepted creation and owner isolation,
+snapshot file ownership and contents, process recovery, and image commands.
+The log has SHA-256 digest `79c2120147b138b921e296495affb1a30054f85f8e038c1ee7b58b51e0660328`.
