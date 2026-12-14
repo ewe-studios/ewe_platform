@@ -2,6 +2,8 @@
 
 #![cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 
+#[cfg(feature = "desktop-headless-tests")]
+mod calendar_colors;
 mod collections;
 mod content;
 #[cfg(feature = "desktop-headless-tests")]

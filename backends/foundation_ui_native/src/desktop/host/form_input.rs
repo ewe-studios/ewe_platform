@@ -1,7 +1,8 @@
 //! Route keyboard input and focus requests for named form controls.
 
 use foundation_ui::components::fields::{
-    FOCUS_ON_UPDATE_CLASS, TIME_FIELD_CLASS, TIME_SEGMENT_CLASS,
+    CalendarDate, CALENDAR_CLASS, CALENDAR_DAY_CLASS, FOCUS_ON_UPDATE_CLASS, TIME_FIELD_CLASS,
+    TIME_SEGMENT_CLASS,
 };
 
 use crate::{desktop::keyboard::has_class, EventInput};
@@ -17,16 +18,28 @@ pub(super) fn time_tab_stop(root: &DesktopNode, node: &DesktopNode) -> Option<bo
     if !has_class(node, TIME_SEGMENT_CLASS) {
         return None;
     }
-    let (group, _) = time_group(root, node.id(), DesktopDirection::default())?;
-    Some(segments(group).next()?.id() == node.id())
+    let (group, _) = control_group(
+        root,
+        node.id(),
+        DesktopDirection::default(),
+        TIME_FIELD_CLASS,
+        TIME_SEGMENT_CLASS,
+    )?;
+    Some(controls(group, TIME_SEGMENT_CLASS).next()?.id() == node.id())
 }
 
 pub(super) fn time_key(root: &DesktopNode, focused: u32, key: &str) -> Option<TimeRoute> {
     if !matches!(key, "up" | "down" | "left" | "right") {
         return None;
     }
-    let (group, direction) = time_group(root, focused, DesktopDirection::default())?;
-    let controls: Vec<_> = segments(group).collect();
+    let (group, direction) = control_group(
+        root,
+        focused,
+        DesktopDirection::default(),
+        TIME_FIELD_CLASS,
+        TIME_SEGMENT_CLASS,
+    )?;
+    let controls: Vec<_> = controls(group, TIME_SEGMENT_CLASS).collect();
     let index = controls.iter().position(|node| node.id() == focused)?;
     match key {
         "up" | "down" => {
@@ -48,27 +61,87 @@ pub(super) fn time_key(root: &DesktopNode, focused: u32, key: &str) -> Option<Ti
     }
 }
 
-fn time_group(
-    node: &DesktopNode,
+pub(super) fn calendar_tab_stop(root: &DesktopNode, node: &DesktopNode) -> Option<bool> {
+    if !has_class(node, CALENDAR_DAY_CLASS) {
+        return None;
+    }
+    let (calendar, _) = control_group(
+        root,
+        node.id(),
+        DesktopDirection::default(),
+        CALENDAR_CLASS,
+        CALENDAR_DAY_CLASS,
+    )?;
+    let selected =
+        controls(calendar, CALENDAR_DAY_CLASS).find(|day| day.tab_selected() == Some(true));
+    let first = selected.or_else(|| controls(calendar, CALENDAR_DAY_CLASS).next())?;
+    Some(first.id() == node.id())
+}
+
+pub(super) fn calendar_key(root: &DesktopNode, focused: u32, key: &str) -> Option<u32> {
+    let (calendar, direction) = control_group(
+        root,
+        focused,
+        DesktopDirection::default(),
+        CALENDAR_CLASS,
+        CALENDAR_DAY_CLASS,
+    )?;
+    let rtl = direction == DesktopDirection::RightToLeft;
+    let delta = match (key, rtl) {
+        ("left", false) | ("right", true) => -1,
+        ("right", false) | ("left", true) => 1,
+        ("up", _) => -7,
+        ("down", _) => 7,
+        _ => return None,
+    };
+    let ordinal = |node: &DesktopNode| -> Option<u32> {
+        Some(node.value()?.parse::<CalendarDate>().ok()?.day_number())
+    };
+    let current = controls(calendar, CALENDAR_DAY_CLASS).find(|node| node.id() == focused)?;
+    let requested = ordinal(current)?.checked_add_signed(delta)?;
+    controls(calendar, CALENDAR_DAY_CLASS)
+        .filter_map(|day| {
+            let index = ordinal(day)?;
+            let is_candidate = if delta > 0 {
+                index >= requested
+            } else {
+                index <= requested
+            };
+            is_candidate.then_some((index.abs_diff(requested), day.id()))
+        })
+        .min()
+        .map(|(_, id)| id)
+}
+
+fn control_group<'a>(
+    node: &'a DesktopNode,
     focused: u32,
     inherited: DesktopDirection,
-) -> Option<(&DesktopNode, DesktopDirection)> {
+    group_class: &'static str,
+    control_class: &'static str,
+) -> Option<(&'a DesktopNode, DesktopDirection)> {
     if node.is_hidden() || !node.is_enabled() {
         return None;
     }
     let direction = node.direction().unwrap_or(inherited);
-    if has_class(node, TIME_FIELD_CLASS) && segments(node).any(|child| child.id() == focused) {
+    if has_class(node, group_class)
+        && controls(node, control_class).any(|child| child.id() == focused)
+    {
         return Some((node, direction));
     }
     node.children()
         .iter()
-        .find_map(|child| time_group(child, focused, direction))
+        .find_map(|child| control_group(child, focused, direction, group_class, control_class))
 }
 
-fn segments(group: &DesktopNode) -> impl Iterator<Item = &DesktopNode> {
-    group.children().iter().filter(|child| {
-        !child.is_hidden() && child.is_enabled() && has_class(child, TIME_SEGMENT_CLASS)
-    })
+fn controls<'a>(
+    group: &'a DesktopNode,
+    class: &'static str,
+) -> impl Iterator<Item = &'a DesktopNode> {
+    group
+        .children()
+        .iter()
+        .filter(move |child| !child.is_hidden() && child.is_enabled() && has_class(child, class))
 }
 
 pub(super) fn requested_focus(node: &DesktopNode) -> Option<u32> {

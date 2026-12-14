@@ -821,11 +821,18 @@ impl Surface {
         }
     }
 
-    fn route_time_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(route) = self
-            .focused_node(window)
-            .and_then(|id| form_input::time_key(self.view.root(), id, key))
-        else {
+    fn route_form_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !matches!(key, "up" | "down" | "left" | "right") {
+            return false;
+        }
+        let Some(focused) = self.focused_node(window) else {
+            return false;
+        };
+        if let Some(target) = form_input::calendar_key(self.view.root(), focused, key) {
+            self.focus_node(target, window, cx);
+            return true;
+        }
+        let Some(route) = form_input::time_key(self.view.root(), focused, key) else {
             return false;
         };
         match route {
@@ -1268,7 +1275,7 @@ impl Render for Surface {
                         return;
                     }
                     if !key.keystroke.modifiers.modified()
-                        && surface.route_time_key(&key.keystroke.key, window, cx)
+                        && surface.route_form_key(&key.keystroke.key, window, cx)
                     {
                         cx.stop_propagation();
                         return;
@@ -1777,6 +1784,7 @@ fn element_content(
                 button = button.role(Role::SpinButton).aria_value(text.to_owned());
             }
             let tab_stop = time_tab_stop
+                .or_else(|| form_input::calendar_tab_stop(surface.view.root(), node))
                 .or_else(|| surface.view.tab_group_tab_stop(node.id()))
                 .unwrap_or(true);
             button = button

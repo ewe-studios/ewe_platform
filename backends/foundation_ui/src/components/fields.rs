@@ -7,13 +7,19 @@ use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
-use core::{fmt, num::NonZeroUsize, str::FromStr};
+use core::{
+    fmt,
+    num::{NonZeroU32, NonZeroUsize},
+    str::FromStr,
+};
 
 use foundation_ui_traits::{Html, HtmlText};
 
+use crate::shared::slider::SliderRange;
+
 use super::{
     collections::{named, text},
-    Button, Dialog, TextInput,
+    Button, Dialog, Slider, TextInput,
 };
 
 /// A validated date in the Gregorian calendar.
@@ -41,6 +47,19 @@ impl CalendarDate {
             return None;
         }
         Some(Self { year, month, day })
+    }
+
+    /// Count the days since the first Gregorian calendar date.
+    #[must_use]
+    pub const fn day_number(self) -> u32 {
+        let previous_years = self.year as u32 - 1;
+        let before_year =
+            previous_years * 365 + previous_years / 4 - previous_years / 100 + previous_years / 400;
+        let before_month =
+            [0u32, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][self.month as usize - 1];
+        let leap = self.year.is_multiple_of(4)
+            && (!self.year.is_multiple_of(100) || self.year.is_multiple_of(400));
+        before_year + before_month + (self.month > 2 && leap) as u32 + self.day as u32 - 1
     }
 }
 
@@ -124,6 +143,12 @@ impl AllowedDates {
     }
 }
 
+/// Marks the named owner of calendar day controls.
+pub const CALENDAR_CLASS: &str = "calendar-days";
+
+/// Marks an individual date that participates in calendar keyboard navigation.
+pub const CALENDAR_DAY_CLASS: &str = "calendar-day";
+
 /// A named group of selectable dates with an application-owned visible range.
 #[derive(Clone, Debug)]
 pub struct Calendar {
@@ -132,6 +157,7 @@ pub struct Calendar {
     action: Cow<'static, str>,
     allowed: AllowedDates,
     selected: Option<CalendarDate>,
+    range: Option<PendingDate>,
 }
 
 impl Calendar {
@@ -148,6 +174,7 @@ impl Calendar {
             action: action.into(),
             allowed: AllowedDates::default(),
             selected: None,
+            range: None,
         }
     }
 
@@ -165,13 +192,37 @@ impl Calendar {
         self
     }
 
-    /// Select a different enabled date.
+    /// Select two dates to make an inclusive range.
+    #[must_use]
+    pub const fn with_range_selection(mut self) -> Self {
+        self.range = Some(PendingDate::Empty);
+        self
+    }
+
+    /// Select an enabled date and advance an active range selection.
     pub fn select(&mut self, date: CalendarDate) -> bool {
-        if self.selected == Some(date) || !self.allowed.accepts(date) {
+        if !self.allowed.accepts(date) {
             return false;
+        }
+        match self.range {
+            Some(PendingDate::First(first)) => {
+                self.range = Some(PendingDate::Complete(DateRange::new(first, date)));
+            }
+            Some(_) => self.range = Some(PendingDate::First(date)),
+            None if self.selected == Some(date) => return false,
+            None => {}
         }
         self.selected = Some(date);
         true
+    }
+
+    /// Return the current range once both endpoints are selected.
+    #[must_use]
+    pub const fn selected_range(&self) -> Option<DateRange> {
+        match self.range {
+            Some(PendingDate::Complete(range)) => Some(range),
+            _ => None,
+        }
     }
 
     /// Return the current selected date.
@@ -188,11 +239,21 @@ impl Calendar {
     ) -> Html {
         let mut calendar = named("Stack", self.name.clone(), Some(self.label.clone()));
         calendar
+            .attributes
+            .push(("class".into(), CALENDAR_CLASS.into()));
+        calendar
             .children
             .extend(days.into_iter().map(|(date, label)| {
                 Button::new(format!("{}-{date}", self.name), label, self.action.clone())
                     .with_value(date.to_string())
-                    .with_selected(self.selected == Some(date))
+                    .with_utility_classes(CALENDAR_DAY_CLASS)
+                    .with_selected(
+                        self.allowed.accepts(date)
+                            && (self.selected == Some(date)
+                                || self
+                                    .selected_range()
+                                    .is_some_and(|range| range.contains(date))),
+                    )
                     .render(self.allowed.accepts(date))
             }));
         calendar
@@ -458,6 +519,7 @@ impl DatePicker {
                 label: self.label.clone(),
                 action: self.action.clone(),
                 allowed: self.allowed.clone(),
+                range: self.range.then_some(self.pending),
                 selected: match self.pending {
                     PendingDate::Empty => None,
                     PendingDate::First(date) => Some(date),
@@ -776,6 +838,46 @@ impl fmt::Display for RgbColor {
     }
 }
 
+/// A channel of an opaque red, green, and blue color.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ColorChannel {
+    /// The red color channel.
+    Red,
+    /// The green color channel.
+    Green,
+    /// The blue color channel.
+    Blue,
+}
+
+impl ColorChannel {
+    const fn shift(self) -> u32 {
+        match self {
+            Self::Red => 16,
+            Self::Green => 8,
+            Self::Blue => 0,
+        }
+    }
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Red => "red",
+            Self::Green => "green",
+            Self::Blue => "blue",
+        }
+    }
+}
+
+/// Translated accessible labels for the color channel controls.
+#[derive(Clone, Debug)]
+pub struct ColorChannelLabels {
+    /// Label for the red channel.
+    pub red: HtmlText,
+    /// Label for the green channel.
+    pub green: HtmlText,
+    /// Label for the blue channel.
+    pub blue: HtmlText,
+}
+
 /// A named palette and hexadecimal color field with a separate preview value.
 #[derive(Clone, Debug)]
 pub struct ColorPicker {
@@ -851,6 +953,48 @@ impl ColorPicker {
         self.preview = None;
         self.draft = color.to_string();
         changed
+    }
+
+    /// Commit one color channel and keep the other two channels.
+    pub fn set_channel(&mut self, channel: ColorChannel, value: u8) -> bool {
+        let shift = channel.shift();
+        self.choose(RgbColor(
+            (self.committed.0 & !(0xff << shift)) | (u32::from(value) << shift),
+        ))
+    }
+
+    /// Render the picker with named sliders for the red, green, and blue channels.
+    #[must_use]
+    pub fn render_channels(
+        &self,
+        swatches: impl IntoIterator<Item = (impl AsRef<str>, impl Into<HtmlText>, RgbColor)>,
+        labels: ColorChannelLabels,
+        channels_enabled: bool,
+    ) -> Html {
+        let mut picker = self.render(swatches);
+        let range = SliderRange::new(0, u32::from(u8::MAX), NonZeroU32::MIN)
+            .expect("The color channel range has 256 values");
+        picker.children.extend(
+            [
+                (ColorChannel::Red, labels.red),
+                (ColorChannel::Green, labels.green),
+                (ColorChannel::Blue, labels.blue),
+            ]
+            .into_iter()
+            .map(|(channel, label)| {
+                Slider::new(
+                    format!("{}-channel-{}", self.name, channel.name()),
+                    label,
+                    range,
+                    self.action.clone(),
+                )
+                .render(
+                    (self.committed.0 >> channel.shift()) & 0xff,
+                    channels_enabled,
+                )
+            }),
+        );
+        picker
     }
 
     /// Render the named hexadecimal field and the caller's available swatches.
