@@ -2649,3 +2649,13 @@ The legacy issue stays open until master contains the shared selector.
 The two recovery issues track separate verified gaps.
 
 [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) · [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279)
+
+### Amazon Web Services key cleanup
+
+Cleanup attempts both recorded Amazon Web Services (AWS) keys.
+A later cleanup skips each confirmed deletion and keeps each unfinished record.
+Five locked Apple Silicon tests pass against a fake provider.
+The checks cover replay, exact invalid-state errors, malformed errors, and rejected ownership records.
+The generated messages match the pinned model. The generator rejects a changed source file.
+
+[#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)

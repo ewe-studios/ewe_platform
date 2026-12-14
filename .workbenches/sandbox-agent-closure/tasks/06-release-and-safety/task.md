@@ -71,6 +71,30 @@ Exercise a platform that cannot enforce containment. Require a clear error and n
 Repeat the original tests under emulation and on native Linux. Record exact counts and revisions.
 Do not skip the tests, relax their assertions or treat an unexpected error as success.
 
+## AWS key cleanup for issue 2279
+
+Use the official Amazon Web Services (AWS) Key Management Service (KMS) model.
+Check the model's Secure Hash Algorithm 256-bit (SHA-256) digest before generation.
+Generate only the fields that the existing key test provider uses.
+Keep the existing transport and signer. Keep normal builds offline.
+
+```mermaid
+flowchart LR
+  A[Pinned AWS model] --> B[Verify model digest]
+  B --> C[Generate KMS message types]
+  C --> D[Existing signed request client]
+  D --> E[Save unfinished key cleanup]
+```
+
+The generated types let the current client verify cleanup of each owned key.
+
+- Preserve both original key identifiers in each saved record.
+- Attempt both keys. Save a completion flag after a verified result.
+- Inspect a key when AWS reports an invalid state for that same key.
+- Reject invalid local records before any provider request.
+- Use fake provider replies to verify partial cleanup, replay, and malformed errors.
+- Record source revision, license, and generation checks with the change.
+
 ## Delivery
 
 Use the assigned worktrees and the consolidated pull request. The owner retains merge and publication control.

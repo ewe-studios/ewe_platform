@@ -7053,6 +7053,7 @@ dependencies = [
 name = "foundation_deployment_aws"
 version = "0.0.1"
 dependencies = [
+ "async-trait",
  "chrono",
  "foundation_context",
  "foundation_core",
