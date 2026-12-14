@@ -104,12 +104,12 @@ Remove preview resources and verify their absence before marking the feature com
 
 ## Persistent demo and deployment acceptance
 
-[The interactive Cloudflare demo](../../../../examples/cf-sandbox-demo/README.md) stays available for operators.
+[The interactive Cloudflare demo](../../../../backends/foundation_sandbox/examples/cf-sandbox-demo/README.md) stays available for operators.
 The page creates additional sandbox instances.
 The primary model path uses a selected Durable Object, a container, its slave, and an agent service backed by local `llama.cpp` inference.
 [Issue #1276](https://github.com/ewe-studios/ewe_platform/issues/1276) tracks that model path.
 
-[The Rust acceptance test](../../../../examples/cf-sandbox-demo/test/rust-deploy.sh) deploys a separate, randomly named service.
+[The Rust acceptance test](../../../../backends/foundation_sandbox/examples/cf-sandbox-demo/test/rust-deploy.sh) deploys a separate, randomly named service.
 It checks both credentials, creates a container via the sandbox command, runs a command, and stops the sandbox.
 It checks the repeat deployment and deletes its own resources.
 Set `EWE_DEMO_PROBE_KVM=1` to record the `/dev/kvm` device before stop.

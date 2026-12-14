@@ -889,7 +889,7 @@ the list to file when the owner approves.
 
 ## Firecracker command-line demo
 
-The [runnable demo](../../examples/firecracker-sandbox-demo/README.md) builds a guest image from an empty directory.
+The [runnable demo](../../backends/foundation_sandbox/examples/firecracker-sandbox-demo/README.md) builds a guest image from an empty directory.
 It installs Python and compiles a pinned Linux kernel. The build job uploads both files with their digests.
 A separate Kernel-based Virtual Machine (KVM) job downloads and verifies the artifact before it boots two guests.
 Both guests report Linux 6.1.155 and Python 3.12.3. Both run a file round-trip and reach a public secure endpoint.
@@ -2274,3 +2274,10 @@ The image build command now writes portable files under its selected context.
 The CLI regression passes for relative and absolute contexts outside the file provider root.
 The import guide and guide index link to this workflow and test.
 Issues [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) and [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) await master verification.
+
+## Repair spec 77 example links on 14 December 2026
+
+Five links now point to their existing sandbox example files under `backends/foundation_sandbox/examples/`.
+The spec 77 document check reads 49 Markdown files and reports zero problems.
+The files in the example directories remain unchanged.
+See [issue #2275](https://github.com/ewe-studios/ewe_platform/issues/2275).

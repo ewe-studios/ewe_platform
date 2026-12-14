@@ -137,7 +137,7 @@ Scenario: Export one architecture
 
 1. Read one `FROM` with a Linux version or a complete quoted archive address, one `PROFILE`, and zero or more ordered `CONFIG` entries.
 2. Resolve fragment paths from the recipe directory. Report invalid instructions and paths with the recipe line number.
-3. Start with the checked Linux source and Firecracker profile from the [existing kernel build](../../../../examples/firecracker-sandbox-demo/kernel/build.sh).
+3. Start with the checked Linux source and Firecracker profile from the [existing kernel build](../../../../backends/foundation_sandbox/examples/firecracker-sandbox-demo/kernel/build.sh).
 4. Record the source version, source checksum, profile revision, profile checksum, and fragment checksums in the lock file.
 5. Reuse locked inputs on later builds. Report a checksum mismatch before compiling or updating the tag.
 6. Apply the profile and fragments in order. Resolve the final configuration with the Linux configuration tools.
