@@ -2691,3 +2691,15 @@ Four locked transport fakes and 12 native key-selection tests pass on Apple Sili
 The tests use fake credentials and send no requests to a live service.
 
 [Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Secure Google Cloud key service transport
+
+The native client takes its secure origin from the injected HTTP/2 endpoint.
+The client requires a host-resolved token. It restricts cleartext to loopback.
+On Apple Silicon, all six focused transport tests pass with the locked build.
+Five local key service tests pass with the same locked build.
+The secure tests use a dummy token and a local certificate.
+The pinned emulator regression also passes and stops the service.
+The gated live provider proof remains separate.
+
+[Issue 1122](https://github.com/ewe-studios/ewe_platform/issues/1122)

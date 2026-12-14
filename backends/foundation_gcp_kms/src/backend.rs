@@ -1,13 +1,14 @@
 //! The Cloud KMS gRPC backend.
 
-use std::sync::Arc;
 use std::time::Duration;
+use std::{fmt, net::SocketAddr, sync::Arc};
 
 use foundation_auth::keystore::{KeyStoreError, KmsBackend, SealFuture, SecretRef};
 use foundation_compact::crypto::SecureBytes;
 use foundation_connectrpc::{
     Client, ClientOptions, H2Transport, ProcedureCodecs, ProtoCodec, Request, RpcCtx, Transport,
 };
+use foundation_context::Ctx;
 use proto::google::cloud::kms::v1::{
     crypto_key::CryptoKeyPurpose, crypto_key_version, CryptoKey, CryptoKeyVersion, DecryptRequest,
     DecryptResponse, DestroyCryptoKeyVersionRequest, EncryptRequest, EncryptResponse,
@@ -24,9 +25,10 @@ const SERVICE: &str = "google.cloud.kms.v1.KeyManagementService";
 /// `project`, `location` and `key_ring` name the parent resource of the key
 /// management calls. This crate gives them no default: a missing value is a
 /// [`KeyStoreError::Config`], never a silent guess.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct GcpKmsGrpcConfig {
     endpoint: String,
+    transport: H2Transport,
     timeout: Duration,
     project: Option<String>,
     location: Option<String>,
@@ -34,26 +36,47 @@ pub struct GcpKmsGrpcConfig {
     token: Option<SecretRef>,
 }
 
+impl fmt::Debug for GcpKmsGrpcConfig {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        output
+            .debug_struct("GcpKmsGrpcConfig")
+            .finish_non_exhaustive()
+    }
+}
+
 impl GcpKmsGrpcConfig {
     /// The deadline of one gRPC call. 30 s is the budget the live REST tests
     /// allow a call, so both paths wait the same time.
     pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
-    /// The settings for the Cloud KMS gRPC endpoint `endpoint`.
-    ///
-    /// The endpoint is an IP literal with its port, for example
-    /// `http://127.0.0.1:8091`. The h2c transport does no name lookup and no
-    /// TLS, so a name and an `https` scheme are configuration errors.
+    /// Configure a cleartext loopback emulator, such as `http://127.0.0.1:8091`.
     #[must_use]
     pub fn new(endpoint: impl Into<String>) -> Self {
         Self {
             endpoint: endpoint.into(),
+            transport: H2Transport::new(),
             timeout: Self::DEFAULT_TIMEOUT,
             project: None,
             location: None,
             key_ring: None,
             token: None,
         }
+    }
+
+    /// Use the verified HTTP/2 TLS endpoint in the host context.
+    ///
+    /// # Errors
+    /// Returns a configuration error when the endpoint is absent.
+    pub fn tls(ctx: &Ctx) -> Result<Self, KeyStoreError> {
+        let transport = H2Transport::tls(ctx).map_err(|_| {
+            KeyStoreError::Config("the context needs an HTTP/2 TLS endpoint".into())
+        })?;
+        let origin = transport.tls_origin().ok_or_else(|| {
+            KeyStoreError::Config("the context needs an HTTP/2 TLS endpoint".into())
+        })?;
+        let mut config = Self::new(origin);
+        config.transport = transport;
+        Ok(config)
     }
 
     /// Set the deadline of one call. Default [`Self::DEFAULT_TIMEOUT`].
@@ -84,8 +107,7 @@ impl GcpKmsGrpcConfig {
         self
     }
 
-    /// Set the access token. A token here comes before `GCP_ACCESS_TOKEN`. The
-    /// value is a secret and never printed.
+    /// Supply an access token that the host resolved as `SecretRef::Inline`.
     #[must_use]
     pub fn with_token(mut self, token: SecretRef) -> Self {
         self.token = Some(token);
@@ -160,48 +182,46 @@ impl GcpKmsGrpcConfig {
         require("key_ring", self.key_ring())
     }
 
-    /// The `host:port` of the endpoint.
-    ///
-    /// # Errors
-    /// [`KeyStoreError::Config`] for an empty endpoint, an `https` scheme
-    /// (the transport does no TLS), a path, or an address that is not an IP
-    /// literal with a port.
-    fn authority(&self) -> Result<&str, KeyStoreError> {
+    fn origin(&self) -> Result<String, KeyStoreError> {
+        if let Some(origin) = self.transport.tls_origin() {
+            return Ok(origin.to_string());
+        }
         let endpoint = self.endpoint.trim();
         let authority = endpoint.strip_prefix("http://").unwrap_or(endpoint);
-        if authority.is_empty() {
+        let address: SocketAddr = authority.parse().map_err(|_| {
+            KeyStoreError::Config(
+                "use a loopback IP address and port or an injected TLS endpoint".into(),
+            )
+        })?;
+        if !address.ip().is_loopback() {
             return Err(KeyStoreError::Config(
-                "the Cloud KMS gRPC endpoint is empty".to_string(),
+                "the cleartext Cloud KMS emulator endpoint must be a loopback address".into(),
             ));
         }
-        if authority.starts_with("https://") {
-            return Err(KeyStoreError::Config(
-                "the Cloud KMS gRPC transport is cleartext h2c; an https endpoint is not supported"
-                    .to_string(),
-            ));
-        }
-        if authority.contains('/') {
-            return Err(KeyStoreError::Config(format!(
-                "the Cloud KMS gRPC endpoint {endpoint:?} must not carry a path"
-            )));
-        }
-        if authority.parse::<std::net::SocketAddr>().is_err() {
-            return Err(KeyStoreError::Config(format!(
-                "the Cloud KMS gRPC endpoint {endpoint:?} needs an IP address and a port"
-            )));
-        }
-        Ok(authority)
+        Ok(format!("http://{address}"))
     }
 
-    /// Check every required value. The backend calls this once, at
-    /// construction, so a call never fails on a missing name.
-    ///
-    /// # Errors
-    /// [`KeyStoreError::Config`] for a missing name or an unusable endpoint.
+    fn access_token(&self) -> Result<&str, KeyStoreError> {
+        let Some(SecretRef::Inline(bytes)) = self.token() else {
+            return Err(KeyStoreError::KekUnavailable(
+                "the host must supply a resolved Cloud KMS access token".into(),
+            ));
+        };
+        let token = std::str::from_utf8(bytes)
+            .map_err(|_| KeyStoreError::Config("the Cloud KMS access token is invalid".into()))?;
+        if token.is_empty() || !token.bytes().all(|byte| byte.is_ascii_graphic()) {
+            return Err(KeyStoreError::Config(
+                "the Cloud KMS access token is invalid".into(),
+            ));
+        }
+        Ok(token)
+    }
+
     fn validate(&self) -> Result<(), KeyStoreError> {
         self.parent()?;
         self.require_key_ring()?;
-        self.authority()?;
+        self.origin()?;
+        self.access_token()?;
         Ok(())
     }
 }
@@ -256,35 +276,6 @@ impl GcpKmsGrpcBackend {
         &self.config
     }
 
-    /// The access token: the configured token first, then `GCP_ACCESS_TOKEN`.
-    ///
-    /// The metadata server is not read here. The h2c transport reaches only a
-    /// cleartext endpoint, which is a local emulator, and the emulator accepts
-    /// any token. A token is a secret and never printed.
-    ///
-    /// # Errors
-    /// [`KeyStoreError::KekUnavailable`] when no token is configured and the
-    /// environment variable is absent or blank.
-    fn access_token(&self) -> Result<String, KeyStoreError> {
-        if let Some(token) = self.config.token() {
-            let bytes = token.resolve()?;
-            let text = std::str::from_utf8(&bytes).map_err(|_| {
-                KeyStoreError::Config("the Cloud KMS access token is not UTF-8".to_string())
-            })?;
-            if !text.trim().is_empty() {
-                return Ok(text.to_string());
-            }
-        }
-        if let Ok(token) = std::env::var("GCP_ACCESS_TOKEN") {
-            if !token.trim().is_empty() {
-                return Ok(token);
-            }
-        }
-        Err(KeyStoreError::KekUnavailable(
-            "no Cloud KMS access token: set GCP_ACCESS_TOKEN or use with_token".to_string(),
-        ))
-    }
-
     /// Send one unary request on the Cloud KMS gRPC service.
     ///
     /// The transport reads a success answer under the client size limit and a
@@ -300,36 +291,34 @@ impl GcpKmsGrpcBackend {
         Req: buffa::Message + Send + 'static,
         Res: buffa::Message + Send + 'static,
     {
-        let authority = self.config.authority()?;
-        let token = self.access_token()?;
+        let origin = self.config.origin()?;
+        let token = self.config.access_token()?;
         let timeout = self.config.timeout();
         let transport: Arc<dyn Transport> = Arc::new(
-            H2Transport::new()
+            self.config
+                .transport
+                .clone()
                 .with_connect_timeout(timeout)
                 .with_handshake_timeout(timeout)
                 .with_read_timeout(timeout),
         );
         let client = Client::<Req, Res>::new(
             transport,
-            &format!("http://{authority}/{SERVICE}/{method}"),
+            &format!("{origin}/{SERVICE}/{method}"),
             ProcedureCodecs::only(ProtoCodec),
             ClientOptions::new()
                 .with_grpc()
                 .with_header("authorization".to_string(), format!("Bearer {token}"))
                 .with_timeout(timeout),
         )
-        .map_err(|e| KeyStoreError::Config(format!("the Cloud KMS gRPC client: {e}")))?;
+        .map_err(|_| KeyStoreError::Config("the Cloud KMS gRPC request is invalid".into()))?;
         let response = client
             .unary(RpcCtx::background(), Request::new(request))
             .await
             .map_err(|e| {
-                // The trace's context is the `ConnectError` of the failed call,
-                // so the gRPC code and its message are both at hand.
-                let cause = e.current_context();
                 KeyStoreError::Storage(format!(
-                    "Cloud KMS gRPC {SERVICE}/{method}: {}: {}",
-                    cause.code(),
-                    cause.message()
+                    "Cloud KMS gRPC call failed with code {}",
+                    e.current_context().code()
                 ))
             })?;
         Ok(response.msg)
@@ -463,8 +452,8 @@ impl GcpKmsGrpcBackend {
         if let Some(proto::google::longrunning::operation::Result::Error(error)) = operation.result
         {
             return Err(KeyStoreError::Storage(format!(
-                "Cloud KMS DeleteCryptoKey {}: {}",
-                error.code, error.message
+                "Cloud KMS DeleteCryptoKey failed with code {}",
+                error.code
             )));
         }
         Ok(())
