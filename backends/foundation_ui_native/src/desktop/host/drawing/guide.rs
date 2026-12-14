@@ -1,0 +1,270 @@
+//! Match plot guides to the values available in the named view.
+
+use std::{cell::Cell, collections::BTreeMap, rc::Rc};
+
+use foundation_ui_wire::drawing::{Drawing, DrawingCommand, DrawingFit};
+use gpui::{
+    div, point, px, size, Bounds, Context, Div, InteractiveElement, ParentElement, Pixels, Point,
+    Stateful, StatefulInteractiveElement, Styled,
+};
+
+use super::super::{ButtonFocusKey, DesktopNode, Surface};
+use super::{drawing_bounds, project};
+
+#[derive(Clone)]
+pub(super) struct Datum {
+    pub(super) name: String,
+    pub(super) label: String,
+    pub(super) location: [f32; 2],
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Source {
+    Pointer,
+    Keyboard,
+}
+
+#[derive(Eq, PartialEq)]
+pub(in crate::desktop::host) struct Selection {
+    pub(in crate::desktop::host) name: String,
+    source: Source,
+}
+
+pub(in crate::desktop::host) fn prune(node: &DesktopNode, guides: &mut super::PlotGuides) {
+    if !guides.is_empty() {
+        let mut active = BTreeMap::new();
+        collect_drawings(node, &mut active);
+        guides.retain(|name, choice| {
+            active
+                .get(name.as_str())
+                .is_some_and(|drawing| drawing.marks.iter().any(|mark| mark.name == choice.name))
+        });
+    }
+}
+
+fn collect_drawings<'a>(node: &'a DesktopNode, out: &mut BTreeMap<&'a str, &'a Drawing>) {
+    if node.is_hidden() {
+        return;
+    }
+    if let (Some(name), Some(drawing)) = (node.name(), node.drawing()) {
+        out.insert(name, drawing);
+    }
+    for child in node.children() {
+        collect_drawings(child, out);
+    }
+}
+
+pub(super) struct Guides {
+    name: String,
+    candidates: Rc<Vec<Datum>>,
+    bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
+    fit: DrawingFit,
+}
+
+impl Guides {
+    pub(super) fn new(node: &DesktopNode, drawing: &Drawing, surface: &Surface) -> Option<Self> {
+        let name = node.name()?.to_owned();
+        let mut labels = BTreeMap::new();
+        collect_text(surface.view.root(), &mut labels);
+        let candidates = drawing
+            .marks
+            .iter()
+            .filter_map(|mark| {
+                Some(Datum {
+                    name: mark.name.clone(),
+                    label: (*labels.get(mark.name.as_str())?).to_owned(),
+                    location: mark_center(&mark.commands)?,
+                })
+            })
+            .collect::<Vec<_>>();
+        (!candidates.is_empty()).then(|| Self {
+            name,
+            candidates: Rc::new(candidates),
+            bounds: Rc::default(),
+            fit: drawing.fit,
+        })
+    }
+
+    pub(super) fn bounds(&self) -> Rc<Cell<Option<Bounds<Pixels>>>> {
+        self.bounds.clone()
+    }
+
+    pub(super) fn selected(&self, surface: &Surface) -> Option<Datum> {
+        let choice = surface.plot_guides.get(&self.name)?;
+        self.candidates
+            .iter()
+            .find(|datum| datum.name == choice.name)
+            .cloned()
+    }
+
+    pub(super) fn attach(
+        self,
+        mut view: Stateful<Div>,
+        node: &DesktopNode,
+        surface: &Surface,
+        cx: &Context<Surface>,
+        dark: bool,
+    ) -> Stateful<Div> {
+        if let Some(datum) = self.selected(surface) {
+            let (background, foreground) = if dark {
+                (0x1C2030, 0xFFFFFF)
+            } else {
+                (0xFFFFFF, 0x222534)
+            };
+            view = view.aria_description(datum.label.clone()).child(
+                div()
+                    .absolute()
+                    .top_1()
+                    .right_1()
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .bg(gpui::rgb(background))
+                    .text_color(gpui::rgb(foreground))
+                    .child(datum.label),
+            );
+        }
+        let mouse_name = self.name.clone();
+        let keyboard_name = self.name.clone();
+        let hover_name = self.name;
+        let mouse_candidates = self.candidates.clone();
+        let keyboard_candidates = self.candidates;
+        let bounds = self.bounds;
+        let fit = self.fit;
+        let mut view = view
+            .relative()
+            .on_mouse_move(
+                cx.listener(move |surface, event: &gpui::MouseMoveEvent, _, cx| {
+                    let Some(bounds) = bounds.get() else {
+                        return;
+                    };
+                    let bounds = drawing_bounds(bounds, fit);
+                    if !bounds.contains(&event.position) {
+                        return;
+                    }
+                    if let Some(nearest) = mouse_candidates.iter().min_by(|left, right| {
+                        distance(project(bounds, left.location), event.position)
+                            .total_cmp(&distance(project(bounds, right.location), event.position))
+                    }) {
+                        if set_selection(surface, &mouse_name, nearest, Source::Pointer) {
+                            cx.notify();
+                        }
+                    }
+                }),
+            )
+            .on_hover(cx.listener(move |surface, hovered: &bool, _, cx| {
+                if !hovered
+                    && surface
+                        .plot_guides
+                        .get(&hover_name)
+                        .is_some_and(|guide| guide.source == Source::Pointer)
+                {
+                    surface.plot_guides.remove(&hover_name);
+                    cx.notify();
+                }
+            }));
+        if let Some(focus) = surface.button_focus.get(&ButtonFocusKey::from(node)) {
+            view = view.focusable().track_focus(focus).on_key_down(cx.listener(
+                move |surface, event: &gpui::KeyDownEvent, _, cx| {
+                    if event.keystroke.modifiers.modified() {
+                        return;
+                    }
+                    let name = keyboard_name.as_str();
+                    let key = event.keystroke.key.as_str();
+                    if key == "escape" {
+                        if surface.plot_guides.remove(name).is_some() {
+                            cx.notify();
+                            cx.stop_propagation();
+                        }
+                        return;
+                    }
+                    let last = keyboard_candidates.len() - 1;
+                    let current = surface.plot_guides.get(name).and_then(|selected| {
+                        keyboard_candidates
+                            .iter()
+                            .position(|datum| datum.name == selected.name)
+                    });
+                    let next = match key {
+                        "left" | "up" => current.map_or(last, |index| index.saturating_sub(1)),
+                        "right" | "down" => current.map_or(0, |index| (index + 1).min(last)),
+                        "home" => 0,
+                        "end" => last,
+                        _ => return,
+                    };
+                    if set_selection(surface, name, &keyboard_candidates[next], Source::Keyboard) {
+                        cx.notify();
+                    }
+                    cx.stop_propagation();
+                },
+            ));
+        }
+        view
+    }
+}
+
+pub(super) fn paint(
+    window: &mut gpui::Window,
+    bounds: Bounds<Pixels>,
+    at: Point<Pixels>,
+    dark: bool,
+) {
+    let color = if dark {
+        gpui::rgba(0xE4EAF4AA)
+    } else {
+        gpui::rgba(0x25364CAA)
+    };
+    let vertical = Bounds::new(point(at.x, bounds.top()), size(px(1.0), bounds.size.height));
+    let horizontal = Bounds::new(point(bounds.left(), at.y), size(bounds.size.width, px(1.0)));
+    window.paint_quad(gpui::fill(vertical, color));
+    window.paint_quad(gpui::fill(horizontal, color));
+}
+
+fn set_selection(surface: &mut Surface, plot: &str, datum: &Datum, source: Source) -> bool {
+    let selection = Selection {
+        name: datum.name.clone(),
+        source,
+    };
+    if surface.plot_guides.get(plot) == Some(&selection) {
+        return false;
+    }
+    surface.plot_guides.insert(plot.to_owned(), selection);
+    true
+}
+
+fn distance(point: Point<Pixels>, target: Point<Pixels>) -> f32 {
+    let dx: f32 = (point.x - target.x).into();
+    let dy: f32 = (point.y - target.y).into();
+    dx * dx + dy * dy
+}
+
+fn collect_text<'a>(node: &'a DesktopNode, labels: &mut BTreeMap<&'a str, &'a str>) {
+    if node.is_hidden() {
+        return;
+    }
+    if let (Some(name), Some(text)) = (node.name(), node.text()) {
+        labels.insert(name, text);
+    }
+    for child in node.children() {
+        collect_text(child, labels);
+    }
+}
+
+fn mark_center(commands: &[DrawingCommand]) -> Option<[f32; 2]> {
+    let mut left = 1.0_f32;
+    let mut top = 1.0_f32;
+    let mut right = 0.0_f32;
+    let mut bottom = 0.0_f32;
+    for command in commands {
+        let [x, y] = match *command {
+            DrawingCommand::Move(to)
+            | DrawingCommand::Line(to)
+            | DrawingCommand::Cubic(_, _, to) => to,
+            DrawingCommand::Close => continue,
+        };
+        left = left.min(x);
+        top = top.min(y);
+        right = right.max(x);
+        bottom = bottom.max(y);
+    }
+    (right >= left && bottom >= top).then_some([(left + right) * 0.5, (top + bottom) * 0.5])
+}

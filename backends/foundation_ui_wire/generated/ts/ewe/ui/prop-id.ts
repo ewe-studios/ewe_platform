@@ -30,5 +30,6 @@ export enum PropId {
   RANGE_MAX = 24,
   RANGE_STEP = 25,
   EXPANDED = 26,
-  SLIDER_SCALE = 27
+  SLIDER_SCALE = 27,
+  DRAWING = 28
 }

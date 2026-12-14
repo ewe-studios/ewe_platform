@@ -21,6 +21,8 @@ mod headless;
 pub use headless::HeadlessDesktop;
 
 mod carousel_input;
+mod drawing;
+mod layout_input;
 mod popup;
 mod push;
 mod slider;
@@ -565,6 +567,9 @@ struct Surface {
     popups: BTreeMap<String, Vec<u32>>,
     #[cfg(feature = "desktop-headless-tests")]
     measured_bounds: headless::MeasuredBounds,
+    #[cfg(feature = "desktop-headless-tests")]
+    painted_plots: drawing::PaintedPlots,
+    plot_guides: drawing::PlotGuides,
     core: Option<Arc<NativeCore>>,
     regions: BTreeMap<String, MountedRegion>,
     mounted: Option<Rc<Cell<bool>>>,
@@ -580,8 +585,11 @@ struct Surface {
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
     viewport_anchors: Vec<viewport::Anchor>,
     viewport_restore: BTreeMap<u32, viewport::Restore>,
+    viewport_jumps: BTreeMap<String, usize>,
+    viewport_requests: BTreeMap<u32, foundation_ui::shared::rows::VirtualListViewport>,
     carousel_swipe: Option<carousel_input::Swipe>,
     slider_drag: Option<(ButtonFocusKey, SliderDrag)>,
+    divider_drag: Option<layout_input::DividerGesture>,
     focused_once: bool,
     local_pushes: Option<push::MountedPushes>,
     #[cfg(feature = "desktop-test-control")]
@@ -607,6 +615,9 @@ impl Surface {
             popups: view.popup_index(),
             #[cfg(feature = "desktop-headless-tests")]
             measured_bounds: Rc::default(),
+            #[cfg(feature = "desktop-headless-tests")]
+            painted_plots: Rc::default(),
+            plot_guides: BTreeMap::new(),
             view,
             core,
             regions: BTreeMap::new(),
@@ -623,8 +634,11 @@ impl Surface {
             scroll_handles: BTreeMap::new(),
             viewport_anchors: Vec::new(),
             viewport_restore: BTreeMap::new(),
+            viewport_jumps: BTreeMap::new(),
+            viewport_requests: BTreeMap::new(),
             carousel_swipe: None,
             slider_drag: None,
+            divider_drag: None,
             focused_once: false,
             local_pushes: None,
             #[cfg(feature = "desktop-test-control")]
@@ -647,7 +661,16 @@ impl Surface {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.pending || !self.is_mounted() || !self.modal_focus.allows(event.node_id) {
+        let inside_modal = if event.event_name == "viewport" {
+            self.modal_focus.current().is_none_or(|modal| {
+                find_node_id(self.view.root(), modal)
+                    .and_then(|node| find_node_id(node, event.node_id))
+                    .is_some()
+            })
+        } else {
+            self.modal_focus.allows(event.node_id)
+        };
+        if self.pending || !self.is_mounted() || !inside_modal {
             return;
         }
         let Some(core) = self.core.clone() else {
@@ -659,7 +682,7 @@ impl Surface {
         let reply_gate = self.reply_gate.take();
         cx.notify();
         cx.spawn_in(window, async move |surface, cx| {
-            let origin = event.node_id;
+            let origin = (event.event_name != "viewport").then_some(event.node_id);
             let response = DesktopUpdate::from_event(&core, reference, event).await;
             #[cfg(feature = "desktop-test-control")]
             if response.is_ok() {
@@ -675,13 +698,40 @@ impl Surface {
                 let placed =
                     response.and_then(|update| surface.apply_update(update, None, window, cx));
                 match placed {
-                    Ok(()) => surface.focus_origin = Some(origin),
+                    Ok(()) if origin.is_some() => surface.focus_origin = origin,
+                    Ok(()) => {}
                     Err(error) => surface.error = Some(error.to_string()),
                 }
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    fn scroll_viewport(
+        &mut self,
+        id: u32,
+        range: foundation_ui::shared::rows::VirtualListViewport,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.pending || self.viewport_requests.get(&id) == Some(&range) {
+            return;
+        }
+        let Some(node) = find_node_id(self.view.root(), id) else {
+            return;
+        };
+        if let Some(action) = node.viewport_action() {
+            self.activate(
+                action.to_owned(),
+                node.viewport_event(range.to_string()),
+                window,
+                cx,
+            );
+            if self.pending {
+                self.viewport_requests.insert(id, range);
+            }
+        }
     }
 
     fn modal_focus_handle(&self, node: &DesktopNode) -> Option<&gpui::FocusHandle> {
@@ -744,6 +794,18 @@ impl Surface {
         cx.stop_propagation();
     }
 
+    fn native_menu_command(
+        &mut self,
+        command: &NativeMenuCommand,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some((action, event)) = self.view.native_menu_action(command) {
+            self.activate(action.to_owned(), event, window, cx);
+            cx.stop_propagation();
+        }
+    }
+
     fn route_control_key(
         &mut self,
         key: &str,
@@ -758,6 +820,14 @@ impl Surface {
         };
         if let Some((action, event)) = self.view.picker_key_action(focused, key) {
             self.activate(action.to_owned(), event, window, cx);
+            return true;
+        }
+        if let Some((action, event)) = self.view.menu_key_action(focused, key) {
+            self.activate(action.to_owned(), event, window, cx);
+            return true;
+        }
+        if let Some(target) = self.view.menu_key_target(focused, key) {
+            self.focus_node(target, window, cx);
             return true;
         }
         if let Some(target) = self.view.radio_group_key_target(focused, key) {
@@ -861,12 +931,16 @@ impl Surface {
         cx: &Context<Self>,
     ) -> Result<(), DesktopError> {
         let replaces_surface = mount.is_none() && update.has_full_view();
-        let focused_radio = replaces_surface
+        let focused_control = replaces_surface
             .then(|| self.focused_node(window))
             .flatten()
-            .filter(|&id| self.view.radio_group_tab_stop(id).is_some())
             .and_then(|id| find_node_id(self.view.root(), id))
-            .filter(|node| node.name().is_some())
+            .filter(|node| {
+                node.name().is_some()
+                    && (self.view.radio_group_tab_stop(node.id()).is_some()
+                        || self.view.owns_menu_focus(node.id())
+                        || layout_input::keeps_focus(node))
+            })
             .map(ButtonFocusKey::from);
         let captured = self
             .viewport_anchors
@@ -876,6 +950,7 @@ impl Surface {
             .focused_node(window)
             .filter(|&id| self.view.owns_picker_focus(id));
         self.view.apply(update, mount)?;
+        drawing::prune(self.view.root(), &mut self.plot_guides);
         self.focus_origin = self.focus_origin.or(picker_origin);
         if let Some(captured) = captured {
             self.viewport_anchors = captured;
@@ -884,7 +959,7 @@ impl Surface {
         if replaces_surface {
             self.regions.clear();
             self.button_focus
-                .retain(|key, _| Some(key) == focused_radio.as_ref());
+                .retain(|key, _| Some(key) == focused_control.as_ref());
         } else {
             self.regions.retain(|name, region| {
                 self.view
@@ -1002,11 +1077,7 @@ impl Render for View {
                 cx.listener(|view, command: &NativeMenuCommand, window, cx| {
                     if let Some(content) = &view.content {
                         content.update(cx, |surface, cx| {
-                            if let Some((action, event)) = surface.view.native_menu_action(command)
-                            {
-                                surface.activate(action.to_owned(), event, window, cx);
-                                cx.stop_propagation();
-                            }
+                            surface.native_menu_command(command, window, cx);
                         });
                     }
                 }),
@@ -1027,11 +1098,19 @@ impl Render for Surface {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         #[cfg(feature = "desktop-headless-tests")]
         self.measured_bounds.borrow_mut().clear();
+        #[cfg(feature = "desktop-headless-tests")]
+        self.painted_plots.borrow_mut().clear();
         self.viewport_restore =
             viewport::resolve(self.view.root(), std::mem::take(&mut self.viewport_anchors));
+        viewport::resolve_jumps(
+            self.view.root(),
+            &mut self.viewport_jumps,
+            &mut self.viewport_restore,
+        );
         let mut scrolls = BTreeSet::new();
         collect_scroll_ids(self.view.root(), &mut scrolls);
         self.scroll_handles.retain(|id, _| scrolls.contains(id));
+        self.viewport_requests.retain(|id, _| scrolls.contains(id));
         for id in scrolls {
             self.scroll_handles.entry(id).or_default();
         }
@@ -1094,6 +1173,8 @@ impl Render for Surface {
             .size_full()
             .flex()
             .flex_col()
+            .on_mouse_move(cx.listener(layout_input::move_splitter))
+            .on_action(cx.listener(Surface::native_menu_command))
             .on_action(cx.listener(|surface, _: &FocusNext, window, cx| {
                 surface.step_focus(false, window, cx);
             }))
@@ -1103,6 +1184,11 @@ impl Render for Surface {
             .on_key_down(
                 cx.listener(|surface, key: &gpui::KeyDownEvent, window, cx| {
                     if key.is_held {
+                        return;
+                    }
+                    if key.keystroke.key == "escape" && surface.divider_drag.take().is_some() {
+                        cx.notify();
+                        cx.stop_propagation();
                         return;
                     }
                     if !key.keystroke.modifiers.modified()
@@ -1374,6 +1460,9 @@ fn element_content(
     if node.kind() == NodeKind::RADIO {
         return Some(render_radio(view, node, surface, viewport, cx));
     }
+    if let Some(axis) = layout_input::splitter_axis(node) {
+        return Some(layout_input::splitter(view, node, axis, surface, cx));
+    }
     if matches!(node.kind(), NodeKind::SLIDER | NodeKind::RANGE_SLIDER) {
         return Some(slider::render(view, node, surface, viewport, cx));
     }
@@ -1575,6 +1664,13 @@ fn element_content(
                 tab_button(button, selected)
             };
         }
+        if super::keyboard::has_class(node, "menu-trigger") {
+            button = button
+                .role(Role::Button)
+                .aria_expanded(node.tab_selected().unwrap_or(false));
+        } else if super::keyboard::has_class(node, "menu-item") {
+            button = button.role(Role::MenuItem);
+        }
         if let Some(icon) = style::value(node, &surface.utilities, "button-icon", viewport.dark) {
             if icon == "chevron.down" {
                 button = button.flex().items_center().justify_between().child("⌄");
@@ -1633,9 +1729,30 @@ fn element_content(
                     }),
                 );
         }
-        return Some(button.into_any_element());
+        return Some(
+            layout_input::bind_drag_and_drop(button, node, surface, cx).into_any_element(),
+        );
     }
     let mut view = style::apply(view, node, &surface.utilities, viewport);
+    if layout_input::is_fixed_pane(node) {
+        view = view.flex_shrink_0();
+    }
+    if let Some((axis, extent)) = layout_input::preview(surface, node) {
+        view = match axis {
+            layout_input::SplitterAxis::Horizontal => view.w(extent).flex_shrink_0(),
+            layout_input::SplitterAxis::Vertical => view.h(extent).flex_shrink_0(),
+        };
+    }
+    if let Some(drawing) = node.drawing() {
+        return Some(drawing::render(
+            view,
+            node,
+            drawing,
+            surface,
+            cx,
+            viewport.dark,
+        ));
+    }
     if matches!(
         node.kind(),
         NodeKind::NAVIGATION_TITLE | NodeKind::SHEET_TITLE
@@ -1679,6 +1796,9 @@ fn element_content(
         }
         return Some(label.into_any_element());
     }
+    if super::keyboard::has_class(node, "menu-entries") {
+        view = view.role(Role::Menu);
+    }
     if let Some(label) = node.label() {
         let role = match node.kind() {
             NodeKind::TOOLBAR => Role::Toolbar,
@@ -1711,7 +1831,26 @@ fn element_content(
             .flex_1()
             .min_h_0()
             .overflow_y_scroll();
-        let scroll = if node.preserves_viewport() {
+        let virtual_viewport = node.virtual_viewport();
+        let scroll = if let Some(spec) = virtual_viewport {
+            scroll
+                .children(
+                    (spec.start > 0)
+                        .then(|| div().flex_none().h(px(spec.start as f32 * spec.height))),
+                )
+                .children(node.viewport_rows().map(|child| {
+                    div()
+                        .flex_none()
+                        .w_full()
+                        .h(px(spec.height))
+                        .children(element(child, surface, viewport, direction, cx))
+                }))
+                .children((spec.end < spec.total).then(|| {
+                    div()
+                        .flex_none()
+                        .h(px((spec.total - spec.end) as f32 * spec.height))
+                }))
+        } else if node.preserves_viewport() {
             scroll.children(node.viewport_rows().map(|child| {
                 div()
                     .flex()
@@ -1736,8 +1875,10 @@ fn element_content(
         };
         if let Some(handle) = surface.scroll_handles.get(&node.id()) {
             let scroll = scroll.track_scroll(handle).into_any_element();
-            if let Some(restore) = surface.viewport_restore.get(&node.id()) {
-                return Some(viewport::restore(scroll, handle.clone(), *restore));
+            let restore = surface.viewport_restore.get(&node.id()).copied();
+            let observe = virtual_viewport.map(|spec| (node.id(), spec, cx.entity().downgrade()));
+            if restore.is_some() || observe.is_some() {
+                return Some(viewport::track(scroll, handle.clone(), restore, observe));
             }
             return Some(scroll);
         }
@@ -2050,7 +2191,10 @@ fn collect_button_keys(node: &DesktopNode, out: &mut BTreeSet<ButtonFocusKey>) {
         return;
     }
     if node.is_enabled()
-        && (matches!(node.kind(), NodeKind::SUBMIT_BUTTON | NodeKind::RADIO)
+        && (node
+            .drawing()
+            .is_some_and(|drawing| !drawing.marks.is_empty())
+            || matches!(node.kind(), NodeKind::SUBMIT_BUTTON | NodeKind::RADIO)
             || (matches!(node.kind(), NodeKind::BUTTON | NodeKind::CANCEL_BUTTON)
                 && node.tap_action().is_some())
             || (matches!(

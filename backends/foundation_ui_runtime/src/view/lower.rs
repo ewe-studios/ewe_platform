@@ -375,6 +375,7 @@ impl Builder<'_> {
                     "tap" => EventId::TAP,
                     "change" => EventId::CHANGE,
                     "submit" => EventId::SUBMIT,
+                    "viewport" => EventId::SCROLL_VIEWPORT,
                     "focus" => EventId::FOCUS,
                     "blur" => EventId::BLUR,
                     _ => {

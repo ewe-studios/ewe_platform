@@ -42,8 +42,10 @@ The theme regression passes six checks. The wire and vocabulary suite passes 99 
 The named cancel frame regression passes on macOS and Linux.
 See [the separate cancel check](../desktop-cancel-binding/progress.md).
 
-The tests use the local action path and desktop frames. Native announcements, screen reader actions,
-host viewport input, system clipboard access, and Server delivery need independent results.
+The first tests use the local action path and desktop frames.
+The follow-up exercises a simulated desktop viewport and a server action dispatcher.
+See the [viewport and remote action results](../desktop-otp-popup-viewport/progress.md).
+Native announcements, screen reader actions, and system clipboard access need independent results.
 
 ## Linux acceptance
 
@@ -71,7 +73,4 @@ After that result, the public library adds the six controls below.
 
 ## Open desktop gaps
 
-- Scroll input and preserved row offsets need a named desktop viewport connection. [Issue #2356](https://github.com/ewe-studios/ewe_platform/issues/2356)
-- Popovers, cards, and hints need placement relative to the named opener. [Issue #2357](https://github.com/ewe-studios/ewe_platform/issues/2357)
-- The desktop verification field needs automatic submission after the final valid digit. [Issue #2358](https://github.com/ewe-studios/ewe_platform/issues/2358)
 - Native accessibility delivery for live regions has a separate check. [Issue #2354](https://github.com/ewe-studios/ewe_platform/issues/2354)

@@ -16,10 +16,12 @@ use foundation_ui::{
 };
 use foundation_ui_runtime::action::ActionRef;
 use foundation_ui_wire::{
-    vocab, writer::columnar_rows, Alignment, Axis, EventId, LengthT, LengthUnit, LiveMountT,
-    MobileOperation, NodeKind, Operation, OwnedFrame, Place, PlacementKind, PropId, PropValueT,
-    SelectorKind, SetPropT, SetTextT, TargetSelector, UiOperation, UiOperationT, WebOperation,
-    WireLimits,
+    Alignment, Axis, EventId, LengthT, LengthUnit, LiveMountT, MobileOperation, NodeKind,
+    Operation, OwnedFrame, Place, PlacementKind, PropId, PropValueT, SelectorKind, SetPropT,
+    SetTextT, TargetSelector, UiOperation, UiOperationT, WebOperation, WireLimits,
+    drawing::{Drawing, unpack_drawing},
+    vocab,
+    writer::columnar_rows,
 };
 
 /// The validated root of a Foundation desktop view.
@@ -61,6 +63,16 @@ pub enum DesktopDirection {
     RightToLeft,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct VirtualViewport {
+    pub height: f32,
+    pub total: usize,
+    pub start: usize,
+    pub end: usize,
+    pub limit: usize,
+    pub jump: Option<usize>,
+}
+
 /// A renderable node from a verified Foundation desktop view.
 #[derive(Clone)]
 pub struct DesktopNode {
@@ -72,6 +84,7 @@ pub struct DesktopNode {
     direction: Option<DesktopDirection>,
     text: Option<String>,
     image_source: Option<String>,
+    drawing: Option<Arc<Drawing>>,
     kind: NodeKind,
     axis: Axis,
     alignment: Option<Alignment>,
@@ -83,6 +96,7 @@ pub struct DesktopNode {
     hidden: bool,
     tap: Option<String>,
     change: Option<String>,
+    viewport_action: Option<String>,
     submit: Option<String>,
     placeholder: Option<String>,
     parent: u32,
@@ -621,6 +635,7 @@ fn register_node(
                 direction: None,
                 text: None,
                 image_source: None,
+                drawing: None,
                 kind,
                 axis: Axis::Vertical,
                 alignment: None,
@@ -632,6 +647,7 @@ fn register_node(
                 hidden: false,
                 tap: None,
                 change: None,
+                viewport_action: None,
                 submit: None,
                 placeholder: None,
                 parent: 0,
@@ -666,6 +682,7 @@ fn apply(
                 NodeKind::STACK
                     | NodeKind::TEXT
                     | NodeKind::IMAGE
+                    | NodeKind::DRAWING_SURFACE
                     | NodeKind::SCROLL
                     | NodeKind::NAVIGATION_TITLE
                     | NodeKind::SHEET_TITLE
@@ -737,6 +754,9 @@ fn apply(
                 ) => {
                     node.change = Some(reference);
                 }
+                (NodeKind::SCROLL, EventId::SCROLL_VIEWPORT) => {
+                    node.viewport_action = Some(reference);
+                }
                 (
                     NodeKind::TEXT_INPUT | NodeKind::SEARCH_INPUT | NodeKind::TEXTAREA,
                     EventId::SUBMIT,
@@ -806,6 +826,11 @@ fn set_property(
         }
         (PropId::SOURCE, PropValueT::Text(value)) if node.kind == NodeKind::IMAGE => {
             node.image_source = value.v;
+        }
+        (PropId::DRAWING, PropValueT::Drawing(value)) if node.kind == NodeKind::DRAWING_SURFACE => {
+            node.drawing = Some(Arc::new(
+                unpack_drawing(&value).ok_or_else(|| malformed("Invalid drawing geometry"))?,
+            ));
         }
         (PropId::AXIS, PropValueT::Axis(value))
             if matches!(value.v, Axis::Vertical | Axis::Horizontal) =>
@@ -981,6 +1006,10 @@ impl DesktopView {
 }
 
 impl DesktopNode {
+    pub(super) fn drawing(&self) -> Option<&Arc<Drawing>> {
+        self.drawing.as_ref()
+    }
+
     /// The internal Foundation wire identity.
     #[must_use]
     pub fn id(&self) -> u32 {
@@ -1108,6 +1137,55 @@ impl DesktopNode {
                 .classes()
                 .split_ascii_whitespace()
                 .any(|class| class == foundation_ui::shared::rows::PRESERVE_VIEWPORT_CLASS)
+    }
+
+    /// The registered viewport action for an enabled scroll region.
+    pub fn viewport_action(&self) -> Option<&str> {
+        self.viewport_action.as_deref().filter(|_| self.enabled)
+    }
+
+    pub(super) fn viewport_event(&self, value: String) -> EventInput {
+        EventInput {
+            node_id: self.id,
+            event_name: "viewport".to_owned(),
+            value,
+            checked: false,
+            parent_node: self.parent,
+            state: self.state.clone(),
+        }
+    }
+
+    pub(super) fn virtual_viewport(&self) -> Option<VirtualViewport> {
+        use foundation_ui::shared::rows::{VIRTUAL_JUMP_CLASS, VIRTUAL_VIEWPORT_CLASS};
+
+        self.viewport_action()?;
+        let classes = self.classes();
+        let settings = classes
+            .split_ascii_whitespace()
+            .find_map(|class| class.strip_prefix(VIRTUAL_VIEWPORT_CLASS))?;
+        let mut parts = settings.split('-');
+        let height = parts.next()?.parse::<u32>().ok()?;
+        let total = parts.next()?.parse().ok()?;
+        let start = parts.next()?.parse().ok()?;
+        let end = parts.next()?.parse().ok()?;
+        let limit = parts.next()?.parse().ok()?;
+        if parts.next().is_some() || height == 0 || limit == 0 || start > end || end > total {
+            return None;
+        }
+        let jump = classes.split_ascii_whitespace().find_map(|class| {
+            class
+                .strip_prefix(VIRTUAL_JUMP_CLASS)?
+                .parse::<usize>()
+                .ok()
+        });
+        Some(VirtualViewport {
+            height: height as f32,
+            total,
+            start,
+            end,
+            limit,
+            jump,
+        })
     }
 
     pub(super) fn viewport_rows(&self) -> impl Iterator<Item = &Self> {

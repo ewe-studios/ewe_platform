@@ -7,17 +7,21 @@ use gpui::{
     IntoElement, LayoutId, Pixels, ScrollHandle, Window,
 };
 
-use super::DesktopNode;
+use foundation_ui::shared::rows::VirtualListViewport;
+
+use super::{DesktopNode, Surface};
+use crate::desktop::view::VirtualViewport;
+use gpui::WeakEntity;
 
 pub(super) struct Anchor {
     region: String,
-    row: String,
+    row: Option<String>,
     inset: Pixels,
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct Restore {
-    row: usize,
+    row: Option<usize>,
     inset: Pixels,
 }
 
@@ -41,10 +45,16 @@ fn capture_into(
         .flatten()
     {
         let (index, inset) = handle.logical_scroll_top();
-        if let Some(row) = node.viewport_rows().nth(index).and_then(DesktopNode::name) {
+        let (row, inset) = if node.virtual_viewport().is_some() {
+            (None, handle.offset().y)
+        } else {
+            let row = node.viewport_rows().nth(index).and_then(DesktopNode::name);
+            (row.map(str::to_owned), inset)
+        };
+        if row.is_some() || node.virtual_viewport().is_some() {
             anchors.push(Anchor {
                 region: region.to_owned(),
-                row: row.to_owned(),
+                row,
                 inset,
             });
         }
@@ -59,9 +69,14 @@ pub(super) fn resolve(node: &DesktopNode, anchors: Vec<Anchor>) -> BTreeMap<u32,
         .into_iter()
         .filter_map(|anchor| {
             let region = named_viewport(node, &anchor.region)?;
-            let row = region
-                .viewport_rows()
-                .position(|row| row.name() == Some(anchor.row.as_str()))?;
+            let row = match anchor.row {
+                Some(name) => Some(
+                    region
+                        .viewport_rows()
+                        .position(|row| row.name() == Some(&name))?,
+                ),
+                None => None,
+            };
             Some((
                 region.id(),
                 Restore {
@@ -71,6 +86,44 @@ pub(super) fn resolve(node: &DesktopNode, anchors: Vec<Anchor>) -> BTreeMap<u32,
             ))
         })
         .collect()
+}
+
+pub(super) fn resolve_jumps(
+    root: &DesktopNode,
+    previous: &mut BTreeMap<String, usize>,
+    restores: &mut BTreeMap<u32, Restore>,
+) {
+    let mut next = BTreeMap::new();
+    collect_jumps(root, previous, &mut next, restores);
+    *previous = next;
+}
+
+fn collect_jumps(
+    node: &DesktopNode,
+    previous: &BTreeMap<String, usize>,
+    next: &mut BTreeMap<String, usize>,
+    restores: &mut BTreeMap<u32, Restore>,
+) {
+    if node.is_hidden() {
+        return;
+    }
+    if let Some((name, spec)) = node.name().zip(node.virtual_viewport()) {
+        if let Some(row) = spec.jump.filter(|&row| row < spec.total) {
+            next.insert(name.to_owned(), row);
+            if previous.get(name) != Some(&row) {
+                restores.insert(
+                    node.id(),
+                    Restore {
+                        row: None,
+                        inset: px(-(row as f32) * spec.height),
+                    },
+                );
+            }
+        }
+    }
+    for child in node.children() {
+        collect_jumps(child, previous, next, restores);
+    }
 }
 
 fn named_viewport<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {
@@ -85,11 +138,17 @@ fn named_viewport<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNo
         .find_map(|child| named_viewport(child, name))
 }
 
-pub(super) fn restore(element: AnyElement, handle: ScrollHandle, restore: Restore) -> AnyElement {
+pub(super) fn track(
+    element: AnyElement,
+    handle: ScrollHandle,
+    restore: Option<Restore>,
+    observe: Option<(u32, VirtualViewport, WeakEntity<Surface>)>,
+) -> AnyElement {
     RestoreElement {
         element,
         handle,
         restore,
+        observe,
     }
     .into_any_element()
 }
@@ -97,7 +156,8 @@ pub(super) fn restore(element: AnyElement, handle: ScrollHandle, restore: Restor
 struct RestoreElement {
     element: AnyElement,
     handle: ScrollHandle,
-    restore: Restore,
+    restore: Option<Restore>,
+    observe: Option<(u32, VirtualViewport, WeakEntity<Surface>)>,
 }
 
 impl Element for RestoreElement {
@@ -132,14 +192,45 @@ impl Element for RestoreElement {
         cx: &mut App,
     ) {
         self.element.prepaint(window, cx);
-        if let Some(row) = self.handle.bounds_for_item(self.restore.row) {
+        if let Some(restore) = self.restore {
             let old = self.handle.offset();
-            let max_offset = self.handle.max_offset().y;
-            let offset = (self.handle.bounds().top() - row.top() + self.restore.inset)
-                .clamp(-max_offset, px(0.));
-            if old.y != offset {
-                self.handle.set_offset(point(old.x, offset));
-                window.defer(cx, |window, _| window.refresh());
+            let offset = match restore.row {
+                Some(index) => self
+                    .handle
+                    .bounds_for_item(index)
+                    .map(|row| self.handle.bounds().top() - row.top() + restore.inset),
+                None => Some(restore.inset),
+            };
+            if let Some(offset) = offset {
+                let offset = offset.clamp(-self.handle.max_offset().y, px(0.));
+                if old.y != offset {
+                    self.handle.set_offset(point(old.x, offset));
+                    window.defer(cx, |window, _| window.refresh());
+                }
+            }
+        }
+        if let Some((id, spec, surface)) = &self.observe {
+            let offset = f32::from(-self.handle.offset().y);
+            let height = f32::from(self.handle.bounds().size.height);
+            if height <= 0. || spec.total == 0 {
+                return;
+            }
+            let first = ((offset / spec.height).floor() as usize).min(spec.total - 1);
+            let end = (((offset + height) / spec.height).ceil() as usize)
+                .min(spec.total)
+                .min(first.saturating_add(spec.limit));
+            let range = VirtualListViewport::new(first, end)
+                .filter(|_| (first, end) != (spec.start, spec.end));
+            if let Some(range) = range {
+                let id = *id;
+                let surface = surface.clone();
+                window.defer(cx, move |window, cx| {
+                    if let Some(surface) = surface.upgrade() {
+                        surface.update(cx, |surface, cx| {
+                            surface.scroll_viewport(id, range, window, cx);
+                        });
+                    }
+                });
             }
         }
     }

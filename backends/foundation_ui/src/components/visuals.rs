@@ -9,9 +9,13 @@ use alloc::{
 };
 use core::num::{NonZeroU32, NonZeroUsize};
 
-use foundation_ui_traits::{Html, HtmlText};
+use foundation_ui_traits::{
+    drawing::{Drawing, DrawingCommand, DrawingFit, DrawingMark},
+    Html, HtmlText,
+};
 
 use super::Picture;
+use crate::shared::plot::LinearScale;
 
 /// Text, a dot, or a named icon for a badge.
 #[derive(Clone, Debug)]
@@ -526,7 +530,7 @@ impl Marker {
     }
 }
 
-fn set_text(element: &mut Html, text: HtmlText) {
+pub(super) fn set_text(element: &mut Html, text: HtmlText) {
     element.children.push(Html {
         text: Some(text),
         ..Html::new()
@@ -590,9 +594,19 @@ impl BarChart {
             false,
         );
         set_text(&mut summary, self.summary.clone());
-        root.children.push(summary);
         let minimum = values.iter().map(|bar| bar.value).min().unwrap_or(0).min(0);
         let maximum = values.iter().map(|bar| bar.value).max().unwrap_or(0).max(0);
+        for bar in values {
+            set_text(&mut summary, ". ".into());
+            set_text(&mut summary, bar.label.clone());
+            set_text(&mut summary, format!(": {}", bar.value).into());
+        }
+        root.children.push(summary);
+        if let Some(scale) = LinearScale::new(minimum as f64, maximum as f64) {
+            let marks = bar_marks(values, scale);
+            root.children
+                .push(drawing_surface(&self.name, DrawingFit::Stretch, marks));
+        }
         let range = u128::from(minimum.unsigned_abs()) + u128::from(maximum.unsigned_abs());
         for bar in values {
             let mut row = Html::view_element("Stack", vec![], false);
@@ -621,6 +635,90 @@ impl BarChart {
         }
         root
     }
+}
+
+fn bar_marks(values: &[BarValue], scale: LinearScale) -> Vec<DrawingMark> {
+    let zero = scale.fraction(0.0).unwrap_or(0.0) as f32;
+    let count = values.len() as f32;
+    values
+        .iter()
+        .enumerate()
+        .filter_map(|(index, bar)| {
+            if bar.value == 0 {
+                return None;
+            }
+            let end = scale.fraction(bar.value as f64)? as f32;
+            let row = index as f32;
+            let top = (row + 0.2) / count;
+            let bottom = (row + 0.8) / count;
+            let color = if bar.value < 0 {
+                0xBC493AFF
+            } else {
+                0x3574B9FF
+            };
+            Some(polygon(
+                bar.name.to_string(),
+                color,
+                0.0,
+                &[[zero, top], [end, top], [end, bottom], [zero, bottom]],
+            ))
+        })
+        .collect()
+}
+
+pub(super) fn polygon(
+    name: String,
+    color: u32,
+    stroke_width: f32,
+    points: &[[f32; 2]],
+) -> DrawingMark {
+    let commands = points
+        .iter()
+        .enumerate()
+        .map(|(index, &point)| {
+            if index == 0 {
+                DrawingCommand::Move(point)
+            } else {
+                DrawingCommand::Line(point)
+            }
+        })
+        .chain(core::iter::once(DrawingCommand::Close))
+        .collect();
+    DrawingMark {
+        name,
+        color,
+        stroke_width,
+        commands,
+    }
+}
+
+pub(super) fn drawing_surface(name: &str, fit: DrawingFit, marks: Vec<DrawingMark>) -> Html {
+    let drawing = Drawing { fit, marks };
+    Html::view_element(
+        "DrawingSurface",
+        vec![
+            ("id".into(), format!("{name}-plot").into()),
+            ("width".into(), "100%".into()),
+            ("height".into(), "180".into()),
+            ("drawing".into(), drawing.to_attribute().into()),
+        ],
+        false,
+    )
+}
+
+pub(super) fn datum_mark(name: String, color: u32, [x, y]: [f32; 2]) -> DrawingMark {
+    let radius = 0.012;
+    polygon(
+        name,
+        color,
+        0.0,
+        &[
+            [(x - radius).max(0.0), y],
+            [x, (y - radius).max(0.0)],
+            [(x + radius).min(1.0), y],
+            [x, (y + radius).min(1.0)],
+        ],
+    )
 }
 
 fn bar_part(hundredths: u128, class: &'static str) -> Html {
@@ -739,6 +837,34 @@ impl RadarChart {
             ],
             false,
         );
+        let mut marks = Vec::new();
+        for (index, series) in series.iter().enumerate() {
+            let points = self
+                .vertices(series)
+                .into_iter()
+                .map(|[x, y]| {
+                    [
+                        ((x + 1.0) * 0.46 + 0.04) as f32,
+                        ((y + 1.0) * 0.46 + 0.04) as f32,
+                    ]
+                })
+                .collect::<Vec<_>>();
+            let colors = [0x3574B9FF, 0xBC493AFF, 0x2C7956FF, 0x8A58A9FF];
+            let color = colors[index % colors.len()];
+            if points.len() >= 3 {
+                marks.push(polygon(series.name.to_string(), color, 0.015, &points));
+            }
+            marks.extend(points.into_iter().zip(&self.axes).map(|(point, axis)| {
+                datum_mark(format!("{}-{}", series.name, axis.name), color, point)
+            }));
+        }
+        root.children
+            .push(drawing_surface(&self.name, DrawingFit::Contain, marks));
+        let mut summary = Html::view_element(
+            "Text",
+            vec![("id".into(), format!("{}-summary", self.name).into())],
+            false,
+        );
         for series in series {
             let mut row = Html::view_element(
                 "Stack",
@@ -748,15 +874,21 @@ impl RadarChart {
                 ],
                 false,
             );
+            set_text(&mut summary, series.label.clone());
             for (axis, value) in self.axes.iter().zip(&series.values) {
                 let name = format!("{}-{}", series.name, axis.name);
                 let mut point = Html::view_element("Text", vec![("id".into(), name.into())], false);
                 set_text(&mut point, axis.label.clone());
                 set_text(&mut point, format!(": {value}").into());
                 row.children.push(point);
+                set_text(&mut summary, ". ".into());
+                set_text(&mut summary, axis.label.clone());
+                set_text(&mut summary, format!(": {value}").into());
             }
+            set_text(&mut summary, ". ".into());
             root.children.push(row);
         }
+        root.children.push(summary);
         root
     }
 }

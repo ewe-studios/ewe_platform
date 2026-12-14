@@ -29,6 +29,8 @@ enum Kind {
     Native,
     Split,
     LockedSplit,
+    #[cfg(feature = "desktop-headless-tests")]
+    Keyboard,
 }
 
 struct MenuFixture(Mutex<State>);
@@ -37,6 +39,7 @@ struct MenuFixture(Mutex<State>);
 struct State {
     kind: Kind,
     open: bool,
+    nested_open: bool,
     count: usize,
     result: &'static str,
 }
@@ -62,6 +65,39 @@ fn view(state: State) -> Html {
         )
         .render(state.open),
         Kind::Native => native_menu_definition().render(state.open),
+        #[cfg(feature = "desktop-headless-tests")]
+        Kind::Keyboard => {
+            let nested = Menu::new(
+                "workspace-commands",
+                "Workspace commands",
+                Button::new(
+                    "workspace-trigger",
+                    "Workspace",
+                    "host:desktop_menu_fixture_open",
+                )
+                .with_value("workspace"),
+                vec![MenuEntry::Command(MenuCommand::new(
+                    "search-menu-item",
+                    "Search",
+                    choose,
+                    "search",
+                ))],
+            );
+            NativeMenu::new(Menu::new(
+                "commands",
+                "Commands",
+                trigger,
+                vec![
+                    MenuEntry::Command(
+                        MenuCommand::new("locked-menu-item", "Locked", choose, "locked")
+                            .with_enabled(false),
+                    ),
+                    MenuEntry::Submenu(nested, state.nested_open),
+                ],
+            ))
+            .render(state.open)
+        }
+
         Kind::Split | Kind::LockedSplit => {
             let options = Menu::new(
                 "export-menu",
@@ -137,8 +173,16 @@ impl RenderPlatform for Index {
 
 #[foundation_ui_runtime::view_defaults(name = "desktop_menu_fixture_open")]
 impl RenderPlatform for OpenMenu {
-    async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
-        update(ctx, |state| state.open = !state.open).await
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        update(ctx, |state| {
+            if event.input_value == "workspace" {
+                state.nested_open = !state.nested_open;
+            } else {
+                state.open = !state.open;
+                state.nested_open = false;
+            }
+        })
+        .await
     }
 }
 
@@ -147,6 +191,7 @@ impl RenderPlatform for Choose {
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         update(ctx, |state| {
             state.open = false;
+            state.nested_open = false;
             state.count += 1;
             state.result = match event.input_value.as_str() {
                 "search" => "Search selected",
@@ -185,6 +230,7 @@ async fn mount(kind: Kind) -> (Arc<NativeCore>, DesktopView) {
     ctx.store(MenuFixture(Mutex::new(State {
         kind,
         open: false,
+        nested_open: false,
         count: 0,
         result: "Ready",
     })));
@@ -329,4 +375,50 @@ async fn dropdown_button_keeps_primary_action_and_menu_trigger_separate() {
         .unwrap()
         .tap_action()
         .is_none());
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn nested_menu_keys_restore_focus_and_share_the_shortcut_action() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+    let (core, view) = mount(Kind::Keyboard).await;
+    let mut host = HeadlessDesktop::open_with_core(view, Some(core), size(px(400.0), px(260.0)));
+    host.bind_key(gpui::KeyBinding::new(
+        "ctrl-f",
+        NativeMenuCommand::new(
+            "search-menu-item".into(),
+            "host:desktop_menu_fixture_choose".into(),
+            "search".into(),
+        ),
+        None,
+    ));
+
+    assert!(host.focus_named("menu-trigger"));
+    host.press_key("down");
+    host.redraw();
+    assert_eq!(host.focused_name().as_deref(), Some("workspace-trigger"));
+    host.press_key("right");
+    host.redraw();
+    assert_eq!(host.focused_name().as_deref(), Some("search-menu-item"));
+    host.press_key("escape");
+    host.redraw();
+    assert_eq!(host.focused_name().as_deref(), Some("workspace-trigger"));
+    assert_eq!(host.named_text("count").as_deref(), Some("0"));
+    host.press_key("right");
+    host.press_key("enter");
+    host.redraw();
+    assert_eq!(host.focused_name().as_deref(), Some("menu-trigger"));
+    assert_eq!(
+        host.named_text("result").as_deref(),
+        Some("Search selected")
+    );
+    assert_eq!(host.named_text("count").as_deref(), Some("1"));
+    host.press_key("ctrl-f");
+    host.redraw();
+    assert_eq!(host.focused_name().as_deref(), Some("menu-trigger"));
+    assert_eq!(
+        host.named_text("result").as_deref(),
+        Some("Search selected")
+    );
+    assert_eq!(host.named_text("count").as_deref(), Some("2"));
 }

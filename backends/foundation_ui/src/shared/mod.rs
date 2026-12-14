@@ -6,10 +6,12 @@ pub mod whole_number;
 
 pub mod tabs;
 
+pub mod layout;
 pub mod rows;
 
 pub mod attachment;
 pub mod carousel;
+pub mod plot;
 
 pub mod slider;
 

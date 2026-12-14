@@ -30,6 +30,7 @@ const PROPS: &[(PropId, PropKind)] = &[
     (PropId::RANGE_STEP, PropKind::Text),
     (PropId::EXPANDED, PropKind::Bool),
     (PropId::SLIDER_SCALE, PropKind::Text),
+    (PropId::DRAWING, PropKind::Drawing),
 ];
 
 #[test]
@@ -81,6 +82,7 @@ fn check_prop_accepts_only_the_table_kind() {
                 v: Some("8px".into())
             }))),
         ),
+        (Some(PropKind::Drawing), PropValueT::Drawing(Box::default())),
     ];
     for (found, value) in &cases {
         assert_eq!(value_kind(value), *found);

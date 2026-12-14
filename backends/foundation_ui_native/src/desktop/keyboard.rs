@@ -46,6 +46,24 @@ impl DesktopControlKey {
     }
 }
 
+pub(super) fn has_class(node: &DesktopNode, class: &str) -> bool {
+    node.classes()
+        .split_ascii_whitespace()
+        .any(|name| name == class)
+}
+
+fn is_menu(node: &DesktopNode) -> bool {
+    has_class(node, "menu")
+}
+
+fn is_open_menu(node: &DesktopNode) -> bool {
+    is_menu(node) && picker_trigger(node).and_then(DesktopNode::tab_selected) == Some(true)
+}
+
+fn is_popup_control(node: &DesktopNode) -> bool {
+    is_picker(node) || is_menu(node)
+}
+
 fn is_picker(node: &DesktopNode) -> bool {
     matches!(
         node.kind(),
@@ -64,6 +82,23 @@ fn picker_trigger(picker: &DesktopNode) -> Option<&DesktopNode> {
         .children()
         .first()
         .filter(|node| node.kind() == NodeKind::BUTTON && !node.is_hidden())
+}
+
+fn menu_commands(menu: &DesktopNode) -> impl Iterator<Item = &DesktopNode> {
+    menu.children()
+        .get(1)
+        .filter(|entries| !entries.is_hidden())
+        .into_iter()
+        .flat_map(DesktopNode::children)
+        .filter(|item| !item.is_hidden() && item.is_enabled())
+        .filter_map(|item| {
+            if is_menu(item) {
+                picker_trigger(item)
+            } else {
+                Some(item)
+            }
+        })
+        .filter(|item| item.tap_action().is_some())
 }
 
 fn find_scope(
@@ -100,7 +135,74 @@ fn find_scope(
 
 impl DesktopView {
     pub(super) fn owns_picker_focus(&self, id: u32) -> bool {
-        find_scope(self.root(), id, DesktopDirection::default(), is_picker).is_some()
+        find_scope(
+            self.root(),
+            id,
+            DesktopDirection::default(),
+            is_popup_control,
+        )
+        .is_some()
+    }
+
+    pub(super) fn owns_menu_focus(&self, id: u32) -> bool {
+        find_scope(self.root(), id, DesktopDirection::default(), is_menu).is_some()
+    }
+
+    pub(super) fn menu_key_action(
+        &self,
+        focused: u32,
+        key: DesktopControlKey,
+    ) -> Option<(&str, EventInput)> {
+        let scope = if key == DesktopControlKey::Escape {
+            is_open_menu
+        } else {
+            is_menu
+        };
+        let (menu, _, direction) =
+            find_scope(self.root(), focused, DesktopDirection::default(), scope)?;
+        let trigger = picker_trigger(menu)?;
+        if key == DesktopControlKey::Escape {
+            return trigger.tap_action();
+        }
+        let open_key = key == DesktopControlKey::Down
+            || key.forward(Axis::Horizontal, direction) == Some(true);
+        if !is_open_menu(menu) && open_key && trigger.id() == focused {
+            return trigger.tap_action();
+        }
+        if key.forward(Axis::Horizontal, direction) == Some(false)
+            && is_open_menu(menu)
+            && find_scope(
+                self.root(),
+                menu.parent(),
+                DesktopDirection::default(),
+                is_open_menu,
+            )
+            .is_some()
+        {
+            return trigger.tap_action();
+        }
+        None
+    }
+
+    pub(super) fn menu_key_target(&self, focused: u32, key: DesktopControlKey) -> Option<u32> {
+        let forward = key.forward(Axis::Vertical, DesktopDirection::default())?;
+        let (menu, _, _) = find_scope(
+            self.root(),
+            focused,
+            DesktopDirection::default(),
+            is_open_menu,
+        )?;
+        let entries = menu_commands(menu).collect::<Vec<_>>();
+        let trigger = picker_trigger(menu)?;
+        if focused == trigger.id() {
+            return if forward {
+                entries.first()
+            } else {
+                entries.last()
+            }
+            .map(|node| node.id());
+        }
+        adjacent(&entries, focused, forward).map(DesktopNode::id)
     }
 
     /// Resolve a picker key to the same open or close action as its named trigger.
@@ -245,17 +347,18 @@ impl DesktopPickerFocus {
         let mut current = Vec::new();
         collect_pickers(view.root(), &mut current);
         let focus = focused.and_then(|id| {
-            let before = self
-                .previous
+            self.previous
                 .iter()
                 .rev()
-                .find(|picker| picker.members.contains(&id))?;
-            let after = current.iter().find(|picker| picker.name == before.name)?;
-            match (before.open, after.open) {
-                (false, true) => Some(after.focus_on_open),
-                (true, false) => Some(after.trigger),
-                _ => None,
-            }
+                .filter(|picker| picker.members.contains(&id))
+                .find_map(|before| {
+                    let after = current.iter().find(|picker| picker.name == before.name)?;
+                    match (before.open, after.open) {
+                        (false, true) => Some(after.focus_on_open),
+                        (true, false) => Some(after.trigger),
+                        _ => None,
+                    }
+                })
         });
         self.previous = current;
         focus
@@ -266,22 +369,27 @@ fn collect_pickers(node: &DesktopNode, scopes: &mut Vec<PickerScope>) {
     if node.is_hidden() || !node.is_enabled() {
         return;
     }
-    if is_picker(node) {
+    if is_popup_control(node) {
         if let (Some(name), Some(trigger)) = (node.name(), picker_trigger(node)) {
             let mut members = Vec::new();
             collect_members(node, &mut members);
-            let focus_on_open = node
-                .children()
-                .iter()
-                .find(|child| {
+            let first = if is_menu(node) {
+                menu_commands(node).next()
+            } else {
+                node.children().iter().find(|child| {
                     child.kind() == NodeKind::SEARCH_INPUT
                         && child.is_enabled()
                         && !child.is_hidden()
                 })
-                .map_or(trigger.id(), DesktopNode::id);
+            };
+            let focus_on_open = first.map_or(trigger.id(), DesktopNode::id);
             scopes.push(PickerScope {
                 name: name.to_owned(),
-                open: node.is_expanded(),
+                open: if is_menu(node) {
+                    is_open_menu(node)
+                } else {
+                    node.is_expanded()
+                },
                 trigger: trigger.id(),
                 focus_on_open,
                 members,

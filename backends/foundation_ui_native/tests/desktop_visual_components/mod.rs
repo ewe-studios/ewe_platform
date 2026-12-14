@@ -24,6 +24,7 @@ mod carousel;
 mod language;
 mod menus;
 mod navigation;
+mod navigation_gestures;
 mod visual_details;
 
 struct Fixture(Html);

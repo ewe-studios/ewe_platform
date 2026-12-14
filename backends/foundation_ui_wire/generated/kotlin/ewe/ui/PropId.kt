@@ -33,5 +33,6 @@ class PropId private constructor() {
         const val RANGE_STEP: UShort = 25u
         const val EXPANDED: UShort = 26u
         const val SLIDER_SCALE: UShort = 27u
+        const val DRAWING: UShort = 28u
     }
 }

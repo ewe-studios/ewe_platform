@@ -59,6 +59,7 @@ pub(super) fn prop_text(value: &PropValueT) -> Option<String> {
         PropValueT::Axis(v) => v.v.variant_name()?.into(),
         PropValueT::Bool(v) => v.v.to_string(),
         PropValueT::Text(v) => v.v.clone().unwrap_or_default(),
+        PropValueT::Drawing(v) => crate::drawing::unpack_drawing(v)?.to_attribute(),
         PropValueT::NONE => return None,
     })
 }

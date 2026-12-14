@@ -45,7 +45,12 @@ pub(super) fn typescript(root: &Path) -> TaskResult {
         if text.matches(old).count()!=count {return Err(TaskError::operation("Unexpected generated TypeScript action input"));}
         text=text.replace(old,new);
     }
-    fs::write(path, text).map_err(TaskError::operation)
+    fs::write(path, text).map_err(TaskError::operation)?;
+    let path = root.join("ewe/ui/prop-value.ts");
+    let text = fs::read_to_string(&path).map_err(TaskError::operation)?;
+    let mut normalized = text.lines().map(str::trim_end).collect::<Vec<_>>().join("\n");
+    normalized.push('\n');
+    fs::write(path, normalized).map_err(TaskError::operation)
 }
 
 pub(super) fn swift(root: &Path, vocabulary: &Path) -> TaskResult {

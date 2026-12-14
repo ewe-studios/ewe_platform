@@ -18,19 +18,20 @@ pub const ENUM_MIN_EVENT_ID: u16 = 0;
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
-pub const ENUM_MAX_EVENT_ID: u16 = 5;
+pub const ENUM_MAX_EVENT_ID: u16 = 6;
 #[deprecated(
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_EVENT_ID: [EventId; 6] = [
+pub const ENUM_VALUES_EVENT_ID: [EventId; 7] = [
     EventId::UNKNOWN,
     EventId::TAP,
     EventId::CHANGE,
     EventId::SUBMIT,
     EventId::FOCUS,
     EventId::BLUR,
+    EventId::SCROLL_VIEWPORT,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -44,9 +45,10 @@ impl EventId {
     pub const SUBMIT: Self = Self(3);
     pub const FOCUS: Self = Self(4);
     pub const BLUR: Self = Self(5);
+    pub const SCROLL_VIEWPORT: Self = Self(6);
 
     pub const ENUM_MIN: u16 = 0;
-    pub const ENUM_MAX: u16 = 5;
+    pub const ENUM_MAX: u16 = 6;
     pub const ENUM_VALUES: &'static [Self] = &[
         Self::UNKNOWN,
         Self::TAP,
@@ -54,6 +56,7 @@ impl EventId {
         Self::SUBMIT,
         Self::FOCUS,
         Self::BLUR,
+        Self::SCROLL_VIEWPORT,
     ];
     /// Returns the variant's name or "" if unknown.
     pub fn variant_name(self) -> Option<&'static str> {
@@ -64,6 +67,7 @@ impl EventId {
             Self::SUBMIT => Some("SUBMIT"),
             Self::FOCUS => Some("FOCUS"),
             Self::BLUR => Some("BLUR"),
+            Self::SCROLL_VIEWPORT => Some("SCROLL_VIEWPORT"),
             _ => None,
         }
     }

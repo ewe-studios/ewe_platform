@@ -27,6 +27,96 @@ fn prop(id: PropId, value: PropValueT) -> UiOperationT {
     })))
 }
 
+#[test]
+fn columnar_drawing_keeps_the_generated_geometry_and_rejects_nonfinite_points() {
+    use foundation_ui_wire::drawing::{pack_drawing, Drawing};
+
+    let drawing = Drawing::from_attribute("contain\nseries 334455ff 0.02 M 0 0 L 0.5 1 L 1 0 Z")
+        .expect("Build valid plot data");
+    let mut geometry = pack_drawing(drawing);
+    let row = prop(
+        PropId::DRAWING,
+        PropValueT::Drawing(Box::new(geometry.clone())),
+    );
+    let batch = columnar_batch(core::slice::from_ref(&row)).expect("Encode a drawing row");
+    let mut bytes = flatbuffers::FlatBufferBuilder::new();
+    let root = batch.pack(&mut bytes);
+    bytes.finish_minimal(root);
+    let batch = flatbuffers::root::<ColumnarBatch<'_>>(bytes.finished_data()).unwrap();
+    assert_eq!(columnar_rows(batch).expect("Decode a drawing row"), [row]);
+
+    let frame = unchecked_bytes(batch.unpack());
+    let limit = frame.len() - 1;
+    assert!(matches!(
+        read_frame(&frame, &WireLimits::default().max_frame_bytes(limit)),
+        Err(foundation_ui_wire::WireError::TooLarge { limit: reported, .. }) if reported == limit
+    ));
+
+    let command = &mut geometry.marks.as_mut().unwrap()[0]
+        .commands
+        .as_mut()
+        .unwrap()[1];
+    command.x = f32::NAN;
+    let invalid = prop(PropId::DRAWING, PropValueT::Drawing(Box::new(geometry)));
+    assert!(matches!(
+        columnar_batch(&[invalid]),
+        Err(ColumnarError::InvalidValue { row: 0 })
+    ));
+}
+
+#[test]
+fn older_desktop_keeps_readable_chart_data_with_a_supported_node() {
+    use foundation_ui_wire::{
+        drawing::{pack_drawing, Drawing},
+        Platform,
+    };
+
+    let drawing = Drawing::from_attribute("stretch\nbar 334455ff 0 M 0 0 L 1 1 Z").unwrap();
+    let surface = UiOperationT::CreateNode(Box::new(table!(CreateNodeT {
+        node_id: 4,
+        kind: NodeKind::DRAWING_SURFACE,
+    })));
+    let label = UiOperationT::CreateNode(Box::new(table!(CreateNodeT {
+        node_id: 5,
+        kind: NodeKind::TEXT,
+    })));
+    let rows = [
+        surface,
+        prop(
+            PropId::DRAWING,
+            PropValueT::Drawing(Box::new(pack_drawing(drawing))),
+        ),
+        label.clone(),
+        text(5, Some("Monday: 4")),
+    ];
+    let caps = ClientCaps {
+        vocabulary_version: 17,
+        ..ClientCaps::native_current(Platform::Desktop)
+    };
+    let (bytes, _) = write_messages(
+        vec![batch_message(columnar_batch(&rows).unwrap())],
+        &caps,
+        FrameHeader {
+            stream_id: 7,
+            sequence_id: 20,
+            ack: 5,
+        },
+        &WriterConfig::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        columnar_rows(read_batch(&bytes)).unwrap(),
+        [
+            UiOperationT::CreateNode(Box::new(table!(CreateNodeT {
+                node_id: 4,
+                kind: NodeKind::STACK
+            }))),
+            label,
+            text(5, Some("Monday: 4")),
+        ]
+    );
+}
+
 fn eligible_rows() -> Vec<UiOperationT> {
     vec![
         UiOperationT::CreateNode(Box::new(table!(CreateNodeT {

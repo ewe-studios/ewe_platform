@@ -8,6 +8,10 @@ mod dialog;
 mod fields;
 mod messages;
 mod overlays;
+#[cfg(feature = "desktop-headless-tests")]
+mod server_dialog;
+#[cfg(feature = "desktop-headless-tests")]
+mod virtual_list;
 
 use foundation_core::valtron::valtron_test;
 use foundation_ui_native::{

@@ -8,6 +8,7 @@ import { AlignmentValue, AlignmentValueT } from '../../ewe/ui/alignment-value.js
 import { AxisValue, AxisValueT } from '../../ewe/ui/axis-value.js';
 import { BoolValue, BoolValueT } from '../../ewe/ui/bool-value.js';
 import { ColorToken, ColorTokenT } from '../../ewe/ui/color-token.js';
+import { DrawingValue, DrawingValueT } from '../../ewe/ui/drawing-value.js';
 import { FontToken, FontTokenT } from '../../ewe/ui/font-token.js';
 import { LengthValue, LengthValueT } from '../../ewe/ui/length-value.js';
 import { PropId } from '../../ewe/ui/prop-id.js';
@@ -118,7 +119,7 @@ constructor(
   public nodeId: number = 0,
   public prop: PropId = PropId.UNKNOWN,
   public valueType: PropValue = PropValue.NONE,
-  public value: AlignmentValueT|AxisValueT|BoolValueT|ColorTokenT|FontTokenT|LengthValueT|TextValueT|null = null
+  public value: AlignmentValueT|AxisValueT|BoolValueT|ColorTokenT|DrawingValueT|FontTokenT|LengthValueT|TextValueT|null = null
 ){}
 
 

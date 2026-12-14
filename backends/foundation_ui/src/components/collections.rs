@@ -1,11 +1,17 @@
 //! Named collection controls and bounded row presentation.
 
 use alloc::{borrow::Cow, format, string::String, vec, vec::Vec};
-use core::{num::NonZeroUsize, ops::Range};
+use core::{
+    num::{NonZeroU32, NonZeroUsize},
+    ops::Range,
+};
 
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::Button;
+use crate::shared::rows::{VIRTUAL_JUMP_CLASS, VIRTUAL_VIEWPORT_CLASS};
+
+pub use crate::shared::rows::{InvalidVirtualListViewport, VirtualListViewport};
 
 /// An empty result with an optional recovery action.
 #[derive(Clone, Debug)]
@@ -475,6 +481,16 @@ pub struct VirtualList {
     length: NonZeroUsize,
     start: usize,
     selected: Option<String>,
+    viewport: Option<VirtualViewport>,
+    viewport_length: Option<NonZeroUsize>,
+    jump: Option<usize>,
+    enabled: bool,
+}
+
+#[derive(Clone, Debug)]
+struct VirtualViewport {
+    row_height: NonZeroU32,
+    action: Cow<'static, str>,
 }
 
 impl VirtualList {
@@ -491,26 +507,83 @@ impl VirtualList {
             length,
             start: 0,
             selected: None,
+            viewport: None,
+            viewport_length: None,
+            jump: None,
+            enabled: true,
         }
+    }
+
+    /// Use fixed-height rows and a named action to load the desktop viewport range.
+    #[must_use]
+    pub fn with_viewport(
+        mut self,
+        row_height: NonZeroU32,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        self.viewport = Some(VirtualViewport {
+            row_height,
+            action: action.into(),
+        });
+        self
+    }
+
+    /// Allow or refuse row selection and viewport requests.
+    pub const fn set_enabled(&mut self, enabled: bool) {
+        self.enabled = enabled;
+    }
+
+    /// Return the current row key even when its row is outside the visible range.
+    #[must_use]
+    pub fn selected(&self) -> Option<&str> {
+        self.selected.as_deref()
+    }
+
+    /// Accept the viewport range, clamped to the available rows and configured limit.
+    pub fn update_viewport(&mut self, keys: &[String], viewport: VirtualListViewport) -> bool {
+        if !self.enabled || viewport.first() >= keys.len() {
+            return false;
+        }
+        let first = viewport.first();
+        let end = viewport
+            .end()
+            .min(keys.len())
+            .min(first.saturating_add(self.length.get()));
+        let length = end - first;
+        let changed = self.start != first || self.visible(keys).len() != length;
+        self.start = first;
+        self.viewport_length = NonZeroUsize::new(length);
+        self.jump = None;
+        changed
     }
 
     /// Show the first group of rows without changing the selection.
     pub const fn first_page(&mut self) {
-        self.start = 0;
+        if self.enabled {
+            self.start = 0;
+            self.viewport_length = None;
+            self.jump = Some(0);
+        }
     }
 
     /// Show the group that contains the requested row, if the key exists.
     pub fn reveal(&mut self, keys: &[String], key: &str) -> bool {
+        if !self.enabled {
+            return false;
+        }
         let Some(index) = keys.iter().position(|candidate| candidate == key) else {
             return false;
         };
         self.start = index - index % self.length.get();
+        self.viewport_length = None;
+        self.jump = Some(self.start);
         true
     }
 
     /// Select a key only while it belongs to the current group.
     pub fn select(&mut self, keys: &[String], key: &str) -> bool {
-        if self.selected.as_deref() == Some(key)
+        if !self.enabled
+            || self.selected.as_deref() == Some(key)
             || !self.visible(keys).iter().any(|candidate| candidate == key)
         {
             return false;
@@ -522,17 +595,47 @@ impl VirtualList {
     /// Render the bounded rows in a viewport that preserves their named position.
     #[must_use]
     pub fn render(&self, keys: &[String], label: impl Fn(&str) -> HtmlText) -> Html {
-        scroll_rows(
+        let rows = self.visible(keys);
+        let mut list = scroll_rows(
             self.name.clone(),
-            self.visible(keys)
-                .iter()
-                .map(|key| row(key, label(key), &self.action, self.selected.as_deref())),
-        )
+            rows.iter().map(|key| {
+                let button = Button::new(key.clone(), label(key), self.action.clone());
+                button
+                    .with_selected(self.selected() == Some(key))
+                    .render(self.enabled)
+            }),
+        );
+        if self.enabled {
+            if let Some(viewport) = &self.viewport {
+                let start = self.start.min(keys.len());
+                let end = start + rows.len();
+                let mut classes = format!(
+                    "{} {VIRTUAL_VIEWPORT_CLASS}{}-{}-{start}-{end}-{}",
+                    crate::shared::rows::PRESERVE_VIEWPORT_CLASS,
+                    viewport.row_height,
+                    keys.len(),
+                    self.length,
+                );
+                if let Some(row) = self.jump {
+                    use core::fmt::Write;
+                    write!(classes, " {VIRTUAL_JUMP_CLASS}{row}").expect("Write to a string");
+                }
+                list.attributes
+                    .retain(|(name, _)| name.name() != Some("class"));
+                list.attributes.push(("class".into(), classes.into()));
+                list.attributes
+                    .push(("ewe:on:viewport".into(), viewport.action.clone().into()));
+            }
+        } else {
+            list.attributes.push(("enabled".into(), "false".into()));
+        }
+        list
     }
 
     fn visible<'a>(&self, keys: &'a [String]) -> &'a [String] {
         let start = self.start.min(keys.len());
-        let end = start.saturating_add(self.length.get()).min(keys.len());
+        let count = self.viewport_length.unwrap_or(self.length).get();
+        let end = start.saturating_add(count).min(keys.len());
         &keys[start..end]
     }
 }

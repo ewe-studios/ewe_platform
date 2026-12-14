@@ -114,8 +114,9 @@ public enum ewe_ui_PropId: UInt16, Enum, Verifiable {
   case rangeStep = 25
   case expanded = 26
   case sliderScale = 27
+  case drawing = 28
 
-  public static var max: ewe_ui_PropId { return .sliderScale }
+  public static var max: ewe_ui_PropId { return .drawing }
   public static var min: ewe_ui_PropId { return .unknown }
 }
 
@@ -130,8 +131,9 @@ public enum ewe_ui_EventId: UInt16, Enum, Verifiable {
   case submit = 3
   case focus = 4
   case blur = 5
+  case scrollViewport = 6
 
-  public static var max: ewe_ui_EventId { return .blur }
+  public static var max: ewe_ui_EventId { return .scrollViewport }
   public static var min: ewe_ui_EventId { return .unknown }
 }
 
@@ -212,6 +214,32 @@ public enum ewe_ui_Axis: UInt8, Enum, Verifiable {
 }
 
 
+public enum ewe_ui_DrawingFit: UInt8, Enum, Verifiable {
+  public typealias T = UInt8
+  public static var byteSize: Int { return MemoryLayout<UInt8>.size }
+  public var value: UInt8 { return self.rawValue }
+  case stretch = 0
+  case contain = 1
+
+  public static var max: ewe_ui_DrawingFit { return .contain }
+  public static var min: ewe_ui_DrawingFit { return .stretch }
+}
+
+
+public enum ewe_ui_DrawingVerb: UInt8, Enum, Verifiable {
+  public typealias T = UInt8
+  public static var byteSize: Int { return MemoryLayout<UInt8>.size }
+  public var value: UInt8 { return self.rawValue }
+  case move = 0
+  case line = 1
+  case cubic = 2
+  case close = 3
+
+  public static var max: ewe_ui_DrawingVerb { return .close }
+  public static var min: ewe_ui_DrawingVerb { return .move }
+}
+
+
 public enum ewe_ui_PropValue: UInt8, UnionEnum {
   public typealias T = UInt8
 
@@ -229,8 +257,9 @@ public enum ewe_ui_PropValue: UInt8, UnionEnum {
   case axis = 5
   case bool = 6
   case text = 7
+  case drawing = 8
 
-  public static var max: ewe_ui_PropValue { return .text }
+  public static var max: ewe_ui_PropValue { return .drawing }
   public static var min: ewe_ui_PropValue { return .none_ }
 }
 
@@ -278,6 +307,81 @@ public struct ewe_ui_Length_Mutable: FlatBufferObject {
 
   public var value: Float32 { return _accessor.readBuffer(of: Float32.self, at: 0) }
   public var unit: ewe_ui_LengthUnit { return ewe_ui_LengthUnit(rawValue: _accessor.readBuffer(of: UInt8.self, at: 4)) ?? .point }
+}
+
+public struct ewe_ui_DrawingCommand: NativeStruct, Verifiable, FlatbuffersInitializable {
+
+  static func validateVersion() { FlatBuffersVersion_25_9_23() }
+
+  private var _verb: UInt8
+  private let padding0__: UInt8 = 0
+  private let padding1__: UInt16 = 0
+  private var _x: Float32
+  private var _y: Float32
+  private var _controlX: Float32
+  private var _controlY: Float32
+  private var _nextControlX: Float32
+  private var _nextControlY: Float32
+
+  public init(_ bb: ByteBuffer, o: Int32) {
+    let _accessor = Struct(bb: bb, position: o)
+    _verb = _accessor.readBuffer(of: UInt8.self, at: 0)
+    _x = _accessor.readBuffer(of: Float32.self, at: 4)
+    _y = _accessor.readBuffer(of: Float32.self, at: 8)
+    _controlX = _accessor.readBuffer(of: Float32.self, at: 12)
+    _controlY = _accessor.readBuffer(of: Float32.self, at: 16)
+    _nextControlX = _accessor.readBuffer(of: Float32.self, at: 20)
+    _nextControlY = _accessor.readBuffer(of: Float32.self, at: 24)
+  }
+
+  public init(verb: ewe_ui_DrawingVerb, x: Float32, y: Float32, controlX: Float32, controlY: Float32, nextControlX: Float32, nextControlY: Float32) {
+    _verb = verb.value
+    _x = x
+    _y = y
+    _controlX = controlX
+    _controlY = controlY
+    _nextControlX = nextControlX
+    _nextControlY = nextControlY
+  }
+
+  public init() {
+    _verb = 0
+    _x = 0.0
+    _y = 0.0
+    _controlX = 0.0
+    _controlY = 0.0
+    _nextControlX = 0.0
+    _nextControlY = 0.0
+  }
+
+  public var verb: ewe_ui_DrawingVerb { ewe_ui_DrawingVerb(rawValue: _verb)! }
+  public var x: Float32 { _x }
+  public var y: Float32 { _y }
+  public var controlX: Float32 { _controlX }
+  public var controlY: Float32 { _controlY }
+  public var nextControlX: Float32 { _nextControlX }
+  public var nextControlY: Float32 { _nextControlY }
+
+  public static func verify<T>(_ verifier: inout Verifier, at position: Int, of type: T.Type) throws where T: Verifiable {
+    try verifier.inBuffer(position: position, of: ewe_ui_DrawingCommand.self)
+  }
+}
+
+public struct ewe_ui_DrawingCommand_Mutable: FlatBufferObject {
+
+  static func validateVersion() { FlatBuffersVersion_25_9_23() }
+  public var __buffer: ByteBuffer! { return _accessor.bb }
+  private var _accessor: Struct
+
+  public init(_ bb: ByteBuffer, o: Int32) { _accessor = Struct(bb: bb, position: o) }
+
+  public var verb: ewe_ui_DrawingVerb { return ewe_ui_DrawingVerb(rawValue: _accessor.readBuffer(of: UInt8.self, at: 0)) ?? .move }
+  public var x: Float32 { return _accessor.readBuffer(of: Float32.self, at: 4) }
+  public var y: Float32 { return _accessor.readBuffer(of: Float32.self, at: 8) }
+  public var controlX: Float32 { return _accessor.readBuffer(of: Float32.self, at: 12) }
+  public var controlY: Float32 { return _accessor.readBuffer(of: Float32.self, at: 16) }
+  public var nextControlX: Float32 { return _accessor.readBuffer(of: Float32.self, at: 20) }
+  public var nextControlY: Float32 { return _accessor.readBuffer(of: Float32.self, at: 24) }
 }
 
 public struct ewe_ui_LengthValue: FlatBufferObject, Verifiable {
@@ -524,6 +628,110 @@ public struct ewe_ui_TextValue: FlatBufferObject, Verifiable {
   public static func verify<T>(_ verifier: inout Verifier, at position: Int, of type: T.Type) throws where T: Verifiable {
     var _v = try verifier.visitTable(at: position)
     try _v.visit(field: VTOFFSET.v.p, fieldName: "v", required: false, type: ForwardOffset<String>.self)
+    _v.finish()
+  }
+}
+
+public struct ewe_ui_DrawingMark: FlatBufferObject, Verifiable {
+
+  static func validateVersion() { FlatBuffersVersion_25_9_23() }
+  public var __buffer: ByteBuffer! { return _accessor.bb }
+  private var _accessor: Table
+
+  private init(_ t: Table) { _accessor = t }
+  public init(_ bb: ByteBuffer, o: Int32) { _accessor = Table(bb: bb, position: o) }
+
+  private enum VTOFFSET: VOffset {
+    case name = 4
+    case color = 6
+    case strokeWidth = 8
+    case commands = 10
+    var v: Int32 { Int32(self.rawValue) }
+    var p: VOffset { self.rawValue }
+  }
+
+  public var name: String? { let o = _accessor.offset(VTOFFSET.name.v); return o == 0 ? nil : _accessor.string(at: o) }
+  public var nameSegmentArray: [UInt8]? { return _accessor.getVector(at: VTOFFSET.name.v) }
+  public var color: UInt32 { let o = _accessor.offset(VTOFFSET.color.v); return o == 0 ? 0 : _accessor.readBuffer(of: UInt32.self, at: o) }
+  public var strokeWidth: Float32 { let o = _accessor.offset(VTOFFSET.strokeWidth.v); return o == 0 ? 0.0 : _accessor.readBuffer(of: Float32.self, at: o) }
+  public var hasCommands: Bool { let o = _accessor.offset(VTOFFSET.commands.v); return o == 0 ? false : true }
+  public var commandsCount: Int32 { let o = _accessor.offset(VTOFFSET.commands.v); return o == 0 ? 0 : _accessor.vector(count: o) }
+  public func commands(at index: Int32) -> ewe_ui_DrawingCommand? { let o = _accessor.offset(VTOFFSET.commands.v); return o == 0 ? nil : _accessor.directRead(of: ewe_ui_DrawingCommand.self, offset: _accessor.vector(at: o) + index * 28) }
+  public func mutableCommands(at index: Int32) -> ewe_ui_DrawingCommand_Mutable? { let o = _accessor.offset(VTOFFSET.commands.v); return o == 0 ? nil : ewe_ui_DrawingCommand_Mutable(_accessor.bb, o: _accessor.vector(at: o) + index * 28) }
+  public func withUnsafePointerToCommands<T>(_ body: (UnsafeRawBufferPointer) throws -> T) rethrows -> T? { return try _accessor.withUnsafePointerToSlice(at: VTOFFSET.commands.v, body: body) }
+  public static func startDrawingMark(_ fbb: inout FlatBufferBuilder) -> UOffset { fbb.startTable(with: 4) }
+  public static func add(name: Offset, _ fbb: inout FlatBufferBuilder) { fbb.add(offset: name, at: VTOFFSET.name.p) }
+  public static func add(color: UInt32, _ fbb: inout FlatBufferBuilder) { fbb.add(element: color, def: 0, at: VTOFFSET.color.p) }
+  public static func add(strokeWidth: Float32, _ fbb: inout FlatBufferBuilder) { fbb.add(element: strokeWidth, def: 0.0, at: VTOFFSET.strokeWidth.p) }
+  public static func addVectorOf(commands: Offset, _ fbb: inout FlatBufferBuilder) { fbb.add(offset: commands, at: VTOFFSET.commands.p) }
+  public static func startVectorOfCommands(_ size: Int, in builder: inout FlatBufferBuilder) {
+    builder.startVector(size * MemoryLayout<ewe_ui_DrawingCommand>.size, elementSize: MemoryLayout<ewe_ui_DrawingCommand>.alignment)
+  }
+  public static func endDrawingMark(_ fbb: inout FlatBufferBuilder, start: UOffset) -> Offset { let end = Offset(offset: fbb.endTable(at: start)); return end }
+  public static func createDrawingMark(
+    _ fbb: inout FlatBufferBuilder,
+    nameOffset name: Offset = Offset(),
+    color: UInt32 = 0,
+    strokeWidth: Float32 = 0.0,
+    commandsVectorOffset commands: Offset = Offset()
+  ) -> Offset {
+    let __start = ewe_ui_DrawingMark.startDrawingMark(&fbb)
+    ewe_ui_DrawingMark.add(name: name, &fbb)
+    ewe_ui_DrawingMark.add(color: color, &fbb)
+    ewe_ui_DrawingMark.add(strokeWidth: strokeWidth, &fbb)
+    ewe_ui_DrawingMark.addVectorOf(commands: commands, &fbb)
+    return ewe_ui_DrawingMark.endDrawingMark(&fbb, start: __start)
+  }
+
+  public static func verify<T>(_ verifier: inout Verifier, at position: Int, of type: T.Type) throws where T: Verifiable {
+    var _v = try verifier.visitTable(at: position)
+    try _v.visit(field: VTOFFSET.name.p, fieldName: "name", required: false, type: ForwardOffset<String>.self)
+    try _v.visit(field: VTOFFSET.color.p, fieldName: "color", required: false, type: UInt32.self)
+    try _v.visit(field: VTOFFSET.strokeWidth.p, fieldName: "strokeWidth", required: false, type: Float32.self)
+    try _v.visit(field: VTOFFSET.commands.p, fieldName: "commands", required: false, type: ForwardOffset<Vector<ewe_ui_DrawingCommand, ewe_ui_DrawingCommand>>.self)
+    _v.finish()
+  }
+}
+
+public struct ewe_ui_DrawingValue: FlatBufferObject, Verifiable {
+
+  static func validateVersion() { FlatBuffersVersion_25_9_23() }
+  public var __buffer: ByteBuffer! { return _accessor.bb }
+  private var _accessor: Table
+
+  private init(_ t: Table) { _accessor = t }
+  public init(_ bb: ByteBuffer, o: Int32) { _accessor = Table(bb: bb, position: o) }
+
+  private enum VTOFFSET: VOffset {
+    case fit = 4
+    case marks = 6
+    var v: Int32 { Int32(self.rawValue) }
+    var p: VOffset { self.rawValue }
+  }
+
+  public var fit: ewe_ui_DrawingFit { let o = _accessor.offset(VTOFFSET.fit.v); return o == 0 ? .stretch : ewe_ui_DrawingFit(rawValue: _accessor.readBuffer(of: UInt8.self, at: o)) ?? .stretch }
+  public var hasMarks: Bool { let o = _accessor.offset(VTOFFSET.marks.v); return o == 0 ? false : true }
+  public var marksCount: Int32 { let o = _accessor.offset(VTOFFSET.marks.v); return o == 0 ? 0 : _accessor.vector(count: o) }
+  public func marks(at index: Int32) -> ewe_ui_DrawingMark? { let o = _accessor.offset(VTOFFSET.marks.v); return o == 0 ? nil : ewe_ui_DrawingMark(_accessor.bb, o: _accessor.indirect(_accessor.vector(at: o) + index * 4)) }
+  public static func startDrawingValue(_ fbb: inout FlatBufferBuilder) -> UOffset { fbb.startTable(with: 2) }
+  public static func add(fit: ewe_ui_DrawingFit, _ fbb: inout FlatBufferBuilder) { fbb.add(element: fit.rawValue, def: 0, at: VTOFFSET.fit.p) }
+  public static func addVectorOf(marks: Offset, _ fbb: inout FlatBufferBuilder) { fbb.add(offset: marks, at: VTOFFSET.marks.p) }
+  public static func endDrawingValue(_ fbb: inout FlatBufferBuilder, start: UOffset) -> Offset { let end = Offset(offset: fbb.endTable(at: start)); return end }
+  public static func createDrawingValue(
+    _ fbb: inout FlatBufferBuilder,
+    fit: ewe_ui_DrawingFit = .stretch,
+    marksVectorOffset marks: Offset = Offset()
+  ) -> Offset {
+    let __start = ewe_ui_DrawingValue.startDrawingValue(&fbb)
+    ewe_ui_DrawingValue.add(fit: fit, &fbb)
+    ewe_ui_DrawingValue.addVectorOf(marks: marks, &fbb)
+    return ewe_ui_DrawingValue.endDrawingValue(&fbb, start: __start)
+  }
+
+  public static func verify<T>(_ verifier: inout Verifier, at position: Int, of type: T.Type) throws where T: Verifiable {
+    var _v = try verifier.visitTable(at: position)
+    try _v.visit(field: VTOFFSET.fit.p, fieldName: "fit", required: false, type: ewe_ui_DrawingFit.self)
+    try _v.visit(field: VTOFFSET.marks.p, fieldName: "marks", required: false, type: ForwardOffset<Vector<ForwardOffset<ewe_ui_DrawingMark>, ewe_ui_DrawingMark>>.self)
     _v.finish()
   }
 }

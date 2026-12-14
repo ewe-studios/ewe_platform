@@ -31,6 +31,16 @@ cargo test --locked --offline --profile uat -p foundation_ui_native \
 The desktop check uses the GPUI simulated platform for input and viewport measurements.
 It checks named controls and actual action replies without a visible window.
 
+Run the shared plot and DrawingSurface wire checks.
+
+```sh
+cargo test --locked --offline --profile uat -p foundation_ui --features components --test ui_base plot
+cargo test --locked --offline --profile uat -p foundation_ui_wire --test integration
+```
+
+The chart check measures marks after native paint. It compares each mark with its named values.
+The wire check rejects invalid coordinates and frames that exceed the configured size.
+
 See the [Visual information feature](../../stories/06-understand/features/01-outcome.md).
 
 [Results](progress.md) · [Findings](learnings.md)

@@ -11,7 +11,7 @@ pub const PORTABLE_TARGET_VERSION: u32 = 11;
 pub const MOBILE_VOCABULARY_VERSION: u32 = 15;
 
 /// The latest supported vocabulary.
-pub const VOCABULARY_VERSION: u32 = 17;
+pub const VOCABULARY_VERSION: u32 = 18;
 
 /// The highest vocabulary numbers that one version supports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -223,10 +223,22 @@ pub static VOCAB_VERSIONS: &[VocabVersion] = &[
         max_mobile_behaviour: 0,
     },
     VocabVersion {
-        version: VOCABULARY_VERSION,
+        version: 17,
         max_node_kind: 36,
         max_prop_id: 27,
         max_event_id: 5,
+        max_tag_id: 114,
+        max_attr_id: 81,
+        max_native_command: 3,
+        max_behaviour: 4,
+        max_web_behaviour: 0,
+        max_mobile_behaviour: 0,
+    },
+    VocabVersion {
+        version: VOCABULARY_VERSION,
+        max_node_kind: 36,
+        max_prop_id: 28,
+        max_event_id: 6,
         max_tag_id: 114,
         max_attr_id: 81,
         max_native_command: 3,

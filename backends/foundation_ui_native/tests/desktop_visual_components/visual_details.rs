@@ -181,6 +181,180 @@ fn chart_fixture(tuesday: u32) -> Html {
     </Stack> }
 }
 
+// WHY: A chart value update must reach both the painted mark and its readable summary.
+// WHAT: The signed bars share zero. An action changes one radar series and its summary.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn charts_paint_signed_bars_and_update_radar_through_the_desktop_host() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+
+    let (core, view) = mount(chart_fixture(7)).await;
+    let mut host = HeadlessDesktop::open_with_core(view, Some(core), size(px(500.), px(720.)));
+    let adjustment = host
+        .plot_mark_points("chart-plot", "chart-adjustment")
+        .expect("Paint the negative adjustment");
+    let monday = host
+        .plot_mark_points("chart-plot", "chart-monday")
+        .expect("Paint the positive value");
+    assert_eq!(adjustment.len(), 4);
+    assert_eq!(monday.len(), 4);
+    let zero = adjustment.iter().map(|point| point.x).max().unwrap();
+    assert_eq!(zero, monday.iter().map(|point| point.x).min().unwrap());
+    assert!(adjustment.iter().any(|point| point.x < zero));
+    assert!(monday.iter().any(|point| point.x > zero));
+
+    let current = host
+        .plot_mark_points("radar-plot", "current")
+        .expect("Paint the current radar series");
+    let prior = host
+        .plot_mark_points("radar-plot", "prior")
+        .expect("Paint the prior radar series");
+    assert_eq!(current.len(), 3);
+    assert_eq!(prior.len(), 3);
+    assert!(host
+        .named_text("radar-summary")
+        .unwrap()
+        .contains("Tuesday: 7"));
+    assert!(host.focus_named("update-visits"));
+    host.press_key("enter");
+
+    let updated = host.plot_mark_points("radar-plot", "current").unwrap();
+    assert_eq!(updated[0], current[0]);
+    assert!(updated[1].x > current[1].x);
+    assert_eq!(updated[2], current[2]);
+    assert_eq!(host.plot_mark_points("radar-plot", "prior"), Some(prior));
+    assert!(host
+        .named_text("radar-summary")
+        .unwrap()
+        .contains("Tuesday: 9"));
+    assert_eq!(
+        host.named_text("current-tuesday").as_deref(),
+        Some("Tuesday: 9")
+    );
+    assert_eq!(
+        host.named_text("prior-tuesday").as_deref(),
+        Some("Tuesday: 5")
+    );
+}
+
+// WHY: Each chart family needs the same verified desktop paint path.
+// WHAT: The desktop paints at least one named mark from each public chart family.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn chart_families_paint_their_named_marks_on_the_desktop() {
+    use foundation_ui::components::charts::{
+        Candle, CandlestickChart, CartesianChart, ChartCategory, ChartSeries, LineShape, PieChart,
+        PieSlice, SankeyChart, SankeyLink, SankeyNode,
+    };
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+
+    let days = || {
+        vec![
+            ChartCategory::new("mon", "Monday"),
+            ChartCategory::new("tue", "Tuesday"),
+        ]
+    };
+    let line = CartesianChart::new("line", "Traffic", days())
+        .line(
+            &[ChartSeries::new("line-current", "Current", vec![4., 7.])],
+            LineShape::Stepped,
+        )
+        .unwrap();
+    let area = CartesianChart::new("area", "Traffic", days())
+        .area(
+            &[ChartSeries::new("area-current", "Current", vec![4., 7.])],
+            true,
+        )
+        .unwrap();
+    let stacked = CartesianChart::new("stacked", "Traffic", days())
+        .stacked_bars(&[ChartSeries::new("stack-current", "Current", vec![4., -7.])])
+        .unwrap();
+    let pie = PieChart::new("pie", "Sources")
+        .with_inner_radius(0.5)
+        .unwrap()
+        .render(&[
+            PieSlice::new("direct", "Direct", 1.),
+            PieSlice::new("referred", "Referred", 3.),
+        ])
+        .unwrap();
+    let candles = CandlestickChart::new("candles", "Prices")
+        .render(&[Candle::new("period", "Monday", 3., 9., 1., 7.).unwrap()])
+        .unwrap();
+    let sankey = SankeyChart::new("flows", "Traffic")
+        .render(
+            &[
+                SankeyNode::new("inbound", "Inbound"),
+                SankeyNode::new("outbound", "Outbound"),
+            ],
+            &[SankeyLink::new("transfer", "inbound", "outbound", 6.)],
+        )
+        .unwrap();
+    let (_, view) = mount(
+        html! { <Stack id="chart-families">{line}{area}{stacked}{pie}{candles}{sankey}</Stack> },
+    )
+    .await;
+    let host = HeadlessDesktop::open(view, size(px(640.), px(2200.)));
+    for (plot, mark) in [
+        ("line-plot", "line-current"),
+        ("area-plot", "area-current"),
+        ("stacked-plot", "stack-current-tue"),
+        ("pie-plot", "direct"),
+        ("candles-plot", "period-wick"),
+        ("flows-plot", "transfer"),
+    ] {
+        assert!(
+            host.plot_mark_points(plot, mark).is_some(),
+            "Paint {mark} in {plot}"
+        );
+    }
+}
+
+// WHY: Pointer and keyboard input must reach the same readable chart datum.
+// WHAT: Hover selects a bar. The arrows reach the same guide, and Escape clears it.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn chart_guides_use_the_same_named_value_for_pointer_and_keyboard() {
+    use foundation_ui_native::desktop::{point, px, size, HeadlessDesktop};
+
+    let (_, view) = mount(chart_fixture(7)).await;
+    let mut host = HeadlessDesktop::open(view, size(px(500.), px(720.)));
+    let points = host
+        .plot_mark_points("chart-plot", "chart-tuesday")
+        .unwrap();
+    let center = point(
+        (points[0].x + points[2].x) * 0.5,
+        (points[0].y + points[2].y) * 0.5,
+    );
+    host.pointer_hover(center);
+    let pointer_guide = host
+        .plot_mark_points("chart-plot", "$guide")
+        .expect("Paint a guide for Tuesday");
+    assert_eq!(pointer_guide.len(), 1);
+    assert!((pointer_guide[0].x - center.x).abs() <= px(0.01));
+    assert!((pointer_guide[0].y - center.y).abs() <= px(0.01));
+    assert_eq!(
+        host.plot_guide_label("chart-plot").as_deref(),
+        Some("Tuesday: 7")
+    );
+    assert!(host.focus_named("chart-plot"));
+    host.press_key("left");
+    assert_ne!(
+        host.plot_mark_points("chart-plot", "$guide"),
+        Some(pointer_guide.clone())
+    );
+    host.press_key("right");
+    assert_eq!(
+        host.plot_mark_points("chart-plot", "$guide"),
+        Some(pointer_guide)
+    );
+    assert_eq!(
+        host.plot_guide_label("chart-plot").as_deref(),
+        Some("Tuesday: 7")
+    );
+    host.press_key("escape");
+    assert!(host.plot_mark_points("chart-plot", "$guide").is_none());
+}
+
 // WHY: A chart needs readable values for people who do not hover over the plot.
 // WHAT: The desktop receives a named summary and a value for the changed series point.
 #[valtron_test]
@@ -205,7 +379,7 @@ async fn chart_exposes_the_updated_series_value_without_hover() {
         named(root, "chart-summary")
             .expect("Find the data summary")
             .text(),
-        Some("Visits by day")
+        Some("Visits by day. Monday: 4. Tuesday: 9. Wednesday: 5. Adjustment: -3")
     );
     assert_eq!(
         named(root, "chart-tuesday").unwrap().text(),

@@ -1,14 +1,14 @@
 use alloc::vec::Vec;
 
 use crate::{
-    vocab::{vocab_version, VocabVersion},
-    ColumnarBatchT, MessageT, MobileOperationT, MountSurface, NodeKind, OperationT, UiOperationT,
-    WebOperationT,
+    ColumnarBatchT, EventId, MessageT, MobileOperationT, MountSurface, NodeKind, OperationT,
+    Platform, UiOperationT, WebOperationT,
+    vocab::{VocabVersion, vocab_version},
 };
 
 use super::{
-    columnar::{decode_batch, encode_batch},
     ClientCaps, FilterReason, FilteredMessage, FilteredPart, WriteError, WriteReport,
+    columnar::{decode_batch, encode_batch},
 };
 
 /// Apply the platform and vocabulary rules to messages.
@@ -43,6 +43,7 @@ pub(super) fn gate_messages(
             let gate = OperationGate {
                 version,
                 mount: caps.mount,
+                platform: caps.platform,
                 message_index,
             };
             if let Some(reason) = gate.apply(operation, &mut changes)? {
@@ -88,6 +89,7 @@ impl Changes {
 struct OperationGate<'a> {
     version: &'a VocabVersion,
     mount: MountSurface,
+    platform: Platform,
     message_index: usize,
 }
 
@@ -101,10 +103,10 @@ impl OperationGate<'_> {
         if let Some(part) = removed_platform {
             changes.record(part, FilterReason::OtherPlatform);
         }
-        if self.unknown_ui(&operation.ui)
-            || self.unknown_web(&operation.web)
-            || self.unknown_mobile(&operation.mobile)
-        {
+        if let Some(reason) = self.ui_filter_reason(&operation.ui) {
+            return Ok(Some(reason));
+        }
+        if self.unknown_web(&operation.web) || self.unknown_mobile(&operation.mobile) {
             return Ok(Some(FilterReason::UnknownVocabulary));
         }
         changes.replaced_kind |= self.replace_kind(&mut operation.ui);
@@ -178,6 +180,13 @@ impl OperationGate<'_> {
 
     fn replace_kind(&self, operation: &mut UiOperationT) -> bool {
         if let UiOperationT::CreateNode(node) = operation {
+            if self.platform == Platform::Desktop
+                && node.kind == NodeKind::DRAWING_SURFACE
+                && self.version.max_prop_id < crate::PropId::DRAWING.0
+            {
+                node.kind = NodeKind::STACK;
+                return true;
+            }
             if node.kind.0 > self.version.max_node_kind {
                 node.kind = match node.kind {
                     NodeKind::SEARCH_INPUT => NodeKind::TEXT_INPUT,
@@ -190,6 +199,20 @@ impl OperationGate<'_> {
             }
         }
         false
+    }
+
+    fn ui_filter_reason(&self, operation: &UiOperationT) -> Option<FilterReason> {
+        if self.unknown_ui(operation) {
+            return Some(FilterReason::UnknownVocabulary);
+        }
+        let event = match operation {
+            UiOperationT::BindAction(action) => action.event,
+            UiOperationT::UnbindAction(action) => action.event,
+            _ => return None,
+        };
+        (event == EventId::SCROLL_VIEWPORT
+            && (self.platform != Platform::Desktop || self.mount != MountSurface::Native))
+            .then_some(FilterReason::OtherPlatform)
     }
 
     fn unknown_ui(&self, operation: &UiOperationT) -> bool {
@@ -259,19 +282,19 @@ impl OperationGate<'_> {
     ) -> Result<Option<FilterReason>, WriteError> {
         let mut rows = decode_batch(batch, self.message_index)?;
         let mut replaced_kind = false;
-        let before = rows.len();
+        let mut removed = None;
         rows.retain_mut(|row| {
             replaced_kind |= self.replace_kind(row);
-            !self.unknown_ui(row)
+            if let Some(reason) = self.ui_filter_reason(row) {
+                removed.get_or_insert(reason);
+                return false;
+            }
+            true
         });
-        let removed = rows.len() != before;
-        if removed {
-            changes.record(
-                FilteredPart::NestedOperation,
-                FilterReason::UnknownVocabulary,
-            );
+        if let Some(reason) = removed {
+            changes.record(FilteredPart::NestedOperation, reason);
             if rows.is_empty() {
-                return Ok(Some(FilterReason::UnknownVocabulary));
+                return Ok(Some(reason));
             }
         }
         let last_a = batch.blob_a_off.as_ref().and_then(|offsets| offsets.last());
@@ -279,7 +302,7 @@ impl OperationGate<'_> {
             .blob_b_off
             .as_ref()
             .and_then(|offsets| offsets.first());
-        if removed || replaced_kind || first_b != last_a {
+        if removed.is_some() || replaced_kind || first_b != last_a {
             *batch = encode_batch(&rows, self.message_index)?;
         }
         changes.replaced_kind |= replaced_kind;

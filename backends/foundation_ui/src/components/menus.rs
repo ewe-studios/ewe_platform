@@ -128,6 +128,8 @@ impl Menu {
     }
 
     fn render_entries(&self, open: bool, retain_commands: bool) -> Html {
+        let available = self.enabled && !self.entries.is_empty();
+        let expanded = open && available;
         let mut view = Html::view_element(
             "Stack",
             vec![
@@ -137,11 +139,11 @@ impl Menu {
             ],
             false,
         );
-        let available = self.enabled && !self.entries.is_empty();
         view.children.push(
             self.trigger
                 .clone()
-                .with_selected(open && available)
+                .append_class("menu-trigger")
+                .with_selected(expanded)
                 .render(available),
         );
         if available && (open || retain_commands) {

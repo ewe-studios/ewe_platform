@@ -1,4 +1,4 @@
-use alloc::{borrow::Cow, vec};
+use alloc::{borrow::Cow, format, vec};
 
 use foundation_ui_traits::{Html, HtmlText};
 
@@ -41,6 +41,14 @@ impl Button {
     #[must_use]
     pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
         self.utility_classes = Some(classes.into());
+        self
+    }
+
+    pub(super) fn append_class(mut self, class: &'static str) -> Self {
+        self.utility_classes = Some(match self.utility_classes {
+            Some(classes) if !classes.is_empty() => format!("{classes} {class}").into(),
+            _ => class.into(),
+        });
         self
     }
 

@@ -51,10 +51,32 @@ The existing hosted suites also pass two Hello, four Greeting, and three Inspect
 - The wire and vocabulary suite passes 99 tests. The generated file drift check passes.
 - The continuous integration (CI) package plan registers all three native targets in its existing desktop phase.
 
+## Joint desktop acceptance for vocabulary 18
+
+macOS and Dark Tower Linux each pass 132 headless tests with none ignored.
+
+| Target | macOS | Dark Tower Linux |
+| --- | ---: | ---: |
+| Desktop Language | 50 | 50 |
+| Desktop Visual Components | 43 | 43 |
+| Native Integration | 39 | 39 |
+
+```sh
+cargo test --locked --offline --profile uat -p foundation_ui_native \
+  --features desktop-headless-tests --test desktop_language \
+  --test desktop_visual_components --test integration --no-fail-fast
+```
+
+The public component suite passes 41 tests. The wire suite passes 104 tests. Generated binding checks pass.
+See the [archive and scoped Windows retry record](../desktop-otp-popup-viewport/progress.md#joint-desktop-acceptance).
+
+## Follow-up checks
+
+The desktop headless suite verifies named focus reveal, named popup placement, and automatic verification-code submission.
+The virtual list headless check verifies range requests and row offset retention.
+See the [desktop verification codes, popups, and viewport results](../desktop-otp-popup-viewport/progress.md).
+
 ## Open gaps
 
-- Named viewport linkage and physical keyboard focus reveal need host tests. [Viewport issue #2356](https://github.com/ewe-studios/ewe_platform/issues/2356) · [Focus reveal issue #2355](https://github.com/ewe-studios/ewe_platform/issues/2355)
-- Popovers and hints need viewport placement relative to their opener. [Issue #2357](https://github.com/ewe-studios/ewe_platform/issues/2357)
-- Automatic verification-code completion needs a desktop input check. [Issue #2358](https://github.com/ewe-studios/ewe_platform/issues/2358)
 - Desktop live-region metadata has headless checks. Assistive speech needs an independent host result. [Issue #2354](https://github.com/ewe-studios/ewe_platform/issues/2354)
-- Each component table lists the presentation and interaction variants that still need checks.
+- Each component table lists the additional presentation and interaction variants that still need checks.

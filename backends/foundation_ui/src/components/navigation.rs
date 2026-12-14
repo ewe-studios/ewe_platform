@@ -1,12 +1,22 @@
 //! Named navigation controls for application views.
 
 use alloc::{borrow::Cow, collections::BTreeSet, string::ToString, vec, vec::Vec};
-use core::{num::NonZeroUsize, ops::RangeInclusive};
+use core::{
+    num::{NonZeroU32, NonZeroUsize},
+    ops::RangeInclusive,
+};
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{Button, Tab};
-use crate::shared::tabs::REVEAL_TAB_FOCUS_CLASS;
+use super::{Button, Slider, Tab};
+use crate::shared::{
+    layout::{
+        GRID_CELL_DROP_CLASS, GRID_TILE_DRAG_CLASS, RESIZABLE_FIXED_PANE_CLASS,
+        RESIZABLE_PANE_CLASS, SPLITTER_HORIZONTAL_CLASS, SPLITTER_VERTICAL_CLASS,
+    },
+    slider::SliderRange,
+    tabs::REVEAL_TAB_FOCUS_CLASS,
+};
 
 fn node(tag: &'static str, name: Cow<'static, str>, classes: &'static str) -> Html {
     let mut attributes = vec![("id".into(), name.into())];
@@ -336,11 +346,48 @@ impl StatusBar {
     }
 }
 
-/// A sequence of named tiles with a caller-controlled column count.
+/// A zero-based column and row in a grid.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct GridCell {
+    /// The column in the grid.
+    pub column: usize,
+    /// The row in the grid.
+    pub row: usize,
+}
+
+impl GridCell {
+    /// Set a column and a row.
+    #[must_use]
+    pub const fn new(column: usize, row: usize) -> Self {
+        Self { column, row }
+    }
+}
+
+/// The committed position of a named tile.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GridTile {
+    name: Cow<'static, str>,
+    cell: GridCell,
+}
+
+impl GridTile {
+    /// Associate a stable tile name with its first position.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, cell: GridCell) -> Self {
+        Self {
+            name: name.into(),
+            cell,
+        }
+    }
+}
+
+/// A named grid with a caller-controlled column count and optional tile positions.
 #[derive(Clone, Debug)]
 pub struct GridLayout {
     name: Cow<'static, str>,
     columns: NonZeroUsize,
+    placements: Vec<GridTile>,
+    editing: bool,
 }
 
 impl GridLayout {
@@ -350,7 +397,80 @@ impl GridLayout {
         Self {
             name: name.into(),
             columns,
+            placements: Vec::new(),
+            editing: false,
         }
+    }
+
+    /// Set tile positions and reject repeated names or occupied cells.
+    #[must_use]
+    pub fn with_placements(
+        mut self,
+        placements: impl IntoIterator<Item = GridTile>,
+    ) -> Option<Self> {
+        let mut names = BTreeSet::new();
+        let mut cells = BTreeSet::new();
+        self.placements.clear();
+        for tile in placements {
+            if tile.name.is_empty()
+                || tile.cell.column >= self.columns.get()
+                || !names.insert(tile.name.clone())
+                || !cells.insert(tile.cell)
+            {
+                return None;
+            }
+            self.placements.push(tile);
+        }
+        Some(self)
+    }
+
+    /// Permit placement changes in edit mode.
+    pub fn set_editing(&mut self, editing: bool) {
+        self.editing = editing;
+    }
+
+    /// Return a tile's committed cell.
+    #[must_use]
+    pub fn placement(&self, name: &str) -> Option<GridCell> {
+        self.placements
+            .iter()
+            .find(|tile| tile.name == name)
+            .map(|tile| tile.cell)
+    }
+
+    /// Move a named tile into an available cell and report a change.
+    pub fn move_tile(&mut self, name: &str, target: GridCell) -> bool {
+        if !self.editing
+            || target.column >= self.columns.get()
+            || self.placements.iter().any(|tile| tile.cell == target)
+        {
+            return false;
+        }
+        let Some(tile) = self.placements.iter_mut().find(|tile| tile.name == name) else {
+            return false;
+        };
+        tile.cell = target;
+        true
+    }
+
+    /// Render a tile command. Edit mode also permits the user to drag the tile.
+    #[must_use]
+    pub fn tile_handle(&self, name: &str, button: Button) -> Html {
+        let button = button.with_value(name.to_string());
+        if self.editing && self.placement(name).is_some() {
+            button.append_class(GRID_TILE_DRAG_CLASS).render(true)
+        } else {
+            button.render(true)
+        }
+    }
+
+    /// Render an available drop target for the cell.
+    #[must_use]
+    pub fn cell_target(&self, cell: GridCell, button: Button) -> Html {
+        let available = self.editing
+            && cell.column < self.columns.get()
+            && !self.placements.iter().any(|tile| tile.cell == cell);
+        button.append_class(GRID_CELL_DROP_CLASS).render(available)
     }
 
     /// Reflow the same tiles in reading order.
@@ -377,7 +497,17 @@ pub struct Resizable {
     name: Cow<'static, str>,
     pane_name: Cow<'static, str>,
     bounds: RangeInclusive<u32>,
+    initial: u32,
     size: u32,
+    divider: Option<ResizeControl>,
+    fixed: bool,
+}
+
+#[derive(Clone, Debug)]
+struct ResizeControl {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    action: Cow<'static, str>,
 }
 
 impl Resizable {
@@ -397,8 +527,45 @@ impl Resizable {
             name: name.into(),
             pane_name: pane_name.into(),
             bounds,
+            initial: size,
             size,
+            divider: None,
+            fixed: false,
         })
+    }
+
+    /// Set the named divider and its registered resize action.
+    #[must_use]
+    pub fn with_divider(
+        mut self,
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        self.divider = Some(ResizeControl {
+            name: name.into(),
+            label: label.into(),
+            action: action.into(),
+        });
+        self
+    }
+
+    /// Keep the named pane size when the surrounding layout changes.
+    #[must_use]
+    pub fn with_fixed_pane(mut self) -> Self {
+        self.fixed = true;
+        self
+    }
+
+    /// Return the committed pane size.
+    #[must_use]
+    pub fn size(&self) -> u32 {
+        self.size
+    }
+
+    /// Restore the initial pane size and report a change.
+    pub fn reset(&mut self) -> bool {
+        self.resize(self.initial)
     }
 
     /// Apply a requested size and report a change within the bounds.
@@ -412,7 +579,14 @@ impl Resizable {
     /// Render the bounded pane and its neighboring content.
     #[must_use]
     pub fn render(&self, pane: Html, neighbor: Html, vertical: bool) -> Html {
-        let mut first = node("Stack", self.pane_name.clone(), "resizable-pane");
+        let mut first = node("Stack", self.pane_name.clone(), RESIZABLE_PANE_CLASS);
+        if self.fixed {
+            first
+                .attributes
+                .retain(|(name, _)| name.name() != Some("class"));
+            let classes = alloc::format!("{RESIZABLE_PANE_CLASS} {RESIZABLE_FIXED_PANE_CLASS}");
+            first.attributes.push(("class".into(), classes.into()));
+        }
         let (direction, dimension) = if vertical {
             ("vertical", "height")
         } else {
@@ -424,7 +598,28 @@ impl Resizable {
         first.children.push(pane);
         let mut view = node("Stack", self.name.clone(), "resizable");
         axis(&mut view, direction);
-        view.children.extend([first, neighbor]);
+        view.children.push(first);
+        if let Some(divider) = self.divider.as_ref() {
+            let min = *self.bounds.start();
+            let max = *self.bounds.end();
+            let range = SliderRange::including_fixed(min, max, NonZeroU32::MIN)
+                .expect("Resizable validates the bounds");
+            let mut control = Slider::new(
+                divider.name.clone(),
+                divider.label.clone(),
+                range,
+                divider.action.clone(),
+            )
+            .render(self.size, min != max);
+            let class = if vertical {
+                SPLITTER_VERTICAL_CLASS
+            } else {
+                SPLITTER_HORIZONTAL_CLASS
+            };
+            control.attributes.push(("class".into(), class.into()));
+            view.children.push(control);
+        }
+        view.children.push(neighbor);
         view
     }
 }

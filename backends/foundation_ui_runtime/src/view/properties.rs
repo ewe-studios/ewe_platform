@@ -91,6 +91,12 @@ pub fn property(
         PropKind::Text => PropValueT::Text(Box::new(table!(TextValueT {
             v: Some(value.to_owned())
         }))),
+        PropKind::Drawing => {
+            use foundation_ui_wire::drawing::{pack_drawing, Drawing};
+
+            let drawing = Drawing::from_attribute(value).ok_or_else(bad)?;
+            PropValueT::Drawing(Box::new(pack_drawing(drawing)))
+        }
         PropKind::Bool => PropValueT::Bool(Box::new(table!(BoolValueT {
             v: value.parse().map_err(|_| bad())?
         }))),

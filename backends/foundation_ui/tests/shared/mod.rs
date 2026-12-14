@@ -84,6 +84,9 @@ fn range_percent_scales_interior_values_and_limits_edges() {
     }
 }
 
+mod plot;
+#[cfg(feature = "components")]
+mod plot_variants;
 mod whole_number;
 
 #[cfg(feature = "components")]
@@ -105,3 +108,6 @@ mod recovery;
 mod settings_forms;
 
 mod slider_gesture;
+
+#[cfg(feature = "components")]
+mod desktop_layout;

@@ -30,12 +30,21 @@ The first swipe run shows that a finished gesture leaves the carousel on its fir
 The final macOS run passes all 34 checks. The swipe check dispatches the actual named actions.
 It checks a forward touch swipe, a reverse trackpad swipe, and cancellation and continuation.
 
+The desktop paints signed bars and radar contours through the named DrawingSurface.
+The Update action changes Tuesday from 7 to 9 in its radar geometry and readable summary.
+The portable plot suite passes six checks for axes, line, area, bar, pie, candlestick and Sankey geometry.
+The desktop plot suite checks a named painted mark from each chart family.
+The first guide check fails when a pointer over Tuesday produces no guide.
+The production host then paints a guide at Tuesday. The arrow keys return to the same value.
+Escape removes the guide.
+The wire suite passes all 104 checks. This includes invalid geometry, size limits, and older desktop delivery.
+
 | Control | Headless behavior | Remaining acceptance |
 | --- | --- | --- |
 | Avatar | Use initials and keep an overflow count when a portrait is unavailable. | Observe the asset loader when an existing portrait fails. |
 | Badge | Cap the count, omit zero, preserve the dot and icon, and dispatch the attached command once. | Check indicator placement when visual work resumes. |
 | Carousel | Dispatch named actions through a known unavailable picture. Resolve arrows by axis and reading direction. Move once after a completed swipe. | Verify physical inputs and complete the Linux pointer adapter. |
-| Chart | Dispatch a value update. Check signed bar positions, two radar series, and readable data. | Add the other chart families and interactive guides. |
+| Chart | Paint and update signed bars and radar. Paint line, area, stacked bars, pie, candlestick and Sankey marks. Select the same named guide with pointer and keyboard. | Check physical input and appearance when desktop window checks resume. |
 | DescriptionList | Keep named pairs in order with their spans and separator. | Compare the different layouts on a desktop surface. |
 | Icon | Replace the bound asset and preserve the Search command name and action. | Add inline vector data to the native asset path. |
 | Image | Mount an available source and keep the fallback description when the source is absent. | Observe failure from the live asset loader. |

@@ -14,6 +14,27 @@ use super::{bind_focus_keys, find_node_id, DesktopNode, DesktopView, NativeCore,
 pub struct HeadlessDesktop(TestAppWindow<Surface>);
 
 impl HeadlessDesktop {
+    /// Return the last painted path endpoints for a named mark.
+    pub fn plot_mark_points(&self, plot: &str, mark: &str) -> Option<Vec<gpui::Point<Pixels>>> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), mark.to_owned()))
+                .cloned()
+        })
+    }
+
+    /// Read the named value selected on a chart.
+    pub fn plot_guide_label(&self, plot: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            let choice = surface.plot_guides.get(plot)?;
+            named(surface.view.root(), &choice.name)?
+                .text()
+                .map(str::to_owned)
+        })
+    }
+
     /// Mount a verified view in the simulated platform.
     #[must_use]
     pub fn open(view: DesktopView, viewport: Size<Pixels>) -> Self {
@@ -40,6 +61,11 @@ impl HeadlessDesktop {
         );
         window.draw();
         Self(window)
+    }
+
+    /// Install an application key binding on the simulated desktop platform.
+    pub fn bind_key(&mut self, binding: gpui::KeyBinding) {
+        self.0.update(|_, _, cx| cx.bind_keys([binding]));
     }
 
     /// Send a key through the native bindings and settle the view layout.
@@ -92,6 +118,12 @@ impl HeadlessDesktop {
     pub fn pointer_press(&mut self, position: gpui::Point<Pixels>) {
         self.0
             .simulate_mouse_down(position, gpui::MouseButton::Left);
+        self.0.draw();
+    }
+
+    /// Move the pointer without carrying a pressed button.
+    pub fn pointer_hover(&mut self, position: gpui::Point<Pixels>) {
+        self.0.simulate_mouse_move(position);
         self.0.draw();
     }
 

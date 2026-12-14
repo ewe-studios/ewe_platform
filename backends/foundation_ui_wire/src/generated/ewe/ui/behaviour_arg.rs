@@ -90,6 +90,11 @@ impl<'a> BehaviourArg<'a> {
                     .expect("Invalid union table, expected `PropValue::Text`.")
                     .unpack(),
             )),
+            PropValue::Drawing => PropValueT::Drawing(Box::new(
+                self.value_as_drawing()
+                    .expect("Invalid union table, expected `PropValue::Drawing`.")
+                    .unpack(),
+            )),
             _ => PropValueT::NONE,
         };
         BehaviourArgT { name, value }
@@ -233,6 +238,21 @@ impl<'a> BehaviourArg<'a> {
             None
         }
     }
+
+    #[inline]
+    #[allow(non_snake_case)]
+    pub fn value_as_drawing(&self) -> Option<DrawingValue<'a>> {
+        if self.value_type() == PropValue::Drawing {
+            self.value().map(|t| {
+                // Safety:
+                // Created from a valid Table for this object
+                // Which contains a valid union in this slot
+                unsafe { DrawingValue::init_from_table(t) }
+            })
+        } else {
+            None
+        }
+    }
 }
 
 impl flatbuffers::Verifiable for BehaviourArg<'_> {
@@ -284,6 +304,11 @@ impl flatbuffers::Verifiable for BehaviourArg<'_> {
                     PropValue::Text => v
                         .verify_union_variant::<flatbuffers::ForwardsUOffset<TextValue>>(
                             "PropValue::Text",
+                            pos,
+                        ),
+                    PropValue::Drawing => v
+                        .verify_union_variant::<flatbuffers::ForwardsUOffset<DrawingValue>>(
+                            "PropValue::Drawing",
                             pos,
                         ),
                     _ => crate::read::verify_opaque_union(v, pos),
@@ -414,6 +439,16 @@ impl core::fmt::Debug for BehaviourArg<'_> {
             }
             PropValue::Text => {
                 if let Some(x) = self.value_as_text() {
+                    ds.field("value", &x)
+                } else {
+                    ds.field(
+                        "value",
+                        &"InvalidFlatbuffer: Union discriminant does not match value.",
+                    )
+                }
+            }
+            PropValue::Drawing => {
+                if let Some(x) = self.value_as_drawing() {
                     ds.field("value", &x)
                 } else {
                     ds.field(

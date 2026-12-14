@@ -197,7 +197,11 @@ fn web_tables_cover_all_kinds_and_events() {
     );
     assert_eq!(
         WEB_EVENTS.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
-        &EventId::ENUM_VALUES[1..],
+        EventId::ENUM_VALUES[1..]
+            .iter()
+            .copied()
+            .filter(|event| *event != EventId::SCROLL_VIEWPORT)
+            .collect::<Vec<_>>(),
     );
     for row in WEB_KINDS {
         if [

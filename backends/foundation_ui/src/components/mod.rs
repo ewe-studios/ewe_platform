@@ -25,6 +25,8 @@ mod picture;
 pub use dialog::Dialog;
 pub use picture::Picture;
 
+pub mod charts;
+pub mod dock;
 pub mod language;
 pub mod menus;
 pub mod navigation;

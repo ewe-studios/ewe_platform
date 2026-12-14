@@ -11,5 +11,6 @@ class EventId private constructor() {
         const val SUBMIT: UShort = 3u
         const val FOCUS: UShort = 4u
         const val BLUR: UShort = 5u
+        const val SCROLL_VIEWPORT: UShort = 6u
     }
 }

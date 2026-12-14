@@ -34,6 +34,14 @@ The headless feature enables the upstream test platform only for the desktop tes
 The locked dependency graph resolves on macOS, Linux, and Windows.
 The upstream test graph requires separate `pollster` and `convert_case` versions.
 
+The desktop chart draws its geometry from a typed DrawingSurface property.
+The path uses normalized coordinates. The reader checks names, finite coordinates and contour order before paint.
+Both scalar and columnar messages carry the same geometry. The configured frame size limits both forms.
+Earlier desktop clients receive a supported layout node in place of the drawing surface. The named summary remains readable.
+The simulated desktop captures the same path endpoints that the host sends to the drawing scene.
+The guide links painted marks to named values in the view. Pointer movement and arrow keys select those values.
+The native host paints a crosshair and exposes the selected value. Escape clears the selection.
+
 [Desktop direction input issue #2349](https://github.com/ewe-studios/ewe_platform/issues/2349)
 [Picture caption issue #2352](https://github.com/ewe-studios/ewe_platform/issues/2352)
 [Desktop layout gesture issue #2353](https://github.com/ewe-studios/ewe_platform/issues/2353)

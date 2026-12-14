@@ -775,3 +775,55 @@ fn version_sixteen_keeps_range_endpoints_in_a_stack() {
     assert_eq!(actual, [node(10, NodeKind::STACK), endpoint]);
     assert_eq!(report.replaced_kinds, [0]);
 }
+
+// WHY: A desktop viewport binding must never break a view on an older or different host.
+// WHAT: Retain the typed event only for a desktop reader that accepts vocabulary 18.
+#[test]
+fn desktop_viewport_bindings_require_current_native_desktop_vocabulary() {
+    let row = || {
+        let mut action = BindActionT::default();
+        action.node_id = 12;
+        action.event = EventId::SCROLL_VIEWPORT;
+        action.action = Some("host:visible_rows".into());
+        Ui::BindAction(Box::new(action))
+    };
+    let binding = || {
+        let mut operation = OperationT::default();
+        operation.ui = row();
+        message(operation)
+    };
+    let columnar = || {
+        let mut operation = OperationT::default();
+        operation.columnar = Some(Box::new(
+            foundation_ui_wire::writer::columnar_batch(&[row()]).unwrap(),
+        ));
+        message(operation)
+    };
+
+    let desktop = ClientCaps::native_current(Platform::Desktop);
+    let (current, filtered) = gate(vec![binding()], &desktop).unwrap();
+    assert_eq!(current.len(), 1);
+    assert!(filtered.is_empty());
+
+    let old = ClientCaps {
+        vocabulary_version: 17,
+        ..desktop
+    };
+    let (legacy, filtered) = gate(vec![binding()], &old).unwrap();
+    assert!(legacy.is_empty());
+    assert_eq!(filtered[0].reason, FilterReason::UnknownVocabulary);
+
+    for platform in [
+        ClientCaps::web_current(),
+        ClientCaps {
+            platform: Platform::Ios,
+            ..desktop
+        },
+    ] {
+        for frame in [binding(), columnar()] {
+            let (other, filtered) = gate(vec![frame], &platform).unwrap();
+            assert!(other.is_empty());
+            assert_eq!(filtered[0].reason, FilterReason::OtherPlatform);
+        }
+    }
+}
