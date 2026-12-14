@@ -457,3 +457,6 @@ The downloaded archive matches its source commit and the independent registry co
 
 The staged ConnectRPC 0.0.3 and Cloudflare deployment 0.4.0 pass the public type check.
 Their native suites pass. The sandbox package resolves one patched authentication tree.
+
+ConnectRPC authentication 0.0.3 and Cloudflare deployment 0.4.0 are published and verified.
+Both registry-resolved Linux sandbox target graphs select only the patched integer library.

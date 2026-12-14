@@ -181,3 +181,30 @@ The staged package step makes no registry changes.
 The native suites pass 30 ConnectRPC tests and four Cloudflare deployment tests.
 The source includes the merged Cloudflare deployment changes.
 The generated Cloudflare manifests match the merged source without new versions.
+
+### Published dependent verification
+
+Both registry dry runs pass before publication.
+Cargo publishes the two packages from clean source commit `e7597fd3bf40d9384a2eb3798967ca5f40c88c16`.
+The downloaded archives match their registry checksums and packaged source files.
+Five ConnectRPC source files and 35 Cloudflare source files match the commit.
+
+| Package | SHA-256 checksum |
+| --- | --- |
+| [ConnectRPC authentication 0.0.3](https://crates.io/crates/foundation_connectrpc_auth/0.0.3) | `8c0fcf88371da790049fe61658d6c5f75c63e8a54377a3e8110034b236942a9b` |
+| [Cloudflare deployment 0.4.0](https://crates.io/crates/foundation_deployment_cloudflare/0.4.0) | `4923a17ac9c777ab0c744b64c0e21f1cc47337b3e6c7ecd98f442dee9c0438f0` |
+
+The macOS consumer uses these exact dependencies from the registry.
+
+```toml
+[dependencies]
+foundation_auth = { version = "=0.0.20", default-features = false }
+foundation_connectrpc_auth = "=0.0.3"
+foundation_deployment_cloudflare = { version = "=0.4.0", default-features = false, features = ["cloudflare"] }
+foundation_netio = { version = "=0.0.21", default-features = false }
+```
+
+The test passes a verifier configuration to ConnectRPC and checks the Cloudflare constructor's credential type.
+The normalized sandbox package also resolves both Linux operator targets from the registry.
+It selects one authentication release and only `crypto-bigint` 0.7.12.
+This check verifies the dependency graph. It does not execute the Linux operator.

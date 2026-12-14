@@ -2727,3 +2727,6 @@ The workbench records the source commit and archive checksum.
 
 The dependent package sources pass their native tests and the separate shared-type consumer.
 The sandbox archive resolves one patched authentication dependency.
+
+The two dependent archives match their source and registry checksums.
+The independent consumer and both registry-resolved Linux sandbox dependency trees pass.
