@@ -3320,3 +3320,9 @@ Docker saves compressed layers in some image archives. Compare each uncompressed
 An older guest returns status 404 for the workload startup call.
 The private service fixture uses a compatible guest and confirms that the test service listens before the slave starts.
 The fixture supplies the stored port to isolate the authenticated fetch from the workload readiness probe.
+
+## Verify dynamic Cloudflare service startup
+
+A guest can start Python before its service accepts requests.
+The local check requires the service to observe the readiness probe before it returns the unique reply for the run.
+This check verifies guest startup, port selection and owner authorization through the production Worker.

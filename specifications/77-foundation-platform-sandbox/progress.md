@@ -2369,3 +2369,9 @@ See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.
 The Worker starts both image classes locally. Its private fetch returns the expected reply only to the fixture owner.
 The six native checks for issues 953 through 957 pass.
 See the [Task 05 record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md).
+
+## Cloudflare dynamic service acceptance after 2324
+
+The local Worker stages and activates the Python service on the integrated 2324 revision.
+The owner fetch succeeds after the readiness probe. Anonymous and foreign-subject calls fail.
+The [Task 05 record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) holds the source and module hashes.

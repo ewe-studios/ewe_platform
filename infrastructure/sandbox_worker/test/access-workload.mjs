@@ -28,30 +28,29 @@ if (serviceImage) {
   assert.equal(docker("context", "inspect", "kiri", "--format", "{{.Endpoints.docker.Host}}"), dockerHost);
   assert.equal(docker("image", "inspect", "--format", "{{.Os}}/{{.Architecture}}", serviceImage), "linux/amd64");
 }
-const base = { Oci: "docker.io/library/python@sha256:" + "a".repeat(64) };
+const base = { Oci: "docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419" };
 const service = "/ewe.sandbox.control.v1.SandboxService/";
 const privateHeader = "ewe-forwarded-workload-owner";
-const fixturePortPath = "/__fixture/saved-service-port";
 const fixturePort = 8021;
-// This fixture writes only the selected service port. The production Worker still
-// validates assertions, stages and activates the workload, and binds its owner.
-const fixtureModule = `
-  import production, { SandboxDo, SandboxIndexDo } from "./index.js";
-  export { SandboxIndexDo };
-  export default production;
-  export class FixtureSandboxDo extends SandboxDo {
-    constructor(state, env) {
-      super(state, env);
-      this.fixtureStorage = state.storage;
-    }
-    async fetch(request) {
-      if (request.method === "PUT" && new URL(request.url).pathname === "${fixturePortPath}") {
-        await this.fixtureStorage.put("workload:service-port", [${fixturePort & 255}, ${fixturePort >> 8}]);
-        return new Response(null, { status: 204 });
-      }
-      return super.fetch(request);
-    }
-  }
+const fixtureReply = `staged-private-service-${process.pid}\n`;
+const fixtureProgram = String.raw`from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class FixtureService(BaseHTTPRequestHandler):
+    def do_HEAD(self):
+        self.server.probed = self.path == "/"
+        self.send_response(204)
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path != "/version" or not getattr(self.server, "probed", False):
+            self.send_error(503, "The Worker must send its readiness probe first.")
+            return
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(${JSON.stringify(fixtureReply)}.encode("utf-8"))
+
+server = HTTPServer(("0.0.0.0", ${fixturePort}), FixtureService)
+server.serve_forever()
 `;
 const actors = [
   { app: "owner-a-fixture", email: "owner-a@example.test", sub: "owner-a", project: "ab".repeat(32) },
@@ -77,14 +76,13 @@ function start(actor) {
     compatibilityFlags: ["enable_request_signal"],
     modulesRoot,
     modules: [
-      ...(serviceImage ? [{ type: "ESModule", path: resolve(modulesRoot, "private-fixture.mjs"), contents: fixtureModule }] : []),
       { type: "ESModule", path: resolve(modulesRoot, "index.js") },
       { type: "CompiledWasm", path: resolve(modulesRoot, wasm) },
     ],
     ...(serviceImage ? { containerEngine: dockerHost } : {}),
     durableObjects: {
       SANDBOX: {
-        className: serviceImage ? "FixtureSandboxDo" : "SandboxDo", useSQLite: true,
+        className: "SandboxDo", useSQLite: true,
         ...(serviceImage ? { container: { imageName: serviceImage } } : {}),
       },
       SANDBOX_INDEX: { className: "SandboxIndexDo", useSQLite: true },
@@ -142,7 +140,9 @@ async function call(worker, method, body, token, extra = {}) {
     ...extra,
   };
   if (token) headers["CF-Access-JWT-Assertion"] = token;
-  return worker.dispatchFetch("http://fixture.test" + service + method, { method: "POST", headers, body });
+  return worker.dispatchFetch("http://fixture.test" + service + method, {
+    method: "POST", headers, body, signal: AbortSignal.timeout(180_000),
+  });
 }
 
 async function expectUnauthenticated(response) {
@@ -166,12 +166,11 @@ async function successfulStream(pending) {
 
 async function privateService(worker, actor) {
   const dir = await mkdtemp(join(process.cwd(), ".private-service-fixture-"));
-  const reply = "only-the-service-owner\n";
-  const recipe = `FROM oci:${base.Oci}\nCMD ["python3", "service.py"]\n`;
+  const recipe = `FROM oci:${base.Oci}\nCMD ["python3", "service.py"]\nEXPOSE ${fixturePort}\n`;
   let id;
   try {
     await writeFile(join(dir, "Sandboxfile"), recipe);
-    await writeFile(join(dir, "service.py"), 'print("fixture workload activated")\n');
+    await writeFile(join(dir, "service.py"), fixtureProgram);
     const files = execFileSync("tar", ["--format", "ustar", "-cf", "-", "-C", dir, "Sandboxfile", "service.py"]);
     const archive = gzipSync(files);
     const hash = (value) => createHash("sha256").update(value).digest("hex");
@@ -182,7 +181,7 @@ async function privateService(worker, actor) {
           runtime: { base, entry: "python3" },
         },
         length: archive.length, sha256: hash(archive),
-        manifest: { sandboxfile_sha256: hash(recipe), startup: ["python3", "service.py"], service_port: null },
+        manifest: { sandboxfile_sha256: hash(recipe), startup: ["python3", "service.py"], service_port: fixturePort },
       } }),
       frame({ Chunk: [...archive] }),
     ]);
@@ -190,23 +189,17 @@ async function privateService(worker, actor) {
     const events = await successfulStream(call(worker, "WorkloadActivate", frame(receipt), assertion(actor)));
     id = events.find((event) => event.ready)?.ready?.id;
     assert.equal(id, receipt.id, JSON.stringify(events));
-    const namespace = await worker.getDurableObjectNamespace("SANDBOX");
-    const selectedPort = await namespace.get(namespace.idFromName(id)).fetch("http://fixture.test" + fixturePortPath, {
-      method: "PUT",
-    });
-    assert.equal(selectedPort.status, 204);
-
     const request = frame({ sandbox_id: id, method: "GET", path: "/version", headers: [], body: "" });
     const output = await successfulStream(call(worker, "WorkloadFetch", request, assertion(actor)));
     assert.equal(output[0]?.Head?.status, 200, JSON.stringify(output));
     const body = Buffer.concat(output.slice(1).map(({ Chunk }) => Buffer.from(Chunk.data, "base64")));
-    assert.equal(body.toString(), reply);
+    assert.equal(body.toString(), fixtureReply);
     for (const token of [undefined, assertion(actor, { sub: "different-owner" })]) {
       await expectUnauthenticated(await call(worker, "WorkloadFetch", request, token, {
         [privateHeader]: JSON.stringify({ project: actor.project, fingerprint: Array(32).fill(7) }),
       }));
     }
-    console.log("The owner gets the private service reply. Anonymous and foreign-subject requests fail.");
+    console.log("The staged service answers the readiness probe. The owner gets its reply. Anonymous and foreign-subject requests fail.");
   } finally {
     try {
       if (id) {
