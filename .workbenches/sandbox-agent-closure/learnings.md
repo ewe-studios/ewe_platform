@@ -178,3 +178,13 @@ The envelope regression checks application authentication and emulator cleanup.
 Use the live service check to verify rejection by Google Cloud KMS.
 
 [Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Upstream release](https://github.com/slokam-ai/localgcp/releases/tag/v0.6.0) · [Symmetric handlers](https://github.com/slokam-ai/localgcp/blob/851a7e08bb0981b207139131c8207f1bd10cd5b2/internal/kms/service.go#L157-L190)
+
+### Retry ownership after key service cleanup
+
+The typed Google Cloud provider keeps its state when a version request fails.
+It still tries the other recorded version.
+Replay checks the current state and skips a version already scheduled for destruction.
+The live test drops its temporary directory on failure and loses that record.
+The Amazon Web Services (AWS) test provider also stops at its first failed key.
+
+[#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) · [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279)

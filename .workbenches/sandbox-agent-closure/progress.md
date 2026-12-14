@@ -319,3 +319,13 @@ The upstream release and main revision still have the reported behavior.
 The draft report stays in the workbench. The issue stays open.
 
 [Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Draft report](tasks/06-release-and-safety/localgcp-kms-compatibility.md)
+
+### Google Cloud test teardown
+
+The shared selector removes the old cloud command that lists versions during teardown.
+The typed provider checks only the key versions that the test owns.
+Three locked Apple Silicon tests pass with fake provider responses.
+The legacy issue stays open until master contains the shared selector.
+The two recovery issues track separate verified gaps.
+
+[#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) · [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279)
