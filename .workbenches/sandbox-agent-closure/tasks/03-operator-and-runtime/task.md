@@ -29,3 +29,14 @@ Keep [client disconnects and execution deadlines](../04-agent-lifecycle/task.md)
 
 Test managed Docker commands through the existing guest executor. Never substitute a container-wide signal.
 Report unsupported cancellation explicitly when the runtime cannot target one invocation safely.
+
+## Firecracker recovery checks for #1580
+
+Follow the [Linux recovery guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest).
+The [driver tests](../../../../backends/foundation_sandbox/tests/firecracker/driver.rs) check two separate boundaries.
+
+* Reopen a saved record. Reject a different monitor, a paused monitor, a changed endpoint and an invalid process identifier.
+* Restore the prepared guest through the manager. Check that the second guest survives the first guest's removal.
+* Start a Linux process with two sockets. Reject a socket from another process. Stop only the verified process.
+
+The live guest and published service check remains open. The current network helper loses its channel when the operator exits.

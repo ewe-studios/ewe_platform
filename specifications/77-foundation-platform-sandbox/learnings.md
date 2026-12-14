@@ -3279,3 +3279,12 @@ The current image run requires an explicit program. The existing feature specifi
 the image manifest command when the caller omits the program.
 
 [Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Manifest command issue](https://github.com/ewe-studios/ewe_platform/issues/2287)
+
+## Firecracker recovery on 14 December 2026
+
+The original driver deletes the run directory before it checks the monitor.
+The saved process number alone can identify a different process after reuse.
+A Linux process descriptor keeps the selected process identity stable across later signals.
+Check the owner of both sockets and the running instance before the manager contacts the guest.
+The network helper loses its frame channel when the operator exits.
+Its published listeners close with that operator.

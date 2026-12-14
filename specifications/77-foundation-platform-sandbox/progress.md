@@ -2323,3 +2323,10 @@ The archived guest proof on candidate `eb8ee827c` prints Alpine 3.22.8 without a
 The same run command code is present in both revisions.
 
 [Image guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) · [Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Local routing issue](https://github.com/ewe-studios/ewe_platform/issues/1572)
+
+## Firecracker recovery on 14 December 2026
+
+[Task 03](../../.workbenches/sandbox-agent-closure/tasks/03-operator-and-runtime/task.md#firecracker-recovery-checks-for-1580) updates the original feature 05 restart behavior.
+The driver returns a handle only for a verified surviving monitor.
+The Linux Arm64 run passes 33 driver tests and seven manager restore tests.
+A live guest restart with a published service remains open under #1580.

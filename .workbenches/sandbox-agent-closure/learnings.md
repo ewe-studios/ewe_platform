@@ -401,3 +401,11 @@ An unchanged function name can still receive a different public dependency type.
 Check an old registry consumer before publishing a coordinated dependency update.
 Use the next minor version when the dependency type changes.
 Run the old fixture with the old range and the new fixture with the new range.
+
+## Task 03 Firecracker recovery on 14 December 2026
+
+A saved endpoint and a live process number do not establish ownership.
+The monitor must own both local sockets and report the saved sandbox identifier.
+The manager already checks guest readiness through the restored connection.
+Normal direct launches request termination when the parent exits.
+The recovery path applies only if the host preserves the monitor.

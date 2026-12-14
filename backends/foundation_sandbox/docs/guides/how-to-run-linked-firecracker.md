@@ -43,6 +43,46 @@ Direct mode keeps the selected guest image, kernel and syscall filters.
 A user installation supports clients and host-authorized direct launch.
 Privileged jailed launch uses an administrator-installed package and the configured jail policy.
 
+## Recover a surviving guest
+
+Use a Linux preview build that includes the recovery change for issue #1580.
+The runtime must keep the direct monitor and its two local sockets alive.
+The normal Linux launch stops the monitor when its parent dies.
+A normal service restart can therefore leave no guest to recover.
+The operator cannot recover a jail supervisor or a network helper that loses its private channel.
+The old operator releases its published listeners when it exits.
+
+On the Linux host, use the original account, state directory and launch policy.
+Assume the surviving guest has the name `builder` and includes `/bin/hostname`.
+Start the replacement operator after the old operator exits.
+
+```sh
+ewe_sandbox serve --driver firecracker
+```
+
+In a second terminal on the same host, check the saved identifier and run a command.
+
+```sh
+ewe_sandbox list
+ewe_sandbox exec --name builder -- /bin/hostname
+```
+
+The list must show the original identifier. The command must print the same host name as before the restart.
+The operator checks the owner of each socket and the running monitor identity.
+It skips a guest if the checks fail. It does not start a replacement.
+
+When you finish with the test guest, remove only that guest on the Linux host.
+
+```sh
+ewe_sandbox stop --name builder
+ewe_sandbox list
+```
+
+The other guests must keep their original identifiers.
+The [driver checks](../../tests/firecracker/driver.rs) cover recovery and rejection.
+On 14 December 2026, Linux Arm64 passes the simulated restart and real socket ownership checks.
+A live restart on a host with KVM remains open.
+
 ## Verify the full linked package
 
 The versioned package puts the static operator beside its private GNU libkrun runner.
