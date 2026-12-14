@@ -151,15 +151,32 @@ impl DesktopControl {
     /// # Errors
     /// The control is absent, disabled, ambiguous, or the action is still busy.
     pub fn invoke(&mut self, name: &str) -> Result<(), DesktopError> {
+        if self.try_invoke(name)? {
+            Ok(())
+        } else {
+            Err(failure("The desktop action is unavailable"))
+        }
+    }
+
+    /// Invoke a named tap action when the owned surface can accept the request.
+    ///
+    /// Returns false if the surface is waiting for another reply.
+    ///
+    /// # Errors
+    /// The surface has no action registry or the named control cannot receive a tap.
+    pub fn try_invoke(&mut self, name: &str) -> Result<bool, DesktopError> {
         self.with_surface(|surface, window, cx| {
-            if surface.pending || surface.core.is_none() {
-                return Err(failure("The desktop action is unavailable"));
+            if surface.pending {
+                return Ok(false);
+            }
+            if surface.core.is_none() {
+                return Err(failure("The desktop surface has no action registry"));
             }
             let (reference, event) = named(surface, name)?
                 .tap_action()
                 .ok_or_else(|| failure("The named control has no tap action"))?;
             surface.activate(reference.to_owned(), event, window, cx);
-            Ok(())
+            Ok(true)
         })
     }
 

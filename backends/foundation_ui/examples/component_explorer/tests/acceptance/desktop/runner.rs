@@ -56,7 +56,7 @@ pub(super) fn run() -> TestResult {
     }
 }
 
-fn test_timeout() -> Result<Duration, Box<dyn std::error::Error + Send + Sync>> {
+pub(super) fn test_timeout() -> Result<Duration, Box<dyn std::error::Error + Send + Sync>> {
     let seconds = match env::var("EWE_EXPLORER_DESKTOP_TIMEOUT_SECONDS") {
         Ok(value) => value.parse::<u64>()?,
         Err(env::VarError::NotPresent) => 90,

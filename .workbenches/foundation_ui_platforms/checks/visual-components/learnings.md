@@ -132,3 +132,9 @@ The debug accessibility report shows readable labels and omits live priority.
 The first guarded review build fails when the test scenario shadows the mutable launch assets.
 The test-control branch now retains a mutable binding after it takes the scenario.
 The guarded review binary and its window data helper both compile on macOS.
+
+The first native capture requests an already selected section while a viewport reply is pending.
+The next run starts with the open Components section.
+The test control distinguishes a busy surface from an unavailable action registry.
+The capture waits for the busy surface and records the named action if it fails.
+The guarded runner supplies the configured timeout. The review supplies a configured polling interval.

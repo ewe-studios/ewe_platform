@@ -8,6 +8,7 @@ use std::{
     path::{Path, PathBuf},
     process::{self, Command},
     sync::Arc,
+    time::Duration,
 };
 
 use component_explorer::{desktop_assets, REFERENCE_PANELS};
@@ -21,7 +22,7 @@ use foundation_ui_native::{
 };
 use foundation_ui_wire::WireLimits;
 
-use super::{act, failure, wait_for_reply, TestResult};
+use super::{failure, runner::test_timeout, wait_for_reply, TestResult};
 
 pub(super) fn run() -> TestResult {
     if env::var("EWE_EXPLORER_MAC_PANEL").as_deref() != Ok("1") {
@@ -36,6 +37,7 @@ pub(super) fn run() -> TestResult {
             "Set EWE_EXPLORER_REVIEW_WINDOW_HELPER to the compiled window inspection helper",
         )?);
     let revision = env::var("EWE_EXPLORER_REVIEW_REVISION")?;
+    let driver = env::var("EWE_EXPLORER_REVIEW_DRIVER_HASH").unwrap_or_else(|_| "signed".into());
     let server = env::var("EWE_EXPLORER_REVIEW_SERVER").ok();
     let mode = if server.is_some() { "server" } else { "local" };
     let size_setting = env::var("EWE_EXPLORER_REVIEW_SIZE").unwrap_or_else(|_| "1320x1000".into());
@@ -49,14 +51,19 @@ pub(super) fn run() -> TestResult {
     let ctx = foundation_core::env::try_host()?;
     let theme = desktop_assets::native_theme()?;
     let scenario_context = ctx.clone();
+    let timing = ActionTiming::from_env()?;
     let launch = desktop_assets::launch_assets().with_test_scenario(move |desktop| async move {
         let result = sweep(
             desktop,
             &scenario_context,
-            &destination,
-            &helper,
-            mode,
-            &revision,
+            ReviewSettings {
+                directory: &destination,
+                helper: &helper,
+                mode,
+                revision: &revision,
+                driver: &driver,
+                timing,
+            },
         )
         .await;
         if let Err(error) = &result {
@@ -108,18 +115,31 @@ pub(super) fn run() -> TestResult {
     Ok(())
 }
 
+struct ReviewSettings<'a> {
+    directory: &'a Path,
+    helper: &'a Path,
+    mode: &'a str,
+    revision: &'a str,
+    driver: &'a str,
+    timing: ActionTiming,
+}
+
 async fn sweep(
     mut desktop: DesktopControl,
     ctx: &Ctx,
-    directory: &Path,
-    helper: &Path,
-    mode: &str,
-    revision: &str,
+    settings: ReviewSettings<'_>,
 ) -> Result<(), DesktopError> {
+    let ReviewSettings {
+        directory,
+        helper,
+        mode,
+        revision,
+        driver,
+        timing,
+    } = settings;
     wait_for_reply(&mut desktop, ctx).await?;
     let appearance = if desktop.is_dark()? { "dark" } else { "light" };
-    let mut capture = Capture::open(directory, helper, mode, revision, appearance)?;
-    act(&mut desktop, ctx, "catalog-components").await?;
+    let mut capture = Capture::open(directory, helper, mode, revision, driver, appearance)?;
     let components = desktop.named_actions("catalog-content")?;
     let actual: BTreeSet<_> = components.iter().map(String::as_str).collect();
     if !REFERENCE_PANELS
@@ -138,19 +158,36 @@ async fn sweep(
         "component-results-scroll",
     )
     .await?;
-    for target in REFERENCE_PANELS {
-        act(&mut desktop, ctx, target).await?;
-        desktop.action_input("panel-back")?;
-        capture.image(
-            "components",
-            target,
-            &format!("components/{target}.png"),
-            "",
-        )?;
-        act(&mut desktop, ctx, "panel-back").await?;
-    }
 
-    act(&mut desktop, ctx, "catalog-stories").await?;
+    timing.invoke(&mut desktop, ctx, "Dialog").await?;
+    desktop.action_input("panel-back")?;
+    capture.image("components", "Dialog", "components/Dialog.png", "")?;
+    timing
+        .invoke(&mut desktop, ctx, "dialog-share-open")
+        .await?;
+    desktop.action_input("dialog-share-cancel")?;
+    capture.image(
+        "components",
+        "Dialog/share",
+        "components/Dialog-share.png",
+        "",
+    )?;
+    timing
+        .invoke(&mut desktop, ctx, "dialog-share-access")
+        .await?;
+    desktop.action_input("dialog-share-edit")?;
+    capture.image(
+        "components",
+        "Dialog/share-access",
+        "components/Dialog-share-access.png",
+        "",
+    )?;
+    timing
+        .invoke(&mut desktop, ctx, "dialog-share-cancel")
+        .await?;
+    timing.invoke(&mut desktop, ctx, "panel-back").await?;
+
+    timing.invoke(&mut desktop, ctx, "catalog-stories").await?;
     let stories = desktop.named_actions("story-catalog-content")?;
     if stories.len() != 28 || stories.iter().collect::<BTreeSet<_>>().len() != stories.len() {
         return Err(failure(format!(
@@ -166,11 +203,30 @@ async fn sweep(
         "story-results-scroll",
     )
     .await?;
+    timing
+        .invoke(&mut desktop, ctx, "catalog-components")
+        .await?;
+
+    for target in REFERENCE_PANELS
+        .into_iter()
+        .filter(|target| *target != "Dialog")
+    {
+        timing.invoke(&mut desktop, ctx, target).await?;
+        desktop.action_input("panel-back")?;
+        capture.image(
+            "components",
+            target,
+            &format!("components/{target}.png"),
+            "",
+        )?;
+        timing.invoke(&mut desktop, ctx, "panel-back").await?;
+    }
+    timing.invoke(&mut desktop, ctx, "catalog-stories").await?;
     for target in &stories {
-        act(&mut desktop, ctx, target).await?;
+        timing.invoke(&mut desktop, ctx, target).await?;
         desktop.action_input("show-catalog")?;
         capture.image("stories", target, &format!("stories/{target}.png"), "")?;
-        act(&mut desktop, ctx, "show-catalog").await?;
+        timing.invoke(&mut desktop, ctx, "show-catalog").await?;
     }
     println!(
         "Captured {} component details and {} story details in window {}",
@@ -179,6 +235,58 @@ async fn sweep(
         capture.window
     );
     Ok(())
+}
+
+struct ActionTiming {
+    timeout: Duration,
+    poll_interval: Duration,
+}
+
+impl ActionTiming {
+    fn from_env() -> TestResult<Self> {
+        let poll_ms = match env::var("EWE_EXPLORER_REVIEW_POLL_MS") {
+            Ok(value) => value.parse::<std::num::NonZeroU64>()?.get(),
+            Err(env::VarError::NotPresent) => 20,
+            Err(error) => return Err(error.into()),
+        };
+        Ok(Self {
+            timeout: test_timeout()?,
+            poll_interval: Duration::from_millis(poll_ms),
+        })
+    }
+
+    async fn invoke(
+        &self,
+        desktop: &mut DesktopControl,
+        ctx: &Ctx,
+        name: &str,
+    ) -> Result<(), DesktopError> {
+        let clock = ctx.clock();
+        let timer = ctx
+            .require_env()
+            .map_err(|error| failure(error.to_string()))?
+            .timer()
+            .ok_or_else(|| failure("No host timer"))?;
+        let deadline = clock.now() + self.timeout;
+        loop {
+            if desktop
+                .try_invoke(name)
+                .map_err(|error| failure(format!("{name}: {error}")))?
+            {
+                break;
+            }
+            let now = clock.now();
+            if now >= deadline {
+                return Err(failure(format!("{name}: the surface stayed busy")));
+            }
+            timer
+                .sleep_until(ctx.clone(), now + self.poll_interval)
+                .await;
+        }
+        wait_for_reply(desktop, ctx)
+            .await
+            .map_err(|error| failure(format!("{name}: {error}")))
+    }
 }
 
 async fn gallery(
@@ -230,6 +338,7 @@ impl<'a> Capture<'a> {
         helper: &Path,
         mode: &str,
         revision: &str,
+        driver: &str,
         appearance: &str,
     ) -> Result<Self, DesktopError> {
         let output = Command::new(helper)
@@ -257,7 +366,7 @@ impl<'a> Capture<'a> {
         let report = File::create(directory.join("paths.tsv"))
             .map_err(|error| failure(error.to_string()))?;
         let mut report = BufWriter::new(report);
-        writeln!(report, "host\trevision\tmode\twindow\ttheme\ttext_size\nmacOS\t{revision}\t{mode}\t{window}\t{appearance}\tdefault\nsection\tname\tpath\toffset")
+        writeln!(report, "host\trevision\tmode\twindow\ttheme\ttext_size\tdriver_hash\nmacOS\t{revision}\t{mode}\t{window}\t{appearance}\tdefault\t{driver}\nsection\tname\tpath\toffset")
             .map_err(|error| failure(error.to_string()))?;
         Ok(Self {
             directory,

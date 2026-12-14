@@ -149,3 +149,13 @@ The guarded review target builds on macOS with the `--no-run` flag.
 The window data helper builds with Swift. The [review steps](review.md) describe the opt-in sweep.
 It maps both galleries, 84 component details and 28 Story details to capture paths.
 This build check opens no window.
+
+## Guarded macOS review
+
+The first Local sweep of `c60c0c8d9eef7a240522f2cdef835cbc481da6cf` opens window 31296.
+It exits before the first capture while the desktop host has another reply pending.
+The next sweep uses the same application revision and a harness-only patch.
+Window 31298 captures 84 component details, 28 story details, and both galleries in dark mode.
+It captures the open Share dialog and its access menu.
+The report records the application revision, owned window, and patch hash.
+The updated harness builds with configurable action timing.
