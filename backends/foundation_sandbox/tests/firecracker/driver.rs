@@ -1397,13 +1397,8 @@ fn recover_linux_socket_owner() {
 #[cfg(feature = "cli")]
 #[test]
 fn published_recovery_verifies_both_processes_and_the_commit() {
-    use foundation_sandbox::native::firecracker::generated::default::InstanceInfoState;
     use foundation_sandbox::native::host::{native_host_file_system, NativeProcessSpawner};
-    use foundation_sandbox::shared::control::SandboxState;
-    use foundation_sandbox::shared::spec::PublishedTcpPort;
     use std::io::{BufRead as _, BufReader};
-    use std::os::unix::fs::MetadataExt as _;
-    use std::os::unix::net::{UnixListener, UnixStream};
 
     let test_role = "EWE_TEST_PUBLISHED_RECOVERY_ROLE";
     if let Ok(role) = std::env::var(test_role) {
@@ -1439,6 +1434,23 @@ fn published_recovery_verifies_both_processes_and_the_commit() {
             Some((monitor.parse::<u32>().ok()?, namespace.parse::<u32>().ok()?))
         })
         .expect("fixture starts its monitor");
+
+    check_published_record(&ctx, &root, &mut helper, monitor, namespace);
+}
+
+#[cfg(feature = "cli")]
+fn check_published_record(
+    ctx: &Ctx,
+    root: &Path,
+    helper: &mut std::process::Child,
+    monitor: u32,
+    namespace: u32,
+) {
+    use foundation_sandbox::native::firecracker::generated::default::InstanceInfoState;
+    use foundation_sandbox::shared::control::SandboxState;
+    use foundation_sandbox::shared::spec::PublishedTcpPort;
+    use std::os::unix::fs::MetadataExt as _;
+    use std::os::unix::net::{UnixListener, UnixStream};
 
     let endpoint = SlaveEndpoint::FirecrackerVsock {
         uds: root.join("v.sock"),
@@ -1626,7 +1638,7 @@ fn published_bootstrap_rejects_a_partial_request_at_deadline() {
     let descriptor = child.as_raw_fd();
     let child = crate::pool::block_on(NativeProcessSpawner::new().spawn(ProcessSpec {
         program: PathBuf::from(env!("CARGO_BIN_EXE_ewe_sandbox")),
-        args: vec!["fc_publish".into(), descriptor.to_string()],
+        args: vec!["fc_publish".into(), descriptor.to_string(), "250".into()],
         env: Vec::new(),
         cwd: root.path().to_owned(),
         stdout: root.path().join("output"),
@@ -1639,13 +1651,13 @@ fn published_bootstrap_rejects_a_partial_request_at_deadline() {
         .write_all(&16u32.to_ne_bytes())
         .expect("request size");
     parent.write_all(b"{").expect("partial request");
-    let deadline =
-        std::time::Instant::now() + SandboxLimits::default().boot_timeout + Duration::from_secs(5);
+    let ctx = Ctx::host();
+    let deadline = ctx.clock().now() + Duration::from_secs(5);
     let status = loop {
         if let Some(status) = child.try_wait().expect("check the publication role") {
             break status;
         }
-        if std::time::Instant::now() >= deadline {
+        if ctx.clock().now() >= deadline {
             child
                 .signal(libc::SIGKILL)
                 .expect("stop the timed-out fixture");

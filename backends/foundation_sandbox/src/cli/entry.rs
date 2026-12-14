@@ -67,7 +67,10 @@ enum Role {
     FcNet(crate::native::firecracker_network::HelperCli),
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
     #[command(name = "fc_publish", hide = true)]
-    FcPublish { descriptor: i32 },
+    FcPublish {
+        descriptor: i32,
+        startup_millis: u64,
+    },
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
     #[command(name = "fc_monitor", hide = true)]
     FcMonitor,
@@ -191,7 +194,10 @@ fn run_with(runtime: Runtime) -> i32 {
         #[cfg(all(feature = "firecracker", target_os = "linux"))]
         Role::FcNet(args) => crate::native::firecracker_network::run_cli(args),
         #[cfg(all(feature = "firecracker", target_os = "linux"))]
-        Role::FcPublish { descriptor } => crate::native::firecracker::published::run(descriptor),
+        Role::FcPublish {
+            descriptor,
+            startup_millis,
+        } => crate::native::firecracker::published::run(descriptor, startup_millis),
         #[cfg(all(feature = "firecracker", target_os = "linux"))]
         Role::FcMonitor => crate::native::firecracker::linked::run(runtime.monitor),
     }

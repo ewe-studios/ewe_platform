@@ -649,9 +649,8 @@ impl SandboxDriver for FirecrackerDriver {
             if !record.spec.firecracker_launch.is_default() {
                 return Ok(None);
             }
-            let uds = run_dir.join("v.sock");
             let endpoint = SlaveEndpoint::FirecrackerVsock {
-                uds: uds.clone(),
+                uds: run_dir.join("v.sock"),
                 port: SLAVE_VSOCK_PORT,
             };
             let api_path = run_dir.join("fc.sock");
@@ -683,53 +682,21 @@ impl SandboxDriver for FirecrackerDriver {
             let (process, monitor, dns_proxy) = if let Some(owner) = publication {
                 owner
             } else {
-                if record.spec.network != NetworkMode::None || !record.spec.published_tcp.is_empty()
-                {
-                    return Ok(None);
-                }
-                let Some(pid) = live_monitor_pid(&host, &fs, &run_dir).await? else {
-                    return Ok(None);
-                };
-                if record.endpoint.as_ref() != Some(&endpoint) {
-                    return Ok(None);
-                }
-                let Some(monitor) = host.processes.recover(
-                    ctx.clone(),
-                    pid,
-                    &[&api_path, &uds],
-                    limits.start_retry_backoff,
-                )?
+                let Some(monitor) =
+                    recover_direct(&ctx, &host, &fs, &run_dir, &record, &endpoint).await?
                 else {
                     return Ok(None);
                 };
                 (Arc::clone(&monitor), monitor, None)
             };
             let api = (self.api_factory)(&ctx, &api_path, limits)?;
-            let timer = ctx
-                .require_env()
-                .ok()
-                .and_then(|env| env.timer())
-                .ok_or(SandboxError::HostNotConfigured)?;
-            let timeout = timer.sleep_until(ctx.clone(), ctx.clock().now() + limits.rpc_timeout);
-            let Either::Left((result, _)) = select(api.describe_instance(), timeout).await else {
-                if published {
-                    return Err(publication_identity_error(
-                        "the published guest identity check timed out",
-                    )
-                    .into());
-                }
-                return Ok(None);
-            };
-            let info = result?;
-            if !info.app_name.eq_ignore_ascii_case("firecracker")
-                || info.id != record.id.as_str()
-                || (ready && !matches!(info.state, InstanceInfoState::Running))
+            if !matches_runtime(&ctx, api.as_ref(), &record, !published || ready).await?
                 || monitor.try_wait()?.is_some()
                 || process.try_wait()?.is_some()
             {
                 if published {
                     return Err(publication_identity_error(
-                        "the live guest differs from the saved record",
+                        "cannot confirm the live guest matches the saved record",
                     )
                     .into());
                 }
@@ -769,6 +736,55 @@ impl SandboxDriver for FirecrackerDriver {
             }))
         })
     }
+}
+
+async fn recover_direct(
+    ctx: &Ctx,
+    host: &SandboxHost,
+    fs: &NativeFs,
+    run_dir: &Path,
+    record: &StoredRecord,
+    endpoint: &SlaveEndpoint,
+) -> SandboxResult<Option<Arc<dyn ChildProcess>>> {
+    if record.spec.network != NetworkMode::None || !record.spec.published_tcp.is_empty() {
+        return Ok(None);
+    }
+    let Some(pid) = live_monitor_pid(host, fs, run_dir).await? else {
+        return Ok(None);
+    };
+    if record.endpoint.as_ref() != Some(endpoint) {
+        return Ok(None);
+    }
+    host.processes.recover(
+        ctx.clone(),
+        pid,
+        &[&run_dir.join("fc.sock"), &run_dir.join("v.sock")],
+        record.spec.limits.start_retry_backoff,
+    )
+}
+
+async fn matches_runtime(
+    ctx: &Ctx,
+    api: &dyn FirecrackerApi,
+    record: &StoredRecord,
+    require_running: bool,
+) -> SandboxResult<bool> {
+    let timer = ctx
+        .require_env()
+        .ok()
+        .and_then(|env| env.timer())
+        .ok_or(SandboxError::HostNotConfigured)?;
+    let timeout = timer.sleep_until(
+        ctx.clone(),
+        ctx.clock().now() + record.spec.limits.rpc_timeout,
+    );
+    let Either::Left((result, _)) = select(api.describe_instance(), timeout).await else {
+        return Ok(false);
+    };
+    let info = result?;
+    Ok(info.app_name.eq_ignore_ascii_case("firecracker")
+        && info.id == record.id.as_str()
+        && (!require_running || matches!(info.state, InstanceInfoState::Running)))
 }
 
 fn publication_identity_error(message: &str) -> SandboxError {
@@ -1334,6 +1350,7 @@ async fn spawn_published(
         plan.run_dir.clone(),
         plan.console_log(),
         plan.helper_log(),
+        deadline.saturating_duration_since(ctx.clock().now()),
     )?;
     let child: Arc<dyn ChildProcess> = Arc::from(host.processes.spawn(start.spec).await?);
     let startup: Arc<dyn ChildProcess> = Arc::new(published::PublishedProcess {

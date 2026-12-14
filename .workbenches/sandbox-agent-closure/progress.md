@@ -603,5 +603,7 @@ The child keeps the listeners and a writable image lease until it collects the g
 The manager must save the ready record before it commits publication.
 The isolated Linux Arm64 run passes all 36 Firecracker driver tests.
 It checks stale ownership, pre-commit death, a partial start request, and a lost acknowledgement.
+The helper uses the remaining launch budget for the initial request.
+The combined run passes 111 control checks with the manager source from `6f2997491`.
 The Linux two-guest service proof requires the manager changes and the live test topic.
 The linked jail supervisor retains its existing exit policy.
