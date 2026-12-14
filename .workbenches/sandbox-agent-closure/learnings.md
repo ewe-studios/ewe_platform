@@ -272,3 +272,7 @@ The registry package check reproduced the type mismatch before the version chang
 The Native APIs default package build does not use its file system feature.
 Tasks activates that feature and passes Context into the file metadata constructors.
 A consumer package build verifies this additional Context type boundary.
+
+An explicit parent rustup toolchain becomes an environment override.
+That override takes priority over the repository toolchain file in the child.
+Remove the override only from the fixture's child command.

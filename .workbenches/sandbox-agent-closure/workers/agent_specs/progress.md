@@ -591,3 +591,12 @@ The grouped Cargo dry run verifies VFS, Native APIs, and the Tasks filesystem de
 All 17 changed lock files pass locked Cargo metadata checks.
 
 [Issue #2299](https://github.com/ewe-studios/ewe_platform/issues/2299)
+
+### Task discovery test toolchain
+
+The task discovery fixture runs child Cargo from the crate directory.
+The child uses the repository toolchain even when the parent Cargo uses stable.
+The initial discovery, addition, rename, removal, and collision checks all pass.
+The complete fixture passes with both stable and pinned nightly as the parent.
+
+[Issue #2297](https://github.com/ewe-studios/ewe_platform/issues/2297)
