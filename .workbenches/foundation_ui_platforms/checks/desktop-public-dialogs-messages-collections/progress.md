@@ -45,6 +45,16 @@ See [the separate cancel check](../desktop-cancel-binding/progress.md).
 The tests use the local action path and desktop frames. Native announcements, screen reader actions,
 host viewport input, system clipboard access, and Server delivery need independent results.
 
+## Linux acceptance
+
+Dark Tower passes the same 100 headless tests on signed commit
+`c7388e9452b40f119a65d883e656fe91cafe4e2e`. No tests are ignored.
+The isolated Linux fixture verifies the archive digest and each of its 103 source files.
+The overlay includes each changed Rust dependency since the fixture base `3001a995657b`.
+
+The hosted Windows workflow accepts only a package filter. Its desktop phase also runs the existing
+window suites, so this headless check has no separate hosted Windows result.
+
 ## Additional Forms controls
 
 Mac build rejects the missing portable fields module before implementation.

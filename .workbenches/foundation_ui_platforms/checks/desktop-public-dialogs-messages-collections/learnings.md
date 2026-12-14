@@ -24,3 +24,11 @@ The questionnaire keeps an external error until the user changes the affected an
 The existing native utility map uses static property names.
 The separate owned map adds manifest-defined names without changing the existing public type.
 The theme regression first rejects the incompatible map type. All six theme tests pass after the split.
+
+The continuous integration (CI) desktop phase previously registered only the window suites.
+It now registers the headless native targets with the desktop feature in the same package plan.
+A package-only Windows dispatch also selects the window suites.
+The package plan keeps one macOS shard and one Windows shard.
+The three new targets increase each shard weight from seven to ten.
+
+[Missing headless registration issue #2360](https://github.com/ewe-studios/ewe_platform/issues/2360)

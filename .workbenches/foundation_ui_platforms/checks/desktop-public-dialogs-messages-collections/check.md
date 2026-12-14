@@ -23,3 +23,6 @@ cargo test --locked --profile uat -p foundation_ui_native --features desktop \
   --test desktop_language --test desktop_visual_components --test integration \
   --no-fail-fast -- --include-ignored --test-threads=2
 ```
+
+The existing desktop continuous integration (CI) phase selects these three targets with the desktop feature.
+They run independently of the window tests in the same package plan.
