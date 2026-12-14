@@ -332,23 +332,67 @@ mod bash {
         return "powershell.exe -NoProfile -NonInteractive -Command \"New-Item child-started; Start-Sleep -Seconds 3; New-Item child-survived\"";
     }
 
+    struct DeadlineAfterChildStart {
+        timer: Arc<dyn foundation_context::env::Timer>,
+        markers: [std::path::PathBuf; 2],
+    }
+
+    impl foundation_context::env::Timer for DeadlineAfterChildStart {
+        fn sleep_until(
+            &self,
+            ctx: Ctx,
+            deadline: foundation_context::Instant,
+        ) -> foundation_context::env::TimerFuture {
+            let timer = self.timer.clone();
+            let markers = self.markers.clone();
+            Box::pin(async move {
+                timer.sleep_until(ctx.clone(), deadline).await;
+                while markers.iter().any(|path| !path.is_file()) {
+                    let poll = ctx
+                        .clock()
+                        .now()
+                        .checked_add(std::time::Duration::from_millis(20))
+                        .expect("marker poll deadline");
+                    timer.sleep_until(ctx.clone(), poll).await;
+                }
+            })
+        }
+    }
+
     #[valtron_test(timeout = 15000)]
     async fn bash_deadline_stops_the_tree_and_keeps_an_independent_command_running() {
         let dir = tempfile::tempdir().expect("command output directory");
         let cwd = dir.path().to_str().expect("test path is UTF-8");
         #[cfg(not(windows))]
-        let independent = "sleep 4; touch independent-finished";
+        let independent = "touch independent-started; while [ ! -f deadline-finished ]; do sleep 0.05; done; touch independent-finished";
         #[cfg(windows)]
-        let independent = r#"powershell.exe -NoProfile -NonInteractive -Command "Start-Sleep -Seconds 4; New-Item independent-finished""#;
+        let independent = r#"powershell.exe -NoProfile -NonInteractive -Command "New-Item independent-started; while (-not (Test-Path 'deadline-finished')) { Start-Sleep -Milliseconds 20 }; New-Item independent-finished""#;
         let timeout = BashTool::with_timeout(std::time::Duration::from_secs(2));
         let other = BashTool::new();
         let ctx = native_context();
+        let timeout_ctx = ctx.fork();
+        let env = timeout_ctx.env().expect("timed command environment");
+        let timer = Arc::new(DeadlineAfterChildStart {
+            timer: env.timer().expect("native timer"),
+            markers: [
+                dir.path().join("child-started"),
+                dir.path().join("independent-started"),
+            ],
+        });
+        timeout_ctx.store(env.as_ref().clone().with_timer(timer));
         let (timed_out, completed) = futures_lite::future::zip(
-            timeout.execute(
-                ctx.clone(),
-                args(&[("command", slow_command()), ("cwd", cwd)]),
-            ),
-            other.execute(ctx, args(&[("command", independent), ("cwd", cwd)])),
+            async {
+                let result = timeout
+                    .execute(
+                        timeout_ctx,
+                        args(&[("command", slow_command()), ("cwd", cwd)]),
+                    )
+                    .await;
+                std::fs::write(dir.path().join("deadline-finished"), [])
+                    .expect("signal the independent command");
+                result
+            },
+            other.execute(ctx.clone(), args(&[("command", independent), ("cwd", cwd)])),
         )
         .await;
         assert!(
@@ -362,6 +406,7 @@ mod bash {
             "{timed_out:?}"
         );
         assert!(text_of(&completed.expect("independent command")).contains("exit_code: 0"));
+        foundation_core::valtron::sleep_async(std::time::Duration::from_millis(3300), &ctx).await;
         assert!(dir.path().join("child-started").exists());
         assert!(!dir.path().join("child-survived").exists());
         assert!(dir.path().join("independent-finished").exists());
