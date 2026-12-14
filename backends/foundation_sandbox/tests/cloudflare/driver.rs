@@ -329,11 +329,25 @@ fn driver_rejects() {
 }
 
 #[test]
-fn driver_ignores_cpu_and_memory() {
+fn driver_rejects_vcpus_above_its_limit() {
     let h = Harness::new(7, true, false);
     let planner = support::planner(&h, Some(h.id()));
     let mut sandbox_spec = spec();
     sandbox_spec.vcpus = 8;
+    let result = block_on(planner.sandboxes().create(sandbox_spec));
+    assert!(matches!(
+        support::error_of(result, "reject the excessive virtual CPU count"),
+        SandboxError::InvalidSpec { field, .. } if field == "vcpus"
+    ));
+    assert_eq!(h.container.start_count(), 0);
+}
+
+#[test]
+fn driver_accepts_one_vcpu_with_a_memory_hint() {
+    let h = Harness::new(76, true, false);
+    let planner = support::planner(&h, Some(h.id()));
+    let mut sandbox_spec = spec();
+    sandbox_spec.vcpus = 1;
     sandbox_spec.memory_mib = 4096;
     block_on(planner.sandboxes().create(sandbox_spec)).expect("create");
     assert_eq!(h.container.start_count(), 1);

@@ -2401,3 +2401,11 @@ See the [Task 05 record](../../.workbenches/sandbox-agent-closure/tasks/05-cloud
 The local Worker stages and activates the Python service on the integrated 2324 revision.
 The owner fetch succeeds after the readiness probe. Anonymous and foreign-subject calls fail.
 The [Task 05 record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) holds the source and module hashes.
+
+## Cloudflare virtual CPU validation
+
+The stale driver test fails on pull request 2361 at `779ded399`. It requests eight virtual central processing units (vCPUs).
+The corrected tests check a typed rejection before container start and a successful start with one vCPU.
+All 124 local Cloudflare tests pass on Apple Silicon macOS with the correction.
+
+[Issue #2364](https://github.com/ewe-studios/ewe_platform/issues/2364)

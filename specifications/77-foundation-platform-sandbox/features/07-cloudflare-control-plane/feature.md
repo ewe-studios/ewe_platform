@@ -738,7 +738,7 @@ one test.
 | I5, the fault table of section 6.9 | `create_fault_matrix` | fault |
 | sections 6.6 and 6.9, streaming | `exec_streams_in_do` (a sink counts frames; the first frame arrives while the command still runs) | bound |
 | I1, "One DO holds one sandbox" | `one_sandbox_per_do` | expected outcome |
-| I10, "A wrong image name ..." | `driver_rejects` (image name, mounts, `ReadOnly`), `driver_ignores_cpu_and_memory` | expected outcome |
+| I10, "A wrong image name ..." | `driver_rejects` (image name, mounts, `ReadOnly`), `driver_rejects_vcpus_above_its_limit`, `driver_accepts_one_vcpu_with_a_memory_hint` | expected outcome |
 | I7, the two restart scenarios | `restore_live`, `restore_dead_container`, `restore_unprepared_slave`, `restore_creating_record` | expected outcome |
 | I11, "An alarm on a fresh DO object ..." | `alarm_on_fresh_object_stops` | expected outcome |
 | transport time-out | `port_call_times_out` (a port that never answers a unary call: the call fails after `rpc_timeout`; the test uses the host clock, because a blocked test thread cannot advance a simulated clock) | expected outcome |

@@ -3344,3 +3344,11 @@ The fixture supplies the stored port to isolate the authenticated fetch from the
 The later fixture stages a real guest service and does not supply its port in Durable Object storage.
 The service replies only after the production Worker sends its readiness probe.
 This proves the selected port and startup path for the fixture workload.
+
+## Check the advertised Cloudflare processor limit
+
+The Cloudflare container driver advertises one virtual central processing unit (vCPU).
+Generic validation checks this limit before the driver starts a container.
+The former acceptance test requests eight vCPUs. The corrected tests cover the supported value and the typed rejection.
+
+[Issue #2364](https://github.com/ewe-studios/ewe_platform/issues/2364)
