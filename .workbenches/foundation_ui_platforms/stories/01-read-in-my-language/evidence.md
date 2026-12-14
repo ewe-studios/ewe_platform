@@ -15,7 +15,7 @@ Each host column records local and server delivery in that order.
 | `focused-command` | Full frame and browser document translate the command and accessible label. The private file value stays literal. | Partial / Partial | Partial / Partial | Partial / Partial | Partial / Partial | Open / Open | Partial / Partial | Partial / Partial |
 | `missing-command` | The resolver uses the source pattern when a catalog lookup fails. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
 | `updated-list` | The named update resolves authored messages and preserves their action references. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
-| `concurrent-list` | The frame renderer reads one immutable language snapshot for each placement. | Partial / Pass | Partial / Partial | Partial / Partial | Partial / Partial | Open / Open | Partial / Partial | Partial / Partial |
+| `concurrent-list` | Local named updates keep the file list separate from the language reply. | Pass / Pass | Partial / Partial | Partial / Partial | Partial / Partial | Open / Open | Pass / Partial | Pass / Partial |
 | `photo-order` | The generated catalog and resolver produce the reordered Japanese counter. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
 | `private-name` | The consumer compiles a template with private text that contains braces. The frame preserves those characters. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
 | `missing-counter` | The resolver preserves named argument values when a translation is absent. The catalog keeps the source string. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
@@ -79,7 +79,17 @@ The Chromium server check starts a file update while the command has keyboard fo
 It delivers the language reply and the streamed file update in both orders.
 The command becomes Fichier and retains focus. The list ends at Archive and the file named File keeps its name.
 Before the fix, a delayed language reply replaced Archive with Notes. See [issue 2270](https://github.com/ewe-studios/ewe_platform/issues/2270).
-Live overlap in local browser mode and on native hosts remains open.
+
+Local frame tests verify both arrival orders in French and Arabic on the Desktop, Apple and Android protocol targets.
+Local Chromium receives the file update through the browser data feed. The language reply comes from the selected option.
+Both arrival orders preserve the updated file, original name, command focus and current layout direction in French and Arabic.
+Local Android verifies both arrival orders with real taps and a controlled file producer.
+It checks language, direction, focus, Enter, photo selection and both file names. [Android mounted update evidence](../../checks/mobile-language/android-local-mounted.md)
+The generated local Apple application uses the real language action and a controlled file producer.
+Both arrival orders pass in French and Arabic. The next file ends at Archive. The private name stays File.
+The Arabic command moves from 30.3 to 286 points from the left edge.
+The test uses device taps. Live keyboard focus for `focused-command` remains open on Apple.
+Native server overlap and live desktop overlap remain open.
 
 The macOS panel and isolated Linux X11 and Wayland runs check all seven cases in both modes.
 Each uses the named desktop focus handle and sends Enter to its own window. The operating system reports the translated accessible name.
@@ -110,6 +120,14 @@ See `story-01-final-direction-sessions-chromium.log` for the three live browser 
 The native frame, handshake and server session results are in `story-01-final-android-hello-and-session.log`.
 The paused render test results are in `story-01-language-overlap.log`.
 The server browser overlap reproduction and verification logs start with `story-01-live-overlap-`.
+The local frame reproduction is `story-01-native-overlap-reproduction.log`.
+The local browser data feed check is `story-01-local-overlap-feed-chromium.log`.
+The standard Chromium check is `story-01-local-overlap-production-chromium.log`.
+The final local frame and server session checks have `story-01-local-overlap-` and `-final.log` in their names.
+The local Apple test source and captures are under `native-live-overlap/`. The test starts from the generated local host.
+It holds the language reply or the file producer. Its producer runs the refresh action and sends its output through `NativeCore::push_ops`.
+Run `native-live-overlap/replay.sh` in the assigned worktree to rebuild the fixture and repeat the guarded test.
+See `ios-keyboard-probe/nativeOverlapFinal-xcodebuild.log` for the device checks and `native-live-overlap/native-proof-final-restore.log` for the preview restoration.
 Earlier runs reached the end of the server scenarios and failed during browser shutdown. See [issue 2272](https://github.com/ewe-studios/ewe_platform/issues/2272).
 The Android capture and accessibility files start with `android-`.
 The action results are in `story-01-android-observations.log` and `story-01-android-on-device-observations.log`.

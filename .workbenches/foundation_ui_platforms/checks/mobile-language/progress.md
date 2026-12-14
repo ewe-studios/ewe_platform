@@ -135,3 +135,10 @@ No command has keyboard focus. See `android-safety.log` and `safety-local-*.xml`
 A disabled or removed command leaves the focus registration scope.
 The property test calls the same removal method before the next language change.
 This check covers the owner logic. The example does not disable the command on the emulator.
+
+## Android Local mounted updates on 14 December 2026
+
+The [ordinary app and both update orders](android-local-mounted.md) pass on the dedicated Android emulator.
+The command keeps focus and opens once. Arabic mirrors the layout. French restores it.
+Both delivery orders preserve Archive, the private name File and picture 2 of 5.
+The ordinary app is back on the test device. The emulator is off.

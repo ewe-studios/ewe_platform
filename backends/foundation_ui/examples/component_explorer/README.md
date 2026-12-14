@@ -72,7 +72,7 @@ CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer --test integration
 CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer --test acceptance -- --ignored --test-threads=1
 ```
 
-Build the local browser host before you run both browser checks.
+Build the local browser host before you run the standard browser checks.
 Chromium is headless by default. Use `PRIMAL_TEST_HEADFUL=1` in an isolated display for a visible browser run.
 Set `EWE_LANGUAGE_CAPTURES` to a directory inside the assigned worktree to keep the browser screenshots.
 
@@ -81,7 +81,16 @@ The test starts its own stream. It uses the same server actions and browser asse
 
 ```sh
 CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer \
-  --features overlap-acceptance --test acceptance overlap:: -- --ignored --test-threads=1
+  --features overlap-acceptance --test acceptance overlap::pending_ -- --ignored --test-threads=1
+```
+
+Use the local overlap check to exercise both arrival orders in French and Arabic.
+Run it from the repository root with Python 3.11 or later and the standard `ewe_ui` builder on `PATH`.
+The script keeps the generated test host and its browser files under `.artefacts/foundation-ui-platforms/language/`.
+The check verifies the final command label, layout direction, focused control, and both file names.
+
+```sh
+CARGO_BUILD_JOBS=2 python3 backends/foundation_ui/examples/component_explorer/tests/acceptance/fixtures/prepare_local_overlap.py
 ```
 
 The [story evidence](../../../../.workbenches/foundation_ui_platforms/stories/01-read-in-my-language/evidence.md) records each result and the missing host checks.

@@ -220,6 +220,15 @@ Use the named browser markup update with a retained file region. Send file chang
 The browser updates the language and direction on the view and keeps the focused command.
 Pause the producer and the language reply separately to test both arrival orders. See [issue 2270](https://github.com/ewe-studios/ewe_platform/issues/2270).
 
+A local language reply can also reach the renderer after a file update.
+Keep the named elements from the first frame for the life of the view.
+Apply language, direction and translated text to those elements. Send file text through its own update.
+Reject duplicate names and a handle from another allocator before queuing any output.
+Reject interactions from a disposed view. A queued update keeps its old node identifiers after the user opens a new view.
+
+The browser admits one click at a time for each view. A second click while its first reply waits returns Busy.
+Use the browser data feed to deliver the test's independent file update while a language action is active.
+
 ## Use the declared input type in a typed action
 
 The view defaults macro supplies a string input when an action omits its input type.

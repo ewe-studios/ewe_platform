@@ -1,3 +1,4 @@
+mod local_overlap;
 #[cfg(feature = "server")]
 mod server_sessions;
 
@@ -20,7 +21,7 @@ fn named(store: &RefStore, name: &str) -> Value {
         .clone()
 }
 
-async fn tap(core: &NativeCore, store: &mut RefStore, name: &str) {
+fn input_for_tap(store: &RefStore, name: &str) -> (String, EventInput) {
     let control = named(store, name);
     let action = control["actions"]["TAP"]
         .as_str()
@@ -32,11 +33,19 @@ async fn tap(core: &NativeCore, store: &mut RefStore, name: &str) {
         .as_str()
         .unwrap_or_default()
         .into();
-    let frame = core
-        .trigger(action.into(), event)
+    (action.into(), event)
+}
+
+async fn reply_for_tap(core: &NativeCore, store: &RefStore, name: &str) -> Vec<u8> {
+    let (action, event) = input_for_tap(store, name);
+    core.trigger(action, event)
         .await
         .unwrap()
-        .expect("Receive a reply");
+        .expect("Receive a reply")
+}
+
+async fn tap(core: &NativeCore, store: &mut RefStore, name: &str) {
+    let frame = reply_for_tap(core, store, name).await;
     assert!(store.receive(&frame));
 }
 

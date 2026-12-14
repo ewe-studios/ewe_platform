@@ -7,3 +7,6 @@ mod focus_fixture;
 
 #[cfg(feature = "overlap-acceptance")]
 mod overlap;
+
+#[cfg(feature = "overlap-acceptance")]
+mod local_overlap;

@@ -424,3 +424,36 @@ fn typed_stream_mount_lowers_like_the_existing_frame_element() {
     let existing = lower(&existing, &options).unwrap();
     assert_eq!(typed, existing);
 }
+
+#[test]
+fn mounted_refresh_rejects_duplicate_names_and_an_unrelated_allocator() {
+    use foundation_ui_runtime::{html, view::full_view_with_mount};
+
+    let original = html! {
+        <Stack id="page"><Text id="heading">Original heading</Text></Stack>
+    };
+    let ctx = Context::for_render(test_ctx(WALL).0);
+    let mount = full_view_with_mount(&ctx, ctx.receiver(), &original, None::<&()>)
+        .unwrap()
+        .unwrap();
+
+    let refresh = Context::for_render(ctx.inner().fork());
+    let first = html! { <Text id="heading">First heading</Text> };
+    let second = html! { <Text id="heading">Second heading</Text> };
+    let duplicate = html! { <Stack id="page">{first}{second}</Stack> };
+    let error = mount
+        .refresh(&refresh, refresh.receiver(), &duplicate, &["heading"])
+        .unwrap_err();
+    assert!(error.to_string().contains("heading"));
+    assert!(refresh.into_receiver().drain().is_empty());
+
+    let other = Context::for_render(test_ctx(WALL).0);
+    full_view_with_mount(&other, other.receiver(), &original, None::<&()>)
+        .unwrap()
+        .unwrap();
+    let refresh = Context::for_render(other.inner().fork());
+    assert!(mount
+        .refresh(&refresh, refresh.receiver(), &original, &["heading"])
+        .is_err());
+    assert!(refresh.into_receiver().drain().is_empty());
+}

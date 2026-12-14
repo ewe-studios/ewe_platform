@@ -12,7 +12,7 @@ use foundation_ui_http::http::{
 };
 
 pub(super) const TIMEOUT: Duration = Duration::from_secs(8);
-const POLL: Duration = Duration::from_millis(25);
+pub(super) const POLL: Duration = Duration::from_millis(25);
 
 struct Loopback {
     stop: Arc<ShutdownSignal>,
@@ -60,14 +60,14 @@ pub(super) fn assert_focused(page: &Page<'_>, name: &str) {
     assert_eq!(page.eval("document.activeElement.id").unwrap(), name);
 }
 
-fn click(page: &Page<'_>, name: &str) {
+pub(super) fn click(page: &Page<'_>, name: &str) {
     let selector = format!("#{name}");
     let control = page.locator(&selector);
     control.scroll_into_view().unwrap();
     control.click().unwrap();
 }
 
-fn run_browser(
+pub(super) fn run_browser(
     app: HttpApp<Arc<dyn Serve>>,
     ctx: Ctx,
     check: impl FnOnce(&BrowserDriver, &Page<'_>, &str),
@@ -319,7 +319,7 @@ const TRANSLATIONS: &[Translation] = &[
     },
 ];
 
-fn check_direction(page: &Page<'_>, id: &str, tag: &str) {
+pub(super) fn check_direction(page: &Page<'_>, id: &str, tag: &str) {
     let direction = if tag == "ar" { "rtl" } else { "ltr" };
     let root = page.locator(&format!("#{id}"));
     assert_eq!(root.attribute("lang").unwrap().as_deref(), Some(tag));

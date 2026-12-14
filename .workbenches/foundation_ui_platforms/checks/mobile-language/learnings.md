@@ -12,3 +12,10 @@ The mobile renderer and the linked Rust library must agree on the frame vocabula
 The released library requests vocabulary 13. The server sends translated labels and omits the direction.
 Rebuild the linked native library and the renderer together to check vocabulary 14.
 Check the accessible command position in Arabic and after a return to French.
+
+## Android Local update order
+
+Checking only the final French screen cannot prove that a file update arrived while a translation was pending.
+Files first must show File with Archive. Language first must show Fichier with Notes.
+The two intermediate accessibility trees and the producer log identify the order.
+The ordinary app separately checks the actual language buttons and keyboard behavior.

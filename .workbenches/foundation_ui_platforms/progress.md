@@ -291,6 +291,22 @@ The frame tests and both isolated Linux display sessions pass with mounted Explo
 Both guarded macOS panel scenarios also pass. The foreground and physical input stay unchanged.
 [Issue #2284](https://github.com/ewe-studios/ewe_platform/issues/2284)
 
+## Local language and file delivery order
+
+The on-device language reply updates the named elements already on screen. The file update changes its separate list element.
+The local frame check applies both arrival orders in French and Arabic for the desktop, Apple and Android protocol targets.
+The test rejects a duplicate name, a different allocator, and an action from a disposed view.
+On re-entry, delayed data for the old view leaves the new view unchanged.
+
+Headless Chromium exercises both arrival orders in French and Arabic through the browser data feed and the generated local app.
+Android Compose exercises both arrival orders through the existing native frame listener.
+The rebuilt local Apple app exercises both arrival orders in French and Arabic and restores the French preview after the check.
+The Linux X11 and Wayland sessions and the guarded macOS panels pass the existing desktop acceptance in both modes.
+Those desktop tests send the updates in sequence.
+The final check passes 12 lowering tests, four local integration tests and nine integration tests with server support.
+The five standard Chromium tests, the separate local overlap check and strict Clippy also pass.
+See [story evidence](stories/01-read-in-my-language/evidence.md) for the current coverage and the remaining native server, keyboard and speech checks.
+
 Strict Clippy still reports older desktop host and action transport findings.
 The scoped check passes with those existing lint classes allowed.
 [Issue #2192](https://github.com/ewe-studios/ewe_platform/issues/2192)
