@@ -2,7 +2,7 @@
 
 14 December 2026 · master `c090346bc` · Merged changes [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240)
 
-This queue covers 200 issues. GitHub lists 75 open and 125 closed. Each row has one workbench owner.
+This queue covers 201 issues. GitHub lists 76 open and 125 closed. Each row has one workbench owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -227,7 +227,7 @@ Open issues remain eligible for their assigned worker. The work state records ap
 
 | Worker | Mac directory | Active branch | Total | Open | Closed |
 | --- | --- | --- | --- | --- | --- |
-| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/931-typed-model-secret-ref` | 96 | 32 | 64 |
+| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/931-typed-model-secret-ref` | 97 | 33 | 64 |
 | [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `closure-integration` | `fix/2006-nested-firecracker-lockfile` | 68 | 36 | 32 |
 | [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `fix/2260-importer-async` | 36 | 7 | 29 |
 
@@ -397,6 +397,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | low | Closed | Closed on master | The localgcp provider cannot run two deployments in one process |
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | medium | Closed | Closed on master | foundation_deployment and foundation_gcp_kms are absent from the CI matrix |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | medium | Open | Gap confirmed | The AWS and GCP KMS backends read credentials from global variables |
+| [#1577](https://github.com/ewe-studios/ewe_platform/issues/1577) | medium | Open | Commit `255f699d5` brackets IPv6 authorities for native HTTP/2. Keep open pending master verification. | Format IPv6 literals in native HTTP/2 requests |
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | medium | Open | Commit `8906a31b2` removes duplicate resource creation. Three local lifecycle tests pass. Live retesting remains separate. | foundation-ci live-kms duplicates the KMS test-resource deployment |
 | [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | Open | Commit `8906a31b2` lists each selected test before running any test. Five selector checks pass without cloud access. | Manual live KMS task provisions keys before selecting disabled tests |
 | [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136) | medium | Closed | Closed on master | Keep the runtime release fixture key at the test boundary |

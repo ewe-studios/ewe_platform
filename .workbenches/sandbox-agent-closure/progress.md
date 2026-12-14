@@ -3,11 +3,11 @@
 ## Current delivery on 14 December 2026
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 200 issue records. GitHub lists 75 open and 125 closed.
+It tracks 201 issue records. GitHub lists 76 open and 125 closed.
 
 | Worker | Assigned | Open | Closed |
 | --- | --- | --- | --- |
-| [Agent and Cloudflare](workers/agent_specs/progress.md) | 96 | 32 | 64 |
+| [Agent and Cloudflare](workers/agent_specs/progress.md) | 97 | 33 | 64 |
 | [Host and sandbox integration](workers/host_specs/progress.md) | 68 | 36 | 32 |
 | [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 36 | 7 | 29 |
 
