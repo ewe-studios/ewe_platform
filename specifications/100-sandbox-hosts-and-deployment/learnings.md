@@ -1572,3 +1572,9 @@ The active workload keeps the owner after the temporary receipt expires.
 The replacement checks the previous workload's owner before selecting a new route.
 
 [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+
+## Distinct local Cloudflare projects with one workload name
+
+Separate project indexes let both owners activate the same name.
+A name lookup returns the sandbox from its own project. The access assertion also binds the owner to that sandbox.
+The test checks the reply after a denied stop to verify the other subject did not change the service.

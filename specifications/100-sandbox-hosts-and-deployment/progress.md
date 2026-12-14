@@ -2349,3 +2349,10 @@ The Worker and container application inventories are empty. This check creates n
 An authorized Access team and two approved independent users remain necessary for the named Python acceptance run.
 
 [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+
+## Local acceptance for two Cloudflare project owners
+
+Two local personal Workers activate the same named Python service.
+Each owner resolves its own identifier and receives its own reply.
+Foreign fetch and stop requests fail. Both owners stop their services after the check.
+See the [Task 05 record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#verify-two-local-projects-with-the-same-workload-name).

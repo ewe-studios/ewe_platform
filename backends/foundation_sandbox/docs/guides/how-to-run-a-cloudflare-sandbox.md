@@ -139,7 +139,10 @@ Set `EWE_PRIVATE_SERVICE_FIXTURE_IMAGE` to a local Linux AMD64 image with Python
 Run `node infrastructure/sandbox_worker/test/access-workload.mjs` from the repository root with Kiri configured.
 The Worker starts the staged Python program, probes port 8021, and selects the workload.
 The program returns a reply for this run only after it receives the readiness probe.
-The fixture uses local test assertions. It stops the temporary workload after the check.
+The fixture uses two local projects and test assertions.
+Both projects activate the same name and return different service replies.
+The name lookup selects the current sandbox in each project.
+The fixture denies anonymous and foreign access. It stops both temporary workloads after the check.
 
 ## Filesystem snapshots
 
