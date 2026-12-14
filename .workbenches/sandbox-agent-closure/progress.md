@@ -3,12 +3,12 @@
 ## Current delivery on 14 December 2026
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 198 issue records. GitHub lists 76 open and 122 closed.
+It tracks 200 issue records. GitHub lists 75 open and 125 closed.
 
 | Worker | Assigned | Open | Closed |
 | --- | --- | --- | --- |
-| [Agent and Cloudflare](workers/agent_specs/progress.md) | 94 | 30 | 64 |
-| [Host and sandbox integration](workers/host_specs/progress.md) | 68 | 39 | 29 |
+| [Agent and Cloudflare](workers/agent_specs/progress.md) | 96 | 32 | 64 |
+| [Host and sandbox integration](workers/host_specs/progress.md) | 68 | 36 | 32 |
 | [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 36 | 7 | 29 |
 
 Master `c090346bc` includes merged [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240), #2177, and #2176.
@@ -30,6 +30,15 @@ Exact master `c090346bc` passes the runner-only #2131 Clippy profile. Cargo repo
 Commits `0242ad2e1` and `04818cba3` add the #2198 receipt limit and #2168 context export fix.
 Both issues stay open until master verification.
 Issues #2145, #2146, and #2194 are closed with Tower evidence.
+
+### Strict profiles and master closures on 14 December 2026
+
+Draft #2268 passes Linux strict all-targets Clippy for `cloudflare,testing`, `slave,cli,testing`, and `images,docker,testing,slave`.
+The image importer passes 15 of 15 tests on Dark Tower.
+The Mac master check passes all 30 Create tests for `cli,testing`.
+Issue #1736 is closed after this master check. Issues #1660 and #1701 are also closed after their exact master profiles pass.
+Issue #1581 stays open until the draft fix reaches master. Issue #1629 stays open because package formatting still reports unrelated image imports.
+Issues #2281 and #2283 are open under `agent_specs`. Their fixes await consolidation and master verification.
 [Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859306) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859324) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
 
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
@@ -69,7 +78,7 @@ Thirty macOS tests pass. The local Worker fixture passes with Wrangler 4.170.0 a
 - [Task 01](tasks/01-private-libkrun/task.md) keeps two executable types. Signed standalone download, update, offline repair, and boot succeeded on supported hosts in the local proofs.
 - [Task 02](tasks/02-image-verification/task.md) approves the three image verification modes. #980 is closed. The owner approved the separate [disk import integration plan](https://github.com/ewe-studios/ewe_platform/blob/6a835841f268de7a876a30ca029164f596a55f27/.workbenches/foundation-diskimage/tasks/02-integrate-sandbox-import/task.md) in commit `6a835841f`. `tower_checks` starts work on `feature/sandbox-diskimage-integration`.
 - [Task 03](tasks/03-operator-and-runtime/task.md) approves inspection, managed command cancellation, and safe runtime recovery. Keep the remaining restart checks visible.
-- [Task 04](tasks/04-agent-lifecycle/task.md) preserves accepted creation across disconnect. The owner approves the breaking #191 tool interface. The agentic and tool suites pass on macOS and Linux. Four isolated deterministic tests pass. The updated native runner passes all 10 focused Apple Silicon Bash tests. The [Windows runtime check](https://github.com/ewe-studios/ewe_platform/actions/runs/49183702867) is pending.
+- [Task 04](tasks/04-agent-lifecycle/task.md) preserves accepted creation across disconnect. The owner approves the breaking #191 tool interface. The agentic and tool suites pass on macOS and Linux. Four isolated deterministic tests pass. The updated native runner passes all 10 focused Apple Silicon Bash tests. Windows run [49186095056](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056) passes 11 tests at `e339ba732`. Its marker-gated test and proof record await consolidation.
 - [Task 05](tasks/05-cloudflare/task.md) records the authorized provider cleanup and its verified results.
 - [Task 06](tasks/06-release-and-safety/task.md) records the approved key lifecycle, emulator, and dependency decisions. #447 retains residual updates after the compatible subset merged.
 - Use Tower EweStore for Linux and Windows. Use native macOS and Kiri only for the appropriate Mac checks.

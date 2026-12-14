@@ -3243,6 +3243,12 @@ The image builder output helper is used only by the image importer.
 Gate each helper on the feature that provides its caller.
 This removes dead code without hiding supported image import code.
 
+The current image test directory helper already uses the injected context identifier.
+Keep that helper because it avoids a system clock in tests.
+The registry test already names the decoded count `uncompressed_bytes`.
+The remaining failures were the unconditional test pool module, unpack stage reports without `testing`, and an empty assertion lint.
+Gate each item at its real callers and keep the image importer tests active.
+
 ## Keep spec links aligned with the repository layout
 
 The sandbox examples live under `backends/foundation_sandbox/examples/`.

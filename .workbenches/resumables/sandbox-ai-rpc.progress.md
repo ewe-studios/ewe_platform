@@ -2,7 +2,7 @@
 
 14 December 2026 · master `c090346bc` · Merged changes [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240)
 
-This queue covers 198 issues. GitHub lists 76 open and 122 closed. Each row has one workbench owner.
+This queue covers 200 issues. GitHub lists 75 open and 125 closed. Each row has one workbench owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -227,14 +227,14 @@ Open issues remain eligible for their assigned worker. The work state records ap
 
 | Worker | Mac directory | Active branch | Total | Open | Closed |
 | --- | --- | --- | --- | --- | --- |
-| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/931-typed-model-secret-ref` | 94 | 30 | 64 |
-| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `closure-integration` | `fix/2006-nested-firecracker-lockfile` | 68 | 39 | 29 |
+| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/931-typed-model-secret-ref` | 96 | 32 | 64 |
+| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `closure-integration` | `fix/2006-nested-firecracker-lockfile` | 68 | 36 | 32 |
 | [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `fix/2260-importer-async` | 36 | 7 | 29 |
 
 ### Next actions by worker
 
 - `host_specs` integrates the verified commits. Finish the sandbox build checks and the approved #2076 release producer.
-- `agent_specs` verifies Windows shell commands and repairs cloud key cleanup. Two owners must sign in for #2167, #1784 and #1881.
+- `agent_specs` records the passing Windows shell check and repairs cloud key cleanup. Two owners must sign in for #2167, #1784 and #1881.
 - `tower_checks` compares the Windows disk on Linux and checks release packages. Keep #2198 and #2168 open until master verification.
 
 ## Completion rules
@@ -295,7 +295,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#2262](https://github.com/ewe-studios/ewe_platform/issues/2262) | medium | Open | Candidate `63af37471` adds source conflict validation and passes 39 local tests, Worker WebAssembly checks, and local migration and model-turn checks. Keep open until the consolidated master gate passes. | Reject conflicting sources for an agent model secret binding |
 | [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264) | medium | Open | Candidate `8946beef5` reads instance table columns before adding `text_delivery`. Fresh and older table migration tests pass on macOS. Keep open until the consolidated master gate passes. | Check the agent instance table before adding its delivery column |
 | [#677](https://github.com/ewe-studios/ewe_platform/issues/677) | medium | Open | Gap confirmed | foundation_ai: provider backends still mint IDs from the global scru128 generator |
-| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Open | The session passes process controls and timers to tools. Linux and macOS pass the shell tests. Verify [Windows](https://github.com/ewe-studios/ewe_platform/actions/runs/49183702867) after the quoting fix. | foundation_ai: BashTool timeout stops waiting but never kills the child process |
+| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Open | Windows run [49186095056](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056) passes 11 tests at `e339ba732`. The marker-gated test and proof record await consolidation. | foundation_ai: BashTool timeout stops waiting but never kills the child process |
 | [#470](https://github.com/ewe-studios/ewe_platform/issues/470) | low | Open | Gap confirmed | foundation_ai keeps two #[deprecated] builder shims |
 | [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Closed | Closed on master | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
 | [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | low | Closed | Closed on master | infrastructure_llama_bindings: build.rs produces 51 clippy warnings under -D warnings |
@@ -388,6 +388,8 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | --- | --- | --- | --- | --- |
 | [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) | medium | Open | Check both keys when the first cleanup fails. Use a provider test double. | AWS key service test cleanup stops before the second key |
 | [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) | medium | Open | Keep recovery records when cleanup fails. Test the failure path without cloud access. | Live key service tests discard retained cleanup state after failure |
+| [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281) | medium | Open | Provider test doubles cover partial creation, rollback failures, uncertain creation, and failed state writes. Keep open until master verification. | AWS key test deployment can lose ownership after partial creation |
+| [#2283](https://github.com/ewe-studios/ewe_platform/issues/2283) | low | Open | Pin the formatter for five database and native filesystem files. Keep open until master verification. | Pinned formatter rejects database and native filesystem files |
 | [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | Windows checkout changes vendored Cloud KMS protocol hashes |
 | [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | high | Closed | GitHub closed the issue. See the linked report for its disposition. | Shared Cloud KMS bindings create a package publishing cycle |
 | [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | high | Closed | Closed on master | Live Google key creation omits the cryptoKeys collection path |
@@ -431,8 +433,8 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1666#issuecomment-7663539915) | Released v0.0.8 guest rejects Sandboxfile ADD |
 | [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1665#issuecomment-7663539176) | Let automated sandbox installs authenticate release metadata |
 | [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Open | Unused helper absent | Firecracker build reports an unused network error helper |
-| [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Open | Import warning absent | Gate the SandboxHost CLI import for macOS installer builds |
-| [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Open | Import warning absent | Gate the sandbox host import by its command users |
+| [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Closed | Exact master installer profile passes. | Gate the SandboxHost CLI import for macOS installer builds |
+| [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Closed | Exact master native host profile passes. | Gate the sandbox host import by its command users |
 
 ### Firecracker startup and recovery
 
@@ -482,10 +484,10 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154) | medium | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2154#issuecomment-7663574156) | Keep image verification metadata inside the native file boundary |
 | [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2144#issuecomment-7663573457) | Preserve guest-root path containment under Linux emulation |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/980#issuecomment-7663928823) | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
-| [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Open | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
-| [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Open | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
-| [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Open | Draft runner Clippy passed | Sandbox Clippy fails in feature combinations without the CLI |
-| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Open | Draft minimal Clippy passed | Sandbox finite feature profiles expose strict Clippy failures |
+| [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Closed | Exact master `c090346bc` passes all 30 `cli,testing` Create tests, including all three reported cases. | macOS sandbox Create tests hang in the CLI profile |
+| [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Open | The affected CLI file is formatted and the dependent package check passed. Package formatting still reports unrelated image import ordering. | Malformed sandbox create arguments break dependent package builds |
+| [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Open | The Linux draft passes no-CLI and CLI strict profiles. Keep separate for final issue review. | Sandbox Clippy fails in feature combinations without the CLI |
+| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Open | Draft Linux strict profiles pass for Cloudflare, slave CLI, and image importer features. The image importer passes 15/15 tests. Keep open until master verification. | Sandbox finite feature profiles expose strict Clippy failures |
 | [#2128](https://github.com/ewe-studios/ewe_platform/issues/2128) | high | Closed | Draft Clippy passed | Check the static libkrun archive request without a constant assertion |
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Closed | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
 | [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Closed | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |

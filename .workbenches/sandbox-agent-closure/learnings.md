@@ -188,3 +188,10 @@ The envelope regression checks application authentication and emulator cleanup.
 Use the live service check to verify rejection by Google Cloud KMS.
 
 [Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Upstream release](https://github.com/slokam-ai/localgcp/releases/tag/v0.6.0) · [Symmetric handlers](https://github.com/slokam-ai/localgcp/blob/851a7e08bb0981b207139131c8207f1bd10cd5b2/internal/kms/service.go#L157-L190)
+
+## Sandbox strict profile repair
+
+The image directory helper already uses an injected context identifier. Keep it when applying older profile fixes.
+The registry test already names the decoded byte count `uncompressed_bytes`.
+The remaining Clippy failures came from an unconditional test pool module, unpack stage reports without `testing`, and an empty assertion.
+Feature gates must follow test callers so supported command, staging, and image profiles keep their helpers.

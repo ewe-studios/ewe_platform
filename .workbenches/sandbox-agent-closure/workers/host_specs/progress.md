@@ -1,6 +1,6 @@
 # host_specs progress
 
-14 December 2026 · 68 issues · 39 open · 29 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
+14 December 2026 · 68 issues · 36 open · 32 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
 
 Use Mac worktree `release-producer`. Its last topic is `fix/944-managed-command-cancellation` at `0578dd171`.
 Use `closure-integration` for lock repair branch `fix/2006-nested-firecracker-lockfile` from master `c090346bc`.
@@ -19,6 +19,19 @@ Use only Kiri for Mac containers. Kiri is ready on MacSSD. Verify the selected r
 Master run `49143991631` failed Plan because nested `foundation_sandbox` dependencies were absent from `infrastructure/sandbox_firecracker_host/Cargo.lock`. The nested workspace also needed a local patch to `patches/ext4-view` to preserve the signed timestamp fix.
 The targeted `cargo metadata --locked --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml` check passes. `cargo tree --locked` resolves `ext4-view` from the local patch. The full `foundation_ci check-lockfiles` command passes after #191.
 [Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49143991631/job/151176559163) · [Merged sandbox run](https://github.com/ewe-studios/ewe_platform/actions/runs/49143991320)
+
+## Strict sandbox profiles on 14 December 2026
+
+Draft `0b921332a` passes Linux strict all-targets Clippy for `cloudflare,testing`, `slave,cli,testing`, and `images,docker,testing,slave`.
+The profile logs are in `/home/darkvoid/EweStore/workspace-tests/host-specs-1581-1626-draft-0b921332`.
+The image importer passes all 15 tests. The invalid-timestamp regression confirms that no image publishes after rejection.
+Mac master `c090346bc` passes all 30 `cli,testing` Create tests, including the three cases in #1736.
+GitHub closed #1736 after this check. Issues #1660 and #1701 are closed after their exact master profiles passed.
+Issue #1581 remains open until master verifies the draft fix. Issue #1626 needs a separate scope review.
+
+The candidate fix already used injected context identifiers for image test directories.
+Its registry test already names the decoded byte count `uncompressed_bytes`.
+I preserved both changes while I applied the remaining feature gates and assertion fix.
 
 ## Strict sandbox feature profiles on 14 December 2026
 
@@ -282,8 +295,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1666#issuecomment-7663539915) | Released v0.0.8 guest rejects Sandboxfile ADD |
 | [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1665#issuecomment-7663539176) | Let automated sandbox installs authenticate release metadata |
 | [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Open | Unused helper absent | Firecracker build reports an unused network error helper |
-| [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Open | Import warning absent | Gate the SandboxHost CLI import for macOS installer builds |
-| [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Open | Import warning absent | Gate the sandbox host import by its command users |
+| [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Closed | Exact master installer profile passes. | Gate the SandboxHost CLI import for macOS installer builds |
+| [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Closed | Exact master native host profile passes. | Gate the sandbox host import by its command users |
 
 ### Firecracker startup and recovery
 
@@ -335,10 +348,10 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154) | medium | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2154#issuecomment-7663574156) | Keep image verification metadata inside the native file boundary |
 | [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2144#issuecomment-7663573457) | Preserve guest-root path containment under Linux emulation |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/980#issuecomment-7663928823) | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
-| [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Open | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
-| [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Open | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
-| [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Open | Draft runner Clippy passed | Sandbox Clippy fails in feature combinations without the CLI |
-| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Open | Draft minimal Clippy passed | Sandbox finite feature profiles expose strict Clippy failures |
+| [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Closed | Master `c090346bc` passes 30 `cli,testing` Create tests, including every reported case. | macOS sandbox Create tests hang in the CLI profile |
+| [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Open | The affected CLI file is formatted and the dependent package check passes. Package format still reports unrelated image import ordering. | Malformed sandbox create arguments break dependent package builds |
+| [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Open | Linux draft strict Clippy passes no-CLI and CLI profiles. Keep separate for final issue review. | Sandbox Clippy fails in feature combinations without the CLI |
+| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Open | Three Linux strict profiles pass. Image importer tests pass 15/15. Keep open until master verification. | Sandbox finite feature profiles expose strict Clippy failures |
 | [#2128](https://github.com/ewe-studios/ewe_platform/issues/2128) | high | Closed | Draft Clippy passed | Check the static libkrun archive request without a constant assertion |
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Closed | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
 | [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Closed | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |

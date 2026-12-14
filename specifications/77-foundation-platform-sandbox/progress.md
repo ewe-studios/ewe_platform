@@ -4,7 +4,7 @@ _Written in ASD-STE100 Simplified Technical English (STE). Code and identifiers 
 are._
 
 **Abbreviations in this file.** remote procedure call (RPC); Hypertext Transfer Protocol
-(HTTP); virtual machine (VM); Durable
+(HTTP); command-line interface (CLI); virtual machine (VM); Durable
 Object (DO); minimum viable product (MVP); pull request (PR); continuous integration (CI);
 AeroSpace and Defence Industries Association of Europe (ASD), the owner of the STE standard
 ASD-STE100.
@@ -2291,3 +2291,12 @@ Five links now point to their existing sandbox example files under `backends/fou
 The spec 77 document check reads 49 Markdown files and reports zero problems.
 The files in the example directories remain unchanged.
 Issue [#2275](https://github.com/ewe-studios/ewe_platform/issues/2275) stays open until master verification.
+
+## Strict sandbox profiles on 14 December 2026
+
+Draft #2268 gates the test pool on features that have callers.
+It gates unpack stage reports on `testing` and uses an explicit empty manifest assertion.
+Dark Tower passes three locked strict profiles: Cloudflare tests, slave command tests, and image tests.
+The image importer passes all 15 tests, including rejected timestamp publication.
+Mac master `c090346bc` passes all 30 Create tests for the command-line interface and testing features.
+Issue [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) remains open until master verification.
