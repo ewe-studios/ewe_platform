@@ -797,3 +797,63 @@ The original package files and checksums remain in the registry.
 The three affected versions stay retrievable for lockfiles that already select them.
 
 [Cloudflare client source](https://github.com/ewe-studios/ewe_platform/commit/f4d8254c0ae7cfa5acea8e0257f3a1e8a5824daa)
+
+
+## Cloudflare crate release
+
+The registry contains 43 generated clients at 0.2.0.
+The deployment crate uses version 0.3.0 and requires those clients.
+The grouped Cargo dry run verifies all 44 packages, including the deployment crate.
+The workspace passes 47 tests and four lock checks.
+The generation files match before and after the workspace build.
+The standalone Zones consumer compiles against the reviewed 0.2.0 archive and NetIO 0.0.21.
+Every download matches its registry checksum and the reviewed package contents.
+
+[Cloudflare package source](https://github.com/ewe-studios/ewe_platform/commit/f4d8254c0ae7cfa5acea8e0257f3a1e8a5824daa)
+
+| Batch | Package | SHA-256 checksum |
+| --- | --- | --- |
+| 1 | [foundation_cloudflare_zones 0.2.0](https://crates.io/crates/foundation_cloudflare_zones/0.2.0) | `673dc91942c37af2efd8544444c0e295c21a6d9ae709941ec14c73f4ee5c2e56` |
+| 1 | [foundation_cloudflare_access 0.2.0](https://crates.io/crates/foundation_cloudflare_access/0.2.0) | `b45f536edbaf479243cfad33d64f0603b5d2298991cf5603e6da54ff172e2167` |
+| 1 | [foundation_cloudflare_dns 0.2.0](https://crates.io/crates/foundation_cloudflare_dns/0.2.0) | `27b28c23b7d8a87e1131e715f6d02fe507a62e78c1b5ccdd41daf671c220f31d` |
+| 1 | [foundation_cloudflare_workers 0.2.0](https://crates.io/crates/foundation_cloudflare_workers/0.2.0) | `31b0271c2a4cb17ca66ed51a46e8530900d1b9d4e0502ab7dbfc8bd3df2b3543` |
+| 1 | [foundation_cloudflare_accounts 0.2.0](https://crates.io/crates/foundation_cloudflare_accounts/0.2.0) | `11efda575df22094794895bbbfa260b67d8d8c2b1f2a883267b7f8839c4f0267` |
+| 1 | [foundation_cloudflare_ai 0.2.0](https://crates.io/crates/foundation_cloudflare_ai/0.2.0) | `c666285c77e011689d1812ce1e5e53917e2bc584fc00b33630e30004fdb70c57` |
+| 1 | [foundation_cloudflare_analytics 0.2.0](https://crates.io/crates/foundation_cloudflare_analytics/0.2.0) | `8bfe3c9cd5ea9edb6f343eba9a7ec9518cf0b4a160d110ccb1872f42179cd354` |
+| 2 | [foundation_cloudflare_apps 0.2.0](https://crates.io/crates/foundation_cloudflare_apps/0.2.0) | `c524caf3424627f6cdc0aee03c63519b42a9bdf772588bfa50f073667e7a5fb7` |
+| 2 | [foundation_cloudflare_billing 0.2.0](https://crates.io/crates/foundation_cloudflare_billing/0.2.0) | `53133933e854e5cb356596eaa6abe36f38f036776ff7c09e35312e65c1db694e` |
+| 2 | [foundation_cloudflare_cache 0.2.0](https://crates.io/crates/foundation_cloudflare_cache/0.2.0) | `18039fbff0b186c6d37c389b7e84a746eb36065b64dc5905f40591c735ef19bf` |
+| 2 | [foundation_cloudflare_certificates 0.2.0](https://crates.io/crates/foundation_cloudflare_certificates/0.2.0) | `713ad41b0670887578d3faea7fe5d975f343bf8c37e61d3aad4d0c2b7d702285` |
+| 2 | [foundation_cloudflare_data 0.2.0](https://crates.io/crates/foundation_cloudflare_data/0.2.0) | `e34ffcac3c4dfbaa02b5048b35375ff55c4652e11b20c540f724250c75670e03` |
+| 2 | [foundation_cloudflare_devices 0.2.0](https://crates.io/crates/foundation_cloudflare_devices/0.2.0) | `32d7c891cb6543f58b176e09cc53f7cb42db129d8d2d51998d95170346f73609` |
+| 2 | [foundation_cloudflare_domains 0.2.0](https://crates.io/crates/foundation_cloudflare_domains/0.2.0) | `80f8104eea3afa2ea9746c308df08a81696e8bc157cc28c9113bb2cc1f459edb` |
+| 3 | [foundation_cloudflare_email 0.2.0](https://crates.io/crates/foundation_cloudflare_email/0.2.0) | `00b87dcc947a1d2f9989c01d3df2d69759375dc036ea9b8ad57260c3b5b8de2a` |
+| 3 | [foundation_cloudflare_entitlements 0.2.0](https://crates.io/crates/foundation_cloudflare_entitlements/0.2.0) | `ef9cbdc66eb4681a6f8396c13cb2fd91327496bc44eee57edc9bee1da8491479` |
+| 3 | [foundation_cloudflare_events 0.2.0](https://crates.io/crates/foundation_cloudflare_events/0.2.0) | `ae4b637483ea6d4b3190915d9a95630af454672f023e8238fddb26e93efd000f` |
+| 3 | [foundation_cloudflare_ips 0.2.0](https://crates.io/crates/foundation_cloudflare_ips/0.2.0) | `38cf58fc5c5527a8d3457fa0578127fa2036616585a840d212fdf8ca91fc9041` |
+| 3 | [foundation_cloudflare_load_balancers 0.2.0](https://crates.io/crates/foundation_cloudflare_load_balancers/0.2.0) | `97a5364b3979622f4a6bb90feea1c4c42fd2abe16f993b9658be7daacd16c4b7` |
+| 3 | [foundation_cloudflare_logs 0.2.0](https://crates.io/crates/foundation_cloudflare_logs/0.2.0) | `e81909496564008fb99376c1dfe3f66c6383901c7b7f27176bf2790e27cfc912` |
+| 3 | [foundation_cloudflare_magic_wan 0.2.0](https://crates.io/crates/foundation_cloudflare_magic_wan/0.2.0) | `a95f85d5b54e7cc3b47d119735031edfa200a470ac105cd904572f0e79cc80eb` |
+| 4 | [foundation_cloudflare_media 0.2.0](https://crates.io/crates/foundation_cloudflare_media/0.2.0) | `04d616a6fb3f810845597058bffe4bdc45eae27e102b71759dcad129c4f03f0c` |
+| 4 | [foundation_cloudflare_migration 0.2.0](https://crates.io/crates/foundation_cloudflare_migration/0.2.0) | `117646079ea65adb5b2cc7666ad240b0bb0e969e9a355e03aeae6a2c1b71e4cc` |
+| 4 | [foundation_cloudflare_network 0.2.0](https://crates.io/crates/foundation_cloudflare_network/0.2.0) | `305eeb53b9cd24f8b102d3894cf773925d79fcd8ee219741f8f7726d622d5706` |
+| 4 | [foundation_cloudflare_profile 0.2.0](https://crates.io/crates/foundation_cloudflare_profile/0.2.0) | `fbd5067fb0381e56a6b29f50c9d6f9cb00f3c2ec7b45dc586cef0b817c2ff68d` |
+| 4 | [foundation_cloudflare_queues 0.2.0](https://crates.io/crates/foundation_cloudflare_queues/0.2.0) | `b1bcf72eb0fb0e6256086ea3783a89bb2e0ce1c6e042b60c5bb5c5e14f561f86` |
+| 4 | [foundation_cloudflare_radar 0.2.0](https://crates.io/crates/foundation_cloudflare_radar/0.2.0) | `c11be7c4460c505f35503d0eb70963769140bbba398a5df633cebdb6965fcb3e` |
+| 4 | [foundation_cloudflare_reports 0.2.0](https://crates.io/crates/foundation_cloudflare_reports/0.2.0) | `4cbab145ff9ada993c548132b93e1d0f4060a371ec1681c0a43cdbe5f0b3036b` |
+| 5 | [foundation_cloudflare_resources 0.2.0](https://crates.io/crates/foundation_cloudflare_resources/0.2.0) | `4e5471f8bb5293418ef5bdb625472f6b796a341114028d4c4107813aea131a76` |
+| 5 | [foundation_cloudflare_routes 0.2.0](https://crates.io/crates/foundation_cloudflare_routes/0.2.0) | `92171f4269fc6731114aa6b64d244c59bbd3717a97ae2c436804178d6bbea012` |
+| 5 | [foundation_cloudflare_rules 0.2.0](https://crates.io/crates/foundation_cloudflare_rules/0.2.0) | `535dabff964927c0386fc9477331ad764430d54173012c512929c19d3ebbbb47` |
+| 5 | [foundation_cloudflare_secrets 0.2.0](https://crates.io/crates/foundation_cloudflare_secrets/0.2.0) | `20dfc78500767f65d8b876653cdaeda504edbee6d6e0f3c1eaa10753cd0c82cc` |
+| 5 | [foundation_cloudflare_security 0.2.0](https://crates.io/crates/foundation_cloudflare_security/0.2.0) | `b1eaca20617c59f93833314d8a686563e68cf90567abbf8dab95dd0461cade02` |
+| 5 | [foundation_cloudflare_security_center 0.2.0](https://crates.io/crates/foundation_cloudflare_security_center/0.2.0) | `56a4601415d90461cb8efd41781fb5ee47d55b015eb3e35406733996083d7329` |
+| 5 | [foundation_cloudflare_shares 0.2.0](https://crates.io/crates/foundation_cloudflare_shares/0.2.0) | `dad5347e8c2901a274b73a82c43ace2e37abeedd24be6b5eaee0b2cdbcdb683a` |
+| 6 | [foundation_cloudflare_storage 0.2.0](https://crates.io/crates/foundation_cloudflare_storage/0.2.0) | `2fea77f7464057adb070fa5cffbec3861da2b2e7d87663f62b6617919e290162` |
+| 6 | [foundation_cloudflare_stream 0.2.0](https://crates.io/crates/foundation_cloudflare_stream/0.2.0) | `1509e804dc485c538cc80cc5f08696e8c311c1a03e98dfc69af8f8c83678f1f8` |
+| 6 | [foundation_cloudflare_targets 0.2.0](https://crates.io/crates/foundation_cloudflare_targets/0.2.0) | `336a019a5e608eedb5ef65a635dc1da89bed2500c133aef99ce5d8e9c3cfb018` |
+| 6 | [foundation_cloudflare_tasks 0.2.0](https://crates.io/crates/foundation_cloudflare_tasks/0.2.0) | `96e7392265860e4bd67a6cd866ccd86cd72c076b0d333597178bd5a4066f4e47` |
+| 6 | [foundation_cloudflare_tenants 0.2.0](https://crates.io/crates/foundation_cloudflare_tenants/0.2.0) | `70693ccbc1e9895c3fe324bdd5a1e6e0d01c4b6fcfb1a55b60ea7697eb09d6ab` |
+| 6 | [foundation_cloudflare_tokens 0.2.0](https://crates.io/crates/foundation_cloudflare_tokens/0.2.0) | `5d7a2604dd536e2a2ec360c6fa23f062de506d7f3d959618a0e2a8e48fa77801` |
+| 6 | [foundation_cloudflare_tracer 0.2.0](https://crates.io/crates/foundation_cloudflare_tracer/0.2.0) | `1abf7d5aaa16710e76855a7d009bc8332d363ffe24aadc1a5667672391a16a2b` |
+| 7 | [foundation_cloudflare_waiting_rooms 0.2.0](https://crates.io/crates/foundation_cloudflare_waiting_rooms/0.2.0) | `c903c192bcc3bf52466f63a0d25afc294a509e6340260d4077e8320dd65bcac1` |
+| 8 | [foundation_deployment_cloudflare 0.3.0](https://crates.io/crates/foundation_deployment_cloudflare/0.3.0) | `321e0081b3803c3d7af4f300d77e1a0a3e4d337551fbb7fd53e47398f0bf4ae0` |

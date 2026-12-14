@@ -241,3 +241,8 @@ Run the old fixture with the old range and the new fixture with the new range.
 A yank removes a version from new Cargo resolutions.
 A lockfile that already has that version can still download its archive.
 Verify the prior compatible version with a fresh lockfile and the old dependency range.
+
+
+Use the grouped Cargo publication dry run to verify normalized packages together.
+A workspace build can pass while a registry consumer selects different dependency versions.
+Check published archives and checksums before publishing the package that depends on them.
