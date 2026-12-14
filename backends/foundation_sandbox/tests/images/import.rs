@@ -47,6 +47,8 @@ struct Harness {
     directory: super::support::TempDir,
     /// The image store.
     store: ImageStore,
+    #[cfg(feature = "cli")]
+    ctx: foundation_context::Ctx,
 }
 
 impl Harness {
@@ -111,18 +113,33 @@ impl Harness {
             config: Arc::new(config),
         };
         let store = ImageStore::new(ctx.clone(), host.clone());
-        let manager: Arc<dyn SandboxProvider> = Arc::new(SandboxManager::new(
+        let manager = SandboxManager::new(
             ctx.clone(),
             vec![Arc::clone(&driver) as Arc<dyn SandboxDriver>],
             in_memory_connector(Arc::clone(slave)),
             Arc::new(MemoryRecordStore::new()),
             foundation_sandbox::shared::control::ManagerConfig::default(),
-        ));
+        );
+        #[cfg(feature = "cli")]
+        let manager = manager.with_image_resolver(Arc::new(store.clone()));
+        let manager = Arc::new(manager);
+        #[cfg(feature = "cli")]
+        let command_ctx = {
+            let command_ctx = ctx.fork();
+            command_ctx.store(host.clone());
+            command_ctx.store(foundation_sandbox::cli::sandbox::LocalSandboxCommandEnv(
+                Arc::new(cli_flow::ScriptedCommands {
+                    provider: Arc::clone(&manager) as Arc<dyn SandboxProvider>,
+                    docker: Some(docker.api()),
+                }),
+            ));
+            command_ctx
+        };
         let importer = ImageImporter::new(
             ctx.clone(),
             host,
             store.clone(),
-            Arc::clone(&manager),
+            manager,
             Some(docker.api()),
         );
         // The fake daemon answers for this host, so the arch check passes
@@ -137,6 +154,8 @@ impl Harness {
             driver,
             directory,
             store,
+            #[cfg(feature = "cli")]
+            ctx: command_ctx,
         }
     }
 
@@ -948,3 +967,6 @@ fn cli_image_parse() {
         SandboxCli::try_parse_from(command).expect("the command parses");
     }
 }
+
+#[cfg(feature = "cli")]
+mod cli_flow;

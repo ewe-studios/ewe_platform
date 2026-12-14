@@ -112,31 +112,34 @@ It runs `wrangler deploy --dry-run` with `wrangler.preset.toml`.
 The `sandbox-worker-archive` task packages the result as `agent-rpc-worker.tar.gz`.
 The same task writes the stable checksum sidecar.
 
-The external preset producer supplies one artifact named `sandbox-preset-inputs`.
-Put the Firecracker and libkrun agent rows in `presets.json`.
-Put the guest disk archives and their checksum files in `archives/`.
-Omit the kernel archives. The release uses its own kernels.
-Each registry image reference includes its manifest digest.
+The **Release binaries** workflow creates `sandbox-preset-inputs` from its own jobs.
+It builds the agent disk for both supported Linux architectures.
+It builds the Docker and Worker images in private staging repositories.
+It records their image digests and packages the Worker archive.
+The assembly job adds the release kernels and writes the version 6 catalog.
+The workflow keeps intermediate images and disk archives private.
 
-The `sandbox-preset-manifest` task adds the release kernels, the Docker rows, and the Worker row.
-It rejects an empty or digest-free image reference.
-The catalog task then verifies every archive and writes the version 6 catalog.
-Set these repository variables, or enter them on a manual run:
+A stable Sandbox tag needs these repository variables and secrets:
 
-- `SANDBOX_PRESET_DOCKER_IMAGE`: the digest-pinned Docker image for `agent_rpc`.
-- `SANDBOX_PRESET_WORKER_IMAGE`: the digest-pinned Worker container image.
-- `SANDBOX_PRESET_RUN`: the producer run identifier, for a tag release.
+- `SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY`: a private Docker Hub repository.
+- `SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY`: a Cloudflare managed registry path.
+- `DOCKERHUB_EWESTUDIO_TOKEN`: a token for the private Docker Hub repository.
+- `CLOUDFLARE_API_TOKEN`: a scoped token for the Cloudflare registry.
 
-Start the **Release binaries** workflow manually. Select `sandbox_only`.
-Enter the producer run identifier in `sandbox_preset_run`.
-The workflow reads the artifact from this repository and checks the complete inventory before installation.
-A manual run stores its outputs as workflow artifacts.
-A stable Sandbox tag requires all three repository variables.
+Start the **Release binaries** workflow manually to build a private candidate.
+Select `sandbox_only` and use a branch or commit that contains the producer.
+The run creates the packages and disk artifacts without a release tag.
+It creates a version 6 catalog only when both staging repositories and tokens are set.
+The workflow needs no producer run identifier or manually entered image digest.
+The catalog task checks every archive and image reference before it writes the catalog.
 The proof verifies a signed copy of the complete inventory.
 It compares the catalog in the clean installation cache with the release asset.
 The tagged operator uses the catalog for its own release tag during runtime setup.
 The release also includes `sandbox-named-host-slave-examples.tar.gz`.
 The archive has the verified registration and local creation guides.
+
+The draft release stays private until an owner approves publication.
+Do not install or publish an asset from a draft release.
 
 ### Install the signed preview package
 

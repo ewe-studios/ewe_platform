@@ -1,5 +1,38 @@
 # Verification findings
 
+## Task 01 private runtime inventory
+
+The runtime descriptor must be included in the signed checksum manifest.
+Each dependency path must name one direct file under the private runtime directory.
+Open dependencies in dependency-first order and retain their handles beside libkrun.
+The external library override remains separate from this inventory.
+
+An unsupported firmware ABI means that a release cannot run on this host.
+Release selection must skip that package and continue to the latest compatible release.
+Install and runtime loading must still reject that ABI.
+The first fixture run exposed this distinction with ABI 999.
+Issue [#2305](https://github.com/ewe-studios/ewe_platform/issues/2305) records the regression and its fix.
+
+The package smoke binary does not enable test release endpoints.
+The signed loopback fixture needs a test build with a release tag and embedded guest.
+The first fixture run lacked both inputs and failed before guest preparation.
+The corrected build passed install, diagnosis, boot, upgrade, rollback, repair, and shared dependency checks.
+The fixture docstring alone did not meet the user guide requirement.
+Link the dedicated operator guide from the fixture, guide index, and local workflow guide.
+
+## Release signing and preset production
+
+The tag workflow stages package assets before it signs them.
+The publish command checks the local signature and remote asset digests before it promotes a draft.
+The release fixtures cover a failed signature, a failed upload, a retry, and repeated publication.
+They do not prove access to the real signing key or a public release.
+
+The catalog workflow does not produce its own preset input bundle.
+It downloads that bundle from the run named by `SANDBOX_PRESET_RUN`.
+Stable tags also need pinned Docker and Worker image values.
+The workflow builds a Worker archive, but it does not build the version 6 preset input artifact.
+Keep #2076 open until one source revision produces and verifies every preset input.
+
 ## Nested Cargo workspace lockfiles
 
 A nested Cargo workspace has its own lockfile and patch table. A patch in the root workspace does not apply to it.
@@ -196,6 +229,23 @@ The image directory helper already uses an injected context identifier. Keep it 
 The registry test already names the decoded byte count `uncompressed_bytes`.
 The remaining Clippy failures came from an unconditional test pool module, unpack stage reports without `testing`, and an empty assertion.
 Feature gates must follow test callers so supported command, staging, and image profiles keep their helpers.
+
+## Version 6 agent preset production
+
+The optimized Arm64 agent build takes about 25 minutes on the assigned Linux lane.
+The release profile produces a 32 MiB binary. The local Ubuntu image keeps that exact binary.
+The 384 MiB disk passes `e2fsck` and contains a regular executable with mode 0755.
+Extracting the agent from the disk gives the same SHA-256 digest as the release binary.
+
+The disk script changes into its temporary build directory before it runs the operator.
+Pass an absolute operator path to the script. A relative path points into the temporary directory and fails.
+Create the release output directory before copying the binary into it.
+The failed copy did not affect the successful Cargo build.
+
+The release draft needs remote readback after upload.
+GitHub asset digests and the uploaded checksum sidecars matched all 36 staged files.
+Do not treat package checks or local disk checks as a completed version 6 catalog proof.
+The catalog still needs a successful hosted producer run with approved private registry destinations.
 ### Retry ownership after key service cleanup
 
 The typed Google Cloud provider keeps its state when a version request fails.
@@ -244,3 +294,88 @@ The request backend refuses absent, empty, or invalid credentials before a key s
 A metadata source must be selected explicitly. A failed supplied source never selects metadata.
 
 [Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Authentication package test dependencies
+
+Cargo resolves versioned test dependencies when it prepares a registry package.
+Two cloud key test fixtures have no registry release.
+A path-only test dependency keeps each fixture available to workspace tests.
+Cargo leaves those path-only entries out of the registry manifest.
+The registry archive keeps the same authentication implementation.
+
+The provider rejects an invalid processor count before it checks the root.
+Set a valid processor limit on the test driver when testing a root error.
+
+
+### Context package version
+
+The published Context version does not contain the host environment builders.
+Core uses the local code in workspace tests.
+Use the same Context version for packages that exchange environment data.
+Verify the published dependency path with Cargo before the release.
+
+### Template package verification
+
+The published UI traits version 0.0.7 does not export the template text check.
+The test workspace uses the newer local source.
+Verify the normalized package against registry dependencies to find this difference.
+Release internationalization, UI traits, and the template in dependency order.
+
+### Core types in registry packages
+
+Rust treats the same type from two package versions as two types.
+Registry verification detects mixed Core versions at the Reactor call boundary.
+Use consistent Core and Context pins for packages that exchange scheduler data.
+
+Reactor and Native APIs exchange the Core readiness waker.
+A Reactor release must use the same Core version as its Native APIs consumer.
+The registry package check reproduced the type mismatch before the version change.
+
+The Native APIs default package build does not use its file system feature.
+Tasks activates that feature and passes Context into the file metadata constructors.
+A consumer package build verifies this additional Context type boundary.
+
+An explicit parent rustup toolchain becomes an environment override.
+That override takes priority over the repository toolchain file in the child.
+Remove the override only from the fixture's child command.
+
+The WireGuard archive builds with the existing network transport package.
+Use the actual consumer compile result to choose version changes.
+The seeded network proof runs without access to a host tunnel device.
+
+ConnectRPC sends a Prost descriptor from its build script to the generator.
+The published generator previously used Prost 0.12 while the workspace used 0.14.
+Verify the dependent build script against the public generator archive.
+
+### Registry network type boundaries
+
+HTTP, the I/O gate, and ConnectRPC exchange connection and readiness types.
+They must resolve the same network transport and Core package versions.
+Generated clients pass a prepared request to helpers that Deployment re-exports.
+The old helpers still serve consumers of NetIO 0.0.20.
+Their new registry version accepts the types from NetIO 0.0.21.
+
+Authentication and Database exchange Context at storage entry points.
+The authorization adapter exchanges transport headers, extensions, and connection context.
+Cargo can compile each workspace crate while the registry graph has incompatible type versions.
+Verify consumer packages in the same group before publishing a new dependency version.
+
+The Tasks runner accepts Context as a public type.
+When that Context version changes, release a new minor version of Tasks.
+Verify an independent consumer with the same Context version.
+
+The version 4 document migration changed a public catalog behavior.
+The strict reader needs a separate version range.
+Check older registry fixtures with both versions before publishing.
+
+The Docker client returns its public network transport type.
+The platform uses the same type for image import.
+Use separate version ranges when the public transport type changes.
+
+### Public dependency types and version ranges
+
+Cargo permits patch upgrades within the same 0.x minor version.
+An unchanged function name can still receive a different public dependency type.
+Check an old registry consumer before publishing a coordinated dependency update.
+Use the next minor version when the dependency type changes.
+Run the old fixture with the old range and the new fixture with the new range.

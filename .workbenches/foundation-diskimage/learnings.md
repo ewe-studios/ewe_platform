@@ -135,5 +135,9 @@ The production Mac import path publishes the archive through `image import` and 
 A second import finds the stored image in 14.32 seconds.
 This confirms the command path and its cache hit on the candidate.
 The same candidate boots Alpine 3.22.8 on both Mac and Linux.
-The matched legacy guest extraction binaries fail three runs at different offsets before the five-second unpack call deadline.
-This reproduces closed issue #1637; the native builder comparison completes three runs.
+The source-built pre-Task 02 guest baseline includes the #1637 readiness repair and completes three imports.
+Its three runs take 99.527, 31.402, and 142.439 seconds with the unchanged five-second unpack call limit.
+Each output passes filesystem and payload checks.
+The older comparison binary fails three current runs but has unknown source provenance and earlier successful runs.
+Do not attribute that variable result to the repaired source or use it as the fixed baseline.
+The native builder comparison completes three runs.

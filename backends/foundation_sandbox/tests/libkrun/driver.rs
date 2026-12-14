@@ -50,6 +50,7 @@ fn krun_config_roundtrip() {
     let config = KrunRunnerConfig {
         firmware_path: None,
         libkrun_path: Some(PathBuf::from("/opt/homebrew/lib/libkrun.1.dylib")),
+        libkrun_dependencies: Vec::new(),
         kernel: Some(PathBuf::from("/kernel/Image")),
         vcpus: 2,
         memory_mib: 1024,

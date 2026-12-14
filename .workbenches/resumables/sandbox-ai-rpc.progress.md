@@ -1,14 +1,14 @@
 # Sandbox, artificial intelligence (AI) and agent remote procedure call (RPC) backlog
 
-14 December 2026 · master `c090346bc` · Merged changes [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240)
+14 December 2026 · master `bbaa439b5` · Merged changes [#2268](https://github.com/ewe-studios/ewe_platform/pull/2268)
 
-This queue covers 201 issues. GitHub lists 76 open and 125 closed. Each row has one workbench owner.
+This queue covers 201 issues. GitHub lists 74 open and 127 closed. Each row has one workbench owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
 ## Resume on either machine
 
-The previous handoff is on master through [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240). Continue on `fix/2006-nested-firecracker-lockfile` from master `c090346bc`.
+The previous handoff is on master through [#2268](https://github.com/ewe-studios/ewe_platform/pull/2268). Continue on `fix/2268-consolidated-follow-up` from master `bbaa439b5`.
 
 1. Fetch master and the consolidated branch.
 2. Read this handoff from the consolidated branch. Use the assigned worker directory and read its progress record.
@@ -24,20 +24,16 @@ Use the Mac for native macOS, Apple Silicon, and required Mac container checks. 
 Verify the Kiri context before launch. Avoid Docker writes while Dark Tower root storage is full.
 
 ```sh
-git fetch origin master fix/2006-nested-firecracker-lockfile
-git show origin/fix/2006-nested-firecracker-lockfile:.workbenches/resumables/sandbox-ai-rpc.progress.md
+git fetch origin master fix/2268-consolidated-follow-up
+git show origin/fix/2268-consolidated-follow-up:.workbenches/resumables/sandbox-ai-rpc.progress.md
 ```
 
 ## Current baseline on 14 December 2026
 
-Master includes #2218, #2226, #2228 and #2234 through #2240.
-[The master sandbox run](https://github.com/ewe-studios/ewe_platform/actions/runs/49144444898) reports 453 passes and one failure.
-The Firecracker demonstration and Cloudflare checks pass.
-[The planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/49143991631) reports a stale Firecracker lockfile.
-The nested lock omitted `ext4-view` and `foundation_diskimage` after `operator-cli` enabled image imports. Its own patch table also needs the local ext4-view path to retain the signed timestamp fix.
-
-[Draft #2268](https://github.com/ewe-studios/ewe_platform/pull/2268) repairs both failures.
-At `9fa5fa32e`, the [planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/49178848476/job/151292323000) and [sandbox tests](https://github.com/ewe-studios/ewe_platform/actions/runs/49178848421/job/151286648811) pass.
+Master includes #2218, #2226, #2228 and #2234 through merged #2268.
+Draft follow-up [#2291](https://github.com/ewe-studios/ewe_platform/pull/2291) carries the verified #866, #997, and Task 02 receipts.
+Its candidate release metadata sets `foundation_sandbox` to 0.0.10.
+Issues #1626 and #1629 are closed after exact master verification.
 Later changes need checks on their own revision. Keep branch fixes open until verification on master.
 
 The closure workbench lacks a root GOAL.md and separate STORY.md files for stories 02 and 03.
@@ -56,7 +52,10 @@ End-to-end run `49116859306` passed at `f21b74625`, including the #2204 assertio
 Audit run `49116859324` remains queued. Its completed `foundation_ai` job failed on the Android feature set. The local #2226 gate passes that profile, the enabled Worker tests, multi-feature binding tests, and the WebAssembly Worker consumer check.
 The verified Tower receipts contain 16 passing invalid-listener trials, one passing CLI argument check, and one passing normal command check.
 Dark Tower passes the focused Cloudflare zones check at verified checkpoint `511340bb8` on master `f8b59f815`. Both generated hashes match, and the typed patch remains at `zones/mod.rs:3528`. Wider Clippy checks remain separate.
-The owner approved automated version 6 preset production in Task 06. `host_specs` owns the producer. `tower_checks` verifies the packages. The producer artifact, approved run, and pinned Docker and Worker image digests remain missing. Implementation is queued after specification 77.
+The owner approved automated version 6 preset production in Task 06. `host_specs` owns the producer. `tower_checks` verifies the packages.
+An Arm64 macOS 0.0.10 package built at `9d8169ee1` and passed the pinned package script.
+Draft release 481109904 holds its 58,520,507-byte archive and checksum file. The archive SHA-256 is `51fd658fe708311c11247b8380194376233a27000083e11b1e37ea078b9b9967`.
+No Git tag was pushed. Linux and Windows packages, the producer artifact and approved run, and the pinned Docker and Worker image digests remain missing.
 
 The Mac cleanup removed four completed checkouts and their empty MacSSD scaffolding.
 It preserved branch refs, shared Cargo caches, and active proof outputs.
@@ -114,7 +113,7 @@ Current remote references and readbacks take priority over the last known values
 
 | Lane | Worktree and last known branch or revision | Start here and stop condition |
 | --- | --- | --- |
-| Integration, `host_specs` | `closure-integration`, `fix/2006-nested-firecracker-lockfile` from master `c090346bc`. | Repair #2006. Then verify the hosted result and master gate. Start approved specification 99 for #2076 after specification 77 passes. Keep the physical guest receipts. |
+| Integration, `host_specs` | `closure-integration`, `fix/2268-consolidated-follow-up` from master `bbaa439b5`. Draft PR #2291 is open. | Complete the #2076 candidate build and version 6 producer. Keep draft release assets unpublished. Verify Linux and Windows outputs. |
 | Host, operator, and sandbox runtime, `host_specs` | `release-producer`, `fix/944-managed-command-cancellation` at `0578dd171`. Preserve its untracked `.libkrun-import-proof.7VDmRc/`. The old Tower `$HOME/Dev/ewe-worktrees/release-producer` checkout contains dirty historical release work. | Keep #2195 proof on Tower. Review exact master before closing verified issues. #447 residual upgrades need a reviewed compatibility plan. Use a current isolated Tower source copy under EweStore for Linux instead of modifying the old checkout. |
 | Agent, API, and Cloudflare, `agent_specs` | `fix-personal-grants`, `docs/agent-backlog-master-evidence` at `4fdf55964`. | The focused zones check passes on master. #1702 and #1802 are closed. Keep #2196 and #2197 open for assigned follow-up. Hosted #2167, #1784, and #1881 still need approved Access, two authorized owners, and two working control planes. Implement specification 83 for #931, then specification 92. |
 | Release package, guest backlog, and disk integration, `tower_checks` | `foundation-diskimage`, release topic `fix/sandbox-release-proof-home` at `57f53c18f` and disk topic `feature/sandbox-diskimage-integration` at `05b3f3df5`. These topics share one worktree. Use them in sequence. | Verify #2076 packages after `host_specs` produces the approved version 6 artifacts. Complete approved disk integration Task 02 before Task 100. Keep release proof and disk baseline receipts separate. Monitor #2194. |
@@ -259,7 +258,7 @@ Open issues remain eligible for their assigned worker. The work state records ap
 | Linux Arm64 execution | The owner accepts Debian Arm64 with nested virtualization on Apple M5. The staged GNU Arm64 package boots both drivers. [Boot evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5) |
 | Current staged release | Master rehearsal 49058127975 passes Plan, all four platform packages, and catalog assembly. The boot job fails when it installs libkrun under a shared temporary home. The assembled catalog is version 3 with four guest archives, four kernels, and no presets. [Master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975) |
 | Release boot repair | Replacement rehearsal 49106191533 passes Plan, the signed hosted AMD64 package, all 19 checksums, both driver installations, both physical guest boots, and Sandboxfile. The protected fixture leaves no stale guest or jail. [Rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) |
-| Preset release inputs | The owner approved automated production for #2076 in Task 06. `host_specs` owns production and `tower_checks` verifies it. Implementation is queued after specification 77. The hosted `sandbox-preset-inputs` artifact, producer run, and approved Docker and Worker image digests remain missing. The Docker image must cover both release architectures. Local version 6 verifies seven presets and 23 checksums. |
+| Preset release inputs | The owner approved automated production for #2076 in Task 06. `host_specs` owns production and `tower_checks` verifies it. The Mac Arm64 0.0.10 package is in draft release 481109904. The hosted `sandbox-preset-inputs` artifact, producer run, and approved Docker and Worker image digests remain missing. The Docker image must cover both release architectures. Local version 6 verifies seven presets and 23 checksums. |
 | Sandbox consolidation | End-to-end run 49116859306 passes at `f21b74625`, including the standalone log-level test, both Firecracker guest cases, and 454 passing tests. The artifact demo passes. Audit run 49116859324 remains queued and its completed `foundation_ai` job fails on the Android feature set. The local cfg fix passes that Clippy profile, all three Worker REST tests, all three binding tests with `multi`, and the `foundation_ai_agentrpc` WebAssembly Worker check. [End-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859306) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859324) |
 | Offline disk builder | The offline builder substrate is on master after #2143. All three operating systems pass 10 image tests and produce the same 143-file image. Linux passes 80 importer and 31 Sandboxfile tests. Apple Silicon boots the image with native libkrun. Master includes production imports through #2240. Check #2260 and verify Windows output. [Native Mac baseline](https://github.com/ewe-studios/ewe_platform/commit/763f13e8f63dc69d67d8bf0aac5d4cfb5a65a8b8) [Approved Task 02 plan](https://github.com/ewe-studios/ewe_platform/blob/6a835841f268de7a876a30ca029164f596a55f27/.workbenches/foundation-diskimage/tasks/02-integrate-sandbox-import/task.md) · [Plan branch](https://github.com/ewe-studios/ewe_platform/tree/feature/sandbox-diskimage-integration) |
 | External WireGuard | Deferred until the other gates finish. Then check the external handshake and authenticated request. |
@@ -486,8 +485,8 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2144#issuecomment-7663573457) | Preserve guest-root path containment under Linux emulation |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/980#issuecomment-7663928823) | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Closed | Exact master `c090346bc` passes all 30 `cli,testing` Create tests, including all three reported cases. | macOS sandbox Create tests hang in the CLI profile |
-| [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Open | The affected CLI file is formatted and the dependent package check passed. Package formatting still reports unrelated image import ordering. | Malformed sandbox create arguments break dependent package builds |
-| [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Open | The Linux draft passes no-CLI and CLI strict profiles. Keep separate for final issue review. | Sandbox Clippy fails in feature combinations without the CLI |
+| [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Closed | Master package and CLI checks pass. Unrelated image import ordering remains outside this issue. | Malformed sandbox create arguments break dependent package builds |
+| [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Closed | Both strict all-targets Clippy profiles pass on master and the integrated branch. | Sandbox Clippy fails in feature combinations without the CLI |
 | [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Open | Draft Linux strict profiles pass for Cloudflare, slave CLI, and image importer features. The image importer passes 15/15 tests. Keep open until master verification. | Sandbox finite feature profiles expose strict Clippy failures |
 | [#2128](https://github.com/ewe-studios/ewe_platform/issues/2128) | high | Closed | Draft Clippy passed | Check the static libkrun archive request without a constant assertion |
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Closed | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |

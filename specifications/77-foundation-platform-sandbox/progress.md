@@ -2300,3 +2300,26 @@ Dark Tower passes three locked strict profiles: Cloudflare tests, slave command 
 The image importer passes all 15 tests, including rejected timestamp publication.
 Mac master `c090346bc` passes all 30 Create tests for the command-line interface and testing features.
 Issue [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) remains open until master verification.
+## Linux streaming readiness
+
+Dark Tower rebuilds master `c090346bcc` with locked inputs. Three slave suite runs pass.
+Each run passes all 75 tests and includes the two streaming cases from the issue.
+The direct pipe readiness test passes in a separate local Cargo fixture.
+That fixture uses the unchanged master reactor as a dependency.
+Keep the issue open for the original timing in the shared response transport.
+
+[Issue 866](https://github.com/ewe-studios/ewe_platform/issues/866) · [Local sandbox guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md)
+
+## Operator image flow
+
+The command test imports and lists a Docker image from a fake Engine.
+It runs an explicit program against the imported disk and removes the image.
+All 18 importer tests and two run routing tests pass on Apple Silicon.
+The unavailable Docker control also verifies a successful tar import.
+
+On Dark Tower, master `c090346bcc` passes the locked local routing test.
+Its operator reaches the local store lookup for an absent image key and returns status 125.
+The archived guest proof on candidate `eb8ee827c` prints Alpine 3.22.8 without a remote address.
+The same run command code is present in both revisions.
+
+[Image guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) · [Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Local routing issue](https://github.com/ewe-studios/ewe_platform/issues/1572)

@@ -1,6 +1,6 @@
 [package]
 name = "foundation_api_common"
-version = "0.0.2"
+version = "0.0.3"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -10,7 +10,7 @@ description = "The common request, error and streamed-body types of the generate
 
 [dependencies]
 # `BoxedSendExecutionAction` in the sender types.
-foundation_core = { path = "../foundation_core", version = "0.0.27" }
+foundation_core = { path = "../foundation_core", version = "0.0.28" }
 # The `JsonHash` derive of `Empty` and `Operation`.
 foundation_macros = { workspace = true }
 # The HTTP transport, the prepared request and the streamed body.
@@ -27,10 +27,10 @@ serde_json = { workspace = true }
 tracing = { workspace = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, features = ["standard", "std", "wire-native", "multi"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, features = ["standard", "std", "wire-native", "multi"] }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, features = ["std", "standard", "wasm-fetch"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, features = ["std", "standard", "wasm-fetch"] }
 
 [lints]
 workspace = true

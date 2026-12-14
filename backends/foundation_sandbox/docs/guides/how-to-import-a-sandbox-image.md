@@ -97,7 +97,31 @@ ewe_sandbox image list
 
 The last list omits `imported-root`.
 
+## Import and run a local Docker image
+
+Use the operator on the execution host. The host needs Docker Engine for the import
+and a configured guest driver for the run. Make sure the image tag names an image
+for the host architecture. In this example, the image includes `/bin/sh`.
+
+```sh
+ewe_sandbox image import docker:example-local --no-pull --tag imported-example
+ewe_sandbox image list
+ewe_sandbox run --image imported-example --network none -- /bin/sh -c 'echo ready'
+ewe_sandbox image rm imported-example
+```
+
+The list shows the image key, architecture, and source. The run prints `ready`.
+The last command removes the imported image.
+
 ## Verification
+
+On Apple Silicon, the operator image flow test checks import, list, local run, and removal.
+It uses a fake Docker Engine and a simulated guest.
+The test checks the selected disk, the explicit command, and its exit status.
+The tar control checks that a Docker configuration error does not prevent a local archive import.
+
+[Operator image flow test](../../tests/images/import/cli_flow.rs)
+
 
 The focused image importer tests passed on macOS 27.2.1 with the host builder, private staging, independent ext4 read-back, cache hit, invalid archive cleanup, and Docker stream cancellation. The tests use a fake Docker Engine and do not start a guest.
 
@@ -123,7 +147,7 @@ The Windows run passed all 13 diskimage acceptance tests.
 
 Candidate `1217d48b6` boots Alpine version `3.22.8` through libkrun on the Apple M5 and Firecracker on Dark Tower Linux.
 The native builder comparison completes three runs.
-The matched legacy guest extraction comparison fails three runs at different offsets before its five-second unpack call deadline.
-This reproduces closed issue [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637).
-The exact binaries, limits, and results are in the [disk image verification record](../../../../.workbenches/foundation-diskimage/verification.md).
+The fixed-source guest baseline at revision `00b57f359` completes three imports with the five-second unpack call limit.
+Each guest image passes the filesystem and payload checks.
+The [disk image verification record](../../../../.workbenches/foundation-diskimage/verification.md) lists the source-built binary, timings, and results.
 The `RUN` step in a Sandboxfile still runs inside an isolated guest.

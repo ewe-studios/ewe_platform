@@ -2,21 +2,59 @@
 
 ## Current delivery on 14 December 2026
 
+### Task 01 private libkrun follow-up
+
+The approved #1828 change adds a bounded, signed inventory for private shared dependencies.
+Static packages remain first. The runner opens the firmware, listed dependencies, and library by absolute path.
+It retains every handle. Diagnosis and launch use the same inventory.
+The explicit external library override remains available and receives no private dependency list.
+
+The current `fix/1828-private-libkrun` worktree passes `ci/package_sandbox.sh task1828-review` on Apple Silicon.
+The package check verifies its checksums, static libkrun probe, runner entitlement, and guest.
+Its archive digest is `72b22b8031043bccfb16d707cf526f2aea5b0328fc424f8f5e7686980a122238`.
+The signed download fixture passes install, reuse, upgrade, interrupted download, rollback, and offline repair.
+It skips a newer package with firmware ABI 999 and selects the compatible package.
+It rejects an invalid signature and keeps the active package. It installs and verifies a shared dependency inventory.
+The fixture reports a missing private dependency, restores it offline, and passes diagnosis after repair.
+It boots the Alpine guest after static installation and repair.
+The new [private libkrun guide](../../backends/foundation_sandbox/docs/guides/how-to-install-private-libkrun.md) covers prerequisites, commands, repair, and cleanup.
+The guide index and signed fixture link to it. The local sandbox guide also links to this workflow guide.
+
+Issue [#2305](https://github.com/ewe-studios/ewe_platform/issues/2305) tracks incompatible firmware selection.
+The topic fix makes an unsupported ABI incompatible during release selection and invalid during install or use.
+Keep #1828 and #2305 open until the change reaches master and passes the master checks.
+Dark Tower Linux and Windows Server 2022 checks remain required for Task 01.
+The established Tower SSH host timed out on 14 December with strict host-key checks enabled.
+No current-source native Linux or Windows check ran in this follow-up.
+
+### Release integrity review on 14 December 2026
+
+The current sandbox release step stages package assets before it signs the manifest.
+The publish command verifies the local signature and uploaded package digests before it promotes a draft.
+Local release fixtures cover invalid signatures, failed uploads, retries, and idempotent promotion.
+No real key service or public release was used in this review.
+Issue [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) stays open pending master and draft verification.
+
+The #2076 catalog job still downloads `sandbox-preset-inputs` from an external producer run.
+Stable tags require `SANDBOX_PRESET_RUN` and pinned Docker and Worker image values.
+The release workflow does not produce that preset artifact from the same source revision.
+The producer artifact and image digests remain missing. Issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open.
+
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 201 issue records. GitHub lists 76 open and 125 closed.
+It tracks 201 issue records. GitHub lists 74 open and 127 closed.
 
 | Worker | Assigned | Open | Closed |
 | --- | --- | --- | --- |
 | [Agent and Cloudflare](workers/agent_specs/progress.md) | 97 | 33 | 64 |
-| [Host and sandbox integration](workers/host_specs/progress.md) | 68 | 36 | 32 |
+| [Host and sandbox integration](workers/host_specs/progress.md) | 68 | 34 | 34 |
 | [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 36 | 7 | 29 |
 
-Master `c090346bc` includes merged [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240), #2177, and #2176.
+Master `bbaa439b5` includes merged [#2268](https://github.com/ewe-studios/ewe_platform/pull/2268), #2240, #2177, and #2176.
 The audit Plan failed because the nested Firecracker lock did not include the newly enabled image dependencies. The repair adds the local `ext4-view` patch so the linked product keeps the signed timestamp reader. Targeted locked metadata and the combined CI lockfile check pass after #191.
 The merged sandbox run passed 453 tests and failed the boundary scan because the importer used `block_on`. Candidate `446535b36` removes that wait and passes the boundary, importer, and registry tests. Keep #2260 open until the consolidated master gate passes.
-Agent commits `63af37471`, `8946beef5`, and `1b23e14ea` cover #931, #2262, #2264, and #2197. #191 includes the Windows quoting repair at `87c52716e`; its Windows rerun remains queued. Issue #2006 remains open for master verification. #2131 is closed after exact master verification. #2226 passes its Android and Worker provider checks. Hosted two-owner acceptance remains open for #2167. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
+Agent commits `63af37471`, `8946beef5`, and `1b23e14ea` cover #931, #2262, #2264, and #2197. #191 includes the Windows quoting repair at `87c52716e`; its Windows rerun remains queued. Issue #2006 remains open for master verification. #2131 is closed after exact master verification. #2226 passes its Android and Worker provider checks. Hosted two-owner acceptance remains open for #2167. The #2076 producer implementation awaits hosted verification. Release `agent_sandbox-v0.0.10` remains a private draft.
 
-`host_specs` is repairing #2006 on `fix/2006-nested-firecracker-lockfile` in the existing Mac `closure-integration` worktree. The topic starts from master `c090346bc`.
+`host_specs` integrates in the existing Mac `closure-integration` worktree on `fix/2268-consolidated-follow-up`. The topic starts from master `bbaa439b5`. Draft PR [#2291](https://github.com/ewe-studios/ewe_platform/pull/2291) carries the verified changes.
 The shared handoff owns the current assignment and issue state. This workbench keeps the lockfile cause and verification evidence.
 
 The owner orders `host_specs` to finish specification 77 before specification 99. `agent_specs` handles specification 83 before specification 92. `tower_checks` handles disk builder Task 02 before Task 100. These are ordered assignments, not active implementation claims.
@@ -37,13 +75,17 @@ Draft #2268 passes Linux strict all-targets Clippy for `cloudflare,testing`, `sl
 The image importer passes 15 of 15 tests on Dark Tower.
 The Mac master check passes all 30 Create tests for `cli,testing`.
 Issue #1736 is closed after this master check. Issues #1660 and #1701 are also closed after their exact master profiles pass.
-Issue #1581 stays open until the draft fix reaches master. Issue #1629 stays open because package formatting still reports unrelated image imports.
+Issue #1581 stays open until the draft fix reaches master. Issues #1626 and #1629 are closed after their exact profile and package checks pass.
 Issues #2281 and #2283 are open under `agent_specs`. Their fixes await consolidation and master verification.
 [Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859306) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859324) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
 
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
 The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) passes its plan and hosted boot.
-The owner approved the automated #2076 version 6 preset producer in [Task 06](tasks/06-release-and-safety/task.md#automated-preset-production-for-issue-2076). `host_specs` owns production after specification 77. `tower_checks` verifies the packages. The producer artifact, run, and pinned image digests remain missing.
+The owner approved the automated #2076 version 6 preset producer in [Task 06](tasks/06-release-and-safety/task.md#automated-preset-production-for-issue-2076). `host_specs` owns production. `tower_checks` verifies the packages. Earlier, the macOS Arm64 0.0.10 package passed `ci/package_sandbox.sh` at `9d8169ee1`. Its first archive had SHA-256 `51fd658fe708311c11247b8380194376233a27000083e11b1e37ea078b9b9967`.
+
+The later package run [49214751101](https://github.com/ewe-studios/ewe_platform/actions/runs/49214751101) passed for macOS Arm64, Linux AMD64, Linux Arm64, and Windows AMD64 at `a69e6e61e`. The Mac archive was replaced with the run output. All four package archives and their sidecars now match the run. The private draft release has 36 assets. Remote readback matches every GitHub digest and all 18 checksum sidecars. It contains no generated preset catalog or test key. No tag was pushed.
+
+The local producer now builds the optimized Arm64 agent, pinned base image, and 384 MiB guest disk. The guest disk passes all five `e2fsck` stages. `debugfs` confirms the agent is a regular executable with mode 0755. The extracted disk binary matches the release binary at SHA-256 `00c088015ea392c62ce3153441263782d533dab42d7d2f7195e852ddce587c49`. Both Firecracker and libkrun archives pass their checksums. The hosted producer workflow and version 6 catalog still need a successful run. Staging repository names and credentials still need owner confirmation.
 
 ### Model secret references
 

@@ -38,7 +38,7 @@ foundation_testing = { workspace = true, optional = true }
 foundation_core = { workspace = true, optional = true }
 foundation_inspect = { workspace = true, optional = true }
 foundation_mobile = { workspace = true, features = ["inspection"], optional = true }
-foundation_http = { path = "../foundation_http", version = "0.0.19", optional = true }
+foundation_http = { path = "../foundation_http", version = "0.0.20", optional = true }
 foundation_ui_http = { workspace = true, optional = true, features = ["live-stream"] }
 foundation_db = { workspace = true, features = ["libsql-local"], optional = true }
 futures-lite.workspace = true

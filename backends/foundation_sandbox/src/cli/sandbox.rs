@@ -50,7 +50,7 @@ use crate::shared::command::{Command, ExecEvent, ExitStatus, StdinMode};
 use crate::shared::control::run::{RunEnd, SandboxRun};
 use crate::shared::control::{ExitReport, SandboxHandle, SandboxProvider, SandboxRpcClient};
 use crate::shared::driver::CreateProgress;
-use crate::shared::error::SandboxError;
+use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::handles::{ExecEvents, ExecHandle};
 #[cfg(any(
     feature = "artifacts-remote",
@@ -711,6 +711,33 @@ async fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
     }
 }
 
+/// Host services used by the local run and image import commands.
+#[async_trait::async_trait]
+pub trait LocalSandboxCommands: Send + Sync {
+    /// Open the control plane for one local command.
+    ///
+    /// # Errors
+    /// Returns an error if the local control plane is unavailable.
+    async fn provider(&self, ctx: &Ctx) -> SandboxResult<Arc<dyn SandboxProvider>>;
+
+    /// Open the Docker image source.
+    ///
+    /// # Errors
+    /// Returns an error if the Docker client cannot use its configuration.
+    #[cfg(all(unix, feature = "images"))]
+    fn docker(&self) -> SandboxResult<Arc<dyn DockerApi>>;
+}
+
+/// The local sandbox command services supplied by the host entry point.
+pub struct LocalSandboxCommandEnv(pub Arc<dyn LocalSandboxCommands>);
+
+impl LocalSandboxCommandEnv {
+    fn from_ctx(ctx: &Ctx) -> SandboxResult<Arc<Self>> {
+        ctx.get::<Self>()
+            .ok_or_else(|| SandboxError::HostNotConfigured.into())
+    }
+}
+
 /// Run one sandbox command and return its process exit code.
 #[must_use]
 pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
@@ -795,10 +822,14 @@ async fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
     #[cfg(feature = "deploy-cloudflare-cli")]
     let local = local || (args.connect.host.is_none() && args.connect.uses_named_route(&ctx));
     let provider = if local {
-        local_manager(&ctx, None)
-            .await
-            .map(|manager| -> Arc<dyn SandboxProvider> { manager })
-            .map_err(|error| failure(&error))
+        match LocalSandboxCommandEnv::from_ctx(&ctx) {
+            Ok(local) => local
+                .0
+                .provider(&ctx)
+                .await
+                .map_err(|error| failure(&error)),
+            Err(error) => Err(failure(&error)),
+        }
     } else {
         command_provider(&ctx, &args.connect, &limits).await
     };
@@ -1948,7 +1979,7 @@ async fn create_sandbox_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimit
         Some(target) => match (*target).into_request() {
             Some((driver, request)) => (Some(driver), request),
             None => {
-                return usage("personal Cloudflare provisioning requires a native operator build")
+                return usage("personal Cloudflare provisioning requires a native operator build");
             }
         },
         None => (
@@ -2361,21 +2392,23 @@ async fn image_import(ctx: &Ctx, args: ImageImportArgs, max_password_bytes: usiz
         Err(error) => return failure(&error),
     };
     let store = ImageStore::new(ctx.clone(), host.clone());
-    let manager = match local_manager(ctx, None).await {
-        Ok(manager) => manager,
+    let local = match LocalSandboxCommandEnv::from_ctx(ctx) {
+        Ok(local) => local,
         Err(error) => return failure(&error),
     };
-    // A host without Docker still imports a tar or the Alpine archive.
-    let docker = foundation_deployment_docker::DockerClient::connect_with_defaults()
-        .ok()
-        .map(|client| Arc::new(client) as Arc<dyn DockerApi>);
-    let mut importer = ImageImporter::new(
-        ctx.clone(),
-        host,
-        store,
-        Arc::clone(&manager) as Arc<dyn SandboxProvider>,
-        docker,
-    );
+    let provider = match local.0.provider(ctx).await {
+        Ok(provider) => provider,
+        Err(error) => return failure(&error),
+    };
+    let docker = if matches!(source, ImageSource::Docker(_)) {
+        match local.0.docker() {
+            Ok(docker) => Some(docker),
+            Err(error) => return failure(&error),
+        }
+    } else {
+        None
+    };
+    let mut importer = ImageImporter::new(ctx.clone(), host, store, provider, docker);
     if let Some(registry) = registry {
         importer = importer.with_registry(registry);
     }

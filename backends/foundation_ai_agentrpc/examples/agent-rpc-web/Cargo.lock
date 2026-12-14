@@ -1226,7 +1226,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_auth"
-version = "0.0.18"
+version = "0.0.19"
 dependencies = [
  "argon2",
  "async-trait",
@@ -1344,7 +1344,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_connectrpc_codegen"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "buffa-build",
  "prost",
@@ -1355,7 +1355,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_context"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "derive_more",
  "foundation_compact",
@@ -1364,7 +1364,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_core"
-version = "0.0.27"
+version = "0.0.28"
 dependencies = [
  "base64",
  "bytes",
@@ -1390,7 +1390,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_db"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "async-lock",
  "async-stream",
@@ -1429,7 +1429,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_http"
-version = "0.0.19"
+version = "0.0.20"
 dependencies = [
  "async-trait",
  "base64",
@@ -1464,7 +1464,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_iogate"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "foundation_core",
  "foundation_nativeapis",
@@ -1475,7 +1475,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.27"
+version = "0.0.28"
 dependencies = [
  "base85rs",
  "brotli 8.0.4",
@@ -1499,7 +1499,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_nativeapis"
-version = "0.0.18"
+version = "0.0.19"
 dependencies = [
  "async-trait",
  "cfg-if",
@@ -1521,7 +1521,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_netio"
-version = "0.0.20"
+version = "0.0.21"
 dependencies = [
  "async-trait",
  "base64",
@@ -1570,7 +1570,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_reactor"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "foundation_context",
  "foundation_core",
@@ -1595,14 +1595,14 @@ dependencies = [
 
 [[package]]
 name = "foundation_ui_traits"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "foundation_i18n",
 ]
 
 [[package]]
 name = "foundation_vfs"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "derive_more",

@@ -60,3 +60,6 @@ fn a_poll_with_nothing_ready_waits_for_its_timeout() {
         "a poll with nothing registered returned after {waited:?} with no event: it spins"
     );
 }
+
+#[cfg(target_os = "linux")]
+mod lost_read_edge;

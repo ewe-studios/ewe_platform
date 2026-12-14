@@ -147,6 +147,8 @@ pub struct KrunLibrary {
     /// The loaded library. The field keeps it loaded; the symbols point into it.
     _library: Option<Library>,
     _firmware: Option<Library>,
+    /// The loaded private dependencies. Their handles keep resolved symbols live.
+    _dependencies: Vec<Library>,
     /// The path or name that loaded.
     loaded: String,
     symbols: Symbols,
@@ -187,6 +189,22 @@ impl KrunLibrary {
         library: Option<&Path>,
         with_disks: bool,
     ) -> Result<Self, LoadError> {
+        Self::load_private_with_dependencies(path, library, &[], with_disks)
+    }
+
+    /// Open a private runtime in dependency order with absolute paths.
+    ///
+    /// The firmware opens first. The runtime's listed dependencies open next.
+    /// The shared libkrun opens last. All handles stay open for the guest life.
+    ///
+    /// # Errors
+    /// Returns [`LoadError::Dependency`] for a missing or relative private path.
+    pub fn load_private_with_dependencies(
+        path: &Path,
+        library: Option<&Path>,
+        dependencies: &[PathBuf],
+        with_disks: bool,
+    ) -> Result<Self, LoadError> {
         let Some(directory) = path.parent().filter(|_| path.is_absolute()) else {
             return Err(LoadError::Dependency {
                 path: path.into(),
@@ -199,21 +217,6 @@ impl KrunLibrary {
                 message: format!("expected firmware named {FIRMWARE_NAME}"),
             });
         }
-        // SAFETY: the caller verifies the installed library inventory. Keep
-        // this handle open while libkrun uses its firmware symbols.
-        let firmware = unsafe { Library::new(path) }.map_err(|error| LoadError::Dependency {
-            path: path.into(),
-            message: error.to_string(),
-        })?;
-        #[cfg(sandbox_static_libkrun)]
-        if library.is_none() {
-            return Ok(Self {
-                _library: None,
-                _firmware: Some(firmware),
-                loaded: "statically linked libkrun".into(),
-                symbols: linked::symbols(with_disks),
-            });
-        }
         let default = directory.join(library_names()[0]);
         let selected = library.unwrap_or(&default);
         if !selected.is_absolute() {
@@ -222,10 +225,55 @@ impl KrunLibrary {
                 message: "expected an absolute library path".into(),
             });
         }
-        Ok(Self {
-            _firmware: Some(firmware),
-            ..Self::load(Some(selected), with_disks)?
-        })
+        #[cfg(sandbox_static_libkrun)]
+        if library.is_none() && !dependencies.is_empty() {
+            return Err(LoadError::Dependency {
+                path: path.into(),
+                message: "a statically linked runtime cannot list shared dependencies".into(),
+            });
+        }
+        // SAFETY: the caller verifies the installed library inventory. Keep
+        // this handle open while libkrun uses its firmware symbols.
+        let firmware = unsafe { Library::new(path) }.map_err(|error| LoadError::Dependency {
+            path: path.into(),
+            message: error.to_string(),
+        })?;
+        let mut dependency_handles = Vec::with_capacity(dependencies.len());
+        let mut seen = std::collections::BTreeSet::new();
+        for dependency in dependencies {
+            if !dependency.is_absolute()
+                || dependency == path
+                || selected == dependency
+                || !seen.insert(dependency)
+            {
+                return Err(LoadError::Dependency {
+                    path: dependency.clone(),
+                    message: "expected a unique absolute private dependency path".into(),
+                });
+            }
+            // SAFETY: the caller supplies paths from the verified runtime
+            // inventory. Keep every handle open before loading libkrun.
+            dependency_handles.push(unsafe { Library::new(dependency) }.map_err(|error| {
+                LoadError::Dependency {
+                    path: dependency.clone(),
+                    message: error.to_string(),
+                }
+            })?);
+        }
+        #[cfg(sandbox_static_libkrun)]
+        if library.is_none() {
+            return Ok(Self {
+                _library: None,
+                _firmware: Some(firmware),
+                _dependencies: dependency_handles,
+                loaded: "statically linked libkrun".into(),
+                symbols: linked::symbols(with_disks),
+            });
+        }
+        let mut loaded = Self::load(Some(selected), with_disks)?;
+        loaded._firmware = Some(firmware);
+        loaded._dependencies = dependency_handles;
+        Ok(loaded)
     }
 }
 
@@ -365,6 +413,7 @@ impl KrunLibrary {
             return Ok(Self {
                 _library: Some(loaded),
                 _firmware: None,
+                _dependencies: Vec::new(),
                 loaded: candidate.to_string_lossy().into_owned(),
                 symbols,
             });

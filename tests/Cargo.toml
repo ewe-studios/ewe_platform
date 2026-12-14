@@ -9,8 +9,8 @@ path = "mod.rs"
 
 [dependencies]
 foundation_nostd = { path = "../backends/foundation_nostd", version = "0.0.10" }
-foundation_core = { path = "../backends/foundation_core", version = "0.0.27" }
-foundation_netio = { path = "../backends/foundation_netio", version = "0.0.20" }
+foundation_core = { path = "../backends/foundation_core", version = "0.0.28" }
+foundation_netio = { path = "../backends/foundation_netio", version = "0.0.21" }
 foundation_testing = { path = "../backends/foundation_testing", version = "0.0.9" }
 serde = { version = "1.0", features = ["derive"] }
 
