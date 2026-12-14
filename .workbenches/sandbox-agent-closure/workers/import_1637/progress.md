@@ -379,3 +379,12 @@ It has no exact source revision or raw run log, so it cannot close the emulation
 The Mac has no `qemu-x86_64` executable. The Kiri ARM64 Docker daemon has an active Rust container.
 Tower runs native AMD64 and does not reproduce AMD64 emulation on ARM64.
 No assigned idle emulation lane is recorded. Keep #1137 open until a fresh emulated run records the exact revision and results.
+
+### Issue 2275 example links verified on master, 14 December 2026
+
+Remote master is `673cf2719caa51689373e2ee98d313f55695c64f`.
+The five repaired Markdown links point to existing example files on that revision.
+A local-target scan checks all 49 spec 77 Markdown files and finds no missing file targets.
+Master progress also records the spec document check result: 49 files and zero problems.
+The example files have no changes after the link repair commit `65a3b1012`.
+Issue #2275 is verified on master and ready for closure.
