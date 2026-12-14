@@ -2419,3 +2419,17 @@ The corrected tests check a typed rejection before container start and a success
 All 124 local Cloudflare tests pass on Apple Silicon macOS with the correction.
 
 [Issue #2364](https://github.com/ewe-studios/ewe_platform/issues/2364)
+
+## Local Worker command deadline and lifetime
+
+On Apple Silicon macOS, Workerd and Kiri run the built Worker with a Linux AMD64 guest.
+The WebAssembly module has SHA-256 `12046c5cc88220f5f5b822762b1373639b02689362189bfec47225ee60fbd2f3`.
+The Worker source and refreshed lock file match pull request 2361 at `779ded399`.
+
+The typed command stream reaches its configured 35-second limit and returns `deadline_exceeded`.
+The guest removes process 11 and runs a second command.
+The fixture then restarts Workerd with the same storage after the second sandbox's saved lifetime deadline.
+Get returns `not_found` for the expired sandbox. List returns the sandbox without a fixed lifetime.
+The remaining sandbox runs a command and stops. The final List response is empty.
+
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime) · [Feature 18](features/18-sandbox-lifetime-and-stream-cost/feature.md)

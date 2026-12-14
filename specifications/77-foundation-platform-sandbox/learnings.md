@@ -3357,3 +3357,10 @@ Generic validation checks this limit before the driver starts a container.
 The former acceptance test requests eight vCPUs. The corrected tests cover the supported value and the typed rejection.
 
 [Issue #2364](https://github.com/ewe-studios/ewe_platform/issues/2364)
+
+## Persist the local Worker state for a lifetime check
+
+Give both Workerd runs the same local resource storage directory.
+Restart Workerd after the recorded deadline. Query the expired identifier and the live sandbox list.
+Use a compatible local guest image and allow enough time for Create before checking the command stream cap.
+The local check sends the normal Connect remote procedure calls with the caller-owned Create header.
