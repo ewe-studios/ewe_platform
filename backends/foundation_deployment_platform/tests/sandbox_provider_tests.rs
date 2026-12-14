@@ -15,7 +15,7 @@ use foundation_core::valtron::SimulatedClock;
 use foundation_deployment_platform::providers::{Provider, ProviderId};
 use foundation_sandbox::providers::SandboxDeploymentProvider;
 use foundation_sandbox::shared::control::testing::{
-    ScriptedSlave, SimDriver, full_capabilities, in_memory_connector, spec,
+    full_capabilities, in_memory_connector, spec, ScriptedSlave, SimDriver,
 };
 use foundation_sandbox::shared::control::{
     ManagerConfig, MemoryRecordStore, SandboxManager, SandboxState,
@@ -141,7 +141,10 @@ fn provider_error_is_typed() {
         driver: DriverId::Firecracker,
         usable: true,
         checks: Vec::new(),
-        capabilities: Capabilities::default(),
+        capabilities: Capabilities {
+            max_vcpus: 1,
+            ..Capabilities::default()
+        },
     });
     let control = manager(&ctx, driver, Arc::new(ScriptedSlave::new()));
     let provider = SandboxDeploymentProvider::firecracker(control);

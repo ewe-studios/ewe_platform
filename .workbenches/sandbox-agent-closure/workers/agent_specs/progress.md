@@ -615,3 +615,23 @@ Keep their path dependencies in the authentication workspace tests.
 The deployment platform and Sandbox packages have a versioned test cycle.
 Keep the platform test dependency as a path.
 Keep the ConnectRPC versioned WireGuard test requirement when WireGuard publishes.
+
+
+### Authentication registry package
+
+Authentication version 0.0.18 passes the locked Cargo upload dry run.
+Six simulated key lifecycle tests pass with both workspace deployment fixtures.
+An independent consumer builds the normalized archive and verifies the bearer token parser.
+It uses the same public authentication imports as the ConnectRPC adapter.
+
+[Issue #2290](https://github.com/ewe-studios/ewe_platform/issues/2290)
+
+### Deployment platform registry dependencies
+
+The deployment platform keeps Sandbox as a path-only test dependency.
+The versioned test edge creates a registry cycle.
+The platform provider suite passes all six tests on Apple Silicon.
+The unsupported root test uses a valid virtual processor count.
+The package dry run still needs the deployment Docker crate.
+
+[Issue #2290](https://github.com/ewe-studios/ewe_platform/issues/2290) · [Issue #2294](https://github.com/ewe-studios/ewe_platform/issues/2294)
