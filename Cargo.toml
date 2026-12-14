@@ -186,7 +186,7 @@ clap = { version = "4.6", features = ["derive", "string"] }
 libc = "0.2"
 tempfile = "3.27"
 windows-sys = "0.61"
-foundation_tasks = { path = "backends/foundation_tasks", version = "0.1.2", default-features = false }
+foundation_tasks = { path = "backends/foundation_tasks", version = "0.2.0", default-features = false }
 foundation_ci = { path = "backends/foundation_ci", version = "0.1.2" }
 foundation_deployment_cloudflare = { path = "backends/cloudflare/deployment", version = "0.2.5", default-features = false }
 foundation_sandbox_release = { path = "backends/foundation_sandbox_release", version = "0.1.1" }
