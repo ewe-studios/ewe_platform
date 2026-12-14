@@ -33,6 +33,19 @@ Stable tags also need pinned Docker and Worker image values.
 The workflow builds a Worker archive, but it does not build the version 6 preset input artifact.
 Keep #2076 open until one source revision produces and verifies every preset input.
 
+## Cloudflare image push gate on 14 December 2026
+
+The prior Cloudflare build used Wrangler's `--push` path in the package job.
+That path mixed an unprivileged image build with registry publication.
+The release now saves the built image as a short-retention workflow artifact.
+A separate tag-only job receives a temporary login after owner review.
+The new GitHub environment must use a tag policy, not a branch policy.
+Readback first showed a branch policy, so I replaced it with a tag policy.
+The final readback shows `agent_sandbox-v*`, required owner review, and no admin bypass.
+The environment has no secret and no live push has run.
+The push job records the digest from Docker's push output.
+Keep #2076 open until the helper fixtures and hosted release verify the catalog.
+
 ## Nested Cargo workspace lockfiles
 
 A nested Cargo workspace has its own lockfile and patch table. A patch in the root workspace does not apply to it.
@@ -342,6 +355,15 @@ Remove the override only from the fixture's child command.
 The WireGuard archive builds with the existing network transport package.
 Use the actual consumer compile result to choose version changes.
 The seeded network proof runs without access to a host tunnel device.
+
+## Sandbox producer and lock checks after merged #2291
+
+The first Linux preset run failed before compilation because the runner image did not provide `protoc`.
+Install the pinned compiler from `mise.lock` before the native package jobs start.
+The full lockfile verifier can fail in an unrelated nested workspace.
+The current failure is the Foundation UI Component Explorer web lockfile.
+Four locked metadata checks still verify the root and the three Sandbox consumer workspaces.
+The Firecracker product uses the versioned ext4-view workspace dependency. A second local path patch is stale.
 
 ConnectRPC sends a Prost descriptor from its build script to the generator.
 The published generator previously used Prost 0.12 while the workspace used 0.14.

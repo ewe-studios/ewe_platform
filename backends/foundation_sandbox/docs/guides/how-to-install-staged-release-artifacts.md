@@ -107,36 +107,57 @@ This cache only supplies the test fixture. It is separate from the installer and
 ## Rehearse a preset release
 
 The release workflow builds the agent Worker archive from `infrastructure/sandbox_worker`.
-It uses the Wrangler and worker-build versions in `ci/sandbox.toml`.
-It runs `wrangler deploy --dry-run` with `wrangler.preset.toml`.
-The `sandbox-worker-archive` task packages the result as `agent-rpc-worker.tar.gz`.
-The same task writes the stable checksum sidecar.
+It uses the pinned Wrangler and worker-build versions in `ci/sandbox.toml`.
+It runs `wrangler deploy --dry-run --outfile` with `wrangler.preset.toml`.
+The `sandbox-worker-archive` task packages that code as `agent-rpc-worker.tar.gz`.
+It writes a checksum sidecar for the archive.
 
-The **Release binaries** workflow creates `sandbox-preset-inputs` from its own jobs.
-It builds the agent disk for both supported Linux architectures.
-It builds the Docker and Worker images in private staging repositories.
-It records their image digests and packages the Worker archive.
-The assembly job adds the release kernels and writes the version 6 catalog.
-The workflow keeps intermediate images and disk archives private.
+The **Release binaries** workflow builds the Worker container image without registry credentials.
+It saves the image as a private, short-lived workflow artifact.
+An isolated job pushes the image only for an `agent_sandbox-v*` tag.
+The job uses the protected `sandbox-image-push` environment.
+GitHub requires owner review before that job receives its temporary registry login.
+The job pushes only to the configured `agent-rpc-worker` repository.
+It records the digest returned by the push command.
+It does not deploy a Worker or call the Cloudflare account API.
 
-A stable Sandbox tag needs these repository variables and secrets:
+The same workflow builds both Linux architectures and four guest disks.
+The assembly job combines the image digests, disks, kernels, checksums, and Worker archive.
+It writes the version 6 catalog only after every required producer succeeds.
+Intermediate image and disk artifacts stay private.
+
+A stable Sandbox tag needs these repository settings:
 
 - `SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY`: a private Docker Hub repository.
-- `SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY`: a Cloudflare managed registry path.
-- `DOCKERHUB_EWESTUDIO_TOKEN`: a token for the private Docker Hub repository.
-- `CLOUDFLARE_API_TOKEN`: a scoped token for the Cloudflare registry.
+- `SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY`: `registry.cloudflare.com/<32-hex-account-id>/agent-rpc-worker`.
+- `DOCKERHUB_EWESTUDIO_TOKEN`: the separate Docker Hub repository token.
+- `CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL`: a temporary registry login in the `sandbox-image-push` environment.
 
-Start the **Release binaries** workflow manually to build a private candidate.
-Select `sandbox_only` and use a branch or commit that contains the producer.
-The run creates the packages and disk artifacts without a release tag.
-It creates a version 6 catalog only when both staging repositories and tokens are set.
-The workflow needs no producer run identifier or manually entered image digest.
-The catalog task checks every archive and image reference before it writes the catalog.
-The proof verifies a signed copy of the complete inventory.
-It compares the catalog in the clean installation cache with the release asset.
-The tagged operator uses the catalog for its own release tag during runtime setup.
-The release also includes `sandbox-named-host-slave-examples.tar.gz`.
-The archive has the verified registration and local creation guides.
+The Cloudflare credential must have only the `push` permission.
+The owner issues it locally with the approved helper and chooses a positive lifetime in minutes.
+The helper streams it to the protected environment without writing it to a file.
+The helper rejects another host, a missing expiry, or any permission beyond `push`.
+Set `CLOUDFLARE_ACCOUNT_ID` to the approved 32-character account identifier.
+Run these commands on the owner's local machine before the tag release:
+
+```sh
+read -r -s -p 'Cloudflare account token: ' api_token
+printf '\n'
+trap 'unset api_token' EXIT
+printf '%s\n' "$api_token" | python3 ci/issue_cloudflare_registry_push_credential.py \
+  --account-id "$CLOUDFLARE_ACCOUNT_ID" --expiration-minutes 15
+```
+
+The helper stores only the temporary registry login in `sandbox-image-push`.
+The owner starts the tag release soon after issuance because the credential expires.
+GitHub runs the image build on Ubuntu 24.04 and requires owner review before the push.
+The owner must approve that job before its short-lived credential expires.
+Do not add a Cloudflare account token, deployment token, or local administrator credential.
+
+A manual branch run can build and inspect packages without registry credentials.
+It does not push an image or create a version 6 catalog.
+The tagged job stops if the repository path is wrong, the credential is missing or expired, or the push gives no digest.
+The workflow keeps the Worker code archive separate from the container image.
 
 The draft release stays private until an owner approves publication.
 Do not install or publish an asset from a draft release.
