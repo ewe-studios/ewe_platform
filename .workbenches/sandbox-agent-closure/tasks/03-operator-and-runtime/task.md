@@ -41,5 +41,7 @@ The [driver tests](../../../../backends/foundation_sandbox/tests/firecracker/dri
 
 The [live restart test](../../../../backends/foundation_sandbox/tests/firecracker/e2e.rs) uses the existing Sandbox E2E workflow.
 It checks both guests after the first operator process exits. It then stops one guest and checks the other.
-A result from a runner with Kernel-based Virtual Machine (KVM) support remains open.
+The live check passes on hosted Linux AMD64 and Dark Tower at revision `ea2d46d9b`.
+Both runs use Kernel-based Virtual Machine (KVM) support.
+The Dark Tower run leaves no Firecracker process or recovery run directory in the test lane.
 The current network helper loses its channel when the operator exits. The test uses guests without published services.

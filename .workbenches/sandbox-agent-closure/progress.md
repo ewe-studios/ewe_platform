@@ -450,3 +450,9 @@ The local Linux Arm64 container lacks `/dev/kvm`. The hosted boot result remains
 
 The Linux Arm64 test binary compiles. All 40 Firecracker driver and manager restore tests pass.
 The required live check fails before boot in Kiri. The probe reports missing virtualization and guest tools.
+
+The live restart passes on hosted Linux AMD64 and native Dark Tower at `ea2d46d9b`.
+Both original guests accept commands after the old operator exits.
+The second guest accepts commands after the first guest stops.
+The test ends with no Firecracker process or recovery run directory in its test lane.
+[Hosted restart result](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441/job/151800186990)

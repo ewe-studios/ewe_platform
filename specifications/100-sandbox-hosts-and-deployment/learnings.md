@@ -1572,3 +1572,18 @@ The active workload keeps the owner after the temporary receipt expires.
 The replacement checks the previous workload's owner before selecting a new route.
 
 [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+
+## Native acceptance review on 15 December 2026
+
+The current Dark Tower tests check host identity after restart and reject an ambiguous saved name.
+The installed two-host proof checks guest markers before and after the ambiguous command.
+Together they cover the named routing cases in Feature 03.
+The WireGuard fixtures exercise the saved identity in both local transport modes.
+They cannot establish inbound reachability from a second network.
+
+The project authority fix passes a native Windows rerun.
+A current package test must still use the released executable on a physical Windows client.
+The Linux fixture results do not replace that check.
+
+The EweStore build mount remains available when the home filesystem is full.
+The isolated lane uses its own source, temporary files, and build output.

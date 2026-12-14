@@ -2336,3 +2336,13 @@ It requires Linux hardware virtualization. The local container cannot run it.
 The test covers the approved case where the runtime preserves direct guests.
 The Linux Arm64 test binary compiles. All 40 Firecracker driver and manager restore tests pass.
 The required live check reports unavailable hardware virtualization and guest tools in the local container.
+
+### Live restart on Linux AMD64
+
+On 15 December 2026, Dark Tower passes the two-guest restart check at `ea2d46d9b`.
+Firecracker 1.18.0 matches the executable checksum in the release pin.
+The replacement operator reads both original guest markers after the first operator exits.
+It stops the first guest. The second monitor stays live, and its guest answers another command.
+The test stops the second guest and leaves no recovery run directory or monitor in its test lane.
+The hosted check passes at the same source revision. Both checks use direct guests without published services.
+[Hosted restart result](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441/job/151800186990)

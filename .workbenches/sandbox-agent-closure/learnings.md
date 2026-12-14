@@ -391,3 +391,7 @@ The recovery path applies only if the host preserves the monitor.
 The live restart fixture disables termination on parent exit for its direct monitors.
 The replacement operator checks a different file marker in each original guest.
 The existing Sandbox E2E workflow requires a runner with Kernel-based Virtual Machine (KVM) support.
+
+The native test uses the Dark Tower local network address from the configured Secure Shell helper.
+The EweStore mount has space even when the home filesystem is full.
+A scoped process check finds no Firecracker monitor in the test lane after the run.

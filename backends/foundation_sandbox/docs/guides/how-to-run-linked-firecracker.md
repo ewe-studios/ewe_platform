@@ -84,7 +84,9 @@ On 14 December 2026, Linux Arm64 passes the simulated restart and real socket ow
 The [live restart check](../../tests/firecracker/e2e.rs) runs in the existing Sandbox E2E workflow.
 It uses two direct guests without host networking.
 The check confirms that both original guests answer after restart and that stopping one leaves the other running.
-A result from a runner with KVM remains open.
+The test passes on Linux AMD64 in continuous integration and on Dark Tower.
+Both runs use source revision `ea2d46d9b`.
+[Hosted result](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441/job/151800186990)
 
 ## Verify the full linked package
 
