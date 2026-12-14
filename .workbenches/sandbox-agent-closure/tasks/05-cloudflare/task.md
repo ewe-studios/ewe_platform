@@ -92,3 +92,12 @@ The WebAssembly check passes with `cloudflare,cloudflare-grants` for `wasm32-unk
 All 14 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
 The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
 Hosted verification remains open.
+
+## Issue 955 local verification, 14 December 2026
+
+The fixture streams a split archive between independent guest handles and applies the received bytes with the guest unpacker.
+The restored file contains `hello`. Its owner and group match the fixture, and its mode is `0640`.
+The runtime request returns `UnsupportedCapability` before execution.
+All 15 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
+The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+Hosted verification remains open.

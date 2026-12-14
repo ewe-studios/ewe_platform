@@ -3305,3 +3305,7 @@ Continuation must retain the input writer and event stream. Dropping the writer 
 ## Private service access, issue 954
 
 An initial restore can consume the fixture reply during a guest probe. Restore before creation as the Worker does.
+
+## Portable filesystem snapshots, issue 955
+
+The existing guest unpacker accepts streamed archive chunks. Its portable Unix reader also applies them to a test directory on macOS.
