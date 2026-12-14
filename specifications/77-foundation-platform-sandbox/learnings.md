@@ -3286,3 +3286,9 @@ The native adapter kept the image digest. Wrangler discarded it and wrote only t
 Both adapters now use one function to format the reference.
 A Durable Object owns one container. Select an existing class control before startup.
 A digest identifies the manifest. A service reply checks which container receives the request.
+
+## Interactive terminals, issue 953
+
+Piped input alone cannot resize a terminal.
+A provider must support terminal allocation and resize before the session starts.
+Continuation must retain the input writer and event stream. Dropping the writer can close standard input.

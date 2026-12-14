@@ -425,3 +425,100 @@ fn reject_ambiguous_or_unpinned_classes() {
     assert!(CloudflareContainerClasses::new(vec![control(&product), control(&duplicate)]).is_err());
     assert_eq!(duplicate.container.start_attempts(), 0);
 }
+
+/// See [the terminal guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#interactive-terminals).
+#[test]
+fn terminal_stream_and_disconnect_policy() {
+    use foundation_sandbox::shared::cloudflare::terminal::{
+        DisconnectPolicy, TerminalProvider, TerminalSession, TerminalSize,
+    };
+    use foundation_sandbox::shared::command::ExecEvent;
+    use foundation_sandbox::shared::error::SandboxResult;
+    use foundation_sandbox::shared::handles::{ExecEvents, ExecHandle, ExecStdin};
+    use foundation_sandbox::shared::ids::ExecId;
+    use foundation_sandbox::shared::BoxFuture;
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    struct Provider {
+        sizes: Mutex<Vec<TerminalSize>>,
+        stopped: Mutex<Vec<ExecId>>,
+        detached: Mutex<Vec<(ExecHandle, ExecStdin, ExecEvents)>>,
+    }
+    impl TerminalProvider for Provider {
+        fn open(
+            &self,
+            container: ContainerHandle,
+            command: Command,
+            size: TerminalSize,
+        ) -> BoxFuture<'_, SandboxResult<ExecHandle>> {
+            self.sizes.lock().unwrap().push(size);
+            Box::pin(async move { container.exec(command).await })
+        }
+        fn resize(&self, _: ExecId, size: TerminalSize) -> BoxFuture<'_, SandboxResult<()>> {
+            self.sizes.lock().unwrap().push(size);
+            Box::pin(async { Ok(()) })
+        }
+        fn terminate(&self, id: &ExecId) {
+            self.stopped.lock().unwrap().push(id.clone());
+        }
+        fn detach(&self, process: ExecHandle, input: ExecStdin, events: ExecEvents) {
+            self.detached.lock().unwrap().push((process, input, events));
+        }
+    }
+    let h = Harness::new(95, true, false);
+    let handle = block_on(control(&h).start(h.ctx.clone(), container_spec())).expect("start");
+    let size = TerminalSize {
+        rows: 24.try_into().unwrap(),
+        columns: 80.try_into().unwrap(),
+    };
+    let wider = TerminalSize {
+        columns: 120.try_into().unwrap(),
+        ..size
+    };
+    let provider = Arc::new(Provider::default());
+    let open = |backend: Option<Arc<dyn TerminalProvider>>, policy| {
+        block_on(TerminalSession::open(
+            handle.clone(),
+            backend,
+            Command::new(["cat"]),
+            size,
+            policy,
+        ))
+    };
+    assert!(
+        matches!(support::error_of(open(None,DisconnectPolicy::Terminate),"unsupported"),SandboxError::UnsupportedCapability{capability} if capability=="pty")
+    );
+    echo_script(&h);
+    let mut terminal = open(Some(provider.clone()), DisconnectPolicy::Terminate).expect("terminal");
+    block_on(terminal.write(b"hi\n")).expect("write");
+    assert!(h
+        .scripted
+        .applied_input()
+        .iter()
+        .any(|input| input.data == b"hi\n"));
+    block_on(terminal.resize(wider)).expect("resize");
+    assert_eq!(*provider.sizes.lock().unwrap(), [size, wider]);
+    assert_eq!(
+        block_on(terminal.next_event()).unwrap(),
+        Some(ExecEvent::Stdout(b"hi\n".to_vec()))
+    );
+    assert!(
+        matches!(block_on(terminal.next_event()).unwrap(),Some(ExecEvent::Exit(status)) if status.exit_code()==Some(0))
+    );
+    assert!(block_on(terminal.write(b"late")).is_err());
+    drop(terminal);
+    assert!(provider.stopped.lock().unwrap().is_empty());
+    for policy in [DisconnectPolicy::Terminate, DisconnectPolicy::Continue] {
+        h.scripted.with_gated_exec(
+            vec![ExecEventKind::Started { pid: 2 }],
+            ExecEventKind::Exit {
+                code: None,
+                signal: Some(9),
+            },
+        );
+        drop(open(Some(provider.clone()), policy).expect("session"));
+    }
+    assert_eq!(provider.stopped.lock().unwrap().len(), 1);
+    assert_eq!(provider.detached.lock().unwrap().len(), 1);
+}

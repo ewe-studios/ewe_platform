@@ -2330,3 +2330,10 @@ The deployment plan checks class names, application names and image pins before 
 The library selects a configured control by its full image reference.
 See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local checks.
 The stock Worker still exports one sandbox class. Hosted acceptance remains open.
+
+## Interactive terminals, issue 953
+
+The library streams terminal events through the execution handle.
+The session applies the disconnect policy only before exit.
+The macOS fixture passes. The stock Worker has no terminal provider.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md).

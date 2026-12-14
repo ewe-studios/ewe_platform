@@ -94,3 +94,15 @@ The default placement deadline is ten minutes. The default polling interval is t
 A project can configure both values with `SandboxLimits::with_cloudflare_placement`.
 Placement logs report scheduling, starting, healthy, and failed instance counts.
 The guest boot timeout applies after placement.
+
+## Interactive terminals
+
+The stock Worker supports ordinary commands. Use the client commands above for that workflow.
+It has no pseudo-terminal (PTY) provider. The operator has no interactive terminal flag for this host.
+
+A custom host can supply a `TerminalProvider` to `TerminalSession::open`.
+Use a running container, a command, nonzero rows and columns, and a disconnect policy.
+Write input with `write`, change the dimensions with `resize`, and read `next_event` until exit.
+With `Terminate`, a disconnect ends the process. With `Continue`, the provider retains the process and streams.
+Release retained sessions on the provider when they finish. Stop the sandbox with the client command above.
+Without a provider, opening a terminal returns `UnsupportedCapability` for `pty` before the command starts.
