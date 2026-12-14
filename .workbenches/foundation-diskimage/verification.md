@@ -328,16 +328,28 @@ Both use network-disabled, read-only guest execution.
 
 The Mac native builder comparison completes three fixed-capacity runs in 5.083, 6.636, and 6.082 seconds.
 Peak resident memory is 6.70, 6.74, and 6.72 MiB.
-The matched legacy guest extraction baseline fails three runs at 14,680,064, 74,448,896, and 18,874,368 transferred bytes.
-Each run reports `deadline_exceeded` while filling the image.
-The baseline operator SHA-256 is `481daa5339eb7edc55ce2673ae07babcfda9c864ae83fe4f94fa95f1e6fbc8e2`.
-The guest slave SHA-256 is `51ac335673b876d0efe329d20ab201890e7dce859cfe4964b1954ae797900195`.
-The helper SHA-256 is `ae7391a54d1ea5b45558fb43f0e312736e196dbc52316a7e372319abeb7078af`.
-These match the historical comparison binaries.
+The historical guest operator SHA-256 is `481daa5339eb7edc55ce2673ae07babcfda9c864ae83fe4f94fa95f1e6fbc8e2`.
+Three runs of that binary ended with `deadline_exceeded` at 14,680,064, 74,448,896, and 18,874,368 transferred bytes.
+The historical record also has successful runs with this operator hash, so these outcomes do not identify a stable source cause.
+The old binary's source build is not recorded.
+Do not treat these runs as evidence that the fixed #1637 source fails.
+
+The source-built baseline uses master revision `00b57f3599967652d68168891b371de8c5caaea6`.
+This revision predates Task 02 and has the same post-registration readiness check as commit `451f9744b`, which fixed #1637.
+The locked, offline `uat` build uses `images,cli,libkrun,libkrun-runner` and produces operator SHA-256 `2d31da81b43c81c93cabb1bdc19dedd59bb282b2aff85ef85589fb641aeea4a6`.
+The temporary Mac operator is ad hoc signed with the existing hypervisor entitlement.
+Three fresh guest imports complete in 99.527, 31.402, and 142.439 seconds.
+Each output has 268,435,456 bytes, passes `e2fsck -f -n`, and matches all 143 files and metadata with `verify_payload.py`.
+The output hashes differ because the guest path creates a new filesystem for each run.
+These results confirm the fixed source baseline completes the import; they do not reproduce #1637.
+The variable historical binary result remains unexplained and is not attributed to the repaired source.
+
+The source-built guest output hashes are `5cb57eace2411e0fe3ad5504dec8324e8dce1849e59e5e1f1999489274f4a07a`, `35c72f1e9bb8a46a65dc35d6d55bdf8e12616b5845d7a3ace38c0c3a267cd6cd`, and `d5b57846508082709c57b6b19db56052209d2361709f84ceb78898413aa3dac0`.
+The source archive build log and each guest output are under `.tmp/task02-fixed-baseline-00b57/` in the assigned worktree.
 The `unpack_chunk` call uses the configured `rpc_timeout`, whose default is five seconds.
-The baseline reproduces closed issue [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637), which records the socket readiness race.
-Production timeouts were not changed.
-The native builder comparison passes; the legacy extraction comparison remains blocked by this baseline failure.
+The baseline uses that production limit without changes.
+The native builder comparison and three fixed-source guest imports pass.
+The complete performance comparison still lacks source-built guest memory and peak temporary-storage measurements.
 
 The assigned Dark Tower Windows outputs and logs are in `/home/darkvoid/EweStore/workspace-tests/foundation-diskimage.erRYisad/windows/task02win1217d48/`.
 The matching Linux verification outputs are in `/home/darkvoid/EweStore/workspace-tests/foundation-diskimage.erRYisad/linux/task02win1217d48/`.
