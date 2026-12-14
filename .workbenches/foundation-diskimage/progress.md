@@ -118,8 +118,11 @@ The repeat import hit the image store and took 14.32 seconds.
 The image list and verify commands passed.
 
 The same candidate booted Alpine 3.22.8 through libkrun on the Mac and Firecracker on Linux.
-The legacy guest extraction comparison failed three times at different byte offsets before the five-second unpack call deadline.
-This reproduces the already closed issue [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) with its matched historical binaries.
+The fixed-source baseline at `00b57f359` completes three guest imports in 99.527, 31.402, and 142.439 seconds.
+The source contains the #1637 readiness repair and uses the unchanged five-second `unpack_chunk` call limit.
+All three images pass the independent filesystem and payload checks.
+The historical operator binary fails three current attempts, but its source revision is unknown and the same binary has earlier successful runs.
+Those failures do not establish a new issue or show a failure in the repaired source.
 The native image builder comparison completed three runs on the Mac.
 The exact timings and command receipts are in [verification.md](verification.md).
 
@@ -127,4 +130,4 @@ The exact source, commands, output paths, and results are in [verification.md](v
 The user steps are in the [image import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
 and [disk boot guide](../../backends/foundation_sandbox/docs/guides/how-to-boot-a-composed-disk.md).
 The user workflow proofs now pass on the same candidate.
-The legacy guest extraction performance comparison remains open because the baseline reproduces issue #1637.
+The complete performance comparison remains open until the source-built guest baseline has memory and peak temporary-storage measurements.
