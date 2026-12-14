@@ -146,3 +146,18 @@ The provider must disable automatic redirects and check every destination before
 The stock Worker cannot enforce this policy. A request for restricted host networking returns `UnsupportedCapability` before startup.
 Keep networking disabled when the workload needs no outbound traffic.
 A failed capability check creates no container. Stop successful disposable runs with the client command above.
+
+## Bucket backups
+
+Use the filesystem snapshot prerequisites above. The Worker host needs a private Cloudflare R2 object bucket.
+Bind the bucket to the host only. Keep its credentials outside the guest.
+Wrap the binding in `WorkerBackupBucket` and pass it to `DirectoryBackup::save` with the verified owner and source handle.
+Save the returned `BackupRecord` in trusted host storage. Never accept a backup record from a client.
+After a restart, use `DirectoryBackup::reopen` with that record and the same bucket.
+
+Use `restore` with the verified owner, a fresh sandbox handle and an empty destination directory.
+Expect the same file contents, numeric owners and permissions. Another owner cannot restore or remove the backup.
+If the digest check fails, discard the partial destination.
+Use `remove` as the owner to delete the backup parts. Delete the saved record after successful cleanup.
+Stop disposable sandboxes with the client command above.
+The library supports object backups. The operator does not mount a bucket as a guest directory.

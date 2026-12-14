@@ -200,7 +200,7 @@ async function exec(base: string, token: string, id: string): Promise<void> {
 | `getTcpPort(port).fetch` to a program in the sandbox | [Private service fetch](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services) | The owner can reach the configured service port. |
 | `snapshotContainer` | [Filesystem snapshots](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#filesystem-snapshots) | Runtime state is unavailable. |
 | `interceptOutboundHttp` | [Outbound policy](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#outbound-destinations) | Requires a provider that intercepts traffic. |
-| `S3Mount`, `DirectoryBackup` | none | gap; an application can use the package beside this crate in the same image, because the shim is still there |
+| `S3Mount`, `DirectoryBackup` | [Private bucket backups](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#bucket-backups) | The library streams directory archives. Filesystem mounts remain unavailable. |
 
 Each gap is a line in requirements section 7.3 and becomes a GitHub issue.
 

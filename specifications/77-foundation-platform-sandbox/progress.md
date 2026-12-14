@@ -2359,3 +2359,8 @@ See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.
 
 The provider must enforce the configured policy or reject restricted networking. The stock provider rejects it before startup.
 See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.
+
+## Private bucket backups, issue 957
+
+The private bucket adapter saves and restores directory backups. Direct bucket mounts remain unavailable.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.

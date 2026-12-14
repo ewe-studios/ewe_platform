@@ -600,6 +600,18 @@ fn private_service_checks_saved_owner_before_fetch() {
 /// See [the snapshot guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#filesystem-snapshots).
 #[test]
 fn filesystem_snapshot_preserves_ownership_permissions_and_contents() {
+    directory_roundtrip(false);
+}
+
+#[cfg(all(unix, feature = "artifacts"))]
+/// See [the backup guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#bucket-backups).
+#[test]
+fn bucket_backup_restores_only_for_its_owner() {
+    directory_roundtrip(true);
+}
+
+#[cfg(all(unix, feature = "artifacts"))]
+fn directory_roundtrip(use_bucket: bool) {
     use foundation_sandbox::shared::cloudflare::snapshot::{
         export_snapshot, restore_snapshot, SnapshotKind,
     };
@@ -641,13 +653,17 @@ fn filesystem_snapshot_preserves_ownership_permissions_and_contents() {
             signal: None,
         },
     ]);
-    let stream = block_on(export_snapshot(
-        &original,
-        "/data",
-        SnapshotKind::Filesystem,
-    ))
-    .expect("export");
-    block_on(restore_snapshot(&fresh, "/restored", stream)).expect("restore");
+    if use_bucket {
+        check_bucket(&source, &original, &fresh);
+    } else {
+        let stream = block_on(export_snapshot(
+            &original,
+            "/data",
+            SnapshotKind::Filesystem,
+        ))
+        .expect("export");
+        block_on(restore_snapshot(&fresh, "/restored", stream)).expect("restore");
+    }
     let bytes: Vec<_> = target
         .scripted
         .calls()
@@ -739,4 +755,86 @@ fn outbound_checks_each_destination_before_transport() {
         matches!(support::error_of(block_on(control(&h).start(h.ctx.clone(),spec)),"no interception"),SandboxError::UnsupportedCapability{capability} if capability=="outbound_allow_list")
     );
     assert_eq!(h.container.start_attempts(), 0);
+}
+
+#[cfg(all(unix, feature = "artifacts"))]
+fn check_bucket(
+    h: &Harness,
+    source: &foundation_sandbox::shared::control::SandboxHandle,
+    target: &foundation_sandbox::shared::control::SandboxHandle,
+) {
+    use foundation_sandbox::host_client::HostIdentity;
+    use foundation_sandbox::shared::cloudflare::backup::{BackupBucket, DirectoryBackup};
+    use foundation_sandbox::shared::cloudflare::workload::WorkloadOwner;
+    use foundation_sandbox::shared::{error::SandboxResult, BoxByteStream, BoxFuture};
+    use std::collections::BTreeMap;
+    use std::sync::Mutex;
+    #[derive(Default)]
+    struct Bucket(Mutex<BTreeMap<String, Vec<u8>>>);
+    impl BackupBucket for Bucket {
+        fn create(&self, key: String, chunk: Vec<u8>) -> BoxFuture<'_, SandboxResult<()>> {
+            Box::pin(async move {
+                let mut objects = self.0.lock().unwrap();
+                assert!(!objects.contains_key(&key));
+                objects.insert(key, chunk);
+                Ok(())
+            })
+        }
+        fn read(&self, key: String) -> BoxFuture<'_, SandboxResult<BoxByteStream>> {
+            Box::pin(async move {
+                let bytes = self.0.lock().unwrap()[&key].clone();
+                let stream: BoxByteStream =
+                    Box::pin(futures::stream::once(async move { Ok(bytes) }));
+                Ok(stream)
+            })
+        }
+        fn remove(&self, key: String) -> BoxFuture<'_, SandboxResult<()>> {
+            Box::pin(async move {
+                self.0.lock().unwrap().remove(&key);
+                Ok(())
+            })
+        }
+    }
+    let bucket = Arc::new(Bucket::default());
+    let owner = WorkloadOwner::from_access(HostIdentity::new([1; 32]), "issuer", "first");
+    let other = WorkloadOwner::from_access(HostIdentity::new([1; 32]), "issuer", "other");
+    block_on(async {
+        assert!(matches!(
+            support::error_of(
+                DirectoryBackup::save(&h.ctx, None, &owner, source, "/data").await,
+                "missing binding"
+            ),
+            SandboxError::UnsupportedCapability { .. }
+        ));
+        let receipt = DirectoryBackup::save(&h.ctx, Some(bucket.clone()), &owner, source, "/data")
+            .await
+            .expect("save");
+        assert_eq!(bucket.0.lock().unwrap().len(), 2);
+        let saved = serde_json::to_vec(receipt.record()).unwrap();
+        drop(receipt);
+        let receipt =
+            DirectoryBackup::reopen(bucket.clone(), serde_json::from_slice(&saved).unwrap());
+        assert!(matches!(
+            support::error_of(
+                receipt.restore(&other, target, "/restored").await,
+                "other owner"
+            ),
+            SandboxError::Unauthorized
+        ));
+        assert!(matches!(
+            support::error_of(receipt.remove(&other).await, "other owner"),
+            SandboxError::Unauthorized
+        ));
+        receipt
+            .restore(&owner, target, "/restored")
+            .await
+            .expect("restore");
+        bucket.0.lock().unwrap().values_mut().next().unwrap()[0] ^= 1;
+        assert!(matches!(
+            support::error_of(receipt.restore(&owner, target, "/damaged").await, "digest"),
+            SandboxError::Io { .. }
+        ));
+        receipt.remove(&owner).await.expect("remove own backup");
+        assert!(bucket.0.lock().unwrap().is_empty());
+    });
 }

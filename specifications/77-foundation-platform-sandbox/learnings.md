@@ -3313,3 +3313,8 @@ The existing guest unpacker accepts streamed archive chunks. Its portable Unix r
 ## Outbound destinations, issue 956
 
 A provider must check the current policy before reattaching to an existing container. A startup check alone misses that path.
+
+## Private bucket backups, issue 957
+
+The first nested stream failed a Rust lifetime check. A single stream reads one bucket object at a time.
+A host needs the saved record to restore a backup after restart. Keep this record in trusted storage.
