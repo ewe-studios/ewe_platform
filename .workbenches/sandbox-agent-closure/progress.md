@@ -2,6 +2,27 @@
 
 ## Current delivery on 14 December 2026
 
+### Task 01 private libkrun follow-up
+
+The approved #1828 change adds a bounded, signed inventory for private shared dependencies.
+Static packages remain first. The runner opens the firmware, listed dependencies, and library by absolute path.
+It retains every handle. Diagnosis and launch use the same inventory.
+The explicit external library override remains available and receives no private dependency list.
+
+The current `fix/1828-private-libkrun` worktree passes `ci/package_sandbox.sh task1828-review` on Apple Silicon.
+The package check verifies its checksums, static libkrun probe, runner entitlement, and guest.
+Its archive digest is `72b22b8031043bccfb16d707cf526f2aea5b0328fc424f8f5e7686980a122238`.
+The signed download fixture passes install, reuse, upgrade, interrupted download, rollback, and offline repair.
+It skips a newer package with firmware ABI 999 and selects the compatible package.
+It rejects an invalid signature and keeps the active package. It installs and verifies a shared dependency inventory.
+The fixture reports a missing private dependency, restores it offline, and passes diagnosis after repair.
+It boots the Alpine guest after static installation and repair.
+
+Issue [#2305](https://github.com/ewe-studios/ewe_platform/issues/2305) tracks incompatible firmware selection.
+The topic fix makes an unsupported ABI incompatible during release selection and invalid during install or use.
+Keep #1828 and #2305 open until the change reaches master and passes the master checks.
+Dark Tower Linux and Windows Server 2022 checks remain required for Task 01.
+
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
 It tracks 201 issue records. GitHub lists 76 open and 125 closed.
 

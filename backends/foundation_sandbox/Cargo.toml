@@ -250,7 +250,7 @@ installer-runtime = ["control", "artifacts-remote", "libkrun", "dep:foundation_t
 # under `control`, so a default build keeps it.
 images = ["control", "artifacts", "docker", "dep:foundation_diskimage", "dep:ext4-view"]
 # The operator's private process mode loads libkrun and runs the virtual machine.
-libkrun-runner = ["cli", "dep:libloading"]
+libkrun-runner = ["cli", "dep:libloading", "dep:toml"]
 # The `Provider` facade over any control plane (feature 06). The `Provider`
 # trait itself stays in `foundation_deployment_platform` (decision D1).
 provider = ["dep:foundation_deployment_platform"]

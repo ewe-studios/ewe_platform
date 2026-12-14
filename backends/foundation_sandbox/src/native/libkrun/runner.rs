@@ -1,6 +1,6 @@
 //! Load the libkrun library and run one guest process.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::OpenMode;
@@ -25,22 +25,49 @@ fn report(result: Result<i32, (i32, String)>) -> i32 {
 /// Report the configured library and its supported CPU count.
 #[must_use]
 pub fn probe_library(library: Option<&Path>, firmware: Option<&Path>) -> i32 {
-    report(probe(library, firmware))
+    probe_library_with_dependencies(library, firmware, &[])
+}
+
+/// Probe libkrun after opening its private dependencies by absolute path.
+///
+/// # Errors
+/// Returns the runner's documented exit code and diagnostic when loading or
+/// probing fails.
+pub fn probe_library_with_dependencies(
+    library: Option<&Path>,
+    firmware: Option<&Path>,
+    dependencies: &[PathBuf],
+) -> i32 {
+    report(probe(library, firmware, dependencies))
 }
 
 fn load_runtime(
     library: Option<&Path>,
     firmware: Option<&Path>,
+    dependencies: &[PathBuf],
     with_disks: bool,
 ) -> Result<ffi::KrunLibrary, ffi::LoadError> {
     match firmware {
-        Some(firmware) => ffi::KrunLibrary::load_private(firmware, library, with_disks),
+        Some(firmware) => ffi::KrunLibrary::load_private_with_dependencies(
+            firmware,
+            library,
+            dependencies,
+            with_disks,
+        ),
+        None if !dependencies.is_empty() => Err(ffi::LoadError::Dependency {
+            path: dependencies[0].clone(),
+            message: "private dependencies require a verified firmware path".into(),
+        }),
         None => ffi::KrunLibrary::load(library, with_disks),
     }
 }
 
-fn probe(library: Option<&Path>, firmware: Option<&Path>) -> Result<i32, (i32, String)> {
-    let loaded = load_runtime(library, firmware, false)
+fn probe(
+    library: Option<&Path>,
+    firmware: Option<&Path>,
+    dependencies: &[PathBuf],
+) -> Result<i32, (i32, String)> {
+    let loaded = load_runtime(library, firmware, dependencies, false)
         .map_err(|error| (EXIT_LIBRARY, error.to_string()))?;
     let answer = loaded
         .probe()
@@ -101,6 +128,7 @@ pub async fn prepare(files: &NativeFs, path: &Path) -> Result<PreparedGuest, (i3
     let loaded = load_runtime(
         config.libkrun_path.as_deref(),
         config.firmware_path.as_deref(),
+        &config.libkrun_dependencies,
         !config.disks.is_empty(),
     )
     .map_err(|error| (EXIT_LIBRARY, error.to_string()))?;
