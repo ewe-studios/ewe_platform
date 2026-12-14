@@ -367,3 +367,15 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The 120-second override passes all 18 Linux Arm64 execution tests. An emulated Linux AMD64 run has 65 passes and three separate confinement failures.
 - The emulated run reports no deadline failure. Current confinement failures remain visible.
 - The initial review keeps the synchronous snapshot and calls for a separate current-state inspection. The proof is above.
+
+### Issue 1137 emulation follow-up, 14 December 2026
+
+The shared code still uses the configured five-second default for remote calls.
+The slave test client uses a 60-second default and accepts `EWE_SANDBOX_TEST_RPC_TIMEOUT_SECONDS`.
+The Linux slave falls back to a manual guest-root walk when `openat2` returns `ENOSYS`.
+These fixes are present in the current master tree. This worktree has no changes to those files.
+The prior AMD64 emulation summary reports 65 passes, three confinement failures, and no deadline failure.
+It has no exact source revision or raw run log, so it cannot close the emulation acceptance.
+The Mac has no `qemu-x86_64` executable. The Kiri ARM64 Docker daemon has an active Rust container.
+Tower runs native AMD64 and does not reproduce AMD64 emulation on ARM64.
+No assigned idle emulation lane is recorded. Keep #1137 open until a fresh emulated run records the exact revision and results.
