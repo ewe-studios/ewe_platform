@@ -367,3 +367,7 @@ Verify an independent consumer with the same Context version.
 The version 4 document migration changed a public catalog behavior.
 The strict reader needs a separate version range.
 Check older registry fixtures with both versions before publishing.
+
+The Docker client returns its public network transport type.
+The platform uses the same type for image import.
+Use separate version ranges when the public transport type changes.

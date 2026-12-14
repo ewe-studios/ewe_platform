@@ -855,3 +855,13 @@ Keep version 0.1.0 for consumers that require the old migration.
 All 22 catalog tests and five changed lock checks pass.
 
 [Issue #2311](https://github.com/ewe-studios/ewe_platform/issues/2311)
+
+### Docker and platform registry compatibility versions
+
+Docker and platform use version 0.2.0 for their new public transport types.
+Cargo verifies both archives with the Docker feature enabled.
+All 15 Docker decoder and mock daemon tests pass.
+The six Sandbox provider tests pass with simulated guests.
+The platform keeps Sandbox as a local test dependency.
+
+[Issue #2290](https://github.com/ewe-studios/ewe_platform/issues/2290) · [Issue #2294](https://github.com/ewe-studios/ewe_platform/issues/2294)
