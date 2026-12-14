@@ -1844,3 +1844,11 @@ Preflight lists each exact provider test before either test body can run.
 The test runner can put its test name on the same line as test output.
 A leading newline lets the selector see the exact completion line with one test thread.
 An authorized test that prints a skip still fails the selector.
+
+## Refresh nested locks after the P-256 update
+
+Nested example and infrastructure workspaces keep independent lockfiles.
+A root workspace lock check does not validate those files.
+Run locked, offline Cargo metadata on each affected root and refresh only the stale lockfiles.
+The six sandbox and agent graphs now resolve the same P-256 0.14.0 version as the main workspace.
+The `jwt-simple` dependency still retains the older curve family in the checked graphs.

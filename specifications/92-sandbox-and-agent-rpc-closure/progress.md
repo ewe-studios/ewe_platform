@@ -2743,3 +2743,11 @@ The locked, offline runs use unmodified [master ff0e58a2](https://github.com/ewe
 The checks cover independent selection, preflight before provisioning, skipped proof, and one cleanup per test.
 They use fake credentials and resources.
 GitHub closes [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) and [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133).
+
+### Nested sandbox lock verification, 15 December 2026
+
+The #2317 P-256 update changes six nested sandbox and agent lockfiles.
+The refreshed graphs pass locked, offline Cargo metadata checks.
+The checks cover the workspace, linked Firecracker host, sandbox Worker, sandbox demo, AgentRPC loop, wasm integration, AgentRPC example, AgentRPC DST, login example, and tooling example.
+The sandbox Worker now resolves P-256 0.14.0 from the workspace source.
+The JWT dependency still retains the older curve family. Keep #2317 open.
