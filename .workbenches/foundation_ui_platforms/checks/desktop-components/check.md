@@ -118,6 +118,17 @@ The archive digest is `7e902fef6a4c8e142a8ba0314b6c1478c0c7ce891df08fb155315d387
 See the [editor results](../desktop-editor-input/progress.md), [collection results](../desktop-collection-input/progress.md),
 and [visual components results](../visual-components/progress.md).
 
+## Windows catalog package verification
+
+On 15 December 2026, the package-scoped Windows job passes signed revision
+`137c69151820cee3183c34bfea8f9f348a255006`.
+Desktop Language passes 81, Desktop Visual Components passes 67, and Native Integration passes 43.
+No tests are ignored in these three targets.
+Hello passes two, Greeting passes four, and Inspection passes three.
+The [four package configurations](../desktop-alloc-build/progress.md) pass after the TimeField build repair.
+
+[Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/49377613660/job/151970797788)
+
 ## Open gaps
 
 - Desktop live-region metadata has headless checks. Assistive speech needs an independent host result. [Issue #2354](https://github.com/ewe-studios/ewe_platform/issues/2354)
