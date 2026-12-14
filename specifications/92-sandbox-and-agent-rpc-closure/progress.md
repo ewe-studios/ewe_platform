@@ -2617,3 +2617,16 @@ Apple Silicon passes 37 client, deadline, and server cancellation tests.
 The focused test also checks that cancellation closes the response pipe.
 
 [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564)
+
+### Shared live key service test lifecycle
+
+The manual command and hosted workflow use the same Key Management Service (KMS) test selector.
+The selector lists each exact test before it permits any live test to start.
+It rejects missing credentials, a missing test, and a skipped test with distinct results.
+The five Apple Silicon selector tests pass with a fake Cargo executable.
+Five checks of the hosted credential gate pass with fake values.
+The three no-op lifecycle tests pass with both provider features.
+Both provider test names are listed. Both test bodies skip with an empty environment.
+No live provider verification runs in this check.
+
+[#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) · [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)

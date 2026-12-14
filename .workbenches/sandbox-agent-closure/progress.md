@@ -297,3 +297,16 @@ The sandbox Clippy step passes in the CI image with a 16 GB memory cap on Dark T
 The plan and the four powerset tests pass on Dark Tower.
 [Pull request 1981](https://github.com/ewe-studios/ewe_platform/pull/1981)
 The current hosted package and end-to-end checkpoints are listed above.
+
+### Shared live key service test lifecycle
+
+The manual command and hosted workflow use the same Key Management Service (KMS) test selector.
+The selector lists each exact test before it permits any live test to start.
+It rejects missing credentials, a missing test, and a skipped test with distinct results.
+The five Apple Silicon selector tests pass with a fake Cargo executable.
+Five checks of the hosted credential gate pass with fake values.
+The three no-op lifecycle tests pass with both provider features.
+Both provider test names are listed. Both test bodies skip with an empty environment.
+No live provider verification runs in this check.
+
+[#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) · [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
