@@ -120,8 +120,8 @@ ssh-key = { version = "0.7", default-features = false }
 jni = { version = "0.22.4", features = ["invocation"] }
 
 image = { version = "0.25.10", default-features = false }
-foundation_cloudflare_storage = { path = "backends/cloudflare/storage", version = "0.1.4" }
-foundation_cloudflare_zones = { path = "backends/cloudflare/zones", version = "0.1.4" }
+foundation_cloudflare_storage = { path = "backends/cloudflare/storage", version = "0.2.0" }
+foundation_cloudflare_zones = { path = "backends/cloudflare/zones", version = "0.2.0" }
 foundation_netio = { path = "backends/foundation_netio", version = "0.0.21", default-features = false }
 foundation_core = { path = "backends/foundation_core", version = "0.0.28" }
 foundation_compact = { path = "backends/foundation_compact", version = "0.2.7", default-features = false }
@@ -188,7 +188,7 @@ tempfile = "3.27"
 windows-sys = "0.61"
 foundation_tasks = { path = "backends/foundation_tasks", version = "0.1.2", default-features = false }
 foundation_ci = { path = "backends/foundation_ci", version = "0.1.2" }
-foundation_deployment_cloudflare = { path = "backends/cloudflare/deployment", version = "0.2.5", default-features = false }
+foundation_deployment_cloudflare = { path = "backends/cloudflare/deployment", version = "0.3.0", default-features = false }
 foundation_sandbox_release = { path = "backends/foundation_sandbox_release", version = "0.1.0" }
 buffa = "0.9.2"
 buffa-build = "0.9.2"
