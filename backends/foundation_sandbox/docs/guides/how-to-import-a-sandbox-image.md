@@ -66,7 +66,31 @@ ewe_sandbox image list
 
 The last list omits `imported-root`.
 
+## Import and run a local Docker image
+
+Use the operator on the execution host. The host needs Docker Engine for the import
+and a configured guest driver for the run. Make sure the image tag names an image
+for the host architecture. In this example, the image includes `/bin/sh`.
+
+```sh
+ewe_sandbox image import docker:example-local --no-pull --tag imported-example
+ewe_sandbox image list
+ewe_sandbox run --image imported-example --network none -- /bin/sh -c 'echo ready'
+ewe_sandbox image rm imported-example
+```
+
+The list shows the image key, architecture, and source. The run prints `ready`.
+The last command removes the imported image.
+
 ## Verification
+
+On Apple Silicon, the operator image flow test checks import, list, local run, and removal.
+It uses a fake Docker Engine and a simulated guest.
+The test checks the selected disk, the explicit command, and its exit status.
+The tar control checks that a Docker configuration error does not prevent a local archive import.
+
+[Operator image flow test](../../tests/images/import/cli_flow.rs)
+
 
 The focused image importer tests passed on macOS 27.2.1 with the host builder, private staging, independent ext4 read-back, cache hit, invalid archive cleanup, and Docker stream cancellation. The tests use a fake Docker Engine and do not start a guest.
 
