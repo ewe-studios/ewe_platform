@@ -4,6 +4,7 @@
 
 Use `closure-integration` on `fix/2291-consolidated-follow-up` from master `673cf2719`.
 Pull request [#2291](https://github.com/ewe-studios/ewe_platform/pull/2291) is merged.
+The current draft is [#2321](https://github.com/ewe-studios/ewe_platform/pull/2321).
 Preserve local fixtures when fetching or switching branches.
 The tables use original issue titles from GitHub.
 
@@ -17,6 +18,10 @@ Use only Kiri for Mac containers. Kiri is ready on MacSSD. Verify the selected r
 ## Current checks
 
 The #2076 workflow saves its Cloudflare Worker image before any registry login. A separate `sandbox-preset-worker-image` job runs only for tag pushes matching `agent_sandbox-v*`. It uses the owner-reviewed `sandbox-image-push` environment, validates the exact account `agent-rpc-worker` path, and stores the digest returned by the push. The environment has no secret. Tower's helper fixtures pass 9 of 9 cases. No registry credential or live upload was used.
+The CodeQL alert at the issuer success output is tracked in [the PR 2321 check record](../../must-fix.md).
+Tower's fix is commit `fb377a7a4` and passes 10 synthetic credential tests. Recheck CodeQL after integration.
+WireGuard 0.0.12 is published. Pin commit `2e7137776` passes the offline operator CLI check.
+The final independent registry-backed Sandbox consumer check remains open under #2320.
 
 
 The nested Firecracker lock and the Cloudflare registry pins are integrated on the follow-up branch.
@@ -112,6 +117,8 @@ Static workflow checks pass 4 tests. The selector passes 8 tests.
 The manifest tool passes 3 tests. Credential helper fixtures pass 9 tests.
 `actionlint` and `git diff --check` pass.
 The next check is a `sandbox_only` workflow run on the verified follow-up head.
+Run [49248867751](https://github.com/ewe-studios/ewe_platform/actions/runs/49248867751) passes package, both Linux preset builds, and boot proof.
+The manual run skips preset input assembly, version 6 catalog generation, and image publication.
 Candidate run [49232893067](https://github.com/ewe-studios/ewe_platform/actions/runs/49232893067) uses older head `67aca7e2`.
 Its Linux and Windows package jobs pass. The macOS package job remains active.
 The producer and catalog remain unverified until that hosted run succeeds.

@@ -55,8 +55,17 @@ Their downloaded archives match clean committed-source repacks.
 The four locked metadata checks pass after removing the stale Firecracker ext4 path patch.
 The full lockfile checker stops on `backends/foundation_ui/examples/component_explorer/web/Cargo.lock`.
 That failure is outside the Sandbox scope and remains unchanged.
+Issue [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) blocks the registry-backed operator package check.
+Published WireGuard 0.0.11 uses NetIO 0.0.20 while the sandbox uses NetIO 0.0.21.
+Agent_specs reports a green grouped dry run with WireGuard 0.0.12 and four native tests.
+The new WireGuard package, lock pins, and final registry-backed check remain pending.
 The protected environment has reviewer `influx6`, tag policy `agent_sandbox-v*`, no bypass, and no secret.
 Do not issue a registry credential or run a live image upload in this follow-up.
+WireGuard 0.0.12 is now published. Its registry checksum matches the reviewed archive.
+Pin integration `2e7137776` passes the offline `foundation_sandbox` operator CLI check.
+The final independent registry-backed consumer check remains pending under #2320.
+Run [49248867751](https://github.com/ewe-studios/ewe_platform/actions/runs/49248867751) succeeds for the package matrix, both Linux preset builds, and boot proof.
+It uses `sandbox_only=true`, so it skips registry inputs and version 6 catalog assembly.
 
 ### Follow-up after merged #2291
 
@@ -76,11 +85,11 @@ The protected environment has reviewer `influx6`, tag policy `agent_sandbox-v*`,
 Do not issue a registry credential or run a live image upload in this follow-up.
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 225 issue records. GitHub lists 87 open and 138 closed.
+It tracks 229 issue records. GitHub lists 91 open and 138 closed.
 
 | Worker | Worktree | Responsibility |
 |---|---|---|
-| `host_specs` | `closure-integration` | Release workflow, Windows and WireGuard checks, #2076, #2102, and #447 |
+| `host_specs` | `closure-integration` | Release workflow, Windows and WireGuard checks, #2076, #2102, #2317, and #447 |
 | `agent_specs` | `fix-personal-grants` | AgentRPC, Cargo publication, hosted Access checks, #2167, #1784, and #2294 |
 | `tower_checks` | `foundation-diskimage` | Disk packages, #2288, #1828, and #1137 |
 | `sandbox-audit` | `sandbox-audit` | Dependency security audit |

@@ -2,7 +2,7 @@
 
 14 December 2026 · master `673cf2719` · Merged [#2291](https://github.com/ewe-studios/ewe_platform/pull/2291)
 
-This queue covers 225 issues. GitHub lists 87 open and 138 closed. Each row has one workbench owner.
+This queue covers 229 issues. GitHub lists 91 open and 138 closed. Each row has one workbench owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -228,7 +228,7 @@ The sandbox image verification Task 02 is approved and complete. Master includes
 
 ## Ownership
 
-GitHub lists 225 issues in this queue. There are 87 open issues and 138 closed issues.
+GitHub lists 229 issues in this queue. There are 91 open issues and 138 closed issues.
 The coordinator assigns work to the named worker. The host worker integrates reviewed changes.
 
 | Worker | Worktree | Responsibility |
@@ -429,7 +429,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Closed | Completed after the release gate accepts the canonical guest asset. | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Closed | Completed after the Dark Tower probe reports 1024 virtual processors and preserves the configured scheduling limit. | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Open | `host_specs` owns the release checks. Tower verifies packages. Signing and install fixtures pass. | Keep Sandbox releases private until signature verification passes |
-| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | `host_specs` owns production. Tower verifies packages. The producer code is present. Run 49230574615 failed because Linux jobs could not find `protoc`. The follow-up installs the pinned compiler. Retry, version 6 catalog proof, and the authorized image push remain pending. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
+| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | `host_specs` owns production. Tower verifies packages. The producer code includes pinned `protoc`. Run 49248867751 passes package builds, both Linux preset builds, and boot proof. It was a manual `sandbox_only` run, so preset inputs and version 6 catalog were skipped. Registry staging and protected image upload remain unverified. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Closed | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1848#issuecomment-7663928142) | Expose the installed sandbox operator version |
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Closed | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages || [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Closed | Staged package and Arm64 boot pass | Supply Linux UAPI headers for the static sandbox release operator || [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Open | Public endpoint absent | Public Sandbox Pages installer still serves the old sample-script path |
@@ -595,6 +595,10 @@ Issue #2295 is outside this sandbox and dependency handoff.
 | [#2309](https://github.com/ewe-studios/ewe_platform/issues/2309) | high | Open | `agent_specs` owns the Cloudflare package compatibility check. | Cloudflare generated clients need a compatible version line for new NetIO types |
 | [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310) | high | Open | `agent_specs` owns the Tasks package compatibility check. | Tasks 0.1.2 changes the public Context type under an existing caret pin |
 | [#2311](https://github.com/ewe-studios/ewe_platform/issues/2311) | medium | Open | `agent_specs` owns the catalog package compatibility check. | Sandbox catalog 0.1.1 changes legacy catalog decoding under the same caret line |
+| [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) | high | Open | `agent_specs` published WireGuard 0.0.12 with the NetIO 0.0.21 API. Pin commit `2e7137776` passes the offline operator CLI check. The independent registry-backed Sandbox consumer check remains pending. | Sandbox operator package needs WireGuard with matching NetIO traits |
+| [#2314](https://github.com/ewe-studios/ewe_platform/issues/2314) | high | Open | `tower_checks` owns the linked Firecracker patch table. Remove duplicate patch entries and verify the nested lock. | Duplicate ext4-view patch blocks linked Firecracker dependency resolution |
+| [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317) | high | Open | `host_specs` owns the cross-workspace elliptic-curve audit under #447. Coordinate compatible updates in both lock graphs. | Update the elliptic curve dependencies that retain crypto-bigint 0.5.5 in both sandbox graphs |
+| [#2319](https://github.com/ewe-studios/ewe_platform/issues/2319) | high | Open | `tower_checks` owns the linked Firecracker patch table and nested dependency verification. | Remove the duplicate ext4-view patch in the linked Firecracker manifest |
 
 ### Guest control and execution
 
