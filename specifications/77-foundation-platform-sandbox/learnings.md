@@ -3364,3 +3364,17 @@ Give both Workerd runs the same local resource storage directory.
 Restart Workerd after the recorded deadline. Query the expired identifier and the live sandbox list.
 Use a compatible local guest image and allow enough time for Create before checking the command stream cap.
 The local check sends the normal Connect remote procedure calls with the caller-owned Create header.
+
+## Separate direct guest recovery from service forwarding
+
+The hosted and Dark Tower restart checks preserve two direct guests after the operator exits.
+They do not publish a guest service port or restore its control connection.
+Issue #1580 therefore remains open for the published service case.
+
+The Worker service check proves readiness and owner authorization.
+Anonymous and foreign-subject requests fail.
+It does not implement a caller's public `getTcpPort(port).fetch` route.
+Issue #954 remains open for public port forwarding.
+
+The Workerd and Kiri lifetime check verifies command timeout cleanup and saved expiry after restart.
+It also verifies another command, explicit stop, and an empty final list.

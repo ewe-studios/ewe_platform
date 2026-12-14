@@ -1,6 +1,6 @@
 ---
 id: task-02
-status: active
+status: complete
 depends-on: [task-01, story-01]
 blocks: []
 checks: [import-default, archive-formats, containment, cancellation, native-image, guest-boot, comparison]
