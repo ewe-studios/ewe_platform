@@ -618,3 +618,6 @@ The linked jail supervisor retains its existing exit policy.
 Hosted run [49416144737](https://github.com/ewe-studios/ewe_platform/actions/runs/49416144737), job `152104084905`, reports 468 passed and one failed.
 The new helper failed before guest boot because its specification omitted the Firecracker driver.
 No published-service recovery assertion ran. The fixture now selects Firecracker explicitly before launch policy validation.
+The corrected run [49419131195](https://github.com/ewe-studios/ewe_platform/actions/runs/49419131195), job `152114743209`, reports 468 passed and one failed before guest boot.
+The test manager had no guest network configuration, so the driver rejected Host mode.
+No recovery assertion ran. The retry adds the default network configuration and reads the monitor PID from the committed owner identity.

@@ -3392,3 +3392,5 @@ The child owns the writable image lease. The replacement operator checks the ide
 A failed start cannot commit its identity. Recover a ready guest only when the child commits that identity.
 The first hosted published-service fixture failed before boot because unjailed launch validation requires an explicit Firecracker driver.
 Select the driver before launch validation, and use the default direct mode when the test has no linked runtime policy.
+The next run failed before boot because the fixture manager omitted its guest network configuration.
+Use the same default network configuration as other host-network tests, and pin the monitor from the committed owner identity.

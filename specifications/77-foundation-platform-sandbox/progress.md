@@ -2471,3 +2471,5 @@ Issue [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) remains o
 The linked jail supervisor keeps its existing exit policy.
 The first hosted attempt, [run 49416144737](https://github.com/ewe-studios/ewe_platform/actions/runs/49416144737), passed 468 tests and failed the new helper before guest boot.
 The fixture omitted explicit Firecracker driver selection. No recovery assertion ran. A corrected hosted run remains required.
+The next attempt, [run 49419131195](https://github.com/ewe-studios/ewe_platform/actions/runs/49419131195), passed 468 tests and failed the helper before guest boot because its manager lacked guest network configuration.
+No recovery assertion ran. A corrected hosted run must configure the Firecracker network and pin the monitor from the published identity.
