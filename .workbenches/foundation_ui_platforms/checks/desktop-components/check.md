@@ -34,9 +34,15 @@ Tested code revision `226b1123cd26f575e8e93291d04105555a1ac2cf`.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | macOS on Apple Silicon | 41 | 32 | 31 | 0 | 0 |
 | Linux on Dark Tower | 41 | 32 | 31 | 0 | 0 |
+| GitHub-hosted Windows | 41 | 32 | 31 | 0 | 0 |
 
 The isolated Linux fixture verifies the 103-file baseline overlay and the 17-file follow-up overlay.
-Both hosts pass 104 tests with no display session required.
+The headless targets pass 104 tests on each host.
+
+The package-scoped Windows run uses signed revision `08cea196523df0a0e36204417ea6a4ff82840608`.
+That revision has the same tested code and adds this verification record.
+The existing hosted suites also pass two Hello, four Greeting, and three Inspection tests.
+[Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/49343442867/job/151849233969)
 
 ## Supporting checks
 
@@ -47,7 +53,6 @@ Both hosts pass 104 tests with no display session required.
 
 ## Open gaps
 
-- The hosted Windows workflow selects visible suites when it selects the native package. A headless Windows result remains open.
 - Named viewport linkage and physical keyboard focus reveal need host tests. [Viewport issue #2356](https://github.com/ewe-studios/ewe_platform/issues/2356) · [Focus reveal issue #2355](https://github.com/ewe-studios/ewe_platform/issues/2355)
 - Popovers and hints need viewport placement relative to their opener. [Issue #2357](https://github.com/ewe-studios/ewe_platform/issues/2357)
 - Automatic verification-code completion needs a desktop input check. [Issue #2358](https://github.com/ewe-studios/ewe_platform/issues/2358)
