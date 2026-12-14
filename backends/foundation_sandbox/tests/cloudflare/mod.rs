@@ -1,5 +1,7 @@
 //! The tests of the Cloudflare control plane (feature 07).
 
+mod accepted_create;
+
 mod container;
 mod control;
 mod driver;

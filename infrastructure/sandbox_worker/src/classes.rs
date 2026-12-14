@@ -49,7 +49,12 @@ pub(crate) fn select(env: &Env, body: &[u8]) -> SandboxResult<&'static str> {
     }
 }
 
-async fn index(env: &Env, id: &SandboxId, method: Method) -> SandboxResult<u16> {
+async fn index(
+    env: &Env,
+    id: &SandboxId,
+    method: Method,
+    keyed_binding: Option<&str>,
+) -> SandboxResult<u16> {
     let failure = |error: worker::Error| SandboxError::Io {
         op: "route sandbox class".into(),
         message: error.to_string(),
@@ -61,6 +66,11 @@ async fn index(env: &Env, id: &SandboxId, method: Method) -> SandboxResult<u16> 
         .map_err(failure)?;
     let mut init = RequestInit::new();
     init.with_method(method);
+    if let Some(binding) = keyed_binding {
+        let headers = worker::Headers::new();
+        headers.set("ewe-create-class", binding).map_err(failure)?;
+        init.with_headers(headers);
+    }
     let url = format!(
         "https://index.rpc{}{id}",
         foundation_sandbox::cloudflare::CLASS_ROUTE_PREFIX
@@ -74,7 +84,7 @@ async fn index(env: &Env, id: &SandboxId, method: Method) -> SandboxResult<u16> 
 }
 
 pub(crate) async fn reserve(env: &Env, id: &SandboxId) -> SandboxResult<()> {
-    let status = index(env, id, Method::Put).await?;
+    let status = index(env, id, Method::Put, None).await?;
     if status == 204 {
         return Ok(());
     }
@@ -85,11 +95,28 @@ pub(crate) async fn reserve(env: &Env, id: &SandboxId) -> SandboxResult<()> {
     .into())
 }
 
+pub(crate) async fn reserve_keyed(env: &Env, id: &SandboxId, binding: &str) -> SandboxResult<()> {
+    let status = index(env, id, Method::Put, Some(binding)).await?;
+    match status {
+        204 => Ok(()),
+        409 => Err(SandboxError::InvalidSpec {
+            field: "create_request".into(),
+            reason: "the sandbox identity already has a different class".into(),
+        }
+        .into()),
+        _ => Err(SandboxError::SubstrateApi {
+            status,
+            message: "cannot reserve the sandbox class".into(),
+        }
+        .into()),
+    }
+}
+
 pub(crate) async fn binding(env: &Env, id: &SandboxId) -> SandboxResult<&'static str> {
     if env.var(ALTERNATE_IMAGE).is_err() && env.durable_object(ALTERNATE_BINDING).is_err() {
         return Ok(SANDBOX_BINDING);
     }
-    match index(env, id, Method::Get).await? {
+    match index(env, id, Method::Get, None).await? {
         204 => Ok(ALTERNATE_BINDING),
         404 => Ok(SANDBOX_BINDING),
         status => Err(SandboxError::SubstrateApi {

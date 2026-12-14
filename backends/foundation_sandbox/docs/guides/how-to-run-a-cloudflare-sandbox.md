@@ -161,3 +161,24 @@ If the digest check fails, discard the partial destination.
 Use `remove` as the owner to delete the backup parts. Delete the saved record after successful cleanup.
 Stop disposable sandboxes with the client command above.
 The library supports object backups. The operator does not mount a bucket as a guest directory.
+
+
+## Recover an accepted Create response
+
+Use a preview Worker that supports an accepted creation key.
+Send the Connect remote procedure call (RPC) `Create` request to the Worker host.
+For a retriable operation, set `Idempotency-Key` to a new 16-digit lower-case hexadecimal value.
+Keep that value and the request bytes until the result is known.
+The Worker generates a key for a request without one.
+
+When the connection closes after the acceptance event, send the same request and key again.
+The Worker returns the same sandbox identity and continues its launch.
+A different request or container class with the same key returns an error.
+Read the sandbox identity from the `x-ewe-sandbox-id` response header.
+Use the existing `Kill` operation with that identity to cancel an incomplete launch.
+Use the existing `Stop` operation to remove the completed sandbox.
+Set `x-ewe-caller-owned-create` to `1` when the launch must stop if the caller disconnects.
+Omit the retry key for a caller-owned launch.
+
+The [local container class check](../../../../infrastructure/sandbox_worker/test/container-classes.mjs)
+closes the first response, retries the same alternate class, and rejects a different class.
