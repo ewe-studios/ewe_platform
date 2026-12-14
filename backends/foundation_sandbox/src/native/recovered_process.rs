@@ -33,14 +33,46 @@ fn invalid_number(error: impl std::fmt::Display) -> SandboxError {
 }
 
 // A full listener queue must not block the restore of other guests.
-fn peer_matches(path: &Path, pid: i32) -> SandboxResult<bool> {
+#[cfg(feature = "cli")]
+pub(crate) fn socket_owner(path: &Path) -> SandboxResult<Option<u32>> {
+    match peer_owner(path) {
+        Ok(Some(owner)) => Ok(u32::try_from(owner).ok()),
+        Ok(None) => Err(socket_failure(
+            path,
+            &std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "the socket belongs to a different user",
+            ),
+        )
+        .into()),
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
+            ) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(socket_failure(path, &error).into()),
+    }
+}
+
+fn socket_failure(path: &Path, error: &std::io::Error) -> SandboxError {
+    SandboxError::Io {
+        op: format!("read the owner of {}", path.display()),
+        message: error.to_string(),
+    }
+}
+
+fn peer_owner(path: &Path) -> std::io::Result<Option<i32>> {
     let bytes = path.as_os_str().as_bytes();
     // SAFETY: Zero fills the address and supplies the final string terminator.
     let mut address: libc::sockaddr_un = unsafe { std::mem::zeroed() };
     if bytes.len() >= address.sun_path.len() || bytes.contains(&0) {
-        return Ok(false);
+        return Ok(None);
     }
-    address.sun_family = libc::sa_family_t::try_from(libc::AF_UNIX).map_err(invalid_number)?;
+    address.sun_family =
+        libc::sa_family_t::try_from(libc::AF_UNIX).map_err(std::io::Error::other)?;
     for (out, byte) in address.sun_path.iter_mut().zip(bytes) {
         *out = libc::c_char::from_ne_bytes([*byte]);
     }
@@ -53,12 +85,12 @@ fn peer_matches(path: &Path, pid: i32) -> SandboxResult<bool> {
         )
     };
     if raw < 0 {
-        return Err(failure("open guest identity socket").into());
+        return Err(std::io::Error::last_os_error());
     }
     // SAFETY: This scope owns the new descriptor.
     let socket = unsafe { OwnedFd::from_raw_fd(raw) };
-    let address_len =
-        libc::socklen_t::try_from(std::mem::size_of_val(&address)).map_err(invalid_number)?;
+    let address_len = libc::socklen_t::try_from(std::mem::size_of_val(&address))
+        .map_err(std::io::Error::other)?;
     // SAFETY: The address is a complete local socket address.
     if unsafe {
         libc::connect(
@@ -68,7 +100,7 @@ fn peer_matches(path: &Path, pid: i32) -> SandboxResult<bool> {
         )
     } != 0
     {
-        return Err(failure("connect guest identity socket").into());
+        return Err(std::io::Error::last_os_error());
     }
     let mut peer = libc::ucred {
         pid: 0,
@@ -76,7 +108,7 @@ fn peer_matches(path: &Path, pid: i32) -> SandboxResult<bool> {
         gid: 0,
     };
     let expected =
-        libc::socklen_t::try_from(std::mem::size_of_val(&peer)).map_err(invalid_number)?;
+        libc::socklen_t::try_from(std::mem::size_of_val(&peer)).map_err(std::io::Error::other)?;
     let mut length = expected;
     // SAFETY: The output pointer and length describe the writable credential buffer.
     if unsafe {
@@ -89,11 +121,11 @@ fn peer_matches(path: &Path, pid: i32) -> SandboxResult<bool> {
         )
     } != 0
     {
-        return Err(failure("read guest socket owner").into());
+        return Err(std::io::Error::last_os_error());
     }
     // SAFETY: This call reads the effective user of this operator.
     let owner = unsafe { libc::geteuid() };
-    Ok(length == expected && peer.pid == pid && peer.uid == owner)
+    Ok((length == expected && peer.uid == owner).then_some(peer.pid))
 }
 
 impl RecoveredProcess {
@@ -118,7 +150,7 @@ impl RecoveredProcess {
         // SAFETY: The kernel returns a new file descriptor on success.
         let descriptor = unsafe { OwnedFd::from_raw_fd(raw) };
         for socket in sockets {
-            if !peer_matches(socket, number)? {
+            if peer_owner(socket).map_err(|error| socket_failure(socket, &error))? != Some(number) {
                 return Ok(None);
             }
         }

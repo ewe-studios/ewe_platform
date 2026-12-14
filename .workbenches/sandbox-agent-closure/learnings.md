@@ -462,3 +462,11 @@ The embedded installer fixture starts a nonblocking accept loop. Accepted socket
 Set each accepted stream to blocking mode before reading the HTTP request. Otherwise the read can return `WouldBlock` and the fixture reports a download timeout.
 The focused regression and full release installer suite pass with this setup.
 These fixture checks do not replace a real source-matched version 6 producer run.
+
+## Commit a published guest before operator exit
+
+A process identifier can be reused. A socket path can also be replaced.
+Check the helper socket identity, both monitor socket owners, and the guest process tree before reattachment.
+The helper promotes the private startup identity only after the manager saves the ready record.
+If the acknowledgement is lost after promotion, the helper keeps the service active.
+The writable image lease stays in the helper until the guest processes exit.
