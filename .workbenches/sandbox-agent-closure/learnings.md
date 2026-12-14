@@ -228,3 +228,11 @@ The request backend refuses absent, empty, or invalid credentials before a key s
 A metadata source must be selected explicitly. A failed supplied source never selects metadata.
 
 [Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Public dependency types and version ranges
+
+Cargo permits patch upgrades within the same 0.x minor version.
+An unchanged function name can still receive a different public dependency type.
+Check an old registry consumer before publishing a coordinated dependency update.
+Use the next minor version when the dependency type changes.
+Run the old fixture with the old range and the new fixture with the new range.
