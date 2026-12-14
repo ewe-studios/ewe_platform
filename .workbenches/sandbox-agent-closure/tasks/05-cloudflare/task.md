@@ -77,7 +77,7 @@ The deployment check confirms that Wrangler keeps each class pin and rejects inv
 - The changed Rust files pass the format check. Both manifest digests match the independent file check.
 
 See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
-No hosted resources participate. The stock Worker exports one sandbox class. Hosted verification remains open.
+No hosted resources participate. See the shipped two-class Worker check below. Hosted verification remains open.
 
 ## Issue 953 local verification, 14 December 2026
 
@@ -191,3 +191,19 @@ The denied Stop calls leave both services ready. The owners stop both services w
 The test uses the Worker bundle built from the 2327 fix. Its digest is `sha256:12046c5cc88220f5f5b822762b1373639b02689362189bfec47225ee60fbd2f3`.
 See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services).
 The hosted checks for issues 2167 and 1784 remain open.
+
+## Verify named Cloudflare routes and publication scope, issue 1784
+
+On Apple Silicon macOS, source revision `3f45f342b` passes 19 native tests with `deploy-cloudflare-cli,cloudflare,testing`.
+It verifies saved route selection after restart and checks equal sandbox names under separate owners.
+The signed fixture verifies project scope for both Worker selectors and rejects changed module bytes.
+The command test verifies that host and driver selection work independently.
+The project registry also keeps its saved state after an interrupted write.
+
+Eight more local checks pass with network access disabled.
+The fixture builds plain JavaScript and JavaScript with a separate WebAssembly module using Wrangler 4.170.0.
+A locked Rust build and the Wrangler build both prepare streamed modules from private source snapshots.
+Six tests check workload receipt, preflight, owner binding and activation cleanup.
+Three hosted test entries return before contacting a provider because the hosted endpoint is absent.
+
+The [four-format host check](hosted-acceptance.md#named-workload-formats-issue-1784) requires two approved projects and Access identities.

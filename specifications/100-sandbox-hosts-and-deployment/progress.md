@@ -2379,3 +2379,13 @@ Two local personal Workers activate the same named Python service.
 Each owner resolves its own identifier and receives its own reply.
 Foreign fetch and stop requests fail. Both owners stop their services after the check.
 See the [Task 05 record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#verify-two-local-projects-with-the-same-workload-name).
+
+## Local named host and Worker build checks, issue 1784
+
+On Apple Silicon macOS, 19 native tests pass on source revision `3f45f342b`.
+They verify saved route selection after restart, separate owner routes, signed project scope and rejection of changed module bytes.
+With network access disabled, eight local checks verify workload handling and the JavaScript, WebAssembly, and Rust build paths.
+The Rust preview recipe uses the operator's bundled Cloudflare deployment crate version, `0.3.0`.
+The hosted four-format check still requires two registered projects and two approved Access identities in the same account.
+
+[Task 05 evidence](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#verify-named-cloudflare-routes-and-publication-scope-issue-1784) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md)

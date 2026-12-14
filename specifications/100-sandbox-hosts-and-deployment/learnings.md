@@ -1593,3 +1593,11 @@ The isolated lane uses its own source, temporary files, and build output.
 Separate project indexes let both owners activate the same name.
 A name lookup returns the sandbox from its own project. The access assertion also binds the owner to that sandbox.
 The test checks the reply after a denied stop to verify the other subject did not change the service.
+
+## Match the Rust Worker recipe to the preview operator
+
+The native Worker builder requires the version of the Cloudflare deployment crate in the operator.
+The current preview uses version `0.3.0`. The earlier guide used version `0.2.5`, which the current builder rejects.
+Use the operator's bundled version when you prepare the Rust source directory.
+
+[#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)

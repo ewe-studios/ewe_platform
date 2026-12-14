@@ -34,7 +34,7 @@ A prebuilt disk and kernel retain the originating recipe and digests.
 ## Deploy a Rust Worker with the Ewe toolchain
 
 ```dockerfile
-FROM ewe/Cloudflare:0.2.5
+FROM ewe/Cloudflare:0.3.0
 ADD Cargo.toml ./Cargo.toml
 ADD Cargo.lock ./Cargo.lock
 ADD src ./src
