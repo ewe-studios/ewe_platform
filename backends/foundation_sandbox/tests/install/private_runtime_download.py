@@ -1,8 +1,8 @@
 """Verify the ordinary private firmware install using a signed local release.
 
 Build the operator with the images and testing features and static libkrun.
-Use ../../docs/guides/how-to-install-staged-release-artifacts.md for supported
-hosts, boot prerequisites, and cleanup.
+Use ../../docs/guides/how-to-install-private-libkrun.md for host prerequisites,
+commands, expected results, and cleanup.
 The fixture uses a temporary signing key and a loopback release endpoint.
 """
 
