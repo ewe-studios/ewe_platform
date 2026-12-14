@@ -292,7 +292,13 @@ private extension DesktopObservationRequest {
                 )
             }
             if selector.requireBounds && bounds == nil { return nil }
-            elements[selector.id] = ObservedElement(text: text, bounds: bounds)
+            let state = selector.role == .checkbox ? element.checkboxState : nil
+            if selector.role == .checkbox && state == nil { return nil }
+            elements[selector.id] = ObservedElement(
+                text: text,
+                bounds: bounds,
+                state: state
+            )
         }
         if let textChange,
            let element = elements[textChange.name],
@@ -326,7 +332,11 @@ private extension DesktopObservationRequest {
                 return nil
             }
             elements[selector.id] = ObservedElement(
-                text: element.text, bounds: element.bounds, border: color)
+                text: element.text,
+                bounds: element.bounds,
+                border: color,
+                state: element.state
+            )
         }
         return DesktopObservation(window: observation.window, elements: elements)
     }
@@ -363,6 +373,7 @@ private extension ElementRole {
         case .image: kAXImageRole
         case .textField: kAXTextFieldRole
         case .button: kAXButtonRole
+        case .checkbox: kAXCheckBoxRole
         }
     }
 }
@@ -409,6 +420,26 @@ public struct ElementObservation {
 
     public var value: String? {
         attribute(element, kAXValueAttribute) as? String
+    }
+
+    public var checkboxState: String? {
+        guard let value = attribute(element, kAXValueAttribute) else { return nil }
+        if let number = value as? NSNumber {
+            switch number.intValue {
+            case 0: return "unchecked"
+            case 1: return "checked"
+            case 2: return "indeterminate"
+            default: return nil
+            }
+        }
+        guard let text = value as? String else { return nil }
+        switch text.lowercased() {
+        case "true", "1", "on", "axvalueon", "kaxvalueon": return "checked"
+        case "mixed", "indeterminate", "2", "axvaluemixed", "kaxvaluemixed":
+            return "indeterminate"
+        case "false", "0", "off", "axvalueoff", "kaxvalueoff": return "unchecked"
+        default: return nil
+        }
     }
 
     public var text: String? {

@@ -48,6 +48,7 @@ public enum ElementRole: String, Codable, Sendable {
   case image
   case textField = "text_field"
   case button
+  case checkbox
 }
 
 /// Compare a sampled border pixel with accepted colors.
@@ -246,11 +247,13 @@ public struct ObservedElement: Codable, Equatable, Sendable {
   public let text: String
   public let bounds: ObservationBounds?
   public let border: [UInt8]?
+  public let state: String?
 
-  public init(text: String, bounds: ObservationBounds?, border: [UInt8]? = nil) {
+  public init(text: String, bounds: ObservationBounds?, border: [UInt8]? = nil, state: String? = nil) {
     self.text = text
     self.bounds = bounds
     self.border = border
+    self.state = state
   }
 }
 

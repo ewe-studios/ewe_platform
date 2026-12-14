@@ -137,6 +137,11 @@ path = "tests/acceptance/hello/app/desktop.rs"
 required-features = ["desktop-hello"]
 
 [[bin]]
+name = "foundation-desktop-checkbox-fixture"
+path = "tests/inspection_spec/checkbox_fixture.rs"
+required-features = ["desktop-hello"]
+
+[[bin]]
 name = "foundation-desktop-greeting"
 path = "tests/acceptance/greeting/app/desktop.rs"
 required-features = ["desktop-hello"]
