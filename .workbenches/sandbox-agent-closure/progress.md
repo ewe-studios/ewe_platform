@@ -448,3 +448,6 @@ The older series remains through the public signing-key dependency.
 The keychain moves to `age` 0.13.0.
 All four macOS provisioning tests pass, including the legacy passphrase fixture.
 The #2317 advisory stays open in both graphs through `jwt-simple`.
+
+Authentication 0.0.20 passes the registry dry run and legacy token compatibility test.
+The workspace and linked operator locks remove `crypto-bigint` 0.5.5.

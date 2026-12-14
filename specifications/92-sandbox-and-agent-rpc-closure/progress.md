@@ -2718,3 +2718,6 @@ The JSON Web Token (JWT) signing-key dependency remains on 0.12.
 
 The keychain dependency update passes the four macOS provisioning tests.
 The older curve family remains only through the JWT signing-key dependency in both audited graphs.
+
+Authentication 0.0.20 passes native compatibility and registry package checks.
+Both product locks contain only the patched `crypto-bigint` series.

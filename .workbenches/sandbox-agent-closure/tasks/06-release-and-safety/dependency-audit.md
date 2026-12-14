@@ -113,3 +113,26 @@ The provisioning suite also verifies current key encryption and retrieval.
 The test run disables debug information and incremental builds to fit the build volume.
 
 The workspace and linked operator still require a decision on the public signing-key types before the advisory can close.
+
+### Owner decision on 15 December 2026
+
+The owner approves the breaking signing-key change and publication of `foundation_auth`.
+Upgrade `jwt-simple` to the current stable version. Update the three public signing types and callers.
+Select a new compatible release number for the breaking change under the workspace version rules.
+Verify old key and token inputs, current round trips, and both Linux operator graphs.
+Check the package with registry dependencies before publication. Verify the published archive and a separate consumer.
+Keep unrelated changes and credentials out of the package.
+
+### Authentication release source
+
+The registry lists 0.0.19 as the last release before this change.
+Release 0.0.20 uses the public key-pair types from `jwt-simple` 0.15.3.
+The version change makes Cargo resolve the breaking interface separately.
+The updated caller manifests use 0.0.20.
+
+The compatibility test reads three existing key fixtures and verifies tokens from `jwt-simple` 0.12.14.
+It signs and verifies new tokens with the same keys.
+The test and the native compile check pass on macOS.
+The registry dry run builds the package from published dependencies.
+Locked workspace metadata and both Linux operator trees pass.
+Both product locks select only `crypto-bigint` 0.7.12.

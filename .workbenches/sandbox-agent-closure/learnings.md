@@ -393,3 +393,6 @@ The project can update these edges without changing the public signing-key types
 
 The keychain API can decrypt the existing passphrase format with `age` 0.13.0.
 Moving the keychain dependency removes its path to the old curve family.
+
+The three old token fixtures verify with the new signing dependency.
+Cargo treats a change from 0.0.19 to 0.0.20 as a breaking release.

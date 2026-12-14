@@ -35,7 +35,7 @@ foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-f
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 # Client auth: the certificate authority, the trust store and the mutual-TLS
 # (mTLS) verifier and configuration builders (spec 87).
-foundation_auth = { path = "../foundation_auth", version = "0.0.19", default-features = false, features = ["secret"] }
+foundation_auth = { path = "../foundation_auth", version = "0.0.20", default-features = false, features = ["secret"] }
 base64 = "0.22"
 zeroize = { workspace = true }
 derive_more = { version = "2.1", features = ["display", "error"] }
@@ -120,7 +120,7 @@ tempfile = "3"
 ed25519-compact = { version = "2.3", default-features = false, features = ["std", "pem"] }
 # `FakeKms` proves the archive envelope (spec 83 feature 08, K4) with no live
 # key management service. The features merge with the normal dependency.
-foundation_auth = { path = "../foundation_auth", version = "0.0.19", default-features = false, features = ["secret", "testing"] }
+foundation_auth = { path = "../foundation_auth", version = "0.0.20", default-features = false, features = ["secret", "testing"] }
 
 [features]
 default = ["candle", "multi"]

@@ -9,3 +9,4 @@ pub mod session;
 pub mod two_factor;
 pub mod upstream_client;
 pub mod userinfo;
+mod jwt_release_compatibility;

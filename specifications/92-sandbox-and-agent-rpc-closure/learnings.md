@@ -1827,3 +1827,6 @@ Its features cannot disable the old curve dependency.
 
 The passphrase fixture from `age` 0.12.1 verifies decryption with `age` 0.13.0.
 The all-target workspace tree verifies that the keychain update removes the old curve dependency.
+
+A signing dependency changes the public key-pair types.
+Separate token fixtures verify that the existing encodings still work.
