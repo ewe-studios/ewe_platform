@@ -1672,3 +1672,9 @@ Register the complete preparation future with the Durable Object before sending 
 Preparing the create response can run the launch itself on WebAssembly.
 A key must select the same container class across retries.
 An explicit cancellation reaches the launch separately from the observer's disconnect.
+
+### Recover the accepted result after restart
+
+The accepted slot persists after the process that owns the launch disappears.
+A pending slot can also coexist with a ready sandbox if the guest record was saved first.
+The Worker restores the sandbox and index before it saves readiness. It releases orphaned resources before it saves failure or cancellation.

@@ -665,3 +665,10 @@ Two retries keep the same sandbox identifier and container class.
 A separate test confirms that an owner can cancel only the selected incomplete operation.
 
 [Issue #2324](https://github.com/ewe-studios/ewe_platform/issues/2324)
+
+### Reconcile accepted Cloudflare creation after restart
+
+Three native restart checks replace the old control plane and retain its storage.
+The checks cover failure, cancellation after a cleanup retry, and preservation of a ready guest.
+The local Worker verifies that reconnecting to a live launch retains the original sandbox identifier.
+See the [Task 04 verification](../../.workbenches/sandbox-agent-closure/tasks/04-agent-lifecycle/task.md#restart-recovery-for-accepted-creation).

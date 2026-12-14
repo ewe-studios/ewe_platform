@@ -488,13 +488,25 @@ struct Inner {
     id: SandboxId,
     /// Runs the slave `Info` and `Prepare` calls on this host coroutine.
     probe: Arc<crate::shared::control::HostSlaveProbe>,
-    restored: AtomicBool,
+    restored: futures::lock::Mutex<bool>,
     last_stop_reason: std::sync::Mutex<Option<StopReason>>,
     create_cancel: std::sync::Mutex<Option<CancelSignal>>,
     #[cfg(any(target_family = "wasm", feature = "testing"))]
     accepted_create: super::accepted_create::AcceptedCreateSlot,
     #[cfg(any(target_family = "wasm", feature = "testing"))]
     accepted_start: futures::lock::Mutex<()>,
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    accepted_running: AtomicBool,
+}
+
+#[cfg(any(target_family = "wasm", feature = "testing"))]
+struct AcceptedLaunchGuard(Arc<Inner>);
+
+#[cfg(any(target_family = "wasm", feature = "testing"))]
+impl Drop for AcceptedLaunchGuard {
+    fn drop(&mut self) {
+        self.0.accepted_running.store(false, Ordering::SeqCst);
+    }
 }
 
 /// The control plane of one Durable Object.
@@ -555,7 +567,10 @@ impl AcceptedCreateCall {
                 super::accepted_create::ACCEPTED_CREATE_LABEL.into(),
                 String::new(),
             );
+            inner.accepted_running.store(true, Ordering::SeqCst);
+            let active = AcceptedLaunchGuard(Arc::clone(inner));
             let registered = spawn.try_spawn(Box::pin(async move {
+                let _active = active;
                 let inner = &control.inner;
                 let launch = async {
                     let service = ControlService::new(control.sandboxes(), limits);
@@ -610,6 +625,8 @@ impl AcceptedCreateCall {
                 inner.accepted_create.finish(&self.owner, false).await?;
                 return Err(error);
             }
+        } else {
+            self.control.recover_or_retry().await?;
         }
         Ok(())
     }
@@ -879,13 +896,15 @@ impl DoControlPlane {
                 handler,
                 id,
                 probe,
-                restored: AtomicBool::new(false),
+                restored: futures::lock::Mutex::new(false),
                 last_stop_reason: std::sync::Mutex::new(None),
                 create_cancel: std::sync::Mutex::new(None),
                 #[cfg(any(target_family = "wasm", feature = "testing"))]
                 accepted_create,
                 #[cfg(any(target_family = "wasm", feature = "testing"))]
                 accepted_start: futures::lock::Mutex::new(()),
+                #[cfg(any(target_family = "wasm", feature = "testing"))]
+                accepted_running: AtomicBool::new(false),
             }),
         }))
     }
@@ -1018,12 +1037,70 @@ impl DoControlPlane {
     /// object. [`handle`](Self::handle) calls it before the first dispatch; a
     /// host may call it first to separate the restore from the dispatch.
     pub async fn restore(&self) {
-        if self.inner.restored.swap(true, Ordering::SeqCst) {
-            return;
-        }
-        if let Err(error) = self.inner.manager.restore().await {
+        if let Err(error) = self.restore_records().await {
             tracing::warn!(error = %error, id = %self.inner.id, "restore failed");
         }
+    }
+
+    async fn restore_records(&self) -> SandboxResult<()> {
+        let mut restored = self.inner.restored.lock().await;
+        if !*restored {
+            self.inner.manager.restore().await?;
+            *restored = true;
+        }
+        Ok(())
+    }
+
+    // The caller holds accepted_start while it checks the slot and restores the guest.
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    async fn recover_or_retry(&self) -> SandboxResult<()> {
+        let result = self.reconcile_accepted_create().await;
+        if result.is_err() {
+            self.retry_alarm(created_unix_ms(&self.inner.ctx)).await;
+        }
+        result
+    }
+
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    async fn reconcile_accepted_create(&self) -> SandboxResult<()> {
+        use super::accepted_create::{AcceptedCreatePhase, ACCEPTED_CREATE_LABEL};
+        use super::store::PENDING_CREATE_KEY;
+        use crate::shared::container::ContainerStatus;
+        use crate::shared::control::SandboxState;
+
+        let inner = &self.inner;
+        if inner.accepted_running.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        let Some(phase) = inner.accepted_create.interrupted_phase().await? else {
+            return Ok(());
+        };
+        self.restore_records().await?;
+        let sandboxes = inner.manager.list().await?;
+        if let Some(sandbox) = sandboxes.first() {
+            let owns_sandbox = sandbox.labels.contains_key(ACCEPTED_CREATE_LABEL);
+            if !owns_sandbox {
+                return inner.accepted_create.complete_recovery(false).await;
+            }
+            if phase == AcceptedCreatePhase::Pending && sandbox.state == SandboxState::Ready {
+                inner.host.index.put(sandbox.clone()).await?;
+                return inner.accepted_create.complete_recovery(true).await;
+            }
+            inner.manager.kill(inner.id.clone()).await?;
+        }
+        let host = &inner.host;
+        if host.container.status() != Some(ContainerStatus::Stopped) {
+            host.container.destroy().await?;
+        }
+        inner.manager.discard(&inner.id).await;
+        host.record_writer.flush().await?;
+        host.index.remove(&inner.id).await?;
+        host.storage
+            .delete_blob(PENDING_CREATE_KEY)
+            .await
+            .map_err(|error| blob_error(&error))?;
+        inner.accepted_create.complete_recovery(false).await?;
+        host.alarm.clear().await
     }
 
     /// Moves the idle deadline to `now + idle_timeout` and sets the alarm.
@@ -1192,6 +1269,7 @@ impl DoControlPlane {
                 signal.cancel();
             }
         }
+        self.recover_or_retry().await?;
         Ok(canceled)
     }
 
@@ -1255,6 +1333,14 @@ impl DoControlPlane {
     /// record and the idle alarm with the stop. Otherwise it moves the alarm to
     /// the earlier future deadline.
     pub async fn on_alarm(&self) {
+        #[cfg(any(target_family = "wasm", feature = "testing"))]
+        {
+            let _start = self.inner.accepted_start.lock().await;
+            if let Err(error) = self.recover_or_retry().await {
+                tracing::warn!(%error, "cannot reconcile an interrupted creation");
+                return;
+            }
+        }
         self.restore().await;
         self.reap().await;
         let now = created_unix_ms(&self.inner.ctx);

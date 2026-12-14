@@ -265,3 +265,184 @@ fn only_the_owner_can_cancel_a_pending_launch() {
     ));
     assert!(matches!(block_on(retry.next()), Some(Err(_))));
 }
+
+type CreateReply = std::pin::Pin<
+    Box<
+        dyn futures::Stream<
+                Item = foundation_connectrpc::ConnectResult<
+                    foundation_sandbox::shared::rpc::messages::CreateEvent,
+                >,
+            > + Send,
+    >,
+>;
+
+struct RestartFixture {
+    harness: Harness,
+    host: std::sync::Arc<HeldHost>,
+    owner: WorkloadOwner,
+    id: foundation_sandbox::shared::ids::SandboxId,
+    key: foundation_sandbox::shared::ids::UploadId,
+}
+
+impl RestartFixture {
+    fn new(seed: u64) -> Self {
+        use foundation_sandbox::shared::cloudflare::accepted_create::CreateScope;
+        let host = std::sync::Arc::new(HeldHost::default());
+        let harness = Harness::new(seed, true, false).with_host_spawn(host.clone());
+        let key = "0000000000000001".parse().unwrap();
+        let owner = owner("restart-owner");
+        let id = CreateScope::new(&owner, &key).unwrap().id().clone();
+        Self {
+            harness,
+            host,
+            owner,
+            id,
+            key,
+        }
+    }
+
+    fn open(&self) -> std::sync::Arc<foundation_sandbox::shared::cloudflare::DoControlPlane> {
+        std::sync::Arc::new(super::support::planner(
+            &self.harness,
+            Some(self.id.clone()),
+        ))
+    }
+
+    fn request(
+        &self,
+        planner: std::sync::Arc<foundation_sandbox::shared::cloudflare::DoControlPlane>,
+    ) -> foundation_connectrpc::ConnectResult<CreateReply> {
+        use foundation_connectrpc::{Request, RpcCtx};
+        use foundation_sandbox::shared::cloudflare::accepted_create::CreateScope;
+        use foundation_sandbox::shared::cloudflare::testing::accepted_create_context;
+        use foundation_sandbox::shared::control::service::ControlService;
+        use foundation_sandbox::shared::rpc::messages::CreateRequest;
+        use foundation_sandbox::shared::rpc::SandboxService;
+        let scope = CreateScope::new(&self.owner, &self.key).unwrap();
+        let context = accepted_create_context(
+            &self.harness.ctx,
+            planner.clone(),
+            self.owner.clone(),
+            scope,
+            [1; 32],
+        );
+        let service = ControlService::new(planner.sandboxes(), super::support::limits());
+        block_on(service.create(
+            RpcCtx::client(context),
+            Request::new(CreateRequest {
+                spec: super::support::spec(),
+            }),
+        ))
+    }
+
+    fn interrupt(&self) {
+        drop(
+            self.host
+                .launch
+                .lock()
+                .unwrap()
+                .take()
+                .expect("original host task"),
+        );
+    }
+
+    fn orphan_container(&self) {
+        use foundation_sandbox::shared::cloudflare::ContainerApi;
+        self.harness
+            .container
+            .start(
+                self.harness
+                    .host
+                    .config
+                    .start_for_spec(&super::support::spec()),
+            )
+            .unwrap();
+    }
+
+    fn phase(&self) -> Option<AcceptedCreatePhase> {
+        block_on(AcceptedCreateSlot::new(self.harness.storage.clone()).phase(&self.owner)).unwrap()
+    }
+}
+
+/// See the [accepted creation guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#create-progress-and-disconnects).
+#[test]
+fn a_retry_after_restart_cleans_up_and_returns_a_saved_failure() {
+    use futures::StreamExt;
+    let fixture = RestartFixture::new(2330);
+    let old = fixture.open();
+    drop(fixture.request(old.clone()).unwrap());
+    fixture.orphan_container();
+    fixture.interrupt();
+    drop(old);
+
+    let new = fixture.open();
+    let mut retry = fixture.request(new.clone()).unwrap();
+    assert_eq!(fixture.phase(), Some(AcceptedCreatePhase::Failed));
+    assert!(block_on(retry.next()).unwrap().is_ok());
+    assert!(block_on(retry.next()).unwrap().is_err());
+    assert_eq!(fixture.harness.container.start_count(), 1);
+    assert_eq!(fixture.harness.container.destroy_count(), 1);
+    assert!(!fixture.harness.container.is_running());
+    block_on(new.on_alarm());
+    assert_eq!(fixture.harness.container.destroy_count(), 1);
+}
+
+#[test]
+fn a_restart_alarm_waits_for_cleanup_before_completing_cancellation() {
+    use foundation_sandbox::shared::cloudflare::testing::cancel_accepted_creation;
+    let fixture = RestartFixture::new(2331);
+    let old = fixture.open();
+    drop(fixture.request(old.clone()).unwrap());
+    fixture.orphan_container();
+    assert!(block_on(cancel_accepted_creation(&old, &fixture.owner)).unwrap());
+    fixture.interrupt();
+    drop(old);
+
+    let new = fixture.open();
+    fixture
+        .harness
+        .container
+        .fail_next_destroy("provider must retry cleanup");
+    block_on(new.on_alarm());
+    assert_eq!(fixture.phase(), Some(AcceptedCreatePhase::Cancelling));
+    assert!(fixture.harness.alarm.value().is_some());
+    assert!(fixture.harness.container.is_running());
+
+    block_on(new.on_alarm());
+    assert_eq!(fixture.phase(), Some(AcceptedCreatePhase::Cancelled));
+    assert!(!fixture.harness.container.is_running());
+    assert_eq!(fixture.harness.container.start_count(), 1);
+    assert_eq!(fixture.harness.container.destroy_count(), 2);
+}
+
+#[test]
+fn an_accepted_ready_guest_survives_a_restart_before_the_terminal_write() {
+    use foundation_sandbox::shared::cloudflare::SandboxIndex;
+    use foundation_sandbox::shared::rpc::messages::CreateEvent;
+    use futures::StreamExt;
+    const SLOT_KEY: &str = "sandbox.accepted_create.v1";
+    let fixture = RestartFixture::new(2332);
+    let old = fixture.open();
+    drop(fixture.request(old.clone()).unwrap());
+    let pending = fixture.harness.storage.value(SLOT_KEY).unwrap();
+    fixture.host.release();
+    assert_eq!(fixture.phase(), Some(AcceptedCreatePhase::Ready));
+
+    // Recreate the durable state after the guest is saved and before the terminal write.
+    fixture.harness.storage.insert(SLOT_KEY, pending);
+    block_on(fixture.harness.index.remove(&fixture.id)).unwrap();
+    drop(old);
+    let new = fixture.open();
+    let mut retry = fixture.request(new).unwrap();
+    assert_eq!(fixture.phase(), Some(AcceptedCreatePhase::Ready));
+    assert!(fixture.harness.index.get(&fixture.id).is_some());
+    assert!(matches!(
+        block_on(retry.next()),
+        Some(Ok(CreateEvent::Progress(_)))
+    ));
+    assert!(
+        matches!(block_on(retry.next()), Some(Ok(CreateEvent::Created(info))) if info.id == fixture.id.as_str())
+    );
+    assert_eq!(fixture.harness.container.start_count(), 1);
+    assert_eq!(fixture.harness.container.destroy_count(), 0);
+}

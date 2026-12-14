@@ -279,6 +279,41 @@ impl AcceptedCreateSlot {
             .map(Option::flatten)
     }
 
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    pub(crate) async fn interrupted_phase(&self) -> SandboxResult<Option<AcceptedCreatePhase>> {
+        let _access = self.access.lock().await;
+        Ok(self
+            .read()
+            .await?
+            .map(|record| record.phase)
+            .filter(|phase| {
+                matches!(
+                    phase,
+                    AcceptedCreatePhase::Pending | AcceptedCreatePhase::Cancelling
+                )
+            }))
+    }
+
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    pub(crate) async fn complete_recovery(&self, restored_ready: bool) -> SandboxResult<()> {
+        let _access = self.access.lock().await;
+        let Some(mut record) = self.read().await? else {
+            return Ok(());
+        };
+        match record.phase {
+            AcceptedCreatePhase::Pending if restored_ready => {
+                record.phase = AcceptedCreatePhase::Ready
+            }
+            AcceptedCreatePhase::Pending => {
+                record.phase = AcceptedCreatePhase::Failed;
+                record.failure_kind = Some(SandboxError::StreamLost.variant_name().to_owned());
+            }
+            AcceptedCreatePhase::Cancelling => record.phase = AcceptedCreatePhase::Cancelled,
+            _ => return Ok(()),
+        }
+        self.write(&record).await
+    }
+
     async fn transition(
         &self,
         owner: &WorkloadOwner,
