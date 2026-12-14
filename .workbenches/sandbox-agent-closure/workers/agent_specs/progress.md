@@ -597,6 +597,10 @@ Each downloaded crate matches its reviewed package and registry SHA-256 digest.
 | [foundation_wireguard 0.0.11](https://crates.io/crates/foundation_wireguard/0.0.11) | Unprivileged network data plane test | `15d3559c63fa851e71884434010a947106f631f0a7970863a2f4561ff6454a3a` |
 | [foundation_tasks 0.1.2](https://crates.io/crates/foundation_tasks/0.1.2) | 21 task integration tests, including external task discovery | `355582fd47c7d10a9018b4ef4ba4fb1faa781a4227b82ea4ffb2ad8d20411500` |
 | [foundation_connectrpc_codegen 0.0.8](https://crates.io/crates/foundation_connectrpc_codegen/0.0.8) | Eight generator tests and ten lock checks | `a8fd229a0799752b582db4b0cea235241e153960f1df4f73f24494a2b2ac2b56` |
+| [foundation_netio 0.0.21](https://crates.io/crates/foundation_netio/0.0.21) | Four TLS connector and readiness tests | `813bb80967ed8461f5ef88030ed5e9101f7eba91063fcb6738fbeb90f03bc232` |
+| [foundation_iogate 0.0.9](https://crates.io/crates/foundation_iogate/0.0.9) | Eight loopback connection tests | `a15231edcc20d9ba0da76d0cd61830bc58be274aa65ad5f719f5c8f1f7ebe382` |
+| [foundation_http 0.0.20](https://crates.io/crates/foundation_http/0.0.20) | Two HTTP acceptor and overlay tests | `88c5c77a69387f1e1e0c47c5936202077cdd86381a184117817deb16c4e60859` |
+| [foundation_api_common 0.0.3](https://crates.io/crates/foundation_api_common/0.0.3) | 14 body stream and re-export tests | `7a769d6190796cbdfeb76e0d96f6f6f0c29574155d429f648da0d092786b65e9` |
 
 The code generation tests use a nested crate in the workspace.
 Cargo excludes that fixture from the registry package.
@@ -865,3 +869,11 @@ The six Sandbox provider tests pass with simulated guests.
 The platform keeps Sandbox as a local test dependency.
 
 [Issue #2290](https://github.com/ewe-studios/ewe_platform/issues/2290) · [Issue #2294](https://github.com/ewe-studios/ewe_platform/issues/2294)
+
+
+The four transport packages come from commit `54b61234`.
+Each downloaded registry archive matches its reviewed package.
+The normalized Access and Workers packages build with the new common API helpers.
+API common 0.0.2 remains compatible with packages built against NetIO 0.0.20.
+
+[Transport package source](https://github.com/ewe-studios/ewe_platform/commit/54b6123487535de56373fc3e026953c78127782b) · [Issue #2302](https://github.com/ewe-studios/ewe_platform/issues/2302) · [Issue #2303](https://github.com/ewe-studios/ewe_platform/issues/2303) · [Issue #2307](https://github.com/ewe-studios/ewe_platform/issues/2307)
