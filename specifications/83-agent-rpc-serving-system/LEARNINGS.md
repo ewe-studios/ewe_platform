@@ -33,6 +33,7 @@ The standard Windows argument rules escape the script's quotes.
 PowerShell then prints the script as a string. It exits before the deadline.
 The native runner now gives Command Prompt a raw script with one outer quote pair.
 The injected runner can inspect the original script on every platform.
+The runtime deadline test observes both child starts before it allows the timer to finish.
 [Windows command rules](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd) · [Rust raw argument API](https://doc.rust-lang.org/std/os/windows/process/trait.CommandExt.html#tymethod.raw_arg)
 
 The earlier shell timeout stopped waiting and left the process running.
