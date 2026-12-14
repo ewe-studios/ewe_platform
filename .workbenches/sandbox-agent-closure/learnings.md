@@ -236,3 +236,8 @@ An unchanged function name can still receive a different public dependency type.
 Check an old registry consumer before publishing a coordinated dependency update.
 Use the next minor version when the dependency type changes.
 Run the old fixture with the old range and the new fixture with the new range.
+
+
+A yank removes a version from new Cargo resolutions.
+A lockfile that already has that version can still download its archive.
+Verify the prior compatible version with a fresh lockfile and the old dependency range.

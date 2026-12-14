@@ -761,7 +761,7 @@ The registry lists no direct reverse consumer for the catalog crate.
 The corrected Docker and platform packages use version 0.2.0.
 The corrected generated Cloudflare clients use version 0.2.0.
 The Cloudflare deployment package uses version 0.3.0.
-All existing packages remain available while the owner reviews registry treatment.
+The owner approved the three yanks recorded below.
 
 [Zone compatibility issue](https://github.com/ewe-studios/ewe_platform/issues/2309) · [Task compatibility issue](https://github.com/ewe-studios/ewe_platform/issues/2310) · [Catalog compatibility issue](https://github.com/ewe-studios/ewe_platform/issues/2311)
 
@@ -780,3 +780,20 @@ The old 0.1 line remains available for consumers of its public transport types.
 The platform package uses the Docker feature in verification.
 
 [Docker and platform package source](https://github.com/ewe-studios/ewe_platform/commit/a9128b5d792d7a511a358321745a1b2fd66bca1b)
+
+
+## Registry compatibility recovery
+
+The registry confirms these three yanks and the available replacements.
+Each old consumer starts with a fresh lockfile and its original compatible version range.
+
+| Package | Yanked version | Fresh 0.1 resolution | New version | Old consumer result |
+| --- | --- | --- | --- | --- |
+| `foundation_tasks` | [0.1.2](https://crates.io/crates/foundation_tasks/0.1.2) | 0.1.1 | [0.2.0](https://crates.io/crates/foundation_tasks/0.2.0) | Compiles with Context 0.0.5 |
+| `foundation_cloudflare_zones` | [0.1.4](https://crates.io/crates/foundation_cloudflare_zones/0.1.4) | 0.1.3 | [0.2.0](https://crates.io/crates/foundation_cloudflare_zones/0.2.0) | Compiles with NetIO 0.0.17 |
+| `foundation_sandbox_release` | [0.1.1](https://crates.io/crates/foundation_sandbox_release/0.1.1) | 0.1.0 | [0.2.0](https://crates.io/crates/foundation_sandbox_release/0.2.0) | The version 4 migration test passes |
+
+The original package files and checksums remain in the registry.
+The three affected versions stay retrievable for lockfiles that already select them.
+
+[Cloudflare client source](https://github.com/ewe-studios/ewe_platform/commit/f4d8254c0ae7cfa5acea8e0257f3a1e8a5824daa)
