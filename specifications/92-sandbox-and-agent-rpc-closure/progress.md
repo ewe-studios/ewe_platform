@@ -1,6 +1,8 @@
 # Spec 92 Progress: closing specs 77 and 83
 
-_Last updated: 2026-11-29._
+**Current status, 15 December 2026.** See [feature acceptance and open gates](#feature-acceptance-on-15-december-2026).
+
+_Historical checkpoint: 29 November 2026._
 
 ## Status at a glance
 
@@ -2762,7 +2764,7 @@ Each row identifies its proof or remaining acceptance.
 | [00 Live proof](features/00-live-proof/feature.md) | Historical hosted proof covers the sandbox and model rows. The local Amazon Web Services (AWS) and Google Cloud key service runs pass on current master. The hosted two-owner test remains under Spec 83. |
 | [01 Deterministic simulation fidelity](features/01-dst-fidelity/feature.md) | Complete. The real registry runs in the deterministic test. [#908](https://github.com/ewe-studios/ewe_platform/issues/908) and the wake follow-up [#1475](https://github.com/ewe-studios/ewe_platform/issues/1475) close. |
 | [02 Sandbox follow-ups](features/02-sandbox-follow-ups/feature.md) | Complete for the original set. Firecracker guest networking [#1095](https://github.com/ewe-studios/ewe_platform/issues/1095) closes. Current master passes the native sandbox, local Cloudflare and downloaded Firecracker demo jobs. |
-| [03 Google Cloud key service over gRPC](features/03-gcp-kms-grpc/feature.md) | The exact-master local emulator and five secure fixtures pass. Native HTTP/2 uses a verified TLS endpoint. [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) closes for the transport fix. The historical live proof uses REST. The live Google Cloud gRPC test remains open. |
+| [03 Google Cloud key service over gRPC](features/03-gcp-kms-grpc/feature.md) | The exact-master local emulator and five secure fixtures pass. Native HTTP/2 uses a verified TLS endpoint. [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) closes for the transport fix. The historical live proof uses REST. The live Google Cloud gRPC test remains [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362). |
 | [04 Live cloud resources](features/04-live-cloud-resources/feature.md) | Historical proof creates and destroys the cloud keys. It passes all four live checks in [#1103](https://github.com/ewe-studios/ewe_platform/pull/1103). |
 | [05 ConnectRPC authentication layering](features/05-connectrpc-auth-layering/feature.md) | Complete. The adapter breaks the dependency cycle and preserves minimal WebAssembly transport. [#1107](https://github.com/ewe-studios/ewe_platform/issues/1107) and [#756](https://github.com/ewe-studios/ewe_platform/issues/756) close. |
 | [06 Cloudflare demo](features/06-cloudflare-demo/feature.md) | Original scope and the container model extension pass. The temporary restore passes command, file and Workers AI checks. The temporary deployment is removed. The permanent demo and monitor are retired under [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482). |
