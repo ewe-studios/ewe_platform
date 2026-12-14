@@ -26,7 +26,9 @@ use foundation_sandbox::shared::driver::{
     SubstrateHandle,
 };
 use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
-use foundation_sandbox::shared::host::{ProcessSpawner, ProcessSpec, SandboxHost, SlaveConnector};
+use foundation_sandbox::shared::host::{
+    ChildProcess, ProcessSpawner, ProcessSpec, SandboxHost, SlaveConnector,
+};
 use foundation_sandbox::shared::ids::{DriverId, SandboxId};
 use foundation_sandbox::shared::limits::{ArtifactLimits, SandboxLimits};
 use foundation_sandbox::shared::spec::{HostMount, KernelSource, NetworkMode, RootFs, SandboxSpec};
@@ -1250,17 +1252,7 @@ fn recover_only_the_monitor_that_owns_the_saved_endpoint() {
     };
     let other_dir = PathBuf::from("/state/000000000002");
     fs.insert_dir(&other_dir);
-    let other = crate::pool::block_on(spawner.spawn(ProcessSpec {
-        program: PathBuf::from("/bin/firecracker"),
-        args: Vec::new(),
-        env: Vec::new(),
-        cwd: other_dir.clone(),
-        stdout: other_dir.join("out"),
-        stderr: other_dir.join("err"),
-        kill_with_parent: false,
-        extra_fds: Vec::new(),
-    }))
-    .expect("other guest");
+    let other = spawn_unrelated_monitor(&spawner, &other_dir);
     let restarted = driver(&api);
     let attach = |saved: &StoredRecord| {
         crate::pool::block_on(restarted.attach(ctx.clone(), saved)).expect("probe")
@@ -1287,7 +1279,7 @@ fn recover_only_the_monitor_that_owns_the_saved_endpoint() {
         fs.insert_file(run_dir().join("pid"), value);
         assert!(attach(&record).is_none());
     }
-    assert!(monitor.signals().is_empty());
+    assert_eq!(monitor.signals(), [] as [i32; 0]);
     assert!(fs.has_dir(&run_dir()));
     fs.insert_file(run_dir().join("pid"), monitor.pid().to_string());
     let recovered = attach(&record).expect("matching guest");
@@ -1324,6 +1316,20 @@ fn recover_only_the_monitor_that_owns_the_saved_endpoint() {
     assert!(!fs.has_dir(&run_dir()));
     assert!(other.try_wait().expect("other guest").is_none());
     assert!(fs.has_dir(&other_dir));
+}
+
+fn spawn_unrelated_monitor(spawner: &FakeProcessSpawner, run_dir: &Path) -> Box<dyn ChildProcess> {
+    crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/firecracker"),
+        args: Vec::new(),
+        env: Vec::new(),
+        cwd: run_dir.to_path_buf(),
+        stdout: run_dir.join("out"),
+        stderr: run_dir.join("err"),
+        kill_with_parent: false,
+        extra_fds: Vec::new(),
+    }))
+    .expect("other guest")
 }
 
 /// Check the Linux process descriptor without a virtual machine.

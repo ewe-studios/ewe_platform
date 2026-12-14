@@ -39,10 +39,9 @@ impl CreateScope {
             .chain_update(key.as_str())
             .finalize()
             .into();
-        let route = digest[..6]
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>();
+        let mut route_bytes = [0; 8];
+        route_bytes[2..].copy_from_slice(&digest[..6]);
+        let route = format!("{:012x}", u64::from_be_bytes(route_bytes));
         Ok(Self {
             id: route.parse()?,
             digest,
@@ -302,7 +301,7 @@ impl AcceptedCreateSlot {
         };
         match record.phase {
             AcceptedCreatePhase::Pending if restored_ready => {
-                record.phase = AcceptedCreatePhase::Ready
+                record.phase = AcceptedCreatePhase::Ready;
             }
             AcceptedCreatePhase::Pending => {
                 record.phase = AcceptedCreatePhase::Failed;

@@ -16,7 +16,8 @@ use foundation_sandbox::native::firecracker::driver::{boot_args, FirecrackerDriv
 use foundation_sandbox::native::firecracker::GuestNetworkConfig;
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::{
-    ManagerConfig, MemoryRecordStore, SandboxHandle, SandboxManager, SandboxProvider,
+    ManagerConfig, MemoryRecordStore, RecordStore as _, SandboxHandle, SandboxManager,
+    SandboxProvider,
 };
 use foundation_sandbox::shared::driver::SandboxDriver;
 use foundation_sandbox::shared::error::SandboxError;
@@ -758,7 +759,6 @@ fn e2e_recover_surviving_guests_after_operator_exit() {
         std::thread::sleep(Duration::from_millis(100));
     }
 
-    use foundation_sandbox::shared::control::RecordStore as _;
     let store = recovery_store(&ctx, &host);
     let records = crate::pool::block_on(store.list()).expect("load both saved records");
     assert_eq!(records.len(), 2);

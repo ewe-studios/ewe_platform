@@ -1889,3 +1889,15 @@ The selector runs the typed provider test after exact test selection.
 It no longer submits the former billing setup and key-version listing commands.
 Replay skips a version when the service confirms destruction is pending.
 The tests use fake responses. They require no cloud project.
+
+## Feature 11 Linux strict checks on 15 December 2026
+
+Use `--no-deps` for the strict package profiles. This matches the continuous integration (CI) lint scope.
+A run without it can report warnings from dependency crates before it reaches the selected package.
+The existing installer fix replaces the two `map` and `unwrap_or` chains.
+After that exact installer profile passes on master, close #1588.
+
+Use explicit raw pointers at the Linux process interface.
+Keep the snapshot stream behavior when it receives a standard error event.
+Preserve the first six digest bytes and the twelve hexadecimal characters in an accepted creation identifier.
+The image import error helper has no callers and can be removed.

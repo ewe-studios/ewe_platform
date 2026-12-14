@@ -16,6 +16,7 @@ use foundation_sandbox::shared::{
     },
     error::{SandboxError, SandboxResult},
     ids::DriverId,
+    images::ImageManifest,
     rpc::messages::ExecEventKind,
     spec::{ImageRef, RootFs},
 };
@@ -95,10 +96,10 @@ fn image_harness(seed: u64, exit: i32) -> (Harness, Arc<ScriptedSlave>) {
 
 #[test]
 fn cli_image_flow() {
-    let _serial = crate::control::support::serial();
-    let (harness, slave) = image_harness(997, 7);
     const TAG: &str = "cli-image-flow";
     const COMMAND: &[&str] = &["/bin/echo", "fixture"];
+    let _serial = crate::control::support::serial();
+    let (harness, slave) = image_harness(997, 7);
     crate::pool::block_on(async {
         assert_eq!(invoke(&harness.ctx, &["run"]).await, 64);
         let remote = format!(
@@ -171,15 +172,18 @@ fn cli_image_flow() {
 
         assert_eq!(invoke(&harness.ctx, &["image", "rm", TAG]).await, 0);
         assert!(harness.store.resolve(&tag).await.is_err());
-        assert!(harness.store.list().await.unwrap().is_empty());
+        assert_eq!(
+            harness.store.list().await.unwrap(),
+            [] as [ImageManifest; 0]
+        );
     });
 }
 
 #[test]
 fn cli_run_uses_the_manifest_command() {
+    const TAG: &str = "manifest-command";
     let _serial = crate::control::support::serial();
     let (harness, slave) = image_harness(2287, 9);
-    const TAG: &str = "manifest-command";
     let source = format!("docker:{IMAGE}");
 
     crate::pool::block_on(async {
@@ -226,7 +230,10 @@ fn cli_tar_does_not_require_a_docker_client() {
             invoke(&harness.ctx, &["image", "import", "docker:fixture"]).await,
             125
         );
-        assert!(harness.store.list().await.unwrap().is_empty());
+        assert_eq!(
+            harness.store.list().await.unwrap(),
+            [] as [ImageManifest; 0]
+        );
 
         assert_eq!(
             invoke(

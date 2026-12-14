@@ -2811,3 +2811,14 @@ They check both versions, interrupted creation and safe replay.
 [Pull request #2268](https://github.com/ewe-studios/ewe_platform/pull/2268) removes the former command-line teardown path.
 Task 06 decision 31 applies, and [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) closes as obsolete.
 The separate first-save recovery issue [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) stays open.
+
+## Feature 11 Linux strict checks on 15 December 2026
+
+[Feature 11](features/11-green-the-landing/feature.md#strict-linux-package-checks-on-15-december-2026) records the exact profiles.
+Dark Tower Linux AMD64 passes the installer profile with Docker tests at master `ff0e58a2b`.
+GitHub closes [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) as completed.
+
+The #1581 topic passes all seven affected sandbox profiles at integration base `295b5806f`.
+The repairs preserve the process checks, snapshot stream, image fixtures, and accepted creation tests.
+Keep [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) open until exact master verification.
+The repository Plan still has a separate component explorer lockfile failure under #2318.
