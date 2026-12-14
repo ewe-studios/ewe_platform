@@ -371,3 +371,11 @@ Check older registry fixtures with both versions before publishing.
 The Docker client returns its public network transport type.
 The platform uses the same type for image import.
 Use separate version ranges when the public transport type changes.
+
+### Public dependency types and version ranges
+
+Cargo permits patch upgrades within the same 0.x minor version.
+An unchanged function name can still receive a different public dependency type.
+Check an old registry consumer before publishing a coordinated dependency update.
+Use the next minor version when the dependency type changes.
+Run the old fixture with the old range and the new fixture with the new range.

@@ -601,6 +601,11 @@ Each downloaded crate matches its reviewed package and registry SHA-256 digest.
 | [foundation_iogate 0.0.9](https://crates.io/crates/foundation_iogate/0.0.9) | Eight loopback connection tests | `a15231edcc20d9ba0da76d0cd61830bc58be274aa65ad5f719f5c8f1f7ebe382` |
 | [foundation_http 0.0.20](https://crates.io/crates/foundation_http/0.0.20) | Two HTTP acceptor and overlay tests | `88c5c77a69387f1e1e0c47c5936202077cdd86381a184117817deb16c4e60859` |
 | [foundation_api_common 0.0.3](https://crates.io/crates/foundation_api_common/0.0.3) | 14 body stream and re-export tests | `7a769d6190796cbdfeb76e0d96f6f6f0c29574155d429f648da0d092786b65e9` |
+| [foundation_db 0.0.15](https://crates.io/crates/foundation_db/0.0.15) | Nine local storage tests | `9cf5ef91fb6d8040526ab1385befc2d262ab81106e68141edc57d829865ff1e3` |
+| [foundation_deployment 0.0.9](https://crates.io/crates/foundation_deployment/0.0.9) | 34 deployment tests and generated consumer archive checks | `13a73848231f6fa562599916a405bccb7b8dd47c37da5780940c0aa1c94ab297` |
+| [foundation_auth 0.0.19](https://crates.io/crates/foundation_auth/0.0.19) | Six authentication lifecycle tests | `d531ced50ca0e2545ec87bd0f85fac2d15d2c5245700ac13ea161c7b559e9341` |
+| [foundation_connectrpc 0.0.20](https://crates.io/crates/foundation_connectrpc/0.0.20) | Four transport dial tests and one overlay test | `07fd2f4ed5aeddf12155cdd55abc5afe95ad55382455dc12a8dbb54390bdb9d7` |
+| [foundation_connectrpc_auth 0.0.2](https://crates.io/crates/foundation_connectrpc_auth/0.0.2) | 30 authentication adapter tests | `1024453508b2a0ed3e5edffac33d51112378cc537b005a3409bb0e641425c5be` |
 
 The code generation tests use a nested crate in the workspace.
 Cargo excludes that fixture from the registry package.
@@ -877,3 +882,36 @@ The normalized Access and Workers packages build with the new common API helpers
 API common 0.0.2 remains compatible with packages built against NetIO 0.0.20.
 
 [Transport package source](https://github.com/ewe-studios/ewe_platform/commit/54b6123487535de56373fc3e026953c78127782b) · [Issue #2302](https://github.com/ewe-studios/ewe_platform/issues/2302) · [Issue #2303](https://github.com/ewe-studios/ewe_platform/issues/2303) · [Issue #2307](https://github.com/ewe-studios/ewe_platform/issues/2307)
+
+
+The five service package releases come from commit `71f614b5`.
+Database and Deployment archives match the reviewed bytes.
+The other payloads match and their locks contain the final public dependency checksums.
+Docker version 0.1.9 remains unpublished because its public transport types changed.
+
+[Service package source](https://github.com/ewe-studios/ewe_platform/commit/71f614b5cca2a5e1bc0b960e9863c5dacd6e21d3)
+
+### Registry compatibility checks
+
+A caret requirement can select a newer package in the same compatible range.
+A change to a public dependency type can make that newer package incompatible.
+These consumer checks use registry versions and a locked dependency graph.
+
+| Package | Old consumer result | Verified compatible pin | Corrected version in progress |
+|---|---|---|---|
+| Cloudflare Zones | NetIO 0.0.17 compiles with Zones 0.1.3 and fails with 0.1.4 | `=0.1.3` | 0.2.0 with NetIO 0.0.21 |
+| Tasks | Context 0.0.5 compiles with Tasks 0.1.1 and fails with 0.1.2 | `=0.1.1` | 0.2.0 with Context 0.0.6 |
+| Sandbox catalog | The version 4 migration fixture passes with 0.1.0 and fails with 0.1.1 | `=0.1.0` | 0.2.0 with the strict reader |
+
+The registry lists one direct reverse consumer for Zones.
+Cloudflare deployment 0.2.4 requires Zones in the `^0.1.3` range.
+The registry lists three direct reverse consumers for Tasks.
+UI Native 0.1.5, WebAssembly UI 0.1.13 and CI 0.1.1 require `^0.1.1`.
+The registry lists no direct reverse consumer for the catalog crate.
+
+The corrected Docker and platform packages use version 0.2.0.
+The corrected generated Cloudflare clients use version 0.2.0.
+The Cloudflare deployment package uses version 0.3.0.
+All existing packages remain available while the owner reviews registry treatment.
+
+[Zone compatibility issue](https://github.com/ewe-studios/ewe_platform/issues/2309) · [Task compatibility issue](https://github.com/ewe-studios/ewe_platform/issues/2310) · [Catalog compatibility issue](https://github.com/ewe-studios/ewe_platform/issues/2311)
