@@ -391,3 +391,9 @@ The final standard build passes all 17 headless Chromium checks on macOS.
 It verifies the caption stays visible after the failed image load in Local and Server modes.
 [Browser shutdown issue #2272](https://github.com/ewe-studios/ewe_platform/issues/2272)
 See the [image evidence](stories/06-understand/evidence.md), [dialog evidence](stories/07-interrupt/evidence.md) and [attachment evidence](stories/08-edit/evidence.md).
+
+## Explorer demonstration plan
+
+The owner agrees to keep eight stories and add 84 demonstrations.
+The [plan](stories/04-navigate/plans/01-outcome-explorer.md) and revised layouts await implementation approval.
+The proposal preserves 28 workflow cases. No new panel has a verification result from this review.

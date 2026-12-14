@@ -3,6 +3,59 @@
 These layouts show the proposed controls. Replace each diagram with a linked capture after verifying the corresponding host.
 Keep a record of the expected states with each capture.
 
+## Two catalog sections
+
+These wireframes show the proposed navigation. The existing phone captures below show the earlier language workflow only.
+
+### Wide screen
+
+The left pane keeps the search and selection. The right pane shows the selected example.
+
+```text
+[Components]   Stories      │ Settings / Checkbox
+Find  [ check           ]   │
+                            │ State        Mixed
+Settings                    │ Size         Default
+  › Checkbox                │
+                            │ [−] All files
+                            │ [✓] Notes    [ ] Photos
+                            │
+                            │ Selected     1 of 2
+                            │ [Reset]      [Open related story]
+```
+
+### Narrow screen
+
+Each arrow shows a separate screen. Back restores the previous search, scroll position and focus.
+
+```text
+[Components]  Stories       →   ‹ Components        Checkbox
+Find [ check        ]           Settings
+                                [−] All files
+Settings                        [✓] Notes
+  Checkbox          ›           [ ] Photos
+                                Selected 1 of 2
+                                [Reset]
+                                [Open related story]
+                                           ↓
+ Components  [Stories]      →   ‹ Stories           Change a setting
+ 02  Change a setting ›         Product updates          [Off]
+                                Locked preference         [On] Locked
+                                Accepted changes          0
+                                [Reset]    [Back to Checkbox]
+```
+
+Open related story goes directly to the story detail. The Stories list also opens that detail.
+Keep the component state separate from the story state. Announce the selected section and the new heading.
+Use the host focus indicator. Keep controls visible at large text sizes and in both reading directions.
+
+### Capture checklist
+
+Capture the searchable list, mixed checkbox, checked state, locked switch and restored selection on wide and narrow hosts.
+Capture the last field after forward navigation and the first field after reverse navigation in Reveal Tab Focus.
+Record the host, revision, delivery mode, theme, text size and active control with each capture.
+Keep these proposals separate from verified screenshots.
+
 ## Wide window
 
 The left column selects a working example. The right column displays the actual component and its application state.

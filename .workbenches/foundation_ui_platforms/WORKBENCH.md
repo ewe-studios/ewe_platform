@@ -12,6 +12,8 @@ stack: [rust, swift, kotlin, javascript]
 ## Component and Base catalog
 
 The [component explorer plan](plans/component-explorer.md) defines one application for the shared control cases.
+The [navigation feature](stories/04-navigate/features/01-outcome.md) keeps the selected view and focus.
+Review the [two sections](stories/04-navigate/plans/01-outcome-explorer.md) and [84 demonstrations](source-map.md#explorer-reference-update) before implementation.
 
 [Full component list with named parts](catalog.md) · [Source map](source-map.md) · [Web component review](web-components.md) · [Verification status](handoff.md)
 

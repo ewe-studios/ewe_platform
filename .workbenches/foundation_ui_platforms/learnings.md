@@ -307,3 +307,8 @@ Replace only the attachment subtree so the editor keeps its draft and identity.
 
 The Chromium driver sends Enter down and up to the focused modal button. In this test it sends no character event or click.
 Use a trusted Space press to check the browser button's activation until the driver can reproduce Enter activation.
+
+## Count Explorer panels separately from cases
+
+The [registry comparison](source-map.md#explorer-reference-update) adds Reveal Tab Focus to the original 83 panels.
+Count registered panels separately from files and workflow cases. The browser build excludes Shell.
