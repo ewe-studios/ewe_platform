@@ -7,6 +7,11 @@ final class LanguageUITests: XCTestCase {
     case local, server
   }
 
+  private enum HeldFocus: String {
+    case command = "EWE_EXPLORER_IOS_HELD_SERVER"
+    case file = "EWE_EXPLORER_IOS_UNFOCUSED_SERVER"
+  }
+
   private var environment: [String: String] { ProcessInfo.processInfo.environment }
 
   func testLocalLanguageCases() throws { try cases(.local) }
@@ -17,9 +22,11 @@ final class LanguageUITests: XCTestCase {
   func testServerVoiceOver() throws { try speech(.server) }
   func testLocalHeldReply() async throws { try await heldReply(.local) }
   func testServerHeldReply() async throws { try await heldReply(.server) }
-  func testLocalUnfocusedReply() async throws { try await heldReply(.local, focusCommand: false) }
+  func testLocalUnfocusedReply() async throws { try await heldReply(.local, focus: .file) }
+  func testServerUnfocusedReply() async throws { try await heldReply(.server, focus: .file) }
 
-  private func open(_ mode: Delivery, held: Bool = false) throws -> XCUIApplication {
+  private func open(_ mode: Delivery, heldFocus: HeldFocus? = nil) throws -> XCUIApplication {
+    let held = heldFocus != nil
     let example = held ? "concurrent-list" : "focused-command"
     continueAfterFailure = false
     let app: XCUIApplication
@@ -32,7 +39,7 @@ final class LanguageUITests: XCTestCase {
       app = XCUIApplication(bundleIdentifier: bundle)
       if held { app.launchEnvironment["EWE_EXPLORER_HOLD_LANGUAGE"] = "YES" }
     case .server:
-      let key = held ? "EWE_EXPLORER_IOS_HELD_SERVER" : "EWE_EXPLORER_IOS_SERVER"
+      let key = heldFocus?.rawValue ?? "EWE_EXPLORER_IOS_SERVER"
       guard let endpoint = environment[key], !endpoint.isEmpty else {
         throw XCTSkip("Set \(key) to the loopback Explorer server address.")
       }
@@ -48,6 +55,7 @@ final class LanguageUITests: XCTestCase {
       app.launchEnvironment["EWE_SERVER_ACTIONS"] =
         "component_catalog,open_language,change_language,refresh_language_files,open_language_file"
     }
+    if held { app.launchEnvironment["EWE_EXPLORER_OBSERVE_SPEECH"] = "YES" }
     app.launch()
     if mode == .local { tap(app, example) }
     expect(app.buttons["file-command"], "File")
@@ -194,7 +202,7 @@ final class LanguageUITests: XCTestCase {
     #endif
   }
 
-  private func heldReply(_ mode: Delivery, focusCommand: Bool = true) async throws {
+  private func heldReply(_ mode: Delivery, focus: HeldFocus = .command) async throws {
     try XCTSkipUnless(
       environment["EWE_EXPLORER_IOS_VOICEOVER"] == "YES",
       "Use a dedicated simulator for VoiceOver.")
@@ -202,14 +210,15 @@ final class LanguageUITests: XCTestCase {
       guard #available(iOS 27, *) else { throw XCTSkip("VoiceOver automation requires iOS 27.") }
       let service = XCUIDevice.shared.voiceOverService
       try XCTSkipIf(service.isEnabled, "Use a test simulator with VoiceOver off.")
-      let app = try open(mode, held: true)
+      let focusCommand = focus == .command
+      let app = try open(mode, heldFocus: focus)
       let command = app.buttons["file-command"]
-      if mode == .server { try await request("hold-language") }
+      if mode == .server { try await request(focus, "hold-language") }
       tap(app, "language-fr")
       if mode == .local {
         expect(app.staticTexts["probe-language-status"], "Language reply waiting")
       } else {
-        try await request("language-held", method: "GET")
+        try await request(focus, "language-held", method: "GET")
       }
       expect(command, "File")
       let steps = app.descendants(matching: .any).count
@@ -221,6 +230,12 @@ final class LanguageUITests: XCTestCase {
       XCTAssertEqual(try service.currentSpeech().utterance, "File Button")
       if !focusCommand { XCTAssertEqual(try service.moveForward().utterance, "File") }
 
+      let changes = app.staticTexts["probe-focus-changes"]
+      let announcements = app.staticTexts["probe-announcements"]
+      expect(announcements, "Speech: none")
+      let before = changes.label
+      XCTAssertNotEqual(before, "Changes: 0")
+
       // The reply must arrive without another tap. A tap would move VoiceOver first.
       if mode == .local {
         let name = CFNotificationName(
@@ -228,18 +243,27 @@ final class LanguageUITests: XCTestCase {
         CFNotificationCenterPostNotification(
           CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
       } else {
-        try await request("release-language")
+        try await request(focus, "release-language")
       }
 
       expect(command, "Fichier")
       expect(app.staticTexts["private-file-name"], "File")
+      // VoiceOver adds the role on navigation. A live announcement contains just the changed name.
+      let expected = focusCommand ? "Speech: Fichier" : "Speech: none"
+      if focusCommand && announcements.label != expected {
+        XCTAssertTrue(
+          announcements.wait(for: \.label, toEqual: expected, timeout: executionTimeAllowance))
+      }
+      XCTAssertEqual(changes.label, before)
+      XCTAssertEqual(announcements.label, expected)
       let speech = try service.currentSpeech().utterance
       print("Speech after the reply: \(speech)")
-      XCTAssertEqual(speech, focusCommand ? "Fichier Bouton" : "File")
+      XCTAssertEqual(speech, focusCommand ? "Fichier" : "File")
       if focusCommand {
         XCTAssertEqual(try service.moveForward().utterance, "File")
       }
       XCTAssertEqual(try service.moveBackward().utterance, "Fichier Bouton")
+      XCTAssertEqual(announcements.label, expected)
       try service.disable()
       tap(app, "file-command")
       expect(app.staticTexts["file-menu-count"], "Ouvertures du menu Fichier : 1")
@@ -261,8 +285,8 @@ final class LanguageUITests: XCTestCase {
     }
   #endif
 
-  private func request(_ path: String, method: String = "POST") async throws {
-    let address = try XCTUnwrap(environment["EWE_EXPLORER_IOS_HELD_SERVER"])
+  private func request(_ focus: HeldFocus, _ path: String, method: String = "POST") async throws {
+    let address = try XCTUnwrap(environment[focus.rawValue])
     let endpoint = try XCTUnwrap(URL(string: address + "/probe/" + path))
     guard endpoint.host == "127.0.0.1" else { throw URLError(.unsupportedURL) }
     var request = URLRequest(url: endpoint)

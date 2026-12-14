@@ -19,6 +19,9 @@ struct LocalLanguageApp: App {
         if !hold { return (native, first) }
         return (DelayedLanguageAction(native: native, gate: gate), first)
       }
+      #if DEBUG
+        .modifier(VoiceOverObservation())
+      #endif
       .safeAreaInset(edge: .bottom) {
         if hold {
           Text(gate.waiting ? "Language reply waiting" : "Ready")

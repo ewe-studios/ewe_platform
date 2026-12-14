@@ -49,6 +49,7 @@
          <EnvironmentVariable key="EWE_EXPLORER_IOS_VOICEOVER" value="$(EWE_EXPLORER_IOS_VOICEOVER)" isEnabled="YES"/>
          <EnvironmentVariable key="EWE_EXPLORER_IOS_HELD_LOCAL_APP" value="$(EWE_EXPLORER_IOS_HELD_LOCAL_APP)" isEnabled="YES"/>
          <EnvironmentVariable key="EWE_EXPLORER_IOS_HELD_SERVER" value="$(EWE_EXPLORER_IOS_HELD_SERVER)" isEnabled="YES"/>
+         <EnvironmentVariable key="EWE_EXPLORER_IOS_UNFOCUSED_SERVER" value="$(EWE_EXPLORER_IOS_UNFOCUSED_SERVER)" isEnabled="YES"/>
       </EnvironmentVariables>
 
    </TestAction>

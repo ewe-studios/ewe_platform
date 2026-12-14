@@ -71,3 +71,53 @@ The test source passes the Swift type check and formatting check.
 These checks reuse the prepared resource inputs and generated Rust bindings in the worktree.
 The fourteen touch checks use the existing Local application and the starter Server application.
 The new hold setting still needs a simulator replay.
+
+## Focused name update
+
+The exact starter build reproduces [issue 2316](https://github.com/ewe-studios/ewe_platform/issues/2316) in both modes.
+The Local launch flag holds and releases the reply.
+The file stays unchanged. Both commands still open the menu once.
+The English preview returns after the checks. VoiceOver stops and the Rust service shuts down.
+
+| Check before the fix | Local | Server |
+| --- | --- | --- |
+| Navigate to the French command | Fichier Bouton | Fichier Bouton |
+| Hold the reply while the reader stays on File | File Button | File Button |
+| Release the reply while the reader stays on the command | File Button | File Button |
+| Navigate back to the command after the reply | Fichier Bouton | Fichier Bouton |
+
+The [Apple test service](https://developer.apple.com/documentation/xcuiautomation/xcuivoiceoverservice) returns spoken text.
+The [system completion event](https://developer.apple.com/documentation/uikit/uiaccessibility/announcementdidfinishnotification) reports the announcement and success status.
+The test compares both observations. It counts focus changes during the update and checks the next and previous items.
+
+- `ios-parity/heldStarter2-xcodebuild.log` records both stale utterances and the unchanged private file.
+- `ios-parity/speech1-xcodebuild.log` records both successful navigation checks.
+- `ios-parity/voiceControl2-xcodebuild.log` compares five standard SwiftUI buttons.
+- `ios-parity/localProbe1-observations` contains one successful announcement and the focus changes on the dedicated Local simulator.
+- `ios-parity/keys1-xcodebuild.log` records the separate keyboard control.
+
+The keyboard control now detects a connected keyboard. Tab focuses the text field and stays there.
+Setting SwiftUI focus on the button leaves the control without focus. Space and Return keep the activation count at zero.
+[Issue 2280](https://github.com/ewe-studios/ewe_platform/issues/2280) remains open.
+
+## Results after the focused name fix
+
+All four checks pass on the dedicated iOS simulator.
+The renderer checks the original button and label before the update.
+It checks the element identity, new label and VoiceOver focus after SwiftUI updates the accessibility tree.
+
+| Check | Local | Server |
+| --- | --- | --- |
+| Command in focus during the update | One successful Fichier announcement | One successful Fichier announcement |
+| Private file in focus during the update | File, no announcement | File, no announcement |
+| Focus changes during either update | Zero | Zero |
+| Navigate back to the command | Fichier Bouton | Fichier Bouton |
+| Tap the command after VoiceOver stops | One opening | One opening |
+
+The Xcode result bundle is `ios-parity/heldFix2.xcresult` under the saved results directory.
+The `heldFix2-xcodebuild.log` file records all four results.
+The `heldFix2-host-guard.log` file records no foreground change.
+The `heldFix2-focused-server.log` and `heldFix2-unfocused-server.log` files record two successful service stops.
+VoiceOver returns to off. The simulator shows the English preview.
+These results verify [issue 2316](https://github.com/ewe-studios/ewe_platform/issues/2316) on the simulator.
+They do not establish physical speaker output or keyboard activation.

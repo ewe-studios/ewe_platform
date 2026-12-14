@@ -6,6 +6,8 @@
 	objectVersion = 46;
 	objects = {
 
+        BB3000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../tests/acceptance/ios/fixtures/VoiceOverObservation.swift"; sourceTree = SOURCE_ROOT; };
+        BB3000000000000000000002 = {isa = PBXBuildFile; fileRef = BB3000000000000000000001; };
         BB2000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../tests/acceptance/ios/LanguageUITests.swift"; sourceTree = SOURCE_ROOT; };
         BB2000000000000000000002 = {isa = PBXBuildFile; fileRef = BB2000000000000000000001; };
         BB2000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = LanguageUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -128,6 +130,7 @@
 			children = (
 
 				374E3BE88B5B5D43C094F5C4 /* App.swift */,
+				BB3000000000000000000001,
                 AB1089000000000000000002,
 
 			);
@@ -237,6 +240,7 @@
 			files = (
 
 				04FA06790FE0D749D4CA539E /* App.swift in Sources */,
+				BB3000000000000000000002,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

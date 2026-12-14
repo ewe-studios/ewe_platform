@@ -63,8 +63,9 @@ ewe_ui new --name component_explorer --target ios --app-id io.ewe.examples.compo
 2. Use the same checkout for the native runtime and context dependencies. These libraries supply the Rust types for both projects.
 3. Replace `native-core/src/lib.rs` with the [Explorer entry points](../tests/acceptance/ios/fixtures/local_core.rs).
 4. Replace `ios/App/App.swift` with the [Local test launcher](../tests/acceptance/ios/fixtures/LocalLanguageApp.swift).
-5. Point the generated Xcode project at the checkout Swift package. Use the same package as the Server project.
-6. From the generated application directory, use the following command to build and install the starter.
+5. Append the [debug speech observer](../tests/acceptance/ios/fixtures/VoiceOverObservation.swift) to the same file.
+6. Point the generated Xcode project at the checkout Swift package. Use the same package as the Server project.
+7. From the generated application directory, use the following command to build and install the starter.
 
 ```sh
 ewe_ui run --target ios --device "${EWE_IOS_UDID:?}"
@@ -111,17 +112,21 @@ A single tap with VoiceOver active moves the screen reader to the language contr
 These tests hold the reply so the reader can focus File before the application changes the command.
 
 1. Use the Local test application above. Only the held tests set `EWE_EXPLORER_HOLD_LANGUAGE=YES` at launch.
-2. Start a fresh [native Server fixture](../README.md#check-native-server-overlap) for the Server check.
-3. Add the two build settings below to the previous `xcodebuild` command. Run these tests serially.
+2. Start two [native Server fixtures](../README.md#check-native-server-overlap). Each fixture accepts one client.
+3. Add the three build settings below to the previous `xcodebuild` command. Run these tests serially.
 
 | Build setting | Value |
 | --- | --- |
 | `EWE_EXPLORER_IOS_HELD_LOCAL_APP` | The Local test application's identifier |
-| `EWE_EXPLORER_IOS_HELD_SERVER` | The loopback address of the fresh Server fixture |
+| `EWE_EXPLORER_IOS_HELD_SERVER` | The first fixture address for the focused command |
+| `EWE_EXPLORER_IOS_UNFOCUSED_SERVER` | The second fixture address for the private file |
 
 `testLocalHeldReply` and `testServerHeldReply` focus File while the reply waits.
-The test releases the reply without a touch. VoiceOver must read “Fichier Bouton” before further navigation.
+The test releases the reply without a touch.
+The debug observer counts focus changes and completed VoiceOver announcements.
+The focus count must stay unchanged. The system must confirm exactly one successful announcement of “Fichier”.
+VoiceOver adds the button role when the reader navigates to the command.
 The next item must read “File”. Moving back must read “Fichier Bouton”.
-`testLocalUnfocusedReply` keeps the private file in focus while the command changes.
-The file must still read “File”. Each test finishes with one menu opening.
-After the Server check, stop the fixture as the native Server instructions describe.
+`testLocalUnfocusedReply` and `testServerUnfocusedReply` keep the private file in focus while the command changes.
+The file must still read “File” without any announcement. Each test finishes with one menu opening.
+After the Server checks, stop both fixtures as the native Server instructions describe.

@@ -28,3 +28,25 @@ The renderer does not keep this ineffective change.
 
 The starter test uses a teardown block to restore VoiceOver after a service error.
 A failed Server move still ends with VoiceOver off. The Rust service stops and the English preview returns.
+
+## Observe the actual announcement
+
+The standard SwiftUI control compares five updates.
+A label change alone leaves the previous speech in the test service.
+Layout, screen and same-element focus notifications also leave that speech unchanged.
+Only a deferred announcement produces a successful completion for the new label.
+The [Apple accessibility guidance](https://developer.apple.com/videos/play/wwdc2026/8005/?time=897) describes an announcement that keeps focus in place.
+
+SwiftUI can report the old accessibility label during the update callback.
+The Local trace shows the same element before and after the callback.
+After the main actor yields, the element has the translated label and SwiftUI reports the correct focus.
+Check both the element identity and the current label again before posting the announcement.
+This prevents a late callback from reading a label after the reader moves away.
+
+The live announcement says “Fichier”. Navigation to the command says “Fichier Bouton”.
+VoiceOver supplies the role on navigation. The application supplies only the new name.
+
+The Rust overlap service accepts one native client.
+A second launch against the same service cannot load its initial view.
+A fresh loopback service for each Server case keeps the two tests independent.
+The observer runs only in debug builds when the test requests it.

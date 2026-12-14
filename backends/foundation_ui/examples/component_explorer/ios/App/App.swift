@@ -16,6 +16,9 @@ import SwiftUI
                     ServerScreen(readOnlyAt: endpoint, initial: indexPath)
                 } else {
                     ServerScreen(base: endpoint, initial: indexPath, actions: actions)
+                        #if DEBUG
+                        .modifier(VoiceOverObservation())
+                        #endif
                 }
             } else {
                 EweStartupView("Connecting", issue: "Invalid server address. Use an http or https address.",
