@@ -439,3 +439,11 @@ It does not prove version 6 catalog generation because the run did not supply pr
 The native test uses the Dark Tower local network address from the configured Secure Shell helper.
 The EweStore mount has space even when the home filesystem is full.
 A scoped process check finds no Firecracker monitor in the test lane after the run.
+
+## Release integrity issue #2102
+
+The release workflow stages assets while the Sandbox release remains a draft.
+It signs and verifies the envelope before it promotes the draft.
+The focused release-tools test preserves draft state on signature and upload failures, then resumes the same draft.
+The signing-script fixture passes 9 cases with synthetic keys.
+No real signing key or public release is needed to test this state transition.

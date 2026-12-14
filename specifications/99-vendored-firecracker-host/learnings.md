@@ -597,3 +597,10 @@ Run 49331097441 prints `firecracker::e2e::e2e_recover_surviving_guests_after_ope
 The job sets `EWE_SANDBOX_E2E_REQUIRED=1` and uses the packaged Linux guest and Firecracker binary.
 A successful sandbox-only job does not prove the version 6 preset catalog when registry inputs are absent.
 Keep the catalog, signature, installer, and boot results separate in the release record.
+
+## Release draft signing checks, 15 December 2026
+
+The release-tool fixture checks draft state across stage, signature failure, upload failure, retry, and promotion.
+The signing-script fixture checks the signature envelope and resume behavior with test keys.
+These checks prove the release state machine without a live signing key or public release.
+The manual sandbox-only rehearsal uses a temporary test key only in its isolated job.

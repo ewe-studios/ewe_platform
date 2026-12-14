@@ -1853,6 +1853,11 @@ Run locked, offline Cargo metadata on each affected root and refresh only the st
 The six sandbox and agent graphs now resolve the same P-256 0.14.0 version as the main workspace.
 The `jwt-simple` dependency still retains the older curve family in the checked graphs.
 
+The CI lockfile gate checks every tracked nested lock, including UI examples.
+The approved sandbox scope can refresh only non-UI locks.
+The two newly stale non-UI examples were Cloud Provider and AgentRPC web.
+The remaining full-gate failure is the excluded Component Explorer lock.
+
 ## Secure key transport and live proof
 
 The local Google Cloud job tests the same secure transport that a live endpoint needs.

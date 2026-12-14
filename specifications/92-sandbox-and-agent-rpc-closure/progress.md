@@ -2754,6 +2754,11 @@ The checks cover the workspace, linked Firecracker host, sandbox Worker, sandbox
 The sandbox Worker now resolves P-256 0.14.0 from the workspace source.
 The JWT dependency still retains the older curve family. Keep #2317 open.
 
+The Cloud Provider and AgentRPC web example locks also needed the P-256 update.
+Their locked offline metadata checks now pass with the other non-UI nested locks.
+The full repository gate still stops at the stale UI Component Explorer lock.
+The owner excluded UI paths, so that lock remains unchanged and blocks the full gate.
+
 ## Feature acceptance on 15 December 2026
 
 The implementation baseline is [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).

@@ -890,3 +890,25 @@ Historical checks remain valid for unchanged requirements. The current follow-up
 The hosted #1580 test proves that the surviving guest remains available after its operator exits.
 It does not replace the separate network, security, and packaging receipts above.
 The current-source release rehearsal has not completed yet. No release tag or public release is authorized.
+
+## Release draft signature gate, 15 December 2026
+
+The release workflow stages all sandbox assets while the release remains a draft.
+It creates and verifies the signed manifest before it uploads the signature and promotes the draft.
+The `publish_sandbox` command verifies the staged assets and envelope before it sets `draft=false`.
+The current branch matches master for the workflow, attachment command, release tests, and signing script.
+The focused release-tools integration test passes 8 of 8 cases.
+It checks that invalid signatures and failed uploads leave the draft unchanged.
+It also retries the same draft and promotes it once after verification.
+The signing-script fixture passes 9 of 9 cases.
+Issue [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) is closed with this evidence.
+No real signing key, stable tag, or public release was used.
+
+## Current-source sandbox-only rehearsal, run 49345326158
+
+The manifest-matched label is `agent_sandbox-v0.0.10` at source `b9b978b8`.
+The sandbox plan and Linux AMD64 and Arm64 package jobs pass.
+The macOS and Windows package jobs are still running.
+The manual run skips the private registry staging requirement.
+It can test available assets and the release state flow, but cannot produce the full version 6 catalog.
+No tag, public release, container upload, or Worker deployment is authorized.
