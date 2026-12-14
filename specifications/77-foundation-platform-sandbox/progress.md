@@ -2330,3 +2330,10 @@ The same run command code is present in both revisions.
 The driver returns a handle only for a verified surviving monitor.
 The Linux Arm64 run passes 33 driver tests and seven manager restore tests.
 A live guest restart with a published service remains open under #1580.
+
+## Cloudflare container classes, issue 952
+
+The deployment plan checks class names, application names and image pins before deployment.
+The library selects a configured control by its full image reference.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local checks.
+The stock Worker still exports one sandbox class. Hosted acceptance remains open.

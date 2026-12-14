@@ -35,6 +35,21 @@ For agent turns, use the [Cloudflare model demo](../../examples/cf-sandbox-demo/
 For separate custom workloads, use the [Cloudflare project example](../../examples/cf-sandbox-project/README.md).
 See the [Cloudflare acceptance record](README.md#cloudflare) for deployment and local test coverage.
 
+## Check two pinned container classes
+
+A class fixes the image that its containers run. A digest identifies the exact image manifest.
+The operator needs the configured image reference for each class and the expected reply from each service.
+Use the client commands above for each endpoint with its configured image name.
+Check both image references against the deployment record. Run the service check in each guest.
+Stop both sandboxes. Keep the existing Worker and its other applications.
+
+For a custom host, register each class control with `CloudflareContainerClasses::new`.
+Set each control's image name to its full `repository@sha256:…` reference.
+Pass that reference in `ContainerSpec.image` when you start a container.
+The library rejects unknown images before startup. The stock Worker still exports one sandbox class.
+The [local class check](../../tests/cloudflare/container.rs) uses two simulated containers on macOS.
+It checks manifest digests and separate service replies. It does not verify a hosted deployment.
+
 ## Create progress and disconnects
 
 Create streams progress until the sandbox is ready.

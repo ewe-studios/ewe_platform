@@ -303,3 +303,125 @@ fn container_wait_deadline() {
         SandboxError::Rpc { code, .. } if code == "deadline_exceeded"
     ));
 }
+
+/// See [the operator guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md).
+#[test]
+fn pinned_classes_start_and_reply_independently() {
+    use foundation_sandbox::shared::cloudflare::CloudflareContainerClasses;
+    use sha2::{Digest, Sha256};
+
+    let fixture = |seed, name: &str, pin: &str, reply: &'static [u8]| {
+        let mut h = Harness::new(seed, true, false);
+        let image = format!("registry.example/sandbox@sha256:{pin}");
+        h.host.config = Arc::new(support::config().with_name(name).with_image_name(image));
+        h.container
+            .set_raw_response(foundation_sandbox::shared::cloudflare::PortResponse {
+                status: 200,
+                headers: Vec::new(),
+                body: Box::pin(futures::stream::once(async move { Ok(reply.to_vec()) })),
+            });
+        h
+    };
+    let alpine = fixture(
+        90,
+        "alpine",
+        "ae610dfe01ddc44be5eabafbb8a1e50953766e5358e9893ba2e09ed4dfd5d46b",
+        b"reply-alpine",
+    );
+    let product = fixture(
+        91,
+        "product",
+        "9985c833890eae26bb4db22184d2a86df25eb8b432097f1c7fa08ab20e385b07",
+        b"reply-product",
+    );
+    let ctx = alpine.ctx.clone();
+    let classes = CloudflareContainerClasses::new(vec![control(&alpine), control(&product)])
+        .expect("classes");
+    assert!(matches!(
+        support::error_of(
+            block_on(classes.start(ctx.clone(), container_spec())),
+            "unknown image"
+        ),
+        SandboxError::UnsupportedRootFs
+    ));
+    assert_eq!(alpine.container.start_attempts(), 0);
+    assert_eq!(product.container.start_attempts(), 0);
+    for (h, manifest, reply) in [
+        (
+            &product,
+            include_bytes!("fixtures/product.json").as_slice(),
+            "reply-product",
+        ),
+        (
+            &alpine,
+            include_bytes!("fixtures/alpine.json").as_slice(),
+            "reply-alpine",
+        ),
+    ] {
+        let mut spec = container_spec();
+        spec.image.clone_from(&h.host.config.image_name);
+        let handle = block_on(classes.start(ctx.clone(), spec)).expect("start class");
+        let found = block_on(classes.get(ctx.clone(), handle.id()))
+            .expect("lookup")
+            .expect("running");
+        let mut response = block_on(found.fetch(
+            8080,
+            PortRequest {
+                method: "GET".into(),
+                path: "/".into(),
+                headers: Vec::new(),
+                body: Vec::new(),
+            },
+        ))
+        .expect("fetch");
+        assert_eq!(response.status, 200);
+        let bytes = block_on(futures::StreamExt::next(&mut response.body))
+            .expect("body")
+            .expect("chunk");
+        assert_eq!(bytes, reply.as_bytes());
+        assert_eq!(
+            found.info().image,
+            format!(
+                "registry.example/sandbox@sha256:{:x}",
+                Sha256::digest(manifest)
+            )
+        );
+    }
+    assert_eq!(alpine.container.start_count(), 1);
+    assert_eq!(product.container.start_count(), 1);
+    let running = block_on(classes.list(ctx)).expect("list");
+    assert_eq!(running.len(), 2);
+    assert_ne!(running[0].image, running[1].image);
+}
+
+#[test]
+fn reject_ambiguous_or_unpinned_classes() {
+    use foundation_sandbox::shared::cloudflare::CloudflareContainerClasses;
+    let mut alpine = Harness::new(93, true, false);
+    alpine.host.config = Arc::new(
+        support::config()
+            .with_name("alpine")
+            .with_image_name(format!("example.org/alpine@sha256:{}", "a".repeat(64))),
+    );
+    let mut product = Harness::new(94, true, false);
+    product.host.config = Arc::new(
+        support::config()
+            .with_name("product")
+            .with_image_name(format!("example.org/product@sha256:{}", "b".repeat(64))),
+    );
+    let mut duplicate = Harness::new(92, true, false);
+    assert!(CloudflareContainerClasses::new(vec![control(&duplicate)]).is_err());
+    duplicate.host.config = Arc::new(
+        support::config()
+            .with_name("third")
+            .with_image_name(alpine.host.config.image_name.clone()),
+    );
+    assert!(CloudflareContainerClasses::new(vec![control(&alpine), control(&duplicate)]).is_err());
+    duplicate.host.config = Arc::new(
+        support::config()
+            .with_name("product")
+            .with_image_name(alpine.host.config.image_name.clone()),
+    );
+    assert!(CloudflareContainerClasses::new(vec![control(&product), control(&duplicate)]).is_err());
+    assert_eq!(duplicate.container.start_attempts(), 0);
+}

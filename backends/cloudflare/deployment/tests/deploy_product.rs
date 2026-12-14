@@ -387,3 +387,52 @@ fn project_sandbox_only_build_renders_an_independent_worker_with_two_classes() {
     let prepared_toml = wrangler_toml_with_build(&plan, build.wrangler_build_command());
     assert!(!prepared_toml.contains("[build]"));
 }
+
+#[test]
+fn each_class_keeps_its_registry_digest() {
+    let mut plan = DeploymentPlan::sandbox_worker();
+    let mut second = plan.containers[0].clone();
+    second.name = "product".into();
+    second.class_name = "ProductDo".into();
+    plan.bindings.push(Binding::DurableObject {
+        name: "PRODUCT".into(),
+        class_name: second.class_name.clone(),
+    });
+    plan.migrations[0]
+        .new_sqlite_classes
+        .push(second.class_name.clone());
+    plan.containers.push(second);
+    for (container, digit) in plan.containers.iter_mut().zip(["a", "b"]) {
+        container.image = ContainerImage::Registry {
+            tag: "registry.example/sandbox".into(),
+            digest: Some(format!("sha256:{}", digit.repeat(64))),
+        };
+    }
+    validate(&plan).expect("two independent classes");
+    let config = wrangler_toml(&plan);
+    let mut sections = config.split("[[containers]]").skip(1);
+    for (class, digit) in [("SandboxDo", "a"), ("ProductDo", "b")] {
+        let section = sections.next().expect("container");
+        assert!(section.contains(&format!("class_name = \"{class}\"")));
+        assert!(section.contains(&format!(
+            "image = \"registry.example/sandbox@sha256:{}\"",
+            digit.repeat(64)
+        )));
+    }
+    assert!(sections.next().is_none());
+    let original = plan.containers[1].image.clone();
+    plan.containers[1].image = ContainerImage::Registry {
+        tag: "registry.example/sandbox".into(),
+        digest: Some("sha256:bad".into()),
+    };
+    assert!(matches!(
+        validate(&plan),
+        Err(DeployError::InvalidPlan { .. })
+    ));
+    plan.containers[1].image = original;
+    plan.containers[1].class_name = "SandboxDo".into();
+    assert!(matches!(
+        validate(&plan),
+        Err(DeployError::InvalidPlan { .. })
+    ));
+}

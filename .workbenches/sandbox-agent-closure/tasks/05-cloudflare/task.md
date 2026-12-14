@@ -61,3 +61,18 @@ All 11 visible instance records showed inactive. All six application placements 
 | `a0367f31-5ff2-4bc9-a110-5df0bee10f49` | HTTP 200 | HTTP 404 (1609) |
 
 The refreshed application inventory was empty. The cleanup called only the four application deletion endpoints.
+
+## Issue 952 local verification, 14 December 2026
+
+On Apple Silicon macOS, the library starts two simulated classes with different manifest digests.
+The test selects the product class first and then Alpine.
+It checks each service reply and recomputes each digest from a separate manifest file.
+Unknown images cause no start attempt. Repeated identifiers, repeated digests and missing pins fail registration.
+The deployment check confirms that Wrangler keeps each class pin and rejects invalid plans before deployment.
+
+- `cargo test --offline -p foundation_sandbox --features cloudflare,testing --test mod cloudflare::container::` passes all 12 tests.
+- `cargo test --offline -p foundation_deployment_cloudflare --test deploy_product each_class_keeps_its_registry_digest` passes.
+- The changed Rust files pass the format check. Both manifest digests match the independent file check.
+
+See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
+No hosted resources participate. The stock Worker exports one sandbox class. Hosted verification remains open.

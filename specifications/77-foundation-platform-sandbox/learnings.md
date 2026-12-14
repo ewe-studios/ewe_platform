@@ -3288,3 +3288,10 @@ A Linux process descriptor keeps the selected process identity stable across lat
 Check the owner of both sockets and the running instance before the manager contacts the guest.
 The network helper loses its frame channel when the operator exits.
 Its published listeners close with that operator.
+
+## Cloudflare container classes, issue 952
+
+The native adapter kept the image digest. Wrangler discarded it and wrote only the repository or tag.
+Both adapters now use one function to format the reference.
+A Durable Object owns one container. Select an existing class control before startup.
+A digest identifies the manifest. A service reply checks which container receives the request.

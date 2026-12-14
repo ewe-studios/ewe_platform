@@ -117,10 +117,9 @@ impl FoundationCloudflareDeployer {
                     images.push(&tag).await?;
                     tag
                 }
-                ContainerImage::Registry { tag, digest } => match digest {
-                    Some(digest) => format!("{tag}@{digest}"),
-                    None => tag.clone(),
-                },
+                ContainerImage::Registry { tag, digest } => {
+                    super::plan::registry_reference(tag, digest.as_deref())
+                }
             };
             container_tags.push(tag);
         }

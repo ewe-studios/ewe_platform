@@ -191,7 +191,7 @@ async function exec(base: string, token: string, id: string): Promise<void> {
 |---|---|---|
 | One sandbox = one DO and its container | One sandbox = one control-plane DO and its container (feature 07) | equal |
 | `container.start({ enableInternet })` | `SandboxSpec.network` (`None` or `Host`) | equal |
-| `container.start({ image })`, more than one image for each class | The image of the container class in the Worker configuration. One deployment has one image. | gap: the Rust `worker` crate has no image option |
+| `container.start({ image })`, more than one image for each class | [Select a pinned class](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) with `CloudflareContainerClasses`. | Each class has one fixed image. The stock Worker exports one sandbox class. |
 | `container.exec(argv, { cwd, env })` and `process.output()` | `SandboxHandle::exec`, `SandboxHandle::run` through the slave | equal |
 | `exec` with a terminal (`pty`) | none | gap (requirements section 7.3: interactive terminals) |
 | `Files.readFile`, `writeFile`, with Linux error names | `read_file`, `write_file`; errors of feature 00 | equal for read and write; the other `Files` calls are done with `exec` |
