@@ -3378,3 +3378,9 @@ Issue #954 remains open for public port forwarding.
 
 The Workerd and Kiri lifetime check verifies command timeout cleanup and saved expiry after restart.
 It also verifies another command, explicit stop, and an empty final list.
+
+## Shared libkrun on Dark Tower
+
+The verified private generation supplies the firmware and shared library to the probe and guest launch.
+The real Linux library needs no private sibling. The signed test library checks that dependency separately.
+A trace verifies the absolute paths after the original extracted package moves.

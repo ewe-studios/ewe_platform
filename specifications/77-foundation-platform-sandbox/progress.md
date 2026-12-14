@@ -2454,3 +2454,9 @@ Get returns `not_found` for the expired sandbox. List returns the sandbox withou
 The remaining sandbox runs a command and stops. The final List response is empty.
 
 [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime) · [Feature 18](features/18-sandbox-lifetime-and-stream-cost/feature.md)
+
+## Shared libkrun on Dark Tower on 15 December 2026
+
+Linux AMD64 passes diagnosis and real guest launch with a private shared runtime at master `ff0e58a2b`.
+The signed test library also passes private sibling diagnosis, missing file rejection, and offline repair.
+[Private runtime guide](../../backends/foundation_sandbox/docs/guides/how-to-install-private-libkrun.md#linux-shared-runtime-verification)

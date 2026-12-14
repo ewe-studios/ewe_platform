@@ -448,3 +448,10 @@ It signs and verifies the envelope before it promotes the draft.
 The focused release-tools test preserves draft state on signature and upload failures, then resumes the same draft.
 The signing-script fixture passes 9 cases with synthetic keys.
 No real signing key or public release is needed to test this state transition.
+
+## Task 01 shared libkrun on Dark Tower
+
+The real Linux shared libkrun uses the Linux system runtimes and loads verified private firmware.
+A signed test library adds the private sibling that the real library does not need.
+The checks separate successful hardware boot from private transitive dependency resolution.
+The same operator and active runtime generation serve diagnosis and guest launch without loader search variables.
