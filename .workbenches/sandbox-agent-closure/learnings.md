@@ -455,3 +455,10 @@ The real Linux shared libkrun uses the Linux system runtimes and loads verified 
 A signed test library adds the private sibling that the real library does not need.
 The checks separate successful hardware boot from private transitive dependency resolution.
 The same operator and active runtime generation serve diagnosis and guest launch without loader search variables.
+
+## Version 6 installer fixture finding on 15 December 2026
+
+The embedded installer fixture starts a nonblocking accept loop. Accepted sockets inherit that mode.
+Set each accepted stream to blocking mode before reading the HTTP request. Otherwise the read can return `WouldBlock` and the fixture reports a download timeout.
+The focused regression and full release installer suite pass with this setup.
+These fixture checks do not replace a real source-matched version 6 producer run.

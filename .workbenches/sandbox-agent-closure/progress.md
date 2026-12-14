@@ -60,6 +60,16 @@ The guest verifier and image startup check passed. The BuildKit image digest is 
 Tower completed the one approved staging push recorded above. No deployment was run.
 Issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open.
 
+### Local version 6 installer checks on 15 December 2026
+
+The exact version 6 catalog fixture passes its focused offline test, 1/1. It emits seven preset entries from fixture archives and digest-pinned image references.
+The fixture does not prove production inputs or registry uploads.
+The release installer suite passes 7/7 with `installer`, `images`, `testing`, and `libkrun` enabled. This includes three version 6 catalog and installer cases.
+The first run exposed a test-server socket mode error. The accept loop is nonblocking, so the fixture now sets each accepted stream to blocking mode before reading its request.
+The focused regression and full release suite pass after this fix. Formatting and `git diff --check` pass.
+No real version 6 catalog was generated. The approved local fixture run had no source-matched Docker and Cloudflare image inputs. No credential, upload, stable tag, or deployment was used.
+Issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) remains open until one source revision produces and verifies the real version 6 inputs and installer catalog.
+
 Master still has an older Cloudflare image job that reads `SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY` and `CLOUDFLARE_API_TOKEN` without the protected release environment.
 The follow-up uses the isolated variable `SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY` only in the protected release path.
 Master `673cf2719` has no reference to this new name.
@@ -110,7 +120,7 @@ At this readback, the protected environment had reviewer `influx6`, tag policy `
 No further credential request or staging upload is authorized in this follow-up.
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 237 issue records. GitHub lists 86 open and 151 closed.
+It tracks 238 issue records. GitHub lists 86 open and 152 closed.
 
 | Worker | Worktree | Responsibility |
 |---|---|---|
@@ -169,7 +179,7 @@ The Cloudflare producer builds an image without registry credentials and saves a
 
 The later package run [49214751101](https://github.com/ewe-studios/ewe_platform/actions/runs/49214751101) passed for macOS Arm64, Linux AMD64, Linux Arm64, and Windows AMD64 at `a69e6e61e`. The Mac archive was replaced with the run output. All four package archives and their sidecars now match the run. The private draft release has 36 assets. Remote readback matches every GitHub digest and all 18 checksum sidecars. It contains no generated preset catalog or test key. No tag was pushed.
 
-The local producer now builds the optimized Arm64 agent, pinned base image, and 384 MiB guest disk. The guest disk passes all five `e2fsck` stages. `debugfs` confirms the agent is a regular executable with mode 0755. The extracted disk binary matches the release binary at SHA-256 `00c088015ea392c62ce3153441263782d533dab42d7d2f7195e852ddce587c49`. Both Firecracker and libkrun archives pass their checksums. The hosted producer workflow and version 6 catalog still need a successful run. Staging repository names and credentials still need owner confirmation.
+The local producer now builds the optimized Arm64 agent, pinned base image, and 384 MiB guest disk. The guest disk passes all five `e2fsck` stages. `debugfs` confirms the agent is a regular executable with mode 0755. The extracted disk binary matches the release binary at SHA-256 `00c088015ea392c62ce3153441263782d533dab42d7d2f7195e852ddce587c49`. Both Firecracker and libkrun archives pass their checksums. The hosted producer workflow and version 6 catalog still need a successful run. The local fixture results above do not satisfy the real input gate.
 
 ### Model secret references
 
