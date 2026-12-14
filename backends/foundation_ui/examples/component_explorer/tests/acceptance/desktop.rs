@@ -18,6 +18,10 @@ use foundation_ui_native::{
 };
 use foundation_ui_wire::WireLimits;
 
+#[path = "desktop/components.rs"]
+mod components;
+#[path = "desktop/forms.rs"]
+mod forms;
 #[path = "fixtures/native_server_overlap.rs"]
 mod native_server_overlap;
 #[path = "desktop/overlap.rs"]
@@ -215,6 +219,8 @@ async fn scenario(
     if let Some(probe) = server_probe {
         return probe.run(&mut app, &ctx, &observer).await;
     }
+    components::settings(&mut app, &ctx, &observer).await?;
+    forms::forms(&mut app, &ctx, &observer).await?;
     check_focused_command(&mut app, &ctx, &observer).await?;
     check_other_cases(&mut app, &ctx, &observer).await?;
     if let Some(core) = local_core {

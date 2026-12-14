@@ -154,6 +154,9 @@ impl DesktopView {
         update: DesktopUpdate,
         receiving_mount: Option<u32>,
     ) -> Result<(), DesktopError> {
+        if update.operations.is_empty() {
+            return Ok(());
+        }
         let mut next = self.clone();
         for operation in update.operations {
             match operation {
@@ -221,8 +224,8 @@ impl DesktopView {
         let target = at_path(&mut self.0, &path);
         if placement.kind == PlacementKind::Swap {
             // A named control keeps its node identity and focus when only its properties change.
-            if target.kind == NodeKind::TEXT_INPUT
-                && content.kind == NodeKind::TEXT_INPUT
+            if target.is_text_field()
+                && target.kind == content.kind
                 && target.name.as_deref().is_some()
                 && target.name == content.name
             {
@@ -314,9 +317,6 @@ impl DesktopUpdate {
                     operations.push(decode_mutation(row)?);
                 }
             }
-        }
-        if operations.is_empty() {
-            return Err(malformed("Missing desktop view operations"));
         }
         Ok(Self {
             operations,
@@ -568,6 +568,7 @@ fn apply(
                     | NodeKind::TOGGLE
                     | NodeKind::CHECKBOX
                     | NodeKind::TEXT_INPUT
+                    | NodeKind::SEARCH_INPUT
                     | NodeKind::SUBMIT_BUTTON
                     | NodeKind::CANCEL_BUTTON
                     | NodeKind::SEGMENTED_CONTROL
@@ -604,10 +605,18 @@ fn apply(
                 (NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON, EventId::TAP) => {
                     node.tap = Some(reference);
                 }
-                (NodeKind::TEXT_INPUT | NodeKind::TOGGLE | NodeKind::CHECKBOX, EventId::CHANGE) => {
+                (
+                    NodeKind::TEXT_INPUT
+                    | NodeKind::SEARCH_INPUT
+                    | NodeKind::TOGGLE
+                    | NodeKind::CHECKBOX,
+                    EventId::CHANGE,
+                ) => {
                     node.change = Some(reference);
                 }
-                (NodeKind::TEXT_INPUT, EventId::SUBMIT) => node.submit = Some(reference),
+                (NodeKind::TEXT_INPUT | NodeKind::SEARCH_INPUT, EventId::SUBMIT) => {
+                    node.submit = Some(reference)
+                }
                 _ => {
                     return Err(DesktopError::Unsupported {
                         operation: "Invalid action binding for this desktop control",
@@ -721,12 +730,15 @@ fn set_property(
         (PropId::VALUE, PropValueT::Text(value))
             if matches!(
                 node.kind,
-                NodeKind::BUTTON | NodeKind::TEXT_INPUT | NodeKind::CANCEL_BUTTON
+                NodeKind::BUTTON
+                    | NodeKind::TEXT_INPUT
+                    | NodeKind::SEARCH_INPUT
+                    | NodeKind::CANCEL_BUTTON
             ) =>
         {
             node.value = value.v;
         }
-        (PropId::PLACEHOLDER, PropValueT::Text(value)) if node.kind == NodeKind::TEXT_INPUT => {
+        (PropId::PLACEHOLDER, PropValueT::Text(value)) if node.is_text_field() => {
             node.placeholder = value.v;
         }
         (prop, _) => {
@@ -951,6 +963,10 @@ impl DesktopNode {
                 state: self.state.clone(),
             },
         ))
+    }
+
+    pub(super) fn is_text_field(&self) -> bool {
+        matches!(self.kind, NodeKind::TEXT_INPUT | NodeKind::SEARCH_INPUT)
     }
 
     pub(super) fn text_input_event(&self, event_name: &str) -> EventInput {

@@ -120,32 +120,29 @@ impl LaunchAssets {
 }
 
 impl DesktopControl {
-    /// Focus the unique named button in this window.
+    /// Focus the unique named control in this window.
     ///
     /// # Errors
     /// The control is absent, ambiguous, disabled, or the window is closed.
     pub fn focus(&mut self, name: &str) -> Result<(), DesktopError> {
         self.with_surface(|surface, window, cx| {
-            let handle = surface
-                .button_focus
-                .get(&ButtonFocusKey::from(named(surface, name)?))
+            let node = named(surface, name)?;
+            let handle = focus_handle(surface, node)
                 .ok_or_else(|| failure("The named control has no focus handle"))?;
             window.focus(handle, cx);
             Ok(())
         })
     }
 
-    /// Check the current focus of the named button.
+    /// Check the current focus of the named control.
     ///
     /// # Errors
     /// The control is absent or the window is closed.
     pub fn is_focused(&mut self, name: &str) -> Result<bool, DesktopError> {
         self.with_surface(|surface, window, cx| {
-            let key = ButtonFocusKey::from(named(surface, name)?);
-            Ok(
-                surface.button_focus.get(&key) == window.focused(cx).as_ref()
-                    && surface.button_focus.contains_key(&key),
-            )
+            let node = named(surface, name)?;
+            let focused = window.focused(cx);
+            Ok(focus_handle(surface, node).is_some_and(|handle| Some(handle) == focused.as_ref()))
         })
     }
 
@@ -209,13 +206,41 @@ impl DesktopControl {
     /// # Errors
     /// The desktop window is closed or the focused control did not handle Enter.
     pub fn enter(&mut self) -> Result<(), DesktopError> {
+        if !self.dispatch_key("enter", None)? {
+            return Err(failure("The focused control did not handle Enter"));
+        }
+        Ok(())
+    }
+
+    /// Send each character to the focused control in this window.
+    ///
+    /// # Errors
+    /// The desktop window closed before the input was delivered.
+    pub fn type_text(&mut self, text: &str) -> Result<(), DesktopError> {
+        for character in text.chars() {
+            let key = character.to_string();
+            let name = if character == ' ' { "space" } else { &key };
+            self.dispatch_key(name, Some(key.clone()))?;
+        }
+        Ok(())
+    }
+
+    /// Send Backspace to the current focus in this window.
+    ///
+    /// # Errors
+    /// The desktop window closed before the input was delivered.
+    pub fn backspace(&mut self) -> Result<(), DesktopError> {
+        self.dispatch_key("backspace", None).map(|_| ())
+    }
+
+    fn dispatch_key(&mut self, key: &str, key_char: Option<String>) -> Result<bool, DesktopError> {
         AnyWindowHandle::from(self.window)
             .update(&mut self.cx, |_, window, cx| {
                 let result = window.dispatch_event(
                     PlatformInput::KeyDown(KeyDownEvent {
                         keystroke: Keystroke {
-                            key: "enter".into(),
-                            key_char: None,
+                            key: key.into(),
+                            key_char,
                             modifiers: Modifiers::default(),
                         },
                         is_held: false,
@@ -223,12 +248,9 @@ impl DesktopControl {
                     }),
                     cx,
                 );
-                if result.propagate {
-                    return Err(failure("The focused control did not handle Enter"));
-                }
-                Ok(())
+                !result.propagate
             })
-            .map_err(|error| failure(error.to_string()))?
+            .map_err(|error| failure(error.to_string()))
     }
 
     /// Read whether an action awaits its reply.
@@ -275,6 +297,16 @@ impl DesktopControl {
             })
             .map_err(|error| failure(error.to_string()))?
     }
+}
+
+fn focus_handle<'a>(surface: &'a Surface, node: &DesktopNode) -> Option<&'a gpui::FocusHandle> {
+    if !node.is_enabled() {
+        return None;
+    }
+    surface
+        .button_focus
+        .get(&ButtonFocusKey::from(node))
+        .or_else(|| surface.focus.get(&node.id()))
 }
 
 fn named<'a>(surface: &'a Surface, name: &str) -> Result<&'a DesktopNode, DesktopError> {

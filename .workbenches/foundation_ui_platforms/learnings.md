@@ -308,6 +308,15 @@ Replace only the attachment subtree so the editor keeps its draft and identity.
 The Chromium driver sends Enter down and up to the focused modal button. In this test it sends no character event or click.
 Use a trusted Space press to check the browser button's activation until the driver can reproduce Enter activation.
 
+## Send acceptance input within the owned window
+
+Use the mounted control's focus handle to target a switch or text field.
+Send characters and keys through the existing window event handler.
+Use the native accessibility service to read the displayed count and draft fields after the action.
+Keep screen reader speech separate from accessible text observations.
+A valid empty action reply keeps the mounted desktop view intact after a repeated submission.
+Start Sway with a short private runtime directory to keep the socket path within its limit.
+
 ## Count Explorer panels separately from cases
 
 The [registry comparison](source-map.md#explorer-reference-update) adds Reveal Tab Focus to the original 83 panels.

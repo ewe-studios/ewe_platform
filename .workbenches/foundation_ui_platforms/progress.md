@@ -392,6 +392,22 @@ It verifies the caption stays visible after the failed image load in Local and S
 [Browser shutdown issue #2272](https://github.com/ewe-studios/ewe_platform/issues/2272)
 See the [image evidence](stories/06-understand/evidence.md), [dialog evidence](stories/07-interrupt/evidence.md) and [attachment evidence](stories/08-edit/evidence.md).
 
+## Native Settings and Forms acceptance
+
+The desktop test opens the shared cases in the window that it owns.
+It sends Enter to the enabled switch and checks the native accessibility count after each change.
+The two locked cases keep zero changes. The test also checks reset.
+The form checks type into the named fields in the same window. They submit invalid and corrected quantities.
+The test compares both draft values through the native accessibility service.
+
+The macOS test executable links with Settings and Forms. Strict Explorer Clippy passes for both cases.
+Dark Tower passes all four Settings cases and three Forms cases in Local and Server on isolated X11 and Wayland.
+The live macOS, Windows, and mobile cases remain open.
+See the [native acceptance results](checks/native-settings-forms/progress.md).
+The component library also compiles for the Apple simulator, Android and WebAssembly.
+The usage guide now links new applications to the named controls and keeps the legacy browser examples available.
+The legacy export example passes its Rust documentation test.
+
 ## Explorer demonstration plan
 
 The owner agrees to keep eight stories and add 84 demonstrations.

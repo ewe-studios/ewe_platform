@@ -254,3 +254,67 @@ fn text_property(id: u32, prop: PropId, text: &str) -> OperationT {
     operation.ui = UiOperationT::SetProp(Box::new(row));
     operation
 }
+
+struct DesktopSearchView;
+
+#[foundation_ui_runtime::view_defaults(name = "desktop_search_contract")]
+impl RenderPlatform for DesktopSearchView {
+    async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
+        index_content(
+            ctx,
+            html! {
+                <Stack>
+                    <SearchInput id="find" a11y_label="Find components" placeholder="Find"
+                                 value="Checkbox" on:change={DesktopSearchView}/>
+                </Stack>
+            },
+        )
+        .await
+    }
+}
+
+// WHY: The component catalog starts with a search field.
+// WHAT: Keep its portable name, value, placeholder, and change action.
+#[valtron_test]
+async fn desktop_mounts_a_named_search_field() {
+    let mut actions = ActionRegistry::new();
+    actions
+        .register(DesktopSearchView)
+        .expect("Register the view");
+    let ctx = foundation_core::env::host();
+    ctx.store(ViewIds::default());
+    let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+    let bytes = core
+        .open_index::<DesktopSearchView>()
+        .await
+        .expect("Open the search view");
+    let limits = WireLimits::default();
+    let frame = OwnedFrame::new(bytes, &limits).expect("Verify the search frame");
+    let view = DesktopView::from_frame(&frame, &limits).expect("Mount the search frame");
+    let [field] = view.root().children() else {
+        panic!("Expected one search field");
+    };
+    assert_eq!(field.kind(), NodeKind::SEARCH_INPUT);
+    assert_eq!(field.name(), Some("find"));
+    assert_eq!(field.label(), Some("Find components"));
+    assert_eq!(field.placeholder(), Some("Find"));
+    assert_eq!(field.value(), Some("Checkbox"));
+    assert_eq!(field.change_action(), Some("host:desktop_search_contract"));
+}
+
+// WHY: An idempotent action can succeed without changing the mounted view.
+// WHAT: Apply an empty reply and still require a complete initial view.
+#[test]
+fn desktop_accepts_an_empty_reply_for_a_mounted_view() {
+    let limits = WireLimits::default();
+    let frame = desktop_frame([], &limits);
+    assert!(DesktopView::from_frame(&frame, &limits).is_err());
+
+    let mut view = sample_view(&limits);
+    view.apply_frame(&frame, &limits)
+        .expect("Accept the empty action reply");
+    let [text] = view.root().children() else {
+        panic!("Expected the mounted text");
+    };
+    assert_eq!(text.text(), Some("Notes"));
+}

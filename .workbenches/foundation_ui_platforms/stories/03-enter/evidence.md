@@ -9,9 +9,9 @@ The first accepted submission produces one order. Another submission leaves that
 
 | Scenario | Shared checks on macOS | Live host checks |
 | --- | --- | --- |
-| I see which quantity I can use | The native frame contract shows the range error and keeps both named fields. | Headless Chromium passes in Local and Server modes. Live native hosts remain open. |
-| My order uses the corrected quantity once | The native frame contract accepts 1,250 and keeps one order after a repeat submission. | Headless Chromium passes in Local and Server modes. Live native hosts remain open. |
-| Correct a number with trailing text | The native frame contract reports the quantity error and keeps both named fields. | Headless Chromium passes in Local and Server modes. Live native hosts remain open. |
+| I see which quantity I can use | The native frame contract shows the range error and keeps both named fields. | Headless Chromium and native Linux X11 and Wayland pass in Local and Server modes. |
+| My order uses the corrected quantity once | The native frame contract accepts 1,250 and keeps one order after a repeat submission. | Headless Chromium and native Linux X11 and Wayland pass in Local and Server modes. |
+| Correct a number with trailing text | The native frame contract reports the quantity error and keeps both named fields. | Headless Chromium and native Linux X11 and Wayland pass in Local and Server modes. |
 
 The Rust tests run the local examples and signed Server submissions with Desktop, iOS and Android frames.
 The desktop-enabled integration suite passes 18 tests.

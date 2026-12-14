@@ -655,24 +655,20 @@ impl Surface {
 
     fn edit_input(
         &mut self,
-        id: u32,
+        event: &EventInput,
         value: String,
         change: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.inputs.insert(id, value.clone());
+        self.inputs.insert(event.node_id, value.clone());
         cx.notify();
         if let Some(reference) = change {
             self.activate(
                 reference,
                 EventInput {
-                    node_id: id,
-                    event_name: "change".to_owned(),
                     value,
-                    checked: false,
-                    parent_node: 0,
-                    state: Vec::new(),
+                    ..event.clone()
                 },
                 window,
                 cx,
@@ -978,7 +974,7 @@ fn element(
         }
         return Some(image.into_any_element());
     }
-    if node.kind() == NodeKind::TEXT_INPUT {
+    if node.is_text_field() {
         let id = node.id();
         let value = surface
             .inputs
@@ -993,6 +989,7 @@ fn element(
         };
         let change = node.change_action().map(str::to_owned);
         let submit = node.submit_action().map(str::to_owned);
+        let change_event = node.text_input_event("change");
         let submit_event = node.text_input_event("submit");
         let mut field = style::apply(
             view.px_3()
@@ -1036,12 +1033,12 @@ fn element(
                     "backspace" => {
                         let mut value = view.input_value(id);
                         value.pop();
-                        view.edit_input(id, value, change.clone(), window, cx);
+                        view.edit_input(&change_event, value, change.clone(), window, cx);
                     }
                     "space" => {
                         let mut value = view.input_value(id);
                         value.push(' ');
-                        view.edit_input(id, value, change.clone(), window, cx);
+                        view.edit_input(&change_event, value, change.clone(), window, cx);
                     }
                     _ => {
                         let text = key
@@ -1053,7 +1050,7 @@ fn element(
                         if let Some(text) = text {
                             let mut value = view.input_value(id);
                             value.push_str(&text);
-                            view.edit_input(id, value, change.clone(), window, cx);
+                            view.edit_input(&change_event, value, change.clone(), window, cx);
                         }
                     }
                 }
@@ -1366,7 +1363,7 @@ fn collect_button_keys(node: &DesktopNode, out: &mut BTreeSet<ButtonFocusKey>) {
 }
 
 fn collect_input_ids(node: &DesktopNode, out: &mut Vec<u32>) {
-    if node.kind() == NodeKind::TEXT_INPUT && !node.is_hidden() {
+    if node.is_text_field() && !node.is_hidden() {
         out.push(node.id());
     }
     for child in node.children() {
@@ -1376,10 +1373,7 @@ fn collect_input_ids(node: &DesktopNode, out: &mut Vec<u32>) {
 
 /// Find the one enabled text field that shares the submit button's parent.
 fn find_input_in_parent<'a>(node: &'a DesktopNode, parent: u32) -> Option<&'a DesktopNode> {
-    if node.kind() == NodeKind::TEXT_INPUT
-        && node.parent() == parent
-        && node.submit_action().is_some()
-    {
+    if node.is_text_field() && node.parent() == parent && node.submit_action().is_some() {
         return Some(node);
     }
     node.children()
