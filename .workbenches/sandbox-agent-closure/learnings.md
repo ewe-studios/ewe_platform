@@ -244,3 +244,10 @@ The request backend refuses absent, empty, or invalid credentials before a key s
 A metadata source must be selected explicitly. A failed supplied source never selects metadata.
 
 [Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Template package verification
+
+The published UI traits version 0.0.7 does not export the template text check.
+The test workspace uses the newer local source.
+Verify the normalized package against registry dependencies to find this difference.
+Release internationalization, UI traits, and the template in dependency order.

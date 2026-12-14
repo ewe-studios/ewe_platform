@@ -19,7 +19,7 @@ futures-util = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 flatbuffers = { workspace = true }
-foundation_ui_traits = { path = "../foundation_ui_traits", version = "0.0.7" }
+foundation_ui_traits = { path = "../foundation_ui_traits", version = "0.0.8" }
 
 [dev-dependencies]
 futures-lite = { workspace = true }

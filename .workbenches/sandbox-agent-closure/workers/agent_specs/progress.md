@@ -541,3 +541,15 @@ The IPv4 and IPv6 server fixtures check the exact authority and unary result.
 All 20 locked HTTP/2 streaming tests pass on Apple Silicon, including six secure tests.
 
 [Issue 1577](https://github.com/ewe-studios/ewe_platform/issues/1577)
+
+### Template registry dependencies
+
+The template package requires the public text check from UI traits.
+The UI traits patch needs the internationalization package.
+Cargo verifies all three packages together with the locked dependency set.
+The internationalization suite passes 10 tests.
+The UI traits suite passes 16 tests.
+The template consumer suite passes 15 tests.
+All 37 affected lock files pass Cargo metadata checks.
+
+[Issue #2295](https://github.com/ewe-studios/ewe_platform/issues/2295)
