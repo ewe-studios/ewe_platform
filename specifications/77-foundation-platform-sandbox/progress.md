@@ -2466,5 +2466,6 @@ The signed test library also passes private sibling diagnosis, missing file reje
 [Task 03](../../.workbenches/sandbox-agent-closure/tasks/03-operator-and-runtime/task.md#recover-guests-with-published-services) defines the approved restart behavior.
 The implementation prepares direct launches with published Transmission Control Protocol (TCP) ports for reattachment.
 The Linux Arm64 driver suite passes 36 tests. The test container has loopback access only.
+The combined Linux Arm64 run passes 114 control tests with the manager source and tests from `6f2997491`.
 Issue [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) remains open pending the two-guest live restart check.
 The linked jail supervisor keeps its existing exit policy.
