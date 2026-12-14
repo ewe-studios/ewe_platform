@@ -101,3 +101,13 @@ The runtime request returns `UnsupportedCapability` before execution.
 All 15 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
 The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
 Hosted verification remains open.
+
+## Issue 956 local verification, 14 December 2026
+
+The allowed request and local redirect pass. A foreign host, changed port, credentials and foreign redirect fail before transport.
+The additional driver test rejects startup, wake and reattachment without confirmed enforcement.
+The broader local suite passes 109 of 110 checks twice. `driver_ignores_cpu_and_memory` expects eight virtual processors despite the limit of one.
+Issue 872 requires the limit check. The resource test is outside Task 05.
+All 16 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
+The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+Hosted verification remains open.
