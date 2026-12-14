@@ -16,7 +16,9 @@ use foundation_deployment_aws::kms::AwsKmsDeployment;
 use foundation_deployment_aws::Deployable as _;
 use foundation_netio::HttpClientBuilder;
 
-use crate::common::{has_live_value, test_ctx, with_test_resource};
+use crate::common::{
+    has_live_value, live_state_directory, test_ctx, with_live_test_state, with_test_resource,
+};
 
 /// The key encryption key (KEK) ID of both sealers. It is the same on purpose:
 /// the wrong-key case must reach the KMS, not stop at the sealer's own check.
@@ -69,11 +71,22 @@ async fn aws_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
     );
 
     let region = region();
-    let dir = tempfile::tempdir().expect("a temporary directory");
-    let client = foundation_deployment_aws::test_client(dir.path());
+    let dir = live_state_directory("ewe-live-aws-kms-", &std::env::temp_dir())
+        .expect("a live state directory");
+    let mut client = foundation_deployment_aws::test_client(dir.path());
+    Arc::get_mut(&mut client.state_store)
+        .expect("the live test owns the new state store")
+        .set_state_file_creator(foundation_nativeapis::native::vfs::create_new_owned_file);
     let deployment = AwsKmsDeployment::live(region.clone());
     let (ctx, env) = test_ctx();
-    let deployed = with_test_resource(
+    let store = deployment.store(&client);
+    let state_exists = async {
+        store
+            .get_typed::<serde_json::Value>("0")
+            .await
+            .map(|state| state.is_some())
+    };
+    let proof = with_test_resource(
         "the AWS KMS keys",
         deployment.deploy(0, client.clone()),
         |deployed| {
@@ -95,14 +108,16 @@ async fn aws_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
                     Err(KeyStoreError::Storage(message)) => {
                         eprintln!("the wrong AWS KMS key was refused: {message}");
                     }
-                    Err(other) => panic!("the wrong key was refused before the KMS call: {other}"),
+                    Err(other) => {
+                        panic!("the wrong key was refused before the KMS call: {other}")
+                    }
                 }
                 deployed
             }
         },
         || deployment.destroy(0, client),
-    )
-    .await;
+    );
+    let deployed = with_live_test_state(dir, state_exists, proof).await;
 
     let aad = b"record:ca:1";
 

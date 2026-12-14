@@ -11,6 +11,8 @@
 //! a reader never sees a torn file. `std::fs` operations inside the async `StateStore` methods. The files
 //! are small and local. Listings read the resource identifiers and sort them.
 
+use std::fs::{File, OpenOptions};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use futures_lite::StreamExt;
@@ -30,6 +32,7 @@ use crate::core::errors::{StorageError, StorageResult};
 /// Its futures complete on their first poll (local `std::fs`).
 pub struct FileStateStore {
     root_dir: PathBuf,
+    create_state_file: fn(&Path) -> io::Result<File>,
 }
 
 impl FileStateStore {
@@ -38,15 +41,23 @@ impl FileStateStore {
     /// Files are stored under `{project_dir}/.deployment/{project}/{stage}/`.
     #[must_use]
     pub fn new(project_dir: &Path, project: &str, stage: &str) -> Self {
-        Self {
-            root_dir: project_dir.join(".deployment").join(project).join(stage),
-        }
+        Self::with_root(project_dir.join(".deployment").join(project).join(stage))
     }
 
     /// Create a file state store with an explicit root directory.
     #[must_use]
     pub fn with_root(root_dir: PathBuf) -> Self {
-        Self { root_dir }
+        Self {
+            root_dir,
+            create_state_file: create_new_state_file,
+        }
+    }
+
+    /// Set the creator for the new file that receives state before the atomic rename.
+    ///
+    /// The creator must refuse an existing path. It can set access rights at creation.
+    pub fn set_state_file_creator(&mut self, create: fn(&Path) -> io::Result<File>) {
+        self.create_state_file = create;
     }
 
     fn resources_dir(&self) -> PathBuf {
@@ -143,10 +154,10 @@ impl FileStateStore {
         LockGuard::lock(lock)
     }
 
-    fn write_state(path: &Path, state: &ResourceState) -> StorageResult<()> {
+    fn write_state(&self, path: &Path, state: &ResourceState) -> StorageResult<()> {
         let content = serde_json::to_string_pretty(state)
             .map_err(|error| StorageError::Serialization(error.to_string()))?;
-        Self::write_atomically(path, content.as_bytes())
+        self.write_atomically(path, content.as_bytes())
     }
 
     /// Replace `path` with `content` so that a reader sees the whole old file
@@ -155,7 +166,7 @@ impl FileStateStore {
     /// `rename` it over the target (atomic on POSIX). The temp name does not end
     /// in `.json`, so listings never show it. A failed write removes the temp
     /// file.
-    fn write_atomically(path: &Path, content: &[u8]) -> StorageResult<()> {
+    fn write_atomically(&self, path: &Path, content: &[u8]) -> StorageResult<()> {
         use std::io::Write;
         use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -171,17 +182,11 @@ impl FileStateStore {
             NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
         ));
 
-        let written = (|| -> std::io::Result<()> {
-            {
-                let mut file = std::fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(&temp)?;
-                file.write_all(content)?;
-                file.sync_all()?;
-            }
-            std::fs::rename(&temp, path)
-        })();
+        let written = {
+            let mut file = (self.create_state_file)(&temp)?;
+            file.write_all(content).and_then(|()| file.sync_all())
+        };
+        let written = written.and_then(|()| std::fs::rename(&temp, path));
         if let Err(e) = written {
             let _ = std::fs::remove_file(&temp);
             return Err(e.into());
@@ -193,6 +198,10 @@ impl FileStateStore {
         std::fs::File::open(dir)?.sync_all()?;
         Ok(())
     }
+}
+
+fn create_new_state_file(path: &Path) -> io::Result<File> {
+    OpenOptions::new().write(true).create_new(true).open(path)
 }
 
 /// A stream over already-computed results.
@@ -282,7 +291,7 @@ impl StateStore for FileStateStore {
             self.find_legacy(resource_id)?
                 .map_or(current, |(legacy, _)| legacy)
         };
-        Self::write_state(&path, &state.with_id(resource_id))
+        self.write_state(&path, &state.with_id(resource_id))
     }
 
     async fn set_if_version(
@@ -299,7 +308,7 @@ impl StateStore for FileStateStore {
         if current != expected {
             return Ok(false);
         }
-        Self::write_state(&path, &state.with_id(resource_id))?;
+        self.write_state(&path, &state.with_id(resource_id))?;
         Ok(true)
     }
 

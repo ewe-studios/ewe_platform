@@ -1128,6 +1128,33 @@ fn owned_mode(_metadata: &std::fs::Metadata, _forbidden_mode: u32) -> bool {
     true
 }
 
+/// Create a new regular file with access for its owner only.
+///
+/// The caller supplies a path inside a directory it controls.
+/// # Errors
+/// Returns an error when the path exists or the platform cannot create the file.
+pub fn create_new_owned_file(path: &Path) -> std::io::Result<std::fs::File> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(path)
+    }
+    #[cfg(windows)]
+    {
+        super::windows_private_file::create(path)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = path;
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+}
+
 #[cfg(unix)]
 fn open_owned_read(path: &Path) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt as _;
