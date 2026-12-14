@@ -219,3 +219,9 @@ If the old language reply replaces the entire view, it can restore the old list.
 Use the named browser markup update with a retained file region. Send file changes to their separate named target.
 The browser updates the language and direction on the view and keeps the focused command.
 Pause the producer and the language reply separately to test both arrival orders. See [issue 2270](https://github.com/ewe-studios/ewe_platform/issues/2270).
+
+## Use the declared input type in a typed action
+
+The view defaults macro supplies a string input when an action omits its input type.
+A typed action reference must use that input type. The paused switch draft used the unit type and blocked the native integration target.
+The archived follow-up corrects both references. The active target compiles after the pause. See [issue 2276](https://github.com/ewe-studios/ewe_platform/issues/2276).

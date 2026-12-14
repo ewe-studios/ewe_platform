@@ -40,7 +40,10 @@ The iOS run covers those visible steps of `focused-command`.
 The accessibility snapshot reports Fichier as an enabled button. It reports File as static text.
 Native keyboard focus and spoken output remain open.
 Both iOS modes move the command to the right in Arabic. A tap in French opens the menu once.
-The simulator accepts key input. No result yet shows the File command retain keyboard focus or activate by Enter.
+The native XCTest runner sends Tab to both installed apps. The focus property stays false with Full Keyboard Access off and on.
+Both apps show Fichier after the language change. The menu stays closed after Space in both XCTest and the direct simulator input check.
+The direct simulator check detects no change in the File button image after ten Tab keys per mode.
+Live keyboard focus retention and Return remain open on iOS.
 VoiceOver speech requires a separate Apple device check.
 The on-device iOS fixture builds both library slices and runs on the same simulator.
 Real taps verify its catalog, French labels, private file name, menu activation and file refresh.

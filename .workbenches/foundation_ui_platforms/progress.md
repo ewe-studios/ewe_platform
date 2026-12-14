@@ -263,3 +263,10 @@ The stream fixture uses the real action dispatcher and browser assets.
 Five Chromium tests, six explorer integration tests and 23 Hypertext Transfer Protocol (HTTP) integration tests pass on macOS.
 Local and native overlap, spoken output and the remaining host checks stay open in the [story evidence](stories/01-read-in-my-language/evidence.md).
 See [issue 2270](https://github.com/ewe-studios/ewe_platform/issues/2270).
+
+## Keep the shared switch draft paused
+
+The paused Story 02 changes are out of the active source tree.
+The assigned worktree keeps the current originals and a replayable patch under `.artefacts/foundation-ui-platforms/paused-switch-isolation-2026-12-14/`.
+The replay matches all 21 originals. The active lockfile passes Cargo metadata and the native integration target compiles.
+Keep the existing Choose fixture until Story 01 passes its release checks. See [issue 2276](https://github.com/ewe-studios/ewe_platform/issues/2276).

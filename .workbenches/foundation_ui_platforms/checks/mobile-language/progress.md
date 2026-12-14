@@ -53,6 +53,24 @@ The check cannot confirm that Tab selects the command or Space opens its menu.
 The check restores the previous keyboard settings and French preview.
 A physical Apple device must confirm VoiceOver speech.
 
+### Apple keyboard test with XCTest
+
+The generated XCTest runner opens the two installed Explorer apps on the assigned iOS 27 simulator.
+Each test locates the File button and sends up to eight Tab keys to that app.
+With Full Keyboard Access off and on, both tests fail at the first focus check. They stop before the French change and Return.
+The macOS guard reports the same foreground process through both tests. The dedicated simulator preview returns to the French menu.
+See `baseline.xcresult` and `fka205.xcresult` under `.artefacts/foundation-ui-platforms/language/ios-keyboard-probe/`.
+
+A second XCTest check captures the full simulator screen and sends Space after a tap selects French.
+Both modes show Fichier and the file named File. The focus property stays false and the command has no visible focus ring.
+The menu stays closed after Space. See `space.xcresult`, `space-local-sequence.png` and `space-server-sequence.png`.
+
+The direct simulator input check sends ten Tab keys per mode. Each File button crop stays identical to its initial capture.
+The accessibility focus field stays false. One Space after the French change leaves the menu closed in both modes.
+See `raw-device/` and `raw-xcodebuild.log` in the same probe directory.
+The guard reports the same Mac foreground process. The check restores Full Keyboard Access to Off and returns the preview to French.
+Keyboard focus, Return activation and VoiceOver speech need separate passing checks.
+
 ## Android verification after the change
 
 The Android 16 emulator runs both applications with the new renderer and native library.
