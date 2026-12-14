@@ -174,3 +174,44 @@ Use the current native host and the existing certificate client.
 Set a sixty-second minimum between activity writes in the trust configuration.
 Use an injected wall clock to check a first authenticated call, a second call before the limit, and a call at the limit.
 Revoke the certificate and verify that the same connection cannot authenticate its next call.
+
+## Accepted Cloudflare creation verification
+
+[Issue #2324](https://github.com/ewe-studios/ewe_platform/issues/2324) tracks the gap.
+The current streamed response owns the preparation future.
+The Worker gives each retry a new identifier.
+
+Use the existing Worker host spawner for bounded creation after acceptance.
+Keep the response in its originating Durable Object.
+Persist the authenticated owner and operation identity before sending the acceptance event.
+Look up an existing accepted operation before a retry can start another launch.
+Repeat requests with different input must return a conflict.
+Use an existing stable request identifier only if it identifies the same operation across retries.
+Keep existing clients compatible when no retry identifier is supplied.
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Worker
+    participant Object as Durable Object
+    Client->>Worker: Send authenticated Create
+    Worker->>Object: Find or create owner-scoped operation
+    Object->>Object: Validate and persist accepted identity
+    Object-->>Client: Observe the accepted operation
+    Client--xObject: Stop waiting
+    Object->>Object: Continue within the execution budget
+    Client->>Worker: Retry or retrieve the accepted operation
+    Worker-->>Client: Return the same sandbox identity
+```
+
+The caller can stop waiting without stopping the accepted operation.
+
+Keep three separate controls.
+
+- Before acceptance, cancel a disconnected request without publishing an operation.
+- After acceptance, close only the response when the observer disconnects.
+- After an explicit owner cancellation, stop and clean up the selected incomplete operation.
+
+Use a local fixture to hold launch between acceptance and readiness.
+Check a lost acknowledgement, duplicate retry, failed launch, and cancellation racing completion.
+Verify that another owner cannot observe, retry or cancel the operation.
