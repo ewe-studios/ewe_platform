@@ -860,7 +860,7 @@ impl TimeField {
             self.action.clone(),
         )
         .with_utility_classes(TIME_SEGMENT_CLASS)
-        .with_value(segment.to_owned())
+        .with_value(String::from(segment))
         .render(self.enabled);
         let mut value_text = Html::new();
         value_text.text = Some(format!("{value:02}").into());

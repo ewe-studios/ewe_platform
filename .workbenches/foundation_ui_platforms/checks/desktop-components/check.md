@@ -95,6 +95,19 @@ See the [form keyboard results](../desktop-form-keyboard/progress.md) and
 the [navigation focus results](../desktop-navigation-focus/progress.md).
 The visual suite also verifies the same named Icon action on vocabulary 17 and 18.
 
+## Windows input and navigation follow-up
+
+On 15 December 2026, the package-scoped hosted Windows job tests signed revision
+`6599e2052e2a4d8244fb127bb6a9b184debe637a`.
+Desktop Language passes 53, Desktop Visual Components passes 54, and Native Integration passes 39.
+No tests are ignored. Hello passes two, Greeting passes four, and Inspection passes three.
+
+The overall job fails in the default, `app`, `tasks`, and `android-device-host,tasks` runs.
+Each run reports compiler error E0599 in the TimeField segment label action.
+The allocation-only build has no `ToOwned` trait in its prelude.
+[Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/49362172339/job/151932696794)
+[Issue #2392](https://github.com/ewe-studios/ewe_platform/issues/2392)
+
 ## Editor, collection, and decoration follow-ups
 
 On 15 December 2026, the same simulated desktop command passes 159 tests on macOS and Dark Tower Linux.
