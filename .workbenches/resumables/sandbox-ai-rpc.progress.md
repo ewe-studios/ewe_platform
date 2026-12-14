@@ -2,7 +2,7 @@
 
 15 December 2026 · master `ff0e58a2` · Open draft [#2361](https://github.com/ewe-studios/ewe_platform/pull/2361)
 
-This queue covers 237 issues. GitHub lists 87 open and 150 closed.
+This queue covers 237 tracked issues. GitHub lists 86 open and 151 closed.
 Open issues by severity are 16 high, 40 medium, 30 low, and 1 unspecified.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
@@ -532,12 +532,12 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Closed | `host_specs` | Exact master `c090346bc` passes all 30 `cli,testing` Create tests, including all three reported cases. | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Closed | `host_specs` | Master package and CLI checks pass. Unrelated image import ordering remains outside this issue. | Malformed sandbox create arguments break dependent package builds |
 | [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Closed | `host_specs` | Both strict all-targets Clippy profiles pass on master and the integrated branch. | Sandbox Clippy fails in feature combinations without the CLI |
-| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Open | `host_specs` | Draft Linux strict profiles pass for Cloudflare, slave CLI, and image importer features. The image importer passes 15/15 tests. Keep open until master verification. | Sandbox finite feature profiles expose strict Clippy failures |
+| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Open | `host_specs` | Draft passes seven strict Linux profiles and 16 focused tests. Keep open until exact master verification. | Sandbox finite feature profiles expose strict Clippy failures |
 | [#2128](https://github.com/ewe-studios/ewe_platform/issues/2128) | high | Closed | `host_specs` | Draft Clippy passed | Check the static libkrun archive request without a constant assertion |
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Closed | `host_specs` | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
 | [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Closed | `host_specs` | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |
 | [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Closed | `host_specs` | The strict runner check passes on master `c090346bc` with `cli,libkrun-runner` and all targets. | Initialize the retained libkrun firmware handle |
-| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Open | `host_specs` | Both exact strict profiles pass on the integrated draft. The image importer passes 15 tests and the registry passes 7. Keep open for hosted verification. | Restore strict lint checks for two sandbox CLI profiles |
+| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Open | `host_specs` | Both Apple Silicon strict profiles pass. The dynamic private-libkrun smoke test passes 1/1 on Apple Silicon and Linux AMD64. Keep open until exact master verification. | Restore strict lint checks for two sandbox CLI profiles |
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Closed | `host_specs` | Draft profile checks passed | Gate the guest download fixture by the image installer |
 | [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Closed | `host_specs` | Draft physical verification passed | Lease the private writable disk for a jailed Firecracker image import |
 | [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Closed | `host_specs` | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |
@@ -554,7 +554,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Closed | `host_specs` | Draft Windows cross-check passed | Windows build leaves ShutdownRequested unused in the HTTP server |
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Open | `host_specs` | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
 | [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Closed | `host_specs` | Hosted and Tower checks passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
-| [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Open | `host_specs` | Tower strict check passed | Installer Linux test helpers fail the strict lint gate |
+| [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Closed | `host_specs` | Exact master installer profile passes with `--no-default-features --features default,docker-tests`. | Installer Linux test helpers fail the strict lint gate |
 
 ## tower_checks
 

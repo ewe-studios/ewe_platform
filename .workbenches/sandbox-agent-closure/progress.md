@@ -110,7 +110,7 @@ At this readback, the protected environment had reviewer `influx6`, tag policy `
 No further credential request or staging upload is authorized in this follow-up.
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 237 issue records. GitHub lists 87 open and 150 closed.
+It tracks 237 issue records. GitHub lists 86 open and 151 closed.
 
 | Worker | Worktree | Responsibility |
 |---|---|---|
@@ -151,6 +151,16 @@ Issue #1736 is closed after this master check. Issues #1660 and #1701 are also c
 Issue #1581 stays open until the draft fix reaches master. Issues #1626 and #1629 are closed after their exact profile and package checks pass.
 Issues #2281 and #2283 are open under `agent_specs`. Their fixes await consolidation and master verification.
 [Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859306) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859324) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
+
+### Strict lint follow-up on 15 December 2026
+
+Draft PR [#2361](https://github.com/ewe-studios/ewe_platform/pull/2361) contains the #1581 and #2132 lint repairs.
+The #1581 topic passes seven strict Linux profiles and 16 focused tests.
+The #2132 patch `5d6cc0f9` passes both strict Apple Silicon profiles.
+The dynamic private-libkrun smoke test passes 1/1 on Apple Silicon and Linux AMD64.
+Keep #1581 and #2132 open until exact master verification.
+Issue #1588 is closed after the exact master installer profile passes.
+The current Plan blocker remains the unrelated Component Explorer lockfile under #2318.
 
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
 The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) passes its plan and hosted boot.
