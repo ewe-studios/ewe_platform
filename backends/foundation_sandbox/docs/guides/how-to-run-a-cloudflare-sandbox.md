@@ -121,3 +121,16 @@ Expect `cloudflare-project-a-python`. The host selects the saved service port.
 An anonymous request or a different user cannot read the private reply.
 After the check, run `ewe_sandbox stop --host edge --name verified` as the owner.
 The local macOS check uses an in-memory service. It does not contact a hosted Worker.
+
+## Filesystem snapshots
+
+Use a preview library host with two sandbox handles. The source guest needs the tape archive utility (`tar`).
+The destination guest needs the unpack operation and permission to set file owners.
+Create an empty directory on the fresh guest first.
+Pause application writes while you export the source directory.
+On the host, pass the stream from `export_snapshot` with `SnapshotKind::Filesystem` to `restore_snapshot`.
+Wait for completion before you use the restored files. Discard a partial destination if the operation fails.
+Compare the files, owners, groups and permissions in the destination guest.
+Stop both disposable sandboxes with the client commands above.
+A runtime snapshot would also save running processes. The provider returns `UnsupportedCapability` for that request.
+The operator has no Cloudflare snapshot subcommand.

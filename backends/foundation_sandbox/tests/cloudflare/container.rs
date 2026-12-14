@@ -595,3 +595,81 @@ fn private_service_checks_saved_owner_before_fetch() {
         assert_eq!(h.container.fetches().last(), Some(&8080));
     });
 }
+
+#[cfg(all(unix, feature = "artifacts"))]
+/// See [the snapshot guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#filesystem-snapshots).
+#[test]
+fn filesystem_snapshot_preserves_ownership_permissions_and_contents() {
+    use foundation_sandbox::shared::cloudflare::snapshot::{
+        export_snapshot, restore_snapshot, SnapshotKind,
+    };
+    use foundation_sandbox::shared::control::testing::SlaveCall;
+    use std::os::unix::fs::MetadataExt;
+    let source = Harness::new(97, true, false);
+    let mut target = Harness::new(98, true, false);
+    target.host.config = Arc::new(support::config().with_name("def456def456"));
+    let from = support::planner(&source, Some(source.id()));
+    let to = support::planner(&target, Some(target.id()));
+    let original = block_on(from.sandboxes().create(support::spec())).expect("source");
+    let fresh = block_on(to.sandboxes().create(support::spec())).expect("target");
+    assert_ne!(original.id(), fresh.id());
+    assert!(
+        matches!(support::error_of(block_on(export_snapshot(&original,"/data",SnapshotKind::Runtime)),"runtime"),SandboxError::UnsupportedCapability{capability} if capability=="runtime_snapshot")
+    );
+    let mut header = tar::Header::new_ustar();
+    let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).expect("worktree directory");
+    let metadata = root.path().metadata().unwrap();
+    header.set_uid(metadata.uid().into());
+    header.set_gid(metadata.gid().into());
+    header.set_mode(0o640);
+    header.set_size(5);
+    let mut writer = tar::Builder::new(Vec::new());
+    writer
+        .append_data(&mut header, "report.txt", &b"hello"[..])
+        .unwrap();
+    let archive = writer.into_inner().unwrap();
+    source.scripted.with_exec_events(vec![
+        ExecEventKind::Started { pid: 1 },
+        ExecEventKind::Stdout {
+            data: archive[..300].to_vec(),
+        },
+        ExecEventKind::Stdout {
+            data: archive[300..].to_vec(),
+        },
+        ExecEventKind::Exit {
+            code: Some(0),
+            signal: None,
+        },
+    ]);
+    let stream = block_on(export_snapshot(
+        &original,
+        "/data",
+        SnapshotKind::Filesystem,
+    ))
+    .expect("export");
+    block_on(restore_snapshot(&fresh, "/restored", stream)).expect("restore");
+    let bytes: Vec<_> = target
+        .scripted
+        .calls()
+        .into_iter()
+        .filter_map(|call| match call {
+            SlaveCall::UnpackChunk { data, .. } => Some(data),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(bytes, archive);
+    foundation_sandbox::native::unpack::unpack(
+        bytes.as_slice(),
+        root.path(),
+        &Default::default(),
+        &Default::default(),
+    )
+    .expect("apply with the guest unpacker");
+    let restored = root.path().join("report.txt");
+    let actual = restored.metadata().unwrap();
+    assert_eq!(actual.uid(), metadata.uid());
+    assert_eq!(actual.gid(), metadata.gid());
+    assert_eq!(actual.mode() & 0o777, 0o640);
+    assert_eq!(std::fs::read(restored).unwrap(), b"hello");
+}

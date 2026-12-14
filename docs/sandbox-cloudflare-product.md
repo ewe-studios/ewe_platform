@@ -198,7 +198,7 @@ async function exec(base: string, token: string, id: string): Promise<void> {
 | Inactivity time-out | The idle alarm of feature 07 | equal |
 | `container.destroy()` | `SandboxHandle::stop` | equal |
 | `getTcpPort(port).fetch` to a program in the sandbox | [Private service fetch](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services) | The owner can reach the configured service port. |
-| `snapshotContainer` | none | gap (requirements section 7.3: snapshots) |
+| `snapshotContainer` | [Filesystem snapshots](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#filesystem-snapshots) | Runtime state is unavailable. |
 | `interceptOutboundHttp` | none | gap (requirements section 7.3: egress allow list) |
 | `S3Mount`, `DirectoryBackup` | none | gap; an application can use the package beside this crate in the same image, because the shim is still there |
 

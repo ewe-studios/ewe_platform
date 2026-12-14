@@ -2342,3 +2342,8 @@ See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.
 
 The Access service route checks the saved owner and service port before it forwards the request.
 See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.
+
+## Portable filesystem snapshots, issue 955
+
+The host can export a guest directory and restore the archive into a fresh guest. Runtime state remains unsupported.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.
