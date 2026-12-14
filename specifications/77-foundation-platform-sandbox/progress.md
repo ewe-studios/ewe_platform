@@ -2370,3 +2370,16 @@ See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.
 The Worker selects two configured pinned images through one endpoint.
 The macOS fixture starts both Linux containers and verifies different replies and image digests.
 See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the result.
+
+## Imported image run commands
+
+The local operator runs the stored command when the caller omits the program.
+An explicit program takes priority.
+The operator releases the guest when its image has no stored command.
+
+On Apple Silicon, the operator fixture passes three cases with the change.
+It checks an explicit override, a stored command, and cleanup when the command is missing.
+It also checks usage errors before guest creation for remote runs and runs without an image.
+The [unmodified master revision](https://github.com/ewe-studios/ewe_platform/commit/673cf2719caa51689373e2ee98d313f55695c64f) passes both earlier command-line cases.
+
+[Image import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) · [Issue #2287](https://github.com/ewe-studios/ewe_platform/issues/2287)

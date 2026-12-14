@@ -101,24 +101,32 @@ The last list omits `imported-root`.
 
 Use the operator on the execution host. The host needs Docker Engine for the import
 and a configured guest driver for the run. Make sure the image tag names an image
-for the host architecture. In this example, the image includes `/bin/sh`.
+for the host architecture. Use a preview operator with support for stored image commands.
+In this example, the image includes `/bin/sh` and its stored command prints `ready`.
 
 ```sh
 ewe_sandbox image import docker:example-local --no-pull --tag imported-example
 ewe_sandbox image list
-ewe_sandbox run --image imported-example --network none -- /bin/sh -c 'echo ready'
+ewe_sandbox run --image imported-example
+ewe_sandbox run --image imported-example -- /bin/sh -c 'echo override'
 ewe_sandbox image rm imported-example
 ```
 
-The list shows the image key, architecture, and source. The run prints `ready`.
+The list shows the image key, architecture, and source.
+The first run prints `ready`. The explicit command takes priority and prints `override`.
 The last command removes the imported image.
+
+If the image has no stored command, supply one after `--`.
+The operator reports usage status 64 and releases the sandbox if that command is missing.
+Runs through a control-plane endpoint also require an explicit command.
 
 ## Verification
 
 On Apple Silicon, the operator image flow test checks import, list, local run, and removal.
 It uses a fake Docker Engine and a simulated guest.
 The test checks the selected disk, the explicit command, and its exit status.
-The tar control checks that a Docker configuration error does not prevent a local archive import.
+The stored command test checks the imported arguments and the guest exit status.
+The tar test checks local import without Docker and verifies cleanup after a missing command.
 
 [Operator image flow test](../../tests/images/import/cli_flow.rs)
 

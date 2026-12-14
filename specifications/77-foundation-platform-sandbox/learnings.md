@@ -3323,3 +3323,10 @@ A host needs the saved record to restore a backup after restart. Keep this recor
 
 Existing sandbox identifiers use a fixed format. Store the alternate class in the index to preserve that format.
 Docker saves compressed layers in some image archives. Compare each uncompressed layer digest with the image configuration.
+
+## Commands from imported images
+
+The local sandbox handle supplies its verified image manifest.
+Reuse that handle to resolve the command and stop the sandbox if the manifest has no command.
+Use one simulated guest per successful run in the command-line regression.
+This gives each assertion its own scripted exit and cleanup record.
