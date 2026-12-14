@@ -31,6 +31,32 @@ EWE_EXPLORER_DESKTOP_MODE=server cargo test --locked --profile uat \
 Set `$env:EWE_EXPLORER_DESKTOP_MODE = 'local'` in PowerShell before the first Windows command.
 Set the value to `'server'` before the second command.
 
+## Run both modes in continuous integration
+
+Continuous integration (CI) registers the Explorer target as a desktop test.
+The test starts each mode in a separate process. It requires an exit code of zero and a success receipt for each mode.
+Set `EWE_EXPLORER_DESKTOP_TIMEOUT_SECONDS` to change the 90-second limit per mode.
+If a child exceeds its limit, the parent stops that child and fails the check.
+
+Use `EWE_EXPLORER_DESKTOP_MODE=all` on an isolated Linux display or an isolated Windows console.
+GitHub-hosted runners select both modes automatically. A hosted macOS runner uses the nonactivating panel.
+A local macOS run still requires the guarded, single-mode procedure below.
+
+After the candidate reaches the branch on GitHub, select only the Explorer package.
+
+```sh
+gh workflow run check.yaml --ref feature/ui-gallery-foundations -f packages=component_explorer
+```
+
+The existing workflow runs the selected package on the supported hosts.
+The Windows shard uses Windows Server 2025, Microsoft Visual C++ (MSVC), and the pinned Rust toolchain.
+The desktop test uses the GPUI Direct3D 11 renderer and reads named controls through Windows UI Automation.
+[Prior Windows desktop run on the same runner image](https://github.com/ewe-studios/ewe_platform/actions/runs/48476010394/job/148918928870)
+
+The registered command passes on both Linux displays. Each result includes both success receipts.
+The worktree logs are `.gallery-acceptance.local/explorer-desktop/tower-ci-package-{x11,wayland}.log`.
+Strict Clippy passes for the Explorer target. The process probe verifies a missing receipt, an error exit, and timeout cleanup.
+
 ## Desktop results
 
 The initial native run rejects portable heading, scroll and padding data.

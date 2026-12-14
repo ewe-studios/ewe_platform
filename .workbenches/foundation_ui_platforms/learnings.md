@@ -225,3 +225,11 @@ Pause the producer and the language reply separately to test both arrival orders
 The view defaults macro supplies a string input when an action omits its input type.
 A typed action reference must use that input type. The paused switch draft used the unit type and blocked the native integration target.
 The archived follow-up corrects both references. The active target compiles after the pause. See [issue 2276](https://github.com/ewe-studios/ewe_platform/issues/2276).
+
+## Require proof from each native Explorer process
+
+The native test opens one owned window in each child process.
+The parent checks the child's exit code and a success receipt that names the mode.
+An exit code of zero alone cannot prove that the platform reached the end of the scenario.
+Keep the watchdog active until the receipt arrives. Stop an overdue child through its own process handle.
+Use the existing desktop test registration. It adds the target to the isolated display check and the full hosted platform runs.

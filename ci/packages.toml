@@ -537,6 +537,7 @@ runs = ["", "--no-default-features"]
 # Default Rust tests exercise the application frames on every operating system.
 # Live acceptance requires a prepared browser or an isolated desktop display.
 runs = [""]
+desktop-tests = [{ target = "desktop_acceptance", features = ["desktop-acceptance"] }]
 
 [packages.ui_todo]
 browser-preparation = true

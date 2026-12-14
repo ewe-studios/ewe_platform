@@ -17,13 +17,26 @@ use foundation_ui_native::{
 };
 use foundation_ui_wire::WireLimits;
 
+#[path = "desktop/runner.rs"]
+mod runner;
+
 type TestResult = Result<(), Box<dyn std::error::Error + Send + Sync>>;
 const INITIAL_VIEW: &str = "component_catalog";
 
 #[foundation_core::valtron::valtron(seed = 0)]
 fn main() -> TestResult {
-    let mode = std::env::var("EWE_EXPLORER_DESKTOP_MODE")
-        .map_err(|_| "Set EWE_EXPLORER_DESKTOP_MODE to local or server on an isolated display")?;
+    match std::env::var("EWE_EXPLORER_DESKTOP_MODE").as_deref() {
+        Ok("local") => run_window("local"),
+        Ok("server") => run_window("server"),
+        Ok("all") => runner::run(),
+        Err(std::env::VarError::NotPresent) if runner::dedicated_runner() => runner::run(),
+        _ => Err(
+            "Set EWE_EXPLORER_DESKTOP_MODE to local, server, or all on an isolated display".into(),
+        ),
+    }
+}
+
+fn run_window(mode: &'static str) -> TestResult {
     if cfg!(target_os = "macos") && std::env::var("EWE_EXPLORER_MAC_PANEL").as_deref() != Ok("1") {
         return Err("Set EWE_EXPLORER_MAC_PANEL=1 only for an approved, guarded panel test".into());
     }
@@ -36,7 +49,6 @@ fn main() -> TestResult {
         ..Default::default()
     };
     let scenario_ctx = ctx.clone();
-    let scenario_mode = mode.clone();
     let launch = LaunchAssets::new(
         BundledLaunchAssets {
             png: include_bytes!("../../public/splash.png"),
@@ -45,12 +57,12 @@ fn main() -> TestResult {
         },
         "Component explorer",
     )
-    .with_test_scenario(|control| async move {
+    .with_test_scenario(move |control| async move {
         let result = scenario(control, scenario_ctx).await;
         match &result {
-            Ok(()) => println!("Desktop language cases passed in {scenario_mode} mode"),
+            Ok(()) => println!("{}", runner::receipt(mode)),
             Err(error) => {
-                eprintln!("Desktop language cases failed in {scenario_mode} mode: {error}");
+                eprintln!("Desktop language cases failed in {mode} mode: {error}");
                 // AppKit can terminate the process before the host returns the error.
                 #[cfg(target_os = "macos")]
                 std::process::exit(1);
@@ -60,7 +72,7 @@ fn main() -> TestResult {
     });
     let theme = GeneratedTheme::from_static("", &[]);
 
-    match mode.as_str() {
+    match mode {
         "local" => {
             component_explorer::install(&ctx);
             let core = NativeCore::builder(

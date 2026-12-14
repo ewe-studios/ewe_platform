@@ -270,3 +270,12 @@ The paused Story 02 changes are out of the active source tree.
 The assigned worktree keeps the current originals and a replayable patch under `.artefacts/foundation-ui-platforms/paused-switch-isolation-2026-12-14/`.
 The replay matches all 21 originals. The active lockfile passes Cargo metadata and the native integration target compiles.
 Keep the existing Choose fixture until Story 01 passes its release checks. See [issue 2276](https://github.com/ewe-studios/ewe_platform/issues/2276).
+
+## Explorer desktop test registration
+
+The [desktop evidence](stories/01-read-in-my-language/desktop-evidence.md#run-both-modes-in-continuous-integration) records the existing hosted workflow and its Explorer package selector.
+The Linux replay runs `foundation-ci run-many --step desktop-test component_explorer` under the project display wrapper.
+Both modes pass in isolated X11 and Wayland sessions on Dark Tower.
+Both parent runs verify the two child exit codes and success receipts.
+A separate process probe also rejects a missing receipt, an error exit with a receipt, and a timed-out process.
+The Windows and hosted macOS results remain open until the package run completes.

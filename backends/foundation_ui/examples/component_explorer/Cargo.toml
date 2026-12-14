@@ -65,6 +65,7 @@ path = "tests/integration/mod.rs"
 name = "desktop_acceptance"
 path = "tests/acceptance/desktop.rs"
 harness = false
+test = false
 required-features = ["desktop-acceptance"]
 
 [lints]
