@@ -2,8 +2,8 @@
 
 15 December 2026 · master `ff0e58a2` · Open draft [#2361](https://github.com/ewe-studios/ewe_platform/pull/2361)
 
-This queue covers 237 tracked issues. GitHub lists 86 open and 151 closed.
-Open issues by severity are 16 high, 39 medium, 30 low, and 1 unspecified.
+This queue covers 237 tracked issues. GitHub lists 85 open and 152 closed.
+Open issues by severity are 15 high, 39 medium, 30 low, and 1 unspecified.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
@@ -261,7 +261,7 @@ The sandbox image verification Task 02 is approved and complete. Master includes
 
 ## Ownership
 
-The current register covers 237 issues. GitHub lists 86 open and 151 closed.
+The current register covers 237 issues. GitHub lists 85 open and 152 closed.
 The coordinator assigns work to the named worker. The host worker integrates reviewed changes.
 
 | Worker | Worktree | Responsibility |
@@ -637,7 +637,7 @@ Issue #2295 is outside this sandbox and dependency handoff.
 | [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310) | high | Open | `agent_specs` | `agent_specs` owns the Tasks package compatibility check. | Tasks 0.1.2 changes the public Context type under an existing caret pin |
 | [#2311](https://github.com/ewe-studios/ewe_platform/issues/2311) | medium | Open | `agent_specs` | `agent_specs` owns the catalog package compatibility check. | Sandbox catalog 0.1.1 changes legacy catalog decoding under the same caret line |
 | [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) | high | Open | `agent_specs` | WireGuard 0.0.12 publication, integrated operator pin, and registry-backed Sandbox 0.0.10 package are verified. GitHub remains open. | Sandbox operator package needs WireGuard with matching NetIO traits |
-| [#2314](https://github.com/ewe-studios/ewe_platform/issues/2314) | high | Open | `tower_checks` | `tower_checks` owns the linked Firecracker patch table. Remove duplicate patch entries and verify the nested lock. | Duplicate ext4-view patch blocks linked Firecracker dependency resolution |
+| [#2314](https://github.com/ewe-studios/ewe_platform/issues/2314) | high | Closed | `tower_checks` | Exact master `ff0e58a2` resolves the versioned dependency and linked metadata. | Duplicate ext4-view patch blocks linked Firecracker dependency resolution |
 | [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317) | high | Open | `host_specs` | Direct P-256 changes and non-UI locks are in draft #2361. The JWT-dependent curve follow-up is in the separate registry release branch. | Update the elliptic curve dependencies that retain crypto-bigint 0.5.5 in both sandbox graphs |
 | [#2319](https://github.com/ewe-studios/ewe_platform/issues/2319) | high | Open | `tower_checks` | `tower_checks` owns the linked Firecracker patch table and nested dependency verification. | Remove the duplicate ext4-view patch in the linked Firecracker manifest |
 
