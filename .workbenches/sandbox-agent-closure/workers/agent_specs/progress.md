@@ -190,7 +190,7 @@ The Apple Silicon run passes five native configuration checks and one connection
 
 | Scope | Evidence | Next action |
 | --- | --- | --- |
-| [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | Dark Tower runs the cached Linux slave suite with default test threads. All 67 tests pass, including `exec_output_property` and `input_model`. The binary was not rebuilt from current master. | Keep the intermittent failure open until a current Linux receipt and a targeted wake regression exist. The related #1637 body-read correction is in the draft. |
+| [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | Dark Tower rebuilds master `c090346bcc`. All 75 native slave tests pass in three runs, including both reported cases. | The new reactor test forces a missing edge. Keep the issue open for the shared response transport timing. |
 | [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | Master gates the port-limit and retry helpers with their Cloudflare callers. Strict Apple Silicon Docker/testing lint reports no helper warnings when the known #2128 constant assertion lint is allowed. | Closed after checking the master gates and the equivalent strict Docker lint receipt. |
 
 ### December 13. Temporary demo restoration and teardown
@@ -296,7 +296,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | --- | --- | --- | --- | --- |
 | [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Closed | GitHub closed this issue. See the report for its disposition. | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
 | [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Closed | GitHub closed this issue. See the report for its disposition. | Cloudflare product stream test times out during the sandbox proof |
-| [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Open | Needs current Linux proof | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
+| [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Open | Three current Linux runs pass. The missing edge test covers the direct pipe check. | The original shared response transport timing remains open. |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Closed | Closed on master | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Closed | Verified unary transport cancellation on master through #2169. Accepted background work is separate. | Stop pending ConnectRPC unary calls when the caller cancels |
 | [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | foundation_sandbox: the port client send and send_sse methods return unsupported |
@@ -541,3 +541,18 @@ The IPv4 and IPv6 server fixtures check the exact authority and unary result.
 All 20 locked HTTP/2 streaming tests pass on Apple Silicon, including six secure tests.
 
 [Issue 1577](https://github.com/ewe-studios/ewe_platform/issues/1577)
+
+### Native slave streaming readiness
+
+Dark Tower runs the Linux slave suite with default test threads on master `c090346bcc`.
+All 75 tests pass in three runs. Both reported streaming cases run each time.
+Three socket wake source tests and the separate request body regression also pass.
+A new public reactor test confirms direct pipe readiness after the recorded edge is cleared.
+The test runs in a locked local Cargo fixture with the unchanged master reactor as its dependency.
+The original shared response transport wake has no deterministic reproduction.
+
+The prior reactor fix `aa0a28389` checks the descriptor directly while the slave waits.
+The request body fix in `7342c64b8` checks readiness after the socket registers its waker.
+They protect different waits. Keep the streaming issue open.
+
+[Issue 866](https://github.com/ewe-studios/ewe_platform/issues/866) · [Issue 1637](https://github.com/ewe-studios/ewe_platform/issues/1637) · [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md)

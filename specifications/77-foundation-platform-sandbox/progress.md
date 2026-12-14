@@ -2265,3 +2265,13 @@ The rebuilt static guest reports the invalid listener in 16 concurrent trials, a
 The command-line fixture retains exit code 64 for a process that does not run as the guest init.
 See [the Firecracker guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
 [Issue #2195](https://github.com/ewe-studios/ewe_platform/issues/2195)
+
+## Linux streaming readiness
+
+Dark Tower rebuilds master `c090346bcc` with locked inputs. Three slave suite runs pass.
+Each run passes all 75 tests and includes the two streaming cases from the issue.
+The direct pipe readiness test passes in a separate local Cargo fixture.
+That fixture uses the unchanged master reactor as a dependency.
+Keep the issue open for the original timing in the shared response transport.
+
+[Issue 866](https://github.com/ewe-studios/ewe_platform/issues/866) · [Local sandbox guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md)

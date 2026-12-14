@@ -3224,3 +3224,16 @@ When the guest init process exits, Linux panics before the serial console finish
 Check the listener before tracing starts. Print the argument error, drain the serial output, and power off.
 Orderly power-off alone still truncated the error in one concurrent test.
 The physical test uses the normal kernel options and changes only the guest listener.
+
+## Pipe readiness and request body registration
+
+The slave detects a missed selector event with a direct descriptor check.
+The new test clears the recorded event while one byte stays in the pipe.
+The descriptor check still sees the byte. The check returns pending after the read.
+The shared response transport timing remains unproven.
+
+The request body fix checks readiness after the socket waker registers.
+Its regression makes the body bytes arrive during registration.
+This case covers a different wait.
+
+[Slave readiness fix](https://github.com/ewe-studios/ewe_platform/commit/aa0a28389befac1429aca64c2fa0dc5a6fa38a59) · [Request body fix](https://github.com/ewe-studios/ewe_platform/commit/7342c64b8a2b43366a8b1a6674a76ada556c4296)
