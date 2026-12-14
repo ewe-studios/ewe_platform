@@ -472,3 +472,5 @@ If the acknowledgement is lost after promotion, the helper keeps the service act
 The operator sends its remaining time budget before the child reads the launch configuration.
 A partial request uses the same deadline for the length field and request body.
 The writable image lease stays in the helper until the guest processes exit.
+The first hosted fixture failed before guest boot because `Unjailed` validation needs an explicit Firecracker driver.
+With the unlinked test host, `HostDefault` selects the direct launch path. The retry uses that mode and tests the real process parent behavior.

@@ -3390,3 +3390,5 @@ A trace verifies the absolute paths after the original extracted package moves.
 The first operator can exit while its persistent child holds the guest network and published sockets.
 The child owns the writable image lease. The replacement operator checks the identity and uses the same lease holder.
 A failed start cannot commit its identity. Recover a ready guest only when the child commits that identity.
+The first hosted published-service fixture failed before boot because unjailed launch validation requires an explicit Firecracker driver.
+Select the driver before launch validation, and use the default direct mode when the test has no linked runtime policy.

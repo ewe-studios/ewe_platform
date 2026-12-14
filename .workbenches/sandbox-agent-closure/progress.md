@@ -615,3 +615,6 @@ The added cases cover ready-state visibility, uncertain reattachment, and cleanu
 Scoped Clippy passes on Linux Arm64 with invocation allowances for existing diagnostics and two lint names from the newer compiler.
 The Linux two-guest service proof requires the manager changes and the live test topic.
 The linked jail supervisor retains its existing exit policy.
+Hosted run [49416144737](https://github.com/ewe-studios/ewe_platform/actions/runs/49416144737), job `152104084905`, reports 468 passed and one failed.
+The new helper failed before guest boot because its specification omitted the Firecracker driver.
+No published-service recovery assertion ran. The fixture now selects Firecracker explicitly before launch policy validation.

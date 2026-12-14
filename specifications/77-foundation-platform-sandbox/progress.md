@@ -2469,3 +2469,5 @@ The Linux Arm64 driver suite passes 36 tests. The test container has loopback ac
 The combined Linux Arm64 run passes 114 control tests with the manager source and tests from `6f2997491`.
 Issue [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) remains open pending the two-guest live restart check.
 The linked jail supervisor keeps its existing exit policy.
+The first hosted attempt, [run 49416144737](https://github.com/ewe-studios/ewe_platform/actions/runs/49416144737), passed 468 tests and failed the new helper before guest boot.
+The fixture omitted explicit Firecracker driver selection. No recovery assertion ran. A corrected hosted run remains required.
