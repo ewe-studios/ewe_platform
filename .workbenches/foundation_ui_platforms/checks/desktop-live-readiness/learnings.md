@@ -25,3 +25,7 @@ The macOS regression holds two workers and sends the same fixture status request
 The test drives its assertions outside the pool.
 The desktop overlap case uses the same pool configuration as that regression.
 The extra capacity applies only to the overlap client. The Server still holds the completed reply.
+
+The hosted Windows run confirms both files-first cases before the existing read deadline.
+The status probe and file publication finish while the action reply is held.
+[Windows job 152095480427](https://github.com/ewe-studios/ewe_platform/actions/runs/49407054760/job/152095480427)

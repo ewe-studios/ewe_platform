@@ -41,3 +41,19 @@ The updated desktop overlap driver reserves capacity for the status and publicat
 Both macOS fixture checks pass with the updated driver configuration and the same deadlines.
 The strict macOS desktop acceptance check passes after the two repairs in [issue #2425](https://github.com/ewe-studios/ewe_platform/issues/2425).
 The live French and Arabic cases still need a Windows run of this revision.
+
+## Verified Windows result
+
+The Explorer-only run at `93fcd94b618d610c93ad61b358ba3c1f9415692b` passes on Windows.
+The ordinary Local and Server cases pass. The Stories wheel reaches the last case and returns to the gallery.
+French and Arabic pass both reply orders in Local and Server modes.
+In each files-first case, the service holds the language reply, publishes the file update, and then releases the language reply.
+The Windows integration suite passes 42 cases. The desktop headless suite passes 60 cases. Both suites report zero ignored.
+[Windows job 152095480427](https://github.com/ewe-studios/ewe_platform/actions/runs/49407054760/job/152095480427)
+
+The exact Windows result closes [issue #2312](https://github.com/ewe-studios/ewe_platform/issues/2312).
+[Issue #2424](https://github.com/ewe-studios/ewe_platform/issues/2424) remains open for the general Windows transport.
+
+The same signed revision passes the Linux desktop job on X11 and Wayland.
+Each display passes both delivery modes, both reply orders, the Stories wheel case, and 60 desktop headless checks.
+[Linux desktop job 152095480481](https://github.com/ewe-studios/ewe_platform/actions/runs/49407054760/job/152095480481)
