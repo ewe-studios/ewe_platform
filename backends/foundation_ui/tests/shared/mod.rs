@@ -86,6 +86,11 @@ fn range_percent_scales_interior_values_and_limits_edges() {
 
 mod whole_number;
 
+#[cfg(feature = "components")]
+mod button;
+#[cfg(feature = "components")]
+mod checkbox;
+
 mod tabs;
 
 mod rows;

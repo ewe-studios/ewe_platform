@@ -63,6 +63,26 @@ test("portable switch changes carry checked state and disabled switches send not
     return [input.value(), input.checked()];
   }), [["true", true], ["false", false], ["updates", false]]);
 });
+test("portable checkboxes send their requested Boolean checked value", async () => {
+  const {manager, errors, requests} = setup();
+  const checkbox = Object.assign(element(45), {
+    tagName: "INPUT", type: "checkbox", checked: true,
+    classList: {contains: name => name === "ewe-checkbox"},
+    matches(selector) { return selector === ":disabled" && this.disabled; },
+  });
+
+  await manager.trigger("server:save", checkbox, {type: "change"});
+  checkbox.checked = false;
+  await manager.trigger("server:save", checkbox, {type: "change"});
+  checkbox.disabled = true;
+  await manager.trigger("server:save", checkbox, {type: "change"});
+
+  assert.deepEqual(errors, []);
+  assert.deepEqual(requests.map(frame => {
+    const input = frame.kind(new wire.FrameRequest()).action().input();
+    return [input.value(), input.checked()];
+  }), [["true", true], ["false", false]]);
+});
 test("busy group releases after a failed request", async () => {
   let reject;
   const {manager, errors} = setup({server:{send:() => new Promise((_, fail) => { reject = fail; })}});

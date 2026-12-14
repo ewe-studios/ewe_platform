@@ -4,6 +4,12 @@ mod switch;
 
 pub use switch::Switch;
 
+mod checkbox;
+pub use checkbox::Checkbox;
+
+mod button;
+pub use button::Button;
+
 mod text_input;
 pub use text_input::TextInput;
 

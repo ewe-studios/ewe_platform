@@ -62,6 +62,33 @@ test("search and text inputs bind each keyboard edit", () => {
     assert.equal(registry.get(id).getAttribute("primal:on" + event), null);
   }
 });
+test("checkbox frames preserve native checked and mixed state", () => {
+  const {apply, registry, reports} = setup();
+  apply(
+    operation("CreateNode", 51, wire.NodeKind.CHECKBOX),
+    operation("SetProp", 51, wire.PropId.CHECKED, wire.PropValue.Bool, new wire.BoolValueT(false)),
+    operation("SetProp", 51, wire.PropId.INDETERMINATE, wire.PropValue.Bool, new wire.BoolValueT(true)),
+    operation("SetProp", 51, wire.PropId.A11Y_LABEL, wire.PropValue.Text, new wire.TextValueT("All files")),
+    operation("SetProp", 51, wire.PropId.ENABLED, wire.PropValue.Bool, new wire.BoolValueT(false)),
+  );
+
+  const checkbox = registry.get(51);
+  assert.equal(checkbox.tag, "input");
+  assert.equal(checkbox.getAttribute("type"), "checkbox");
+  assert.equal(checkbox.className, "ewe-checkbox");
+  assert.equal(checkbox.checked, false);
+  assert.equal(checkbox.indeterminate, true);
+  assert.equal(checkbox.getAttribute("aria-label"), "All files");
+  assert.equal(checkbox.getAttribute("disabled"), "");
+
+  apply(
+    operation("SetProp", 51, wire.PropId.CHECKED, wire.PropValue.Bool, new wire.BoolValueT(true)),
+    operation("SetProp", 51, wire.PropId.INDETERMINATE, wire.PropValue.Bool, new wire.BoolValueT(false)),
+  );
+  assert.equal(checkbox.checked, true);
+  assert.equal(checkbox.indeterminate, false);
+  assert.deepEqual(reports, []);
+});
 test("a full view replaces only the receiving mount and disposes its old scope", () => {
   const {registry, reader, reports, doc} = setup();
   const mount = doc.createElement("section");

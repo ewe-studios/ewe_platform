@@ -1,0 +1,90 @@
+use alloc::{borrow::Cow, vec};
+
+use foundation_ui_traits::{Html, HtmlText};
+
+/// A named button with one host-independent activation action.
+///
+/// WHY: Applications need the same named activation behavior on each host.
+/// WHAT: Render a button with an accessible name and optional activation.
+/// HOW: Use the shared Button node and omit its action when it is disabled.
+#[derive(Clone, Debug)]
+pub struct Button {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    action: Cow<'static, str>,
+    utility_classes: Option<Cow<'static, str>>,
+    selected: Option<bool>,
+    attach_state: bool,
+}
+
+impl Button {
+    /// Create a named button.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            action: action.into(),
+            utility_classes: None,
+            selected: None,
+            attach_state: false,
+        }
+    }
+
+    /// Apply caller-owned utility classes to the button on supported hosts.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Expose a persistent selected state on hosts that support pressed buttons.
+    #[must_use]
+    pub fn with_selected(mut self, selected: bool) -> Self {
+        self.selected = Some(selected);
+        self
+    }
+
+    /// Attach signed view state to the activation action.
+    #[must_use]
+    pub fn with_action_state(mut self) -> Self {
+        self.attach_state = true;
+        self
+    }
+
+    /// Render the button and enable activation when `enabled` is true.
+    #[must_use]
+    pub fn render(&self, enabled: bool) -> Html {
+        let mut attributes = vec![
+            ("id".into(), self.name.clone().into()),
+            ("a11y_label".into(), self.label.clone()),
+            ("enabled".into(), boolean_property(enabled).into()),
+        ];
+        if let Some(classes) = &self.utility_classes {
+            attributes.push(("class".into(), classes.clone().into()));
+        }
+        if let Some(selected) = self.selected {
+            attributes.push(("checked".into(), boolean_property(selected).into()));
+        }
+        if enabled {
+            attributes.push(("ewe:on:tap".into(), self.action.clone().into()));
+        }
+        let mut button = Html::view_element("Button", attributes, self.attach_state && enabled);
+        let mut text = Html::new();
+        text.text = Some(self.label.clone());
+        button.children.push(text);
+        button
+    }
+}
+
+fn boolean_property(value: bool) -> &'static str {
+    if value {
+        "true"
+    } else {
+        "false"
+    }
+}

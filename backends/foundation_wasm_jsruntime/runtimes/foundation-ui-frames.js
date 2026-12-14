@@ -240,6 +240,7 @@ function applyProp(node, id, type, value) {
       node.checked = v;
       if (node.tagName === "BUTTON") node.setAttribute("aria-pressed", String(v));
       break;
+    case "INDETERMINATE": node.indeterminate = v; break;
     default: throw problem("UnknownOp");
   }
 }
