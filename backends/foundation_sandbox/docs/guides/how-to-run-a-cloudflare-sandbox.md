@@ -69,6 +69,21 @@ A disconnect cancels a pending caller-owned Create.
 The local macOS restart checks retain fixture storage and drop the earlier host task.
 Run `cargo test --offline -p foundation_sandbox --features cloudflare,testing --test mod cloudflare::accepted_create::`.
 
+## Check the command deadline and sandbox lifetime
+
+Use the preview operator and a sandbox from the client steps above.
+The Worker operator sets `SANDBOX_STREAM_MAX_DURATION_SECONDS`. The default is one hour.
+A command that reaches this limit returns `deadline_exceeded`. The guest removes the original process.
+Run another command with `ewe_sandbox exec`. When it succeeds, stop the sandbox with `ewe_sandbox stop`.
+
+The Create remote procedure call accepts `ttl` in milliseconds. An omitted value leaves the sandbox without a fixed lifetime.
+The Worker uses the earlier of the idle and lifetime deadlines. Restarting the Worker preserves the saved lifetime deadline.
+After expiry, Get returns `not_found` and List omits the sandbox.
+
+The Apple Silicon macOS check uses local Workerd and a Linux guest under Kiri.
+It checks the deadline response, process removal, and cleanup after a Worker restart.
+See the [verification record](../../../../specifications/77-foundation-platform-sandbox/progress.md#local-worker-command-deadline-and-lifetime).
+
 ## Register a host protected by Cloudflare Access
 
 Enable Managed Open Authorization (OAuth) and allow the loopback redirect for the Access application.

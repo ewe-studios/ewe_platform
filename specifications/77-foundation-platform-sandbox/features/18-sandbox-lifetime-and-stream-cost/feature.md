@@ -216,3 +216,7 @@ On 2026-12-08, the temporary deployed Worker passes the authenticated deadline t
 Its guest starts process 11. The deadline removes it, and a second command succeeds.
 The harness stops the guest. The Worker, container application, and registry image are deleted.
 A separate query confirms the cleanup. The deleted Worker endpoint returns HTTP 404.
+
+The local Workerd check also passes against a real Linux guest on Apple Silicon macOS.
+The same check restarts the Worker after a stored lifetime expires.
+[Local verification](../../progress.md#local-worker-command-deadline-and-lifetime) · [Operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime)

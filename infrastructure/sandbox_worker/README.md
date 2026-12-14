@@ -125,7 +125,8 @@ is a starting value: change it in `wrangler.toml` and in
 `container.start`, and the caller gets `SubstrateApi`.
 
 `instance_type = "lite"` sets the CPU and the memory of each sandbox.
-`SandboxSpec.vcpus` and `SandboxSpec.memory_mib` are not used on Cloudflare.
+The sandbox request must specify one virtual central processing unit (vCPU).
+The instance type sets the machine resources.
 
 ## Verify that the stream deadline stops a command
 
@@ -141,6 +142,8 @@ infrastructure/sandbox_worker/test/run.sh --stream-cap --url "$WORKER_URL"
 The test checks the deadline error and that the guest removes the original process.
 It runs a second command in the same guest and stops the guest if a check fails.
 Delete the temporary Worker when the check finishes.
+
+See the [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime) for the sandbox lifetime and local result.
 
 
 ### Verify personal workload authority locally
