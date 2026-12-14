@@ -121,14 +121,13 @@ Expect `cloudflare-project-a-python`. The host selects the saved service port.
 An anonymous request or a different user cannot read the private reply.
 After the check, run `ewe_sandbox stop --host edge --name verified` as the owner.
 The native check uses an in-memory service on macOS.
-The [local Worker check](../../../../infrastructure/sandbox_worker/test/access-workload.mjs) uses an actual guest service.
+The [local Worker check](../../../../infrastructure/sandbox_worker/test/access-workload.mjs) uses a service staged into a real guest.
 Set the Worker module and Wrangler paths as shown in the class check.
-Use the [image preparation script](../../../../infrastructure/sandbox_worker/test/prepare-private-service-image.sh) with two local Linux AMD64 image tags.
-The first image needs Python. The second needs a guest executable that supports workload startup.
-Set `EWE_PRIVATE_SERVICE_FIXTURE_IMAGE` to the tag that the script prints.
-The image starts an isolated service. The test selects its port and verifies access through the Worker.
-Run `node infrastructure/sandbox_worker/test/access-workload.mjs` from the repository root.
-The fixture uses Kiri and test assertions. It stops the temporary workload after the check.
+Set `EWE_PRIVATE_SERVICE_FIXTURE_IMAGE` to a local Linux AMD64 image with Python and a guest executable that supports workload startup.
+Run `node infrastructure/sandbox_worker/test/access-workload.mjs` from the repository root with Kiri configured.
+The Worker starts the staged Python program, probes port 8021, and selects the workload.
+The program returns a reply for this run only after it receives the readiness probe.
+The fixture uses local test assertions. It stops the temporary workload after the check.
 
 ## Filesystem snapshots
 

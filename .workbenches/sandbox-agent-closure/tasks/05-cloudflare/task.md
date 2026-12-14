@@ -162,3 +162,20 @@ The separate activation readiness attempt timed out when the staged program did 
 
 The six native checks for issues 953 through 957 pass on the same revision.
 See the [hosted acceptance inputs](hosted-acceptance.md) for the remaining checks.
+
+## Verify staged service readiness on integrated 2324 source
+
+Build the Worker from `ea2d46d9b65a8983b70941aee4d7b3d41aba613b`.
+The local WebAssembly module has digest `sha256:eacff7fcc6ff441f2c92bebbc6c5fb1319cf1df8a0457c38b700d7f24308d1d5`.
+Use Miniflare and Kiri on Apple Silicon macOS with a compatible Linux AMD64 Python guest.
+The earlier Python service shape starts, binds port 8080, activates, returns its reply, and stops on this revision.
+The guest startup trace shows Python starts and binds. The earlier readiness timeout does not occur.
+
+The repeatable fixture stages a service on port 8021.
+It waits for the production WorkloadActivate result. The fixture does not set the port in storage.
+The service returns the reply for this run only after it receives the Worker's readiness probe.
+The owner gets that reply. Anonymous and foreign-subject requests get an unauthenticated response with no service bytes.
+Stop returns status 200. The check uses no hosted resources.
+
+The earlier timeout has no confirmed production cause on this revision.
+No Worker or guest code changes. The stronger local check replaces the fixture that set the saved port.

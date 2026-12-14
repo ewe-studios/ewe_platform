@@ -3340,3 +3340,7 @@ This gives each assertion its own scripted exit and cleanup record.
 An older guest returns status 404 for the workload startup call.
 The private service fixture uses a compatible guest and confirms that the test service listens before the slave starts.
 The fixture supplies the stored port to isolate the authenticated fetch from the workload readiness probe.
+
+The later fixture stages a real guest service and does not supply its port in Durable Object storage.
+The service replies only after the production Worker sends its readiness probe.
+This proves the selected port and startup path for the fixture workload.
