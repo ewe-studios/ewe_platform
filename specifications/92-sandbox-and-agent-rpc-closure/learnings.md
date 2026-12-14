@@ -1837,3 +1837,10 @@ The retained file supplies a record for recovery. The command to reopen and repl
 A partial cleanup keeps the unfinished key and skips confirmed deletion on replay.
 An uncertain create result requires a retained uncertainty marker, even if cleanup succeeds for every known key.
 The mock transport proves both cases without a live provider or an emulator.
+
+## Test selection and completion
+
+Preflight lists each exact provider test before either test body can run.
+The test runner can put its test name on the same line as test output.
+A leading newline lets the selector see the exact completion line with one test thread.
+An authorized test that prints a skip still fails the selector.
