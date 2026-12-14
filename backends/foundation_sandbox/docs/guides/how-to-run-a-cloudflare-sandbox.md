@@ -106,3 +106,18 @@ Write input with `write`, change the dimensions with `resize`, and read `next_ev
 With `Terminate`, a disconnect ends the process. With `Continue`, the provider retains the process and streams.
 Release retained sessions on the provider when they finish. Stop the sandbox with the client command above.
 Without a provider, opening a terminal returns `UnsupportedCapability` for `pty` before the command starts.
+
+## Private services
+
+On the client, use a preview operator and an Access host that runs the [example program](how-to-deploy-a-remote-workload.md).
+The example registers the host as `edge` and deploys the service as `verified`.
+Sign in as the owner. Read the private service through the host.
+
+```sh
+ewe_sandbox deploy fetch --host edge --name verified /version
+```
+
+Expect `cloudflare-project-a-python`. The host selects the saved service port.
+An anonymous request or a different user cannot read the private reply.
+After the check, run `ewe_sandbox stop --host edge --name verified` as the owner.
+The local macOS check uses an in-memory service. It does not contact a hosted Worker.

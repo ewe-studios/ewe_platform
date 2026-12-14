@@ -84,3 +84,11 @@ The fixture checks input, output, a resize, process exit, late input, terminatio
 Without a provider, the library returns a typed capability error before execution.
 The [guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#interactive-terminals) describes the required provider.
 The stock Worker has no terminal provider. Hosted acceptance remains open.
+
+## Issue 954 local verification, 14 December 2026
+
+The owner receives the service reply. Missing owners, anonymous callers, foreign owners and the guest control port fail before container access.
+The WebAssembly check passes with `cloudflare,cloudflare-grants` for `wasm32-unknown-unknown`.
+All 14 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
+The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+Hosted verification remains open.

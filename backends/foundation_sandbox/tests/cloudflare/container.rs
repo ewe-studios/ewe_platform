@@ -522,3 +522,76 @@ fn terminal_stream_and_disconnect_policy() {
     assert_eq!(provider.stopped.lock().unwrap().len(), 1);
     assert_eq!(provider.detached.lock().unwrap().len(), 1);
 }
+
+/// See [the private service guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services).
+#[test]
+fn private_service_checks_saved_owner_before_fetch() {
+    use foundation_sandbox::host_client::HostIdentity;
+    use foundation_sandbox::shared::cloudflare::workload::{
+        CloudflareWorkloadLimits, WorkloadOwner, WorkloadSlot,
+    };
+    use futures::StreamExt;
+
+    let h = Harness::new(96, true, false);
+    let plane = support::planner(&h, Some(h.id()));
+    let slot = WorkloadSlot::new(
+        h.storage.clone(),
+        h.alarm.clone(),
+        CloudflareWorkloadLimits::default(),
+    );
+    let owner = WorkloadOwner::from_access(HostIdentity::new([1; 32]), "issuer", "owner");
+    let other = WorkloadOwner::from_access(HostIdentity::new([1; 32]), "issuer", "other");
+    let request = || PortRequest {
+        method: "GET".into(),
+        path: "/version".into(),
+        headers: Vec::new(),
+        body: Vec::new(),
+    };
+    block_on(async {
+        plane.restore().await;
+        plane
+            .sandboxes()
+            .create(support::spec())
+            .await
+            .expect("sandbox");
+        let before = h.container.fetches();
+        let denied = |result| {
+            assert!(matches!(
+                support::error_of(result, "denied"),
+                SandboxError::Unauthorized
+            ))
+        };
+        denied(plane.fetch_private_service(Some(&owner), request()).await);
+        slot.bind_owner(&owner).await.expect("save owner");
+        slot.write_service_port(Some(h.host.config.slave_port))
+            .await
+            .expect("reserved port");
+        denied(plane.fetch_private_service(Some(&owner), request()).await);
+        slot.write_service_port(Some(8080))
+            .await
+            .expect("save port");
+        for caller in [None, Some(&other)] {
+            denied(plane.fetch_private_service(caller, request()).await);
+        }
+        assert_eq!(h.container.fetches(), before);
+        h.container
+            .set_raw_response(foundation_sandbox::shared::cloudflare::PortResponse {
+                status: 200,
+                headers: Vec::new(),
+                body: Box::pin(futures::stream::once(async {
+                    Ok(b"private-service".to_vec())
+                })),
+            });
+        let mut response = plane
+            .fetch_private_service(Some(&owner), request())
+            .await
+            .expect("owner");
+        assert_eq!(response.status, 200);
+        assert_eq!(
+            response.body.next().await.unwrap().unwrap(),
+            b"private-service"
+        );
+        assert!(response.body.next().await.is_none());
+        assert_eq!(h.container.fetches().last(), Some(&8080));
+    });
+}
