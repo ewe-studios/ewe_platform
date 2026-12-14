@@ -2766,3 +2766,9 @@ Each row identifies its proof or remaining acceptance.
 [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) tracks a failed first ownership save followed by failed cleanup.
 The current typed provider returns both failures.
 The fix must make confirmed test key versions recoverable without searching for keys.
+
+### Exact-master model and sandbox boundary
+
+The locked native tests start one agent from the manifest and report its configured model.
+The normal sandbox operator dependency graph contains no AgentRPC or model crate.
+This verifies the local layering boundary on [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
