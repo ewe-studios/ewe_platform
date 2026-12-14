@@ -122,7 +122,7 @@ jni = { version = "0.22.4", features = ["invocation"] }
 image = { version = "0.25.10", default-features = false }
 foundation_cloudflare_storage = { path = "backends/cloudflare/storage", version = "0.1.4" }
 foundation_cloudflare_zones = { path = "backends/cloudflare/zones", version = "0.1.4" }
-foundation_netio = { path = "backends/foundation_netio", version = "0.0.20", default-features = false }
+foundation_netio = { path = "backends/foundation_netio", version = "0.0.21", default-features = false }
 foundation_core = { path = "backends/foundation_core", version = "0.0.28" }
 foundation_compact = { path = "backends/foundation_compact", version = "0.2.7", default-features = false }
 foundation_connectrpc = { path = "backends/foundation_connectrpc", version = "0.0.20", default-features = false }
@@ -135,7 +135,7 @@ foundation_i18n_build = { path = "backends/foundation_i18n_build", version = "0.
 # feature 13). The SigV4 signer lives here.
 foundation_infracore = { path = "backends/foundation_infracore", version = "0.0.1" }
 # The central deployment crate, shared by the per-platform provider crates.
-foundation_deployment = { path = "backends/foundation_deployment", version = "0.0.8" }
+foundation_deployment = { path = "backends/foundation_deployment", version = "0.0.9" }
 foundation_deployment_aws = { path = "backends/foundation_deployment_aws", version = "0.0.1" }
 foundation_deployment_gcp = { path = "backends/foundation_deployment_gcp", version = "0.0.1" }
 foundation_gcp_kms_types = { path = "backends/foundation_gcp_kms_types", version = "0.0.1" }
@@ -146,7 +146,7 @@ foundation_ui_runtime = { path = "backends/foundation_ui_runtime", version = "0.
 foundation_ui_template = { path = "backends/foundation_ui_template", version = "0.0.1" }
 foundation_ui_traits = { path = "backends/foundation_ui_traits", version = "0.0.8" }
 foundation_ui_wire = { path = "backends/foundation_ui_wire", version = "0.0.8" }
-foundation_api_common = { path = "backends/foundation_api_common", version = "0.0.2" }
+foundation_api_common = { path = "backends/foundation_api_common", version = "0.0.3" }
 rustix = "1.1.4"
 foundation_ui_project = { path = "backends/foundation_ui_project", version = "0.1.2" }
 foundation_wireguard = { path = "backends/foundation_wireguard", version = "0.0.11", default-features = false }
@@ -154,7 +154,7 @@ foundation_wireguard = { path = "backends/foundation_wireguard", version = "0.0.
 quick-xml = "0.42.0"
 tar = "0.4.46"
 flate2 = "1.1.11"
-foundation_db = { path = "backends/foundation_db", version = "0.0.14", default-features = false }
+foundation_db = { path = "backends/foundation_db", version = "0.0.15", default-features = false }
 # Keep the dependency name distinct from the replica feature in foundation_db.
 libsql_backend = { package = "libsql", version = "=0.10.0", default-features = false }
 swc_bundler = { version = "59", default-features = false }

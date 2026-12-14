@@ -810,3 +810,28 @@ The other 42 generated clients need the required patch version.
 The package verification uses batches of seven generated clients and the deployment fixture tests.
 
 [Issue #2301](https://github.com/ewe-studios/ewe_platform/issues/2301)
+
+### Registry transport dependency group
+
+The stable Cargo archive checks pass for the network transport and its I/O gate.
+The HTTP and ConnectRPC packages build with those versions.
+The common application programming interface (API) helpers use the new transport version.
+Deployment and the generated Access and Workers packages build with those helpers.
+The transport fixture tests cover certificate loading, readiness, and loopback connections.
+The API helper fixture tests cover bounded body streams and exported types.
+All affected locks pass locked Cargo metadata checks.
+
+[Issue #2302](https://github.com/ewe-studios/ewe_platform/issues/2302) · [Issue #2303](https://github.com/ewe-studios/ewe_platform/issues/2303) · [Issue #2307](https://github.com/ewe-studios/ewe_platform/issues/2307)
+
+### Registry storage and service packages
+
+The Database package uses the same Context version as Authentication.
+Authentication and Deployment use the same transport and helper versions as their consumers.
+The ten-package archive dry run verifies the connected chain.
+Storage passes nine local tests.
+Authentication fixtures pass six lifecycle tests.
+The ConnectRPC transport and adapter pass 35 tests.
+The Docker client decoder and mock daemon pass 15 tests.
+All affected locks pass locked Cargo metadata checks.
+
+[Issue #2304](https://github.com/ewe-studios/ewe_platform/issues/2304) · [Issue #2306](https://github.com/ewe-studios/ewe_platform/issues/2306) · [Issue #2308](https://github.com/ewe-studios/ewe_platform/issues/2308)

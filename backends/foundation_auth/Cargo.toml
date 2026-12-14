@@ -1,6 +1,6 @@
 [package]
 name = "foundation_auth"
-version = "0.0.18"
+version = "0.0.19"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -15,9 +15,9 @@ foundation_core = { path = "../foundation_core", version = "0.0.28" }
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # The shared Signature Version 4 (SigV4) signer of the AWS KMS backend.
 foundation_infracore = { workspace = true }
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false }
 foundation_db = { workspace = true }
-foundation_http = { path = "../foundation_http", version = "0.0.19", optional = true }
+foundation_http = { path = "../foundation_http", version = "0.0.20", optional = true }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", optional = true }
 # `crypto-chacha` gives the key store its sealed-blob cipher.
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["crypto-chacha"] }
@@ -112,7 +112,7 @@ web-sys = { workspace = true, features = [
 # The defaults are off so a consumer that must not link a C TLS library can
 # leave them off. The `netio-ssl` feature restores them and is in the default
 # set, so every existing consumer keeps today's set.
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, features = ["std", "wire-native", "standard", "compression"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, features = ["std", "wire-native", "standard", "compression"] }
 # RSA-PSS signed-secret keys (feature `secret-rsa`). The `ring` crate seals
 # its random source to the operating system, so it cannot take the entropy of
 # `Ctx`. `rsa` takes a caller-supplied random source instead, and
@@ -142,7 +142,7 @@ time = { workspace = true }
 [target.'cfg(target_family = "wasm")'.dependencies]
 # The JWT library also needs host Web Crypto when the optional time feature is off.
 getrandom = { version = "0.2", features = ["js"] }
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, features = ["wasm-fetch"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, features = ["wasm-fetch"] }
 
 [dev-dependencies]
 # The browser test target of spec 92 feature 00 T6.

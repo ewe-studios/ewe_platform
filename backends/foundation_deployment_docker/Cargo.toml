@@ -69,7 +69,7 @@ version = "0.0.6"
 
 [dependencies.foundation_deployment]
 path = "../foundation_deployment"
-version = "0.0.8"
+version = "0.0.9"
 optional = true
 
 [dependencies.foundation_db]
@@ -81,7 +81,7 @@ optional = true
 # buildkitd). Optional; only the `buildkit` feature needs it.
 [dependencies.foundation_http]
 path = "../foundation_http"
-version = "0.0.19"
+version = "0.0.20"
 optional = true
 
 [dependencies.foundation_macros]
@@ -93,7 +93,7 @@ features = [
     "multi",
 ]
 path = "../foundation_netio"
-version = "0.0.20"
+version = "0.0.21"
 
 [dependencies.foundation_sshkit]
 path = "../foundation_sshkit"

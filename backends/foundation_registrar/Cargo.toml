@@ -17,11 +17,11 @@ foundation_infracore = { path = "../foundation_infracore", version = "0.0.1", fe
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 # Enrollment, the certificate signing request, the mutual-TLS (mTLS) client
 # configurations and the server proof (spec 81 / 87).
-foundation_auth = { path = "../foundation_auth", version = "0.0.18" }
+foundation_auth = { path = "../foundation_auth", version = "0.0.19" }
 # The `ErrorTrace` type of a failed Connect call.
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
 # The HTTP client, the Unix-socket transport and the HTTP/2 gRPC health probe.
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", features = ["ssl", "multi"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", features = ["ssl", "multi"] }
 # The generated registration client and the gRPC health probe.
 foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20" }
 # Docker discovery and stats through the generated client.
@@ -70,7 +70,7 @@ foundation_proxy = { path = "../foundation_proxy", version = "0.2.1" }
 # The installer's Docker deploy target for the end-to-end test.
 foundation_installer = { path = "../foundation_installer", version = "0.0.2" }
 # The proxy's shutdown signal in the client tests.
-foundation_http = { path = "../foundation_http", version = "0.0.19", features = ["multi", "ssl"] }
+foundation_http = { path = "../foundation_http", version = "0.0.20", features = ["multi", "ssl"] }
 futures-lite = "2"
 tempfile = "3"
 proptest = { workspace = true }

@@ -7,7 +7,7 @@ keywords = [
     "infrastructure",
 ]
 name = "foundation_deployment"
-version = "0.0.8"
+version = "0.0.9"
 
 [package.authors]
 workspace = true
@@ -75,10 +75,10 @@ mongodb = []
 standard = []
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", features = ["ssl", "multi"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", features = ["ssl", "multi"] }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, features = ["std", "standard", "wasm-fetch"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, features = ["std", "standard", "wasm-fetch"] }
 
 [lints]
 workspace = true
