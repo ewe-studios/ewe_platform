@@ -606,6 +606,8 @@ Each downloaded crate matches its reviewed package and registry SHA-256 digest.
 | [foundation_auth 0.0.19](https://crates.io/crates/foundation_auth/0.0.19) | Six authentication lifecycle tests | `d531ced50ca0e2545ec87bd0f85fac2d15d2c5245700ac13ea161c7b559e9341` |
 | [foundation_connectrpc 0.0.20](https://crates.io/crates/foundation_connectrpc/0.0.20) | Four transport dial tests and one overlay test | `07fd2f4ed5aeddf12155cdd55abc5afe95ad55382455dc12a8dbb54390bdb9d7` |
 | [foundation_connectrpc_auth 0.0.2](https://crates.io/crates/foundation_connectrpc_auth/0.0.2) | 30 authentication adapter tests | `1024453508b2a0ed3e5edffac33d51112378cc537b005a3409bb0e641425c5be` |
+| [foundation_tasks 0.2.0](https://crates.io/crates/foundation_tasks/0.2.0) | 21 integration tests and independent Context consumer | `01c511c8feca02ce3c0795dd3e0423580a75a59fac98083fa025119b39b560ab` |
+| [foundation_sandbox_release 0.2.0](https://crates.io/crates/foundation_sandbox_release/0.2.0) | 22 tests and exact legacy document rejection | `35de95250438062d51b1098e998e27bd91406970c5d8462eb6c5652704e0923f` |
 
 The code generation tests use a nested crate in the workspace.
 Cargo excludes that fixture from the registry package.
@@ -900,8 +902,8 @@ These consumer checks use registry versions and a locked dependency graph.
 | Package | Old consumer result | Verified compatible pin | Corrected version in progress |
 |---|---|---|---|
 | Cloudflare Zones | NetIO 0.0.17 compiles with Zones 0.1.3 and fails with 0.1.4 | `=0.1.3` | 0.2.0 with NetIO 0.0.21 |
-| Tasks | Context 0.0.5 compiles with Tasks 0.1.1 and fails with 0.1.2 | `=0.1.1` | 0.2.0 with Context 0.0.6 |
-| Sandbox catalog | The version 4 migration fixture passes with 0.1.0 and fails with 0.1.1 | `=0.1.0` | 0.2.0 with the strict reader |
+| Tasks | Context 0.0.5 compiles with Tasks 0.1.1 and fails with 0.1.2 | `=0.1.1` | Published 0.2.0 with Context 0.0.6 |
+| Sandbox catalog | The version 4 migration fixture passes with 0.1.0 and fails with 0.1.1 | `=0.1.0` | Published 0.2.0 with the strict reader |
 
 The registry lists one direct reverse consumer for Zones.
 Cloudflare deployment 0.2.4 requires Zones in the `^0.1.3` range.
@@ -915,3 +917,11 @@ The Cloudflare deployment package uses version 0.3.0.
 All existing packages remain available while the owner reviews registry treatment.
 
 [Zone compatibility issue](https://github.com/ewe-studios/ewe_platform/issues/2309) · [Task compatibility issue](https://github.com/ewe-studios/ewe_platform/issues/2310) · [Catalog compatibility issue](https://github.com/ewe-studios/ewe_platform/issues/2311)
+
+
+Tasks and the strict catalog now have public 0.2.0 versions.
+Each archive matches the reviewed bytes.
+The Codegentools 0.1.8 generation fixture passes unchanged on 0.1.10.
+The registry audit finds no direct published dependency floor on Tasks 0.1.2 or Zones 0.1.4.
+
+[Tasks 0.2 source](https://github.com/ewe-studios/ewe_platform/commit/2581435f0ebbef1b69008f0b45b41ae8455d7cea) · [Catalog 0.2 source](https://github.com/ewe-studios/ewe_platform/commit/16d3f6ed19c2874c6116427c9799b4128bf40b6e)
