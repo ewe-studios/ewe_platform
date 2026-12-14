@@ -60,3 +60,25 @@ cargo audit --no-fetch --json -f infrastructure/firecracker/Cargo.lock
 - Both locks retain nine warnings for `heapless` 0.8 through `smoltcp` 0.12.
   The workspace also retains two warnings for `git2`, one for `lru` 0.16 and one for `rand`.
   Deno requires exactly `rand` 0.8.5.
+
+## Release-blocking cryptography follow-up
+
+Both Linux operator targets reach `crypto-bigint` 0.5.5 through normal dependencies.
+`foundation_auth` uses P-256 directly. Its `jwt-simple` dependency also uses P-256, P-384, and secp256k1.
+P-256, P-384, and secp256k1 are elliptic curves used for digital signatures.
+The [RustSec advisory](https://rustsec.org/advisories/RUSTSEC-2026-0387.html) recommends `crypto-bigint` 0.7.9 or later.
+
+Cargo rejects a dry-run update to 0.7.12 for each lock.
+The shared dependency, `elliptic-curve` 0.13.8, requires `crypto-bigint` 0.5.
+The compatible `jwt-simple` 0.12.17 update in the operator still selects that curve family.
+
+| Scope | Dependency decision for [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317) |
+| --- | --- |
+| Both locks | Move `foundation_auth` to `p256` 0.14.0 and `jwt-simple` 0.15.3. Version 0.13.0 is the first `jwt-simple` release that selects the 0.14 curve family. |
+| Workspace | Also move `foundation_proxy` to `p256` 0.14.0 and `foundation_keychain` to `age` 0.13.0. The newer `age` moves its `hpke` dependency to 0.15.2 or later. |
+| Both locks | Verify that the new curve family resolves to `elliptic-curve` 0.14.3 and a patched `crypto-bigint`. |
+
+Review the public signing-key variants before approving the upgrade.
+Those variants expose `jwt-simple` types.
+Check token signing and verification, private key parsing, and decryption of existing keychain data.
+Repeat both Linux operator tree checks and audit both locks.

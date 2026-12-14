@@ -437,3 +437,6 @@ The tests use fake credentials and send no requests to a live service.
 The [dependency audit](tasks/06-release-and-safety/dependency-audit.md) covers the workspace, linked operator and upstream Firecracker.
 The branch removes the duplicate patch in #2314 and clears six unsoundness warnings across the two product locks.
 Keep #447 open. Issue #2317 tracks the incompatible cryptography changes.
+
+The follow-up for decision 26 confirms the old cryptography dependency on both Linux operator targets.
+The audit record identifies the required upgrade for each product lock.
