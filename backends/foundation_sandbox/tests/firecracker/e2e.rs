@@ -966,7 +966,6 @@ fn recovery_operator_helper() {
     host = recovery_host(&ctx, host, &PathBuf::from(state));
     host.processes = Arc::new(SurvivingSpawner(Arc::clone(&host.processes)));
     ctx.store(host.clone());
-
     let manager = recovery_manager(&ctx, &host, recovery_store(&ctx, &host));
     let root = ci_rootfs(&ctx, &host);
     let mut guests = OperatorGuestCleanup(Vec::new());
@@ -1011,9 +1010,6 @@ fn recovery_published_operator_helper() {
 
     let (ctx, mut host) = usable_host().expect("the first operator can boot Firecracker");
     host = recovery_host(&ctx, host, &PathBuf::from(state));
-    host.processes = Arc::new(SurvivingSpawner(Arc::clone(&host.processes)));
-    ctx.store(host.clone());
-
     let manager = recovery_manager(&ctx, &host, recovery_store(&ctx, &host));
     let root = ci_rootfs(&ctx, &host);
     let mut guests = OperatorGuestCleanup(Vec::new());
@@ -1021,7 +1017,7 @@ fn recovery_published_operator_helper() {
         let name = if index == 0 { "first" } else { "second" };
         let mut spec = SandboxSpec::new(RootFs::SquashfsImage(root.clone()));
         spec.driver = Some(foundation_sandbox::shared::ids::DriverId::Firecracker);
-        spec.firecracker_launch = foundation_sandbox::shared::spec::FirecrackerLaunch::Unjailed;
+        spec.firecracker_launch = foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault;
         spec.network = NetworkMode::Host;
         spec.published_tcp
             .push(foundation_sandbox::shared::spec::PublishedTcpPort {
@@ -1081,18 +1077,20 @@ fn assert_recovery_marker(guest: &SandboxHandle) {
 }
 
 fn start_published_test_service(guest: &SandboxHandle, port: u16, reply: &str) {
-    const SERVER: &str = "import socket, sys\n\
-port = int(sys.argv[1])\n\
-reply = sys.argv[2].encode('ascii') + b'\\n'\n\
-server = socket.socket()\n\
-server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n\
-server.bind(('0.0.0.0', port))\n\
-server.listen(16)\n\
-while True:\n\
-    connection, _ = server.accept()\n\
-    with connection:\n\
-        connection.recv(128)\n\
-        connection.sendall(reply)\n";
+    const SERVER: &str = concat!(
+        "import socket, sys\n",
+        "port = int(sys.argv[1])\n",
+        "reply = sys.argv[2].encode('ascii') + b'\\n'\n",
+        "server = socket.socket()\n",
+        "server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n",
+        "server.bind(('0.0.0.0', port))\n",
+        "server.listen(16)\n",
+        "while True:\n",
+        "    connection, _ = server.accept()\n",
+        "    with connection:\n",
+        "        connection.recv(128)\n",
+        "        connection.sendall(reply)\n",
+    );
     let command = Command::new(vec![
         "sh".to_string(),
         "-ec".to_string(),
