@@ -357,3 +357,15 @@ The checks cover replay, exact invalid-state errors, malformed errors, and rejec
 The generated messages match the pinned model. The generator rejects a changed source file.
 
 [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Retain live key cleanup state
+
+Live tests create provider state files with owner-only access before provisioning.
+On Unix, the state directory also uses mode 0700.
+Cleanup still runs once. Failure keeps the original state file and the original error.
+Six locked Apple Silicon tests pass with fake resources.
+The tests cover a dropped future and a failed write.
+The retained record reopens through the owner-only file helper.
+The 35 file store tests and the WebAssembly compile check also pass.
+
+[#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)

@@ -78,7 +78,7 @@ pub mod s3_blocks;
 #[cfg(feature = "vfs-native")]
 pub use dir_delta::DirectoryDelta;
 #[cfg(feature = "vfs-native")]
-pub use native_fs::{NativeFs, NativeFsConfig};
+pub use native_fs::{create_new_owned_file, NativeFs, NativeFsConfig};
 
 #[cfg(all(feature = "vfs-native", target_os = "linux", feature = "vfs-fuse"))]
 pub use fuse::{FuseMount, FuseMountOptions};

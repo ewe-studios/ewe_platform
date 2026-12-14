@@ -1771,3 +1771,14 @@ A read of the same owned key must confirm pending deletion before cleanup can re
 The provider keeps both key identifiers. Separate flags record confirmed deletion.
 
 [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Private live key recovery state
+
+A temporary directory can allow group and other access under the default file-creation mask.
+Set mode 0700 on Unix and write each state file with the owner-only creator.
+Windows uses the protected file access list. The test does not depend on the directory's inherited access list.
+The original provider state contains resource ownership and cleanup progress.
+The state stores no provider credential. Dropping the live proof retains those files.
+Hosted storage lasts only for the runner lifetime.
+
+[#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)

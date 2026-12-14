@@ -42,6 +42,12 @@ If credentials are absent or the features do not select the expected test, it re
 The AWS test checks scheduled deletion. The Google Cloud test checks version destruction scheduling and refusal of key use.
 Google Cloud retains the key ring after cleanup.
 
+
+On local cleanup failure, the test reports the retained provider state path.
+The state files grant access to their owner and contain no credential.
+The Unix directory also uses mode 0700.
+The hosted workflow retains state only while its runner exists.
+
 ## 3. Previous proof (2026-11-28)
 
 The task passed live in `us-east-1` and `ewestudiosnigeria/global`: four tests, zero failures,

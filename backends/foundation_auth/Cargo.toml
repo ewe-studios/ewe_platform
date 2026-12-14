@@ -159,8 +159,8 @@ foundation_testing = { path = "../foundation_testing" }
 # The KMS test-resource deployments (spec 92 feature 13).
 foundation_deployment_aws = { workspace = true }
 foundation_deployment_gcp = { workspace = true }
-# The in-memory file system for the key-loading tests.
-foundation_nativeapis = { workspace = true, features = ["vfs"] }
+# File systems for key-loading tests and private live test state.
+foundation_nativeapis = { workspace = true, features = ["vfs", "vfs-native"] }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 base64 = "0.22"
 serde_json = "1.0"
