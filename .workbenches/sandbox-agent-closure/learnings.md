@@ -46,13 +46,15 @@ The agent loop now passes session services with the executor clock. A session ab
 
 ## Follow-up checks on 14 December 2026
 
-The curated queue has 188 unique issues. It has 84 open issues and 104 closed issues, including three retired reports. Follow-ups #2196 through #2204 and #2218, #2226, and #2228 belong to `agent_specs`, `tower_checks`, and `host_specs`.
+The curated queue has 193 issue records. It has 72 open issues and 121 closed issues. Follow-ups #2196 through #2204 and #2218, #2226, and #2228 belong to `agent_specs`, `tower_checks`, and `host_specs`.
 
 Tower's saved #2195 receipts confirm 16 passing invalid-listener trials. The patched guest and standalone checks pass. Hosted run `49116859306` passes the repaired standalone diagnostic assertion, both Firecracker guest cases, and all 454 tests. Release rehearsal `49106191533` passes the protected-home boot. The Android audit failure came from an unguarded binding-provider test module. The provider itself is already gated to `multi` and WebAssembly. Applying the same gate to the test module preserves binding coverage for those supported targets and removes it from native profiles without the API. The exact local Android Clippy profile, three Worker REST tests, and three multi-feature binding tests pass. The audit run still has queued jobs.
 
 The first local Android build could not find the linked `llama.cpp` submodule. After restoring the pinned gitlink, the C++ build required pinned `sccache` from `mise exec`. The assigned worktree target and Cargo cache worked without overrides. The `foundation_ai_agentrpc` WebAssembly Worker package also passes its check with the provider test gate in place.
 
-The Tower minimal and libkrun Clippy logs pass. An earlier combined test-target log fails with six lint errors. Keep #2132 open until its exact hosted profiles finish.
+The Tower minimal and libkrun Clippy logs pass. The integration worktree now passes both exact #2132 profiles with `-D warnings`. The image importer passes 15 tests, and the registry passes 7. The narrow feature gates require `native-lan` for private listener JSON helpers and `images` for the importer staging helper. Keep #2132 open until hosted checks finish.
+
+The approved #191 tool runner changes the `foundation_tasks` feature boundary. Re-run the full workspace lock check after integration. It passes with the root, nested sandbox, and Worker lockfiles updated.
 
 Dark Tower passes the focused Cloudflare zones check at `511340bb8` and master `f8b59f815`. Both generated hashes match, and the typed DNS patch remains. Wider Clippy checks remain separate.
 

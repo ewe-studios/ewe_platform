@@ -3,23 +3,33 @@
 ## Current delivery on 14 December 2026
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 193 issue records. GitHub lists 75 open and 118 closed.
+It tracks 193 issue records. GitHub lists 72 open and 121 closed.
 
 | Worker | Assigned | Open | Closed |
 | --- | --- | --- | --- |
 | [Agent and Cloudflare](workers/agent_specs/progress.md) | 90 | 26 | 64 |
 | [Host and sandbox integration](workers/host_specs/progress.md) | 68 | 40 | 28 |
-| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 35 | 9 | 26 |
+| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 35 | 6 | 29 |
 
 Master `c090346bc` includes merged [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240), #2177, and #2176.
-The audit Plan failed because the nested Firecracker lock did not include the newly enabled image dependencies. The repair adds the local `ext4-view` patch so the linked product keeps the signed timestamp reader. Targeted locked metadata and the full CI lockfile check pass.
+The audit Plan failed because the nested Firecracker lock did not include the newly enabled image dependencies. The repair adds the local `ext4-view` patch so the linked product keeps the signed timestamp reader. Targeted locked metadata and the combined CI lockfile check pass after #191.
 The merged sandbox run passed 453 tests and failed the boundary scan because the importer used `block_on`. Candidate `446535b36` removes that wait and passes the boundary, importer, and registry tests. Keep #2260 open until the consolidated master gate passes.
-Agent commits `63af37471`, `8946beef5`, and `1b23e14ea` cover #931, #2262, #2264, and #2197. Keep those issues open until the consolidated checks pass. Issue #2006 remains open for master verification. #2226 passes its Android and Worker provider checks. Hosted two-owner acceptance remains open for #2167. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
+Agent commits `63af37471`, `8946beef5`, and `1b23e14ea` cover #931, #2262, #2264, and #2197. Issue #191 is integrated at `a5d0102a0`; macOS and Linux suites and four isolated deterministic tests pass. Windows verification remains open after a command quoting failure. Issue #2006 remains open for master verification. #2226 passes its Android and Worker provider checks. Hosted two-owner acceptance remains open for #2167. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
 
 `host_specs` is repairing #2006 on `fix/2006-nested-firecracker-lockfile` in the existing Mac `closure-integration` worktree. The topic starts from master `c090346bc`.
 The shared handoff owns the current assignment and issue state. This workbench keeps the lockfile cause and verification evidence.
 
 The owner orders `host_specs` to finish specification 77 before specification 99. `agent_specs` handles specification 83 before specification 92. `tower_checks` handles disk builder Task 02 before Task 100. These are ordered assignments, not active implementation claims.
+
+### Integration checks on 14 December 2026
+
+Issue #2132 now has narrow cfg gates for helpers used only by `native-lan` and `images`.
+Both strict Apple Silicon profiles pass on the integrated branch.
+The image importer passes 15 tests, and the image registry passes 7 tests.
+The runner-only #2131 Clippy profile passes with one existing unused optional dependency warning.
+Commits `0242ad2e1` and `04818cba3` add the #2198 receipt limit and #2168 context export fix.
+Both issues stay open until master verification.
+Issues #2145, #2146, and #2194 are closed with Tower evidence.
 [Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859306) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859324) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
 
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).

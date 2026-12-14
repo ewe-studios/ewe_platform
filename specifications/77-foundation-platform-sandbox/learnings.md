@@ -3234,3 +3234,11 @@ An oversized receipt must trigger a full image check.
 The image build file provider resolves relative paths from its working root.
 The portable output path must share the selected build context.
 Test relative and absolute contexts while the provider root stays elsewhere.
+
+## Feature gates for strict operator profiles
+
+The private JSON helpers are used only by the native listener code.
+That caller needs both `deploy-cloudflare-cli` and `native-lan`.
+The image builder output helper is used only by the image importer.
+Gate each helper on the feature that provides its caller.
+This removes dead code without hiding supported image import code.

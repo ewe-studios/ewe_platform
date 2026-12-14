@@ -17,8 +17,25 @@ Use only Kiri for Mac containers. Kiri is ready on MacSSD. Verify the selected r
 ## Current checks
 
 Master run `49143991631` failed Plan because nested `foundation_sandbox` dependencies were absent from `infrastructure/sandbox_firecracker_host/Cargo.lock`. The nested workspace also needed a local patch to `patches/ext4-view` to preserve the signed timestamp fix.
-The targeted `cargo metadata --locked --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml` check now passes. `cargo tree --locked` resolves `ext4-view` from the local patch. The full `foundation_ci check-lockfiles` command is in progress.
+The targeted `cargo metadata --locked --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml` check passes. `cargo tree --locked` resolves `ext4-view` from the local patch. The full `foundation_ci check-lockfiles` command passes after #191.
 [Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49143991631/job/151176559163) · [Merged sandbox run](https://github.com/ewe-studios/ewe_platform/actions/runs/49143991320)
+
+## Strict sandbox feature profiles on 14 December 2026
+
+The #2132 failure came from helpers enabled without the features that contain their callers.
+The private JSON helpers now require `deploy-cloudflare-cli` and `native-lan`.
+`ImageStore::create_builder_output` now requires `images`.
+On Apple Silicon, both locked all-targets Clippy profiles pass with `-D warnings`:
+
+```sh
+cargo clippy --locked --offline --profile uat -p foundation_sandbox --all-targets --no-default-features --features installer,guest-services,deploy-cloudflare-cli -- -D warnings
+cargo clippy --locked --offline --profile uat -p foundation_sandbox --all-targets --no-default-features --features cli,deploy-cloudflare-cli,native-lan,artifacts -- -D warnings
+```
+
+The `images,testing` profile passes 15 importer tests and 7 registry tests.
+The `cli,libkrun-runner` all-targets profile passes strict Clippy. Cargo reports one existing unused optional dependency warning.
+The combined `foundation-ci check-lockfiles` passes after #191 changes the `foundation_tasks` feature boundary.
+Issues [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) and [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) remain open pending hosted checks.
 
 ## Hosted failure repairs in draft #2177
 
@@ -325,8 +342,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2128](https://github.com/ewe-studios/ewe_platform/issues/2128) | high | Closed | Draft Clippy passed | Check the static libkrun archive request without a constant assertion |
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Closed | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
 | [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Closed | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |
-| [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Open | Draft Clippy passed | Initialize the retained libkrun firmware handle |
-| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Open | An early combined run fails with six errors. Later pinned combined, minimal, and libkrun Clippy checks pass on Tower. Keep open for the remaining exact hosted profiles. | Restore strict lint checks for two sandbox CLI profiles |
+| [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Open | Integrated draft runner-only all-targets Clippy passes with `cli,libkrun-runner`; one existing optional dependency warning remains. | Initialize the retained libkrun firmware handle |
+| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Open | Both exact strict profiles pass on the integrated draft. Image importer 15/15 and registry 7/7 pass. Keep open pending hosted checks. | Restore strict lint checks for two sandbox CLI profiles |
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Closed | Draft profile checks passed | Gate the guest download fixture by the image installer |
 | [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Closed | Draft physical verification passed | Lease the private writable disk for a jailed Firecracker image import |
 | [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Closed | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |

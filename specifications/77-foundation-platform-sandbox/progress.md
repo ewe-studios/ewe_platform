@@ -2274,3 +2274,13 @@ The image build command now writes portable files under its selected context.
 The CLI regression passes for relative and absolute contexts outside the file provider root.
 The import guide and guide index link to this workflow and test.
 Issues [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) and [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) await master verification.
+
+## 14 December 2026: strict feature profiles
+
+The private JSON helpers compile only with both `deploy-cloudflare-cli` and `native-lan`.
+The image builder output helper compiles with `images`, which owns its importer callers.
+Both strict Apple Silicon Clippy profiles pass with `-D warnings` after these narrow gates.
+The image importer passes 15 tests, and the registry passes 7 tests.
+The runner-only strict profile also passes. Cargo reports one existing unused optional dependency warning.
+The combined CI lockfile check passes after the approved #191 task runner changes.
+Issues [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) and [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) remain open pending hosted checks.
