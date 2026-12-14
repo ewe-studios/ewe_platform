@@ -19,8 +19,8 @@ mod push;
 
 use super::{
     stream::stream_error, style, verify_reply_frame, view::set_live_region_accessibility,
-    DesktopDirection, DesktopError, DesktopModalFocus, DesktopNode, DesktopStreams, DesktopUpdate,
-    DesktopView,
+    DesktopCarouselKey, DesktopDirection, DesktopError, DesktopModalFocus, DesktopNode,
+    DesktopStreams, DesktopUpdate, DesktopView,
 };
 use crate::{EventInput, HostTransport, NativeCore, NativePlatform};
 use foundation_core::valtron::Pipe;
@@ -1011,8 +1011,25 @@ impl Render for Surface {
             }))
             .on_key_down(
                 cx.listener(|surface, key: &gpui::KeyDownEvent, window, cx| {
-                    if !key.is_held && key.keystroke.key == "escape" {
+                    if key.is_held {
+                        return;
+                    }
+                    if key.keystroke.key == "escape" {
                         surface.cancel_modal(window, cx);
+                        return;
+                    }
+                    if key.keystroke.modifiers.modified() {
+                        return;
+                    }
+                    let Some(key) = DesktopCarouselKey::from_key(&key.keystroke.key) else {
+                        return;
+                    };
+                    if let Some((action, event)) = surface
+                        .focused_node(window)
+                        .and_then(|focused| surface.view.carousel_key_action(focused, key))
+                    {
+                        surface.activate(action.to_owned(), event, window, cx);
+                        cx.stop_propagation();
                     }
                 }),
             )

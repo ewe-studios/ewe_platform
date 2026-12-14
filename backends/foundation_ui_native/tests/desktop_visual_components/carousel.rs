@@ -1,11 +1,14 @@
-use std::sync::Mutex;
+use std::{num::NonZeroUsize, sync::Mutex};
 
 use foundation_core::valtron::valtron_test;
 use foundation_ui::{
-    components::{Button, Carousel, Picture},
+    components::{language::LayoutDirection, Button, Carousel, CarouselAxis, Picture},
     shared::carousel::{CarouselDirection, CarouselState},
 };
-use foundation_ui_native::{desktop::DesktopView, NativeCore, NativePlatform};
+use foundation_ui_native::{
+    desktop::{DesktopCarouselKey, DesktopView},
+    NativeCore, NativePlatform,
+};
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction},
     html,
@@ -153,4 +156,81 @@ async fn carousel_desktop_dispatch_keeps_the_failed_picture_in_the_sequence() {
         named(first.root(), "image-position").unwrap().text(),
         Some("Image 1 of 3")
     );
+}
+
+// WHY: Desktop arrow keys must use the same actions as the named carousel controls.
+// WHAT: Right advances once, Left returns once, and the disabled end sends no action.
+#[valtron_test]
+async fn desktop_carousel_direction_keys_dispatch_the_named_actions() {
+    let ctx = foundation_core::env::host();
+    ctx.store(ViewIds::default());
+    ctx.store(FixtureState(Mutex::new(CarouselState::default())));
+    let mut actions = ActionRegistry::new();
+    actions.register(Open).unwrap();
+    actions.register(Advance).unwrap();
+    actions.register(Retreat).unwrap();
+    let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+    let first = decode(core.open_index::<Open>().await.unwrap());
+    let focused = named(first.root(), "next-image").unwrap().id();
+    assert!(first
+        .carousel_key_action(focused, DesktopCarouselKey::Left)
+        .is_none());
+    let (action, event) = first
+        .carousel_key_action(focused, DesktopCarouselKey::Right)
+        .expect("Right can advance");
+    assert_eq!(action, ADVANCE);
+    let middle = decode(core.trigger(action.into(), event).await.unwrap().unwrap());
+    assert_eq!(
+        named(middle.root(), "image-position").unwrap().text(),
+        Some("Image 2 of 3")
+    );
+    let focused = named(middle.root(), "previous-image").unwrap().id();
+    let (action, event) = middle
+        .carousel_key_action(focused, DesktopCarouselKey::Left)
+        .expect("Left can return");
+    assert_eq!(action, RETREAT);
+    let first = decode(core.trigger(action.into(), event).await.unwrap().unwrap());
+    assert_eq!(
+        named(first.root(), "image-position").unwrap().text(),
+        Some("Image 1 of 3")
+    );
+}
+
+// WHY: Direction keys must follow the axis and reading order without taking text editing keys.
+// WHAT: Left advances in Arabic, Down advances in a vertical list, and a focused field retains its key.
+#[valtron_test]
+async fn desktop_carousel_direction_respects_axis_language_and_text_focus() {
+    let items = [
+        html! { <TextInput id="carousel-search" /> },
+        html! { <Text>Second</Text> },
+    ];
+    let position = html! { <Text id="position">{"Image 1 of 2"}</Text> };
+    let content = carousel().render(CarouselState::default(), &items, position.clone());
+    let (_, rtl) = super::mount(LayoutDirection::RightToLeft.apply(content, "ar")).await;
+    let button = named(rtl.root(), "next-image").unwrap().id();
+    assert_eq!(
+        rtl.carousel_key_action(button, DesktopCarouselKey::Left)
+            .unwrap()
+            .0,
+        ADVANCE
+    );
+    let field = named(rtl.root(), "carousel-search").unwrap().id();
+    assert!(rtl
+        .carousel_key_action(field, DesktopCarouselKey::Left)
+        .is_none());
+
+    let vertical = carousel().with_items(CarouselAxis::Vertical, NonZeroUsize::MIN);
+    let (_, vertical) =
+        super::mount(vertical.render(CarouselState::default(), &items, position)).await;
+    let button = named(vertical.root(), "next-image").unwrap().id();
+    assert_eq!(
+        vertical
+            .carousel_key_action(button, DesktopCarouselKey::Down)
+            .unwrap()
+            .0,
+        ADVANCE
+    );
+    assert!(vertical
+        .carousel_key_action(button, DesktopCarouselKey::Right)
+        .is_none());
 }

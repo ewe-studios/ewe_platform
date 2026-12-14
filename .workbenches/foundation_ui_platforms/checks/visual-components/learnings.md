@@ -10,8 +10,9 @@ The renderer uses the same rule as the application action to enable each navigat
 A named page uses the shared Tab control. An optional state marker carries signed state in a server action.
 
 The desktop host can activate named buttons with the pointer, Enter, or Space.
-Direction keys and swipe gestures need a host event path for the carousel group.
-The library checks inspect view data and state. Live desktop input checks remain separate.
+The desktop arrow-key path resolves the same named command as the adjacent navigation button.
+The axis and reading direction select the command. Editing controls retain their own arrow keys.
+The headless cases exercise the action policy and check its replies. Physical key and swipe checks remain open.
 
 The desktop system menu stores a named command from the Foundation menu definition.
 Before dispatch, the host compares the command reference and value with the current enabled control.

@@ -1,10 +1,13 @@
-use alloc::{borrow::Cow, vec, vec::Vec};
+use alloc::{borrow::Cow, format, vec, vec::Vec};
 use core::num::NonZeroUsize;
 
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{Button, Tab};
-use crate::shared::carousel::{CarouselDirection, CarouselState};
+use crate::shared::carousel::{
+    CarouselDirection, CarouselState, CAROUSEL_HORIZONTAL_CLASS, CAROUSEL_NAVIGATION_CLASS,
+    CAROUSEL_NEXT_CLASS, CAROUSEL_PREVIOUS_CLASS, CAROUSEL_VERTICAL_CLASS,
+};
 
 /// The layout direction of visible carousel items.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -85,23 +88,38 @@ impl Carousel {
     /// Render the visible items, their position label, and the available navigation controls.
     #[must_use]
     pub fn render(&self, state: CarouselState, items: &[Html], position: Html) -> Html {
-        let mut controls =
-            Html::view_element("Stack", vec![("axis".into(), "horizontal".into())], false);
+        let mut controls = Html::view_element(
+            "Stack",
+            vec![
+                ("axis".into(), "horizontal".into()),
+                ("class".into(), CAROUSEL_NAVIGATION_CLASS.into()),
+            ],
+            false,
+        );
         controls.children = vec![
-            self.previous.render(
+            direction_control(
+                &self.previous,
+                CAROUSEL_PREVIOUS_CLASS,
                 self.destination(state, items.len(), CarouselDirection::Previous)
                     .is_some(),
             ),
-            self.next.render(
+            direction_control(
+                &self.next,
+                CAROUSEL_NEXT_CLASS,
                 self.destination(state, items.len(), CarouselDirection::Next)
                     .is_some(),
             ),
         ];
+        let class = match self.axis {
+            CarouselAxis::Horizontal => CAROUSEL_HORIZONTAL_CLASS,
+            CarouselAxis::Vertical => CAROUSEL_VERTICAL_CLASS,
+        };
         let mut view = Html::view_element(
             "Stack",
             vec![
                 ("id".into(), self.name.clone().into()),
                 ("a11y_label".into(), self.label.clone()),
+                ("class".into(), class.into()),
             ],
             false,
         );
@@ -138,4 +156,18 @@ impl Carousel {
         }
         view
     }
+}
+
+fn direction_control(button: &Button, class: &'static str, enabled: bool) -> Html {
+    let mut control = button.render(enabled);
+    if let Some((_, classes)) = control
+        .attributes
+        .iter_mut()
+        .find(|(name, _)| name.name() == Some("class"))
+    {
+        *classes = format!("{classes} {class}").into();
+    } else {
+        control.attributes.push(("class".into(), class.into()));
+    }
+    control
 }

@@ -1,5 +1,16 @@
 //! Keep the current item when image loading fails.
 
+/// Mark a carousel with a horizontal item order.
+pub const CAROUSEL_HORIZONTAL_CLASS: &str = "carousel-horizontal";
+/// Mark a carousel with a vertical item order.
+pub const CAROUSEL_VERTICAL_CLASS: &str = "carousel-vertical";
+/// Mark the group with the two adjacent-item controls.
+pub const CAROUSEL_NAVIGATION_CLASS: &str = "carousel-navigation";
+/// Mark the command that selects the previous item.
+pub const CAROUSEL_PREVIOUS_CLASS: &str = "carousel-previous";
+/// Mark the command that selects the next item.
+pub const CAROUSEL_NEXT_CLASS: &str = "carousel-next";
+
 /// The direction of movement in the collection's logical order.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CarouselDirection {

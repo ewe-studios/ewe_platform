@@ -20,11 +20,15 @@ The first Breadcrumb fixture loses a space between template text tokens. One tex
 The live region follow-up first fails because the native metadata method is absent.
 The macOS desktop suite then passes all 30 cases. The new case checks roles, priorities, and atomic updates on native accessibility nodes.
 
+The arrow-key follow-up first fails because the desktop action policy is absent.
+The macOS desktop suite passes all 32 cases after the policy and host routing are present.
+The new cases verify command dispatch, vertical order, Arabic reading direction, and text entry.
+
 | Control | Headless behavior | Remaining acceptance |
 | --- | --- | --- |
 | Avatar | Use initials and keep an overflow count when a portrait is unavailable. | Observe the asset loader when an existing portrait fails. |
 | Badge | Cap the count, omit zero, preserve the dot and icon, and dispatch the attached command once. | Check indicator placement when visual work resumes. |
-| Carousel | Dispatch named actions forward and back through a known unavailable picture. | Verify direction keys and swipes. |
+| Carousel | Dispatch named actions forward and back through a known unavailable picture. Resolve arrows by axis and reading direction. | Verify physical key events and swipe behavior. |
 | Chart | Dispatch a value update. Check signed bar positions, two radar series, and readable data. | Add the other chart families and interactive guides. |
 | DescriptionList | Keep named pairs in order with their spans and separator. | Compare the different layouts on a desktop surface. |
 | Icon | Replace the bound asset and preserve the Search command name and action. | Add inline vector data to the native asset path. |
