@@ -2363,3 +2363,9 @@ See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.
 The Worker selects two configured pinned images through one endpoint.
 The macOS fixture starts both Linux containers and verifies different replies and image digests.
 See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the result.
+
+## Cloudflare Task 05 after merge 2321
+
+The Worker starts both image classes locally. Its private fetch returns the expected reply only to the fixture owner.
+The six native checks for issues 953 through 957 pass.
+See the [Task 05 record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md).

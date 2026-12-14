@@ -3314,3 +3314,9 @@ A host needs the saved record to restore a backup after restart. Keep this recor
 
 Existing sandbox identifiers use a fixed format. Store the alternate class in the index to preserve that format.
 Docker saves compressed layers in some image archives. Compare each uncompressed layer digest with the image configuration.
+
+## Recheck Cloudflare ownership on merged source
+
+An older guest returns status 404 for the workload startup call.
+The private service fixture uses a compatible guest and confirms that the test service listens before the slave starts.
+The fixture supplies the stored port to isolate the authenticated fetch from the workload readiness probe.
