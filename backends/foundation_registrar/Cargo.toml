@@ -12,7 +12,7 @@ keywords = ["registrar", "sidecar", "proxy", "registration", "discovery"]
 [dependencies]
 derive_more = { workspace = true }
 foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 foundation_infracore = { path = "../foundation_infracore", version = "0.0.1", features = ["manifest"] }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 # Enrollment, the certificate signing request, the mutual-TLS (mTLS) client

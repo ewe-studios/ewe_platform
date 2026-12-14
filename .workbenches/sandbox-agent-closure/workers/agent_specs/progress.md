@@ -541,3 +541,13 @@ The IPv4 and IPv6 server fixtures check the exact authority and unary result.
 All 20 locked HTTP/2 streaming tests pass on Apple Silicon, including six secure tests.
 
 [Issue 1577](https://github.com/ewe-studios/ewe_platform/issues/1577)
+
+### Context registry dependency
+
+The Core package needs seven environment builders from Context.
+Version 0.0.6 contains the same code as master and uses a new registry version.
+All 70 Context tests pass on Apple Silicon.
+The locked Cargo archive dry run passes.
+All 32 changed lock files pass locked Cargo metadata checks.
+
+[Issue #2296](https://github.com/ewe-studios/ewe_platform/issues/2296)

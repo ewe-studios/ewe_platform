@@ -65,7 +65,7 @@ version = "0.0.27"
 
 [dependencies.foundation_context]
 path = "../foundation_context"
-version = "0.0.5"
+version = "0.0.6"
 
 [dependencies.foundation_deployment]
 path = "../foundation_deployment"

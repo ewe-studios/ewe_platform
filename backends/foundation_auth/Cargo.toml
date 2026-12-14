@@ -12,7 +12,7 @@ keywords.workspace = true
 [dependencies]
 hex = { workspace = true, optional = true }
 foundation_core = { path = "../foundation_core", version = "0.0.27" }
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # The shared Signature Version 4 (SigV4) signer of the AWS KMS backend.
 foundation_infracore = { workspace = true }
 foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false }

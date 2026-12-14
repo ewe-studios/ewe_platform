@@ -17,7 +17,7 @@ keywords = ["cloudflare", "wasm", "login", "example"]
 [dependencies]
 foundation_db = { path = "../../../foundation_db", version = "0.0.14", default-features = false, features = ["wasm", "wasm-bindgen-storage", "workers-rs"] }
 foundation_core = { path = "../../../foundation_core", version = "0.0.27", features = ["js-wasmbindgen"] }
-foundation_context = { path = "../../../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../../../foundation_context", version = "0.0.6" }
 foundation_auth = { path = "../..", version = "0.0.18", default-features = false, features = ["wasm", "wasm-bindgen-session"] }
 
 wasm-bindgen = "0.2"

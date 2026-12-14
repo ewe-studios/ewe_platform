@@ -24,7 +24,7 @@ foundation_ui_traits = { path = "../foundation_ui_traits", version = "0.0.7" }
 tracing = { workspace = true }
 foundation_macros = { workspace = true }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false, features = ["std", "crypto-chacha"] }
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 foundation_i18n = { workspace = true, features = ["context"] }
 hmac = { workspace = true }
 sha2 = { workspace = true }

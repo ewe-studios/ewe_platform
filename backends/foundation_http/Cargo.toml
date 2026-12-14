@@ -12,7 +12,7 @@ keywords = ["http", "server", "foundation", "sync"]
 [dependencies]
 foundation_macros = { workspace = true }
 foundation_core = { path = "../foundation_core", version = "0.0.27" }
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # The instant type the injected clock returns. On every native target this is
 # `std::time::Instant`; on JS wasm it is the host-clock instant, so a rate-limit
 # window compiles and runs on both.

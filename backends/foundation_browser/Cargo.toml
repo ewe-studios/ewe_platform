@@ -14,7 +14,7 @@ keywords = ["browser", "cdp", "testing", "foundation", "chromium"]
 # `#[cfg(feature = "multi")]`, and we want the valtron multi-threaded executor
 # (all CPU threads) driving the browser sockets. multi → foundation_core/multi.
 foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 foundation_netio = { path = "../foundation_netio", version = "0.0.20", features = ["multi"] }
 foundation_wasm = { path = "../foundation_wasm", version = "0.0.12" }

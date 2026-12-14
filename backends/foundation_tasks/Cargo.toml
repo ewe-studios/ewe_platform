@@ -10,7 +10,7 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 foundation_core = { path = "../foundation_core", version = "0.0.27" }
 foundation_macros = { workspace = true }
 clap = { workspace = true }

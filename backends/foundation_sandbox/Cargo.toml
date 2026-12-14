@@ -17,7 +17,7 @@ toml = { workspace = true, optional = true }
 url = { workspace = true, optional = true }
 zeroize = { workspace = true, optional = true }
 # The injected side effects (`Ctx`: clock, config, entropy and the `Env` entry).
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # The valtron stream traits and the executor bridges this crate names in its
 # driver and provider interfaces.
 foundation_core = { path = "../foundation_core", version = "0.0.27" }

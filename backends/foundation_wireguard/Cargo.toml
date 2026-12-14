@@ -14,7 +14,7 @@ crate-type = ["rlib", "cdylib"]
 
 [dependencies]
 # The shared context (Ctx, Clock) on every target.
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # Seed -> key derivation (decision 03: HKDF-BLAKE2s).
 hkdf = "0.13"
 # hkdf 0.13 uses digest 0.11, so the direct BLAKE2s uses blake2 0.11.

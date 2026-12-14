@@ -11,7 +11,7 @@ description = "Reverse proxy — SSL termination, zero-downtime deploys, health-
 [dependencies]
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
 foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 foundation_http = { path = "../foundation_http", version = "0.0.19", features = ["multi", "ssl"] }
 foundation_netio = { path = "../foundation_netio", version = "0.0.20", features = ["ssl", "multi"] }

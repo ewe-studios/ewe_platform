@@ -22,7 +22,7 @@ foundation_ai = { path = "../foundation_ai", version = "0.0.11", default-feature
 foundation_db = { workspace = true, optional = true }
 # The side-effect bundle (`Ctx`) the trusted-client store needs: clocks, entropy
 # and the connection gate. The host builds it; callers pass it in.
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # RPC engine (Connect + gRPC + gRPC-Web); `rpc_multi` = threaded valtron executor.
 foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20", default-features = false, features = ["rpc"] }
 # The auth layer of the RPC crate (spec 92 feature 05): the interceptor and the
