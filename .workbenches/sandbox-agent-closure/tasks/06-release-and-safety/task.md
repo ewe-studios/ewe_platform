@@ -62,6 +62,78 @@ Scenario: Refuse an incomplete release
   Then the workflow identifies the failed check and prevents publication
 ```
 
+## Cloudflare image publication for issue 2076
+
+On 14 December 2026, the owner approves this plan and directs the workers to start immediately.
+This decision supersedes earlier proposals for a Cloudflare account token in GitHub.
+
+Continuous integration and continuous delivery (CI/CD) can push the Worker container image to the Cloudflare managed registry.
+The owner alone controls local administration and deployment.
+The Worker archive contains the code that runs outside the container.
+The workflow packages that archive separately.
+
+The diagram shows the only Cloudflare credential that reaches the release job.
+
+```mermaid
+flowchart LR
+    A[Owner on local machine] -->|Request push only with expiry| B[Cloudflare managed registry]
+    B -->|Temporary registry login| C[Owner runs local helper]
+    C -->|Registry login only| D[Protected GitHub environment]
+    E[Build and test image without credentials] --> F[Isolated upload job]
+    D -->|Approved release only| F
+    F -->|Push agent-rpc-worker| B
+    F -->|Record image digest| G[Release catalog]
+    A -->|Local deployment credential| H[Owner deploys separately]
+```
+
+### Worker assignments
+
+- `host_specs` owns the release workflow, the isolated upload job, the guide and integration into pull request 2291.
+- `tower_checks` owns the local helper and tests with simulated credentials.
+- The coordinator reviews both changes and the evidence before delivery.
+- The owner issues and renews credentials locally. Workers must never read or use the owner's administrator or deployment credentials.
+
+### Release requirements
+
+1. Request only `push` from the [Cloudflare managed registry](https://developers.cloudflare.com/api/containers/registries/credentials/methods/generate/).
+2. Require a positive lifetime in minutes. Reject other registries and unexpected permissions.
+3. Keep the issuing credential outside GitHub. Never use automatic login discovery or store secrets in files or logs.
+4. Store only the temporary registry login in a protected GitHub environment.
+5. Restrict the upload job to authorized releases and the configured account's `agent-rpc-worker` image.
+6. Give build jobs, pull requests and untrusted branches no access to the registry login.
+7. Push the image and record its content digest from the upload result. Do not pull or list images.
+8. Give the workflow no Cloudflare account token, deployment rights, deletion rights or credential renewal function.
+9. Stop publication if the login expires, authorization fails or the upload returns no valid digest.
+10. Keep package checks available without credentials. Never count these checks as a successful registry upload.
+11. Keep Docker Hub credentials separate. Do not use them to bypass Cloudflare permission checks.
+
+The registry issues the permission for a registry domain.
+The workflow must check the destination separately. Do not assume the registry restricts the login to one image.
+
+### Acceptance checks
+
+```gherkin
+Scenario: Push one release image
+  Given the owner supplies a temporary Cloudflare registry login with only push permission
+  When the approved release job uploads the verified image
+  Then the catalog records the digest from the upload
+  And the workflow performs no deployment or account operation
+
+Scenario: Reject unsafe or unusable credentials
+  Given a missing, expired, invalid or excessive credential
+  When the release job requests publication
+  Then publication stops without a broader credential
+  And the logs contain no credential values
+
+Scenario: Check a package without secrets
+  Given a pull request or a local test with simulated credentials
+  When the worker tests the package and the upload safeguards
+  Then the tests require no personal login and make no live registry changes
+```
+
+Record the test platform and outcomes in the release guide and workbench.
+Keep live verification open until the owner supplies the temporary registry login and the release job verifies the upload.
+
 ## Containment acceptance
 
 Keep all three original link tests active during and after the repair.
