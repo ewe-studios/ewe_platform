@@ -563,3 +563,12 @@ The template consumer suite passes 15 tests.
 All 37 affected lock files pass Cargo metadata checks.
 
 [Issue #2295](https://github.com/ewe-studios/ewe_platform/issues/2295)
+
+### Core and macros registry versions
+
+Core and macros use version 0.0.28 in the same release group.
+Cargo verifies both archives with the public template and Context packages.
+Ten macro hash tests and the host context test pass on Apple Silicon.
+Native API package verification still needs the matching Reactor version.
+
+[Issue #2289](https://github.com/ewe-studios/ewe_platform/issues/2289) · [Issue #2298](https://github.com/ewe-studios/ewe_platform/issues/2298)

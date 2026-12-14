@@ -1544,7 +1544,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_core"
-version = "0.0.27"
+version = "0.0.28"
 dependencies = [
  "base64",
  "bytes",
@@ -1679,7 +1679,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.27"
+version = "0.0.28"
 dependencies = [
  "base85rs",
  "brotli 8.0.4",

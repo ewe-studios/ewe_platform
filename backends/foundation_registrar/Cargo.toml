@@ -11,7 +11,7 @@ keywords = ["registrar", "sidecar", "proxy", "registration", "discovery"]
 
 [dependencies]
 derive_more = { workspace = true }
-foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
+foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["multi"] }
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
 foundation_infracore = { path = "../foundation_infracore", version = "0.0.1", features = ["manifest"] }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
@@ -64,7 +64,7 @@ prost-types = "0.14"
 
 [dev-dependencies]
 # The clock injection tests move a `SimulatedClock`; `test-clock` exposes it.
-foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["test-clock"] }
+foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }
 # The real registration authority, for the enrollment and end-to-end tests.
 foundation_proxy = { path = "../foundation_proxy", version = "0.2.1" }
 # The installer's Docker deploy target for the end-to-end test.

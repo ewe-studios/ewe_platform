@@ -10,7 +10,7 @@ description = "ConnectRPC for the EWE platform — Connect/gRPC/gRPC-Web on foun
 keywords = ["connectrpc", "grpc", "rpc", "foundation"]
 
 [dependencies]
-foundation_core = { path = "../foundation_core", version = "0.0.27" }
+foundation_core = { path = "../foundation_core", version = "0.0.28" }
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # The instant type the injected clock returns. On every native target this is
 # `std::time::Instant`; on JS wasm it is the host-clock instant, so a call
@@ -68,7 +68,7 @@ foundation_reactor = { path = "../foundation_reactor", version = "0.0.7" }
 [dev-dependencies]
 # `test-clock` provides `SimulatedClock`, so a test can prove that a call
 # deadline follows the injected clock.
-foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["test-clock"] }
+foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }
 foundation_wireguard = { workspace = true, features = ["native-mesh"] }
 foundation_errstacks = { path = "../foundation_errstacks", features = ["to_structured"] }
 serde_json = { workspace = true }

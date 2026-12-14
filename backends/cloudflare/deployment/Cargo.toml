@@ -21,7 +21,7 @@ default-features = false
 # Native only: used by `dns_ops.rs` and `types.rs`.
 [target.'cfg(not(target_family = "wasm"))'.dependencies.foundation_core]
 path = "../../foundation_core"
-version = "0.0.27"
+version = "0.0.28"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies.foundation_context]
 path = "../../foundation_context"
@@ -368,7 +368,7 @@ toml = { workspace = true }
 # `SimulatedClock` for the clock-injection test (spec 70 feature 134).
 [dev-dependencies.foundation_core]
 path = "../../foundation_core"
-version = "0.0.27"
+version = "0.0.28"
 features = ["test-clock"]
 
 [lints]

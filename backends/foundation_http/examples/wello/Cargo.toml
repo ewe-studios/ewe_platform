@@ -11,7 +11,7 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 [dependencies]
 # -- ewe platform dependencies
 foundation_http = { path = "../..", version = "0.0.19", features = ["multi"] }
-foundation_core = { path = "../../../foundation_core", version = "0.0.27", features = ["multi"] }
+foundation_core = { path = "../../../foundation_core", version = "0.0.28", features = ["multi"] }
 
 # directory embedding
 rust-embed = "8.5.0"

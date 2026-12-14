@@ -370,7 +370,7 @@ version = "0.0.1"
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.27"
+version = "0.0.28"
 dependencies = [
  "base85rs",
  "brotli",

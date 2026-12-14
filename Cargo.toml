@@ -123,7 +123,7 @@ image = { version = "0.25.10", default-features = false }
 foundation_cloudflare_storage = { path = "backends/cloudflare/storage", version = "0.1.4" }
 foundation_cloudflare_zones = { path = "backends/cloudflare/zones", version = "0.1.4" }
 foundation_netio = { path = "backends/foundation_netio", version = "0.0.20", default-features = false }
-foundation_core = { path = "backends/foundation_core", version = "0.0.27" }
+foundation_core = { path = "backends/foundation_core", version = "0.0.28" }
 foundation_compact = { path = "backends/foundation_compact", version = "0.2.7", default-features = false }
 foundation_connectrpc = { path = "backends/foundation_connectrpc", version = "0.0.20", default-features = false }
 foundation_connectrpc_auth = { path = "backends/foundation_connectrpc_auth", version = "0.0.2", default-features = false }
@@ -209,7 +209,7 @@ ext4-view = { version = "1.0.0", features = ["std"] }
 base64 = "0.22"
 uniffi = { version = "=0.32.2", default-features = false }
 async-trait = "0.1"
-foundation_macros = { path = "backends/foundation_macros", version = "0.0.27" }
+foundation_macros = { path = "backends/foundation_macros", version = "0.0.28" }
 foundation_browser = { path = "backends/foundation_browser", version = "0.0.10" }
 foundation_wasm_ui = { path = "backends/foundation_wasm_ui", version = "0.1.14" }
 foundation_wasm_jsruntime = { path = "backends/foundation_wasm_jsruntime", version = "0.0.1" }

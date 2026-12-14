@@ -258,3 +258,9 @@ The published UI traits version 0.0.7 does not export the template text check.
 The test workspace uses the newer local source.
 Verify the normalized package against registry dependencies to find this difference.
 Release internationalization, UI traits, and the template in dependency order.
+
+### Core types in registry packages
+
+Rust treats the same type from two package versions as two types.
+Registry verification detects mixed Core versions at the Reactor call boundary.
+Use consistent Core and Context pins for packages that exchange scheduler data.
