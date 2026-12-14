@@ -9,13 +9,24 @@ import {fileURLToPath} from "node:url";
 
 if (process.env.EWE_TODO_PROXY_TEST_FIXTURE === "1") {
   const fixture = http.createServer(async (request, response) => {
-    const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
-    response.end(JSON.stringify({
-      target: request.url,
-      host: request.headers.host,
-      body: Buffer.concat(chunks).toString(),
-    }));
+    // Check the forwarded values here. Only fixed messages leave the fixture.
+    const hostMatches = request.headers.host === `127.0.0.1:${fixture.address().port}`;
+    const action = Buffer.from("known action");
+    let matches = true;
+    let received = 0;
+    for await (const chunk of request) {
+      matches &&= chunk.equals(action.subarray(received, received + chunk.length));
+      received += chunk.length;
+    }
+    response.setHeader("Content-Type", "text/plain; charset=utf-8");
+    if (hostMatches && request.method === "GET" && request.url === "/live?cursor=12" && received === 0) {
+      response.end("Live request accepted");
+    } else if (hostMatches && request.method === "POST" && request.url === "/action"
+        && matches && received === action.length) {
+      response.end("Action accepted");
+    } else {
+      response.writeHead(422).end("Unexpected fixture request");
+    }
   });
   fixture.listen(0, "127.0.0.1");
   await once(fixture, "listening");
@@ -38,12 +49,18 @@ if (process.env.EWE_TODO_PROXY_TEST_FIXTURE === "1") {
       const port = new URL(line.slice("Open ".length)).port;
       const get = await request(port, "/live?cursor=12");
       assert.equal(get.status, 200);
-      assert.equal(JSON.parse(get.body).target, "/live?cursor=12");
-      assert.match(JSON.parse(get.body).host, /^127\.0\.0\.1:\d+$/);
+      assert.equal(get.body, "Live request accepted");
 
       const post = await request(port, "/action", {method: "POST", body: "known action"});
       assert.equal(post.status, 200);
-      assert.equal(JSON.parse(post.body).body, "known action");
+      assert.equal(post.body, "Action accepted");
+      for (const rejected of [
+        await request(port, "/live?cursor=13"),
+        await request(port, "/action", {method: "POST", body: "other action"}),
+      ]) {
+        assert.equal(rejected.status, 422);
+        assert.equal(rejected.body, "Unexpected fixture request");
+      }
       for (const target of ["http://fixture.invalid/live", "//fixture.invalid/live", "/\\fixture.invalid/live"]) {
         assert.equal((await request(port, target)).status, 400);
       }

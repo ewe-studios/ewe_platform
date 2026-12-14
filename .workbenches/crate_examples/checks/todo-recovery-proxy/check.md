@@ -34,3 +34,19 @@ Both requests return Hypertext Transfer Protocol (HTTP) status 200.
 The independent regression passes. The actual Rust fixture prints the expected first line.
 The proxy also forwards an actual fixture request and answers the recovery status request.
 The local evidence is in `.gallery-acceptance.local/todo-recovery-proxy/`.
+
+## Verify the fixed test responses on 14 December 2026
+
+[Issue 2285](https://github.com/ewe-studios/ewe_platform/issues/2285) covers the response in the isolated fixture.
+The fixture checks the loopback host and port, HTTP method, path, query and streamed action bytes.
+It returns only fixed plain text. The proxy implementation stays unchanged.
+
+The previous fixture failed the fixed response assertion.
+The updated check passes on macOS with Node.js 24.21.0.
+The fixture accepts the expected live request and action. It rejects a different cursor and a different action of the same length.
+Both rejected requests return 422 and the same fixed message. The original three invalid request targets still return 400.
+The existing Rust replay executable also passed the direct startup and proxy checks.
+The root path and the recovery status route both returned 200.
+
+The evidence is in `.gallery-acceptance.local/todo-recovery-proxy/response/`.
+Use the hosted CodeQL analysis to verify the original finding in check 151319077707.
