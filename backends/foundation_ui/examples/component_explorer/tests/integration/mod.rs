@@ -1,6 +1,11 @@
+mod collection;
+mod experience;
 mod local_overlap;
+mod order;
 #[cfg(feature = "server")]
 mod server_sessions;
+mod settings;
+mod workspace;
 
 use component_explorer::language::CASES;
 use foundation_core::valtron::valtron_test;

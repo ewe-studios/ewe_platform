@@ -46,6 +46,13 @@ pub(super) fn command(page: &Page<'_>, expected: &str) {
     );
 }
 
+pub(super) fn capture(page: &Page<'_>, mode: &str, case: &str) {
+    if let Some(directory) = std::env::var_os("EWE_EXPLORER_CAPTURES") {
+        page.screenshot(Path::new(&directory).join(format!("{mode}-{case}.png")))
+            .unwrap();
+    }
+}
+
 pub(super) fn wait_until_ready(page: &Page<'_>) {
     block_on_future_scoped(
         page.wait_for_observation("explorer ready", TIMEOUT, POLL, || {
@@ -444,17 +451,14 @@ fn language_cases_use_the_explorer_document_and_actions() {
     });
 }
 
-#[test]
-#[ignore = "Requires Chromium and the Component Explorer web build"]
-fn language_cases_use_the_installed_web_application() {
+pub(super) fn local_app(ctx: Ctx) -> HttpApp<Arc<dyn Serve>> {
     let dist = Path::new(env!("CARGO_MANIFEST_DIR")).join("web/dist");
     let index = dist.join("index.html");
     assert!(
         index.is_file(),
         "Build the Component Explorer with ewe_ui build --target web"
     );
-    let ctx = foundation_core::env::host();
-    let mut app = HttpApp::with_context(ctx.clone());
+    let mut app = HttpApp::with_context(ctx);
     app.router
         .at(
             "/",
@@ -464,6 +468,14 @@ fn language_cases_use_the_installed_web_application() {
     app.router
         .at("/*", get(StaticFileHandler::new(dist)))
         .unwrap();
+    app
+}
+
+#[test]
+#[ignore = "Requires Chromium and the Component Explorer web build"]
+fn language_cases_use_the_installed_web_application() {
+    let ctx = foundation_core::env::host();
+    let app = local_app(ctx.clone());
     run_browser(app, ctx, |_, page, address| {
         check_cases(page, "local", |page, name| {
             page.goto(address).unwrap();

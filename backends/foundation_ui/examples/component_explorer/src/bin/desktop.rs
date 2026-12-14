@@ -1,6 +1,6 @@
 //! Open the same application in a native desktop window.
 
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 use foundation_resources::BundledLaunchAssets;
 use foundation_ui_native::{
@@ -40,7 +40,8 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             dark: 0x001D_1E22,
         },
         "Component explorer",
-    );
+    )
+    .with_image_paths(|source| media_path(source).map(Into::into));
     let theme = GeneratedTheme::from_static("", &[]);
     if let Some(endpoint) = server {
         let transport = Arc::new(HttpActionTransport::new(
@@ -73,4 +74,17 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         )?;
     }
     Ok(())
+}
+
+fn media_path(source: &str) -> Option<std::path::PathBuf> {
+    let filename @ ("visits.png" | "visits-updated.png" | "trend.png" | "shares.png") =
+        source.strip_prefix("/explorer-media/")?
+    else {
+        return None;
+    };
+    Some(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("web/explorer-media")
+            .join(filename),
+    )
 }

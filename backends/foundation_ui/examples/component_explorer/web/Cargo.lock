@@ -429,6 +429,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_i18n",
  "foundation_i18n_build",
+ "foundation_ui",
  "foundation_ui_runtime",
  "foundation_ui_wire",
 ]
@@ -967,6 +968,13 @@ dependencies = [
 [[package]]
 name = "foundation_theme"
 version = "0.0.6"
+
+[[package]]
+name = "foundation_ui"
+version = "0.1.5"
+dependencies = [
+ "foundation_ui_traits",
+]
 
 [[package]]
 name = "foundation_ui_runtime"

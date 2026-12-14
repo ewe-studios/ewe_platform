@@ -15,7 +15,7 @@ use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::action::ActionError;
 use foundation_ui_wire::ErrorCode;
 
-use super::{input_error, Session, State};
+use super::{input_error, Document, Session};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) struct SessionToken {
@@ -103,7 +103,7 @@ impl Sessions {
     pub(super) fn create(
         &self,
         ctx: &Ctx,
-        mut state: State,
+        mut state: Document,
     ) -> Result<Arc<Session>, ErrorTrace<ActionError>> {
         let env = ctx
             .get::<Env>()

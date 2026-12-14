@@ -6,3 +6,22 @@ destination = "$OUT_DIR/resources/web"
 [[resource]]
 name = "app/title.txt"
 generated = "title.txt"
+[[resource]]
+name = "explorer.css"
+generated = "explorer.css"
+
+[[resource]]
+name = "explorer-media/visits.png"
+path = "explorer-media/visits.png"
+
+[[resource]]
+name = "explorer-media/visits-updated.png"
+path = "explorer-media/visits-updated.png"
+
+[[resource]]
+name = "explorer-media/trend.png"
+path = "explorer-media/trend.png"
+
+[[resource]]
+name = "explorer-media/shares.png"
+path = "explorer-media/shares.png"

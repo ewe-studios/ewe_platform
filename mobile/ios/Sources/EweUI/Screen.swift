@@ -61,7 +61,7 @@ import SwiftUI
     private var ordinary: some View {
       let content: AnyView
       switch n.kind {
-      case .stack:
+      case .stack, .segmentedControl:
         let stack: AnyView
         if n.props[.axis] == .axis("Horizontal") {
           stack = AnyView(
@@ -74,7 +74,7 @@ import SwiftUI
               RecordView(screen: screen, n: child)
             })
         }
-        if case .text = n.props[.id] {
+        if case .text = n.props[.id], n.kind == .stack {
           content = AnyView(EweForm { stack })
         } else {
           content = stack
@@ -106,12 +106,14 @@ import SwiftUI
       #endif
       case .image:
         if case .text(let source) = n.props[.source] {
-          content = AnyView(AsyncImage(url: URL(string: source)))
+          content = AnyView(AsyncImage(url: URL(string: source))
+            .accessibilityLabel(n.props[.a11yLabel]?.description ?? ""))
         } else {
           content = AnyView(EmptyView())
         }
       case .button:
-        content = AnyView(Button(n.text ?? "") { screen.sendButton(n, draft: sheetDraft) })
+        content = AnyView(Button(n.text ?? "") { screen.sendButton(n, draft: sheetDraft) }
+          .accessibilityAddTraits(n.props[.checked] == .bool(true) ? .isSelected : []))
       case .submitButton:
         content = AnyView(EweSubmitButton(node: n) { screen.sendButton(n, draft: sheetDraft) })
       case .cancelButton:

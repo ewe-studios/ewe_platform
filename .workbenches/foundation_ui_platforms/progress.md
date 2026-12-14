@@ -333,3 +333,61 @@ Strict Clippy passes for the Explorer desktop target.
 The live Windows and macOS overlap replays remain open. The earlier hosted sequential cases pass.
 The new checks and records remain in the working copy.
 [Desktop evidence](stories/01-read-in-my-language/desktop-evidence.md#live-overlap-in-the-owned-desktop-window)
+
+## Shared Switch in Component Explorer
+
+The canonical `foundation_ui::components::Switch` renders a named control through the shared application frame contract.
+The Explorer has enabled, locked-off, and locked-on cases. It uses one document model for settings and language.
+On macOS, 15 Rust integration tests pass. The desktop feature adds one passing renderer test.
+The standard WebAssembly build completes. All five headless Chromium tests pass before the catalog moves.
+The browser checks cover Local and Server delivery, pointer and Space input, reset, French labels, and two independent tabs.
+Both Switch checks pass in the combined run. An earlier Local Switch check finished its assertions before Chromium returned status 2.
+The pinned Kit source check passes for eight stories, 28 scenarios, and 62 documents.
+[Settings evidence](stories/02-choose/evidence.md)
+
+## Correct a quantity in Component Explorer
+
+The form cases use the shared `TextInput` and whole-number parser.
+They update the named feedback and keep the draft fields mounted.
+The desktop-enabled Rust integration suite passes 18 checks. The two form cases pass headless Chromium in Local and Server modes.
+[Form evidence](stories/03-enter/evidence.md)
+
+## Keep a workspace selected
+
+Component Explorer has return, overflow and narrow workspace cases.
+The selected key stays independent of the printed order. The note field keeps its identity during a tab change.
+Eight Base tests and 20 desktop-enabled integration tests pass. The standard browser build includes the Explorer stylesheet.
+Both Chromium modes pass in the combined run. Earlier runs finished their assertions before Chromium returned status 2 on close.
+[Workspace evidence](stories/04-navigate/evidence.md)
+
+## Keep a selected row while its page changes
+
+Component Explorer has long, empty, and insertion collection cases.
+A named subtree replacement clears disposed row handles and keeps the other controls mounted.
+Ten Base tests, 19 Explorer Rust integration tests and the focused runtime replacement test pass on macOS.
+Headless Chromium passes the three collection cases in each delivery mode.
+[Collection evidence](stories/05-inspect/evidence.md)
+
+## Browse charts, keep a draft, and recover an attachment
+
+Component Explorer registers nine cases for images, dialogs and attachment recovery.
+All 21 cases for Stories 02 through 08 use the same catalog and named application actions.
+The public Picture and Dialog use the shared frame contract.
+The examples use four chart assets and a sample attachment. The missing chart has no asset.
+Twelve Base tests and 22 Rust integration tests pass on macOS. The desktop feature adds two passing renderer checks.
+The integration suite exercises the Desktop, Apple and Android frame contracts.
+All 99 runtime integration tests pass. The browser compatibility suites pass 56 tests.
+Strict Clippy passes for the runtime, component library and Explorer, including the desktop and overlap test targets.
+Explorer also passes strict Clippy with no default features.
+The Apple renderer passes the Swift parser check.
+The component-only dependency graphs exclude GPUI and the browser adapter on WebAssembly, Apple and Android.
+
+Live native asset loading, dialog focus and speech remain open.
+The dialog and attachment examples use controlled completion actions.
+Independent task completion, full-view draft recovery and live file picker checks remain open.
+The first browser run passes 15 checks. The dialog checks pass on repeat with Space and Escape.
+An earlier combined run reaches the scenario assertions in all 17 checks. Six checks report exit status 2 during browser shutdown.
+The final standard build passes all 17 headless Chromium checks on macOS.
+It verifies the caption stays visible after the failed image load in Local and Server modes.
+[Browser shutdown issue #2272](https://github.com/ewe-studios/ewe_platform/issues/2272)
+See the [image evidence](stories/06-understand/evidence.md), [dialog evidence](stories/07-interrupt/evidence.md) and [attachment evidence](stories/08-edit/evidence.md).

@@ -13,6 +13,8 @@ use super::{LowerError, LowerOptions, PlacementKind, TokenTable};
 use crate::action::{ActionError, ActionReceiver, ActionResult, Context, Interaction};
 use foundation_errstacks::ErrorTrace;
 
+mod replace;
+
 /// Allocates a contiguous range of identifiers in one mounted view.
 pub trait NodeIdAllocator: Send + Sync {
     /// Returns the first identifier in a fresh range with the given size and minimum.
@@ -235,16 +237,21 @@ pub fn full_view<S: Serialize + ?Sized>(
 pub struct MountedView {
     ids: Arc<ViewIds>,
     nodes: BTreeMap<String, (u32, NodeKind)>,
+    parents: BTreeMap<u32, u32>,
 }
 
 impl MountedView {
     fn from_tree(tree: &Tree, ids: Arc<ViewIds>) -> Self {
         let mut kinds = BTreeMap::new();
         let mut nodes = BTreeMap::new();
+        let mut parents = BTreeMap::new();
         for operation in &tree.ops {
             match &operation.ui {
                 UiOperationT::CreateNode(node) => {
                     kinds.insert(node.node_id, node.kind);
+                }
+                UiOperationT::AppendChild(edge) => {
+                    parents.insert(edge.child_id, edge.parent_id);
                 }
                 UiOperationT::SetProp(prop) if prop.prop == PropId::ID => {
                     if let (PropValueT::Text(text), Some(&kind)) =
@@ -258,7 +265,11 @@ impl MountedView {
                 _ => {}
             }
         }
-        Self { ids, nodes }
+        Self {
+            ids,
+            nodes,
+            parents,
+        }
     }
 
     /// Check that an interaction came from the named element in this mount.

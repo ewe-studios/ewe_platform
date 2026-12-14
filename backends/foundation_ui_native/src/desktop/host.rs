@@ -26,14 +26,18 @@ use foundation_core::valtron::Pipe;
 use foundation_resources::BundledLaunchAssets;
 pub use foundation_theme::GeneratedTheme;
 use foundation_theme::NativeUtilities;
+use foundation_ui::{
+    gpui::{tab_button, SwitchView},
+    shared::ui_base::SwitchState,
+};
 use foundation_ui_runtime::action::{ActionRef, Origin};
 use foundation_ui_wire::{Alignment, Axis, NodeKind, OwnedFrame, Platform, WireLimits};
 use futures_util::StreamExt as _;
 use gpui::{
     div, img, relative, AnyElement, AppContext as _, BackgroundExecutor, Context, Entity, Image,
     ImageFormat, InteractiveElement, IntoElement, KeyBinding, ObjectFit, ParentElement, QuitMode,
-    Render, RenderImage, Rgba, Role, StatefulInteractiveElement, Styled, StyledImage, Task,
-    Toggled, Window, WindowAppearance,
+    Render, RenderImage, Rgba, Role, StatefulInteractiveElement, Styled, StyledImage, Task, Window,
+    WindowAppearance,
 };
 
 pub use gpui::{point, px, size, Bounds, TitlebarOptions, WindowBounds, WindowOptions};
@@ -678,7 +682,7 @@ impl Surface {
 
     fn submit_input(
         &mut self,
-        id: u32,
+        event: &EventInput,
         submit: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -686,16 +690,12 @@ impl Surface {
         let Some(reference) = submit else {
             return;
         };
-        let value = self.input_value(id);
+        let value = self.input_value(event.node_id);
         self.activate(
             reference,
             EventInput {
-                node_id: id,
-                event_name: "submit".to_owned(),
                 value,
-                checked: false,
-                parent_node: 0,
-                state: Vec::new(),
+                ..event.clone()
             },
             window,
             cx,
@@ -990,6 +990,7 @@ fn element(
         };
         let change = node.change_action().map(str::to_owned);
         let submit = node.submit_action().map(str::to_owned);
+        let submit_event = node.text_input_event("submit");
         let mut field = style::apply(
             view.px_3()
                 .py_2()
@@ -1026,7 +1027,7 @@ fn element(
                 let name = key.keystroke.key.as_str();
                 match name {
                     "enter" => {
-                        view.submit_input(id, submit.clone(), window, cx);
+                        view.submit_input(&submit_event, submit.clone(), window, cx);
                         cx.stop_propagation();
                     }
                     "backspace" => {
@@ -1060,7 +1061,10 @@ fn element(
         }
         return Some(field.into_any_element());
     }
-    if matches!(node.kind(), NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON) {
+    if matches!(
+        node.kind(),
+        NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON | NodeKind::CANCEL_BUTTON
+    ) {
         let text = node.text().unwrap_or_default();
         let mut button = style::apply(
             view.px_3()
@@ -1076,6 +1080,9 @@ fn element(
         .aria_disabled(!node.is_enabled())
         .aria_label(node.label().unwrap_or(text).to_owned())
         .child(text.to_owned());
+        if let Some(selected) = node.tab_selected() {
+            button = tab_button(button, selected);
+        }
         if let Some(handle) = surface.button_focus.get(&ButtonFocusKey::from(node)) {
             button = button
                 .track_focus(handle)
@@ -1087,7 +1094,8 @@ fn element(
             None
         };
         if let Some(field) = field {
-            let field_id = field.id();
+            let key_event = field.text_input_event("submit");
+            let click_event = key_event.clone();
             let submit = field.submit_action().map(str::to_owned);
             let click_submit = submit.clone();
             let key_submit = submit;
@@ -1095,12 +1103,12 @@ fn element(
                 .cursor_pointer()
                 .focusable()
                 .on_click(cx.listener(move |view, _, window, cx| {
-                    view.submit_input(field_id, click_submit.clone(), window, cx);
+                    view.submit_input(&click_event, click_submit.clone(), window, cx);
                 }))
                 .on_key_down(
                     cx.listener(move |view, key: &gpui::KeyDownEvent, window, cx| {
                         if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
-                            view.submit_input(field_id, key_submit.clone(), window, cx);
+                            view.submit_input(&key_event, key_submit.clone(), window, cx);
                             cx.stop_propagation();
                         }
                     }),
@@ -1194,70 +1202,42 @@ fn render_switch(
     dark: bool,
     cx: &Context<Surface>,
 ) -> AnyElement {
-    // Keep a named switch focused when a swap gives it a new wire identifier.
-    let view = if let Some(name) = node.name() {
-        div()
-            .id(format!("foundation-switch-{name}"))
-            .accessibility_id(name.to_owned())
-    } else {
-        div().id(node.id() as usize)
-    };
     let label = node.label().or_else(|| node.text()).unwrap_or_default();
-    let track_color = match (node.is_checked(), dark) {
-        (true, _) => 0x0024_5CCC,
-        (false, true) => 0x0059_5D67,
-        (false, false) => 0x0062_6570,
-    };
-    let mut track = div()
-        .flex()
-        .items_center()
-        .w(px(40.0))
-        .h(px(24.0))
-        .p(px(2.0))
-        .rounded_full()
-        .bg(gpui::rgb(track_color));
-    if node.is_checked() {
-        track = track.justify_end();
-    }
-    let track = track.child(div().size(px(20.0)).rounded_full().bg(gpui::white()));
-    let mut control = style::apply(
-        view.flex()
-            .items_center()
-            .gap_2()
-            .px_2()
-            .py_1()
-            .rounded_md()
-            .border_2()
-            .border_color(gpui::transparent_black()),
-        node,
-        &surface.utilities,
+    let presentation = SwitchView {
+        identity: node.name().map_or_else(
+            || (node.id() as usize).into(),
+            |name| format!("foundation-switch-{name}").into(),
+        ),
+        name: node.name(),
+        accessibility_label: label,
+        title: node.text().unwrap_or(label),
+        state: SwitchState {
+            checked: node.is_checked(),
+            enabled: node.is_enabled(),
+        },
         dark,
-    )
-    .role(Role::Switch)
-    .aria_label(label.to_owned())
-    .aria_toggled(if node.is_checked() {
-        Toggled::True
-    } else {
-        Toggled::False
-    })
-    .aria_disabled(!node.is_enabled())
-    .child(node.text().unwrap_or(label).to_owned())
-    .child(track);
-    if node.is_enabled() {
+    };
+    let mut control = style::apply(presentation.render(), node, &surface.utilities, dark);
+    if let Some(handle) = surface.button_focus.get(&ButtonFocusKey::from(node)) {
+        control = control.track_focus(handle);
+    }
+    if let Some((reference, event)) = node.switch_action().filter(|_| surface.core.is_some()) {
+        let click_reference = reference.to_owned();
+        let key_reference = click_reference.clone();
+        let click_event = event.clone();
         control = control
-            .focusable()
-            .tab_stop(true)
-            .focus_visible(|style| style.border_color(gpui::rgb(0x0041_69E1)));
-        if let Some((reference, event)) = node.switch_action().filter(|_| surface.core.is_some()) {
-            let reference = reference.to_owned();
-            control = control
-                .cursor_pointer()
-                .on_click(cx.listener(move |view, _, window, cx| {
-                    view.activate(reference.clone(), event.clone(), window, cx);
-                }));
-        }
-    } else {
-        control = control.opacity(0.6);
+            .cursor_pointer()
+            .on_click(cx.listener(move |view, _, window, cx| {
+                view.activate(click_reference.clone(), click_event.clone(), window, cx);
+            }))
+            .on_key_down(
+                cx.listener(move |view, key: &gpui::KeyDownEvent, window, cx| {
+                    if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
+                        view.activate(key_reference.clone(), event.clone(), window, cx);
+                        cx.stop_propagation();
+                    }
+                }),
+            );
     }
     control.into_any_element()
 }
@@ -1282,7 +1262,9 @@ fn collect_button_keys(node: &DesktopNode, out: &mut BTreeSet<ButtonFocusKey>) {
     }
     if node.is_enabled()
         && (node.kind() == NodeKind::SUBMIT_BUTTON
-            || (node.kind() == NodeKind::BUTTON && node.tap_action().is_some()))
+            || (matches!(node.kind(), NodeKind::BUTTON | NodeKind::CANCEL_BUTTON)
+                && node.tap_action().is_some())
+            || (node.kind() == NodeKind::TOGGLE && node.change_action().is_some()))
     {
         out.insert(ButtonFocusKey::from(node));
     }

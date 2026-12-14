@@ -1,4 +1,4 @@
-//! Present the Foundation language cases through their shared application state.
+//! Present Foundation component cases through shared application state.
 
 use foundation_context::Ctx;
 use foundation_ui_runtime::{
@@ -6,7 +6,16 @@ use foundation_ui_runtime::{
     view::ViewIds,
 };
 
+mod catalog;
+mod collection;
+mod document;
+mod interrupt;
 pub mod language;
+mod message;
+mod order;
+mod settings;
+mod visuals;
+mod workspace;
 
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 pub mod server;
@@ -14,7 +23,7 @@ pub mod server;
 /// Install a fresh case state for one explorer application.
 pub fn install(ctx: &Ctx) {
     ctx.store(ViewIds::default());
-    language::install(ctx);
+    document::install(ctx);
 }
 
 /// Register the same case actions for the selected application host.
@@ -23,6 +32,14 @@ pub fn install(ctx: &Ctx) {
 /// Return a registration error when action names conflict.
 pub fn registry<const SERVER: bool>() -> Result<ActionRegistry, RegistrationError> {
     let mut actions = ActionRegistry::new();
+    actions.register(catalog::Catalog::<SERVER>)?;
     language::register::<SERVER>(&mut actions)?;
+    settings::register::<SERVER>(&mut actions)?;
+    order::register::<SERVER>(&mut actions)?;
+    workspace::register::<SERVER>(&mut actions)?;
+    collection::register::<SERVER>(&mut actions)?;
+    visuals::register::<SERVER>(&mut actions)?;
+    interrupt::register::<SERVER>(&mut actions)?;
+    message::register::<SERVER>(&mut actions)?;
     Ok(actions)
 }

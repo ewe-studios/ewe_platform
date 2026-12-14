@@ -79,7 +79,9 @@ pub struct DesktopNode {
     parent: u32,
     enabled: bool,
     checked: bool,
+    tab_selected: Option<bool>,
     value: Option<String>,
+    state: Vec<u8>,
     live: Option<LiveMountT>,
     children: Vec<DesktopNode>,
 }
@@ -242,7 +244,12 @@ impl DesktopView {
         }
         if !matches!(
             target.kind,
-            NodeKind::STACK | NodeKind::SCROLL | NodeKind::OVERLAY | NodeKind::MODAL
+            NodeKind::STACK
+                | NodeKind::SCROLL
+                | NodeKind::OVERLAY
+                | NodeKind::MODAL
+                | NodeKind::SEGMENTED_CONTROL
+                | NodeKind::LIST
         ) {
             return Err(malformed("Only a container accepts placed child controls"));
         }
@@ -528,7 +535,9 @@ fn register_node(
                 parent: 0,
                 enabled: true,
                 checked: false,
+                tab_selected: None,
                 value: None,
+                state: Vec::new(),
                 live,
                 children: Vec::new(),
             },
@@ -556,6 +565,9 @@ fn apply(
                     | NodeKind::TOGGLE
                     | NodeKind::TEXT_INPUT
                     | NodeKind::SUBMIT_BUTTON
+                    | NodeKind::CANCEL_BUTTON
+                    | NodeKind::SEGMENTED_CONTROL
+                    | NodeKind::LIST
                     | NodeKind::OVERLAY
                     | NodeKind::MODAL
             ) {
@@ -574,6 +586,11 @@ fn apply(
         }
         UiOperationT::SetProp(row) => {
             set_property(&mut find(nodes, row.node_id)?.node, row.prop, row.value)?;
+        }
+        UiOperationT::AttachState(row) => {
+            find(nodes, row.root_node)?.node.state = row
+                .state
+                .ok_or_else(|| malformed("Missing action state bytes"))?;
         }
         UiOperationT::BindAction(row) => {
             let node = &mut find(nodes, row.node_id)?.node;
@@ -599,7 +616,12 @@ fn apply(
             let parent = find(nodes, row.parent_id)?;
             if !matches!(
                 parent.node.kind,
-                NodeKind::STACK | NodeKind::SCROLL | NodeKind::OVERLAY | NodeKind::MODAL
+                NodeKind::STACK
+                    | NodeKind::SCROLL
+                    | NodeKind::OVERLAY
+                    | NodeKind::MODAL
+                    | NodeKind::SEGMENTED_CONTROL
+                    | NodeKind::LIST
             ) {
                 return Err(malformed("Only a container can contain child controls"));
             }
@@ -684,8 +706,14 @@ fn set_property(
         (PropId::CHECKED, PropValueT::Bool(value)) if node.kind == NodeKind::TOGGLE => {
             node.checked = value.v;
         }
+        (PropId::CHECKED, PropValueT::Bool(value)) if node.kind == NodeKind::BUTTON => {
+            node.tab_selected = Some(value.v);
+        }
         (PropId::VALUE, PropValueT::Text(value))
-            if matches!(node.kind, NodeKind::BUTTON | NodeKind::TEXT_INPUT) =>
+            if matches!(
+                node.kind,
+                NodeKind::BUTTON | NodeKind::TEXT_INPUT | NodeKind::CANCEL_BUTTON
+            ) =>
         {
             node.value = value.v;
         }
@@ -862,7 +890,7 @@ impl DesktopNode {
                 value: self.value.clone().unwrap_or_default(),
                 checked: false,
                 parent_node: self.parent,
-                state: Vec::new(),
+                state: self.state.clone(),
             },
         ))
     }
@@ -889,15 +917,30 @@ impl DesktopNode {
                 value: checked.to_string(),
                 checked,
                 parent_node: self.parent,
-                state: Vec::new(),
+                state: self.state.clone(),
             },
         ))
+    }
+
+    pub(super) fn text_input_event(&self, event_name: &str) -> EventInput {
+        EventInput {
+            node_id: self.id,
+            event_name: event_name.to_owned(),
+            value: String::new(),
+            checked: false,
+            parent_node: self.parent,
+            state: self.state.clone(),
+        }
     }
 
     /// The registered submit action for an enabled text field.
     #[must_use]
     pub fn submit_action(&self) -> Option<&str> {
         self.submit.as_deref().filter(|_| self.enabled)
+    }
+
+    pub(super) fn tab_selected(&self) -> Option<bool> {
+        self.tab_selected
     }
 
     /// The current text value of a text field or button.

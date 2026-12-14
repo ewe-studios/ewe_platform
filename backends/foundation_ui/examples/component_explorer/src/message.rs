@@ -1,0 +1,286 @@
+//! Exercise retry and removal while the host retains the message draft.
+
+#![expect(
+    clippy::unused_async_trait_impl,
+    reason = "The attachment actions queue their updates immediately"
+)]
+
+use std::borrow::Cow;
+
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
+use foundation_ui::{
+    components::TextInput,
+    shared::attachment::{AttachmentAttempt, AttachmentRetry, AttachmentStatus},
+};
+use foundation_ui_runtime::{
+    action::{
+        ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
+    },
+    view::{full_view_with_mount, template_types::Html, RenderPlatform},
+};
+
+use crate::{
+    catalog::Catalog,
+    document::{self, input_error, CaseState, Document},
+};
+
+const ATTACHMENT: &str = "message-attachment-slot";
+const STATUS: &str = "message-attachment-status";
+const RETRIES: &str = "message-retries";
+const SUCCESSES: &str = "message-successes";
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct MessageCase {
+    pub(super) name: &'static str,
+    title: fn(&Ctx) -> Cow<'static, str>,
+    held: bool,
+}
+
+impl MessageCase {
+    pub(super) fn title(self, ctx: &Ctx) -> Cow<'static, str> {
+        (self.title)(ctx)
+    }
+}
+
+pub(super) const CASES: &[MessageCase] = &[
+    MessageCase {
+        name: "message-retry",
+        title: |ctx| foundation_i18n::text!(ctx, "Retry an attachment"),
+        held: false,
+    },
+    MessageCase {
+        name: "message-remove",
+        title: |ctx| foundation_i18n::text!(ctx, "Remove a failed attachment"),
+        held: false,
+    },
+    MessageCase {
+        name: "message-held-retry",
+        title: |ctx| foundation_i18n::text!(ctx, "Remove an attachment during retry"),
+        held: true,
+    },
+];
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Message {
+    case: MessageCase,
+    attachment: AttachmentRetry,
+    held: Option<AttachmentAttempt>,
+    retries: usize,
+    successes: usize,
+}
+
+impl Message {
+    fn new(case: MessageCase) -> Self {
+        Self {
+            case,
+            attachment: AttachmentRetry::default(),
+            held: None,
+            retries: 0,
+            successes: 0,
+        }
+    }
+
+    fn retry(&mut self) {
+        if let Some(attempt) = self.attachment.retry() {
+            self.retries = self.retries.saturating_add(1);
+            if self.case.held {
+                self.held = Some(attempt);
+            } else {
+                self.complete(attempt);
+            }
+        }
+    }
+
+    fn complete(&mut self, attempt: AttachmentAttempt) {
+        if self.attachment.complete(attempt, true) {
+            self.successes = self.successes.saturating_add(1);
+        }
+    }
+}
+
+fn status(message: Message, ctx: &Ctx) -> Html {
+    let summary = match message.attachment.status() {
+        AttachmentStatus::Failed => foundation_i18n::text!(ctx, "Attachment failed"),
+        AttachmentStatus::Retrying(_) => foundation_i18n::text!(ctx, "Retry in progress"),
+        AttachmentStatus::Attached => foundation_i18n::text!(ctx, "One file attached"),
+        AttachmentStatus::Removed => foundation_i18n::text!(ctx, "No attachment"),
+    };
+    let retries = foundation_i18n::text!(ctx, "Retries accepted: {count}", count = message.retries);
+    let successes = foundation_i18n::text!(
+        ctx,
+        "Attachments completed: {count}",
+        count = message.successes
+    );
+    foundation_ui_runtime::html! {
+        <Stack spacing="6">
+            <Text id={STATUS}>{summary}</Text>
+            <Text id={RETRIES}>{retries}</Text>
+            <Text id={SUCCESSES}>{successes}</Text>
+        </Stack>
+    }
+}
+
+fn attachment<const SERVER: bool>(state: &Document, message: Message) -> Html {
+    let current = message.attachment.status();
+    let visible = (current != AttachmentStatus::Removed).then(|| {
+        let retry = (current == AttachmentStatus::Failed).then(|| foundation_ui_runtime::html! {
+            <Button id="message-retry-attachment" value={state.action_value("retry-attachment")} on:tap={Change::<SERVER>}>Retry attachment</Button>
+        });
+        foundation_ui_runtime::html! {
+            <Stack id="message-attachment" spacing="8">
+                <Text id="message-file-name">{"reference.pdf"}</Text>
+                {retry}
+                <Button id="message-remove-attachment" value={state.action_value("remove-attachment")} on:tap={Change::<SERVER>}>Remove attachment</Button>
+            </Stack>
+        }
+    });
+    let completion = message.held.map(|attempt| {
+        let value = state.action_value(format!("finish-{}", attempt.value()));
+        foundation_ui_runtime::html! {
+            <Button id="message-complete-held" value={value} on:tap={Change::<SERVER>}>Deliver the held retry result</Button>
+        }
+    });
+    foundation_ui_runtime::html! { <Stack id={ATTACHMENT}>{visible}{completion}</Stack> }
+}
+
+fn screen<const SERVER: bool>(state: &Document, message: Message, ctx: &Ctx) -> Html {
+    let title = message.case.title(ctx);
+    let label = foundation_i18n::text!(ctx, "Message draft");
+    let draft = TextInput::new("message-draft", label).render("");
+    let attachment = attachment::<SERVER>(state, message);
+    let status = status(message, ctx);
+    foundation_ui_runtime::html! {
+        <Stack id="message-case" lang={state.locale().tag()} dir={state.locale().direction()}>
+            <NavigationTitle>Message</NavigationTitle>
+            <Scroll>
+                <Stack align="start" padding="20" spacing="14">
+                    <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
+                    <SheetTitle>{title}</SheetTitle>
+                    <Text>Message draft</Text>
+                    {draft}
+                    {status}
+                    {attachment}
+                </Stack>
+            </Scroll>
+        </Stack>
+    }
+}
+
+fn inactive() -> ErrorTrace<ActionError> {
+    input_error("Open a message before using its attachment")
+}
+
+fn open<const SERVER: bool>(
+    ctx: &Context,
+    state: &mut Document,
+    case: MessageCase,
+) -> ActionResult {
+    let next = Message::new(case);
+    let previous = std::mem::replace(&mut state.case, CaseState::Message(next));
+    let render = document::render_context(ctx, state);
+    let view = screen::<SERVER>(state, next, render.inner());
+    match full_view_with_mount(&render, ctx.receiver(), &view, None::<&()>) {
+        Ok(mount) => {
+            state.mount = mount;
+            Ok(())
+        }
+        Err(error) => {
+            state.case = previous;
+            Err(error)
+        }
+    }
+}
+
+pub(super) struct Open<const SERVER: bool>;
+
+#[foundation_ui_runtime::view_defaults(name = "open_message")]
+impl<const SERVER: bool> RenderPlatform for Open<SERVER> {
+    fn origin() -> Option<Origin> {
+        Some(document::origin::<SERVER>())
+    }
+
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        document::with_state::<SERVER, _>(ctx, &event.input_value, |state, argument| {
+            let case = CASES
+                .iter()
+                .copied()
+                .find(|case| case.name == argument)
+                .ok_or_else(|| input_error("Choose a registered message case"))?;
+            if document::uses_mounted_updates::<SERVER>(ctx) {
+                state.check_event(case.name, &event)?;
+            }
+            open::<SERVER>(ctx, state, case)
+        })?
+    }
+}
+
+struct Change<const SERVER: bool>;
+
+#[foundation_ui_runtime::view_defaults(name = "change_attachment")]
+impl<const SERVER: bool> RenderPlatform for Change<SERVER> {
+    fn origin() -> Option<Origin> {
+        Some(document::origin::<SERVER>())
+    }
+
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        document::with_state::<SERVER, _>(ctx, &event.input_value, |state, directive| {
+            let CaseState::Message(mut next) = state.case else {
+                return Err(inactive());
+            };
+            match directive {
+                "retry-attachment" => {
+                    state.check_event("message-retry-attachment", &event)?;
+                    next.retry();
+                }
+                "remove-attachment" => {
+                    state.check_event("message-remove-attachment", &event)?;
+                    next.attachment.remove();
+                }
+                command => {
+                    state.check_event("message-complete-held", &event)?;
+                    let requested = command
+                        .strip_prefix("finish-")
+                        .and_then(|part| part.parse().ok());
+                    let attempt = next
+                        .held
+                        .take()
+                        .filter(|attempt| Some(attempt.value()) == requested)
+                        .ok_or_else(|| input_error("Deliver the result for the held retry"))?;
+                    next.complete(attempt);
+                }
+            }
+            let render = document::render_context(ctx, state);
+            let status = status(next, render.inner());
+            let attachment = attachment::<SERVER>(state, next);
+            let mount = state.mount.as_mut().ok_or_else(inactive)?;
+            mount.refresh(
+                &render,
+                ctx.receiver(),
+                &status,
+                &[STATUS, RETRIES, SUCCESSES],
+            )?;
+            mount.replace_named(
+                &render,
+                ctx.receiver(),
+                ATTACHMENT,
+                &attachment,
+                None::<&()>,
+            )?;
+            state.case = CaseState::Message(next);
+            Ok(())
+        })?
+    }
+}
+
+pub(super) fn register<const SERVER: bool>(
+    actions: &mut ActionRegistry,
+) -> Result<(), RegistrationError> {
+    actions.register(Open::<SERVER>)?;
+    actions.register(Change::<SERVER>)
+}
+
+#[cfg(all(feature = "server", not(target_family = "wasm")))]
+pub(super) fn initial_frame(ctx: &Context, case: MessageCase) -> ActionResult {
+    document::with_new_document(ctx, |state| open::<true>(ctx, state, case))?
+}

@@ -87,3 +87,463 @@ ar = "الإبقاء على الاسم الشخصي كما هو"
 fr = "Continuer si une traduction manque"
 ja = "翻訳がなくても作業を続ける"
 ar = "متابعة العمل عند غياب الترجمة"
+
+[Settings]
+fr = "Paramètres"
+ja = "設定"
+ar = "الإعدادات"
+
+["Change product updates"]
+fr = "Modifier les mises à jour du produit"
+ja = "製品の更新通知を変更する"
+ar = "تغيير تحديثات المنتج"
+
+["Product updates locked off"]
+fr = "Mises à jour du produit verrouillées sur désactivé"
+ja = "製品の更新通知はオフで固定"
+ar = "تحديثات المنتج مقفلة على إيقاف"
+
+["Product updates locked on"]
+fr = "Mises à jour du produit verrouillées sur activé"
+ja = "製品の更新通知はオンで固定"
+ar = "تحديثات المنتج مقفلة على تشغيل"
+
+["Product updates"]
+fr = "Mises à jour du produit"
+ja = "製品の更新通知"
+ar = "تحديثات المنتج"
+
+["Locked preference"]
+fr = "Préférence verrouillée"
+ja = "固定された設定"
+ar = "تفضيل مقفل"
+
+["Accepted changes: {count}"]
+fr = "Modifications acceptées : {count}"
+ja = "反映した変更：{count}件"
+ar = "التغييرات المقبولة: {count}"
+
+["Reset example"]
+fr = "Réinitialiser l’exemple"
+ja = "例をリセットする"
+ar = "إعادة ضبط المثال"
+
+["Forms"]
+fr = "Formulaires"
+ja = "フォーム"
+ar = "النماذج"
+
+["Order form"]
+fr = "Bon de commande"
+ja = "注文フォーム"
+ar = "نموذج الطلب"
+
+["Check a quantity range"]
+fr = "Vérifier une plage de quantité"
+ja = "数量の範囲を確認する"
+ar = "التحقق من نطاق الكمية"
+
+["Submit a corrected quantity"]
+fr = "Envoyer une quantité corrigée"
+ja = "修正した数量を送信する"
+ar = "إرسال كمية مصححة"
+
+["Correct a quantity with extra text"]
+fr = "Corriger une quantité qui contient du texte"
+ja = "余分な文字を含む数量を修正する"
+ar = "تصحيح كمية تحتوي على نص زائد"
+
+["Name"]
+fr = "Nom"
+ja = "名前"
+ar = "الاسم"
+
+["Quantity"]
+fr = "Quantité"
+ja = "数量"
+ar = "الكمية"
+
+["Quantity must contain a whole number."]
+fr = "La quantité doit être un nombre entier."
+ja = "数量は整数で入力してください。"
+ar = "يجب أن تكون الكمية عددًا صحيحًا."
+
+["Quantity must be between {min} and {max}."]
+fr = "La quantité doit être comprise entre {min} et {max}."
+ja = "数量は{min}から{max}の間で入力してください。"
+ar = "يجب أن تكون الكمية بين {min} و{max}."
+
+["Enter a quantity from {min} to {max}."]
+fr = "Saisissez une quantité de {min} à {max}."
+ja = "{min}から{max}までの数量を入力してください。"
+ar = "أدخل كمية من {min} إلى {max}."
+
+["No order submitted"]
+fr = "Aucune commande envoyée"
+ja = "注文は送信されていません"
+ar = "لم يُرسل أي طلب"
+
+["Order quantity: {quantity}"]
+fr = "Quantité commandée : {quantity}"
+ja = "注文数量：{quantity}"
+ar = "كمية الطلب: {quantity}"
+
+["Accepted orders: {count}"]
+fr = "Commandes acceptées : {count}"
+ja = "受け付けた注文：{count}件"
+ar = "الطلبات المقبولة: {count}"
+
+["Submit order"]
+fr = "Envoyer la commande"
+ja = "注文を送信する"
+ar = "إرسال الطلب"
+
+["Workspaces"]
+fr = "Espaces de travail"
+ja = "作業スペース"
+ar = "مساحات العمل"
+
+["Workspace"]
+fr = "Espace de travail"
+ja = "作業スペース"
+ar = "مساحة العمل"
+
+["Notes"]
+fr = "Notes"
+ja = "ノート"
+ar = "الملاحظات"
+
+["Photos"]
+fr = "Photos"
+ja = "写真"
+ar = "الصور"
+
+["Calendar"]
+fr = "Calendrier"
+ja = "カレンダー"
+ar = "التقويم"
+
+["Return to Notes"]
+fr = "Revenir aux notes"
+ja = "ノートに戻る"
+ar = "العودة إلى الملاحظات"
+
+["Select Notes from the tab menu"]
+fr = "Sélectionner Notes dans le menu des onglets"
+ja = "タブメニューからノートを選ぶ"
+ar = "اختيار الملاحظات من قائمة علامات التبويب"
+
+["Keep Notes selected in a narrow view"]
+fr = "Garder les notes sélectionnées dans une vue étroite"
+ja = "狭い画面でノートの選択を保つ"
+ar = "إبقاء الملاحظات محددة في عرض ضيق"
+
+["My notes"]
+fr = "Mes notes"
+ja = "マイノート"
+ar = "ملاحظاتي"
+
+["My photos"]
+fr = "Mes photos"
+ja = "マイフォト"
+ar = "صوري"
+
+["More tabs"]
+fr = "Plus d’onglets"
+ja = "その他のタブ"
+ar = "علامات تبويب أخرى"
+
+["Tab changes: {count}"]
+fr = "Changements d’onglet : {count}"
+ja = "タブの変更：{count}回"
+ar = "تغييرات علامات التبويب: {count}"
+
+["Workspace tabs"]
+fr = "Onglets de l’espace de travail"
+ja = "作業スペースのタブ"
+ar = "علامات تبويب مساحة العمل"
+
+["Collections"]
+fr = "Collections"
+ja = "コレクション"
+ar = "المجموعات"
+
+["Collection"]
+fr = "Collection"
+ja = "コレクション"
+ar = "المجموعة"
+
+["Collection rows"]
+fr = "Lignes de la collection"
+ja = "コレクションの行"
+ar = "صفوف المجموعة"
+
+["Return to selected row 50"]
+fr = "Revenir à la ligne 50 sélectionnée"
+ja = "選択した50行目に戻る"
+ar = "العودة إلى الصف 50 المحدد"
+
+["Read an empty collection"]
+fr = "Lire une collection vide"
+ja = "空のコレクションを確認する"
+ar = "قراءة مجموعة فارغة"
+
+["Find the same row after an insertion"]
+fr = "Retrouver la même ligne après une insertion"
+ja = "挿入後に同じ行を見つける"
+ar = "العثور على الصف نفسه بعد الإدراج"
+
+["Row {number}"]
+fr = "Ligne {number}"
+ja = "{number}行目"
+ar = "الصف {number}"
+
+["Inserted row"]
+fr = "Ligne insérée"
+ja = "挿入した行"
+ar = "الصف المدرج"
+
+["Selected: {row}"]
+fr = "Sélection : {row}"
+ja = "選択中：{row}"
+ar = "المحدد: {row}"
+
+["No row selected"]
+fr = "Aucune ligne sélectionnée"
+ja = "行は選択されていません"
+ar = "لم يحدد أي صف"
+
+["No rows"]
+fr = "Aucune ligne"
+ja = "行がありません"
+ar = "لا توجد صفوف"
+
+["Insert an earlier row"]
+fr = "Insérer une ligne avant"
+ja = "前に行を挿入する"
+ar = "إدراج صف سابق"
+
+["First page"]
+fr = "Première page"
+ja = "最初のページ"
+ar = "الصفحة الأولى"
+
+["Previous page"]
+fr = "Page précédente"
+ja = "前のページ"
+ar = "الصفحة السابقة"
+
+["Next page"]
+fr = "Page suivante"
+ja = "次のページ"
+ar = "الصفحة التالية"
+
+["Show selected row"]
+fr = "Afficher la ligne sélectionnée"
+ja = "選択した行を表示する"
+ar = "عرض الصف المحدد"
+
+["Select next row"]
+fr = "Sélectionner la ligne suivante"
+ja = "次の行を選択する"
+ar = "تحديد الصف التالي"
+
+["Visual information"]
+fr = "Informations visuelles"
+ja = "視覚情報"
+ar = "المعلومات المرئية"
+
+["Browse three charts"]
+fr = "Parcourir trois graphiques"
+ja = "3つのグラフを見る"
+ar = "تصفح ثلاثة مخططات"
+
+["Read the missing image description"]
+fr = "Lire la description de l’image manquante"
+ja = "表示できない画像の説明を読む"
+ar = "قراءة وصف الصورة المفقودة"
+
+["Continue after an image fails"]
+fr = "Continuer après l’échec du chargement d’une image"
+ja = "画像の読み込みに失敗しても続ける"
+ar = "المتابعة بعد تعذر تحميل صورة"
+
+["Visits by day. Monday 4, Tuesday {tuesday}, Wednesday 5."]
+fr = "Visites par jour. Lundi 4, mardi {tuesday}, mercredi 5."
+ja = "日ごとの訪問数。月曜4件、火曜{tuesday}件、水曜5件。"
+ar = "الزيارات حسب اليوم. الاثنين 4، الثلاثاء {tuesday}، الأربعاء 5."
+
+["A line chart that trends upward across five days."]
+fr = "Un graphique linéaire qui monte sur cinq jours."
+ja = "5日間で上昇傾向を示す折れ線グラフ。"
+ar = "مخطط خطي يتجه صعودًا خلال خمسة أيام."
+
+["Three stacked bars compare the two sources of visits."]
+fr = "Trois barres empilées comparent les deux sources de visites."
+ja = "3本の積み上げ棒で2つの訪問元を比較する。"
+ar = "تقارن ثلاثة أعمدة مكدسة بين مصدري الزيارات."
+
+["Image {current} of {total}"]
+fr = "Image {current} sur {total}"
+ja = "画像{total}枚中{current}枚目"
+ar = "الصورة {current} من {total}"
+
+["Previous image"]
+fr = "Image précédente"
+ja = "前の画像"
+ar = "الصورة السابقة"
+
+["Next image"]
+fr = "Image suivante"
+ja = "次の画像"
+ar = "الصورة التالية"
+
+["Increase Tuesday visits"]
+fr = "Augmenter les visites du mardi"
+ja = "火曜の訪問数を増やす"
+ar = "زيادة زيارات الثلاثاء"
+
+["Dialogs"]
+fr = "Boîtes de dialogue"
+ja = "ダイアログ"
+ar = "مربعات الحوار"
+
+["Dialog"]
+fr = "Boîte de dialogue"
+ja = "ダイアログ"
+ar = "مربع الحوار"
+
+["Task in progress"]
+fr = "Tâche en cours"
+ja = "処理中"
+ar = "المهمة قيد التنفيذ"
+
+["Task completed"]
+fr = "Tâche terminée"
+ja = "処理が完了しました"
+ar = "اكتملت المهمة"
+
+["Task cancelled"]
+fr = "Tâche annulée"
+ja = "処理を取り消しました"
+ar = "أُلغيت المهمة"
+
+["Dismiss a dialog and keep the draft"]
+fr = "Fermer une boîte de dialogue et garder le brouillon"
+ja = "ダイアログを閉じて下書きを保つ"
+ar = "إغلاق مربع الحوار والاحتفاظ بالمسودة"
+
+["Cancel a running task"]
+fr = "Annuler une tâche en cours"
+ja = "進行中の処理を取り消す"
+ar = "إلغاء مهمة قيد التنفيذ"
+
+["Keep the draft during a task update"]
+fr = "Garder le brouillon pendant une mise à jour"
+ja = "処理の更新中も下書きを保つ"
+ar = "الاحتفاظ بالمسودة أثناء تحديث المهمة"
+
+["Task reports: {count}"]
+fr = "Rapports de tâche : {count}"
+ja = "処理の通知：{count}件"
+ar = "تقارير المهمة: {count}"
+
+["Task options"]
+fr = "Options de la tâche"
+ja = "処理のオプション"
+ar = "خيارات المهمة"
+
+["Finish task"]
+fr = "Terminer la tâche"
+ja = "処理を完了する"
+ar = "إنهاء المهمة"
+
+["Keep editing"]
+fr = "Continuer la modification"
+ja = "編集を続ける"
+ar = "متابعة التحرير"
+
+["Cancel task"]
+fr = "Annuler la tâche"
+ja = "処理を取り消す"
+ar = "إلغاء المهمة"
+
+["Message draft"]
+fr = "Brouillon du message"
+ja = "メッセージの下書き"
+ar = "مسودة الرسالة"
+
+["Open task options"]
+fr = "Ouvrir les options de la tâche"
+ja = "処理のオプションを開く"
+ar = "فتح خيارات المهمة"
+
+["Messages"]
+fr = "Messages"
+ja = "メッセージ"
+ar = "الرسائل"
+
+["Message"]
+fr = "Message"
+ja = "メッセージ"
+ar = "الرسالة"
+
+["Retry an attachment"]
+fr = "Réessayer d’ajouter une pièce jointe"
+ja = "添付を再試行する"
+ar = "إعادة محاولة إرفاق ملف"
+
+["Remove a failed attachment"]
+fr = "Retirer une pièce jointe en échec"
+ja = "添付に失敗したファイルを削除する"
+ar = "إزالة مرفق تعذر إرساله"
+
+["Remove an attachment during retry"]
+fr = "Retirer une pièce jointe pendant une nouvelle tentative"
+ja = "再試行中に添付ファイルを削除する"
+ar = "إزالة مرفق أثناء إعادة المحاولة"
+
+["Attachment failed"]
+fr = "Échec de la pièce jointe"
+ja = "添付に失敗しました"
+ar = "تعذر إرفاق الملف"
+
+["Retry in progress"]
+fr = "Nouvelle tentative en cours"
+ja = "再試行中"
+ar = "إعادة المحاولة قيد التنفيذ"
+
+["One file attached"]
+fr = "Un fichier joint"
+ja = "ファイル1件を添付しました"
+ar = "أُرفق ملف واحد"
+
+["No attachment"]
+fr = "Aucune pièce jointe"
+ja = "添付ファイルがありません"
+ar = "لا توجد مرفقات"
+
+["Retries accepted: {count}"]
+fr = "Nouvelles tentatives acceptées : {count}"
+ja = "受け付けた再試行：{count}回"
+ar = "إعادات المحاولة المقبولة: {count}"
+
+["Attachments completed: {count}"]
+fr = "Pièces jointes terminées : {count}"
+ja = "完了した添付：{count}件"
+ar = "عمليات الإرفاق المكتملة: {count}"
+
+["Retry attachment"]
+fr = "Réessayer la pièce jointe"
+ja = "添付を再試行する"
+ar = "إعادة محاولة الإرفاق"
+
+["Remove attachment"]
+fr = "Retirer la pièce jointe"
+ja = "添付ファイルを削除する"
+ar = "إزالة المرفق"
+
+["Deliver the held retry result"]
+fr = "Transmettre le résultat mis en attente"
+ja = "保留した再試行の結果を反映する"
+ar = "تسليم نتيجة إعادة المحاولة المعلقة"

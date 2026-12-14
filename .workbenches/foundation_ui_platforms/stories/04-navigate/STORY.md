@@ -21,3 +21,5 @@ Focus returns to the control I used.
 I see the same Notes tab once.
 
 [Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md)
+
+[Host evidence](evidence.md)

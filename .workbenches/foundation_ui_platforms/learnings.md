@@ -261,3 +261,49 @@ The Server test publishes on the server-sent event (SSE) channel while the langu
 The stream marker is a sibling of the file list. The owning desktop view contains both.
 Check the mounted stream identity, then resolve the node identifier within that view.
 Limiting a property update to the marker's empty child tree discards a valid file update.
+
+## Keep a switch change in its document
+
+Use one named control for each action and keep its committed value in the application.
+A named property update retains the control and its focus. A new view allocates a new control identity.
+The Server change attaches the signed document state to the live switch. The desktop dispatcher forwards this state with its change event.
+The action verifies the mounted control before it changes the setting. Crossing document identities cannot apply the change.
+The Chromium driver accepts a literal space for a Space key press. The token `Space` sends a different key value.
+
+## Keep a form draft during validation
+
+A text field preserves typed letters so the user can correct an invalid quantity.
+The locale determines the accepted digit groups. Check the full draft before applying the range.
+Send the current quantity from its named field during submission. Update the feedback without replacing either text field.
+Reuse the field's signed state for its Server action on each delivery host.
+
+## Keep one workspace selection
+
+Use one tab key for the primary strip and its overflow entry. A different layout must keep that key selected.
+Hide the inactive panel while it stays mounted. Its text field keeps the user's draft.
+Wait for the menu to open before sending an input to an overflow item. A Server reply controls menu visibility.
+
+## Retain row keys across a named page replacement
+
+Keep selection in the application while the host displays a bounded page.
+The runtime replaces only the named subtree and records its new control handles.
+Reject a name already in another subtree. An old event cannot activate a row that returns with a new handle.
+Finish changing the Explorer source before rebuilding browser assets. Draft source files also change its preparation receipt.
+
+## Keep recovery state separate from its output
+
+Show each image description as text next to its picture.
+A failed request can keep its current position and offer the same previous and next actions.
+A full-size empty picture can push the description off screen. Put the description and navigation before the image.
+Update the image source and its description together when the data changes.
+
+Keep the modal slot separate from the editor, and keep the opener's name stable.
+A terminal task state controls one report. Further dismissal cannot repeat the report.
+A live region can show the report. Check assistive speech separately on each host.
+
+Give each retry an identity distinct from its attachment identity.
+Removal invalidates the current retry. Check its identity before applying a completion.
+Replace only the attachment subtree so the editor keeps its draft and identity.
+
+The Chromium driver sends Enter down and up to the focused modal button. In this test it sends no character event or click.
+Use a trusted Space press to check the browser button's activation until the driver can reproduce Enter activation.

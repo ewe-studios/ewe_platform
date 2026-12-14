@@ -7,3 +7,30 @@ body {
   margin: 0;
   padding: clamp(1rem, 4vw, 3rem);
 }
+
+.workspace-responsive {
+  container-type: inline-size;
+}
+
+.workspace-responsive #workspace-overflow {
+  display: none;
+}
+
+@container (width < 28rem) {
+  .workspace-responsive #workspace-tab-notes {
+    display: none;
+  }
+
+  .workspace-responsive #workspace-overflow {
+    display: flex;
+  }
+}
+
+#visual-image {
+  display: block;
+  max-inline-size: 100%;
+  inline-size: 40rem;
+  aspect-ratio: 16 / 9;
+  max-block-size: 45svh;
+  object-fit: contain;
+}

@@ -2,6 +2,27 @@
 
 use alloc::{string::String, vec::Vec};
 
+/// The switch value and its availability in the application.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SwitchState {
+    /// The committed setting.
+    pub checked: bool,
+    /// Whether the application accepts a change.
+    pub enabled: bool,
+}
+
+impl SwitchState {
+    /// Commit a different value when changes are enabled.
+    /// Return whether the application value changed.
+    pub fn request(&mut self, checked: bool) -> bool {
+        if !self.enabled || self.checked == checked {
+            return false;
+        }
+        self.checked = checked;
+        true
+    }
+}
+
 /// Selection state for a checkbox or its group.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CheckState {

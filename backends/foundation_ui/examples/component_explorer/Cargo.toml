@@ -20,6 +20,7 @@ overlap-acceptance = ["server", "foundation_ui_native/test-infrastructure"]
 foundation_context.workspace = true
 foundation_errstacks.workspace = true
 foundation_i18n = { workspace = true, features = ["context"] }
+foundation_ui = { workspace = true, features = ["components"] }
 foundation_ui_runtime.workspace = true
 foundation_ui_wire.workspace = true
 
