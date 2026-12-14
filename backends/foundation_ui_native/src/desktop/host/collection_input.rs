@@ -54,6 +54,20 @@ pub(super) fn tree_key(root: &DesktopNode, id: u32, key: DesktopControlKey) -> O
     }
 }
 
+pub(super) fn tree_context(root: &DesktopNode, id: u32) -> Option<(&str, EventInput)> {
+    let node =
+        find_node_id(root, id).filter(|node| has_class(node, "tree-item") && node.is_enabled())?;
+    let branch = find_node_id(root, node.parent())?;
+    if branch.children().first()?.id() != id || !has_class(branch, "tree-branch") {
+        return None;
+    }
+    branch
+        .children()
+        .iter()
+        .find(|child| has_class(child, "tree-context"))?
+        .tap_action()
+}
+
 pub(super) fn tree_tab_stop(root: &DesktopNode, node: &DesktopNode) -> Option<bool> {
     if has_class(node, "tree-toggle") {
         return Some(false);
@@ -104,4 +118,54 @@ fn visible_rows<'a>(node: &'a DesktopNode, rows: &mut Vec<&'a DesktopNode>) {
     for child in node.children() {
         visible_rows(child, rows);
     }
+}
+
+pub(super) struct TableCell<'a> {
+    pub(super) role: gpui::Role,
+    pub(super) column: usize,
+    pub(super) span: usize,
+    pub(super) header: Option<&'a str>,
+}
+
+pub(super) fn table_cell<'a>(root: &'a DesktopNode, node: &DesktopNode) -> Option<TableCell<'a>> {
+    let (column, span) = table_position(node)?;
+    if has_class(node, "static-table-header") {
+        return Some(TableCell {
+            role: gpui::Role::ColumnHeader,
+            column,
+            span,
+            header: None,
+        });
+    }
+    let row = find_node_id(root, node.parent())?;
+    let table = find_node_id(root, row.parent())?;
+    let header = table
+        .children()
+        .first()?
+        .children()
+        .iter()
+        .find_map(|heading| {
+            let (first, span) = table_position(heading)?;
+            (first <= column && column < first.saturating_add(span))
+                .then(|| heading.text())
+                .flatten()
+        });
+    Some(TableCell {
+        role: gpui::Role::Cell,
+        column,
+        span,
+        header,
+    })
+}
+
+fn table_position(node: &DesktopNode) -> Option<(usize, usize)> {
+    if !has_class(node, "static-table-header") && !has_class(node, "static-table-cell") {
+        return None;
+    }
+    let position = |prefix| {
+        node.classes()
+            .split_ascii_whitespace()
+            .find_map(|class| class.strip_prefix(prefix)?.parse::<usize>().ok())
+    };
+    Some((position("table-column-")?, position("table-span-")?))
 }

@@ -2,9 +2,10 @@
 
 #![cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 
-mod collection_input;
 #[cfg(feature = "desktop-headless-tests")]
 mod calendar_colors;
+mod collection_catalog;
+mod collection_input;
 mod collections;
 mod content;
 #[cfg(feature = "desktop-headless-tests")]
@@ -16,6 +17,8 @@ mod fields;
 #[cfg(feature = "desktop-headless-tests")]
 mod forms_keyboard;
 mod messages;
+#[cfg(feature = "desktop-headless-tests")]
+mod overlay_triggers;
 mod overlays;
 #[cfg(feature = "desktop-headless-tests")]
 mod server_dialog;

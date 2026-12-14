@@ -50,12 +50,17 @@ async fn desktop_segmented_time_index(ctx: &Context, _event: Interaction<()>) ->
 async fn desktop_segmented_time(ctx: &Context, event: Interaction<()>) -> ActionResult {
     let state = ctx.get::<Mutex<TimeDocument>>().expect("Time fixture");
     let mut state = state.lock().unwrap();
-    assert_eq!(event.event_name, "time-step");
-    assert!(state.time.step_from_action(&event.input_value));
+    let changed = match event.event_name.as_str() {
+        "time-step" => state.time.step_from_action(&event.input_value),
+        "time-digit" => state.time.set_segment_from_action(&event.input_value),
+        name => panic!("Unexpected time event {name}"),
+    };
+    assert!(changed);
     state.changes.push(event.input_value.clone());
     let view = time_view(&state.time);
     let mount = state.mount.as_mut().expect("Mounted time field");
-    assert!(mount.owns_event("appointment-minute", &event));
+    let segment = event.input_value.split_once(':').unwrap().0;
+    assert!(mount.owns_event(&format!("appointment-{segment}"), &event));
     mount.replace_named(ctx, ctx.receiver(), "time-fixture", &view, None::<&()>)
 }
 
@@ -217,4 +222,60 @@ async fn forms_keyboard_questionnaire_focuses_the_first_invalid_answer() {
     desktop.press_key("enter");
     let state = state.lock().unwrap();
     assert_eq!(state.accepted, [["Platform", "ada"]]);
+}
+
+// WHY: Digit entry should advance only when the caller enables it.
+// WHAT: Send an invalid pair, commit two named segments, and check the focus and exact events.
+#[valtron_test]
+async fn forms_keyboard_time_digits_commit_once_and_optionally_advance() {
+    for auto_advance in [false, true] {
+        let ctx = foundation_core::env::host();
+        ctx.store(ViewIds::default());
+        ctx.store(Mutex::new(TimeDocument {
+            time: TimeField::new(
+                "appointment",
+                "Appointment",
+                Time::new(10, 59, 0).unwrap(),
+                TIME_ACTION,
+            )
+            .with_auto_advance(auto_advance),
+            mount: None,
+            changes: Vec::new(),
+        }));
+        let mut actions = ActionRegistry::new();
+        actions.register(desktop_segmented_time_index).unwrap();
+        actions.register(desktop_segmented_time).unwrap();
+        let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+        let view = DesktopView::from_action(&core, "host:desktop_segmented_time_index".into())
+            .await
+            .unwrap();
+        let state = core.host_context().get::<Mutex<TimeDocument>>().unwrap();
+        let mut desktop =
+            HeadlessDesktop::open_with_core(view, Some(core), size(px(380.), px(220.)));
+
+        assert!(desktop.focus_named("appointment-hour"));
+        desktop.press_key("2");
+        desktop.press_key("9");
+        assert!(state.lock().unwrap().changes.is_empty());
+        assert_eq!(desktop.focused_name().as_deref(), Some("appointment-hour"));
+        desktop.press_key("1");
+        assert!(state.lock().unwrap().changes.is_empty());
+        desktop.press_key("4");
+        assert_eq!(state.lock().unwrap().changes, ["hour:14"]);
+        let expected = if auto_advance {
+            "appointment-minute"
+        } else {
+            "appointment-hour"
+        };
+        assert_eq!(desktop.focused_name().as_deref(), Some(expected));
+
+        if !auto_advance {
+            desktop.press_key("right");
+        }
+        desktop.press_key("0");
+        desktop.press_key("5");
+        let state = state.lock().unwrap();
+        assert_eq!(state.changes, ["hour:14", "minute:05"]);
+        assert_eq!(state.time.display(), "14:05");
+    }
 }

@@ -1,8 +1,8 @@
 //! Route keyboard input and focus requests for named form controls.
 
 use foundation_ui::components::fields::{
-    CalendarDate, CALENDAR_CLASS, CALENDAR_DAY_CLASS, FOCUS_ON_UPDATE_CLASS, TIME_FIELD_CLASS,
-    TIME_SEGMENT_CLASS,
+    CalendarDate, CALENDAR_CLASS, CALENDAR_DAY_CLASS, FOCUS_ON_UPDATE_CLASS, TIME_ADVANCE_CLASS,
+    TIME_FIELD_CLASS, TIME_SEGMENT_CLASS, TIME_TWELVE_HOUR_CLASS,
 };
 
 use crate::{desktop::keyboard::has_class, EventInput};
@@ -12,6 +12,98 @@ use super::{DesktopDirection, DesktopNode};
 pub(super) enum TimeRoute {
     Focus(u32),
     Step(String, EventInput),
+}
+
+#[derive(Default)]
+pub(super) struct TimeEntry {
+    first: Option<(String, u8)>,
+    advance: Option<String>,
+}
+
+pub(super) enum TimeDigitRoute {
+    Consumed,
+    Focus(u32),
+    Set {
+        action: String,
+        event: EventInput,
+        next: Option<String>,
+    },
+}
+
+impl TimeEntry {
+    pub(super) fn clear_partial(&mut self) {
+        self.first = None;
+    }
+
+    pub(super) fn keep_partial_for(&mut self, focused: Option<&str>) {
+        if self
+            .first
+            .as_ref()
+            .is_some_and(|(name, _)| Some(name.as_str()) != focused)
+        {
+            self.clear_partial();
+        }
+    }
+
+    pub(super) fn advance_after_update(&mut self, next: Option<String>) {
+        self.advance = next;
+    }
+
+    pub(super) fn take_advance(&mut self) -> Option<String> {
+        self.advance.take()
+    }
+
+    pub(super) fn digit(
+        &mut self,
+        root: &DesktopNode,
+        focused: u32,
+        digit: u8,
+    ) -> Option<TimeDigitRoute> {
+        let (group, _) = control_group(
+            root,
+            focused,
+            DesktopDirection::default(),
+            TIME_FIELD_CLASS,
+            TIME_SEGMENT_CLASS,
+        )?;
+        let mut entries =
+            controls(group, TIME_SEGMENT_CLASS).skip_while(|node| node.id() != focused);
+        let node = entries.next()?;
+        let name = node.name()?;
+        let (action, mut event) = node.tap_action()?;
+        let (min, max) = match event.value.as_str() {
+            "hour" if has_class(group, TIME_TWELVE_HOUR_CLASS) => (1, 12),
+            "hour" => (0, 23),
+            "minute" | "second" => (0, 59),
+            _ => return None,
+        };
+        let value = match self.first.take() {
+            Some((previous, first)) if previous == name => first * 10 + digit,
+            _ if digit <= max / 10 => {
+                self.first = Some((name.to_owned(), digit));
+                return Some(TimeDigitRoute::Consumed);
+            }
+            _ => digit,
+        };
+        if !(min..=max).contains(&value) {
+            return Some(TimeDigitRoute::Consumed);
+        }
+        let next = has_class(group, TIME_ADVANCE_CLASS)
+            .then(|| entries.next())
+            .flatten();
+        if node.text().and_then(|text| text.parse::<u8>().ok()) == Some(value) {
+            return Some(next.map_or(TimeDigitRoute::Consumed, |node| {
+                TimeDigitRoute::Focus(node.id())
+            }));
+        }
+        event.event_name = "time-digit".to_owned();
+        event.value = format!("{}:{value:02}", event.value);
+        Some(TimeDigitRoute::Set {
+            action: action.to_owned(),
+            event,
+            next: next.and_then(DesktopNode::name).map(str::to_owned),
+        })
+    }
 }
 
 pub(super) fn time_tab_stop(root: &DesktopNode, node: &DesktopNode) -> Option<bool> {

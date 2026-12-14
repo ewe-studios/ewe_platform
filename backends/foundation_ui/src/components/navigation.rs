@@ -21,7 +21,7 @@ use crate::shared::{
         RESIZABLE_PANE_CLASS, SPLITTER_HORIZONTAL_CLASS, SPLITTER_VERTICAL_CLASS,
     },
     slider::SliderRange,
-    tabs::REVEAL_TAB_FOCUS_CLASS,
+    tabs::{REMEMBERED_VIEW_CLASS, REVEAL_TAB_FOCUS_CLASS},
 };
 
 fn node(tag: &'static str, name: Cow<'static, str>, classes: &'static str) -> Html {
@@ -935,6 +935,27 @@ impl DockRegion {
                 view.children.push(panel.clone());
             }
         }
+        view
+    }
+}
+
+/// A view that restores its named focus and scroll position when it returns.
+#[derive(Clone, Debug)]
+pub struct RememberedView(Cow<'static, str>);
+
+impl RememberedView {
+    /// Give this view a stable name that differs from each other remembered view.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>) -> Self {
+        Self(name.into())
+    }
+
+    /// Group named controls and scroll regions such as `Scrollbar` under this view.
+    /// Keep filter and form values in application state.
+    #[must_use]
+    pub fn render(&self, content: Html) -> Html {
+        let mut view = node("Stack", self.0.clone(), REMEMBERED_VIEW_CLASS);
+        view.children.push(content);
         view
     }
 }

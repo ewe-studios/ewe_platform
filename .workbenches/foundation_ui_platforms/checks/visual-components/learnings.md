@@ -59,6 +59,11 @@ The marker uses the shared spinner and shimmer state. The native scene draws the
 The simulated desktop clock lets the check observe each animation separately. The app motion preference makes each frame static.
 The desktop application can supply the initial motion preference at launch. Automatic system preference updates remain open.
 
+The same named controls can belong to different mounted views. The desktop keeps each inactive view's bookmark under its route name.
+A bookmark stores the named focus and the named viewport row with its offset. It does not store the filter or draft value.
+The application sets the inactive history capacity. The desktop removes the oldest inactive bookmark at capacity.
+Local actions and negotiated server replies use the same desktop restoration path.
+
 [Desktop direction input issue #2349](https://github.com/ewe-studios/ewe_platform/issues/2349)
 [Picture caption issue #2352](https://github.com/ewe-studios/ewe_platform/issues/2352)
 [Desktop layout gesture issue #2353](https://github.com/ewe-studios/ewe_platform/issues/2353)
@@ -72,3 +77,4 @@ The desktop application can supply the initial motion preference at launch. Auto
 [Status bar alignment issue #2376](https://github.com/ewe-studios/ewe_platform/issues/2376)
 [Sidebar width issue #2377](https://github.com/ewe-studios/ewe_platform/issues/2377)
 [Marker motion issue #2378](https://github.com/ewe-studios/ewe_platform/issues/2378)
+[Named desktop route history issue #2382](https://github.com/ewe-studios/ewe_platform/issues/2382)

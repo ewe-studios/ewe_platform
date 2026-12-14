@@ -149,12 +149,16 @@ impl AlertDialog {
     }
 }
 
+/// Marks supporting content whose desktop host controls pointer and keyboard visibility.
+pub const DESKTOP_OVERLAY_TRIGGER_CLASS: &str = "desktop-overlay-trigger";
+
 #[derive(Clone, Debug)]
 struct Popup {
     anchor: Option<Cow<'static, str>>,
     name: Cow<'static, str>,
     label: HtmlText,
     open: bool,
+    desktop_trigger: bool,
 }
 
 impl Popup {
@@ -164,6 +168,7 @@ impl Popup {
             name: name.into(),
             label: label.into(),
             open: false,
+            desktop_trigger: false,
         }
     }
 
@@ -174,10 +179,16 @@ impl Popup {
     }
 
     fn render(&self, kind: &'static str, classes: &'static str, content: Html) -> Option<Html> {
-        self.open.then(|| {
+        let local = self.desktop_trigger && self.anchor.is_some();
+        (self.open || local).then(|| {
+            let classes = if local {
+                format!("{classes} {DESKTOP_OVERLAY_TRIGGER_CLASS}")
+            } else {
+                String::from(classes)
+            };
             let mut view = with_class(
                 named(kind, self.name.clone(), Some(self.label.clone())),
-                popup_class(classes, self.anchor.as_deref()),
+                popup_class(&classes, self.anchor.as_deref()),
             );
             view.children.push(content);
             view
@@ -215,6 +226,14 @@ impl HoverCard {
     #[must_use]
     pub fn with_anchor(mut self, trigger: impl Into<Cow<'static, str>>) -> Self {
         self.surface.anchor = Some(trigger.into());
+        self
+    }
+
+    /// Attach native desktop pointer and keyboard visibility to a named trigger.
+    #[must_use]
+    pub fn with_desktop_trigger(mut self, trigger: impl Into<Cow<'static, str>>) -> Self {
+        self.surface.anchor = Some(trigger.into());
+        self.surface.desktop_trigger = true;
         self
     }
 
@@ -618,6 +637,7 @@ pub struct Tooltip {
     name: Cow<'static, str>,
     label: HtmlText,
     visible: bool,
+    desktop_trigger: bool,
 }
 
 impl Tooltip {
@@ -628,7 +648,15 @@ impl Tooltip {
             name: name.into(),
             label: label.into(),
             visible: false,
+            desktop_trigger: false,
         }
+    }
+
+    /// Enable native desktop pointer and keyboard visibility for the supplied named trigger.
+    #[must_use]
+    pub const fn with_desktop_trigger(mut self) -> Self {
+        self.desktop_trigger = true;
+        self
     }
 
     /// Request the hint. Return false if it is already visible.
@@ -648,10 +676,11 @@ impl Tooltip {
     pub fn render(&self, trigger: Option<Html>) -> Html {
         let mut group = Html::view_element("Stack", Vec::new(), false);
         if let Some(trigger) = trigger {
-            if self.visible {
-                let name = trigger.attributes.iter().find_map(|(attribute, value)| {
-                    (attribute.name() == Some("id")).then_some(value.as_ref())
-                });
+            let name = trigger.attributes.iter().find_map(|(attribute, value)| {
+                (attribute.name() == Some("id")).then_some(value.as_ref())
+            });
+            let local = self.desktop_trigger && name.is_some();
+            if self.visible || local {
                 let mut hint = status(
                     self.name.clone(),
                     self.label.clone(),
@@ -659,7 +688,12 @@ impl Tooltip {
                     self.label.clone(),
                 );
                 if let Some(name) = name {
-                    let classes = popup_class("tooltip", Some(name));
+                    let classes = if local {
+                        format!("tooltip {DESKTOP_OVERLAY_TRIGGER_CLASS}")
+                    } else {
+                        String::from("tooltip")
+                    };
+                    let classes = popup_class(&classes, Some(name));
                     if let Some((_, current)) = hint
                         .attributes
                         .iter_mut()

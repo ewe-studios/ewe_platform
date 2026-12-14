@@ -14,6 +14,7 @@ use crate::desktop::view::VirtualViewport;
 use gpui::WeakEntity;
 
 pub(super) struct Anchor {
+    scope: Option<String>,
     region: String,
     row: Option<String>,
     inset: Pixels,
@@ -27,16 +28,27 @@ pub(super) struct Restore {
 
 pub(super) fn capture(node: &DesktopNode, handles: &BTreeMap<u32, ScrollHandle>) -> Vec<Anchor> {
     let mut anchors = Vec::new();
-    capture_into(node, handles, &mut anchors);
+    capture_into(node, handles, None, &mut anchors);
+    anchors
+}
+
+pub(super) fn capture_route(
+    node: &DesktopNode,
+    handles: &BTreeMap<u32, ScrollHandle>,
+    scope: &str,
+) -> Vec<Anchor> {
+    let mut anchors = Vec::new();
+    capture_into(node, handles, Some(scope), &mut anchors);
     anchors
 }
 
 fn capture_into(
     node: &DesktopNode,
     handles: &BTreeMap<u32, ScrollHandle>,
+    scope: Option<&str>,
     anchors: &mut Vec<Anchor>,
 ) {
-    if node.is_hidden() {
+    if node.is_hidden() || (scope.is_none() && super::route_history::is_scope(node)) {
         return;
     }
     if let Some((region, handle)) = node
@@ -53,6 +65,7 @@ fn capture_into(
         };
         if row.is_some() || node.virtual_viewport().is_some() {
             anchors.push(Anchor {
+                scope: scope.map(str::to_owned),
                 region: region.to_owned(),
                 row,
                 inset,
@@ -60,7 +73,7 @@ fn capture_into(
         }
     }
     for child in node.children() {
-        capture_into(child, handles, anchors);
+        capture_into(child, handles, scope, anchors);
     }
 }
 
@@ -68,7 +81,11 @@ pub(super) fn resolve(node: &DesktopNode, anchors: Vec<Anchor>) -> BTreeMap<u32,
     anchors
         .into_iter()
         .filter_map(|anchor| {
-            let region = named_viewport(node, &anchor.region)?;
+            let root = match anchor.scope.as_deref() {
+                Some(name) => super::route_history::find_scope(node, name)?,
+                None => node,
+            };
+            let region = named_viewport(root, &anchor.region)?;
             let row = match anchor.row {
                 Some(name) => Some(
                     region

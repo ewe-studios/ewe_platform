@@ -28,9 +28,11 @@ mod editor_input;
 mod form_input;
 mod image;
 mod layout_input;
+mod overlay_input;
 mod popup;
 mod push;
 mod rich_label;
+mod route_history;
 mod scrollbar;
 mod selectable_text;
 mod slider;
@@ -73,6 +75,7 @@ pub struct LaunchAssets {
     label: String,
     image_paths: Option<ImagePathLookup>,
     reduce_motion: bool,
+    route_history_capacity: NonZeroUsize,
     push_queue_capacity: usize,
     #[cfg(feature = "desktop-test-control")]
     test_scenario: Option<control::Scenario>,
@@ -94,6 +97,7 @@ impl LaunchAssets {
             label: label.into(),
             image_paths: None,
             reduce_motion: false,
+            route_history_capacity: route_history::DEFAULT_CAPACITY,
             push_queue_capacity: Pipe::<Vec<u8>>::DEFAULT_DEPTH,
             #[cfg(feature = "desktop-test-control")]
             test_scenario: None,
@@ -116,6 +120,14 @@ impl LaunchAssets {
     #[must_use]
     pub const fn with_reduced_motion(mut self, reduced: bool) -> Self {
         self.reduce_motion = reduced;
+        self
+    }
+
+    /// Set how many inactive named views keep their focus and viewport positions.
+    /// The default is 32 inactive views per mounted surface.
+    #[must_use]
+    pub const fn with_route_history_capacity(mut self, capacity: NonZeroUsize) -> Self {
+        self.route_history_capacity = capacity;
         self
     }
 
@@ -480,7 +492,8 @@ where
                             } else {
                                 None
                             };
-                            let surface = content.mount(utilities, paths, cx);
+                            let surface =
+                                content.mount(utilities, paths, launch.route_history_capacity, cx);
                             surface.update(cx, |surface, cx| {
                                 surface.local_pushes = local_core.and_then(|core| {
                                     push::attach(core, launch.push_queue_capacity, window, cx)
@@ -543,14 +556,19 @@ impl Content {
         self,
         utilities: Rc<NativeStyleValues>,
         image_paths: Option<ImagePathLookup>,
+        route_history_capacity: NonZeroUsize,
         cx: &mut Context<View>,
     ) -> Entity<Surface> {
         let mut regions = BTreeMap::new();
         for (name, region) in self.remote {
             let mounted = Rc::new(Cell::new(true));
             let surface = cx.new(|_| {
-                let mut surface =
-                    Surface::new(region.view, Some(region.core), Rc::clone(&utilities));
+                let mut surface = Surface::new(
+                    region.view,
+                    Some(region.core),
+                    Rc::clone(&utilities),
+                    route_history_capacity,
+                );
                 surface.mounted = Some(Rc::clone(&mounted));
                 surface
             });
@@ -564,7 +582,7 @@ impl Content {
             );
         }
         cx.new(|_| {
-            let mut surface = Surface::new(self.view, self.core, utilities);
+            let mut surface = Surface::new(self.view, self.core, utilities, route_history_capacity);
             surface.regions = regions;
             surface.image_paths = image_paths;
             surface.streams = self.streams;
@@ -584,6 +602,7 @@ struct View {
 struct Surface {
     view: DesktopView,
     popups: BTreeMap<String, Vec<u32>>,
+    overlay_input: overlay_input::State,
     #[cfg(feature = "desktop-headless-tests")]
     measured_bounds: headless::MeasuredBounds,
     #[cfg(feature = "desktop-headless-tests")]
@@ -603,11 +622,13 @@ struct Surface {
     modal_focus: DesktopModalFocus,
     picker_focus: DesktopPickerFocus,
     tabs_focus: tabs_focus::TabsFocus,
+    route_history: route_history::RouteHistory,
     text_selection: Option<selectable_text::Selection>,
     modal_handle: Option<gpui::FocusHandle>,
     focus_origin: Option<u32>,
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
     requested_form_focus: Option<u32>,
+    time_entry: form_input::TimeEntry,
     viewport_anchors: Vec<viewport::Anchor>,
     viewport_restore: BTreeMap<u32, viewport::Restore>,
     viewport_jumps: BTreeMap<String, usize>,
@@ -636,9 +657,11 @@ impl Surface {
         view: DesktopView,
         core: Option<Arc<NativeCore>>,
         utilities: Rc<NativeStyleValues>,
+        route_history_capacity: NonZeroUsize,
     ) -> Self {
         Self {
             popups: view.popup_index(),
+            overlay_input: overlay_input::State::default(),
             #[cfg(feature = "desktop-headless-tests")]
             measured_bounds: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
@@ -659,11 +682,13 @@ impl Surface {
             modal_focus: DesktopModalFocus::default(),
             picker_focus: DesktopPickerFocus::default(),
             tabs_focus: tabs_focus::TabsFocus::default(),
+            route_history: route_history::RouteHistory::new(route_history_capacity),
             text_selection: None,
             modal_handle: None,
             focus_origin: None,
             scroll_handles: BTreeMap::new(),
             requested_form_focus: None,
+            time_entry: form_input::TimeEntry::default(),
             viewport_anchors: Vec::new(),
             viewport_restore: BTreeMap::new(),
             viewport_jumps: BTreeMap::new(),
@@ -840,12 +865,38 @@ impl Surface {
     }
 
     fn route_form_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if !matches!(key, "up" | "down" | "left" | "right") {
-            return false;
-        }
         let Some(focused) = self.focused_node(window) else {
             return false;
         };
+        if let [digit @ b'0'..=b'9'] = key.as_bytes() {
+            let Some(route) = self
+                .time_entry
+                .digit(self.view.root(), focused, digit - b'0')
+            else {
+                return false;
+            };
+            match route {
+                form_input::TimeDigitRoute::Consumed => {}
+                form_input::TimeDigitRoute::Focus(id) => self.focus_node(id, window, cx),
+                form_input::TimeDigitRoute::Set {
+                    action,
+                    event,
+                    next,
+                } => {
+                    if !self.pending {
+                        self.activate(action, event, window, cx);
+                        if self.pending {
+                            self.time_entry.advance_after_update(next);
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+        self.time_entry.clear_partial();
+        if !matches!(key, "up" | "down" | "left" | "right") {
+            return false;
+        }
         if let Some(target) = form_input::calendar_key(self.view.root(), focused, key) {
             self.focus_node(target, window, cx);
             return true;
@@ -909,6 +960,24 @@ impl Surface {
             return true;
         }
         false
+    }
+
+    fn dismiss_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.pending && self.is_mounted() && self.core.is_some() {
+            if let Some((anchor, pane, action, event)) = self
+                .focused_node(window)
+                .and_then(|id| overlay_input::dismiss_action(self.view.root(), &self.popups, id))
+            {
+                self.overlay_input.wait_for_close(anchor, pane);
+                self.activate(action, event, window, cx);
+                cx.stop_propagation();
+                return;
+            }
+        }
+        if self.overlay_input.suppress_current() {
+            cx.notify();
+            cx.stop_propagation();
+        }
     }
 
     fn cancel_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1007,6 +1076,9 @@ impl Surface {
     ) -> Result<(), DesktopError> {
         let replaces_surface = mount.is_none() && update.has_full_view();
         let focused = self.focused_node(window);
+        self.route_history.observe_focus(self.view.root(), focused);
+        let routes_before =
+            route_history::RouteHistory::capture(self.view.root(), &self.scroll_handles);
         let tabs_before = self.tabs_focus.capture(self.view.root(), focused);
         let focused_control = replaces_surface
             .then_some(focused)
@@ -1018,6 +1090,7 @@ impl Surface {
                     node.name()?.to_owned(),
                     node.kind(),
                     node.value().map(str::to_owned),
+                    route_history::scope_for(self.view.root(), node.id()).map(str::to_owned),
                 ))
             });
         let captured = self
@@ -1038,34 +1111,40 @@ impl Surface {
         if let Some(captured) = captured {
             self.viewport_anchors = captured;
         }
+        self.viewport_anchors
+            .extend(self.route_history.restore(self.view.root(), routes_before));
         self.popups = self.view.popup_index();
+        self.overlay_input.retain_anchors(&self.popups);
         let root = self.view.root();
         self.editor_drafts
             .retain(|name, _| editor_input::contains_editor(root, name));
         if replaces_surface {
             self.regions.clear();
-            let focused_control = focused_control.and_then(|(old_id, name, kind, old_value)| {
-                let node = tabs_focus::find_control(self.view.root(), &name)?;
-                if node.kind() != kind {
-                    return None;
-                }
-                if node.is_text_field() {
-                    let id = node.id();
-                    if id != old_id {
-                        if let Some(handle) = self.focus.remove(&old_id) {
-                            self.focus.insert(id, handle);
+            let focused_control =
+                focused_control.and_then(|(old_id, name, kind, old_value, scope)| {
+                    let node = tabs_focus::find_control(self.view.root(), &name)?;
+                    if node.kind() != kind
+                        || route_history::scope_for(self.view.root(), node.id()) != scope.as_deref()
+                    {
+                        return None;
+                    }
+                    if node.is_text_field() {
+                        let id = node.id();
+                        if id != old_id {
+                            if let Some(handle) = self.focus.remove(&old_id) {
+                                self.focus.insert(id, handle);
+                            }
+                        }
+                        let draft = self.inputs.remove(&old_id);
+                        self.inputs.remove(&id);
+                        if old_value.as_deref() == node.value() {
+                            if let Some(draft) = draft {
+                                self.inputs.insert(id, draft);
+                            }
                         }
                     }
-                    let draft = self.inputs.remove(&old_id);
-                    self.inputs.remove(&id);
-                    if old_value.as_deref() == node.value() {
-                        if let Some(draft) = draft {
-                            self.inputs.insert(id, draft);
-                        }
-                    }
-                }
-                Some(ButtonFocusKey::from(node))
-            });
+                    Some(ButtonFocusKey::from(node))
+                });
             self.button_focus
                 .retain(|key, _| Some(key) == focused_control.as_ref());
         } else {
@@ -1204,6 +1283,8 @@ impl Render for View {
 
 impl Render for Surface {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let focused = self.focused_node(window);
+        self.route_history.observe_focus(self.view.root(), focused);
         #[cfg(feature = "desktop-headless-tests")]
         self.measured_bounds.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
@@ -1239,31 +1320,49 @@ impl Render for Surface {
                 .entry(key)
                 .or_insert_with(|| cx.focus_handle().tab_stop(true));
         }
-        let focused = self
-            .focus_origin
-            .take()
-            .or_else(|| self.focused_node(window));
+        let focused = self.focus_origin.take().or(focused);
         let modal_target = self.modal_focus.update(&self.view, focused);
         let picker_target = self.picker_focus.update(&self.view, focused);
         let tab_target = self.tabs_focus.take_target(self.view.root());
+        let route_target = self.route_history.take_target(self.view.root());
         if self.modal_focus.current().is_some() {
             self.modal_handle.get_or_insert_with(|| cx.focus_handle());
         } else {
             self.modal_handle = None;
         }
         let focus_target = modal_target.or_else(|| {
-            picker_target.or(tab_target).filter(|target| {
-                self.modal_focus.current().is_none_or(|modal| {
-                    find_node_id(self.view.root(), modal)
-                        .and_then(|modal| find_node_id(modal, *target))
-                        .is_some()
+            picker_target
+                .or(route_target)
+                .or(tab_target)
+                .filter(|target| {
+                    self.modal_focus.current().is_none_or(|modal| {
+                        find_node_id(self.view.root(), modal)
+                            .and_then(|modal| find_node_id(modal, *target))
+                            .is_some()
+                    })
                 })
-            })
         });
         let requested_form_focus = self.requested_form_focus.take().filter(|&target| {
             self.modal_focus.allows(target) && find_node_id(self.view.root(), target).is_some()
         });
-        let focus_target = focus_target.or(requested_form_focus);
+        let overlay_return = self
+            .overlay_input
+            .take_restored_focus(self.view.root())
+            .filter(|&target| self.modal_focus.allows(target));
+        let time_advance = if self.pending {
+            None
+        } else {
+            self.time_entry
+                .take_advance()
+                .filter(|_| self.error.is_none())
+                .and_then(|name| tabs_focus::find_control(self.view.root(), &name))
+                .map(DesktopNode::id)
+                .filter(|&target| self.modal_focus.allows(target))
+        };
+        let focus_target = time_advance
+            .or(focus_target)
+            .or(requested_form_focus)
+            .or(overlay_return);
         if let Some(target) = focus_target {
             self.focus_node(target, window, cx);
             self.focused_once = true;
@@ -1273,6 +1372,15 @@ impl Render for Surface {
                 self.focused_once = true;
             }
         }
+        let overlay_focus = self
+            .focused_node(window)
+            .and_then(|id| overlay_input::focused_local_anchor(self.view.root(), &self.popups, id));
+        let focused_name = self
+            .focused_node(window)
+            .and_then(|id| find_node_id(self.view.root(), id))
+            .and_then(DesktopNode::name);
+        self.time_entry.keep_partial_for(focused_name);
+        self.overlay_input.update_focus(overlay_focus);
         let viewport = style::Viewport {
             width: window.viewport_size().width.into(),
             dark: dark_appearance(window),
@@ -1306,6 +1414,19 @@ impl Render for Surface {
                         cx.stop_propagation();
                         return;
                     }
+                    if key.keystroke.key == "f10"
+                        && key.keystroke.modifiers.shift
+                        && key.keystroke.modifiers.number_of_modifiers() == 1
+                    {
+                        if let Some((action, event)) = surface
+                            .focused_node(window)
+                            .and_then(|id| collection_input::tree_context(surface.view.root(), id))
+                        {
+                            surface.activate(action.to_owned(), event, window, cx);
+                            cx.stop_propagation();
+                            return;
+                        }
+                    }
                     if !key.keystroke.modifiers.modified()
                         && surface.route_control_key(&key.keystroke.key, window, cx)
                     {
@@ -1319,7 +1440,11 @@ impl Render for Surface {
                         return;
                     }
                     if key.keystroke.key == "escape" {
-                        surface.cancel_modal(window, cx);
+                        if surface.modal_focus.current().is_some() {
+                            surface.cancel_modal(window, cx);
+                        } else {
+                            surface.dismiss_overlay(window, cx);
+                        }
                         return;
                     }
                     if key.keystroke.modifiers.modified() {
@@ -1480,7 +1605,10 @@ fn element(
     let trigger = element_content(node, surface, viewport, inherited_direction, cx)?;
     #[cfg(feature = "desktop-headless-tests")]
     let trigger = headless::measure(surface, node, trigger);
-    let Some(popup_ids) = node.name().and_then(|name| surface.popups.get(name)) else {
+    let Some((anchor, popup_ids)) = node
+        .name()
+        .and_then(|name| surface.popups.get(name).map(|ids| (name, ids)))
+    else {
         return Some(trigger);
     };
     if surface.modal_focus.current().is_some_and(|id| {
@@ -1494,6 +1622,9 @@ fn element(
         .iter()
         .filter_map(|id| {
             let popup = find_node_id(surface.view.root(), *id)?;
+            if overlay_input::is_local(popup) && !surface.overlay_input.shows(anchor) {
+                return None;
+            }
             let content = element_content(popup, surface, viewport, direction, cx)?;
             let bg = if viewport.dark {
                 gpui::rgb(0x242431)
@@ -1508,8 +1639,8 @@ fn element(
                 .border_1()
                 .border_color(gpui::rgb(0x776985))
                 .p_2()
-                .child(content)
-                .into_any_element();
+                .child(content);
+            let overlay = overlay_input::pane(overlay, popup, cx).into_any_element();
             #[cfg(feature = "desktop-headless-tests")]
             let overlay = headless::measure(surface, popup, overlay);
             Some(overlay)
@@ -1581,6 +1712,7 @@ fn element_content(
     if let Some(name) = node.name() {
         view = view.accessibility_id(name.to_owned());
     }
+    let view = overlay_input::trigger(view, node, surface, cx);
     if node.kind() == NodeKind::RADIO {
         return Some(render_radio(view, node, surface, viewport, cx));
     }
@@ -1862,6 +1994,15 @@ fn element_content(
             button = button
                 .role(Role::Row)
                 .aria_selected(node.tab_selected().unwrap_or(false));
+        } else if super::keyboard::has_class(node, "pagination-page") {
+            button = button.role(Role::Button);
+            if node.tab_selected() == Some(true) {
+                button = button.a11y_synthetic_children(|builder| {
+                    builder
+                        .parent_node()
+                        .set_aria_current(accesskit::AriaCurrent::Page);
+                });
+            }
         }
         if let Some(icon) = style::value(node, &surface.utilities, "button-icon", viewport.dark) {
             if icon == "chevron.down" {
@@ -2017,6 +2158,17 @@ fn element_content(
         if super::keyboard::has_class(node, "shimmer") {
             return Some(decorations::shimmer(label, node, direction, viewport.dark));
         }
+        if let Some(cell) = collection_input::table_cell(surface.view.root(), node) {
+            label = label.role(cell.role).flex_shrink_0();
+            if let Some(header) = cell.header {
+                label = label.aria_description(header.to_owned());
+            }
+            let (column, span) = (cell.column, cell.span);
+            label = label.a11y_synthetic_children(move |builder| {
+                builder.parent_node().set_column_index(column);
+                builder.parent_node().set_column_span(span);
+            });
+        }
         if let Some(priority) = node.live_region_priority() {
             label = label.a11y_synthetic_children(move |builder| {
                 set_live_region_accessibility(builder.parent_node(), priority);
@@ -2030,14 +2182,23 @@ fn element_content(
         view = view.role(Role::TabList);
     } else if super::keyboard::has_class(node, "collection-tree") {
         view = view.role(Role::Tree);
-    } else if super::keyboard::has_class(node, "data-table") {
+    } else if super::keyboard::has_class(node, "data-table")
+        || super::keyboard::has_class(node, "static-table")
+    {
         view = view.role(Role::Table);
+    } else if super::keyboard::has_class(node, "static-table-row") {
+        view = view.role(Role::Row);
     }
     if let Some(label) = node.label() {
         let role = match node.kind() {
             NodeKind::TOOLBAR => Role::Toolbar,
             NodeKind::SELECT => Role::ComboBox,
             NodeKind::COMBOBOX => Role::EditableComboBox,
+            _ if super::keyboard::has_class(node, "static-table")
+                || super::keyboard::has_class(node, "data-table") =>
+            {
+                Role::Table
+            }
             _ if super::keyboard::is_radio_group(node) => Role::RadioGroup,
             _ => Role::Group,
         };
@@ -2142,8 +2303,15 @@ fn element_content(
             _ => view.flex_col(),
         },
     };
-    let view = if super::keyboard::has_class(node, "welcome") {
+    let view = if super::keyboard::has_class(node, "welcome")
+        || super::keyboard::has_class(node, "data-table-viewport")
+    {
         view.flex_1().min_h_0()
+    } else {
+        view
+    };
+    let view = if super::keyboard::has_class(node, "static-table-bordered") {
+        view.border_1().border_color(gpui::rgb(0x8190A8))
     } else {
         view
     };

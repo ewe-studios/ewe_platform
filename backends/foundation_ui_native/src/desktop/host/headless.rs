@@ -1,6 +1,6 @@
 //! Exercise the desktop surface on GPUI's simulated platform.
 
-use std::{cell::RefCell, collections::BTreeMap, rc::Rc, sync::Arc};
+use std::{cell::RefCell, collections::BTreeMap, num::NonZeroUsize, rc::Rc, sync::Arc};
 
 use gpui::{
     point, px, AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId,
@@ -50,7 +50,13 @@ impl HeadlessDesktop {
         core: Option<Arc<NativeCore>>,
         viewport: Size<Pixels>,
     ) -> Self {
-        Self::open_fixture(view, core, viewport, None)
+        Self::open_fixture(
+            view,
+            core,
+            viewport,
+            None,
+            super::route_history::DEFAULT_CAPACITY,
+        )
     }
 
     /// Mount with the same registered image path lookup as a desktop application.
@@ -61,7 +67,24 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
         lookup: impl Fn(&str) -> Option<Arc<std::path::Path>> + 'static,
     ) -> Self {
-        Self::open_fixture(view, core, viewport, Some(Rc::new(lookup)))
+        Self::open_fixture(
+            view,
+            core,
+            viewport,
+            Some(Rc::new(lookup)),
+            super::route_history::DEFAULT_CAPACITY,
+        )
+    }
+
+    /// Mount a view with a specific inactive-route history capacity.
+    #[must_use]
+    pub fn open_with_route_history_capacity(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        capacity: NonZeroUsize,
+    ) -> Self {
+        Self::open_fixture(view, core, viewport, None, capacity)
     }
 
     fn open_fixture(
@@ -69,6 +92,7 @@ impl HeadlessDesktop {
         core: Option<Arc<NativeCore>>,
         viewport: Size<Pixels>,
         image_paths: Option<ImagePathLookup>,
+        route_history_capacity: NonZeroUsize,
     ) -> Self {
         let mut app = TestApp::new();
         app.update(bind_focus_keys);
@@ -80,7 +104,7 @@ impl HeadlessDesktop {
                 ..WindowOptions::default()
             },
             |_, _| {
-                let mut surface = Surface::new(view, core, Rc::default());
+                let mut surface = Surface::new(view, core, Rc::default(), route_history_capacity);
                 surface.image_paths = image_paths;
                 surface
             },
@@ -154,6 +178,15 @@ impl HeadlessDesktop {
         });
         self.0.draw();
         focused
+    }
+
+    /// Focus a named control and send Enter through its native key path.
+    pub fn enter_named(&mut self, name: &str) -> bool {
+        if !self.focus_named(name) {
+            return false;
+        }
+        self.press_key("enter");
+        true
     }
 
     /// Settle pending simulated work and draw the next frame.
@@ -240,7 +273,14 @@ impl HeadlessDesktop {
         core: Option<Arc<NativeCore>>,
     ) -> Option<String> {
         let mut cx = gpui::TestAppContext::single();
-        let (_, window) = cx.add_window_view(move |_, _| Surface::new(view, core, Rc::default()));
+        let (_, window) = cx.add_window_view(move |_, _| {
+            Surface::new(
+                view,
+                core,
+                Rc::default(),
+                super::route_history::DEFAULT_CAPACITY,
+            )
+        });
         window.simulate_accessibility_activation();
         window.update(|window, cx| {
             window.draw(cx).clear(cx);

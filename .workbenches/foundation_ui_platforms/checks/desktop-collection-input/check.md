@@ -11,6 +11,8 @@ Use the assigned worktree and configured Cargo storage.
 ```sh
 cargo test --locked --offline --profile uat -p foundation_ui_native \
   --features desktop-headless-tests --test desktop_language collection_input
+cargo test --locked --offline --profile uat -p foundation_ui_native \
+  --features desktop-headless-tests --test desktop_language collection_catalog
 ```
 
 - Drag an activity scrollbar to the bottom. Check the last row. Scroll by wheel and use Home and End.
@@ -19,4 +21,11 @@ cargo test --locked --offline --profile uat -p foundation_ui_native \
 - Expand a named folder by key. Move past a locked entry and select the file. Collapse and reopen the folder.
 - Select a named table row. Click the sort header. Load more by key and keep the same selected row.
 
-See the [collection catalog](../../stories/05-inspect/catalog.md) and [issue #2373](https://github.com/ewe-studios/ewe_platform/issues/2373).
+- Scroll a DataTable to the loaded end. Check one append and the retained selected row.
+- Activate List Go To. Check the measured target row inside the viewport.
+- Invoke the Tree context menu with Shift-F10. The Rename action targets the selected file.
+- Select a numbered page in a 50-page result. Check ten visible pages and zero actions in the disabled sample.
+- Measure the grouped Status header. Check the same cell associations in plain and bordered tables.
+- Select VirtualList row 50. Go to Top, return, and move to row 51.
+
+See the [collection catalog](../../stories/05-inspect/catalog.md) and [issue #2373](https://github.com/ewe-studios/ewe_platform/issues/2373), and [issue #2380](https://github.com/ewe-studios/ewe_platform/issues/2380).

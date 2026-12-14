@@ -1,6 +1,12 @@
 //! Named collection controls and bounded row presentation.
 
-use alloc::{borrow::Cow, format, string::String, vec, vec::Vec};
+use alloc::{
+    borrow::Cow,
+    format,
+    string::{String, ToString},
+    vec,
+    vec::Vec,
+};
 use core::{
     num::{NonZeroU32, NonZeroUsize},
     ops::Range,
@@ -89,6 +95,50 @@ impl Pagination {
         }
         self.current = page;
         true
+    }
+
+    /// Render a bounded window of numbered page controls and adjacent actions.
+    #[must_use]
+    pub fn render_numbered(
+        self,
+        name: &str,
+        visible: NonZeroUsize,
+        previous_label: impl Into<HtmlText>,
+        next_label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+        enabled: bool,
+    ) -> Html {
+        let action = action.into();
+        let count = visible.get().min(self.count);
+        let first = self
+            .current
+            .saturating_sub(count / 2)
+            .min(self.count - count);
+        let mut group = named("Stack", String::from(name), None);
+        group.attributes.push(("axis".into(), "horizontal".into()));
+        group.children.push(
+            Button::new(format!("{name}-previous"), previous_label, action.clone())
+                .with_value(self.current.saturating_sub(1).to_string())
+                .render(enabled && self.current > 0),
+        );
+        group.children.extend((first..first + count).map(|page| {
+            let current = page == self.current;
+            Button::new(
+                format!("{name}-page-{}", page + 1),
+                (page + 1).to_string(),
+                action.clone(),
+            )
+            .append_class("pagination-page")
+            .with_selected(current)
+            .with_value(page.to_string())
+            .render(enabled && !current)
+        }));
+        group.children.push(
+            Button::new(format!("{name}-next"), next_label, action)
+                .with_value(self.current.saturating_add(1).to_string())
+                .render(enabled && self.current + 1 < self.count),
+        );
+        group
     }
 
     /// Render adjacent page commands. Disabled commands have no action binding.
@@ -182,6 +232,7 @@ impl KeyedRows {
 pub struct List {
     rows: KeyedRows,
     query: String,
+    viewport: Option<VirtualList>,
 }
 
 impl List {
@@ -195,31 +246,81 @@ impl List {
         Self {
             rows: KeyedRows::new(name, rows, action),
             query: String::new(),
+            viewport: None,
         }
+    }
+
+    /// Keep this list in a named viewport and bind its range action.
+    #[must_use]
+    pub fn with_viewport(
+        mut self,
+        name: impl Into<Cow<'static, str>>,
+        length: NonZeroUsize,
+        height: NonZeroU32,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        self.viewport = Some(
+            VirtualList::new(name, length, self.rows.action.clone()).with_viewport(height, action),
+        );
+        self
+    }
+
+    /// Reveal the named visible row without changing selection.
+    pub fn reveal(&mut self, key: &str) -> bool {
+        let index = self.filtered().position(|(candidate, _)| candidate == key);
+        self.viewport
+            .as_mut()
+            .zip(index)
+            .is_some_and(|(viewport, index)| viewport.reveal_index(index))
+    }
+
+    /// Apply the measured viewport range to this list.
+    pub fn update_viewport(&mut self, request: VirtualListViewport) -> bool {
+        let count = self.filtered().count();
+        self.viewport
+            .as_mut()
+            .is_some_and(|viewport| viewport.update_range(count, request))
     }
 
     /// Show only rows whose label contains the query without regard to case.
     pub fn filter(&mut self, query: &str) {
-        self.query = query.to_lowercase();
+        let query = query.to_lowercase();
+        if self.query != query {
+            self.query = query;
+            if let Some(viewport) = self.viewport.as_mut() {
+                viewport.first_page();
+            }
+        }
     }
 
     /// Select a different row if it is visible.
     pub fn select(&mut self, key: &str) -> bool {
-        let visible = self.rows.rows.iter().any(|(candidate, label)| {
-            candidate == key && label.to_lowercase().contains(&self.query)
-        });
+        let visible = self.filtered().any(|(candidate, _)| candidate == key);
         visible && self.rows.choose(key)
     }
 
     /// Render the visible rows in input order.
     #[must_use]
     pub fn render(&self) -> Html {
-        self.rows.render(
-            self.rows
-                .rows
-                .iter()
-                .filter(|(_, label)| label.to_lowercase().contains(&self.query)),
-        )
+        if let Some(viewport) = self.viewport.as_ref() {
+            let rows = self.filtered().collect::<Vec<_>>();
+            viewport.render_window(rows.len(), |index| {
+                let (key, label) = rows[index];
+                Button::new(key.clone(), label.clone(), self.rows.action.clone())
+                    .with_value(key.clone())
+                    .with_selected(self.rows.selected.as_ref() == Some(key))
+                    .render(true)
+            })
+        } else {
+            self.rows.render(self.filtered())
+        }
+    }
+
+    fn filtered(&self) -> impl Iterator<Item = &(String, String)> {
+        self.rows
+            .rows
+            .iter()
+            .filter(|(_, label)| label.to_lowercase().contains(&self.query))
     }
 }
 
@@ -229,6 +330,14 @@ pub struct DataTable {
     rows: KeyedRows,
     sort_header: Option<Button>,
     sorted_by_label: bool,
+    viewport: Option<DataTableViewport>,
+}
+
+#[derive(Clone, Debug)]
+struct DataTableViewport {
+    list: VirtualList,
+    requested_count: Option<usize>,
+    complete: bool,
 }
 
 impl DataTable {
@@ -243,6 +352,7 @@ impl DataTable {
             rows: KeyedRows::new(name, rows, action),
             sort_header: None,
             sorted_by_label: false,
+            viewport: None,
         }
     }
 
@@ -251,6 +361,56 @@ impl DataTable {
     pub fn with_sort_header(mut self, header: Button) -> Self {
         self.sort_header = Some(header);
         self
+    }
+
+    /// Bind a named viewport to a fixed row height and its range action.
+    #[must_use]
+    pub fn with_viewport(
+        mut self,
+        name: impl Into<Cow<'static, str>>,
+        length: NonZeroUsize,
+        height: NonZeroU32,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        self.viewport = Some(DataTableViewport {
+            list: VirtualList::new(name, length, self.rows.action.clone())
+                .with_viewport(height, action),
+            requested_count: None,
+            complete: false,
+        });
+        self
+    }
+
+    /// Apply the viewport range. Return true once when it reaches the loaded end.
+    pub fn update_viewport(&mut self, request: VirtualListViewport) -> bool {
+        let Some(viewport) = self.viewport.as_mut() else {
+            return false;
+        };
+        let total = self.rows.rows.len();
+        viewport.list.update_range(total, request);
+        if viewport.complete
+            || request.first() >= total
+            || request.end() < total
+            || viewport.requested_count == Some(total)
+        {
+            return false;
+        }
+        viewport.requested_count = Some(total);
+        true
+    }
+
+    /// Stop requesting further rows after the application reaches the last batch.
+    pub fn finish_loading(&mut self) {
+        if let Some(viewport) = self.viewport.as_mut() {
+            viewport.complete = true;
+        }
+    }
+
+    /// Clear the last request after a failed load so a later range can request it again.
+    pub fn retry_loading(&mut self) {
+        if let Some(viewport) = self.viewport.as_mut() {
+            viewport.requested_count = None;
+        }
     }
 
     /// Select a different existing key.
@@ -280,7 +440,12 @@ impl DataTable {
     #[must_use]
     pub fn render(&self) -> Html {
         let mut table = named("List", self.rows.name.clone(), None);
-        table.attributes.push(("class".into(), "data-table".into()));
+        let classes = if self.viewport.is_some() {
+            "data-table data-table-viewport"
+        } else {
+            "data-table"
+        };
+        table.attributes.push(("class".into(), classes.into()));
         if let Some(header) = self.sort_header.as_ref() {
             let mut header = header.clone().append_class("data-table-header");
             if self.sorted_by_label {
@@ -288,16 +453,51 @@ impl DataTable {
             }
             table.children.push(header.render(true));
         }
+        if let Some(viewport) = self.viewport.as_ref() {
+            table.children.push(
+                viewport
+                    .list
+                    .render_window(self.rows.rows.len(), |index| self.render_row(index)),
+            );
+        } else {
+            table
+                .children
+                .extend((0..self.rows.rows.len()).map(|index| self.render_row(index)));
+        }
         table
-            .children
-            .extend(self.rows.rows.iter().map(|(key, label)| {
-                Button::new(key.clone(), label.clone(), self.rows.action.clone())
-                    .append_class("data-table-row")
-                    .with_value(key.clone())
-                    .with_selected(self.rows.selected.as_ref() == Some(key))
-                    .render(true)
-            }));
-        table
+    }
+
+    fn render_row(&self, index: usize) -> Html {
+        let (key, label) = &self.rows.rows[index];
+        Button::new(key.clone(), label.clone(), self.rows.action.clone())
+            .append_class("data-table-row")
+            .with_value(key.clone())
+            .with_selected(self.rows.selected.as_ref() == Some(key))
+            .render(true)
+    }
+}
+
+/// One named heading for a group of neighboring columns.
+#[derive(Clone, Debug)]
+pub struct TableHeader {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    span: NonZeroUsize,
+}
+
+impl TableHeader {
+    /// Set the heading name, translated label, and covered column count.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        span: NonZeroUsize,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            span,
+        }
     }
 }
 
@@ -307,6 +507,8 @@ pub struct Table<const COLUMNS: usize> {
     name: Cow<'static, str>,
     caption: HtmlText,
     headers: [HtmlText; COLUMNS],
+    grouped_headers: Option<Vec<TableHeader>>,
+    bordered: bool,
 }
 
 impl<const COLUMNS: usize> Table<COLUMNS> {
@@ -321,24 +523,117 @@ impl<const COLUMNS: usize> Table<COLUMNS> {
             name: name.into(),
             caption: caption.into(),
             headers: headers.map(Into::into),
+            grouped_headers: None,
+            bordered: false,
         }
+    }
+
+    /// Replace separate headings with named spans that cover all columns.
+    #[must_use]
+    pub fn with_spanning_headers(
+        mut self,
+        headers: impl IntoIterator<Item = TableHeader>,
+    ) -> Option<Self> {
+        let headers = headers.into_iter().collect::<Vec<_>>();
+        let covered = headers
+            .iter()
+            .try_fold(0usize, |sum, header| sum.checked_add(header.span.get()))?;
+        if covered != COLUMNS || headers.iter().any(|header| header.name.is_empty()) {
+            return None;
+        }
+        self.grouped_headers = Some(headers);
+        Some(self)
+    }
+
+    /// Choose a bordered presentation without changing the column positions.
+    #[must_use]
+    pub const fn with_borders(mut self, bordered: bool) -> Self {
+        self.bordered = bordered;
+        self
     }
 
     /// Render the headers and rows. Each row has one cell per column.
     #[must_use]
     pub fn render(&self, rows: impl IntoIterator<Item = [impl Into<HtmlText>; COLUMNS]>) -> Html {
         let mut table = named("Stack", self.name.clone(), Some(self.caption.clone()));
-        table.children.push(cells(self.headers.clone()));
-        table.children.extend(rows.into_iter().map(cells));
+        let classes = if self.bordered {
+            "static-table static-table-bordered"
+        } else {
+            "static-table"
+        };
+        table.attributes.push(("class".into(), classes.into()));
+        let mut header = table_row();
+        if let Some(headers) = self.grouped_headers.as_ref() {
+            let mut column = 0;
+            for entry in headers {
+                header.children.push(table_cell(
+                    Some(entry.name.clone()),
+                    entry.label.clone(),
+                    column,
+                    entry.span.get(),
+                    COLUMNS,
+                    true,
+                ));
+                column += entry.span.get();
+            }
+        } else {
+            header.children.extend(
+                self.headers.iter().enumerate().map(|(column, label)| {
+                    table_cell(None, label.clone(), column, 1, COLUMNS, true)
+                }),
+            );
+        }
+        table.children.push(header);
+        table.children.extend(rows.into_iter().map(|row| {
+            let mut result = table_row();
+            result.children.extend(
+                row.into_iter().enumerate().map(|(column, label)| {
+                    table_cell(None, label.into(), column, 1, COLUMNS, false)
+                }),
+            );
+            result
+        }));
         table
     }
 }
 
-fn cells(cells: impl IntoIterator<Item = impl Into<HtmlText>>) -> Html {
-    let mut row = Html::view_element("Stack", vec![("axis".into(), "horizontal".into())], false);
-    row.children
-        .extend(cells.into_iter().map(|cell| text(cell.into())));
-    row
+fn table_row() -> Html {
+    Html::view_element(
+        "Stack",
+        vec![
+            ("axis".into(), "horizontal".into()),
+            ("class".into(), "static-table-row".into()),
+        ],
+        false,
+    )
+}
+
+fn table_cell(
+    name: Option<Cow<'static, str>>,
+    label: HtmlText,
+    column: usize,
+    span: usize,
+    count: usize,
+    header: bool,
+) -> Html {
+    let role = if header {
+        "static-table-header"
+    } else {
+        "static-table-cell"
+    };
+    let mut cell = text(label);
+    if let Some(name) = name {
+        cell.attributes.push(("id".into(), name.into()));
+    }
+    cell.attributes.push((
+        "class".into(),
+        format!("{role} table-column-{column} table-span-{span}").into(),
+    ));
+    cell.attributes.push((
+        "width".into(),
+        format!("{}%", 100.0 * span as f64 / count as f64).into(),
+    ));
+    cell
 }
 
 /// The axes that the viewport can scroll.
@@ -466,6 +761,7 @@ pub struct Tree {
     entries: Vec<TreeEntry>,
     selected: Option<String>,
     expansion: Option<TreeExpansion>,
+    context_action: Option<Cow<'static, str>>,
 }
 
 #[derive(Clone, Debug)]
@@ -489,6 +785,7 @@ impl Tree {
             entries: entries.into_iter().collect(),
             selected: None,
             expansion: None,
+            context_action: None,
         }
     }
 
@@ -505,6 +802,13 @@ impl Tree {
             open_label: open_label.into(),
             close_label: close_label.into(),
         });
+        self
+    }
+
+    /// Bind the desktop context input to a named action that receives the entry key.
+    #[must_use]
+    pub fn with_context_action(mut self, action: impl Into<Cow<'static, str>>) -> Self {
+        self.context_action = Some(action.into());
         self
     }
 
@@ -545,43 +849,63 @@ impl Tree {
 
     fn render_entries(&self, entries: &[TreeEntry], output: &mut Vec<Html>) {
         for entry in entries {
-            let row = Button::new(entry.key.clone(), entry.label.clone(), self.action.clone())
+            let mut row = Button::new(entry.key.clone(), entry.label.clone(), self.action.clone())
                 .append_class("tree-item")
                 .with_value(entry.key.clone())
                 .with_selected(self.selected() == Some(entry.key.as_str()))
                 .render(entry.enabled);
-            let Some(expansion) = self
+            let expansion = self
                 .expansion
                 .as_ref()
-                .filter(|_| !entry.children.is_empty())
-            else {
+                .filter(|_| !entry.children.is_empty());
+            let context = self
+                .context_action
+                .as_ref()
+                .filter(|_| entry.enabled)
+                .map(|action| {
+                    let mut context = Button::new(
+                        format!("{}-context", entry.key),
+                        entry.label.clone(),
+                        action.clone(),
+                    )
+                    .append_class("tree-context")
+                    .with_value(format!("context:{}", entry.key))
+                    .render(true);
+                    context.attributes.push(("hidden".into(), "true".into()));
+                    context
+                });
+            if expansion.is_none() && context.is_none() {
                 output.push(row);
                 if entry.expanded {
                     self.render_entries(&entry.children, output);
                 }
                 continue;
-            };
-            let (operation, label) = if entry.expanded {
-                ("collapse", expansion.close_label.clone())
-            } else {
-                ("expand", expansion.open_label.clone())
-            };
-            let toggle = Button::new(
-                format!("{}-expansion", entry.key),
-                label,
-                expansion.action.clone(),
-            )
-            .append_class("tree-toggle")
-            .with_value(format!("{operation}:{}", entry.key))
-            .render(entry.enabled);
-            let mut row = row;
-            row.attributes.push((
-                "expanded".into(),
-                if entry.expanded { "true" } else { "false" }.into(),
-            ));
+            }
             let mut branch =
                 Html::view_element("Stack", vec![("class".into(), "tree-branch".into())], false);
-            branch.children.extend([row, toggle]);
+            if let Some(expansion) = expansion {
+                let (operation, label) = if entry.expanded {
+                    ("collapse", expansion.close_label.clone())
+                } else {
+                    ("expand", expansion.open_label.clone())
+                };
+                let toggle = Button::new(
+                    format!("{}-expansion", entry.key),
+                    label,
+                    expansion.action.clone(),
+                )
+                .append_class("tree-toggle")
+                .with_value(format!("{operation}:{}", entry.key))
+                .render(entry.enabled);
+                row.attributes.push((
+                    "expanded".into(),
+                    if entry.expanded { "true" } else { "false" }.into(),
+                ));
+                branch.children.extend([row, toggle]);
+            } else {
+                branch.children.push(row);
+            }
+            branch.children.extend(context);
             if entry.expanded {
                 self.render_entries(&entry.children, &mut branch.children);
             }
@@ -682,16 +1006,20 @@ impl VirtualList {
 
     /// Accept the viewport range, clamped to the available rows and configured limit.
     pub fn update_viewport(&mut self, keys: &[String], viewport: VirtualListViewport) -> bool {
-        if !self.enabled || viewport.first() >= keys.len() {
+        self.update_range(keys.len(), viewport)
+    }
+
+    fn update_range(&mut self, count: usize, viewport: VirtualListViewport) -> bool {
+        if !self.enabled || viewport.first() >= count {
             return false;
         }
         let first = viewport.first();
         let end = viewport
             .end()
-            .min(keys.len())
+            .min(count)
             .min(first.saturating_add(self.length.get()));
         let length = end - first;
-        let changed = self.start != first || self.visible(keys).len() != length;
+        let changed = self.start != first || self.visible_range(count).len() != length;
         self.start = first;
         self.viewport_length = NonZeroUsize::new(length);
         self.jump = None;
@@ -709,12 +1037,16 @@ impl VirtualList {
 
     /// Show the group that contains the requested row, if the key exists.
     pub fn reveal(&mut self, keys: &[String], key: &str) -> bool {
-        if !self.enabled {
-            return false;
-        }
         let Some(index) = keys.iter().position(|candidate| candidate == key) else {
             return false;
         };
+        self.reveal_index(index)
+    }
+
+    fn reveal_index(&mut self, index: usize) -> bool {
+        if !self.enabled {
+            return false;
+        }
         self.start = index - index % self.length.get();
         self.viewport_length = None;
         self.jump = Some(self.start);
@@ -736,25 +1068,26 @@ impl VirtualList {
     /// Render the bounded rows in a viewport that preserves their named position.
     #[must_use]
     pub fn render(&self, keys: &[String], label: impl Fn(&str) -> HtmlText) -> Html {
-        let rows = self.visible(keys);
-        let mut list = scroll_rows(
-            self.name.clone(),
-            rows.iter().map(|key| {
-                let button = Button::new(key.clone(), label(key), self.action.clone());
-                button
-                    .with_selected(self.selected() == Some(key))
-                    .render(self.enabled)
-            }),
-        );
+        self.render_window(keys.len(), |index| {
+            let key = &keys[index];
+            Button::new(key.clone(), label(key), self.action.clone())
+                .with_selected(self.selected() == Some(key))
+                .render(self.enabled)
+        })
+    }
+
+    fn render_window(&self, count: usize, row: impl Fn(usize) -> Html) -> Html {
+        let range = self.visible_range(count);
+        let mut list = scroll_rows(self.name.clone(), range.clone().map(row));
         if self.enabled {
             if let Some(viewport) = &self.viewport {
-                let start = self.start.min(keys.len());
-                let end = start + rows.len();
+                let start = range.start;
+                let end = range.end;
                 let mut classes = format!(
                     "{} {VIRTUAL_VIEWPORT_CLASS}{}-{}-{start}-{end}-{}",
                     crate::shared::rows::PRESERVE_VIEWPORT_CLASS,
                     viewport.row_height,
-                    keys.len(),
+                    count,
                     self.length,
                 );
                 if let Some(row) = self.jump {
@@ -774,10 +1107,14 @@ impl VirtualList {
     }
 
     fn visible<'a>(&self, keys: &'a [String]) -> &'a [String] {
-        let start = self.start.min(keys.len());
+        &keys[self.visible_range(keys.len())]
+    }
+
+    fn visible_range(&self, total: usize) -> Range<usize> {
+        let start = self.start.min(total);
         let count = self.viewport_length.unwrap_or(self.length).get();
-        let end = start.saturating_add(count).min(keys.len());
-        &keys[start..end]
+        let end = start.saturating_add(count).min(total);
+        start..end
     }
 }
 

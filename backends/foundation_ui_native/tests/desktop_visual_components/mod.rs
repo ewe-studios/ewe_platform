@@ -28,6 +28,8 @@ mod menus;
 mod navigation;
 mod navigation_focus;
 mod navigation_gestures;
+#[cfg(feature = "desktop-headless-tests")]
+mod remembered_routes;
 mod visual_details;
 
 struct Fixture(Html);

@@ -58,6 +58,11 @@ The marker begins without appearance choices or typed content. Its final check m
 The check observes both loading animations. The simulated motion preference makes both static and keeps the status text readable.
 The macOS decoration run passes all four cases.
 
+The named route checks open two lists with the same control names, separate filters, and separate scroll positions.
+Both initial runs move the second list by 96 pixels when it first opens.
+The final local and server action checks return to the same filter, row position, and focused control.
+The return checks also remove or disable the focused row and confirm that it does not regain focus.
+
 | Control | Headless behavior | Remaining acceptance |
 | --- | --- | --- |
 | Avatar | Use initials and keep an overflow count. The native loader also paints initials when a registered portrait fails to decode. | Check portrait crop and fallback appearance when window checks resume. |

@@ -10,3 +10,13 @@ Return to the parent before closing its branch. Keep the selected key when its r
 
 A row action must carry its stable key. A node name alone supplies no submitted value.
 Keep the active label sort when later rows arrive. Discard repeated keys before updating the order.
+
+DataTable and List can share the measured VirtualList range.
+Keep the row key separate from the visible range and its scroll position.
+A DataTable load request stays pending for one loaded row count. A later batch changes that count.
+
+Tree context input can use a named action attached to the selected row.
+Keep the context command separate from file selection and branch expansion.
+
+Assign a grouped table header its first column and span.
+Use that same position to find the header of each body cell.

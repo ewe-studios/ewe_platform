@@ -582,6 +582,12 @@ pub const TIME_FIELD_CLASS: &str = "time-segments";
 /// Marks a named time segment that accepts arrow input.
 pub const TIME_SEGMENT_CLASS: &str = "time-segment";
 
+/// Lets desktop digit entry move to the next named time segment.
+pub const TIME_ADVANCE_CLASS: &str = "time-advance";
+
+/// Uses the 1–12 hour range for desktop digit entry.
+pub const TIME_TWELVE_HOUR_CLASS: &str = "time-twelve-hour";
+
 /// Requests focus on a named control when an update first supplies the marker.
 pub const FOCUS_ON_UPDATE_CLASS: &str = "focus-on-update";
 
@@ -607,6 +613,7 @@ pub struct TimeField {
     seconds: bool,
     enabled: bool,
     draft: Option<String>,
+    auto_advance: bool,
 }
 
 impl TimeField {
@@ -627,7 +634,15 @@ impl TimeField {
             seconds: false,
             enabled: true,
             draft: None,
+            auto_advance: false,
         }
+    }
+
+    /// Move to the next segment after the desktop accepts a complete digit entry.
+    #[must_use]
+    pub const fn with_auto_advance(mut self, enabled: bool) -> Self {
+        self.auto_advance = enabled;
+        self
     }
 
     /// Return the committed time of day.
@@ -742,16 +757,21 @@ impl TimeField {
         }
     }
 
-    /// Apply the segment and direction from a desktop time-step event.
-    pub fn step_from_action(&mut self, action: &str) -> bool {
-        let Some((segment, direction)) = action.split_once(':') else {
-            return false;
-        };
+    fn segment_action(action: &str) -> Option<(TimeSegment, &str)> {
+        let (segment, value) = action.split_once(':')?;
         let segment = match segment {
             "hour" => TimeSegment::Hour,
             "minute" => TimeSegment::Minute,
             "second" => TimeSegment::Second,
-            _ => return false,
+            _ => return None,
+        };
+        Some((segment, value))
+    }
+
+    /// Apply the segment and direction from a desktop time-step event.
+    pub fn step_from_action(&mut self, action: &str) -> bool {
+        let Some((segment, direction)) = Self::segment_action(action) else {
+            return false;
         };
         let delta = match direction {
             "up" => 1,
@@ -761,14 +781,54 @@ impl TimeField {
         self.step(segment, delta)
     }
 
+    /// Apply the segment value from a desktop digit event.
+    pub fn set_segment_from_action(&mut self, action: &str) -> bool {
+        let Some((segment, digits)) = Self::segment_action(action) else {
+            return false;
+        };
+        if !self.enabled || !exact_digits(digits, 2) {
+            return false;
+        }
+        let Ok(digit_value) = digits.parse::<u8>() else {
+            return false;
+        };
+        let (value, next) = match (segment, self.cycle) {
+            (TimeSegment::Hour, HourCycle::Twelve) if (1..=12).contains(&digit_value) => {
+                let period = if self.value.hour < 12 { 0 } else { 12 };
+                (&mut self.value.hour, digit_value % 12 + period)
+            }
+            (TimeSegment::Hour, HourCycle::TwentyFour) if digit_value < 24 => {
+                (&mut self.value.hour, digit_value)
+            }
+            (TimeSegment::Minute, _) if digit_value < 60 => (&mut self.value.minute, digit_value),
+            (TimeSegment::Second, _) if self.seconds && digit_value < 60 => {
+                (&mut self.value.second, digit_value)
+            }
+            _ => return false,
+        };
+        let changed = *value != next;
+        *value = next;
+        self.draft = None;
+        changed
+    }
+
     /// Render segments with one keyboard entry point in the desktop host.
     ///
     /// Arrow input sends the segment and step direction to the named action.
     #[must_use]
     pub fn render_segmented(&self, labels: TimeFieldLabels) -> Html {
         let mut field = named("Stack", self.name.clone(), Some(self.label.clone()));
+        let mut classes = String::from(TIME_FIELD_CLASS);
+        if self.auto_advance {
+            classes.push(' ');
+            classes.push_str(TIME_ADVANCE_CLASS);
+        }
+        if self.cycle == HourCycle::Twelve {
+            classes.push(' ');
+            classes.push_str(TIME_TWELVE_HOUR_CLASS);
+        }
         field.attributes.extend([
-            ("class".into(), TIME_FIELD_CLASS.into()),
+            ("class".into(), classes.into()),
             ("axis".into(), "horizontal".into()),
         ]);
         let hour = match self.cycle {
