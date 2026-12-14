@@ -76,3 +76,11 @@ The deployment check confirms that Wrangler keeps each class pin and rejects inv
 
 See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
 No hosted resources participate. The stock Worker exports one sandbox class. Hosted verification remains open.
+
+## Issue 953 local verification, 14 December 2026
+
+On Apple Silicon macOS, `cloudflare::container::terminal_stream_and_disconnect_policy` passes with the `cloudflare,testing` features.
+The fixture checks input, output, a resize, process exit, late input, termination and transfer of a live session.
+Without a provider, the library returns a typed capability error before execution.
+The [guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#interactive-terminals) describes the required provider.
+The stock Worker has no terminal provider. Hosted acceptance remains open.

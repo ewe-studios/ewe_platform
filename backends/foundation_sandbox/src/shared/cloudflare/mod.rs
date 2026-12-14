@@ -31,6 +31,7 @@ pub mod personal_grants;
 pub mod platform;
 pub mod routing;
 pub mod store;
+pub mod terminal;
 pub mod transport;
 pub mod workload;
 
