@@ -460,3 +460,7 @@ Their native suites pass. The sandbox package resolves one patched authenticatio
 
 ConnectRPC authentication 0.0.3 and Cloudflare deployment 0.4.0 are published and verified.
 Both registry-resolved Linux sandbox target graphs select only the patched integer library.
+
+The release source RustSec gate records the workspace and both Linux operator results.
+The crypto-bigint advisory clears on the release branch.
+The latest relevant master security runs still fail. Keep #447 open.

@@ -2730,3 +2730,6 @@ The sandbox archive resolves one patched authentication dependency.
 
 The two dependent archives match their source and registry checksums.
 The independent consumer and both registry-resolved Linux sandbox dependency trees pass.
+
+The release branch passes the targeted check for the crypto-bigint advisory.
+The workbench records residual reports, dependency constraints, and failed master security runs for #447.

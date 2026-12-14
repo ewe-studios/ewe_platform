@@ -399,3 +399,6 @@ Cargo treats a change from 0.0.19 to 0.0.20 as a breaking release.
 
 The Cloudflare 0.3.0 package source matches the release commit.
 The follow-up keeps the later merged deployment behavior and uses the existing generated package releases.
+
+An architecture filter removes the curve warning on Arm64.
+The x86-64 dependency trace reaches only the excluded WireGuard multiplication operation.

@@ -208,3 +208,45 @@ The test passes a verifier configuration to ConnectRPC and checks the Cloudflare
 The normalized sandbox package also resolves both Linux operator targets from the registry.
 It selects one authentication release and only `crypto-bigint` 0.7.12.
 This check verifies the dependency graph. It does not execute the Linux operator.
+
+### RustSec release gate, 15 December 2026
+
+The release source selects the dependencies at `8650934979b7e44877dbe5ec4d579d92405afea1`.
+Cargo Audit 0.22.2 uses [RustSec revision 65a1036](https://github.com/RustSec/advisory-db/commit/65a1036c9f9dd0462391d097dc7c0933d33e7e65) with 1,645 advisories.
+The operator audits use the linked lock with the Linux operating system and architecture filter.
+The locked dependency trees confirm the paths for each architecture.
+
+| Lock and filter | Vulnerability reports | Unsound warnings | Unmaintained warnings | Exit status |
+| --- | ---: | ---: | ---: | ---: |
+| Workspace, unfiltered | 26 | 13 | 12 | 1 |
+| Linked operator, Linux x86-64 | 1 | 9 | 4 | 1 |
+| Linked operator, Linux Arm64 | 0 | 9 | 4 | 0 |
+| Upstream Firecracker, unfiltered | 3 | 1 | 0 | 1 |
+
+All three platform audits omit [RUSTSEC-2026-0387](https://rustsec.org/advisories/RUSTSEC-2026-0387.html).
+Their locks resolve the patched `crypto-bigint` 0.7.12.
+The x86-64 report is [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html) for `curve25519-dalek` 4.1.3.
+The only operator path is WireGuard, then `foundation_boringtun`, then `x25519-dalek` 2.0.1.
+The advisory excludes the multiplication operation in `x25519-dalek`.
+The 5.x curve dependency is separate and uses 5.1.0.
+
+The upstream lock still reports three `serde_json` 1.0.151 advisories.
+The linked operator selects 1.0.157 on both Linux targets.
+Cargo Audit cannot complete the upstream withdrawal check because four entries are missing from its registry cache.
+
+| Remaining path | Constraint and issue |
+| --- | --- |
+| `foundation_testbed` → `deno_fetch` and `deno_net` → Hickory 0.25.2 | Seventeen vulnerability reports. The current Deno versions require Hickory 0.25.2. The cutover is tracked in [#139](https://github.com/ewe-studios/ewe_platform/issues/139). |
+| `libsql` 0.10.0 → Hyper 0.14 and Tonic 0.11 → `h2` 0.3.27 | One vulnerability report. The patch requires `h2` 0.4.16. This dependency remains in [#447](https://github.com/ewe-studios/ewe_platform/issues/447). |
+| `libsql` 0.10.0 → `hyper-rustls` and `tokio-rustls` 0.25 → `rustls` 0.22.4 → `rustls-webpki` 0.102.8 | Seven vulnerability reports. The patched versions require a different dependency family. The libSQL pin remains in [#447](https://github.com/ewe-studios/ewe_platform/issues/447). |
+| `foundation_wireguard` and `foundation_nativeapis` → `smoltcp` 0.12.0 → `heapless` 0.8.0 | Nine unsoundness warnings in each operator audit. A fix requires moving both callers to a later `smoltcp` family that accepts `heapless` 0.9.4. |
+| `fff-search` 0.9.6 and `ssh2-config` 0.6.0 → `git2` 0.20.4 | Two workspace warnings. The current parents require the 0.20 series. Remediation requires the 0.21 series. |
+| `ratatui` web adapter `ratzilla` → `beamterm-renderer` → `beamterm-core` 1.0.0 → `lru` 0.16.4 | One workspace warning. The current `beamterm-core` requires the 0.16 series. |
+| Deno file and input-output packages → `rand` 0.8.5 | One workspace warning. The Deno packages require exactly 0.8.5. See [#139](https://github.com/ewe-studios/ewe_platform/issues/139). |
+
+The remaining advisories have no compatible lock-only repair in the current constraints.
+Cargo uses resolver 3. The test crate inherits the workspace minimum Rust version of 1.98.
+The latest relevant master security runs fail for the [workspace](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793265) and the [linked product](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793081).
+The later successful [indicatif update](https://github.com/ewe-studios/ewe_platform/actions/runs/48784896885) covers a separate package.
+Keep #447 open until the affected master security runs pass.
+The #2317 repair passes this branch audit and still needs verification on master.

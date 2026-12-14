@@ -1833,3 +1833,6 @@ Separate token fixtures verify that the existing encodings still work.
 
 ConnectRPC and Cloudflare expose authentication dependency types in their public interfaces.
 The next release of each crate uses the new authentication type identity.
+
+A successful security updater run for an unrelated package does not verify the dependency gate.
+Check the run for the affected package set and the matching source commit.
