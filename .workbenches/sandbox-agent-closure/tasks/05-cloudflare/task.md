@@ -120,3 +120,13 @@ The additional outbound driver test passes. The R2 adapter passes the `wasm32-un
 All 17 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
 The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
 Hosted verification remains open.
+
+## Final local check
+
+Commit `5c3ed00c2` passes the 18 focused tests and the deployment digest test.
+The final local Cloudflare suite passes 111 tests and fails one.
+Run `cargo test --offline -p foundation_sandbox --features cloudflare,testing --test mod cloudflare:: -- --skip e2e`.
+The only failure is `driver_ignores_cpu_and_memory` at `backends/foundation_sandbox/tests/cloudflare/driver.rs:338`.
+It requests eight virtual processors. The driver limits the count to one.
+The coordinator needs to track the test conflict with issue 872 separately.
+No hosted test, deployment, or release runs in this check.
