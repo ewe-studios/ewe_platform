@@ -826,6 +826,29 @@ fn e2e_recover_published_services_after_operator_exit() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
+    let helper = host
+        .config
+        .firecracker_net_path
+        .as_ref()
+        .is_some_and(|path| path.is_file());
+    let tun = std::path::Path::new("/dev/net/tun").exists();
+    let namespaces = HostCommand::new("unshare")
+        .args(["-Urn", "true"])
+        .status()
+        .is_ok_and(|status| status.success());
+    if !helper || !tun || !namespaces {
+        assert!(
+            std::env::var("EWE_SANDBOX_E2E_REQUIRED").as_deref() != Ok("1"),
+            "the CI runner cannot make published guest networking: helper={helper}, \
+             /dev/net/tun={tun}, user namespaces={namespaces}"
+        );
+        eprintln!(
+            "skip: published guest recovery needs the agent_sandbox fc_net helper \
+             (found={helper}), /dev/net/tun (found={tun}), and unprivileged user \
+             namespaces (found={namespaces})"
+        );
+        return;
+    }
     let first_port = available_loopback_port();
     let second_port = loop {
         let port = available_loopback_port();
