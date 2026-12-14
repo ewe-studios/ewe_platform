@@ -130,3 +130,18 @@ The only failure is `driver_ignores_cpu_and_memory` at `backends/foundation_sand
 It requests eight virtual processors. The driver limits the count to one.
 The coordinator needs to track the test conflict with issue 872 separately.
 No hosted test, deployment, or release runs in this check.
+
+## Issue 952 shipped Worker verification
+
+The WebAssembly (Wasm) Worker exports the primary and alternate sandbox classes.
+The Worker selects a class by its configured image digest. The index routes later calls by sandbox identifier.
+The default Worker configuration still supports its existing image name.
+
+On Apple Silicon macOS, Miniflare and Kiri start two Linux containers through the built Worker.
+The local fixture verifies each image manifest and its matching engine image.
+The alternate class returns `alternate-fixture` from digest `sha256:00c60537f4201f1d2b2304ccabe79ca715721c756035d8e09d8db7656d2adf5f`.
+The primary class returns `primary-fixture` from digest `sha256:e562bcf0061bf09dca67b72c293d68db99728f41c59df2da022669a97a325b58`.
+The Worker rejects an unknown digest. Both Stop calls return status 200.
+The Wasm check, Worker bundle build, 15 native routing and class tests, and deployment digest test pass.
+
+See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) for the local check.

@@ -2357,3 +2357,9 @@ See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.
 
 The private bucket adapter saves and restores directory backups. Direct bucket mounts remain unavailable.
 See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.
+
+## Shipped Worker class selection, issue 952
+
+The Worker selects two configured pinned images through one endpoint.
+The macOS fixture starts both Linux containers and verifies different replies and image digests.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the result.

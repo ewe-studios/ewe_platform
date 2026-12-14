@@ -2,12 +2,12 @@
 
 See the [operator how-to](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) for direct commands and expected results.
 
-The Worker of the foundation sandbox platform (spec 77 feature 08). It holds
-three Durable Object (DO) classes.
+The Worker of the foundation sandbox platform (spec 77 feature 08) exports these Durable Object (DO) classes.
 
 | Class | Purpose |
 |---|---|
 | `SandboxDo` | One sandbox. It holds the control plane and one container. |
+| `AlternateSandboxDo` | An optional sandbox class with a separately configured image. |
 | `SandboxIndexDo` | One DO named `index`. It holds the list of sandboxes. |
 | `AgentDo` | One agent instance. It serves the agent remote procedure call (RPC) service. |
 
@@ -153,3 +153,18 @@ Both Workers stage the same workload name. Cross-project activation and forged a
 The fixture closes both local Workers when it exits.
 
 [Named workload operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
+
+## Use two pinned container images
+
+The Worker exports `AlternateSandboxDo` for projects that need a second image.
+Keep the existing class and migration history. Bind `SANDBOX_ALTERNATE` to `AlternateSandboxDo`.
+Add the alternate class in the next migration. Give its container application a unique name.
+Set both container image references to their full registry references with digests.
+Set `SANDBOX_PRIMARY_IMAGE` and `SANDBOX_ALTERNATE_IMAGE` to the same references you use in the container entries.
+Use distinct digests for the two classes. The default configuration uses one image named `sandbox`.
+
+Use the matching reference in Create. Keep both bindings and image variables while the corresponding sandboxes exist.
+Scoped calls use the index to find the class of each alternate sandbox.
+The index retains the class assignment after Stop so a retry reaches the same class.
+
+See the [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).

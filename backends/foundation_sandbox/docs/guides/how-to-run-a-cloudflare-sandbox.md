@@ -38,17 +38,17 @@ See the [Cloudflare acceptance record](README.md#cloudflare) for deployment and 
 ## Check two pinned container classes
 
 A class fixes the image that its containers run. A digest identifies the exact image manifest.
-The operator needs the configured image reference for each class and the expected reply from each service.
-Use the client commands above for each endpoint with its configured image name.
-Check both image references against the deployment record. Run the service check in each guest.
-Stop both sandboxes. Keep the existing Worker and its other applications.
+Ask your Worker host administrator for the endpoint, both pinned image references and both expected service replies.
+The [Worker configuration guide](../../../../infrastructure/sandbox_worker/README.md#use-two-pinned-container-images) shows the required bindings.
 
-For a custom host, register each class control with `CloudflareContainerClasses::new`.
-Set each control's image name to its full `repository@sha256:…` reference.
-Pass that reference in `ContainerSpec.image` when you start a container.
-The library rejects unknown images before startup. The stock Worker still exports one sandbox class.
-The [local class check](../../tests/cloudflare/container.rs) uses two simulated containers on macOS.
-It checks manifest digests and separate service replies. It does not verify a hosted deployment.
+On your client, use the commands above for each image. Pass the same Worker endpoint and the class image reference to `--image`.
+Run the service check in each sandbox and compare its reply with the expected value.
+Stop both sandboxes with `ewe_sandbox stop` as shown above.
+
+The [local check](../../../../infrastructure/sandbox_worker/test/container-classes.mjs) needs Node.js, Wrangler, Kiri and a local Linux container image that contains the sandbox guest.
+From the repository root, set `EWE_WRANGLER_BIN` to Wrangler's entry file and `EWE_WORKER_MODULE_DIR` to the built Worker module directory.
+Set `EWE_CLASS_FIXTURE_BASE` to the local image tag. Set up [the Kiri client](../../../../docs/build-storage.md#local-mac-containers).
+Run `node infrastructure/sandbox_worker/test/container-classes.mjs`. The check uses two different manifests and reads each reply through the same Worker.
 
 ## Create progress and disconnects
 

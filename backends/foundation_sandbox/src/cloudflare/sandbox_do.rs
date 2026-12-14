@@ -81,6 +81,7 @@ impl Drop for RequestAbort {
 /// The control plane behavior that a sandbox Durable Object exports.
 pub struct SandboxObject {
     env: worker::Env,
+    image_binding: Option<&'static str>,
     control: Mutex<Option<Arc<DoControlPlane>>>,
     workload: Mutex<Option<Arc<WorkloadSlot>>>,
     workload_limits: CloudflareWorkloadLimits,
@@ -96,12 +97,20 @@ impl SandboxObject {
         Self {
             state,
             env,
+            image_binding: None,
             ctx,
             limits,
             control: Mutex::new(None),
             workload: Mutex::new(None),
             workload_limits: CloudflareWorkloadLimits::default(),
         }
+    }
+
+    /// Read the class image from this environment binding.
+    #[must_use]
+    pub fn with_image_binding(mut self, binding: &'static str) -> Self {
+        self.image_binding = Some(binding);
+        self
     }
 
     /// Use the registered project's workload upload and retention limits.
@@ -515,6 +524,12 @@ impl SandboxObject {
         let mut config = CloudflareConfig::new()
             .with_name(name)
             .with_idle_timeout(idle_timeout(&self.env));
+        if let Some(image) = self
+            .image_binding
+            .and_then(|binding| self.env.var(binding).ok())
+        {
+            config = config.with_image_name(image.to_string());
+        }
         if let Ok(value) = self.env.var("SANDBOX_STREAM_MAX_DURATION_SECONDS") {
             // The Worker timer accepts a signed 32-bit millisecond delay.
             let max_seconds = u64::from(i32::MAX.unsigned_abs()) / 1000;

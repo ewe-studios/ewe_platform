@@ -35,6 +35,9 @@ pub use sandbox_do::SandboxObject;
 
 /// The binding of the sandbox Durable Object.
 pub const SANDBOX_BINDING: &str = "SANDBOX";
+
+/// Internal index route for alternate sandbox class identifiers.
+pub const CLASS_ROUTE_PREFIX: &str = "/class-route/";
 /// The binding of the index Durable Object.
 pub const INDEX_BINDING: &str = "SANDBOX_INDEX";
 /// The header that the entry sends with the sandbox identifier.
