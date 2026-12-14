@@ -970,3 +970,7 @@ The fixture also cancels one pending launch and checks a separate ready sandbox.
 The checks use local fake credentials. The fixture removes its temporary containers and images.
 
 [Issue #2324](https://github.com/ewe-studios/ewe_platform/issues/2324)
+
+[Issue #2327](https://github.com/ewe-studios/ewe_platform/issues/2327) tracks Durable Object restart recovery.
+The current acceptance proof keeps the Durable Object alive across caller reconnects.
+The slot still needs terminal reconciliation when the runtime loses its host task.
