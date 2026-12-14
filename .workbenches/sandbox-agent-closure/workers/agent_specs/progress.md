@@ -583,6 +583,8 @@ Each downloaded crate matches its reviewed package and registry SHA-256 digest.
 | [foundation_codegentools 0.1.10](https://crates.io/crates/foundation_codegentools/0.1.10) | 51 generator and command tests | `cae7b5a50524189c312dad82ee4f9611ad8b58aa732fa039f72fc66095fc9372` |
 | [foundation_deployment 0.0.8](https://crates.io/crates/foundation_deployment/0.0.8) | 36 deployment tests | `dc5d6a9f7721783fdfb9292add0759e5f7fb968147568b91c0747f83b0badd22` |
 | [foundation_sandbox_release 0.1.1](https://crates.io/crates/foundation_sandbox_release/0.1.1) | 22 catalog tests and five lock checks | `f3098532b088bea760cab83e5ffae269ad2ad64e5e0086a80075594a07c8c7f7` |
+| [foundation_cloudflare_zones 0.1.4](https://crates.io/crates/foundation_cloudflare_zones/0.1.4) | Seven simulated Domain Name System (DNS) and zone type tests | `b5149fe25f7d36105f94e6ce255bd31d6d4f62a75732cb7c7c55a53e99038df3` |
+| [foundation_auth 0.0.18](https://crates.io/crates/foundation_auth/0.0.18) | Six simulated key lifecycle tests and one registry consumer test | `c35d0fe52c56a7859a3b568ca934130e6018f97abc4c67852917269f59c96ab3` |
 
 The code generation tests use a nested crate in the workspace.
 Cargo excludes that fixture from the registry package.
@@ -715,3 +717,17 @@ Cargo verifies the locked generator archive.
 All ten changed lock files pass Cargo metadata checks.
 
 [Issue #2300](https://github.com/ewe-studios/ewe_platform/issues/2300)
+
+### Authentication and platform release records
+
+The zones archive matches the reviewed source from master `bbaa439b5`.
+The authentication archive matches source commit `959511230`.
+The release evidence and archive digests are in the table above.
+The platform dependency change is commit `073c8e3cd`.
+
+[Authentication package source](https://github.com/ewe-studios/ewe_platform/commit/95951123093a47ef50589b2f6faa1e6c73ead43e) · [Platform dependency source](https://github.com/ewe-studios/ewe_platform/commit/073c8e3cdb04557acc7adde724cf16007c561349)
+
+| Issue | Owner | Current state |
+|---|---|---|
+| [#2293](https://github.com/ewe-studios/ewe_platform/issues/2293) | Agent specifications | The Amazon Web Services (AWS) package needs the key reservation application programming interface (API). |
+| [#2294](https://github.com/ewe-studios/ewe_platform/issues/2294) | Agent specifications | The provider root error fixture passes. The platform package still needs the Docker deployment dependency. |
