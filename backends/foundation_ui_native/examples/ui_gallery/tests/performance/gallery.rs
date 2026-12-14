@@ -6,6 +6,7 @@
 //! `GALLERY_PERF_RELOADS` defaults to one warm reload per fixture.
 //! `GALLERY_PERF_SAMPLES` defaults to twenty actions per action type.
 //! Each sample includes a round trip by thumbnail. The hit point changes on each round trip.
+//! The rapid phase measures the last click and the full three-click sequence separately.
 //! Set `GALLERY_PERF_STARTUP_ONLY` to skip repeated input.
 //! Set `GALLERY_PERF_MODES` to `local`, `remote`, or both separated by a comma.
 //!
@@ -250,7 +251,16 @@ fn thumbnail_round_trip(page: &Page<'_>, sample: usize, timeout: Duration) -> [f
         let start = Instant::now();
         target.click_at_offset(x * bounds.width, y * bounds.height).unwrap();
         let dispatch = start.elapsed();
-        page.wait_for_decoded_image(&image, timeout).unwrap();
+        if let Err(error) = page.wait_for_decoded_image(&image, timeout) {
+        panic!(
+            "Rapid sample {sample} from {from} to {to}, dispatch {dispatch:?}: {error}. \
+             Title {:?}, selected {:?}, image {:?}, runtime error {:?}",
+            page.locator("#photo-title").text(),
+            page.locator("#thumbnails .is-current .thumbnail-select").attribute("aria-label"),
+            page.locator("#current-photo").attribute("aria-label"),
+            page.locator("#application").attribute("data-error"),
+        );
+    }
         let total = start.elapsed().as_secs_f64() * 1000.;
         page.locator("#photo-title").expect().to_have_text(to).unwrap();
         page.locator(&format!("{thumbnail}.is-current")).expect().to_be_visible().unwrap();
@@ -410,71 +420,148 @@ fn measure_actions(
     thread::sleep(Duration::from_millis(750));
     let before = browser_processes(engine);
     report_cpu("idle", &idle_before, &before, idle_start.elapsed());
+    let mut thumbnails = Vec::with_capacity(count);
+    let mut arrows = Vec::with_capacity(count);
+    let mut alternating = Vec::with_capacity(count * 2);
+    sample_resources(engine, session, root, "input", || {
+        for sample in 0..count {
+            thumbnails.push(measure(
+                page,
+                ".thumbnail:has([aria-label='Show Forest']) > img",
+                "Forest",
+                timeout,
+            ));
+            arrows.push(measure(page, "#previous", "Coast", timeout));
+            alternating.extend(thumbnail_round_trip(page, sample, timeout));
+        }
+    });
+    print_quantiles("image-center", &mut thumbnails);
+    print_quantiles("previous", &mut arrows);
+    print_quantiles("thumbnail-alternating", &mut alternating);
+
+    let mut final_click = Vec::with_capacity(count * 2);
+    let mut sequence = Vec::with_capacity(count * 2);
+    sample_resources(engine, session, root, "rapid", || {
+        for sample in 0..count {
+            for (from, to) in [("Coast", "Dunes"), ("Dunes", "Coast")] {
+                let (last, total) = rapid_selection(page, from, to, timeout, sample);
+                final_click.push(last);
+                sequence.push(total);
+            }
+        }
+    });
+    print_quantiles("rapid-final-click", &mut final_click);
+    print_quantiles("rapid-sequence", &mut sequence);
+}
+
+fn rapid_selection(
+    page: &Page<'_>,
+    from: &str,
+    to: &str,
+    timeout: Duration,
+    sample: usize,
+) -> (f64, f64) {
+    page.locator("#photo-title")
+        .expect()
+        .to_have_text(from)
+        .unwrap();
+    let [first, old, last] = ["Forest", from, to].map(|name| {
+        format!("#thumbnails .thumbnail.local:has(.thumbnail-select[aria-label='Show {name}'])")
+    });
+    let image = format!("#current-photo[aria-label='{to}']");
+    let start = Instant::now();
+    page.locator(&format!("{first} > img")).click().unwrap();
+    page.locator(&format!("{old} > .source-tag"))
+        .click()
+        .unwrap();
+    let final_start = Instant::now();
+    page.locator(&format!("{last} > img")).click().unwrap();
+    let dispatch = start.elapsed();
+    if let Err(error) = page.wait_for_decoded_image(&image, timeout) {
+        panic!(
+            "Rapid sample {sample} from {from} to {to}, dispatch {dispatch:?}: {error}. \
+             Title {:?}, selected {:?}, image {:?}, runtime error {:?}",
+            page.locator("#photo-title").text(),
+            page.locator("#thumbnails .is-current .thumbnail-select")
+                .attribute("aria-label"),
+            page.locator("#current-photo").attribute("aria-label"),
+            page.locator("#application").attribute("data-error"),
+        );
+    }
+    let end = Instant::now();
+    let total = end.duration_since(start).as_secs_f64() * 1000.;
+    let final_click = end.duration_since(final_start).as_secs_f64() * 1000.;
+    page.locator("#photo-title")
+        .expect()
+        .to_have_text(to)
+        .unwrap();
+    page.locator(&format!("{last}.is-current"))
+        .expect()
+        .to_be_visible()
+        .unwrap();
+    assert_eq!(
+        page.locator("#application")
+            .attribute("data-error")
+            .unwrap(),
+        None
+    );
+    println!(
+        "action=rapid sample={sample} from={from} to={to} dispatch_ms={:.2} final_click_ms={final_click:.2} decoded_visible_ms={total:.2}",
+        dispatch.as_secs_f64() * 1000.
+    );
+    (final_click, total)
+}
+
+fn sample_resources(engine: &RpcEngine, session: &str, root: u64, phase: &str, run: impl FnOnce()) {
+    let before = browser_processes(engine);
     let initial_rss = rss(root);
     let initial_metrics = metrics(engine, session);
     let (stop, stopped) = mpsc::channel();
     let start = Instant::now();
-    let (mut thumbnail_times, mut arrow_times, mut alternating_times, peak, sample_count) =
-        thread::scope(|scope| {
-            let stop = stop;
-            let sampler = scope.spawn(move || {
-                let mut count = 0;
-                let mut peak = BTreeMap::new();
-                while stopped
-                    .recv_timeout(Duration::from_millis(80))
-                    .is_err_and(|error| error == mpsc::RecvTimeoutError::Timeout)
-                {
-                    let current = rss(root);
-                    count += 1;
-                    if current.values().sum::<u64>() > peak.values().sum::<u64>() {
-                        peak = current;
-                    }
+    let (peak, sample_count) = thread::scope(|scope| {
+        let stop = stop;
+        let sampler = scope.spawn(move || {
+            let mut count = 0;
+            let mut peak = BTreeMap::new();
+            while stopped
+                .recv_timeout(Duration::from_millis(80))
+                .is_err_and(|error| error == mpsc::RecvTimeoutError::Timeout)
+            {
+                let current = rss(root);
+                count += 1;
+                if current.values().sum::<u64>() > peak.values().sum::<u64>() {
+                    peak = current;
                 }
-                (peak, count)
-            });
-            let mut thumbnails = Vec::with_capacity(count);
-            let mut arrows = Vec::with_capacity(count);
-            let mut alternating = Vec::with_capacity(count);
-            for sample in 0..count {
-                thumbnails.push(measure(
-                    page,
-                    ".thumbnail:has([aria-label='Show Forest']) > img",
-                    "Forest",
-                    timeout,
-                ));
-                arrows.push(measure(page, "#previous", "Coast", timeout));
-                alternating.extend(thumbnail_round_trip(page, sample, timeout));
             }
-            stop.send(()).unwrap();
-            let (peak, sample_count) = sampler.join().unwrap();
-            (thumbnails, arrows, alternating, peak, sample_count)
+            (peak, count)
         });
+        run();
+        stop.send(()).unwrap();
+        sampler.join().unwrap()
+    });
     let end = browser_processes(engine);
     let end_rss = rss(root);
     let end_metrics = metrics(engine, session);
-    report_cpu("input", &before, &end, start.elapsed());
+    report_cpu(phase, &before, &end, start.elapsed());
     let peak_rss = [&initial_rss, &peak, &end_rss]
         .into_iter()
         .max_by_key(|sample| sample.values().sum::<u64>())
         .unwrap();
-    for (phase, map) in [
+    for (point, map) in [
         ("idle", &initial_rss),
         ("observed_peak", peak_rss),
         ("end", &end_rss),
     ] {
         let total: u64 = map.values().sum();
-        println!("rss phase={phase} bytes={total} per_pid={map:?}");
+        println!("rss workload={phase} phase={point} bytes={total} per_pid={map:?}");
     }
     println!(
-        "rss sample_count={sample_count} browser_pids_end={:?}",
+        "rss workload={phase} sample_count={sample_count} browser_pids_end={:?}",
         end.iter()
             .map(|p| (p.id, p.kind.as_str()))
             .collect::<Vec<_>>()
     );
-    println!("performance idle={initial_metrics:?} end={end_metrics:?}");
-    print_quantiles("image-center", &mut thumbnail_times);
-    print_quantiles("previous", &mut arrow_times);
-    print_quantiles("thumbnail-alternating", &mut alternating_times);
+    println!("performance workload={phase} idle={initial_metrics:?} end={end_metrics:?}");
 }
 
 fn restart_populated(profile: &TestBrowserProfile, url: &str) {

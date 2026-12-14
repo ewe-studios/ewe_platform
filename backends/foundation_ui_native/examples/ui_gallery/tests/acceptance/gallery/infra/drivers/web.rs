@@ -3,6 +3,7 @@
 mod arrow_scroll;
 mod local_files;
 mod notification;
+mod rapid_selection;
 mod recovery;
 mod refresh;
 mod startup;
@@ -163,6 +164,12 @@ impl<const REMOTE: bool> GalleryProtocol for BrowserGallery<REMOTE> {
         blocking::unblock(move || local_files::changed::<REMOTE>(&gallery))
             .await
             .expect("reopen a changed private file through its retained handle")
+    }
+
+    async fn select_rapidly_and_reopen(&mut self) {
+        blocking::unblock(rapid_selection::observe::<REMOTE>)
+            .await
+            .expect("select the final thumbnail and retain it after reload");
     }
 
     async fn deleted_local_picture(&mut self, gallery: &str) -> [SourceFrame; 2] {

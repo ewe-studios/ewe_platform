@@ -61,7 +61,7 @@ fn capture_directory() -> PathBuf {
     )
 }
 
-fn capture<const REMOTE: bool>(page: &Page<'_>, phase: &str) -> Result<(), DriverError> {
+pub(super) fn capture<const REMOTE: bool>(page: &Page<'_>, phase: &str) -> Result<(), DriverError> {
     let file = format!("{phase}-{}.png", mode::<REMOTE>());
     page.screenshot(capture_directory().join(file))?;
     Ok(())

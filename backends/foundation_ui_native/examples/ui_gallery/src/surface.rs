@@ -272,7 +272,7 @@ impl GallerySurface<'_> {
                     <Text id="photo-title" class="photo-title">{label}</Text>
                     <Text id="photo-count" class="photo-count">{position}</Text>
                 </Stack>
-                <Stack id="thumbnails" class="thumbnails ewe-preserve-inline-scroll" axis="horizontal" hidden={empty}>
+                <Stack id="thumbnails" class="thumbnails ewe-preserve-inline-scroll web-ewe-virtual-values" axis="horizontal" hidden={empty}>
                     {items}
                     {reveal}
                 </Stack>
@@ -333,7 +333,7 @@ fn thumbnail(index: usize, image: &GalleryItem, source: &str, selected: bool) ->
     let badge = source_badge(&badge_id, image.id.origin);
     let control = button(
         &select_id,
-        "thumbnail-select",
+        "thumbnail-select web-ewe-latest-value",
         &format!("Show {}", image.name),
         "",
         &GalleryCommand::Select(image.id.clone()),

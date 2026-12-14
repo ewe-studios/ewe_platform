@@ -302,5 +302,6 @@ pub(crate) trait GalleryProtocol {
         action: NoticeAction,
     ) -> NoticeObservation;
     async fn changed_local_picture(&mut self, gallery: &str) -> LocalChangeObservation;
+    async fn select_rapidly_and_reopen(&mut self);
     async fn deleted_local_picture(&mut self, gallery: &str) -> [SourceFrame; 2];
 }

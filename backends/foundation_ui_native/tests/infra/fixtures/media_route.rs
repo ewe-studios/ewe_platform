@@ -49,7 +49,8 @@ pub(crate) fn context() -> Ctx {
 }
 
 pub(crate) fn register_index(server: &ServerStub) {
-    let route = Arc::new(
+    register_page(
+        server,
         MediaHtmlRoute::new(|request: foundation_ui_http::ViewRequest| async move {
             render_index(&MediaView { remote: true }, &request.render_context())
                 .await
@@ -59,6 +60,14 @@ pub(crate) fn register_index(server: &ServerStub) {
             foundation_ui_http::document(view, "Media route", "/assets/", "runtime.js", "")
         }),
     );
+}
+
+pub(crate) fn register_page<F, Fut>(server: &ServerStub, route: MediaHtmlRoute<F>)
+where
+    F: Fn(foundation_ui_http::ViewRequest) -> Fut + Send + Sync + 'static,
+    Fut: std::future::Future<Output = Result<Html, ViewError>> + Send + 'static,
+{
+    let route = Arc::new(route);
     server
         .register_view(
             SimpleMethod::GET,

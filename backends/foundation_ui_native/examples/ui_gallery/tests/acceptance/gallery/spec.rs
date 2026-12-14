@@ -66,6 +66,15 @@ where
 
     #[scenario]
     #[valtron::test]
+    pub async fn rapid_thumbnail_clicks_keep_the_last_image_after_reload(&mut self) {
+        self.fixture
+            .protocol_driver()
+            .select_rapidly_and_reopen()
+            .await;
+    }
+
+    #[scenario]
+    #[valtron::test]
     pub async fn select_an_image_by_its_thumbnail(&mut self) {
         let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
         let observed = gallery

@@ -1040,3 +1040,23 @@ The Gallery shows a window of items around the selected image.
 For the 18-image fixture, the initial window contains the first 13 items.
 Track the live selection by image name when the window changes.
 This verifies that the new current image stays in view as earlier or later items leave the window.
+
+## Keep one pending thumbnail identity
+
+The current picture can change during a click. An early completion can replace all the thumbnail buttons.
+The previous button and its list position then refer to the wrong picture.
+The pending selection keeps only the value that identifies the picture.
+It uses the live view, the same action and the named group after the reply.
+A virtual group shows only part of a collection. A valid picture can leave that group when the first reply moves the window.
+Only an explicit virtual group can send the identity of a picture outside the window.
+The Gallery checks the complete collection. A removed picture leaves the current selection intact.
+
+An ordinary browser run can finish a request before a second click.
+Holding a request on the Rust server lets the test control this order.
+The held check reproduced Busy before the fix even when the Remote Gallery run passed.
+
+Press and release can reach different buttons even when the user keeps the mouse still.
+A view update can replace the first button before the browser sends a click.
+The action queue cannot recover a click that never reaches it.
+Test the two parts of the click separately across the held reply.
+Check the new hit target and its enabled state before recovering the choice.
