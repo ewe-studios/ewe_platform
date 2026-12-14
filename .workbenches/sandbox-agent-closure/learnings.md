@@ -268,3 +268,7 @@ Use consistent Core and Context pins for packages that exchange scheduler data.
 Reactor and Native APIs exchange the Core readiness waker.
 A Reactor release must use the same Core version as its Native APIs consumer.
 The registry package check reproduced the type mismatch before the version change.
+
+The Native APIs default package build does not use its file system feature.
+Tasks activates that feature and passes Context into the file metadata constructors.
+A consumer package build verifies this additional Context type boundary.

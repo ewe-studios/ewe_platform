@@ -254,7 +254,7 @@ time = "0.3"
 # re-exports them and adds the implementations. The split keeps `foundation_db`
 # free of a package cycle: `foundation_nativeapis` has optional Cloudflare
 # delta stores that depend on `foundation_db`.
-foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.2" }
+foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.3" }
 foundation_resources = { path = "backends/foundation_resources", version = "0.2.1", default-features = false }
 # Publish the Apple observer source package before foundation_ui.
 ewe_mobile_ios = { path = "mobile/ios", version = "0.1.0" }
