@@ -27,4 +27,15 @@ The provider documents only `account_id`, `registry_host`, `username`, and `pass
 The issuer now treats the password as opaque, records a conservative local deadline, and checks Basic login at the fixed registry root.
 The Basic login proves authentication only. It does not prove the granted permission or provider expiry.
 The synthetic suite passes 18 tests. It covers the API request, Basic login, validation, failure, and stdin-only storage path.
-No live credential, login, or registry operation ran for this implementation.
+No live credential or login was used during the synthetic tests.
+
+## One staging upload on 14 December 2026
+
+One later owner-approved request asked for push permission and 129600 minutes.
+The issuer checked the documented account and registry fields, then verified Basic login at the fixed registry root.
+This verified login only. The documented response does not prove effective permissions or provider expiry.
+The protected GitHub environment secret was stored successfully. Metadata was verified at 14:59:55 UTC.
+The local deadline is 14 March 2027. No secret value is recorded here.
+One local image push succeeded for `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker:staging-2321-570a25b7c9de-20261214`.
+The registry digest is `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
+No retry, stable release tag, hosted release, or Worker deployment ran.

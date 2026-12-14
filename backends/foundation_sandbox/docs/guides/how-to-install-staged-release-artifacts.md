@@ -129,7 +129,7 @@ Intermediate image and disk artifacts stay private.
 A stable Sandbox tag needs these repository settings:
 
 - `SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY`: a private Docker Hub repository.
-- `SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY`: `registry.cloudflare.com/<32-hex-account-id>/agent-rpc-worker`.
+- `SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY`: `registry.cloudflare.com/<32-hex-account-id>/agent-rpc-worker`.
 - `DOCKERHUB_EWESTUDIO_TOKEN`: the separate Docker Hub repository token.
 - `CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL`: a temporary registry login in the `sandbox-image-push` environment.
 
@@ -158,6 +158,12 @@ The owner starts the tag release within the local 90-day deadline.
 GitHub runs the image build on Ubuntu 24.04 and requires owner review before the push.
 The owner must approve that job before the recorded local deadline.
 Do not add a Cloudflare account token, deployment token, or local administrator credential.
+
+One local staging upload completed on 14 December 2026.
+The image used source `570a25b7c9dec17cfca52b58b7384f33ff431dbd` and tag `staging-2321-570a25b7c9de-20261214`.
+The registry returned digest `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
+The protected environment holds a temporary login with a local deadline of 14 March 2027.
+This staging upload did not create a release or deploy a Worker. The version 6 catalog still needs verification.
 
 A manual branch run can build and inspect packages without registry credentials.
 It does not push an image or create a version 6 catalog.

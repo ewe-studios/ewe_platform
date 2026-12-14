@@ -37,15 +37,21 @@ Issue [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) stays ope
 
 The #2076 producer now builds the Worker image without registry credentials.
 A separate tag-only job pushes it through the owner-reviewed `sandbox-image-push` environment.
-The environment has reviewer `influx6`, allows only `agent_sandbox-v*` tags, and has no credential.
+The environment has reviewer `influx6` and allows only `agent_sandbox-v*` tags.
 The offline release-tool fixture passes 1 of 1. It creates seven preset entries and validates a version 6 catalog with fixture inputs.
 Manual run [49248867751](https://github.com/ewe-studios/ewe_platform/actions/runs/49248867751) passes package builds, both Linux preset builds, and boot proof.
 It uses `sandbox_only=true`, so it skips private preset inputs and version 6 catalog generation.
 The credential helper now checks login at the fixed registry root. This proves authentication only. It does not prove the granted permission or provider expiry.
 The Cloudflare API documents only account, host, username, and password in its credential response. The owner requests push permission and a 90-day lifetime. The helper applies a local deadline.
 An anonymous `GET https://registry.cloudflare.com/v2/` returned the expected Basic challenge. Synthetic checker tests pass 18 of 18. No live credential or authenticated request was used for these tests.
-Two earlier owner-approved issuance attempts were not confirmed stored. Their permissions and expiry remain unknown. No further request ran.
+Two earlier owner-approved issuance attempts were not confirmed stored. Their permissions and expiry remain unknown. No request followed the second attempt until the later successful staging request recorded here.
+One staging image push succeeded from the local Kiri build. The destination is `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker:staging-2321-570a25b7c9de-20261214`, with registry digest `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
+The temporary login is stored in the protected environment. Its local deadline is 14 March 2027. No secret value is recorded.
+This was a staging upload only. No stable release tag, hosted release, or Worker deployment ran.
 The hosted stable-tag producer and catalog still need owner verification and one successful run.
+The exact `570a25b7c` source has a verified local `linux/amd64` Worker image. Its non-production tag is `ewe-agent-rpc-worker:staging-2321-570a25b7c9de-20261214`.
+The guest verifier and image startup check passed. The BuildKit image digest is `sha256:c02e0b2ac2a3a422f466a05862c776540e6d07b9cb9cd57d7764f67818644b07`.
+Tower completed the one approved staging push recorded above. No deployment was run.
 Issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open.
 
 Master still has an older Cloudflare image job that reads `SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY` and `CLOUDFLARE_API_TOKEN` without the protected release environment.
@@ -143,7 +149,7 @@ Issues #2281 and #2283 are open under `agent_specs`. Their fixes await consolida
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
 The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) passes its plan and hosted boot.
 The owner approved the automated #2076 version 6 preset producer in [Task 06](tasks/06-release-and-safety/task.md#automated-preset-production-for-issue-2076). `host_specs` owns production. `tower_checks` verifies the packages. Earlier, the macOS Arm64 0.0.10 package passed `ci/package_sandbox.sh` at `9d8169ee1`. Its first archive had SHA-256 `51fd658fe708311c11247b8380194376233a27000083e11b1e37ea078b9b9967`.
-The current Cloudflare producer builds an image without a registry login and saves it as a short-retention workflow artifact. A separate job runs only for `agent_sandbox-v*` tag pushes. It needs owner approval through the `sandbox-image-push` environment before it reads the temporary push-only login. The environment has no credential. It rejects branch and manual workflow runs, validates the fixed `agent-rpc-worker` destination, and records the pushed digest. The Worker archive remains separate. No live push or deploy has run from this change.
+The Cloudflare producer builds an image without registry credentials and saves a short-retention workflow artifact. A separate job runs only for `agent_sandbox-v*` tag pushes. It needs owner approval through the `sandbox-image-push` environment before it reads the temporary login. The environment currently holds the temporary login used for the staging push recorded above. The job rejects branch and manual workflow runs, validates the fixed `agent-rpc-worker` destination, and records the pushed digest. The Worker archive remains separate. Stable release verification and deployment remain incomplete.
 
 The later package run [49214751101](https://github.com/ewe-studios/ewe_platform/actions/runs/49214751101) passed for macOS Arm64, Linux AMD64, Linux Arm64, and Windows AMD64 at `a69e6e61e`. The Mac archive was replaced with the run output. All four package archives and their sidecars now match the run. The private draft release has 36 assets. Remote readback matches every GitHub digest and all 18 checksum sidecars. It contains no generated preset catalog or test key. No tag was pushed.
 

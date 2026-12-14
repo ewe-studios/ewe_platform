@@ -132,7 +132,16 @@ Master still uses that older variable in an unprotected release job with a Cloud
 Keep the new variable name exclusive to the protected `sandbox-image-push` workflow in this follow-up.
 Before setting the variable, verify that master does not reference its name.
 Set it only to the approved `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker` destination.
-The variable contains no credential. The protected environment secret remains separate and empty until the owner issues a push-only registry login.
+The variable contains no credential. Keep the protected environment secret separate from this variable.
+
+### One staging upload on 14 December 2026
+
+The local Kiri build used source `570a25b7c9dec17cfca52b58b7384f33ff431dbd`.
+The verified image tag is `staging-2321-570a25b7c9de-20261214`.
+The owner-approved local push returned registry digest `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
+The protected environment now holds a temporary login with a local deadline of 14 March 2027.
+No secret value is recorded. No stable release tag, hosted release, or Worker deployment ran.
+The stable-tag producer and version 6 catalog remain open.
 
 ### Acceptance checks
 
@@ -156,7 +165,7 @@ Scenario: Check a package without secrets
 ```
 
 Record the test platform and outcomes in the release guide and workbench.
-Keep live verification open until the owner supplies the temporary registry login and the release job verifies the upload.
+Keep the stable release gate open until the producer creates the version 6 catalog and all source-matched checks pass.
 
 ## Containment acceptance
 

@@ -18,3 +18,8 @@ Check that the protected GitHub secret does not exist before requesting a creden
 Do not retry after a provider response when validation or storage fails. A temporary credential may remain active.
 Test the complete success and failure paths with synthetic transport and credentials. Do not run live auth for these tests.
 The 18-test suite covers control characters in API tokens, malformed challenges, redirects, failed login, and secret-storage checks.
+
+One later approved registry request returned documented account and host fields. Basic login passed at the expected `/v2/` challenge.
+The request asked for push permission. The documented response does not prove effective permissions or exact expiry.
+The local deadline uses the requested 90-day duration. One staging push confirmed that this credential can push the selected image.
+Do not report this as independent proof that the credential has no other rights.

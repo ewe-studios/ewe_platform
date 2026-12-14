@@ -17,11 +17,29 @@ Use only Kiri for Mac containers. Kiri is ready on MacSSD. Verify the selected r
 
 ## Current checks
 
-The #2076 workflow saves its Cloudflare Worker image before any registry login. A separate `sandbox-preset-worker-image` job runs only for tag pushes matching `agent_sandbox-v*`. It uses the owner-reviewed `sandbox-image-push` environment, validates the exact account `agent-rpc-worker` path, and stores the digest returned by the push. The environment has no stored secret.
+The #2076 workflow saves its Cloudflare Worker image before any registry login. A separate `sandbox-preset-worker-image` job runs only for tag pushes matching `agent_sandbox-v*`. It uses the owner-reviewed `sandbox-image-push` environment, validates the exact account `agent-rpc-worker` path, and stores the digest returned by the push.
 Checker commit `8fd145bd5` requests only push permission, keeps the password opaque, and validates login at the fixed registry root. This proves login only. It does not prove push permission or provider expiry. The synthetic suite passes 18 of 18 cases.
 An unauthenticated request to `https://registry.cloudflare.com/v2/` returned HTTP 401 and the expected Basic challenge. No credential or image operation was used for this check.
-The two earlier owner-approved issuance attempts remain unverified. Neither was confirmed stored. The permission and expiry remain unknown. No further request or authenticated login was made.
+The two earlier owner-approved issuance attempts remain unverified. Neither was confirmed stored. The permission and expiry remain unknown. A later owner-approved request created the protected temporary login used for one staging push.
 The current branch also includes #2330 commits `628d07f43` and `4036292a6`. Both nested offline metadata checks pass. Run `49299052589` remains a historical Plan failure, and it needs a new full Plan run after these lock updates.
+## Local Worker image candidate on 14 December 2026
+
+I built the Worker image from exact source revision `570a25b7c9dec17cfca52b58b7384f33ff431dbd` on Kiri.
+The guest uses toolchain 1.98.0 and Protocol Buffers compiler 36.2. It is a static x86-64 Linux guest.
+The guest verifier passed. Its SHA-256 is `4a61c3c4636ee1dec455810c594953e10f6212a292a2816242bdccc18e039ab2`.
+The image uses `infrastructure/sandbox_worker/Dockerfile` and Alpine 3.22. Docker reports `linux/amd64`.
+The non-production local tag is `ewe-agent-rpc-worker:staging-2321-570a25b7c9de-20261214`.
+The image ID is `sha256:b0a43d70878d43fbf98df0ab89af036b9dddc51068c188fe6cadf00dab0eed46`.
+The BuildKit image manifest digest is `sha256:c02e0b2ac2a3a422f466a05862c776540e6d07b9cb9cd57d7764f67818644b07`.
+The saved image tar SHA-256 is `eff1e6e7c8eb41868fe0299a935f33c5da1f131e1d32e3cc231bc927bbee5ee6`.
+The image starts `agent_sandbox slave --listen tcp:0.0.0.0:1024`. Its guest help command passed.
+The local image and tar are under `.tmp/worker-image-staging-2321-570a25b7c9de/`.
+Tower verified the Kiri image and completed one approved local staging push.
+The image was pushed as `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker:staging-2321-570a25b7c9de-20261214`.
+The registry returned digest `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
+The protected secret metadata was checked at 14 December 2026 14:59:55 UTC. The local deadline is 14 March 2027.
+The secret value is not recorded. No stable release tag, hosted release, or Worker deployment ran.
+
 The CodeQL alert at the issuer success output is tracked in [the PR 2321 check record](../../must-fix.md).
 Tower's CodeQL fix is included in checker commit `8fd145bd5`. Recheck CodeQL after integration.
 WireGuard 0.0.12 is published. Pin commit `2e7137776` passes the offline operator CLI check.
@@ -36,8 +54,8 @@ This checks the producer structure. It does not verify production archives, imag
 Manual run [49248867751](https://github.com/ewe-studios/ewe_platform/actions/runs/49248867751) passes package builds, both native preset builds, and boot proof.
 The run uses `sandbox_only=true`. It skips private preset inputs and the version 6 catalog.
 The owner-reviewed `sandbox-image-push` environment has reviewer `influx6` and tag rule `agent_sandbox-v*`.
-The environment has no stored credential. The earlier two issuance attempts may have created a temporary credential, but storage was not confirmed.
-The release remains blocked on an owner-verified push-only credential, a successful stable-tag producer and catalog run.
+It now holds a temporary login used for the one staging push. Its local deadline is 14 March 2027.
+The release remains blocked on a successful stable-tag producer and version 6 catalog run.
 The final registry-backed Sandbox package check remains open under #2320.
 
 ## Isolate the Cloudflare release destination on 14 December 2026
@@ -351,7 +369,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Closed | Completed after the release gate accepts the canonical guest asset. | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Closed | Completed after the Dark Tower probe reports 1024 virtual processors and preserves the configured scheduling limit. | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Open | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
-| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | Four packages and the Worker archive are staged in the private draft. The producer now builds the Worker image without credentials and uses an owner-reviewed, tag-only `sandbox-image-push` environment. The environment has no credential. Helper fixtures and a hosted tag run remain pending. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
+| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | One owner-approved local staging push succeeded and its registry digest is recorded above. The temporary login remains in the protected environment until 14 March 2027. Stable-tag producer and version 6 catalog evidence remain pending. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Closed | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1848#issuecomment-7663928142) | Expose the installed sandbox operator version |
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Open | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |
