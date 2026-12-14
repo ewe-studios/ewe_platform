@@ -303,9 +303,12 @@ fn bubble<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
 
 fn clipboard<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let source = state.copy_source.as_deref().unwrap_or("Project brief.pdf");
-    let input = TextInput::new(CLIPBOARD, foundation_i18n::text!(ctx, "Text to copy"))
-        .with_change(field_action::<SERVER>())
-        .render(source.to_owned());
+    let input = sample_actions::with_class(
+        TextInput::new(CLIPBOARD, foundation_i18n::text!(ctx, "Text to copy"))
+            .with_change(field_action::<SERVER>())
+            .render(source.to_owned()),
+        "explorer-detail-field",
+    );
     let copy = Clipboard::new(
         "clipboard-copy",
         foundation_i18n::text!(ctx, "Copy current text"),
@@ -367,14 +370,17 @@ fn editor_diff<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         foundation_i18n::text!(ctx, "Line numbers hidden")
     };
     foundation_ui_runtime::html! {
-        <Stack>{gutters}<Text id="editor-diff-gutters-status">{status}</Text><Stack height="156">{rows}</Stack></Stack>
+        <Stack>{gutters}<Text id="editor-diff-gutters-status">{status}</Text><Stack class="explorer-collection-rail" height="156">{rows}</Stack></Stack>
     }
 }
 
 fn editor<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let label = foundation_i18n::text!(ctx, "Project brief");
     let content = state.editor_content.as_deref().unwrap_or(INITIAL_DOCUMENT);
-    let mut editor = Editor::new(EDITOR, label, content, field_action::<SERVER>()).render();
+    let mut editor = sample_actions::with_class(
+        Editor::new(EDITOR, label, content, field_action::<SERVER>()).render(),
+        "explorer-detail-field explorer-detail-textarea",
+    );
     if state.larger_text {
         if let Some((_, class)) = editor
             .attributes
@@ -455,7 +461,7 @@ fn message_scroller<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         foundation_i18n::text!(ctx, "Read next sample chunk"),
     )
     .render(state.conversation.is_some() && !state.reply_complete);
-    foundation_ui_runtime::html! { <Stack>{start}{next}<Stack height="156">{rows}</Stack></Stack> }
+    foundation_ui_runtime::html! { <Stack>{start}{next}<Stack class="explorer-collection-rail" height="156">{rows}</Stack></Stack> }
 }
 
 fn render<const SERVER: bool>(

@@ -16,11 +16,14 @@ cargo test --locked --offline --profile uat -p component_explorer \
 
 - Verify the 84 active component keys and the 28 case cards in eight groups.
 - Open each named case and return to Stories in Local and Server modes.
-- Filter Stories and return from a case. Check the query and selected section.
+- Filter Stories and return from a case. Check the query, category and section.
+- Check each card for a visible name, description and named action.
 - Open and return from each Collections, Dialogs, and Messages component panel.
 - Edit the sample clipboard field, then copy it. Check the exact value and the named confirmation.
 - Reject a copy command. Check the error and confirm the simulated clipboard stays empty.
 - Change sample file access and cancel. Reopen the form and confirm that access remains unchanged.
+- Open Share from the gallery and component detail. Check the file size and recipient.
+- Check Share at desktop widths of 1320 and 640 pixels. Check action size and focus after Close and Escape.
 - Confirm new sample access and a note. Check the local result.
 - Use the simulated desktop viewport to check scroll and focus restoration.
 

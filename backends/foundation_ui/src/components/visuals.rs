@@ -452,10 +452,10 @@ impl DescriptionList {
                     .push(core::mem::replace(&mut row, description_row()));
                 used = 0;
             }
-            let axis = if self.vertical {
-                "vertical"
+            let (axis, spacing) = if self.vertical {
+                ("vertical", "4")
             } else {
-                "horizontal"
+                ("horizontal", "8")
             };
             let hundredths = span as u128 * 10_000 / columns as u128;
             let width = format!("{}.{:02}%", hundredths / 100, hundredths % 100);
@@ -464,6 +464,7 @@ impl DescriptionList {
                 vec![
                     ("id".into(), name.clone().into()),
                     ("axis".into(), axis.into()),
+                    ("spacing".into(), spacing.into()),
                     ("width".into(), width.into()),
                 ],
                 false,

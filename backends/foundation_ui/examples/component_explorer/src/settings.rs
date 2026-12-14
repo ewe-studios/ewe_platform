@@ -14,13 +14,13 @@ use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{full_view_with_mount, template_types::Html, typed_action_reference, RenderPlatform},
+    view::{RenderPlatform, full_view_with_mount, template_types::Html, typed_action_reference},
 };
 use foundation_ui_wire::MountSurface;
 
 use crate::{
     catalog::Catalog,
-    document::{self, input_error, CaseState, Document},
+    document::{self, CaseState, Document, input_error},
 };
 
 const PRODUCT_UPDATES: &str = "product-updates-switch";
@@ -103,6 +103,11 @@ fn count(settings: &Settings, ctx: &Ctx) -> Html {
 
 fn screen<const SERVER: bool>(state: &Document, settings: &Settings, render: &Context) -> Html {
     let ctx = render.inner();
+    let shell = if render.surface() == MountSurface::Native {
+        "explorer-shell"
+    } else {
+        ""
+    };
     let title = settings.case.title(ctx);
     let product = switch::<SERVER>(settings, ctx);
     let label = (render.surface() == MountSurface::Web).then(|| {
@@ -121,16 +126,18 @@ fn screen<const SERVER: bool>(state: &Document, settings: &Settings, render: &Co
         foundation_ui_runtime::html! { <Stack axis="horizontal" align="center" spacing="10">{text}{control}</Stack> }
     });
     foundation_ui_runtime::html! {
-        <Stack id="settings-case" lang={state.locale().tag()} dir={state.locale().direction()}>
-            <NavigationTitle>Settings</NavigationTitle>
-            <Scroll>
-                <Stack class="explorer-language" align="start" padding="20" spacing="18">
-                    <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
-                    <SheetTitle>{title}</SheetTitle>
-                    <Stack axis="horizontal" align="center" spacing="10">{label}{product}</Stack>
-                    {locked}
-                    {count(settings, ctx)}
-                    <Button id={RESET} value={state.action_value(settings.case.name)} on:tap={Reset::<SERVER>}>Reset example</Button>
+        <Stack id="settings-case" class={shell} lang={state.locale().tag()} dir={state.locale().direction()}>
+            <NavigationTitle class="explorer-case-heading">Settings</NavigationTitle>
+            <Scroll class="explorer-results">
+                <Stack class="explorer-detail" align="start">
+                    <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
+                    <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
+                    <Stack class="explorer-detail-sample explorer-case-fields" align="start">
+                        <Stack axis="horizontal" align="center" spacing="10">{label}{product}</Stack>
+                        {locked}
+                        {count(settings, ctx)}
+                        <Button id={RESET} class="explorer-detail-action" value={state.action_value(settings.case.name)} on:tap={Reset::<SERVER>}>Reset example</Button>
+                    </Stack>
                 </Stack>
             </Scroll>
         </Stack>
@@ -308,14 +315,24 @@ pub(super) fn initial_frame(ctx: &Context, case: SettingCase) -> ActionResult {
     document::with_new_document(ctx, |state| open::<true>(ctx, state, case))?
 }
 
-pub(super) fn preview(case: SettingCase, ctx: &Ctx) -> Html {
+pub(super) fn preview(case: SettingCase, ctx: &Ctx, surface: MountSurface) -> Html {
     let row = foundation_i18n::text!(ctx, "Update notifications");
+    let toggle =
+        Switch::new(format!("story-switch-{}", case.name), row.clone(), "").render(SwitchState {
+            checked: case.locked.unwrap_or_default(),
+            enabled: false,
+        });
+    let row =
+        (surface == MountSurface::Web).then(|| foundation_ui_runtime::html! { <Text>{row}</Text> });
     let state = match case.locked {
         Some(true) => foundation_i18n::text!(ctx, "On · Managed by your organization"),
         Some(false) => foundation_i18n::text!(ctx, "Off · Managed by your organization"),
         None => foundation_i18n::text!(ctx, "Off · Change this setting"),
     };
     foundation_ui_runtime::html! {
-        <Stack align="start" spacing="6"><Text>{row}</Text><Text>{state}</Text></Stack>
+        <Stack align="start" spacing="6">
+            <Stack axis="horizontal" align="center" spacing="8">{row}{toggle}</Stack>
+            <Text class="explorer-story-preview-hint">{state}</Text>
+        </Stack>
     }
 }

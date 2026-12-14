@@ -44,30 +44,52 @@ pub(super) fn title(ctx: &Ctx) -> Cow<'static, str> {
     foundation_i18n::text!(ctx, "Tabs")
 }
 
-fn tab<const SERVER: bool>(
-    id: &'static str,
-    label: Cow<'static, str>,
-    key: &'static str,
-) -> NavigationTab {
+fn tab<const SERVER: bool>(id: &'static str, label: Cow<'static, str>) -> Tab {
     let action = if SERVER {
         typed_action_reference::<ServerSelect, String>()
     } else {
         typed_action_reference::<LocalSelect, String>()
     };
     let tab = Tab::new(id, label, action);
-    NavigationTab::new(key, if SERVER { tab.with_action_state() } else { tab })
+    if SERVER {
+        tab.with_action_state()
+    } else {
+        tab
+    }
+}
+
+fn selection_text(state: &State, ctx: &Ctx) -> Cow<'static, str> {
+    match state.selected {
+        "overview" => foundation_i18n::text!(ctx, "Overview is selected"),
+        _ => foundation_i18n::text!(ctx, "Details is selected"),
+    }
+}
+
+pub(super) fn preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+    let overview = tab::<SERVER>(OVERVIEW, foundation_i18n::text!(ctx, "Overview"))
+        .render("overview", state.selected == "overview");
+    let details = tab::<SERVER>(DETAILS, foundation_i18n::text!(ctx, "Details"))
+        .render("details", state.selected == "details");
+    let selected = selection_text(state, ctx);
+    foundation_ui_runtime::html! {
+        <Stack id="tabs-sample" align="start" spacing="8">
+            <SegmentedControl id="tabs-strip-sample" class="tabs-strip explorer-preview-tab-row" axis="horizontal" spacing="12">
+                {overview}{details}
+            </SegmentedControl>
+            <Text id={SELECTED}>{selected}</Text>
+        </Stack>
+    }
 }
 
 pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let overview_label = foundation_i18n::text!(ctx, "Overview");
     let details_label = foundation_i18n::text!(ctx, "Details");
     let choices = [
-        tab::<SERVER>(OVERVIEW, overview_label, "overview"),
-        tab::<SERVER>(DETAILS, details_label, "details"),
-        tab::<SERVER>(
-            "tabs-profile",
-            foundation_i18n::text!(ctx, "Profile"),
+        NavigationTab::new("overview", tab::<SERVER>(OVERVIEW, overview_label)),
+        NavigationTab::new("details", tab::<SERVER>(DETAILS, details_label)),
+        NavigationTab::new(
             "profile",
+            tab::<SERVER>("tabs-profile", foundation_i18n::text!(ctx, "Profile")),
         )
         .with_enabled(false),
     ];
@@ -96,10 +118,7 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         1,
         (&more, state.more),
     );
-    let selected = match state.selected {
-        "overview" => foundation_i18n::text!(ctx, "Overview is selected"),
-        _ => foundation_i18n::text!(ctx, "Details is selected"),
-    };
+    let selected = selection_text(state, ctx);
     let count = foundation_i18n::text!(ctx, "Tab changes: {count}", count = state.selections);
     foundation_ui_runtime::html! {
         <Stack id="tabs-sample" align="start" spacing="12">

@@ -9,7 +9,7 @@ use foundation_ui::{
 };
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 
 use super::Site;
@@ -58,7 +58,7 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         .attributes
         .push(("ewe:on:change".into(), action.clone().into()));
     let telephone = foundation_i18n::text!(ctx, "Phone number");
-    let phone = TextInput::new(PHONE, telephone)
+    let phone = TextInput::new(PHONE, telephone.clone())
         .with_phone_mask()
         .with_change(action.clone());
     let phone = if SERVER {
@@ -67,6 +67,8 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         phone
     };
     let phone = phone.render(state.phone.clone());
+    let raw_label = foundation_i18n::text!(ctx, "Raw digits");
+    let formatted_label = foundation_i18n::text!(ctx, "Formatted number");
     let raw = state.phone.clone();
     let formatted = PhoneMask::format(&raw);
     let reset = Button::new(RESET, foundation_i18n::text!(ctx, "Reset example"), action);
@@ -89,9 +91,9 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
             {visible_label}{input}
             <Text id={STATUS}>{status}</Text>
             <Text id={SUBMISSIONS}>{submissions}</Text>
-            {phone}
-            <Text id={PHONE_RAW}>{raw}</Text>
-            <Text id={PHONE_FORMATTED}>{formatted}</Text>
+            <Stack class="explorer-form-field"><Text>{telephone}</Text>{phone}</Stack>
+            <Stack class="explorer-form-field"><Text>{raw_label}</Text><Text id={PHONE_RAW}>{raw}</Text></Stack>
+            <Stack class="explorer-form-field"><Text>{formatted_label}</Text><Text id={PHONE_FORMATTED}>{formatted}</Text></Stack>
             {reset}
         </Stack>
     }

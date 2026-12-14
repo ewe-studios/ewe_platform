@@ -384,7 +384,7 @@ fn data_table<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         foundation_i18n::text!(ctx, "One batch loaded")
     };
     foundation_ui_runtime::html! {
-        <Stack><Stack height="164">{rows}</Stack>
+        <Stack class="explorer-detail-flow"><Stack id="data-table-sample-viewport" class="explorer-collection-rail" height="164">{rows}</Stack>
             <Text id="data-table-selection">{summary}</Text><Text id="data-table-loading">{loaded}</Text>{load}
         </Stack>
     }
@@ -395,9 +395,12 @@ fn search_field<const SERVER: bool>(
     value: &str,
     label: impl Into<HtmlText>,
 ) -> Html {
-    TextInput::new(name, label)
-        .with_change(row_action::<SERVER>())
-        .render(value.to_owned())
+    sample_actions::with_class(
+        TextInput::new(name, label)
+            .with_change(row_action::<SERVER>())
+            .render(value.to_owned()),
+        "explorer-detail-field",
+    )
 }
 
 fn empty<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
@@ -566,7 +569,7 @@ fn table<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         "change-style",
         foundation_i18n::text!(ctx, "Change table style"),
     );
-    foundation_ui_runtime::html! { <Stack>{table}<Text id="table-style">{style}</Text>{change}</Stack> }
+    foundation_ui_runtime::html! { <Stack class="explorer-collection-rail explorer-detail-flow">{table}<Text id="table-style">{style}</Text>{change}</Stack> }
 }
 
 fn tree<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
@@ -671,7 +674,7 @@ fn virtual_sample<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let viewport_height = (ROW_HEIGHT.get() as usize * ROW_LIMIT.get()).to_string();
     foundation_ui_runtime::html! {
         <Stack>{restore}{top}{next}{reset}<Text id="virtual-list-current">{summary}</Text>
-            <Stack height={viewport_height}>{rows}</Stack>
+            <Stack class="explorer-collection-rail" height={viewport_height}>{rows}</Stack>
         </Stack>
     }
 }

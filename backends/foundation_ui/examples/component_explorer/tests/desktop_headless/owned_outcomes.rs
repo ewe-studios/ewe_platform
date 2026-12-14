@@ -229,6 +229,17 @@ const PANELS: &[(&str, &[Step])] = &[
         "Dialog",
         &[
             Tap("dialog-share-open"),
+            Text("dialog-share-file-size", "2.4 MB"),
+            Text("dialog-share-recipient", "Maya Chen"),
+            Text(
+                "dialog-share-notice",
+                "This demo keeps the file on this device.",
+            ),
+            Label("dialog-share-close", "Close dialog"),
+            Class("dialog-share-note", "explorer-share-note"),
+            Tap("dialog-share-close"),
+            Absent("dialog-share-body"),
+            Tap("dialog-share-open"),
             Tap("dialog-share-access"),
             Tap("dialog-share-edit"),
             Tap("dialog-share-cancel"),
@@ -518,5 +529,115 @@ async fn nine_owned_workflow_outcomes_hold_locally_and_on_the_server() {
             catalog.exercise(steps).await;
             catalog.tap("show-catalog").await;
         }
+    }
+}
+
+#[valtron_test]
+async fn story_category_has_descriptions_and_survives_back_in_both_modes() {
+    for server in [false, true] {
+        let mut catalog = Catalog::open(server).await;
+        catalog.tap("catalog-stories").await;
+        catalog
+            .exercise(&[
+                Text(
+                    "story-description-product-updates",
+                    "Choose whether to receive product updates.",
+                ),
+                Tap("story-category"),
+                Tap("story-category-collections"),
+                Present("story-card-collection-long"),
+                Absent("story-card-product-updates"),
+                Tap("collection-long"),
+                Tap("show-catalog"),
+                Present("story-card-collection-long"),
+                Absent("story-card-product-updates"),
+                Tap("story-category"),
+                Tap("story-category-all"),
+                Present("story-card-product-updates"),
+            ])
+            .await;
+    }
+}
+
+#[valtron_test]
+async fn gallery_share_opens_the_sample_dialog_in_both_modes() {
+    for server in [false, true] {
+        let mut catalog = Catalog::open(server).await;
+        catalog
+            .exercise(&[
+                Tap("gallery-dialog-share-open"),
+                Text("gallery-dialog-share-file-size", "2.4 MB"),
+                Tap("gallery-dialog-share-cancel"),
+                Absent("gallery-dialog-share-body"),
+            ])
+            .await;
+    }
+}
+
+#[valtron_test]
+async fn share_dialog_fits_the_viewport_and_restores_the_opener() {
+    for server in [false, true] {
+        let mut explorer = super::explorer(server).await;
+        assert!(explorer.enter_named("Dialog"));
+        assert!(explorer.enter_named("dialog-share-open"));
+        let body = explorer
+            .named_bounds("dialog-share-body")
+            .expect("Lay out Share body");
+        let note = explorer
+            .named_bounds("dialog-share-note")
+            .expect("Lay out Share note");
+        let file = explorer
+            .named_bounds("dialog-share-file")
+            .expect("Lay out Share file");
+        let close = explorer
+            .named_bounds("dialog-share-close")
+            .expect("Lay out Close");
+        let cancel = explorer
+            .named_bounds("dialog-share-cancel")
+            .expect("Lay out Cancel");
+        let share = explorer
+            .named_bounds("dialog-share-confirm")
+            .expect("Lay out Share");
+        let minimum_target = super::px(44.);
+        assert!(
+            note.size.width >= super::px(360.),
+            "Give the note the form width"
+        );
+        assert!(
+            file.origin.y < note.origin.y,
+            "Place the file above the note"
+        );
+        assert!(close.size.height >= minimum_target);
+        assert!(cancel.size.height >= minimum_target);
+        assert!(share.size.height >= minimum_target);
+        assert!(share.center().x > body.center().x);
+        assert!(share.center().x > cancel.center().x);
+        explorer.resize(super::size(super::px(640.), super::px(720.)));
+        let narrow = explorer
+            .named_bounds("dialog-share-note")
+            .expect("Lay out the narrow note");
+        assert!(narrow.size.width >= super::px(300.));
+        assert!(narrow.origin.x >= super::px(0.));
+        assert!(narrow.origin.x + narrow.size.width <= super::px(640.));
+        assert!(explorer.enter_named("dialog-share-close"));
+        assert!(explorer.named_bounds("dialog-share-body").is_none());
+        assert_eq!(
+            explorer.focused_name().as_deref(),
+            Some("dialog-share-open")
+        );
+        assert!(explorer.enter_named("dialog-share-open"));
+        assert!(explorer.enter_named("dialog-share-access"));
+        assert!(explorer.enter_named("dialog-share-edit"));
+        explorer.press_key("escape");
+        assert!(explorer.named_bounds("dialog-share-body").is_none());
+        assert_eq!(
+            explorer.focused_name().as_deref(),
+            Some("dialog-share-open")
+        );
+        assert!(explorer.enter_named("dialog-share-open"));
+        assert_eq!(
+            explorer.named_text("dialog-share-access").as_deref(),
+            Some("Can view")
+        );
     }
 }

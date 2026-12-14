@@ -118,7 +118,7 @@ body:has(.explorer-shell) {
 
 .explorer-shell #component-search,
 .explorer-shell #story-search,
-.explorer-shell #gallery-category {
+.explorer-shell :is(#gallery-category, #story-category) {
   box-sizing: border-box;
   inline-size: 100%;
   min-block-size: 48px;
@@ -136,7 +136,7 @@ body:has(.explorer-shell) {
 .explorer-shell #story-search::placeholder { color: var(--gallery-muted); }
 
 .explorer-category { position: relative; }
-.explorer-shell #gallery-category::after {
+.explorer-shell :is(#gallery-category, #story-category)::after {
   content: "";
   position: absolute;
   inset-inline-end: 1rem;

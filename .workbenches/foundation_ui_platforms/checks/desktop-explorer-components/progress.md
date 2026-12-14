@@ -41,3 +41,62 @@ The macOS live acceptance target compiles with `--no-run`.
 The capture sweep is available for the separate review. No review window was opened for this verification.
 The extra Linux live acceptance compile exhausts space in the isolated fixture while building the native static archive.
 The Linux simulated desktop and Integration results above are complete.
+
+## Native visual corrections
+
+Reviewed the dark macOS capture at signed application revision `c60c0c8d9eef`.
+The sweep recorded all 28 owned component details and nine workflow details.
+The Share modal and access menu have separate captures in the same sweep.
+
+| Review area | Evidence and correction |
+| --- | --- |
+| Share | Dark text on a dark modal made the form hard to read. Add a contrasting foreground and the approved file, recipient, access, note and action rows. Open the same named sample form from the gallery and detail. [#2413](https://github.com/ewe-studios/ewe_platform/issues/2413) |
+| Stories | Nine workflow details used a white surface in dark mode. Apply the native theme. Give each case a short title and description. Preserve the selected category and existing route on Back. [#2414](https://github.com/ewe-studios/ewe_platform/issues/2414) |
+| Component details | Collection cells touched and short control widths hid sample structure. Give the collection rail and message edit areas usable widths. Preserve the named scroll and row actions. |
+
+The visual source is [the Share design](../../design/share/desktop.png) and
+[the Stories design](../../design/stories/gallery.png). The coordinated capture
+sweep must verify the new light and dark layouts after the behavior tests pass.
+
+The second dark macOS sweep captured all 84 component details and all 28
+workflow details at 1320 by 1000 and 640 by 760 pixels. The Share form and
+access menu fit in both windows. The file, recipient, note, Cancel and Share
+stay visible. The capture also showed a joined sentence and a tight access
+chevron. Use one localized notice sentence and add space around the chevron.
+A separate light capture is pending.
+
+The first corrected Linux snapshot passes all 59 simulated desktop checks.
+Integration finds an assertion that scans the entire wire tree for the words
+Product updates. The words now name a separate Story card. Scope the check to
+the named Switch detail. Its targeted macOS rerun passes.
+### Verified desktop results
+
+The corrected source snapshot passes 44 integration and 60 simulated desktop
+tests on macOS and Dark Tower Linux. No test is ignored. Both hosts use
+`desktop-headless-acceptance` for the two Explorer targets. All 39 changed
+runtime, test and asset paths have matching SHA-256 file hashes.
+
+The Mac review recaptures 84 components and 28 Stories in each of two dark
+desktop windows. The window sizes are 1320 by 1000 and 640 by 760 pixels.
+Share and its access menu stay readable in both sizes. Both capture runs verify
+all 47 scoped source and record hashes before releasing the window.
+
+### Earlier Windows snapshot
+
+The Windows jobs use signed revision `c60c0c8d9eef7a240522f2cdef835cbc481da6cf`.
+The [native job](https://github.com/ewe-studios/ewe_platform/actions/runs/49386326494/job/152017268756)
+passes 81 Language, 67 Visual and 43 integration tests. It also passes the
+two Hello, four Greeting and three inspection tests. All four regular package
+feature sets pass. Three hardware cases remain ignored in the Android feature set.
+
+The [Explorer job](https://github.com/ewe-studios/ewe_platform/actions/runs/49386326494/job/152017268637)
+passes 42 regular integration and 50 simulated desktop tests. Its isolated
+live acceptance target fails in four child runs. The Local and Server
+language cases report an unavailable action. French and Arabic files-first
+runs time out before the held reply reaches the probe. Both language-first
+cases and the Stories scroll case pass.
+
+At the same earlier revision, the [hosted Linux desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/49386326494/job/152017268608)
+passes both X11 and Wayland sessions. Each session passes all four locale and
+overlap-order cases, the Local and Server language cases, the Stories scroll
+case and 50 simulated Explorer tests.

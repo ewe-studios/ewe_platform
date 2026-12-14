@@ -15,7 +15,7 @@ use foundation_ui_runtime::{
 use foundation_ui_wire::{ErrorCode, MountSurface};
 
 use crate::{
-    catalog::Section,
+    catalog::{Section, StoryCategory},
     collection::Collection,
     interrupt::Interruption,
     language::{self, LanguageCase, LanguageState},
@@ -87,6 +87,8 @@ pub(super) struct Document {
     pub(super) category: Option<panels::Category>,
     pub(super) category_open: bool,
     pub(super) story_search: String,
+    pub(super) story_category: Option<StoryCategory>,
+    pub(super) story_category_open: bool,
     pub(super) selected_panel: Option<&'static str>,
     pub(super) panel_state: panels::State,
     pub(super) panel_open: bool,
@@ -105,6 +107,8 @@ impl Document {
             category: None,
             category_open: false,
             story_search: String::new(),
+            story_category: None,
+            story_category_open: false,
             selected_panel: None,
             panel_state: panels::State::default(),
             panel_open: false,

@@ -1648,6 +1648,11 @@ fn render_modal(
             } else {
                 gpui::rgb(0xFFFFFF)
             })
+            .text_color(if viewport.dark {
+                gpui::rgb(0xF1F4FB)
+            } else {
+                gpui::rgb(0x17243B)
+            })
             .border_1()
             .border_color(gpui::rgb(0xDDD1DF)),
         node,
@@ -1878,6 +1883,15 @@ fn element_content(
         } else {
             shown.into_any_element()
         };
+        let search_icon = (node.kind() == NodeKind::SEARCH_INPUT
+            && style::value(node, &surface.utilities, "search-icon", viewport.dark)
+                == Some("true"))
+        .then(|| {
+            let color = style::value(node, &surface.utilities, "placeholder-color", viewport.dark)
+                .and_then(|color| Rgba::try_from(color).ok())
+                .unwrap_or_else(|| gpui::rgb(0x6e7c94));
+            render_search_icon(color)
+        });
         let mut field = style::apply(
             view.px_3()
                 .py_2()
@@ -1903,7 +1917,17 @@ fn element_content(
         } else {
             accessible_value.to_string()
         })
+        .children(
+            search_icon
+                .into_iter()
+                .map(|icon| div().flex_none().child(icon)),
+        )
         .child(shown);
+        if node.kind() == NodeKind::SEARCH_INPUT
+            && style::value(node, &surface.utilities, "search-icon", viewport.dark) == Some("true")
+        {
+            field = field.flex().items_center().gap_3();
+        }
         if accessible_value.is_empty() {
             if let Some(color) =
                 style::value(node, &surface.utilities, "placeholder-color", viewport.dark)
@@ -2321,6 +2345,9 @@ fn element_content(
             .role(Role::Label)
             .aria_label(node.label().unwrap_or(text).to_owned())
             .aria_value(text.to_owned());
+        if super::keyboard::has_class(node, "avatar-fallback") {
+            label = label.flex().items_center().justify_center();
+        }
         if super::keyboard::has_class(node, "spinner") {
             return Some(decorations::spinner(label, node, viewport.dark));
         }
@@ -2577,6 +2604,30 @@ fn render_switch(
     };
     let control = style::apply(presentation.render(), node, &surface.utilities, viewport);
     bind_checked_control(control, node, node.switch_action(), surface, cx)
+}
+
+fn render_search_icon(color: Rgba) -> AnyElement {
+    gpui::canvas(
+        |bounds, _, _| bounds,
+        move |_, bounds, window, _| {
+            let at = |x, y| bounds.origin + point(px(x), px(y));
+            let mut path = gpui::PathBuilder::stroke(px(1.5));
+            path.move_to(at(12.0, 7.0));
+            path.cubic_bezier_to(at(7.0, 12.0), at(12.0, 9.8), at(9.8, 12.0));
+            path.cubic_bezier_to(at(2.0, 7.0), at(4.2, 12.0), at(2.0, 9.8));
+            path.cubic_bezier_to(at(7.0, 2.0), at(2.0, 4.2), at(4.2, 2.0));
+            path.cubic_bezier_to(at(12.0, 7.0), at(9.8, 2.0), at(12.0, 4.2));
+            path.close();
+            path.move_to(at(10.6, 10.6));
+            path.line_to(at(15.0, 15.0));
+            if let Ok(path) = path.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .size(px(17.0))
+    .flex_none()
+    .into_any_element()
 }
 
 fn render_checkbox(

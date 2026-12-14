@@ -8,12 +8,12 @@ use foundation_ui::components::Tab;
 use foundation_ui_runtime::action::ActionError;
 use foundation_ui_runtime::{
     action::{ActionResult, Context, Interaction, Origin},
-    view::{core_kind, template_types::Html, typed_action_reference, RenderPlatform},
+    view::{RenderPlatform, core_kind, template_types::Html, typed_action_reference},
 };
 use foundation_ui_wire::{
-    vocab::{vocab_version, VocabVersion, VOCABULARY_VERSION, VOCAB_VERSIONS},
+    EventId, MountSurface, Platform, PropId,
+    vocab::{VOCAB_VERSIONS, VOCABULARY_VERSION, VocabVersion, vocab_version},
     writer::ClientCaps,
-    EventId, MountSurface, PropId,
 };
 
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
@@ -22,12 +22,14 @@ use crate::document::{initial_view, with_new_document};
 use crate::{
     collection,
     document::{
-        input_error, open_view, origin, render_context, uses_mounted_updates, with_state, Document,
+        Document, input_error, open_view, origin, render_context, uses_mounted_updates, with_state,
     },
     interrupt, language, message, order, panels, settings, visuals, workspace,
 };
 
 mod stories;
+
+pub(super) use stories::Category as StoryCategory;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) enum Section {
@@ -40,12 +42,16 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
     let render = ctx.inner();
     let locale = state.locale();
     let components = state.section == Section::Components;
-    let story_controls =
-        show_search.then(|| search_field::<SERVER>(Section::Stories, state, render));
+    let story_search = show_search.then(|| search_field::<SERVER>(Section::Stories, state, render));
+    let story_category = category_control::<SERVER>(state, render, Section::Stories);
     let story_content = stories::render::<SERVER>(state, render, ctx.surface());
     let component_content = components_view::<SERVER>(state, ctx, show_search);
     let title = section_title(state.section);
-    let intro = foundation_i18n::text!(render, "Preview a control, then open its full example.");
+    let intro = if components {
+        foundation_i18n::text!(render, "Preview a control, then open its full example.")
+    } else {
+        foundation_i18n::text!(render, "Choose a workflow and try its controls.")
+    };
     let choose = typed_action_reference::<SelectSection<SERVER>, String>();
     let components_label = foundation_i18n::text!(render, "Components");
     let stories_label = foundation_i18n::text!(render, "Stories");
@@ -60,14 +66,16 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
     foundation_ui_runtime::html! {
         <Stack id="component-catalog" class="explorer-shell" lang={locale.tag()} dir={locale.direction()}>
             <NavigationTitle id="catalog-title" class="explorer-heading">Component Explorer</NavigationTitle>
-            <Text class="explorer-intro">{intro}</Text>
+            <Text id="catalog-intro" class="explorer-intro">{intro}</Text>
             <SegmentedControl id="catalog-sections" class="explorer-sections tabs-strip" a11y_label="Catalog sections" axis="horizontal">
                 {components_tab}{stories_tab}
             </SegmentedControl>
             {title}
             <Stack id="component-section" class="explorer-component-section" hidden={!components}>{component_content}</Stack>
             <Stack id="story-section" class="explorer-story-section remembered-view" hidden={components}>
-                {story_controls}
+                <Stack id="story-catalog-controls" class="explorer-controls" axis="horizontal" spacing="16">
+                    {story_search}{story_category}
+                </Stack>
                 <Scroll id="story-results-scroll" class="explorer-results preserve-viewport">{story_content}</Scroll>
             </Stack>
         </Stack>
@@ -122,6 +130,7 @@ impl<const SERVER: bool> RenderPlatform for SelectSection<SERVER> {
                     "catalog-components",
                     "catalog-stories",
                     "catalog-section-title",
+                    "catalog-intro",
                     "component-section",
                     "story-section",
                 ],
@@ -133,7 +142,7 @@ impl<const SERVER: bool> RenderPlatform for SelectSection<SERVER> {
 fn components_view<const SERVER: bool>(state: &Document, ctx: &Context, interactive: bool) -> Html {
     let render = ctx.inner();
     let search = interactive.then(|| search_field::<SERVER>(Section::Components, state, render));
-    let category = category_control::<SERVER>(state, render);
+    let category = category_control::<SERVER>(state, render, Section::Components);
     let results = component_results::<SERVER>(state, ctx, interactive);
     let detail = panel_region::<SERVER>(state, ctx);
     foundation_ui_runtime::html! {
@@ -149,23 +158,56 @@ fn components_view<const SERVER: bool>(state: &Document, ctx: &Context, interact
     }
 }
 
-fn category_control<const SERVER: bool>(state: &Document, render: &Ctx) -> Html {
-    let summary = state.category.map_or_else(
-        || foundation_i18n::text!(render, "All categories"),
-        |category| category.label(render),
-    );
-    let choices = panels::Category::ALL.iter().map(|category| {
-        let name = format!("category-{}", category.key());
-        let label = category.label(render);
+fn category_control<const SERVER: bool>(state: &Document, render: &Ctx, section: Section) -> Html {
+    let all = foundation_i18n::text!(render, "All categories");
+    let (trigger, all_id, open, summary, options) = match section {
+        Section::Components => (
+            "gallery-category",
+            "category-all",
+            state.category_open,
+            state
+                .category
+                .map_or_else(|| all.clone(), |category| category.label(render)),
+            panels::Category::ALL
+                .into_iter()
+                .map(|category| {
+                    (
+                        format!("category-{}", category.key()),
+                        category.label(render),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        ),
+        Section::Stories => (
+            "story-category",
+            "story-category-all",
+            state.story_category_open,
+            state
+                .story_category
+                .map_or_else(|| all.clone(), |category| category.label(render)),
+            StoryCategory::ALL
+                .into_iter()
+                .map(|category| {
+                    (
+                        format!("story-category-{}", category.key()),
+                        category.label(render),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        ),
+    };
+    let choices = options.into_iter().map(|(name, label)| {
         foundation_ui_runtime::html! {
             <Button id={name.clone()} class="explorer-category-option" value={state.action_value(name)} on:tap={SelectCategory::<SERVER>}>{label}</Button>
         }
     }).collect::<Vec<_>>();
+    let control = format!("{trigger}-control");
+    let options = format!("{trigger}-options");
     foundation_ui_runtime::html! {
-        <Stack id="gallery-category-control" class="explorer-category">
-            <Button id="gallery-category" class="explorer-category-trigger" value={state.action_value("gallery-category")} on:tap={SelectCategory::<SERVER>}>{summary}</Button>
-            <Stack id="gallery-category-options" class="explorer-category-options" hidden={!state.category_open}>
-                <Button id="category-all" class="explorer-category-option" value={state.action_value("category-all")} on:tap={SelectCategory::<SERVER>}>All categories</Button>
+        <Stack id={control} class="explorer-category">
+            <Button id={trigger} class="explorer-category-trigger" value={state.action_value(trigger)} on:tap={SelectCategory::<SERVER>}>{summary}</Button>
+            <Stack id={options} class="explorer-category-options" hidden={!open}>
+                <Button id={all_id} class="explorer-category-option" value={state.action_value(all_id)} on:tap={SelectCategory::<SERVER>}>{all}</Button>
                 {choices}
             </Stack>
         </Stack>
@@ -186,39 +228,68 @@ impl<const SERVER: bool> RenderPlatform for SelectCategory<SERVER> {
     )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         with_state::<SERVER, _>(ctx, &event.input_value, |state, name| {
-            if state.section != Section::Components || state.panel_open {
+            if state.section == Section::Components && state.panel_open {
                 return Err(input_error(
                     "Open the component gallery to choose a category",
                 ));
             }
             state.check_event(name, &event)?;
-            if name == "gallery-category" {
-                state.category_open = !state.category_open;
-            } else {
-                state.category = if name == "category-all" {
-                    None
-                } else {
-                    let key = name
-                        .strip_prefix("category-")
-                        .ok_or_else(|| input_error("Choose a gallery category"))?;
-                    Some(
-                        panels::Category::ALL
-                            .into_iter()
-                            .find(|category| category.key() == key)
-                            .ok_or_else(|| input_error("Choose a gallery category"))?,
-                    )
-                };
-                state.category_open = false;
-                replace_results::<SERVER>(ctx, state)?;
-            }
+            let trigger = match state.section {
+                Section::Components => {
+                    match name {
+                        "gallery-category" => state.category_open = !state.category_open,
+                        _ => {
+                            state.category = if name == "category-all" {
+                                None
+                            } else {
+                                let key = name
+                                    .strip_prefix("category-")
+                                    .ok_or_else(|| input_error("Choose a component category"))?;
+                                Some(
+                                    panels::Category::ALL
+                                        .into_iter()
+                                        .find(|category| category.key() == key)
+                                        .ok_or_else(|| {
+                                            input_error("Choose a component category")
+                                        })?,
+                                )
+                            };
+                            state.category_open = false;
+                            replace_results::<SERVER>(ctx, state)?;
+                        }
+                    }
+                    "gallery-category"
+                }
+                Section::Stories => {
+                    match name {
+                        "story-category" => state.story_category_open = !state.story_category_open,
+                        _ => {
+                            state.story_category = if name == "story-category-all" {
+                                None
+                            } else {
+                                let key = name
+                                    .strip_prefix("story-category-")
+                                    .ok_or_else(|| input_error("Choose a story category"))?;
+                                Some(
+                                    StoryCategory::ALL
+                                        .into_iter()
+                                        .find(|category| category.key() == key)
+                                        .ok_or_else(|| input_error("Choose a story category"))?,
+                                )
+                            };
+                            state.story_category_open = false;
+                            replace_results::<SERVER>(ctx, state)?;
+                        }
+                    }
+                    "story-category"
+                }
+            };
             let render = render_context(ctx, state);
-            let controls = category_control::<SERVER>(state, render.inner());
-            state.mounted_view()?.refresh(
-                &render,
-                ctx.receiver(),
-                &controls,
-                &["gallery-category", "gallery-category-options"],
-            )
+            let controls = category_control::<SERVER>(state, render.inner(), state.section);
+            let options = format!("{trigger}-options");
+            state
+                .mounted_view()?
+                .refresh(&render, ctx.receiver(), &controls, &[trigger, &options])
         })?
     }
 }
@@ -443,9 +514,7 @@ pub(super) fn replace_sample_target<const SERVER: bool>(
         panels::Site::Preview => {
             panels::preview::<SERVER>(panel, state, render.inner(), render.surface())
         }
-        panels::Site::Detail => {
-            panels::render::<SERVER>(panel, state, render.inner(), render.surface())
-        }
+        panels::Site::Detail => detail_sample::<SERVER>(panel, state, &render),
     };
     let target = site.name(name);
     let content =
@@ -464,7 +533,23 @@ fn panel_region<const SERVER: bool>(state: &Document, render: &Context) -> Html 
     } else {
         None
     };
-    foundation_ui_runtime::html! { <Stack id="panel-region">{detail}</Stack> }
+    let desktop =
+        render.surface() == MountSurface::Native && render.platform() == Platform::Desktop;
+    let class = if desktop && detail.is_some() {
+        "explorer-panel-region"
+    } else {
+        ""
+    };
+    let detail = detail.map(|detail| {
+        if desktop {
+            foundation_ui_runtime::html! {
+                <Scroll id="panel-detail-scroll" class="explorer-results">{detail}</Scroll>
+            }
+        } else {
+            detail
+        }
+    });
+    foundation_ui_runtime::html! { <Stack id="panel-region" class={class}>{detail}</Stack> }
 }
 
 fn show_panel<const SERVER: bool>(ctx: &Context, state: &mut Document) -> ActionResult {
@@ -520,7 +605,7 @@ where
     let id = format!("related-{name}");
     foundation_ui_runtime::html! {
         <Stack id="related-story">
-            <Button id={id} value={state.action_value(name)} on:tap={V}>Open related story</Button>
+            <Button id={id} class="explorer-detail-link" value={state.action_value(name)} on:tap={V}>Open related story</Button>
         </Stack>
     }
 }
@@ -531,12 +616,16 @@ fn panel_detail<const SERVER: bool>(
     render: &Context,
 ) -> Html {
     let title = (panel.title)(render.inner());
+    let description = panel.description(render.inner());
     let content = panel_content::<SERVER>(panel, state, render);
     let related = related_story::<SERVER>(state, panel.related_story);
     foundation_ui_runtime::html! {
-        <Stack id="component-panel" align="start" spacing="12">
-            <Button id="panel-back" value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>Back to components</Button>
-            <SheetTitle id="panel-title">{title}</SheetTitle>
+        <Stack id="component-panel" class="explorer-detail" align="start">
+            <Button id="panel-back" class="explorer-detail-back" value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>Back to components</Button>
+            <Stack class="explorer-detail-heading" align="start">
+                <SheetTitle id="panel-title" class="explorer-detail-title">{title}</SheetTitle>
+                <Text class="explorer-detail-description">{description}</Text>
+            </Stack>
             {content}
             {related}
         </Stack>
@@ -548,8 +637,65 @@ fn panel_content<const SERVER: bool>(
     state: &Document,
     render: &Context,
 ) -> Html {
-    let content = panels::render::<SERVER>(panel, state, render.inner(), render.surface());
-    foundation_ui_runtime::html! { <Stack id="panel-content">{content}</Stack> }
+    let content = detail_sample::<SERVER>(panel, state, render);
+    foundation_ui_runtime::html! { <Stack id="panel-content" class="explorer-detail-sample">{content}</Stack> }
+}
+
+fn detail_sample<const SERVER: bool>(
+    panel: &panels::Panel,
+    state: &Document,
+    render: &Context,
+) -> Html {
+    let mut content = panels::render::<SERVER>(panel, state, render.inner(), render.surface());
+    if render.surface() == MountSurface::Native {
+        let form_flow = matches!(
+            panel.category,
+            panels::Category::Forms | panels::Category::Settings | panels::Category::Actions
+        );
+        native_sample_style(&mut content, form_flow);
+    }
+    content
+}
+
+/// Prepend the neutral detail style so that a sample can override it.
+pub(super) fn sample_class(view: &mut Html, class: &str) {
+    if let Some((_, current)) = view
+        .attributes
+        .iter_mut()
+        .find(|(name, _)| name.name() == Some("class"))
+    {
+        *current = format!("{class} {current}").into();
+    } else {
+        view.attributes
+            .push(("class".into(), class.to_owned().into()));
+    }
+}
+
+fn native_sample_style(view: &mut Html, form_flow: bool) {
+    let tag = view.tag.as_ref().and_then(|tag| tag.name());
+    let class = match tag {
+        Some("TextInput" | "SearchInput") => {
+            let compact = view.attributes.iter().any(|(name, value)| {
+                name.name() == Some("id") && value.as_ref() == "number-input-quantity"
+            });
+            Some(if compact {
+                "explorer-detail-field-compact"
+            } else {
+                "explorer-detail-field"
+            })
+        }
+        Some("Textarea") => Some("explorer-detail-textarea explorer-detail-field"),
+        Some("SubmitButton") => Some("explorer-detail-primary"),
+        Some("Button" | "CancelButton") => Some("explorer-detail-action"),
+        Some("Stack") if form_flow => Some("explorer-detail-flow"),
+        _ => None,
+    };
+    if let Some(class) = class {
+        sample_class(view, class);
+    }
+    for child in &mut view.children {
+        native_sample_style(child, form_flow);
+    }
 }
 
 pub(super) fn refresh_panel<const SERVER: bool>(
@@ -636,7 +782,11 @@ fn search_field<const SERVER: bool>(section: Section, state: &Document, render: 
             &state.component_search,
             "explorer-search explorer-controls-search",
         ),
-        Section::Stories => ("story-search", &state.story_search, "explorer-search"),
+        Section::Stories => (
+            "story-search",
+            &state.story_search,
+            "explorer-search explorer-controls-search",
+        ),
     };
     let action = if SERVER {
         typed_action_reference::<ServerSearch, String>()
@@ -644,6 +794,10 @@ fn search_field<const SERVER: bool>(section: Section, state: &Document, render: 
         typed_action_reference::<LocalSearch, String>()
     };
     let name = foundation_i18n::text!(render, "Find in this section");
+    let placeholder = match section {
+        Section::Components => foundation_i18n::text!(render, "Find a component"),
+        Section::Stories => foundation_i18n::text!(render, "Find a story"),
+    };
     Html::view_element(
         "SearchInput",
         vec![
@@ -651,7 +805,7 @@ fn search_field<const SERVER: bool>(section: Section, state: &Document, render: 
             ("class".into(), classes.into()),
             ("value".into(), query.clone().into()),
             ("a11y_label".into(), name.clone().into()),
-            ("placeholder".into(), name.into()),
+            ("placeholder".into(), placeholder.into()),
             ("ewe:on:change".into(), action.into()),
         ],
         SERVER,

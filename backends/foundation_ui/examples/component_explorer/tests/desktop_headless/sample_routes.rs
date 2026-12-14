@@ -342,3 +342,83 @@ async fn image_detail_browses_past_an_unavailable_second_image() {
         );
     }
 }
+
+// WHY: The Tabs preview must fit alongside the other gallery samples.
+// WHAT: Keep two working tabs on one line and leave More and Profile in the detail.
+#[valtron_test]
+async fn tabs_preview_shows_two_interactive_choices_in_one_row() {
+    for server in [false, true] {
+        let mut desktop = explorer(server).await;
+        assert!(desktop.enter_named("catalog-components"));
+        let overview = desktop.named_bounds("gallery-tabs-overview").unwrap();
+        let details = desktop.named_bounds("gallery-tabs-details").unwrap();
+        assert_eq!(overview.origin.y, details.origin.y);
+        assert!(details.left() >= overview.right() + px(8.));
+        assert!(desktop.named_bounds("gallery-tabs-more").is_none());
+        assert!(desktop.named_bounds("gallery-tabs-profile").is_none());
+        assert!(desktop.enter_named("gallery-tabs-details"));
+        assert_eq!(
+            desktop.named_text("gallery-tabs-selected").as_deref(),
+            Some("Details is selected")
+        );
+        assert!(desktop.enter_named("Tabs"));
+        assert!(desktop.named_bounds("tabs-profile").is_some());
+    }
+}
+
+// WHY: The language cards preview different results from the same command.
+// WHAT: Read the translated value, fallback value, and refreshed list row on their own cards.
+#[valtron_test]
+async fn language_story_previews_show_the_outcome_specific_examples() {
+    for server in [false, true] {
+        let mut desktop = explorer(server).await;
+        assert!(desktop.enter_named("catalog-stories"));
+        for (name, value) in [
+            ("story-preview-focused-command-secondary", "Fichier"),
+            ("story-preview-missing-command-fallback", "File"),
+            ("story-preview-updated-list-update", "Archive"),
+            ("story-preview-concurrent-list-update", "Archive"),
+            ("story-preview-photo-order-secondary", "5枚中2枚目"),
+            ("story-preview-private-name-value", "File {draft}"),
+            ("story-preview-missing-counter-fallback", "Photo 2 of 5"),
+        ] {
+            assert_eq!(desktop.named_text(name).as_deref(), Some(value), "{name}");
+        }
+    }
+}
+
+// WHY: The named glyph and portrait are controls with small media samples.
+// WHAT: Constrain both images and give the chart Story a readable image area.
+#[valtron_test]
+async fn media_samples_fit_their_native_roles_and_story_layout() {
+    for server in [false, true] {
+        let mut desktop = explorer(server).await;
+        assert!(desktop.enter_named("catalog-components"));
+        assert!(desktop.enter_named("Avatar"));
+        let avatar = desktop.named_bounds("avatar-jason").unwrap();
+        assert!(
+            avatar.size.width <= px(64.) && avatar.size.height <= px(64.),
+            "{avatar:?}"
+        );
+        assert!(desktop
+            .resolved_image_path("avatar-jason")
+            .unwrap()
+            .ends_with("avatar-jason.png"));
+        assert!(desktop.enter_named("panel-back"));
+        assert!(desktop.enter_named("Icon"));
+        let glyph = desktop.named_bounds("icon-named-search").unwrap();
+        assert!(
+            glyph.size.width <= px(40.) && glyph.size.height <= px(40.),
+            "{glyph:?}"
+        );
+        assert!(desktop.enter_named("panel-back"));
+        assert!(desktop.enter_named("catalog-stories"));
+        assert!(desktop.enter_named("visual-next-image"));
+        let chart = desktop.named_bounds("visual-image").unwrap();
+        assert!(
+            chart.size.width >= px(180.) && chart.size.height >= px(100.),
+            "{chart:?}"
+        );
+        assert!(desktop.resolved_image_path("visual-image").is_some());
+    }
+}

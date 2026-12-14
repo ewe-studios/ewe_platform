@@ -616,3 +616,112 @@ async fn checkbox_related_story_preserves_mixed_state_and_returns_to_its_card() 
         assert_eq!(desktop.focused_name().as_deref(), Some("Checkbox"));
     }
 }
+
+#[valtron_test]
+async fn settings_and_forms_details_use_readable_fields_in_both_modes() {
+    for server in [false, true] {
+        let mut desktop = open_panel(server, "Form").await;
+        desktop.resize(foundation_ui_native::desktop::size(px(1320.), px(1000.)));
+        let email = desktop.named_bounds("form-email").unwrap();
+        assert!(
+            (px(280.)..=px(400.)).contains(&email.size.width),
+            "Form email width: {email:?}"
+        );
+        assert!(email.size.height >= px(44.), "Form email height: {email:?}");
+        activate(&mut desktop, "panel-back");
+        activate(&mut desktop, "catalog-stories");
+        activate(&mut desktop, "quantity-range");
+        for name in ["customer-name", "order-quantity"] {
+            let bounds = desktop.named_bounds(name).unwrap();
+            assert!(
+                (px(280.)..=px(400.)).contains(&bounds.size.width),
+                "{name}: {bounds:?}"
+            );
+            assert!(bounds.size.height >= px(44.), "{name}: {bounds:?}");
+        }
+        desktop.resize(foundation_ui_native::desktop::size(px(390.), px(740.)));
+        let name = desktop.named_bounds("customer-name").unwrap();
+        assert!(
+            name.size.width >= px(250.) && name.right() <= px(390.),
+            "{name:?}"
+        );
+    }
+}
+
+#[valtron_test]
+async fn calendar_detail_scrolls_to_the_last_date_in_a_narrow_window() {
+    use gpui::{ScrollDelta, ScrollEvent, point, size};
+
+    for server in [false, true] {
+        let mut desktop = open_panel(server, "Calendar").await;
+        desktop.resize(size(px(640.), px(760.)));
+        let first = desktop.named_bounds("calendar-days-2028-02-01").unwrap();
+        let last = "calendar-days-2028-03-31";
+        desktop.scroll_event(ScrollEvent {
+            position: first.center(),
+            delta: ScrollDelta::Pixels(point(px(0.), px(-900.))),
+            ..Default::default()
+        });
+        let last_bounds = desktop.named_bounds(last).unwrap();
+        assert!(
+            last_bounds.bottom() <= px(760.),
+            "Last date: {last_bounds:?}"
+        );
+        click(&mut desktop, last);
+        assert_eq!(desktop.selected_flag(last), Some(true));
+
+        let last_bounds = desktop.named_bounds(last).unwrap();
+        desktop.scroll_event(ScrollEvent {
+            position: last_bounds.center(),
+            delta: ScrollDelta::Pixels(point(px(0.), px(900.))),
+            ..Default::default()
+        });
+        click(&mut desktop, "panel-back");
+        assert_eq!(desktop.focused_name().as_deref(), Some("Calendar"));
+    }
+}
+
+#[valtron_test]
+async fn calendar_detail_aligns_weekday_columns_in_two_months() {
+    for server in [false, true] {
+        let mut desktop = open_panel(server, "Calendar").await;
+        let first = desktop.named_bounds("calendar-days-2028-02-01").unwrap();
+        let next = desktop.named_bounds("calendar-days-2028-02-02").unwrap();
+        let following_week = desktop.named_bounds("calendar-days-2028-02-08").unwrap();
+        assert_eq!(first.top(), next.top());
+        assert!(first.left() < next.left());
+        assert_eq!(first.left(), following_week.left());
+        assert!(first.top() < following_week.top());
+        assert!(desktop.focus_named("calendar-days-2028-02-29"));
+        desktop.press_key("right");
+        assert_eq!(
+            desktop.focused_name().as_deref(),
+            Some("calendar-days-2028-03-01")
+        );
+        desktop.press_key("enter");
+        desktop.redraw();
+        assert_eq!(
+            desktop.selected_flag("calendar-days-2028-03-01"),
+            Some(true)
+        );
+        assert!(!desktop.focus_named("calendar-days-2028-03-02"));
+    }
+}
+
+#[valtron_test]
+async fn catalog_categories_remain_independent_between_sections() {
+    for server in [false, true] {
+        let mut desktop = explorer(server).await;
+        activate(&mut desktop, "gallery-category");
+        activate(&mut desktop, "category-settings");
+        activate(&mut desktop, "catalog-stories");
+        activate(&mut desktop, "story-category");
+        activate(&mut desktop, "story-category-forms");
+        assert!(desktop.named_bounds("quantity-range").is_some());
+        assert!(desktop.named_bounds("product-updates").is_none());
+        activate(&mut desktop, "catalog-components");
+        expect_text(&mut desktop, "gallery-category", "Settings");
+        activate(&mut desktop, "catalog-stories");
+        expect_text(&mut desktop, "story-category", "Forms");
+    }
+}

@@ -9,7 +9,7 @@ use foundation_ui_runtime::{
     view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
-use super::Site;
+use super::{sample_actions::with_class, Site};
 
 mod share;
 
@@ -67,7 +67,10 @@ fn dialog_slot<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         } else {
             reply
         };
-        let reply = reply.render(state.form_value.clone());
+        let reply = with_class(
+            reply.render(state.form_value.clone()),
+            "explorer-detail-field",
+        );
         let close = close_button::<SERVER>(ctx);
         let content = foundation_ui_runtime::html! {
             <Stack id="dialog-content" align="start" spacing="12">
@@ -91,7 +94,7 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     } else {
         draft
     };
-    let draft = draft.render(state.draft.clone());
+    let draft = with_class(draft.render(state.draft.clone()), "explorer-detail-field");
     let draft_status = foundation_i18n::text!(ctx, "Draft: {draft}", draft = state.draft.as_str());
     let open = if state.open {
         None
@@ -106,7 +109,7 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let slot = dialog_slot::<SERVER>(state, ctx);
     let share = share::render::<SERVER>(&state.share, ctx);
     foundation_ui_runtime::html! {
-        <Stack id="dialog-sample" align="start" spacing="12">
+        <Stack id="dialog-sample" class="explorer-detail-flow" align="start" spacing="12">
             <Stack align="start" spacing="8"><Text>{draft_label}</Text>{draft}</Stack>
             <Text id={DRAFT_STATUS}>{draft_status}</Text>
             {open}{slot}{share}
@@ -122,24 +125,19 @@ pub(super) fn preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         foundation_i18n::text!(ctx, "Choose who can open the file.")
     };
     let cancel = foundation_i18n::text!(ctx, "Cancel");
-    let share = foundation_i18n::text!(ctx, "Share file");
     let cancel = Button::new(PREVIEW_CANCEL, cancel, activation::<SERVER>());
-    let share = Button::new(OPEN, share, activation::<SERVER>());
-    let (cancel, share) = if SERVER {
-        (
-            cancel.with_action_state().render(!state.preview_cancelled),
-            share.with_action_state().render(true),
-        )
+    let cancel = if SERVER {
+        cancel.with_action_state()
     } else {
-        (cancel.render(!state.preview_cancelled), share.render(true))
+        cancel
     };
-    let slot = dialog_slot::<SERVER>(state, ctx);
+    let preview =
+        share::preview::<SERVER>(&state.share, ctx, cancel.render(!state.preview_cancelled));
     foundation_ui_runtime::html! {
         <Stack id={PREVIEW_SAMPLE} class="explorer-dialog-preview" spacing="6">
             <Text class="explorer-dialog-title">{title}</Text>
             <Text class="explorer-dialog-description">{instruction}</Text>
-            <Stack axis="horizontal" class="explorer-dialog-actions">{cancel}{share}</Stack>
-            {slot}
+            {preview}
         </Stack>
     }
 }

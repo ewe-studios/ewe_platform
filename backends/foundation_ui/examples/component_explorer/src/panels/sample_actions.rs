@@ -8,12 +8,25 @@ use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{typed_action_reference, RenderPlatform},
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
 use crate::document::{input_error, with_state, Document};
 
 use super::Site;
+
+pub(super) fn with_class(mut node: Html, classes: &'static str) -> Html {
+    if let Some((_, current)) = node
+        .attributes
+        .iter_mut()
+        .find(|(name, _)| name.name() == Some("class"))
+    {
+        *current = format!("{} {classes}", current.as_ref()).into();
+    } else {
+        node.attributes.push(("class".into(), classes.into()));
+    }
+    node
+}
 
 pub(super) enum Update {
     None,

@@ -25,3 +25,21 @@ Opening the second action changes its binding. Replace the named sample when the
 
 An archive with fixed old file times can leave a stale native artifact in the Cargo target.
 The Linux verification archive uses current source times and checks each file digest before the build.
+
+## Native modal and workflow theme
+
+The operating surface mounts modal layers outside the catalog markup. A modal
+needs its own readable foreground in each theme. The example manifest sets the
+Share card colors and spacing. The native host sets the default modal foreground.
+
+Render the Share sample from both entry points. Use the preview namespace for
+its gallery copy so that closing it restores the relevant opener.
+
+A Story route replaces the visible catalog. Give the route root its own theme.
+Keep the original translated title searchable when the card uses shorter text.
+
+The markup macro can join sentences split across tokens. Use one translation
+expression for the Share notice to preserve its spacing.
+
+A wire snapshot can contain more than one named sample. Scope a label assertion
+to the component under test when a Story uses the same visible title.

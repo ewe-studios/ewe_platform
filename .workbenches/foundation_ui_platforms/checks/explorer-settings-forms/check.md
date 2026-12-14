@@ -18,6 +18,11 @@ cargo test --locked --offline --profile uat -p component_explorer \
 - Open each Settings and Forms component. Check its named controls and result in both delivery modes.
 - Check original case routes and return to the selected catalog section.
 - Change an InputGroup draft. Check that the gallery preview shows it after Back.
+- Check the minimum and maximum field widths and the minimum height in the detail and quantity case.
+  Resize to a narrow window and check containment.
+- Check that February and March dates follow the weekday columns. Move focus across the month boundary and skip the disabled date.
+  In a 640 by 760 pixel window, wheel to March 31 and select it. Wheel back to Back and check card focus.
+- Select a category in each catalog section. Switch sections and check that each selection stays active.
 - Check that an older Android connection can use Menu. Check that Combobox shows an update notice.
 
 The desktop acceptance target uses a simulated window. It sends keys and pointer actions to that window.

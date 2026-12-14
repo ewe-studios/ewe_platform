@@ -7,4 +7,5 @@ pub const MEDIA_FILES: &[&str] = &[
     "shares.png",
     "search.svg",
     "invalid-portrait.png",
+    "avatar-jason.png",
 ];

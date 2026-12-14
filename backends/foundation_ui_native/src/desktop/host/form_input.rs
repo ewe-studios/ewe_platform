@@ -164,9 +164,10 @@ pub(super) fn calendar_tab_stop(root: &DesktopNode, node: &DesktopNode) -> Optio
         CALENDAR_CLASS,
         CALENDAR_DAY_CLASS,
     )?;
-    let selected =
-        controls(calendar, CALENDAR_DAY_CLASS).find(|day| day.tab_selected() == Some(true));
-    let first = selected.or_else(|| controls(calendar, CALENDAR_DAY_CLASS).next())?;
+    let selected = calendar_days(calendar)
+        .into_iter()
+        .find(|day| day.tab_selected() == Some(true));
+    let first = selected.or_else(|| calendar_days(calendar).into_iter().next())?;
     Some(first.id() == node.id())
 }
 
@@ -189,9 +190,12 @@ pub(super) fn calendar_key(root: &DesktopNode, focused: u32, key: &str) -> Optio
     let ordinal = |node: &DesktopNode| -> Option<u32> {
         Some(node.value()?.parse::<CalendarDate>().ok()?.day_number())
     };
-    let current = controls(calendar, CALENDAR_DAY_CLASS).find(|node| node.id() == focused)?;
+    let current = calendar_days(calendar)
+        .into_iter()
+        .find(|node| node.id() == focused)?;
     let requested = ordinal(current)?.checked_add_signed(delta)?;
-    controls(calendar, CALENDAR_DAY_CLASS)
+    calendar_days(calendar)
+        .into_iter()
         .filter_map(|day| {
             let index = ordinal(day)?;
             let is_candidate = if delta > 0 {
@@ -216,14 +220,40 @@ fn control_group<'a>(
         return None;
     }
     let direction = node.direction().unwrap_or(inherited);
-    if has_class(node, group_class)
-        && controls(node, control_class).any(|child| child.id() == focused)
-    {
-        return Some((node, direction));
+    if has_class(node, group_class) {
+        let contains = if control_class == CALENDAR_DAY_CLASS {
+            calendar_days(node)
+                .into_iter()
+                .any(|child| child.id() == focused)
+        } else {
+            controls(node, control_class).any(|child| child.id() == focused)
+        };
+        if contains {
+            return Some((node, direction));
+        }
     }
     node.children()
         .iter()
         .find_map(|child| control_group(child, focused, direction, group_class, control_class))
+}
+
+fn calendar_days(group: &DesktopNode) -> Vec<&DesktopNode> {
+    fn collect<'a>(group: &'a DesktopNode, days: &mut Vec<&'a DesktopNode>) {
+        for child in group.children() {
+            if child.is_hidden() || !child.is_enabled() {
+                continue;
+            }
+            if has_class(child, CALENDAR_DAY_CLASS) {
+                days.push(child);
+            } else if !has_class(child, CALENDAR_CLASS) {
+                collect(child, days);
+            }
+        }
+    }
+
+    let mut days = Vec::new();
+    collect(group, &mut days);
+    days
 }
 
 fn controls<'a>(

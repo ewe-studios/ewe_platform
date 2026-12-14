@@ -225,10 +225,18 @@ fn screen<const SERVER: bool>(
     let hidden_photos = active != WorkspaceTab::Photos;
     let hidden_other = !hidden_notes || !hidden_photos;
     let label = foundation_i18n::text!(ctx, "My notes");
-    let notes = TextInput::new("workspace-notes-draft", label).render("");
+    let mut notes = TextInput::new("workspace-notes-draft", label.clone()).render("");
+    notes.attributes.extend([
+        ("class".into(), "explorer-workspace-notes".into()),
+        ("placeholder".into(), label.into()),
+    ]);
     let count = foundation_i18n::text!(ctx, "Tab changes: {count}", count = workspace.changes);
     let title = workspace.case.title(ctx);
-    let root_class = responsive_web.then_some("workspace-responsive");
+    let root_class = if responsive_web {
+        "workspace-responsive explorer-story-screen"
+    } else {
+        "explorer-story-screen"
+    };
     let (tabs, menu) = if adaptive {
         (desktop_tabs::<SERVER>(document, workspace, ctx), None)
     } else {
@@ -266,7 +274,7 @@ fn screen<const SERVER: bool>(
     };
     foundation_ui_runtime::html! {
         <Stack id="workspace-case" class={root_class} lang={document.locale().tag()} dir={document.locale().direction()}>
-            <NavigationTitle>Workspace</NavigationTitle>
+            <NavigationTitle class="explorer-story-screen-title">Workspace</NavigationTitle>
             <Scroll>
                 <Stack align="start" padding="20" spacing="18">
                     <Button id="show-catalog" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>

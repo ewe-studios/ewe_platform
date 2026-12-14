@@ -11,8 +11,8 @@ use foundation_ui_runtime::{
 use foundation_ui_wire::{MountSurface, NodeKind};
 
 use crate::{
-    catalog::{refresh_panel, refresh_preview, replace_sample, Section},
-    document::{input_error, Document},
+    catalog::{Section, refresh_panel, refresh_preview, replace_sample},
+    document::{Document, input_error},
 };
 
 mod button;
@@ -277,6 +277,7 @@ pub(super) fn preview<const SERVER: bool>(
 ) -> Html {
     let mut view = match panel.sample {
         Sample::Button => button::preview::<SERVER>(&document.panel_state.button, ctx),
+        Sample::Tabs => tabs::preview::<SERVER>(&document.panel_state.tabs, ctx),
         Sample::Dialog => dialog::preview::<SERVER>(&document.panel_state.dialog, ctx),
         Sample::Family { renders, .. } => {
             family_view::<SERVER>(renders, panel.key, document, ctx, surface, Site::Preview)
@@ -301,14 +302,8 @@ pub(super) fn preview<const SERVER: bool>(
                 .attributes
                 .push(("class".into(), "explorer-preview-switch-container".into()));
         }
-        Sample::Tabs => {
-            view.children.truncate(2);
-            view.children[0]
-                .attributes
-                .push(("class".into(), "explorer-preview-tab-row".into()));
-        }
         Sample::Input => view.children.truncate(2),
-        Sample::Button | Sample::Dialog | Sample::Family { .. } => {}
+        Sample::Button | Sample::Dialog | Sample::Tabs | Sample::Family { .. } => {}
     }
     namespace_preview(&mut view);
     view
@@ -408,7 +403,9 @@ fn prefix_preview(view: &mut Html, names: &std::collections::BTreeSet<String>) {
                 *value = format!("gallery-{value}").into();
             }
             Some("drawing") => {
-                if let Some(mut drawing) = foundation_ui_wire::drawing::Drawing::from_attribute(value) {
+                if let Some(mut drawing) =
+                    foundation_ui_wire::drawing::Drawing::from_attribute(value)
+                {
                     for mark in &mut drawing.marks {
                         if names.contains(&mark.name) {
                             mark.name = format!("gallery-{}", mark.name);

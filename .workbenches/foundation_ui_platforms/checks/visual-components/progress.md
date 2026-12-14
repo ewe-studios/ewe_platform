@@ -159,3 +159,18 @@ Window 31298 captures 84 component details, 28 story details, and both galleries
 It captures the open Share dialog and its access menu.
 The report records the application revision, owned window, and patch hash.
 The updated harness builds with configurable action timing.
+
+The dark capture audit covers all 27 assigned panels and all 13 assigned Stories.
+The first three checks fail on the compact Tabs row, distinct Language previews, and media dimensions.
+The source changes keep the same control names, route names, and action values.
+The 14 Reveal Tab Focus fields show numbered hints. The Workspace notes field displays its input cue.
+
+The three macOS checks now pass in Local and signed Server delivery.
+They verify compact tab layout and activation, seven distinct Story previews, and published media dimensions.
+The keyboard run still reveals all 14 fields in both directions.
+The responsive Workspace run still moves the selected Notes tab without an extra selection.
+
+The 44-file visual snapshot uses signed base `2ee865605a5ddc602f1c214982abfcb17f469139`.
+Its manifest hash is `71a3e83a9fd6a3a3c2d4573bc89b31342290e6d2170da1d4c97d2ef83538b9ec`.
+The wide and narrow dark captures each include 84 component details, 28 Story details, and open Share.
+Both passes preserve all 44 source hashes. Each owned window closes before the next window opens.

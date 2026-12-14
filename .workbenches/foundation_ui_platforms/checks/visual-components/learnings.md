@@ -138,3 +138,21 @@ The next run starts with the open Components section.
 The test control distinguishes a busy surface from an unavailable action registry.
 The capture waits for the busy surface and records the named action if it fails.
 The guarded runner supplies the configured timeout. The review supplies a configured polling interval.
+
+The wide dark gallery shows Overview, Details, More, and Profile on separate preview rows.
+The compact preview renders Overview and Details together. The named detail retains both width modes.
+
+Three Language story cards originally show only File.
+The new previews show a translated command, its English fallback, or the changed Archive row.
+The other four Language previews show the corresponding command, list, counter, or private name.
+
+The original Avatar screenshot shows a chart at the available window width.
+The new 256-pixel sample portrait and named glyph fit their assigned control dimensions.
+The Visual story originally has an empty image area and a default white page.
+The shared Story theme and chart dimensions preserve the signed asset key and readable description.
+The Chart detail uses a responsive grid so users can compare multiple chart families at once.
+
+The wide capture shows touching tab titles and description labels after the first layout correction.
+The follow-up puts spacing on the actual segmented tab row and on each description pair.
+The portrait fits its role, but the first crop stays square and the fallback initials start at the upper left.
+The native image and text renderers apply the crop and center the named fallback text.

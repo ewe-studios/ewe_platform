@@ -112,10 +112,7 @@ async fn share_sample_changes_access_only_after_confirmation() {
         named(&store, "dialog-share-file")["text"],
         "Project brief.pdf"
     );
-    assert_eq!(
-        named(&store, "dialog-share-recipient")["text"],
-        "Morgan Lee"
-    );
+    assert_eq!(named(&store, "dialog-share-recipient")["text"], "Maya Chen");
     assert_eq!(named(&store, "dialog-share-access")["text"], "Can view");
     tap(&core, &mut store, "dialog-share-access").await;
     tap(&core, &mut store, "dialog-share-edit").await;

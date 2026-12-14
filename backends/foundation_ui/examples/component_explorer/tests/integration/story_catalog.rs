@@ -92,7 +92,14 @@ pub(super) fn expect_card_inventory(store: &RefStore) {
                 named(store, &format!("story-preview-{case}"))["kind"],
                 "STACK"
             );
-            assert_eq!(named(store, case)["kind"], "BUTTON");
+            let action = named(store, case);
+            assert_eq!(action["kind"], "BUTTON");
+            let title = named(store, &format!("story-title-{case}"));
+            let description = named(store, &format!("story-description-{case}"));
+            assert_eq!(action["props"]["A11Y_LABEL"], title["text"]);
+            assert!(description["text"]
+                .as_str()
+                .is_some_and(|text| !text.is_empty()));
         }
     }
 }

@@ -275,10 +275,10 @@ async fn icon_keeps_the_named_action_when_the_glyph_changes() {
     assert_eq!(changed_button.tap_action().unwrap().0, reference);
 }
 
-fn description_fixture() -> Html {
+fn description_fixture(vertical: bool) -> Html {
     let columns = NonZeroUsize::new(3).unwrap();
     DescriptionList::new("description-list", columns)
-        .with_appearance(true, true)
+        .with_appearance(vertical, true)
         .render(&[
             DescriptionEntry::Pair {
                 name: "owner-pair".into(),
@@ -302,7 +302,7 @@ fn description_fixture() -> Html {
 // WHAT: The desktop reads the same pairs in order and begins a new row after a separator.
 #[valtron_test]
 async fn description_list_preserves_named_pairs_and_separator_order() {
-    let (_, view) = mount(description_fixture()).await;
+    let (_, view) = mount(description_fixture(true)).await;
     let root = named(view.root(), "description-list").unwrap();
     let [first, separator, second] = root.children() else {
         panic!("Expected a first row, separator and second row");
@@ -313,6 +313,19 @@ async fn description_list_preserves_named_pairs_and_separator_order() {
     assert_eq!(size.name(), Some("size-pair"));
     assert_eq!(size.children()[0].text(), Some("Size"));
     assert_eq!(size.children()[1].text(), Some("3 MB"));
+}
+
+// WHY: Adjacent description words need a readable gap in either orientation.
+// WHAT: Read the spacing of the same named native value pair in both layouts.
+#[valtron_test]
+async fn description_list_separates_each_label_and_value() {
+    for (vertical, spacing) in [(false, 8.), (true, 4.)] {
+        let (_, view) = mount(description_fixture(vertical)).await;
+        let pair = named(view.root(), "owner-pair").unwrap();
+        assert_eq!(pair.spacing().map(|length| length.value), Some(spacing));
+        assert_eq!(pair.children()[0].text(), Some("Owner"));
+        assert_eq!(pair.children()[1].text(), Some("Research group"));
+    }
 }
 
 fn marker_fixture() -> Html {

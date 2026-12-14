@@ -85,6 +85,10 @@ pub(super) const CASES: &[VisualCase] = &[
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 pub(super) const ASSETS: &[(&str, &[u8])] = &[
     (
+        "/explorer-media/avatar-jason.png",
+        include_bytes!("../web/explorer-media/avatar-jason.png"),
+    ),
+    (
         "/explorer-media/visits.png",
         include_bytes!("../web/explorer-media/visits.png"),
     ),
@@ -172,7 +176,9 @@ impl Visuals {
 
 fn screen<const SERVER: bool>(state: &Document, visuals: Visuals, ctx: &Ctx) -> Html {
     let (source, label) = visuals.image(ctx);
-    let picture = Picture::new(IMAGE, label.clone()).render(source);
+    let picture = Picture::new(IMAGE, label.clone())
+        .with_utility_classes("explorer-case-picture")
+        .render(source);
     let current = visuals.current() + 1;
     let total = IMAGES.len();
     let position = foundation_i18n::text!(
@@ -186,8 +192,8 @@ fn screen<const SERVER: bool>(state: &Document, visuals: Visuals, ctx: &Ctx) -> 
     let can_advance = current < total;
     let can_change = current == 1 && !visuals.increased;
     foundation_ui_runtime::html! {
-        <Stack id="visual-case" lang={state.locale().tag()} dir={state.locale().direction()}>
-            <NavigationTitle>Visual information</NavigationTitle>
+        <Stack id="visual-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
+            <NavigationTitle class="explorer-story-screen-title">Visual information</NavigationTitle>
             <Scroll>
                 <Stack align="start" padding="20" spacing="14">
                     <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>

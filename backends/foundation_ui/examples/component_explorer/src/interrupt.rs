@@ -154,16 +154,19 @@ fn dialog<const SERVER: bool>(
 fn screen<const SERVER: bool>(state: &Document, interruption: Interruption, ctx: &Context) -> Html {
     let title = interruption.case.title(ctx.inner());
     let label = foundation_i18n::text!(ctx.inner(), "Message draft");
-    let draft = TextInput::new("interrupt-draft-input", label).render("");
+    let mut draft = TextInput::new("interrupt-draft-input", label).render("");
+    draft
+        .attributes
+        .push(("class".into(), "explorer-detail-field".into()));
     let slot = dialog::<SERVER>(state, interruption, ctx);
     let status = status(ctx, interruption);
     foundation_ui_runtime::html! {
-        <Stack id="interrupt-case" lang={state.locale().tag()} dir={state.locale().direction()}>
-            <NavigationTitle>Dialog</NavigationTitle>
+        <Stack id="interrupt-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
+            <NavigationTitle class="explorer-story-screen-title">Dialog</NavigationTitle>
             <Scroll>
-                <Stack align="start" padding="20" spacing="16">
-                    <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
-                    <SheetTitle>{title}</SheetTitle>
+                <Stack class="explorer-detail-flow" align="start" spacing="16">
+                    <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
+                    <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
                     <Text>Message draft</Text>
                     {draft}
                     <Button id="interrupt-open" value={state.action_value("open")} on:tap={Change::<SERVER>}>Open task options</Button>
@@ -284,13 +287,22 @@ pub(super) fn initial_frame(ctx: &Context, case: InterruptCase) -> ActionResult 
 }
 
 pub(super) fn preview(case: InterruptCase, ctx: &Ctx) -> Html {
-    let title = foundation_i18n::text!(ctx, "Task options");
-    let action = if case.allow_finish {
-        foundation_i18n::text!(ctx, "Finish task")
-    } else {
-        foundation_i18n::text!(ctx, "Keep editing")
+    let label = foundation_i18n::text!(ctx, "Message draft");
+    let mut draft = TextInput::new(format!("story-draft-{}", case.name), label).render_enabled(
+        foundation_i18n::text!(ctx, "Review the project brief."),
+        false,
+    );
+    draft
+        .attributes
+        .push(("class".into(), "explorer-preview-field".into()));
+    let status = match case.name {
+        "interrupt-draft" => foundation_i18n::text!(ctx, "Draft ready"),
+        "interrupt-cancel-task" => foundation_i18n::text!(ctx, "Task in progress"),
+        _ => foundation_i18n::text!(ctx, "Ready for a status update"),
     };
     foundation_ui_runtime::html! {
-        <Stack align="start" spacing="6"><Text>{title}</Text><Text>{action}</Text></Stack>
+        <Stack align="start" spacing="6">
+            {draft}<Text class="explorer-story-preview-hint">{status}</Text>
+        </Stack>
     }
 }

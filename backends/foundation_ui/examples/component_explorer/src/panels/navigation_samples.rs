@@ -692,25 +692,23 @@ fn reveal<const SERVER: bool>(state: &State, detail: bool) -> Html {
         .enumerate()
         .map(|(i, value)| {
             let number = i + 1;
-            let input = TextInput::new(
-                format!("reveal-tab-focus-field-{number}"),
-                format!("Field {number}"),
-            );
+            let label = format!("Field {number}");
+            let input = TextInput::new(format!("reveal-tab-focus-field-{number}"), label.clone())
+                .with_change(gesture_action::<SERVER>());
             let input = if SERVER {
                 input.with_action_state()
             } else {
                 input
             };
-            let mut input = input.render(value.clone());
-            input
-                .attributes
-                .push(("ewe:on:change".into(), gesture_action::<SERVER>().into()));
+            let mut input =
+                sample_actions::with_class(input.render(value.clone()), "explorer-reveal-field");
+            input.attributes.push(("placeholder".into(), label.into()));
             input
         })
         .collect();
     let demo = RevealTabFocus::new("reveal-tab-focus-scroll").render(fields);
     let height = if detail { "230" } else { "108" };
-    foundation_ui_runtime::html! { <Stack height={height}>{demo}</Stack> }
+    foundation_ui_runtime::html! { <Stack class="explorer-reveal-sample" height={height}>{demo}</Stack> }
 }
 
 fn checked_input(value: &str) -> Result<bool, ErrorTrace<ActionError>> {

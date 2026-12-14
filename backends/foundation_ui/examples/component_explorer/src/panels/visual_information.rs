@@ -39,6 +39,7 @@ const TREND: &str = "/explorer-media/trend.png";
 const SHARES: &str = "/explorer-media/shares.png";
 const UNAVAILABLE: &str = "/explorer-media/unavailable.png";
 const INVALID_PORTRAIT: &str = "/explorer-media/invalid-portrait.png";
+const PORTRAIT: &str = "/explorer-media/avatar-jason.png";
 
 #[derive(Clone, Copy, Debug, Default)]
 enum Loading {
@@ -216,6 +217,11 @@ fn picture<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
         .image_position
         .current(samples.len())
         .unwrap_or_default();
+    let size = if detail {
+        "explorer-case-picture"
+    } else {
+        "explorer-carousel-preview-image"
+    };
     let sample = |index: usize| {
         let (source, description) = &samples[index];
         if state.image_failed == Some(index) {
@@ -224,9 +230,9 @@ fn picture<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
                 "Image unavailable. {description}",
                 description = description
             );
-            image::picture_with_source(description, UNAVAILABLE)
+            image::picture_with_source(description, UNAVAILABLE, size)
         } else {
-            image::picture_with_source(description.clone(), source)
+            image::picture_with_source(description.clone(), source, size)
         }
     };
     let picture = if detail {
@@ -271,7 +277,7 @@ fn avatar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
         if state.avatar_failed {
             INVALID_PORTRAIT
         } else {
-            VISITS
+            PORTRAIT
         }
         .into(),
     ));
@@ -374,12 +380,20 @@ fn carousel<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html 
                 .collect(),
         );
     }
+    let image_class = if detail {
+        "explorer-carousel-image"
+    } else {
+        "explorer-carousel-preview-image"
+    };
     let items = [
         Picture::new("carousel-visits", "Daily visits")
+            .with_utility_classes(image_class)
             .render_with_description(Some(VISITS.into()), "carousel-visits-description"),
         Picture::new("carousel-trend", "An upward trend")
+            .with_utility_classes(image_class)
             .render_with_description(Some(TREND.into()), "carousel-trend-description"),
         Picture::new("carousel-shares", "Visits by source")
+            .with_utility_classes(image_class)
             .render_with_description(Some(SHARES.into()), "carousel-shares-description"),
     ];
     let page = state.carousel.current(3).unwrap_or_default() + 1;
@@ -422,11 +436,14 @@ fn chart<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
         "update",
         foundation_i18n::text!(ctx, "Increase Tuesday visits"),
     );
-    let other = detail.then(|| chart_families(tuesday as u32));
-    foundation_ui_runtime::html! { <Stack spacing="8">{signed}{update}{other}</Stack> }
+    if detail {
+        chart_families(tuesday as u32, signed, update)
+    } else {
+        foundation_ui_runtime::html! { <Stack spacing="8">{signed}{update}</Stack> }
+    }
 }
 
-fn chart_families(tuesday: u32) -> Html {
+fn chart_families(tuesday: u32, signed: Html, update: Html) -> Html {
     let categories = || {
         vec![
             ChartCategory::new("mon", "Monday"),
@@ -485,7 +502,19 @@ fn chart_families(tuesday: u32) -> Html {
         "Current week",
         vec![4, tuesday, 5],
     )]);
-    foundation_ui_runtime::html! { <Stack spacing="16">{radar}{line}{area}{stacked}{pie}{candles}{sankey}</Stack> }
+    let cards = [Some(radar), line, area, stacked, pie, candles, sankey]
+        .into_iter()
+        .map(|chart| {
+            let chart = chart.expect("Render the valid chart sample data");
+            foundation_ui_runtime::html! { <Stack class="explorer-chart-case" spacing="8">{chart}</Stack> }
+        })
+        .collect::<Vec<_>>();
+    foundation_ui_runtime::html! {
+        <Stack class="explorer-chart-cases">
+            <Stack class="explorer-chart-case" spacing="8">{signed}{update}</Stack>
+            {cards}
+        </Stack>
+    }
 }
 
 fn descriptions<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
@@ -561,7 +590,9 @@ fn icon<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
         foundation_i18n::text!(ctx, "Ready")
     };
     let asset = detail.then(|| {
-        Icon::new("icon-named-search", "Search icon").render("/explorer-media/search.svg")
+        Icon::new("icon-named-search", "Search icon")
+            .with_utility_classes("explorer-sample-icon")
+            .render("/explorer-media/search.svg")
     });
     foundation_ui_runtime::html! { <Stack spacing="8"><Stack axis="horizontal" spacing="8">{search}{replace}</Stack><Text id="icon-result">{result}</Text>{asset}</Stack> }
 }

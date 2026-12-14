@@ -5,9 +5,9 @@ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroU32};
 use foundation_context::Ctx;
 use foundation_ui::{
     components::{
-        menus::{DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
         ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, Slider, Switch,
         Toggle, Toolbar,
+        menus::{DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
     },
     shared::{
         slider::{SliderRange, SliderScale},
@@ -16,18 +16,18 @@ use foundation_ui::{
 };
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 use foundation_ui_wire::MountSurface;
 
 use crate::{
     catalog::replace_sample_target,
-    document::{input_error, with_state, Document},
+    document::{Document, input_error, with_state},
 };
 
 use super::{
-    sample_actions::{self, Family, Update},
     Category, Panel, Site,
+    sample_actions::{self, Family, Update},
 };
 
 #[derive(Debug, Default)]
@@ -359,11 +359,13 @@ fn keyboard_hint(id: &'static str, chord: &str, fallback: &'static str) -> Html 
             _ => OperatingSystem::Linux,
         };
         if let Ok(hint) = Kbd::parse(id, chord, os) {
-            return hint.render();
+            let mut keycap = hint.render();
+            crate::catalog::sample_class(&mut keycap, "explorer-keycap");
+            return keycap;
         }
     }
     let _ = chord;
-    foundation_ui_runtime::html! { <Text id={id}>{fallback}</Text> }
+    foundation_ui_runtime::html! { <Text id={id} class="explorer-keycap">{fallback}</Text> }
 }
 
 fn change_action<const SERVER: bool>() -> String {

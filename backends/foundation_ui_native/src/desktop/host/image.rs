@@ -22,7 +22,15 @@ pub(super) fn render(
     if let Some(label) = node.label() {
         image = image.aria_label(label.to_owned());
     }
-    let text = if has_class(node, "avatar") {
+    let avatar = has_class(node, "avatar");
+    if avatar {
+        image = image
+            .flex()
+            .items_center()
+            .justify_center()
+            .overflow_hidden();
+    }
+    let text = if avatar {
         Some(avatar_initials(node.label().unwrap_or_default()))
     } else if find_node_id(surface.view.root(), node.parent())
         .is_some_and(|parent| has_class(parent, "picture-with-description"))
@@ -41,12 +49,16 @@ pub(super) fn render(
         observed: surface.image_fallbacks.clone(),
     };
     if let Some(path) = image_path(surface.image_paths.as_ref(), node) {
-        image = image.child(
-            img(path)
-                .size_full()
-                .object_fit(ObjectFit::Cover)
-                .with_fallback(move || fallback.render()),
-        );
+        let portrait = img(path)
+            .size_full()
+            .object_fit(ObjectFit::Cover)
+            .with_fallback(move || fallback.render());
+        let portrait = if avatar {
+            portrait.rounded_full()
+        } else {
+            portrait
+        };
+        image = image.child(portrait);
     } else {
         image = image.child(fallback.render());
     }
