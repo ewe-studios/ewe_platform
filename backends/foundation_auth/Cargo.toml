@@ -30,7 +30,7 @@ foundation_nativeapis = { workspace = true, optional = true, default-features = 
 # forms. All three are pure Rust, so the key module builds on every target.
 ed25519-compact = { workspace = true, features = ["std", "pem"], optional = true }
 ssh-key = { workspace = true, features = ["alloc", "ed25519", "p256", "encryption"], optional = true }
-p256 = { version = "0.13", default-features = false, features = ["ecdsa", "pkcs8", "pem", "std"], optional = true }
+p256 = { workspace = true, features = ["ecdsa", "pkcs8", "pem", "std"], optional = true }
 # Encrypted PKCS#8 (`-----BEGIN ENCRYPTED PRIVATE KEY-----`). The `encryption`
 # feature adds PBES2 and PBKDF2, so a passphrase-protected key file loads.
 pkcs8 = { version = "0.10", default-features = false, features = ["alloc", "encryption", "pem"], optional = true }

@@ -4785,6 +4785,7 @@ dependencies = [
  "elliptic-curve 0.14.3",
  "rfc6979 0.6.0",
  "signature 3.0.0",
+ "spki 0.8.1",
  "zeroize",
 ]
 
@@ -4871,6 +4872,8 @@ dependencies = [
  "ff 0.14.0",
  "group 0.14.0",
  "hybrid-array 0.4.13",
+ "pem-rfc7468 1.0.0",
+ "pkcs8 0.11.0",
  "rand_core 0.10.1",
  "sec1 0.8.1",
  "subtle",
@@ -5982,7 +5985,7 @@ dependencies = [
  "jwt-simple",
  "ntest",
  "openssl",
- "p256 0.13.2",
+ "p256 0.14.0",
  "pbkdf2 0.13.0",
  "pkcs8 0.10.2",
  "rand_chacha 0.10.0",
@@ -7880,7 +7883,7 @@ dependencies = [
  "futures-util",
  "ipnet",
  "libc",
- "p256 0.13.2",
+ "p256 0.14.0",
  "prost 0.14.1",
  "prost-types",
  "rand_core 0.6.4",
@@ -14752,7 +14755,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c9f42978c78a00e3d68f69fc03e57a234debae69da4020a4fb588fcdcd07b06"
 dependencies = [
  "elliptic-curve 0.14.3",
+ "once_cell",
  "primefield",
+ "serdect",
  "wnaf",
 ]
 

@@ -1821,3 +1821,6 @@ The linked operator excludes Deno. Updating `jwt-simple` there permits `rand` 0.
 Both product locks reject a direct update to patched `crypto-bigint`.
 The operator fix needs both `p256` and `jwt-simple` upgrades.
 The workspace also needs changes in the proxy and keychain.
+
+The older JWT dependency requires all three elliptic curve packages.
+Its features cannot disable the old curve dependency.
