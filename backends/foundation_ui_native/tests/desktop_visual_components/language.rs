@@ -1,3 +1,4 @@
+use accesskit::{Live, Node, Role};
 use foundation_core::valtron::valtron_test;
 use foundation_ui::components::{
     language::{
@@ -90,6 +91,28 @@ async fn live_region_distinguishes_polite_and_urgent_statuses() {
     );
     assert!(polite.tap_action().is_none());
     assert!(urgent.tap_action().is_none());
+}
+
+// WHY: The desktop accessibility tree needs live priority on the actual status node.
+// WHAT: The native decoder exposes two priorities and excludes ordinary text from updates.
+#[valtron_test]
+async fn desktop_live_regions_produce_native_roles_and_announcement_priorities() {
+    let (_, view) = mount(live_region_fixture()).await;
+    let polite = named(view.root(), "save-status").unwrap();
+    let urgent = named(view.root(), "error-status").unwrap();
+    let mut status = Node::new(Role::Label);
+    let mut alert = Node::new(Role::Label);
+    assert!(polite.apply_live_region_accessibility(&mut status));
+    assert!(urgent.apply_live_region_accessibility(&mut alert));
+    assert_eq!(
+        (status.role(), status.live(), status.is_live_atomic()),
+        (Role::Status, Some(Live::Polite), true)
+    );
+    assert_eq!(
+        (alert.role(), alert.live(), alert.is_live_atomic()),
+        (Role::Alert, Some(Live::Assertive), true)
+    );
+    assert!(!view.root().apply_live_region_accessibility(&mut status));
 }
 
 fn theme_fixture() -> Html {

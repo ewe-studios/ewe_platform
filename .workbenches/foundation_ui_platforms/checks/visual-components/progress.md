@@ -17,6 +17,9 @@ The combined desktop run also passes 41 language and 30 integration cases.
 The first Icon fixture lacked an explicit accessible button label. The public Button supplies it.
 The first Breadcrumb fixture loses a space between template text tokens. One text value preserves it.
 
+The live region follow-up first fails because the native metadata method is absent.
+The macOS desktop suite then passes all 30 cases. The new case checks roles, priorities, and atomic updates on native accessibility nodes.
+
 | Control | Headless behavior | Remaining acceptance |
 | --- | --- | --- |
 | Avatar | Use initials and keep an overflow count when a portrait is unavailable. | Observe the asset loader when an existing portrait fails. |
@@ -30,7 +33,7 @@ The first Breadcrumb fixture loses a space between template text tokens. One tex
 | Tag | Preserve Warning across filled and outline style classes. | Check appearance in the host theme. |
 | Label | Mask a private value and preserve the exact public match. | Check rich label reading and wrapping on the host. |
 | LayoutDirection | Apply Arabic direction and preserve the literal file name and action. | Check logical button placement on the host. |
-| LiveRegion | Preserve separate priorities and reject a duplicate status update. | Map native speech priority and observe delivery. |
+| LiveRegion | Preserve separate priorities and reject a duplicate status update. Map polite status and assertive alert roles on the desktop. | Observe speech and focus with assistive input. |
 | ThemeColors | Keep preview and current palettes separate and apply the preview once. | Check the resulting shell appearance. |
 | Accordion | Check single and multiple expansion and an unavailable trigger. | Check focus order inside interactive content. |
 | Breadcrumb | Dispatch the named Documents route and keep the current place as text. | Check the desktop link role and mirrored separators. |

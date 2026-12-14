@@ -18,8 +18,9 @@ pub use control::{DesktopControl, DesktopReplyHold};
 mod push;
 
 use super::{
-    stream::stream_error, style, verify_reply_frame, DesktopDirection, DesktopError,
-    DesktopModalFocus, DesktopNode, DesktopStreams, DesktopUpdate, DesktopView,
+    stream::stream_error, style, verify_reply_frame, view::set_live_region_accessibility,
+    DesktopDirection, DesktopError, DesktopModalFocus, DesktopNode, DesktopStreams, DesktopUpdate,
+    DesktopView,
 };
 use crate::{EventInput, HostTransport, NativeCore, NativePlatform};
 use foundation_core::valtron::Pipe;
@@ -1450,13 +1451,17 @@ fn element(
     }
     if node.kind() == NodeKind::TEXT {
         let text = node.text().unwrap_or_default();
-        return Some(
-            view.role(Role::Label)
-                .aria_label(node.label().unwrap_or(text).to_owned())
-                .aria_value(text.to_owned())
-                .child(text.to_owned())
-                .into_any_element(),
-        );
+        let mut label = view
+            .role(Role::Label)
+            .aria_label(node.label().unwrap_or(text).to_owned())
+            .aria_value(text.to_owned())
+            .child(text.to_owned());
+        if let Some(priority) = node.live_region_priority() {
+            label = label.a11y_synthetic_children(move |builder| {
+                set_live_region_accessibility(builder.parent_node(), priority);
+            });
+        }
+        return Some(label.into_any_element());
     }
     if let Some(label) = node.label() {
         let role = match node.kind() {

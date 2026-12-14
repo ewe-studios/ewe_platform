@@ -8356,6 +8356,7 @@ dependencies = [
 name = "foundation_ui_native"
 version = "0.1.6"
 dependencies = [
+ "accesskit",
  "ash",
  "async-channel",
  "async-trait",

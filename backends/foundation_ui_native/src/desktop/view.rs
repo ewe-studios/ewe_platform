@@ -101,6 +101,16 @@ struct StagedNode {
     children: Vec<u32>,
 }
 
+pub(super) fn set_live_region_accessibility(node: &mut accesskit::Node, priority: accesskit::Live) {
+    node.set_role(if priority == accesskit::Live::Assertive {
+        accesskit::Role::Alert
+    } else {
+        accesskit::Role::Status
+    });
+    node.set_live(priority);
+    node.set_live_atomic();
+}
+
 fn focus_reveal_target<'a>(
     node: &'a DesktopNode,
     focused_id: u32,
@@ -999,6 +1009,30 @@ impl DesktopNode {
     #[must_use]
     pub fn classes(&self) -> &str {
         self.classes.as_deref().unwrap_or_default()
+    }
+
+    /// Set the native role and announcement priority for a live status node.
+    /// Return whether the node has a live region priority.
+    pub fn apply_live_region_accessibility(&self, node: &mut accesskit::Node) -> bool {
+        let Some(priority) = self.live_region_priority() else {
+            return false;
+        };
+        set_live_region_accessibility(node, priority);
+        true
+    }
+
+    pub(super) fn live_region_priority(&self) -> Option<accesskit::Live> {
+        if self.kind != NodeKind::TEXT {
+            return None;
+        }
+        self.classes()
+            .split_whitespace()
+            .rev()
+            .find_map(|class| match class {
+                "live-region-polite" => Some(accesskit::Live::Polite),
+                "live-region-assertive" => Some(accesskit::Live::Assertive),
+                _ => None,
+            })
     }
 
     pub(super) fn tracks_focus_reveal(&self) -> bool {

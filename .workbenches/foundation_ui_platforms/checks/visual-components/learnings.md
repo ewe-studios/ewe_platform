@@ -17,6 +17,10 @@ The desktop system menu stores a named command from the Foundation menu definiti
 Before dispatch, the host compares the command reference and value with the current enabled control.
 The mounted view supplies the current action state at dispatch.
 
+The desktop host sets the live priority on the existing accessibility node during element assembly.
+A polite region has the status role. An assertive region has the alert role.
+Both regions request announcement of the complete update. Regular text keeps its existing role and priority.
+
 [Desktop direction input issue #2349](https://github.com/ewe-studios/ewe_platform/issues/2349)
 [Picture caption issue #2352](https://github.com/ewe-studios/ewe_platform/issues/2352)
 [Desktop layout gesture issue #2353](https://github.com/ewe-studios/ewe_platform/issues/2353)
