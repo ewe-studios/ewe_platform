@@ -179,3 +179,15 @@ Stop returns status 200. The check uses no hosted resources.
 
 The earlier timeout has no confirmed production cause on this revision.
 No Worker or guest code changes. The stronger local check replaces the fixture that set the saved port.
+
+## Verify two local projects with the same workload name
+
+On Apple Silicon macOS, the local Worker fixture stages and activates a Python service in each project.
+Both use the name `private-fixture`. Each name lookup returns its own sandbox identifier.
+Each service observes the readiness probe and returns the reply for its owner.
+Anonymous calls, another subject in the same project and another project cannot read the service.
+The denied Stop calls leave both services ready. The owners stop both services with status 200.
+
+The test uses the Worker bundle built from the 2327 fix. Its digest is `sha256:12046c5cc88220f5f5b822762b1373639b02689362189bfec47225ee60fbd2f3`.
+See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services).
+The hosted checks for issues 2167 and 1784 remain open.

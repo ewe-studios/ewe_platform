@@ -2372,3 +2372,10 @@ It checks command staging, verified transfer, replacement, and address reporting
 The [native Windows rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150132) passes 285 tests at `cddc2f68`.
 It includes both project authority regressions from [#1876](https://github.com/ewe-studios/ewe_platform/issues/1876).
 That audit covers the earlier Windows binary. It does not verify the current published package or a physical Windows client.
+
+## Local acceptance for two Cloudflare project owners
+
+Two local personal Workers activate the same named Python service.
+Each owner resolves its own identifier and receives its own reply.
+Foreign fetch and stop requests fail. Both owners stop their services after the check.
+See the [Task 05 record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#verify-two-local-projects-with-the-same-workload-name).

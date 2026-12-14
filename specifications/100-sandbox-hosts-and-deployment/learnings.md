@@ -1587,3 +1587,9 @@ The Linux fixture results do not replace that check.
 
 The EweStore build mount remains available when the home filesystem is full.
 The isolated lane uses its own source, temporary files, and build output.
+
+## Distinct local Cloudflare projects with one workload name
+
+Separate project indexes let both owners activate the same name.
+A name lookup returns the sandbox from its own project. The access assertion also binds the owner to that sandbox.
+The test checks the reply after a denied stop to verify the other subject did not change the service.

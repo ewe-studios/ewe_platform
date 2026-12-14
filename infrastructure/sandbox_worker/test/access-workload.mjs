@@ -32,8 +32,7 @@ const base = { Oci: "docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc
 const service = "/ewe.sandbox.control.v1.SandboxService/";
 const privateHeader = "ewe-forwarded-workload-owner";
 const fixturePort = 8021;
-const fixtureReply = `staged-private-service-${process.pid}\n`;
-const fixtureProgram = String.raw`from http.server import BaseHTTPRequestHandler, HTTPServer
+const fixtureProgram = (reply) => String.raw`from http.server import BaseHTTPRequestHandler, HTTPServer
 
 class FixtureService(BaseHTTPRequestHandler):
     def do_HEAD(self):
@@ -47,7 +46,7 @@ class FixtureService(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(${JSON.stringify(fixtureReply)}.encode("utf-8"))
+        self.wfile.write(${JSON.stringify(reply)}.encode("utf-8"))
 
 server = HTTPServer(("0.0.0.0", ${fixturePort}), FixtureService)
 server.serve_forever()
@@ -164,56 +163,92 @@ async function successfulStream(pending) {
   return frames.map(({ message }) => message);
 }
 
-async function privateService(worker, actor) {
+const privateRequirements = {
+  name: "private-fixture", kind: { Program: { arch: "x86_64" } },
+  runtime: { base, entry: "python3" },
+};
+
+async function stageProgram(worker, actor, reply) {
   const dir = await mkdtemp(join(process.cwd(), ".private-service-fixture-"));
-  const recipe = `FROM oci:${base.Oci}\nCMD ["python3", "service.py"]\nEXPOSE ${fixturePort}\n`;
-  let id;
   try {
+    const recipe = `FROM oci:${base.Oci}\nCMD ["python3", "service.py"]\nEXPOSE ${fixturePort}\n`;
     await writeFile(join(dir, "Sandboxfile"), recipe);
-    await writeFile(join(dir, "service.py"), fixtureProgram);
+    await writeFile(join(dir, "service.py"), fixtureProgram(reply));
     const files = execFileSync("tar", ["--format", "ustar", "-cf", "-", "-C", dir, "Sandboxfile", "service.py"]);
     const archive = gzipSync(files);
     const hash = (value) => createHash("sha256").update(value).digest("hex");
-    const stage = Buffer.concat([
+    const body = Buffer.concat([
       frame({ Begin: {
-        requirements: {
-          name: "private-fixture", kind: { Program: { arch: "x86_64" } },
-          runtime: { base, entry: "python3" },
-        },
+        requirements: privateRequirements,
         length: archive.length, sha256: hash(archive),
         manifest: { sandboxfile_sha256: hash(recipe), startup: ["python3", "service.py"], service_port: fixturePort },
       } }),
       frame({ Chunk: [...archive] }),
     ]);
-    const [receipt] = await successfulStream(call(worker, "WorkloadStage", stage, assertion(actor)));
-    const events = await successfulStream(call(worker, "WorkloadActivate", frame(receipt), assertion(actor)));
-    id = events.find((event) => event.ready)?.ready?.id;
-    assert.equal(id, receipt.id, JSON.stringify(events));
-    const request = frame({ sandbox_id: id, method: "GET", path: "/version", headers: [], body: "" });
-    const output = await successfulStream(call(worker, "WorkloadFetch", request, assertion(actor)));
-    assert.equal(output[0]?.Head?.status, 200, JSON.stringify(output));
-    const body = Buffer.concat(output.slice(1).map(({ Chunk }) => Buffer.from(Chunk.data, "base64")));
-    assert.equal(body.toString(), fixtureReply);
-    for (const token of [undefined, assertion(actor, { sub: "different-owner" })]) {
-      await expectUnauthenticated(await call(worker, "WorkloadFetch", request, token, {
-        [privateHeader]: JSON.stringify({ project: actor.project, fingerprint: Array(32).fill(7) }),
-      }));
-    }
-    console.log("The staged service answers the readiness probe. The owner gets its reply. Anonymous and foreign-subject requests fail.");
+    const [receipt] = await successfulStream(call(worker, "WorkloadStage", body, assertion(actor)));
+    return receipt;
   } finally {
-    try {
-      if (id) {
-        const response = await worker.dispatchFetch("http://fixture.test" + service + "Stop", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "CF-Access-JWT-Assertion": assertion(actor) },
-          body: JSON.stringify({ sandbox_id: id }),
-        });
-        if (response.status !== 200) assert.fail(await response.text());
-        await response.body?.cancel();
-      }
-    } finally {
-      await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+function unary(worker, method, body, token) {
+  return worker.dispatchFetch("http://fixture.test" + service + method, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Access-JWT-Assertion": token },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
+  });
+}
+
+async function checkOwnService({ worker, actor, id, reply, request }) {
+  const preflight = await unary(worker, "WorkloadPreflight", privateRequirements, assertion(actor));
+  assert.equal(preflight.status, 200, await preflight.clone().text());
+  assert.equal((await preflight.json()).existing_id, id);
+  const output = await successfulStream(call(worker, "WorkloadFetch", request, assertion(actor)));
+  assert.equal(output[0]?.Head?.status, 200, JSON.stringify(output));
+  const body = Buffer.concat(output.slice(1).map(({ Chunk }) => Buffer.from(Chunk.data, "base64")));
+  assert.equal(body.toString(), reply);
+}
+
+async function checkPrivateServices(workers) {
+  const active = [];
+  try {
+    for (const [index, worker] of workers.entries()) {
+      const actor = actors[index];
+      const reply = `staged-private-service-${actor.sub}-${process.pid}\n`;
+      const receipt = await stageProgram(worker, actor, reply);
+      const events = await successfulStream(call(worker, "WorkloadActivate", frame(receipt), assertion(actor)));
+      const id = events.find((event) => event.ready)?.ready?.id;
+      assert.match(id, /^[0-9a-f]{12}$/, JSON.stringify(events));
+      const request = frame({ sandbox_id: id, method: "GET", path: "/version", headers: [], body: "" });
+      active.push({ worker, actor, id, reply, request });
+      assert.equal(id, receipt.id);
     }
+    assert.notEqual(active[0].id, active[1].id);
+    for (const [index, current] of active.entries()) {
+      const { worker, actor, id, request } = current;
+      const other = active[1 - index];
+      const foreign = assertion(actor, { sub: "different-owner" });
+      const forged = { [privateHeader]: JSON.stringify({ project: actor.project, fingerprint: Array(32).fill(7) }) };
+      for (const token of [undefined, foreign, assertion(other.actor)]) {
+        await expectUnauthenticated(await call(worker, "WorkloadFetch", request, token, forged));
+      }
+      await expectUnauthenticated(await call(worker, "WorkloadFetch", other.request, assertion(actor)));
+      const stop = await unary(worker, "Stop", { sandbox_id: id }, foreign);
+      assert.equal(stop.status, 401, await stop.clone().text());
+      assert.equal((await stop.json()).code, "unauthenticated");
+      await checkOwnService(current);
+    }
+    console.log("Two local projects select the same workload name and return their own staged replies.");
+    console.log("Anonymous, foreign-subject and foreign-project requests fail. Both workloads survive denied Stop.");
+  } finally {
+    const stopped = await Promise.allSettled(active.map(async ({ worker, actor, id }) => {
+      const response = await unary(worker, "Stop", { sandbox_id: id }, assertion(actor));
+      if (response.status !== 200) assert.fail(await response.text());
+      await response.body?.cancel();
+    }));
+    const failures = stopped.filter((result) => result.status === "rejected");
+    if (failures.length) throw new AggregateError(failures.map(({ reason }) => reason), "Cannot stop the local services.");
   }
 }
 
@@ -248,7 +283,7 @@ try {
   });
   assert.equal(privatePath.status, 404, await privatePath.text());
   console.log("Local personal Workers independently stage the same name and reject forged authority and foreign activation.");
-  if (serviceImage) await privateService(first, alice);
+  if (serviceImage) await checkPrivateServices(workers);
 } finally {
   await Promise.all(workers.map((worker) => worker.dispose()));
 }
