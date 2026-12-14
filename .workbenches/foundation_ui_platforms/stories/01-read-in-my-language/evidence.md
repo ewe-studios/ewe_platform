@@ -25,7 +25,10 @@ All seven cases pass frame integration for Desktop, iOS and Android protocol tar
 Both headless Chromium checks pass on macOS. They exercise all seven cases through server and local WebAssembly delivery.
 The focused command keeps keyboard focus when French replaces its label.
 An unrelated update keeps current focus. A disabled or removed button does not receive restored focus.
-The browser exposes Fichier as the accessible name. Assistive speech still needs a check.
+Chromium exposes Fichier as the accessible name and French as the text language in both modes.
+Orca reads Fichier in both modes on an isolated Linux display.
+The test selects the French voice in Orca and verifies that Speech Dispatcher uses that voice.
+The installed Orca version does not automatically select a voice from the text language.
 The catalog has 18 authored messages with French, Japanese and Arabic translations.
 The translation check verifies all message parameters. The local WebAssembly build and native frame integration pass with this catalog.
 Both headless browser tests check all four languages in the real explorer. They check the headings, captions, command, menu and catalog.
@@ -38,13 +41,15 @@ A tap on Fichier opens the menu once. Refresh changes `Notes` to `Archive`.
 The catalog stays French. Reopen the case and choose English to see the original labels and the same file name.
 The iOS run covers those visible steps of `focused-command`.
 The accessibility snapshot reports Fichier as an enabled button. It reports File as static text.
-Native keyboard focus and spoken output remain open.
+Native keyboard focus remains open.
 Both iOS modes move the command to the right in Arabic. A tap in French opens the menu once.
 The native XCTest runner sends Tab to both installed apps. The focus property stays false with Full Keyboard Access off and on.
 Both apps show Fichier after the language change. The menu stays closed after Space in both XCTest and the direct simulator input check.
 The direct simulator check detects no change in the File button image after ten Tab keys per mode.
 Live keyboard focus retention and Return remain open on iOS.
-VoiceOver speech requires a separate Apple device check.
+The iOS 27.0 simulator VoiceOver service reports the exact utterance Fichier Bouton for the focused command in both modes.
+The simulator tests verify the utterance through the platform service. Physical Apple device playback remains open.
+See the [VoiceOver check](../../checks/mobile-language/progress.md#apple-simulator-voiceover).
 The on-device iOS fixture builds both library slices and runs on the same simulator.
 Real taps verify its catalog, French labels, private file name, menu activation and file refresh.
 Both iOS hosts run all seven cases. The server app resumes its original French case after the checks.
@@ -62,7 +67,9 @@ The check covers the French catalog and English return. It covers fallback, the 
 In both Android modes, Tab selects File, a tap on Français keeps its keyboard focus, and Enter opens the menu once.
 The Arabic command moves to the right while the private name stays literal.
 TalkBack reports Fichier in both modes and the speech engine reports success.
-The engine used an English voice. French pronunciation remains open.
+The first test uses an English-primary device and reports an English voice for the French label.
+The dedicated emulator uses a French-primary locale in the second test. The French voice synthesizes Fichier in both modes.
+See the [TalkBack speech check](../../checks/mobile-language/progress.md#android-speech).
 
 The iOS server view keeps the French command in light and dark appearance. The large text check increases its accessible frame height.
 The case heading wraps at the larger text size. The check restores the original display settings.
@@ -98,7 +105,9 @@ The owned desktop windows verify both arrival orders on isolated X11 and Wayland
 Both modes keep the named command focused and the selected photo unchanged.
 The file update reaches the window while the language reply is held in the file-first case.
 The Arabic command moves to the right. The private name stays File.
-Live overlap remains open on Windows and macOS.
+Hosted macOS passes all eight overlap cases at revision `8504ef56e`.
+Hosted Windows passes all four Local overlap cases. All four Server overlap cases time out in the native HTTP exchange.
+See the [hosted overlap receipts](desktop-evidence.md#hosted-overlap-replay).
 
 The macOS panel and isolated Linux X11 and Wayland runs check all seven cases in both modes.
 Each uses the named desktop focus handle and sends Enter to its own window. The operating system reports the translated accessible name.

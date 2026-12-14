@@ -34,6 +34,7 @@ fn main() -> TestResult {
         Ok("local") => run_window("local"),
         Ok("server") => run_window("server"),
         Ok("all") => runner::run(),
+        Ok("server-fixture") => overlap::serve_fixture(),
         Err(std::env::VarError::NotPresent) if runner::dedicated_runner() => runner::run(),
         _ => Err(
             "Set EWE_EXPLORER_DESKTOP_MODE to local, server, or all on an isolated display".into(),

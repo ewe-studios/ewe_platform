@@ -51,7 +51,7 @@ After the test, the preview again shows the French menu and the refreshed file l
 The simulator accepts key events with Full Keyboard Access enabled.
 The check cannot confirm that Tab selects the command or Space opens its menu.
 The check restores the previous keyboard settings and French preview.
-A physical Apple device must confirm VoiceOver speech.
+A physical Apple device must confirm physical VoiceOver playback.
 
 ### Apple keyboard test with XCTest
 
@@ -88,6 +88,11 @@ The GameController framework reports no connected hardware keyboard in the fixtu
 The simulator returns to Full Keyboard Access off and the Explorer preview returns to French.
 Qualify the keyboard path with the standard button before using it to test Explorer focus. See [issue 2280](https://github.com/ewe-studios/ewe_platform/issues/2280).
 
+A disposable iPad simulator boots the same iOS 27.0 runtime while the Mac stays locked.
+The test runner starts but no case reports a result. The test stops under high host load.
+The guard observes no foreground or physical input change. The test shuts down and removes the disposable iPad.
+See `probe.log` and `host-guard.log` in `.gallery-acceptance.local/story-mobile/ipad-keyboard/`.
+
 ## Android verification after the change
 
 The Android 16 emulator runs both applications with the new renderer and native library.
@@ -122,7 +127,12 @@ The engine first stops responding under high Mac load. It restarts before the ch
 
 Both screens show a green outline around the French command.
 In each case, the event reports seven characters from the TalkBack process.
-The engine reports an English voice. The check does not establish French pronunciation.
+The first run uses an English-primary system. Both modes speak the French label with the English voice.
+The second run selects French (France) as the primary language on the dedicated emulator and disables engine language detection.
+Both modes show Fichier in the TalkBack speech display and report successful synthesis with the French voice.
+The Local event occurs at 13:00:24.193 and the Server event occurs at 12:56:56.184. Each event has seven characters.
+See the `*-fr-default-tab-2.png` captures and `*-fr-default-speech.log` under `.gallery-acceptance.local/story-mobile/final-speech/`.
+The isolated emulator sends no audio to the owner Mac. This check verifies the voice the speech engine used.
 
 ## Focus safety
 
@@ -151,3 +161,13 @@ The private file name and selected picture stay unchanged. Enter opens the menu 
 The final shared fixture passes all four combinations of French or Arabic and the two update orders.
 The first Arabic run timed out during repeated captures. A single intermediate capture verifies the same list with unchanged time limits.
 The isolated servers and emulator are off.
+
+## Apple simulator VoiceOver
+
+The assigned iOS 27.0 simulator runs both generated applications. Xcode 27.2 builds and runs the test.
+Each test selects Français and uses the native XCTest VoiceOver service to move its accessibility focus.
+VoiceOver reports Fichiers En-tête for the heading, then Fichier Bouton for the command.
+Both mode tests pass. They require the full command utterance and its role.
+The host guard detects no foreground process or physical input change. The test restores the earlier VoiceOver state.
+See `voiceoverExact-xcodebuild.log`, `voiceoverExact-host-guard.log` and `voiceoverExact.xcresult` under the worktree directory `.gallery-acceptance.local/story-mobile/voiceover-final/`.
+Physical speaker playback and hardware keyboard acceptance remain open.

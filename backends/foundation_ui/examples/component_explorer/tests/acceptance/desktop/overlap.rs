@@ -1,6 +1,10 @@
 //! Observe independent file updates in the window that receives a language reply.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    io::{self, Read as _, Write as _},
+    sync::Arc,
+    time::Duration,
+};
 
 use foundation_context::{timer, Ctx};
 use foundation_core::valtron::block_on_future_scoped;
@@ -42,7 +46,7 @@ pub(super) fn server_receipt(order: ReplyOrder, language: &str) -> String {
 }
 
 pub(super) struct ServerRun {
-    fixture: Arc<ServerStub>,
+    fixture: Option<Arc<ServerStub>>,
     pub(super) probe: ServerProbe,
 }
 
@@ -59,9 +63,21 @@ impl ServerRun {
             Ok("ar") => "ar",
             _ => return Err("Set the server language to fr or ar".into()),
         };
-        let (fixture, _stop_control) = super::native_server_overlap::start(ctx, Platform::Desktop);
+        let (fixture, endpoint) = match std::env::var("EWE_EXPLORER_DESKTOP_SERVER_ENDPOINT") {
+            Ok(endpoint) => {
+                super::runner::check_fixture_endpoint(&endpoint)?;
+                (None, endpoint)
+            }
+            Err(std::env::VarError::NotPresent) => {
+                let (fixture, _stop_control) =
+                    super::native_server_overlap::start(ctx, Platform::Desktop);
+                let endpoint = fixture.endpoint().to_owned();
+                (Some(fixture), endpoint)
+            }
+            Err(error) => return Err(error.into()),
+        };
         let probe = ServerProbe {
-            endpoint: fixture.endpoint().to_owned(),
+            endpoint,
             order,
             locale,
         };
@@ -69,11 +85,30 @@ impl ServerRun {
     }
 
     pub(super) fn shutdown(self) -> super::TestResult {
-        let mut fixture = Arc::try_unwrap(self.fixture)
-            .map_err(|_| "The native server overlap fixture still has active requests")?;
-        block_on_future_scoped(fixture.shutdown())?;
+        if let Some(fixture) = self.fixture {
+            stop_fixture(fixture)?;
+        }
         Ok(())
     }
+}
+
+pub(super) const FIXTURE_RECEIPT: &str = "Desktop server fixture ";
+
+pub(super) fn serve_fixture() -> super::TestResult {
+    let ctx = foundation_core::env::try_host()?;
+    let (fixture, _stop_control) = super::native_server_overlap::start(&ctx, Platform::Desktop);
+    println!("{FIXTURE_RECEIPT}{}", fixture.endpoint());
+    io::stdout().flush()?;
+    // The controller closes this pipe when the desktop process has stopped.
+    let _closed = io::stdin().read(&mut [0])?;
+    stop_fixture(fixture)
+}
+
+fn stop_fixture(fixture: Arc<ServerStub>) -> super::TestResult {
+    let mut fixture = Arc::try_unwrap(fixture)
+        .map_err(|_| "The native server overlap fixture still has active requests")?;
+    block_on_future_scoped(fixture.shutdown())?;
+    Ok(())
 }
 
 #[derive(Clone)]
@@ -95,13 +130,22 @@ impl ServerProbe {
         observer: &CurrentApplicationInspector,
     ) -> Result<(), DesktopError> {
         let (language, command) = locale_command(self.locale);
+        println!(
+            "Server overlap view ready for {}, {}",
+            self.locale,
+            self.order.setting()
+        );
         expect(app, "next-file", "Notes")?;
         let english = accessible_text(observer, &[("file-command", "File")]).await?;
         app.focus("file-command")?;
 
         match self.order {
             ReplyOrder::LanguageFirst => {
-                act(app, ctx, language).await?;
+                println!("Request the Server language change");
+                act(app, ctx, language).await.map_err(|error| {
+                    failure(format!("The Server language action failed: {error}"))
+                })?;
+                println!("Received the Server language reply");
                 expect(app, "file-command", command)?;
                 expect(app, "next-file", "Notes")?;
                 self.request("publish-files", true).await?;
@@ -109,6 +153,7 @@ impl ServerProbe {
             }
             ReplyOrder::FilesFirst => {
                 self.request("hold-language", true).await?;
+                println!("Request the held Server language change");
                 app.invoke(language)?;
                 self.request("language-held", false).await?;
                 expect(app, "file-command", "File")?;
@@ -121,7 +166,12 @@ impl ServerProbe {
                     "The file stream must not complete the locale action",
                 )?;
                 self.request("release-language", true).await?;
-                wait_for_reply(app, ctx).await?;
+                wait_for_reply(app, ctx).await.map_err(|error| {
+                    failure(format!(
+                        "The released Server language action failed: {error}"
+                    ))
+                })?;
+                println!("Received the released Server language reply");
             }
         }
 
@@ -131,6 +181,7 @@ impl ServerProbe {
     }
 
     async fn request(&self, path: &str, post: bool) -> Result<(), DesktopError> {
+        println!("Request the Server {path} probe");
         let url = format!("{}/probe/{path}", self.endpoint());
         let builder = if post {
             PreparedRequestBuilder::post(url.as_str())
@@ -141,14 +192,16 @@ impl ServerProbe {
         let response = foundation_netio::default_http_client()
             .send_async(builder.build())
             .await
-            .map_err(|error| failure(error.to_string()))?;
+            .map_err(|error| failure(format!("The Server {path} probe failed: {error}")))?;
         check(
             response.get_status().into_usize() == 200,
             format!(
                 "The server overlap control {path} returned {}",
                 response.get_status()
             ),
-        )
+        )?;
+        println!("Received the Server {path} probe reply");
+        Ok(())
     }
 }
 

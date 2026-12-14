@@ -3,6 +3,7 @@
 use std::{
     env,
     io::{self, BufRead, BufReader},
+    net::SocketAddr,
     process::{Child, Command, ExitStatus, Stdio},
     sync::mpsc,
     thread,
@@ -10,7 +11,7 @@ use std::{
 };
 
 use super::{
-    overlap::{server_receipt, ReplyOrder},
+    overlap::{server_receipt, ReplyOrder, FIXTURE_RECEIPT},
     TestResult,
 };
 
@@ -69,12 +70,14 @@ pub(super) fn receipt(mode: &str) -> String {
 }
 
 fn run_child(mode: &str, timeout: Duration, overlap: Option<(ReplyOrder, &str)>) -> TestResult {
+    let fixture = overlap.map(|_| Fixture::start(timeout)).transpose()?;
     let mut command = Command::new(env::current_exe()?);
     command
         .env("EWE_EXPLORER_DESKTOP_MODE", mode)
         .env_remove("EWE_EXPLORER_DESKTOP_PUSH_FAILURE")
         .env_remove("EWE_EXPLORER_DESKTOP_SERVER_ORDER")
         .env_remove("EWE_EXPLORER_DESKTOP_SERVER_LANGUAGE")
+        .env_remove("EWE_EXPLORER_DESKTOP_SERVER_ENDPOINT")
         .stdout(Stdio::piped());
     if cfg!(target_os = "macos") {
         command.env("EWE_EXPLORER_MAC_PANEL", "1");
@@ -93,14 +96,100 @@ fn run_child(mode: &str, timeout: Duration, overlap: Option<(ReplyOrder, &str)>)
         println!("Start the {mode} desktop language cases");
         receipt(mode)
     };
-    let started = Instant::now();
-    let mut child = command.spawn()?;
-    let result = verify_child(&mut child, started, timeout, expected);
-    if result.is_err() && child.try_wait()?.is_none() {
-        child.kill()?;
-        child.wait()?;
+    if let Some(fixture) = &fixture {
+        command.env("EWE_EXPLORER_DESKTOP_SERVER_ENDPOINT", &fixture.endpoint);
     }
-    result
+    let mut child = OwnedChild(command.spawn()?);
+    let started = Instant::now();
+    let case_result = verify_child(&mut child.0, started, timeout, expected);
+    drop(child);
+    let fixture_result = fixture.map_or(Ok(()), |fixture| fixture.finish(timeout));
+    match (case_result, fixture_result) {
+        (Err(case), Err(fixture)) => {
+            Err(format!("{case}. Fixture shutdown also failed: {fixture}").into())
+        }
+        (Err(error), _) | (_, Err(error)) => Err(error),
+        (Ok(()), Ok(())) => Ok(()),
+    }
+}
+
+struct OwnedChild(Child);
+
+impl Drop for OwnedChild {
+    fn drop(&mut self) {
+        if matches!(self.0.try_wait(), Ok(Some(_))) {
+            return;
+        }
+        if let Err(error) = self.0.kill().and_then(|()| self.0.wait()) {
+            eprintln!(
+                "Could not stop the desktop test child {}: {error}",
+                self.0.id()
+            );
+        }
+    }
+}
+
+struct Fixture {
+    child: OwnedChild,
+    endpoint: String,
+}
+
+impl Fixture {
+    fn start(timeout: Duration) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let mut child = OwnedChild(
+            Command::new(env::current_exe()?)
+                .env("EWE_EXPLORER_DESKTOP_MODE", "server-fixture")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()?,
+        );
+        let stdout = child
+            .0
+            .stdout
+            .take()
+            .ok_or("The fixture has no output pipe")?;
+        let (send, receive) = mpsc::sync_channel(1);
+        thread::Builder::new()
+            .name("desktop-server-fixture".into())
+            .spawn(move || {
+                let mut send = Some(send);
+                for line in BufReader::new(stdout).lines() {
+                    let Ok(line) = line else { break };
+                    println!("{line}");
+                    if let Some((endpoint, send)) = line
+                        .strip_prefix(FIXTURE_RECEIPT)
+                        .and_then(|endpoint| send.take().map(|send| (endpoint, send)))
+                    {
+                        let _ = send.send(endpoint.to_owned());
+                    }
+                }
+            })?;
+        let endpoint = receive
+            .recv_timeout(timeout)
+            .map_err(|error| format!("No ready receipt from the desktop fixture: {error}"))?;
+        check_fixture_endpoint(&endpoint)?;
+        Ok(Self { child, endpoint })
+    }
+
+    fn finish(mut self, timeout: Duration) -> TestResult {
+        drop(self.child.0.stdin.take());
+        let status = wait_for_child(&mut self.child.0, Instant::now(), timeout)?;
+        if !status.success() {
+            return Err(format!("The desktop fixture exited with {status}").into());
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn check_fixture_endpoint(endpoint: &str) -> TestResult {
+    let address: SocketAddr = endpoint
+        .strip_prefix("http://")
+        .ok_or("Expected a loopback HTTP fixture")?
+        .parse()?;
+    if !address.ip().is_loopback() || address.port() == 0 {
+        return Err("The desktop fixture must use an assigned loopback port".into());
+    }
+    Ok(())
 }
 
 fn verify_child(

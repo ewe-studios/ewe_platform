@@ -29,3 +29,15 @@ The intermediate list and final list identify a stale reply even when focus retu
 
 Read the intermediate list and command from the same Android capture while a server reply waits.
 Repeated captures can consume the network timeout. Retain the first failure and check the actual error before retrying.
+
+
+## Native speech receipts
+
+XCTest in iOS 27 can read the utterance from the simulator VoiceOver service.
+The heading starts with Fichiers and the button starts with Fichier. Check the complete word and role.
+An accessible name alone cannot show which voice or utterance the service uses.
+The isolated Android test needs both the TalkBack speech display and the corresponding voice in the speech engine log.
+
+An English-primary Android system can speak a French app label with an English voice.
+The French-primary test verifies French synthesis when the screen reader has a French system preference.
+The application locale and the screen reader voice are distinct settings.

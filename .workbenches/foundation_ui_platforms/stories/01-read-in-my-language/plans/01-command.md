@@ -88,3 +88,8 @@ Report an invalid frame or a full queue. Keep an existing listener if the caller
 Use the existing server-sent event (SSE) stream for Server mode.
 Hold the selected reply in the reusable server fixture.
 Publish the file update with the same session and verify that delivery reaches the owned window.
+
+On the hosted Windows runner, the first overlap run times out while the live stream is open.
+Run the test service in a separate process to match the ordinary server deployment.
+The parent checks the loopback address and waits for the fixture to stop.
+Keep the same-process fixture available to distinguish a deployment issue from a transport defect.

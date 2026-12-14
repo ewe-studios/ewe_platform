@@ -171,3 +171,40 @@ It still checks the stream's identity before it applies a frame.
 The worktree logs use `tower-overlap-reviewed-{x11,wayland}.log`, `tower-overlap-final-malformed.log`, and `tower-overlap-final-overflow.log`.
 The recorded SHA-256 hashes match for all 14 desktop, application, and fixture source files used on Dark Tower.
 Hosted Windows verifies the earlier registered checks. Live overlap still needs the corresponding hosted replay.
+
+
+### Hosted overlap replay
+
+The package-only run checks revision `8504ef56e` of pull request 2265.
+Hosted macOS passes all eight language and reply-order cases with the nonactivating AppKit panel.
+Hosted Windows passes the sequential checks and the four Local overlap cases.
+The four Server overlap cases fail while the live stream is open.
+The language-first cases time out reading a response. The files-first cases time out before the held reply receipt.
+These logs do not identify a production transport defect. [Issue #2312](https://github.com/ewe-studios/ewe_platform/issues/2312)
+The owner Mac remains locked. The separate external guard observes no foreground or input change, and no test panel receipt.
+
+[macOS overlap job](https://github.com/ewe-studios/ewe_platform/actions/runs/49195844511/job/151382368136)
+[Windows overlap job](https://github.com/ewe-studios/ewe_platform/actions/runs/49195844511/job/151382368129)
+
+The package runner starts a separate Rust fixture for each Server overlap case.
+It waits for the loopback endpoint and bounds the lifetime of both processes.
+The fixture exits after the desktop case closes. A missing receipt or nonzero exit fails the test.
+To reproduce the original arrangement, run `desktop_acceptance` with `EWE_EXPLORER_DESKTOP_MODE=server`.
+Set `EWE_EXPLORER_DESKTOP_SERVER_ORDER` to `language-first` or `files-first`, and set `EWE_EXPLORER_DESKTOP_SERVER_LANGUAGE` to `fr` or `ar`.
+Leave `EWE_EXPLORER_DESKTOP_SERVER_ENDPOINT` unset for that run.
+
+### Browser speech on isolated Linux
+
+Chromium and Orca run on a private X11 display in a Linux container.
+The test opens the Server case and the generated Local WebAssembly host in separate tabs.
+It selects Français and focuses Fichier in each tab.
+The Assistive Technology Service Provider Interface (AT-SPI) reports French for the focused button text.
+Orca sends Fichier button to Speech Dispatcher. The output goes to a private audio sink.
+The system default voice stays active in the first test. The installed Orca code has automatic voice selection disabled.
+A second test selects French (`fr-FR`) in the private Orca profile. Speech Dispatcher reports that voice for both utterances.
+The worktree keeps `orca.log`, `orca-fr.log`, the two `browser-*-french-voice.wav` recordings and screenshots.
+See `.gallery-acceptance.local/explorer-speech/`.
+This evidence covers Chromium. Native desktop speech requires a separate test.
+The assigned Dark Tower host does not accept the test connection.
+The isolated Linux desktop build stops under high Mac load before it can launch.
+See `native-build-network.log` in the speech evidence directory.
