@@ -1711,8 +1711,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "ext4-view"
-version = "1.0.0"
+name = "foundation_ext4_view"
+version = "1.0.1"
 dependencies = [
  "bitflags 2.13.1",
  "crc",
@@ -3047,7 +3047,7 @@ dependencies = [
  "bytes",
  "clap",
  "derive_more",
- "ext4-view",
+ "foundation_ext4_view",
  "flate2",
  "foundation_api_common",
  "foundation_auth",

@@ -5261,14 +5261,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ext4-view"
-version = "1.0.0"
-dependencies = [
- "bitflags 2.13.2",
- "crc",
-]
-
-[[package]]
 name = "fallible-iterator"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7325,8 +7317,8 @@ version = "0.0.1"
 dependencies = [
  "blocking",
  "derive_more",
- "ext4-view",
  "flate2",
+ "foundation_ext4_view",
  "futures-lite",
  "sha2 0.11.1",
  "tar",
@@ -7367,6 +7359,14 @@ dependencies = [
  "time",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "foundation_ext4_view"
+version = "1.0.1"
+dependencies = [
+ "bitflags 2.13.2",
+ "crc",
 ]
 
 [[package]]
@@ -8020,7 +8020,6 @@ dependencies = [
  "bytes",
  "clap",
  "derive_more",
- "ext4-view",
  "flate2",
  "foundation_api_common",
  "foundation_auth",
@@ -8038,6 +8037,7 @@ dependencies = [
  "foundation_deployment_platform",
  "foundation_diskimage",
  "foundation_errstacks",
+ "foundation_ext4_view",
  "foundation_http",
  "foundation_logging",
  "foundation_macros",

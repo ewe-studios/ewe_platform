@@ -1,0 +1,30 @@
+[package]
+name = "foundation_ext4_view"
+version = "1.0.1"
+edition = "2024"
+rust-version = "1.85"
+description = "Read ext4 filesystems with signed inode timestamps"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/ewe-studios/ewe_platform"
+readme = "README.md"
+keywords = ["ext4", "filesystem", "linux", "no_std"]
+categories = ["filesystem", "embedded", "no-std"]
+include = ["src/**", "test_data/**", "README.md", "UPSTREAM.md", "LICENSE-APACHE", "LICENSE-MIT"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[features]
+std = []
+
+[lib]
+name = "ext4_view"
+path = "src/lib.rs"
+
+[dependencies]
+bitflags = "2.0.0"
+crc = "3.0.0"
+
+[lints]
+workspace = true
