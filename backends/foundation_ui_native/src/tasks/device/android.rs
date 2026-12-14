@@ -367,8 +367,7 @@ fn combine<T>(result: Result<T, TaskError>, cleanup: TaskResult) -> Result<T, Ta
             source: Box::new(error),
             cleanup: Box::new(cleanup),
         }),
-        (Err(error), _) => Err(error),
-        (Ok(_), Err(error)) => Err(error),
+        (Err(error), _) | (Ok(_), Err(error)) => Err(error),
         (Ok(value), Ok(())) => Ok(value),
     }
 }

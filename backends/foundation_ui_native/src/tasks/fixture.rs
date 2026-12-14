@@ -28,7 +28,7 @@ pub struct PreparedTarget<'a> {
     pub target: FixtureTarget,
     /// Cargo manifest of the fixture package.
     pub manifest: &'a Path,
-    /// Cargo manifest of the package that supplies the UniFFI generator.
+    /// Cargo manifest of the package that supplies the `UniFFI` generator.
     pub generator_manifest: &'a Path,
     /// Root under which the prepared platform directory is written.
     pub output_root: &'a Path,
@@ -103,7 +103,7 @@ pub struct FixtureArtifacts {
     pub android: Option<PathBuf>,
 }
 
-/// Prepare a fixture from its Cargo manifest and UniFFI configuration.
+/// Prepare a fixture from its Cargo manifest and `UniFFI` configuration.
 #[derive(Args, Debug)]
 pub struct FixtureBuild {
     /// Root under which the task writes one directory per selected platform.
@@ -118,7 +118,7 @@ pub struct FixtureBuild {
     /// Cargo manifest of the package for Android.
     #[arg(long)]
     pub android_manifest: Option<PathBuf>,
-    /// Cargo manifest for an additional UniFFI component.
+    /// Cargo manifest for an additional `UniFFI` component.
     /// For iOS, the first component supplies the combined framework module name.
     #[arg(long = "binding-dependency")]
     pub binding_dependencies: Vec<PathBuf>,
@@ -131,10 +131,10 @@ pub struct FixtureBuild {
     /// Rust simulator target. The default uses the host architecture.
     #[arg(long)]
     pub ios_target: Option<String>,
-    /// Cargo manifest of the package that supplies the UniFFI generator.
+    /// Cargo manifest of the package that supplies the `UniFFI` generator.
     #[arg(long, conflicts_with = "generator")]
     pub generator_manifest: Option<PathBuf>,
-    /// Path to a prebuilt UniFFI generator.
+    /// Path to a prebuilt `UniFFI` generator.
     #[arg(long, conflicts_with = "generator_manifest")]
     pub generator: Option<PathBuf>,
     /// Use cached Cargo dependencies.

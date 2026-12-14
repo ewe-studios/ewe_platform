@@ -76,7 +76,7 @@ impl SwiftBuild<'_> {
 /// One Rust component whose generated headers share the framework module.
 #[derive(Debug)]
 pub struct SwiftBinding<'a> {
-    /// Rust crate name in the UniFFI metadata.
+    /// Rust crate name in the `UniFFI` metadata.
     pub crate_name: &'a str,
     /// Name of the generated Swift source file without its extension.
     pub module: &'a str,
@@ -86,17 +86,17 @@ pub struct SwiftBinding<'a> {
     pub imports: &'a [&'a str],
 }
 
-/// Package a prebuilt Rust archive and its UniFFI metadata for Swift.
+/// Package a prebuilt Rust archive and its `UniFFI` metadata for Swift.
 /// Relative paths use `project`.
 #[derive(Debug)]
 pub struct RustSwiftFramework<'a> {
-    /// Project directory that supplies the UniFFI configuration.
+    /// Project directory that supplies the `UniFFI` configuration.
     pub project: &'a Path,
-    /// Path to a UniFFI generator built without automatic Cargo metadata.
+    /// Path to a `UniFFI` generator built without automatic Cargo metadata.
     pub generator: &'a Path,
-    /// Global UniFFI configuration that supplies the Rust component roots.
+    /// Global `UniFFI` configuration that supplies the Rust component roots.
     pub generator_config: &'a Path,
-    /// Dynamic Rust library with UniFFI metadata.
+    /// Dynamic Rust library with `UniFFI` metadata.
     pub metadata_library: &'a Path,
     /// Static Rust library for the corresponding Apple target.
     pub archive: &'a Path,
@@ -135,26 +135,9 @@ impl RustSwiftFramework<'_> {
             .map_err(TaskError::operation)?;
         let output = absolute.join(self.output);
         let project = absolute.clone();
-        let (output, locks, stage) = blocking::unblock(move || {
-            let name = output
-                .file_name()
-                .ok_or_else(|| io::Error::other("Specify an output directory"))?;
-            let parent = output
-                .parent()
-                .ok_or_else(|| io::Error::other("Specify an output directory"))?;
-            fs::create_dir_all(parent)?;
-            let parent = parent.canonicalize()?;
-            let output = parent.join(name);
-            if project.starts_with(&output) {
-                return Err(io::Error::other(
-                    "Choose an output directory that does not contain the project root",
-                ));
-            }
-            let stage = tempfile::tempdir_in(&parent)?;
-            Ok::<_, io::Error>((output, parent, stage))
-        })
-        .await
-        .map_err(TaskError::operation)?;
+        let (output, locks, stage) = blocking::unblock(move || stage_output(&output, &project))
+            .await
+            .map_err(TaskError::operation)?;
         let products = stage.path().join("products");
         let headers = stage.path().join("headers");
         let dirs = [products.clone(), headers.clone()];
@@ -179,7 +162,9 @@ impl RustSwiftFramework<'_> {
             )
             .await?;
             let header = format!("{}.h", binding.header);
-            module_map.push_str(&format!("  header \"{header}\"\n"));
+            module_map.push_str("  header \"");
+            module_map.push_str(&header);
+            module_map.push_str("\"\n");
             let to_header = headers.join(&header);
             let source = format!("{}.swift", binding.module);
             let to_source = products.join(&source);
@@ -226,6 +211,28 @@ impl RustSwiftFramework<'_> {
         .await
         .map_err(TaskError::operation)
     }
+}
+
+fn stage_output(
+    output: &Path,
+    project: &Path,
+) -> io::Result<(PathBuf, PathBuf, tempfile::TempDir)> {
+    let name = output
+        .file_name()
+        .ok_or_else(|| io::Error::other("Specify an output directory"))?;
+    let parent = output
+        .parent()
+        .ok_or_else(|| io::Error::other("Specify an output directory"))?;
+    fs::create_dir_all(parent)?;
+    let parent = parent.canonicalize()?;
+    let output = parent.join(name);
+    if project.starts_with(&output) {
+        return Err(io::Error::other(
+            "Choose an output directory that does not contain the project root",
+        ));
+    }
+    let stage = tempfile::tempdir_in(&parent)?;
+    Ok((output, parent, stage))
 }
 
 fn identifier(name: &str) -> TaskResult {
