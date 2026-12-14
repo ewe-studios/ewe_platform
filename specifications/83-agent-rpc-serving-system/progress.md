@@ -637,3 +637,13 @@ The standalone WebAssembly Worker passes locked offline all-target Clippy.
 The hosted Linux runner passed the original unary and streaming sandbox checks at `9aee08fbe`.
 
 [#2175](https://github.com/ewe-studios/ewe_platform/issues/2175)
+
+### Native key service credential selection
+
+The native host resolves the AWS and Google Cloud credential sources.
+It also resolves the AWS endpoint override after the explicit endpoint choice.
+The backend requires supplied credentials or an explicit metadata source.
+Four locked transport fakes and 12 native key-selection tests pass on Apple Silicon.
+The tests use fake credentials and send no requests to a live service.
+
+[Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
