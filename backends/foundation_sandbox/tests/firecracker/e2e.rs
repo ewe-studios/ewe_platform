@@ -815,6 +815,146 @@ fn e2e_recover_surviving_guests_after_operator_exit() {
     crate::pool::block_on(second.stop()).expect("stop the second test guest");
 }
 
+/// Published direct guests keep their listeners across a hard operator exit.
+/// See ../../docs/guides/how-to-run-linked-firecracker.md#recover-published-services.
+#[test]
+fn e2e_recover_published_services_after_operator_exit() {
+    use std::os::unix::process::ExitStatusExt as _;
+    use std::process::{Command as HostCommand, Stdio};
+    use std::str::FromStr as _;
+
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let rootfs = ci_rootfs(&ctx, &host);
+    let first_port = available_loopback_port();
+    let second_port = loop {
+        let port = available_loopback_port();
+        if port != first_port {
+            break port;
+        }
+    };
+    let state = tempfile::Builder::new()
+        .prefix("ewe-published-recovery-")
+        .tempdir()
+        .expect("private operator state");
+    let helper = HostCommand::new(std::env::current_exe().expect("test executable"))
+        .args([
+            "--exact",
+            "firecracker::e2e::recovery_published_operator_helper",
+            "--nocapture",
+        ])
+        .env("EWE_TEST_RECOVERY_STATE", state.path())
+        .env(
+            "EWE_TEST_RECOVERY_PUBLISHED_PORTS",
+            format!("{first_port},{second_port}"),
+        )
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("start the first operator");
+    let mut helper = RecoveryOperatorProcess::new(helper);
+
+    let ready = state.path().join("ready");
+    let deadline = std::time::Instant::now() + Duration::from_secs(600);
+    while !ready.is_file() {
+        assert!(
+            helper.is_running(),
+            "the first operator exited before readiness"
+        );
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the first operator did not boot two published guests"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
+    let ready_ids = std::fs::read_to_string(&ready).expect("both guest identifiers");
+    let mut ready_ids = ready_ids.lines();
+    let first_id = foundation_sandbox::shared::ids::SandboxId::from_str(
+        ready_ids.next().expect("first guest identifier"),
+    )
+    .expect("valid first guest identifier");
+    let second_id = foundation_sandbox::shared::ids::SandboxId::from_str(
+        ready_ids.next().expect("second guest identifier"),
+    )
+    .expect("valid second guest identifier");
+    assert_ne!(first_id, second_id, "the guests have distinct identifiers");
+    assert!(ready_ids.next().is_none(), "the readiness file has two ids");
+
+    let host = recovery_host(&ctx, host, state.path());
+    let store = recovery_store(&ctx, &host);
+    let records = crate::pool::block_on(store.list()).expect("load both saved records");
+    assert_eq!(records.len(), 2, "both original guests are recorded");
+    assert!(records.iter().any(|record| record.id == first_id));
+    assert!(records.iter().any(|record| record.id == second_id));
+    let run_root = crate::pool::block_on(host.run_root(&ctx)).expect("run root");
+    let monitors = records
+        .iter()
+        .map(|record| {
+            let run_dir = run_root.join(record.id.as_str());
+            let pid = std::fs::read_to_string(run_dir.join("pid"))
+                .expect("monitor process file")
+                .parse()
+                .expect("process identifier");
+            host.processes
+                .recover(
+                    ctx.clone(),
+                    pid,
+                    &[&run_dir.join("fc.sock"), &run_dir.join("v.sock")],
+                    record.spec.limits.start_retry_backoff,
+                )
+                .expect("check monitor sockets")
+                .expect("original monitor")
+        })
+        .collect();
+    let replacement = recovery_manager(&ctx, &host, store);
+    let mut cleanup = PublishedRecoveryCleanup::new(
+        replacement,
+        vec![first_id.clone(), second_id.clone()],
+        monitors,
+        vec![first_port, second_port],
+    );
+
+    assert_published_port_bound(first_port);
+    assert_published_port_bound(second_port);
+    assert_published_reply(first_port, &format!("first:{}", first_id));
+    assert_published_reply(second_port, &format!("second:{}", second_id));
+
+    let status = helper.kill_hard();
+    cleanup.active = true;
+    assert_eq!(
+        status.signal(),
+        Some(libc::SIGKILL),
+        "the original operator received a hard kill"
+    );
+    assert_published_port_bound(first_port);
+    assert_published_port_bound(second_port);
+    assert_published_reply(first_port, &format!("first:{}", first_id));
+    assert_published_reply(second_port, &format!("second:{}", second_id));
+
+    crate::pool::block_on(cleanup.manager.restore()).expect("reattach to both guests");
+    let first = crate::pool::block_on(cleanup.manager.get(first_id.clone()))
+        .expect("restore the original first guest");
+    let second = crate::pool::block_on(cleanup.manager.get(second_id.clone()))
+        .expect("restore the original second guest");
+    assert_eq!(first.id(), &first_id, "the first id is unchanged");
+    assert_eq!(second.id(), &second_id, "the second id is unchanged");
+    assert_recovery_marker(&first);
+    assert_recovery_marker(&second);
+    assert_published_port_bound(first_port);
+    assert_published_port_bound(second_port);
+    assert_published_reply(first_port, &format!("first:{}", first_id));
+    assert_published_reply(second_port, &format!("second:{}", second_id));
+
+    crate::pool::block_on(first.stop()).expect("stop only the first guest");
+    assert_published_port_available(first_port);
+    assert_published_port_bound(second_port);
+    assert_published_reply(second_port, &format!("second:{}", second_id));
+    crate::pool::block_on(second.stop()).expect("stop the second test guest");
+    assert_published_port_available(second_port);
+    cleanup.complete = true;
+}
+
 /// Launch the two guests in a separate operator process.
 #[test]
 fn recovery_operator_helper() {
@@ -853,6 +993,73 @@ fn recovery_operator_helper() {
     }
 }
 
+/// Launch two direct guests with distinct published services in another process.
+#[test]
+fn recovery_published_operator_helper() {
+    use std::io::Read as _;
+    use std::net::{Ipv4Addr, SocketAddrV4};
+    let Some(state) = std::env::var_os("EWE_TEST_RECOVERY_STATE") else {
+        return;
+    };
+    let ports =
+        std::env::var("EWE_TEST_RECOVERY_PUBLISHED_PORTS").expect("the published host ports");
+    let ports = ports
+        .split(',')
+        .map(|port| port.parse::<u16>().expect("a published host port"))
+        .collect::<Vec<_>>();
+    assert_eq!(ports.len(), 2, "two published host ports are required");
+
+    let (ctx, mut host) = usable_host().expect("the first operator can boot Firecracker");
+    host = recovery_host(&ctx, host, &PathBuf::from(state));
+    host.processes = Arc::new(SurvivingSpawner(Arc::clone(&host.processes)));
+    ctx.store(host.clone());
+
+    let manager = recovery_manager(&ctx, &host, recovery_store(&ctx, &host));
+    let root = ci_rootfs(&ctx, &host);
+    let mut guests = OperatorGuestCleanup(Vec::new());
+    for (index, (host_port, guest_port)) in ports.iter().copied().zip([8081, 8082]).enumerate() {
+        let name = if index == 0 { "first" } else { "second" };
+        let mut spec = SandboxSpec::new(RootFs::SquashfsImage(root.clone()));
+        spec.firecracker_launch = foundation_sandbox::shared::spec::FirecrackerLaunch::Unjailed;
+        spec.network = NetworkMode::Host;
+        spec.published_tcp
+            .push(foundation_sandbox::shared::spec::PublishedTcpPort {
+                host: SocketAddrV4::new(Ipv4Addr::LOCALHOST, host_port),
+                guest_port,
+            });
+        spec.limits = spec.limits.with_rpc_timeout(Duration::from_secs(60));
+        let guest = create_spec(&host, &manager, spec);
+        let marker = format!("{name}:{}", guest.id());
+        let output = crate::pool::block_on(guest.run(Command::new([
+            "sh",
+            "-c",
+            &format!("printf '%s\\n' '{}' > /tmp/recovery-id", guest.id()),
+        ])))
+        .expect("write the guest identity marker");
+        assert_eq!(output.status.exit_code(), Some(0));
+        guests.0.push(guest);
+        start_published_test_service(
+            guests.0.last().expect("the guest was stored"),
+            guest_port,
+            &marker,
+        );
+    }
+
+    let state = PathBuf::from(std::env::var_os("EWE_TEST_RECOVERY_STATE").expect("state path"));
+    std::fs::write(
+        state.join("ready"),
+        format!("{}\n{}\n", guests.0[0].id(), guests.0[1].id()),
+    )
+    .expect("announce both published guests");
+    let mut request = [0];
+    let count = std::io::stdin()
+        .read(&mut request)
+        .expect("wait for the hard operator exit");
+    if count == 1 && request == *b"r" {
+        guests.0.clear();
+    }
+}
+
 struct OperatorGuestCleanup(Vec<SandboxHandle>);
 
 impl Drop for OperatorGuestCleanup {
@@ -870,6 +1077,112 @@ fn assert_recovery_marker(guest: &SandboxHandle) {
         .expect("run a command through the replacement operator");
     assert_eq!(output.status.exit_code(), Some(0));
     assert_eq!(output.stdout, format!("{}\n", guest.id()).as_bytes());
+}
+
+fn start_published_test_service(guest: &SandboxHandle, port: u16, reply: &str) {
+    const SERVER: &str = "import socket, sys\n\
+port = int(sys.argv[1])\n\
+reply = sys.argv[2].encode('ascii') + b'\\n'\n\
+server = socket.socket()\n\
+server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n\
+server.bind(('0.0.0.0', port))\n\
+server.listen(16)\n\
+while True:\n\
+    connection, _ = server.accept()\n\
+    with connection:\n\
+        connection.recv(128)\n\
+        connection.sendall(reply)\n";
+    let command = Command::new(vec![
+        "sh".to_string(),
+        "-ec".to_string(),
+        "nohup python3 -c \"$1\" \"$2\" \"$3\" \
+         >/tmp/recovery-service.log 2>&1 </dev/null & \
+         echo $! > /tmp/recovery-service.pid"
+            .to_string(),
+        "start-recovery-service".to_string(),
+        SERVER.to_string(),
+        port.to_string(),
+        reply.to_string(),
+    ]);
+    let output = crate::pool::block_on(guest.run(command)).expect("start the guest TCP service");
+    assert_eq!(
+        output.status.exit_code(),
+        Some(0),
+        "start the guest TCP service: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+fn available_loopback_port() -> u16 {
+    std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+        .expect("reserve an ephemeral loopback port")
+        .local_addr()
+        .expect("read the ephemeral loopback port")
+        .port()
+}
+
+fn assert_published_port_bound(port: u16) {
+    let result = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port));
+    assert!(
+        result.is_err_and(|error| error.kind() == std::io::ErrorKind::AddrInUse),
+        "published port {port} remains bound"
+    );
+}
+
+fn assert_published_port_available(port: u16) {
+    use std::net::TcpListener;
+    let address = (std::net::Ipv4Addr::LOCALHOST, port);
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        match TcpListener::bind(address) {
+            Ok(listener) => {
+                drop(listener);
+                return;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "published port {port} was not released"
+                );
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(error) => panic!("bind released published port {port}: {error}"),
+        }
+    }
+}
+
+fn assert_published_reply(port: u16, expected: &str) {
+    use std::io::{Read as _, Write as _};
+    use std::net::{SocketAddr, TcpStream};
+    let address = SocketAddr::from(([127, 0, 0, 1], port));
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let mut last_error = None;
+    loop {
+        let response = (|| {
+            let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(2))?;
+            stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+            stream.write_all(b"probe\n")?;
+            let mut reply = Vec::new();
+            stream.take(128).read_to_end(&mut reply)?;
+            std::io::Result::Ok(reply)
+        })();
+        match response {
+            Ok(reply) => {
+                assert_eq!(
+                    String::from_utf8_lossy(&reply),
+                    format!("{expected}\n"),
+                    "port {port} reaches its original guest"
+                );
+                return;
+            }
+            Err(error) => last_error = Some(error),
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "published port {port} did not answer: {last_error:?}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 fn recovery_host(ctx: &Ctx, mut host: SandboxHost, state: &std::path::Path) -> SandboxHost {
@@ -932,6 +1245,118 @@ impl Drop for RecoveryCleanup {
                 if let Err(error) = process.signal(libc::SIGKILL) {
                     eprintln!("cannot clean up the test monitor: {error}");
                 }
+            }
+        }
+    }
+}
+
+struct RecoveryOperatorProcess {
+    child: std::process::Child,
+    input: Option<std::process::ChildStdin>,
+    exited: bool,
+}
+
+impl RecoveryOperatorProcess {
+    fn new(mut child: std::process::Child) -> Self {
+        Self {
+            input: child.stdin.take(),
+            child,
+            exited: false,
+        }
+    }
+
+    fn is_running(&mut self) -> bool {
+        self.child
+            .try_wait()
+            .expect("read the original operator status")
+            .is_none()
+    }
+
+    fn kill_hard(&mut self) -> std::process::ExitStatus {
+        self.input.take();
+        self.child.kill().expect("send a hard kill to the operator");
+        let status = self.child.wait().expect("collect the hard-killed operator");
+        self.exited = true;
+        status
+    }
+}
+
+impl Drop for RecoveryOperatorProcess {
+    fn drop(&mut self) {
+        use std::io::Write as _;
+        if self.exited {
+            return;
+        }
+        if let Some(mut input) = self.input.take() {
+            let _ = input.write_all(b"c");
+        }
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            match self.child.try_wait() {
+                Ok(Some(_)) => {
+                    let _ = self.child.wait();
+                    return;
+                }
+                Ok(None) if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                Ok(None) | Err(_) => break,
+            }
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+struct PublishedRecoveryCleanup {
+    manager: SandboxManager,
+    ids: Vec<foundation_sandbox::shared::ids::SandboxId>,
+    monitors: Vec<Arc<dyn ChildProcess>>,
+    ports: Vec<u16>,
+    active: bool,
+    complete: bool,
+}
+
+impl PublishedRecoveryCleanup {
+    fn new(
+        manager: SandboxManager,
+        ids: Vec<foundation_sandbox::shared::ids::SandboxId>,
+        monitors: Vec<Arc<dyn ChildProcess>>,
+        ports: Vec<u16>,
+    ) -> Self {
+        Self {
+            manager,
+            ids,
+            monitors,
+            ports,
+            active: false,
+            complete: false,
+        }
+    }
+}
+
+impl Drop for PublishedRecoveryCleanup {
+    fn drop(&mut self) {
+        if !self.active || self.complete {
+            return;
+        }
+        if crate::pool::block_on(self.manager.restore()).is_ok() {
+            for id in &self.ids {
+                if let Ok(guest) = crate::pool::block_on(self.manager.get(id.clone())) {
+                    let _ = crate::pool::block_on(guest.stop());
+                }
+            }
+        }
+        for process in &self.monitors {
+            if process.try_wait().is_ok_and(|exit| exit.is_none()) {
+                if let Err(error) = process.signal(libc::SIGKILL) {
+                    eprintln!("cannot clean up the test monitor: {error}");
+                }
+            }
+        }
+        for port in &self.ports {
+            if std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, *port)).is_err() {
+                eprintln!("cleanup did not release published port {port}");
             }
         }
     }
