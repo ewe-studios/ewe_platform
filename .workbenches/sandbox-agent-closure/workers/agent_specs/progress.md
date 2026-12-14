@@ -845,3 +845,13 @@ Tasks 0.2.0 passes all 21 integration tests and locked package verification.
 An independent consumer builds the normalized archive with Context 0.0.6.
 
 [Issue #2310](https://github.com/ewe-studios/ewe_platform/issues/2310)
+
+### Catalog registry compatibility version
+
+The catalog reader keeps the strict version 4 gate on the 0.2 line.
+The old registry fixture migrates a version 4 flat list with version 0.1.0.
+The same list returns the expected version error with the normalized 0.2.0 archive.
+Keep version 0.1.0 for consumers that require the old migration.
+All 22 catalog tests and five changed lock checks pass.
+
+[Issue #2311](https://github.com/ewe-studios/ewe_platform/issues/2311)
