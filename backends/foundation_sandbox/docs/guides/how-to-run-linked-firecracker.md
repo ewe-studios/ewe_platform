@@ -91,6 +91,7 @@ Both runs use source revision `ea2d46d9b`.
 
 This check needs a Linux AMD64 host with Kernel-based Virtual Machine (KVM), `/dev/net/tun`, and unprivileged user and network namespaces.
 The host must allow unjailed Firecracker launch.
+Set `EWE_SANDBOX_ALLOW_UNJAILED=1` only when the host administrator permits direct launch.
 Build the `firecracker-python` image and named kernel with the [Firecracker demo recipe](../../examples/firecracker-sandbox-demo/README.md).
 The guest image must contain `/opt/firecracker-demo/server.py` and Python 3.
 Run the operator and all commands on the same Linux host.
@@ -103,9 +104,19 @@ The same state directory must remain available after the operator restarts.
 export EWE_SANDBOX_STATE_DIR="$PWD/recovery-state"
 export EWE_SANDBOX_CACHE_DIR="$PWD/recovery-cache"
 export EWE_SANDBOX_CONNECT=tcp:127.0.0.1:18080
+export EWE_SANDBOX_ALLOW_UNJAILED=1
 ewe_sandbox install --driver firecracker
 ewe_sandbox serve --listen tcp:127.0.0.1:18080 --driver firecracker > operator.log 2>&1 &
 operator_pid=$!
+ready=0
+for attempt in $(seq 1 30); do
+  if ewe_sandbox list >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  sleep 1
+done
+test "$ready" -eq 1
 ```
 
 Create two direct guests with separate host ports.
