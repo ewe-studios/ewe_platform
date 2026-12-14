@@ -244,3 +244,11 @@ The request backend refuses absent, empty, or invalid credentials before a key s
 A metadata source must be selected explicitly. A failed supplied source never selects metadata.
 
 [Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Authentication package test dependencies
+
+Cargo resolves versioned test dependencies when it prepares a registry package.
+Two cloud key test fixtures have no registry release.
+A path-only test dependency keeps each fixture available to workspace tests.
+Cargo leaves those path-only entries out of the registry manifest.
+The registry archive keeps the same authentication implementation.

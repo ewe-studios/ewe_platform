@@ -541,3 +541,12 @@ The IPv4 and IPv6 server fixtures check the exact authority and unary result.
 All 20 locked HTTP/2 streaming tests pass on Apple Silicon, including six secure tests.
 
 [Issue 1577](https://github.com/ewe-studios/ewe_platform/issues/1577)
+
+### Authentication registry package
+
+Authentication version 0.0.18 passes the locked Cargo upload dry run.
+Six simulated key lifecycle tests pass with both workspace deployment fixtures.
+An independent consumer builds the normalized archive and verifies the bearer token parser.
+It uses the same public authentication imports as the ConnectRPC adapter.
+
+[Issue #2290](https://github.com/ewe-studios/ewe_platform/issues/2290)
