@@ -3279,3 +3279,10 @@ The current image run requires an explicit program. The existing feature specifi
 the image manifest command when the caller omits the program.
 
 [Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Manifest command issue](https://github.com/ewe-studios/ewe_platform/issues/2287)
+
+## Cloudflare container classes, issue 952
+
+The native adapter kept the image digest. Wrangler discarded it and wrote only the repository or tag.
+Both adapters now use one function to format the reference.
+A Durable Object owns one container. Select an existing class control before startup.
+A digest identifies the manifest. A service reply checks which container receives the request.

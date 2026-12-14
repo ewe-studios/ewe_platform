@@ -962,3 +962,86 @@ impl ExecHandleOps for RemoteExecOps {
         })
     }
 }
+
+/// Routes a pinned image to the container of its configured Durable Object class.
+/// Each control owns one container. The provider fixes its image at deployment.
+pub struct CloudflareContainerClasses {
+    classes: Vec<Arc<CloudflareContainerControl>>,
+}
+
+impl CloudflareContainerClasses {
+    /// Register the controls before any container starts.
+    ///
+    /// # Errors
+    /// Reject missing pins, repeated digests and ambiguous container identifiers.
+    pub fn new(classes: Vec<Arc<CloudflareContainerControl>>) -> SandboxResult<Self> {
+        let mut digests = std::collections::BTreeSet::new();
+        let mut names = std::collections::BTreeSet::new();
+        for class in &classes {
+            let config = &class.host.config;
+            let reference =
+                crate::shared::image_reference::OciReference::parse(&config.image_name)?;
+            let Some(digest) = reference.reference.digest() else {
+                return Err(SandboxError::InvalidSpec {
+                    field: "image".into(),
+                    reason: "pin the class image by digest".into(),
+                }
+                .into());
+            };
+            if class.container_id().is_none()
+                || !names.insert(&config.name)
+                || !digests.insert(digest.to_owned())
+            {
+                return Err(SandboxError::InvalidSpec {
+                    field: "container_class".into(),
+                    reason: "each class needs a unique container identifier and image digest"
+                        .into(),
+                }
+                .into());
+            }
+        }
+        Ok(Self { classes })
+    }
+}
+
+impl ContainerControl for CloudflareContainerClasses {
+    fn start(
+        &self,
+        ctx: Ctx,
+        spec: ContainerSpec,
+    ) -> BoxFuture<'_, SandboxResult<ContainerHandle>> {
+        let Some(class) = self
+            .classes
+            .iter()
+            .find(|class| class.host.config.image_name == spec.image)
+        else {
+            return Box::pin(async { Err(SandboxError::UnsupportedRootFs.into()) });
+        };
+        class.start(ctx, spec)
+    }
+
+    fn get(
+        &self,
+        ctx: Ctx,
+        id: &ContainerId,
+    ) -> BoxFuture<'_, SandboxResult<Option<ContainerHandle>>> {
+        let Some(class) = self
+            .classes
+            .iter()
+            .find(|class| class.host.config.name == id.as_str())
+        else {
+            return Box::pin(async { Ok(None) });
+        };
+        class.get(ctx, id)
+    }
+
+    fn list(&self, ctx: Ctx) -> BoxFuture<'_, SandboxResult<Vec<ContainerInfo>>> {
+        Box::pin(async move {
+            let mut containers = Vec::new();
+            for class in &self.classes {
+                containers.extend(class.list(ctx.clone()).await?);
+            }
+            Ok(containers)
+        })
+    }
+}

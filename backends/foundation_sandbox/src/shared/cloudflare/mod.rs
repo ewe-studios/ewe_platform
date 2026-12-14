@@ -37,7 +37,9 @@ pub mod workload;
 #[cfg(feature = "testing")]
 pub mod testing;
 
-pub use container::{CloudflareContainerControl, DoContainerClient, DoContainerOps};
+pub use container::{
+    CloudflareContainerClasses, CloudflareContainerControl, DoContainerClient, DoContainerOps,
+};
 pub use container_service::ContainerControlService;
 pub use control::{DoControlPlane, HttpRequestParts, HttpResponseParts, StopReason, StreamGuard};
 pub use do_slave::{DoSlaveConnector, ServiceBinding};

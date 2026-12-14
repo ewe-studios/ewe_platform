@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "config": {
+    "mediaType": "application/vnd.oci.image.config.v1+json",
+    "size": 129,
+    "digest": "sha256:2e864be9cb540b7f692e2fd06bd911dd2d7c97702ec40da9333c6783ee1bd0a8"
+  },
+  "layers": []
+}

@@ -2323,3 +2323,10 @@ The archived guest proof on candidate `eb8ee827c` prints Alpine 3.22.8 without a
 The same run command code is present in both revisions.
 
 [Image guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) · [Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Local routing issue](https://github.com/ewe-studios/ewe_platform/issues/1572)
+
+## Cloudflare container classes, issue 952
+
+The deployment plan checks class names, application names and image pins before deployment.
+The library selects a configured control by its full image reference.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local checks.
+The stock Worker still exports one sandbox class. Hosted acceptance remains open.
