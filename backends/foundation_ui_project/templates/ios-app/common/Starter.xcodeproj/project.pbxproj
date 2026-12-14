@@ -6,6 +6,47 @@
 	objectVersion = 46;
 	objects = {
 
+{% if COMPOSED %}
+        BB2000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CounterUITests.swift; sourceTree = SOURCE_ROOT; };
+        BB2000000000000000000002 = {isa = PBXBuildFile; fileRef = BB2000000000000000000001; };
+        BB2000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = CounterUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+        BB2000000000000000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (BB2000000000000000000002,); runOnlyForDeploymentPostprocessing = 0; };
+        BB2000000000000000000005 = {isa = PBXTargetDependency; target = 5605D0C308ED74A66B45D2B8; };
+        BB2000000000000000000006 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = BB2000000000000000000007;
+            buildPhases = (BB2000000000000000000004,);
+            buildRules = ();
+            dependencies = (BB2000000000000000000005,);
+            name = CounterUITests;
+            productName = CounterUITests;
+            productReference = BB2000000000000000000003;
+            productType = "com.apple.product-type.bundle.ui-testing";
+        };
+        BB2000000000000000000007 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (BB2000000000000000000008, BB2000000000000000000009,);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Debug;
+        };
+{% for mode in ["Debug", "Release"] %}
+        BB200000000000000000000{% if mode == "Debug" %}8{% else %}9{% endif %} = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = "{{ APP_ID }}.uitests";
+                PRODUCT_NAME = CounterUITests;
+                SDKROOT = iphoneos;
+                IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+                SUPPORTED_PLATFORMS = iphonesimulator;
+                TARGETED_DEVICE_FAMILY = "1,2";
+                SWIFT_VERSION = 5.0;
+                TEST_TARGET_NAME = "{{ PROJECT_NAME }}";
+            };
+            name = {{ mode }};
+        };
+{% endfor %}
+{% endif %}
 /* Begin PBXBuildFile section */
 {% if COMPOSED %}
         AB1089000000000000000001 = {isa = PBXBuildFile; fileRef = AB1089000000000000000002; };
@@ -53,6 +94,9 @@ AA7800000000000000000003,
 		7CB5FC3E735812AC28DB568F = {
 			isa = PBXGroup;
 			children = (
+{% if COMPOSED %}
+                BB2000000000000000000001,
+{% endif %}
 				E945484177DCC359E8FA2D89 /* Products */,
 				912078FD1C48D65F9DA4B5C5 /* Frameworks */,
 				E8A4A909EB4D1B663377AD07 /* App */,
@@ -93,6 +137,9 @@ AA7800000000000000000004,
 		E945484177DCC359E8FA2D89 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+{% if COMPOSED %}
+                BB2000000000000000000003,
+{% endif %}
 				10A57F877E33D57F047676C8 /* {{ PROJECT_NAME }}.app */,
 			);
 			name = Products;
@@ -150,6 +197,9 @@ AA7800000000000000000004,
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+{% if COMPOSED %}
+                BB2000000000000000000006,
+{% endif %}
 				5605D0C308ED74A66B45D2B8 /* {{ PROJECT_NAME }} */,
 			);
 		};

@@ -1,5 +1,7 @@
 # Keep the selected thumbnail visible
 
+The owner requests completion of the listed Gallery fixes on 14 December 2026.
+
 This correction covers [arrow navigation](../features/01-show-and-browse-the-gallery.md) and [issue 2227](https://github.com/ewe-studios/ewe_platform/issues/2227).
 Use the [desktop layout](../design/gallery.png), [small screen](../design/gallery-mobile-light.png) and [transition](../design/gallery-slide.png).
 Keep the row, selected marker and main image in their current positions on the page.

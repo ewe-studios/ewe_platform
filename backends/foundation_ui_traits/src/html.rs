@@ -427,6 +427,31 @@ impl Html {
         }
     }
 
+    /// Create an independent element for an application view.
+    /// Use an `id` attribute to give it a name for later updates.
+    /// Set `attach_state` to include signed application state in its actions.
+    #[must_use]
+    pub fn view_element(
+        tag: impl Into<HtmlTag>,
+        mut attributes: Vec<(AttrName, HtmlText)>,
+        attach_state: bool,
+    ) -> Self {
+        // The frame writer assigns unique identifiers when it combines elements.
+        attributes.retain(|(name, _)| name.name() != Some("primal-id"));
+        attributes.push(("primal-id".into(), "0".into()));
+        let parts = if attach_state {
+            alloc::vec![Part::state_marker(0)]
+        } else {
+            Vec::new()
+        };
+        Self {
+            tag: Some(tag.into()),
+            attributes,
+            parts,
+            ..Self::new()
+        }
+    }
+
     /// A text node.
     #[must_use]
     pub fn text(content: impl Into<Cow<'static, str>>) -> Self {

@@ -12,6 +12,27 @@ const asBytes = input => ArrayBuffer.isView(input)
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 const defaultFrameBytes = 4 * 1024 * 1024;
 
+function namedInlineScrollContainers(root) {
+  const selector = ".ewe-preserve-inline-scroll[id]";
+  const containers = Array.from(root.querySelectorAll?.(selector) ?? []);
+  if (root.matches?.(selector)) containers.unshift(root);
+  return containers;
+}
+
+function preserveInlineScroll(previous, replacement) {
+  const oldContainers = namedInlineScrollContainers(previous);
+  if (oldContainers.length === 0) return undefined;
+  const positions = new Map(oldContainers
+    .map(node => [node.id, { scrollLeft: node.scrollLeft, tagName: node.tagName }]));
+  const containers = namedInlineScrollContainers(replacement);
+  return () => {
+    for (const container of containers) {
+      const old = positions.get(container.id);
+      if (old?.tagName === container.tagName) container.scrollLeft = old.scrollLeft;
+    }
+  };
+}
+
 export function isFrame(input) {
   const b = asBytes(input);
   return b.length >= 8 && b[4] === 69 && b[5] === 87 && b[6] === 70 && b[7] === 49;
@@ -197,6 +218,8 @@ function applyProp(node, id, type, value) {
   }
   switch (prop) {
     case "ID": node.setAttribute("id", v); break;
+    case "LANG": node.setAttribute("lang", v); break;
+    case "DIR": node.setAttribute("dir", v); break;
     case "ALIGN": node.style.alignItems = ["flex-start", "center", "flex-end", "stretch"][v]; break;
     case "AXIS": node.style.flexDirection = v === wire.Axis.Horizontal ? "row" : "column"; break;
     case "FONT": node.style.font = "var(--ewe-font-" + value.id + ")"; break;
@@ -769,8 +792,22 @@ export class FrameApplicator {
       const replacement = this.node(reader.rootNode(), true);
       // Keep the focused field, its text, and its selection across a named swap.
       if (this.preserveNamedInput(target, replacement)) return;
+      const focused = this.document.activeElement;
+      let nextFocus;
+      if (focused?.tagName === "BUTTON" && focused.id && target.contains(focused) &&
+          [wire.SelectorKind.Id, wire.SelectorKind.TypedId].includes(selector?.kind)) {
+        nextFocus = replacement.id === focused.id ? replacement :
+          Array.from(replacement.querySelectorAll("[id]")).find(node => node.id === focused.id);
+      }
+      const restoreInlineScroll = preserveInlineScroll(target, replacement);
       this.discard(target);
       target.replaceWith(replacement);
+      restoreInlineScroll?.();
+      if (this.document.activeElement === this.document.body && nextFocus?.tagName === "BUTTON" &&
+          nextFocus.getAttribute("role") === focused.getAttribute("role") &&
+          !nextFocus.matches(":disabled") && !nextFocus.closest("[hidden], [inert]")) {
+        nextFocus.focus({ preventScroll: true });
+      }
       return;
     }
     this.applyNested(reader, index);

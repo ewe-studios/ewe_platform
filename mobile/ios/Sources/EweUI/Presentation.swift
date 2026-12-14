@@ -27,7 +27,11 @@
           }
           return [sibling]
         }
-        return AnyView(navigation(page, supplemental: content))
+        return AnyView(
+          navigation(page, supplemental: content)
+            .modifier(NodeLanguage(node: page))
+            .modifier(NodeLanguage(node: container))
+            .modifier(NodeLanguage(node: root)))
       }
       return nil
     }

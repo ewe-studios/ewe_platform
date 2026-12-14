@@ -11,6 +11,21 @@ This catalog defines scope. It does not claim that every host already supplies e
 
 Use the local GPUI Kit revision in the [workbench](WORKBENCH.md). GPUI is the desktop rendering library.
 
+## Component Explorer implementation
+
+| Story | Shared application code | Still open |
+| --- | --- | --- |
+| [Read in my language](stories/01-read-in-my-language/evidence.md) | Named language views and live updates | See the host evidence for the remaining checks. |
+| [Change a setting](stories/02-choose/evidence.md) | Switch, locked states and named changes | Other settings controls, live native checks and speech. |
+| [Correct a value](stories/03-enter/evidence.md) | TextInput, locale-aware number parsing and quantity feedback | Other form controls, native keyboards and accessible error association. |
+| [Return to my workspace](stories/04-navigate/evidence.md) | Tab, selected key, overflow menu and browser resizing | Native resizing, roving focus and prior content focus. |
+| [Find a row](stories/05-inspect/evidence.md) | Bounded rows, stable selection and a named page replacement | Continuous scroll and live native navigation. |
+| [Browse visual information](stories/06-understand/evidence.md) | Picture, carousel positions, chart descriptions and unavailable images | Packaged mobile asset loading and native pager behavior. |
+| [Dismiss a dialog](stories/07-interrupt/evidence.md) | Dialog, preserved draft and terminal task report | Independent completion, native focus restoration and speech. |
+| [Recover a message](stories/08-edit/evidence.md) | Attachment attempt tracking, removal and held completion | File pickers, full view recovery and live native checks. |
+
+The cases render from the shared application registry. Existing browser compatibility controls remain available to their callers.
+
 ## [01 Read in my language](stories/01-read-in-my-language/catalog.md)
 
 ### Components and parts

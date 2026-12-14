@@ -22,5 +22,7 @@ export enum PropId {
   HIDDEN = 16,
   PRESENTATION = 17,
   UTILITY_CLASSES = 18,
-  ID = 19
+  ID = 19,
+  LANG = 20,
+  DIR = 21
 }

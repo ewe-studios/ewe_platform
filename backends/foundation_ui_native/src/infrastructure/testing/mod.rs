@@ -10,6 +10,9 @@ pub mod desktop;
 #[cfg(all(feature = "tasks", target_os = "macos"))]
 pub mod ios;
 
+mod recovery;
+use recovery::{Decision, LiveRoute};
+pub use recovery::{RecoveryClient, RecoveryControl, RecoveryStatus};
 mod remote;
 pub use remote::{IndexRepresentation, RemoteApplication, RemoteFixture, RemoteObservation};
 
@@ -48,7 +51,8 @@ use foundation_ui_http::{
 };
 use foundation_ui_runtime::action::ActionRegistry;
 use foundation_ui_wire::{writer::WriterConfig, StreamFrameWriter, WireLimits};
-use foundation_wasm_ui::server::{BacklogConfig, LiveChannel, LiveError};
+pub use foundation_wasm_ui::server::BacklogConfig;
+use foundation_wasm_ui::server::{LiveChannel, LiveError};
 use futures_lite::StreamExt;
 use serde::{Deserialize, Serialize};
 
@@ -437,6 +441,7 @@ impl Serve for InterruptedRoute {
 }
 
 struct ViewRoute<F> {
+    recovery: RecoveryControl,
     respond: Arc<F>,
     release: Option<PipeReceiver<()>>,
 }
@@ -453,13 +458,37 @@ where
         request: SimpleIncomingRequest,
         conn: Connection,
     ) -> ConnectionResult {
+        let snapshot = request.method == SimpleMethod::GET;
+        let action =
+            request.method == SimpleMethod::POST && request.request_url.path() == "/action";
+        let recovery = self.recovery.request(&ctx, &request);
         let respond = Arc::clone(&self.respond);
         let release = self.release.clone();
         ConnectionResult::Async(Box::pin(async move {
+            if action {
+                match recovery.action().await {
+                    Decision::Release => {}
+                    Decision::Reject => {
+                        let response =
+                            text_response(Status::ServiceUnavailable, "Action unavailable");
+                        let outcome =
+                            await_response(serve_selected(ctx, request, conn, response)).await;
+                        // The rejected action body was never read. Do not reuse its connection.
+                        return match outcome {
+                            ServeOutcome::Keep => ServeOutcome::Close(None),
+                            other => other,
+                        };
+                    }
+                    Decision::Close => return ServeOutcome::Close(None),
+                }
+            }
             let response = match respond(ctx.clone(), request).await {
                 Ok(response) => response,
                 Err(error) => text_response(Status::InternalServerError, &error.to_string()),
             };
+            if snapshot && !matches!(recovery.snapshot().await, Decision::Release) {
+                return ServeOutcome::Close(None);
+            }
             if let Some(release) = release {
                 return send_held_view(ctx, conn, response, release).await;
             }
@@ -510,43 +539,19 @@ async fn send_held_view(
     })
 }
 
-struct LiveRoute {
-    handler: StreamHandler,
-    channel: LiveChannel,
-    subscribed: PipeSender<()>,
-}
-
-impl Serve for LiveRoute {
-    fn serve(
-        &self,
-        ctx: Ctx,
-        request: SimpleIncomingRequest,
-        conn: Connection,
-    ) -> ConnectionResult {
-        select(&ctx, Selection::Subscription);
-        let connections = self.channel.conn_count();
-        let response = self.handler.serve(ctx, request, conn);
-        if self.channel.conn_count() > connections {
-            // Several clients can attach before the next observation.
-            let _ = self.subscribed.try_send(());
-        }
-        response
-    }
-}
-
 /// A loopback service for a test that drives an ordinary client.
 pub struct ServerStub {
     endpoint: String,
     ctx: Ctx,
     router: RouterHandle<Arc<dyn Serve>>,
     history: History,
-    publications: Mutex<Vec<PublishedUpdate>>,
+    recovery: RecoveryControl,
     initial_gate: PipeSender<()>,
     initial_release: PipeReceiver<()>,
     subscribed: PipeReceiver<()>,
     shutdown: Arc<ShutdownSignal>,
     worker: Option<JoinHandle<()>>,
-    channel: Option<LiveChannel>,
+    live: bool,
 }
 
 impl ServerStub {
@@ -560,6 +565,44 @@ impl ServerStub {
     /// # Panics
     /// Panics if the fixture route table lock is poisoned.
     pub fn start(ctx: Ctx, live: Option<(u64, &str)>) -> Result<Self, StubError> {
+        Self::start_with_backlog(ctx, live, BacklogConfig::default())
+    }
+
+    /// Start a loopback stub with a configurable number of retained stream frames.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::start`].
+    ///
+    /// # Panics
+    /// Panics if the route table lock is poisoned.
+    pub fn start_with_backlog(
+        ctx: Ctx,
+        live: Option<(u64, &str)>,
+        backlog: BacklogConfig,
+    ) -> Result<Self, StubError> {
+        Self::bind(ctx, live, backlog, false)
+    }
+
+    /// Serve explicit POST resume frames on the stream route.
+    ///
+    /// A client hello opens a managed delivery session. Clients without a hello use cursor replay.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::start`].
+    pub fn start_with_delivery(
+        ctx: Ctx,
+        live: (u64, &str),
+        backlog: BacklogConfig,
+    ) -> Result<Self, StubError> {
+        Self::bind(ctx, Some(live), backlog, true)
+    }
+
+    fn bind(
+        ctx: Ctx,
+        live: Option<(u64, &str)>,
+        backlog: BacklogConfig,
+        managed: bool,
+    ) -> Result<Self, StubError> {
         if ctx.get::<foundation_core::env::Env>().is_none() {
             return Err(StubError::MissingEffects);
         }
@@ -574,23 +617,14 @@ impl ServerStub {
         app.router.set_fallback(dispatch);
         let (initial_gate, initial_release) = Pipe::with_depth(1);
         let (opened, subscribed) = Pipe::with_depth(1);
-        let channel = if let Some((stream, path)) = live {
-            let channel =
-                LiveChannel::new(stream, BacklogConfig::default(), WriterConfig::default());
-            add_route(
-                &router,
-                SimpleMethod::GET,
-                path,
-                LiveRoute {
-                    handler: StreamHandler::for_clients(&ctx).with_channel(channel.clone()),
-                    channel: channel.clone(),
-                    subscribed: opened,
-                },
-            )?;
-            Some(channel)
-        } else {
-            None
-        };
+        let recovery = RecoveryControl::new(live.map(|(id, _)| id), backlog);
+        if let Some((_, path)) = live {
+            let route = LiveRoute::new(&ctx, recovery.clone(), opened, managed);
+            if managed {
+                add_route(&router, SimpleMethod::POST, path, route.clone())?;
+            }
+            add_route(&router, SimpleMethod::GET, path, route)?;
+        }
 
         let control_router = Arc::downgrade(&router);
         router
@@ -617,13 +651,13 @@ impl ServerStub {
             ctx,
             router,
             history,
-            publications: Mutex::new(Vec::new()),
+            recovery,
             initial_gate,
             initial_release,
             subscribed,
             shutdown,
             worker: Some(worker),
-            channel,
+            live: live.is_some(),
         })
     }
 
@@ -726,6 +760,7 @@ impl ServerStub {
             method,
             path,
             ViewRoute {
+                recovery: self.recovery.clone(),
                 respond: Arc::new(respond),
                 release: hold.then(|| self.initial_release.clone()),
             },
@@ -845,36 +880,21 @@ impl ServerStub {
     ///
     /// # Errors
     /// Returns a writer or fixture state error.
-    ///
-    /// # Panics
-    /// Panics if the publication history lock is poisoned.
     pub fn publish(&self, messages: Vec<MessageT>) -> Result<u64, StubError> {
         self.ensure_open()?;
-        let mut publications = self
-            .publications
-            .lock()
-            .expect("lock the published updates");
-        let sequence = self
-            .channel
-            .as_ref()
-            .ok_or(StubError::NoSubscription)?
-            .sender()
-            .push_messages(messages.clone())
-            .map_err(StubError::Live)?;
-        publications.push(PublishedUpdate { sequence, messages });
-        Ok(sequence)
+        self.recovery.publish(messages)
     }
 
-    /// Returns updates submitted to the live channel.
-    ///
-    /// # Panics
-    /// Panics if the publication history lock is poisoned.
+    /// Return updates submitted to the live channel.
     #[must_use]
     pub fn publications(&self) -> Vec<PublishedUpdate> {
-        self.publications
-            .lock()
-            .expect("lock the published updates")
-            .clone()
+        self.recovery.publications()
+    }
+
+    /// Control one client platform or every platform on this stub.
+    #[must_use]
+    pub fn recovery(&self, client: RecoveryClient) -> RecoveryControl {
+        self.recovery.select(client)
     }
 
     /// Wait for the server to select a live subscription.
@@ -883,14 +903,18 @@ impl ServerStub {
     /// Returns an error if no subscription opens before the time limit.
     pub async fn wait_for_subscription(&self, timeout: Duration) -> Result<(), StubError> {
         self.ensure_open()?;
-        let channel = self.channel.as_ref().ok_or(StubError::NoSubscription)?;
-        if channel.conn_count() == 0 {
-            foundation_context::timer::with_timeout(self.subscribed.receive(), timeout, &self.ctx)
-                .await
-                .map_err(|_| StubError::TimedOut)?
-                .ok_or(StubError::Closed)?;
+        if !self.live {
+            return Err(StubError::NoSubscription);
         }
-        Ok(())
+        let ready = async {
+            while self.recovery.status().active_feeds == 0 {
+                self.subscribed.receive().await.ok_or(StubError::Closed)?;
+            }
+            Ok(())
+        };
+        foundation_context::timer::with_timeout(ready, timeout, &self.ctx)
+            .await
+            .map_err(|_| StubError::TimedOut)?
     }
 
     /// Returns a snapshot in arrival order, including control requests.
@@ -955,14 +979,9 @@ impl ServerStub {
         } else {
             Ok(())
         };
-        self.channel = None;
         self.history
             .lock()
             .expect("lock the fixture history")
-            .clear();
-        self.publications
-            .lock()
-            .expect("lock the published updates")
             .clear();
         *self.router.write().expect("lock the fixture router") = Router::new();
         result
@@ -978,9 +997,7 @@ impl ServerStub {
 
     fn signal_shutdown(&self) {
         let _ = self.initial_gate.close();
-        if let Some(channel) = &self.channel {
-            channel.close();
-        }
+        self.recovery.close();
         self.shutdown.turn_on();
     }
 }

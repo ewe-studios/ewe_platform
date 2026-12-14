@@ -18,6 +18,8 @@ firecracker = { path = "source/firecracker/src/firecracker" }
 foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["operator-cli"] }
 
 [patch.crates-io]
+# Keep the signed timestamp fix from the platform workspace in the linked product.
+ext4-view = { path = "../../patches/ext4-view" }
 # Only Firecracker depends on this crate in this product graph.
 vmm-sys-util = { path = "source/vmm-sys-util-0.15.0" }
 # Keep the sandbox importer on the workspace-patched signed timestamp reader.

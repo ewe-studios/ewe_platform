@@ -11,7 +11,9 @@ description = "Shared user interface component rules and platform adapters."
 
 [features]
 default = []
+components = ["dep:foundation_ui_traits"]
 web = ["dep:foundation_signals", "dep:foundation_ui_traits", "dep:foundation_ui_wire", "dep:foundation_wasm_ui"]
+gpui = ["dep:gpui"]
 gpui-inspection = [
   "dep:async-io",
   "dep:async-process",
@@ -38,6 +40,7 @@ foundation_wasm_ui = { path = "../foundation_wasm_ui", version = "0.1.14", defau
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
 blocking = { workspace = true, optional = true }
 foundation_inspect = { workspace = true, optional = true }
+gpui = { workspace = true, optional = true }
 image = { workspace = true, features = ["png"], optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

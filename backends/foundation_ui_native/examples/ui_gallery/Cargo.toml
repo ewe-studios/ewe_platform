@@ -57,6 +57,7 @@ browser-tests = ["server"]
 surface = ["dep:foundation_errstacks", "dep:foundation_ui_runtime", "dep:foundation_ui_wire"]
 server = [
   "surface",
+  "foundation_resources/browser-package",
   "dep:clap",
   "dep:foundation_core",
   "dep:foundation_netio",
@@ -78,6 +79,9 @@ web = [
   "foundation_context/wasm-bindgen",
   "foundation_db/rusqlite-browser",
 ]
+
+[build-dependencies]
+foundation_resources = { workspace = true, features = ["build"] }
 
 [dev-dependencies]
 base64.workspace = true

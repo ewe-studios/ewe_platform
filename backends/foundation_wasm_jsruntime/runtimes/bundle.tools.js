@@ -6545,6 +6545,8 @@
         PropId2[PropId2["PRESENTATION"] = 17] = "PRESENTATION";
         PropId2[PropId2["UTILITY_CLASSES"] = 18] = "UTILITY_CLASSES";
         PropId2[PropId2["ID"] = 19] = "ID";
+        PropId2[PropId2["LANG"] = 20] = "LANG";
+        PropId2[PropId2["DIR"] = 21] = "DIR";
         return PropId2;
     })(PropId || {});
     var SetProp = class _SetProp {
@@ -9282,7 +9284,7 @@
         unionToUiOperation: unionToUiOperation,
         unionToWebOperation: unionToWebOperation
     };
-    const VOCABULARY_VERSION = 13;
+    const VOCABULARY_VERSION = 14;
     const STRUCTURED_INPUT_VERSION = 9;
     const PROP_KIND = Object.freeze([
         null,
@@ -9303,6 +9305,8 @@
         "Length",
         "Bool",
         null,
+        "Text",
+        "Text",
         "Text",
         "Text"
     ]);
@@ -12826,6 +12830,27 @@
             ]
         });
     }
+    function revealInline(scope) {
+        const container = scope.parent();
+        const name = scope.args.find((arg)=>arg.name === "mode")?.value?.v;
+        if (!container || !name) return;
+        const child = Array.from(container.children).find((node)=>node.id === name);
+        if (!child || !container.clientWidth) return;
+        const containerBounds = container.getBoundingClientRect();
+        const childBounds = child.getBoundingClientRect();
+        const scale = containerBounds.width / container.offsetWidth;
+        if (!(scale > 0)) return;
+        const left = containerBounds.left + container.clientLeft * scale;
+        const right = left + container.clientWidth * scale;
+        const before = childBounds.left - left;
+        const after = childBounds.right - right;
+        if (before < 0 && after > 0) return;
+        const delta = before < 0 ? before : Math.max(after, 0);
+        if (delta) container.scrollBy({
+            left: delta / scale,
+            behavior: "instant"
+        });
+    }
     const active = new WeakMap();
     const custom = new Map();
     function machinery(fn) {
@@ -12871,7 +12896,8 @@
             const mode = scope.args.find((arg)=>arg.name === "mode")?.value?.v;
             (mode === "tab_indicator" ? tab_indicator : panel_size)(scope);
         }),
-        position: machinery(position)
+        position: machinery(position),
+        reveal_inline: machinery(revealInline)
     });
     function registerWebBehaviour(name, fn) {
         if (typeof fn !== "function") throw new TypeError("Expected a behaviour function");
@@ -12940,6 +12966,30 @@
         fatal: true
     });
     const defaultFrameBytes = 4 * 1024 * 1024;
+    function namedInlineScrollContainers(root) {
+        const selector = ".ewe-preserve-inline-scroll[id]";
+        const containers = Array.from(root.querySelectorAll?.(selector) ?? []);
+        if (root.matches?.(selector)) containers.unshift(root);
+        return containers;
+    }
+    function preserveInlineScroll(previous, replacement) {
+        const oldContainers = namedInlineScrollContainers(previous);
+        if (oldContainers.length === 0) return undefined;
+        const positions = new Map(oldContainers.map((node)=>[
+                node.id,
+                {
+                    scrollLeft: node.scrollLeft,
+                    tagName: node.tagName
+                }
+            ]));
+        const containers = namedInlineScrollContainers(replacement);
+        return ()=>{
+            for (const container of containers){
+                const old = positions.get(container.id);
+                if (old?.tagName === container.tagName) container.scrollLeft = old.scrollLeft;
+            }
+        };
+    }
     function isFrame(input) {
         const b = asBytes(input);
         return b.length >= 8 && b[4] === 69 && b[5] === 87 && b[6] === 70 && b[7] === 49;
@@ -13189,6 +13239,12 @@
         switch(prop){
             case "ID":
                 node.setAttribute("id", v);
+                break;
+            case "LANG":
+                node.setAttribute("lang", v);
+                break;
+            case "DIR":
+                node.setAttribute("dir", v);
                 break;
             case "ALIGN":
                 node.style.alignItems = [
@@ -13934,8 +13990,23 @@
                 this.applyNested(reader, index);
                 const replacement = this.node(reader.rootNode(), true);
                 if (this.preserveNamedInput(target, replacement)) return;
+                const focused = this.document.activeElement;
+                let nextFocus;
+                if (focused?.tagName === "BUTTON" && focused.id && target.contains(focused) && [
+                    mod.SelectorKind.Id,
+                    mod.SelectorKind.TypedId
+                ].includes(selector?.kind)) {
+                    nextFocus = replacement.id === focused.id ? replacement : Array.from(replacement.querySelectorAll("[id]")).find((node)=>node.id === focused.id);
+                }
+                const restoreInlineScroll = preserveInlineScroll(target, replacement);
                 this.discard(target);
                 target.replaceWith(replacement);
+                restoreInlineScroll?.();
+                if (this.document.activeElement === this.document.body && nextFocus?.tagName === "BUTTON" && nextFocus.getAttribute("role") === focused.getAttribute("role") && !nextFocus.matches(":disabled") && !nextFocus.closest("[hidden], [inert]")) {
+                    nextFocus.focus({
+                        preventScroll: true
+                    });
+                }
                 return;
             }
             this.applyNested(reader, index);
@@ -14837,11 +14908,11 @@
     function isSwitchChange(element, type) {
         return type === "change" && element?.tagName === "INPUT" && element.classList?.contains("ewe-toggle") && element.type === "checkbox";
     }
-    function encodeAction(name, el, event, type, state, stream, sequence, json) {
+    function encodeAction(name, el, event, type, state, stream, sequence, json, clickValue) {
         const id = (element)=>Number(element?.getAttribute("primal-id") ?? 0);
         const b = new Builder();
         const mods = Number(!!event.altKey) | Number(!!event.ctrlKey) << 1 | Number(!!event.shiftKey) << 2 | Number(!!event.metaKey) << 3;
-        let value = el?.value;
+        let value = clickValue ?? el?.value;
         if (event.type === "click") value = sheetSubmitField(el)?.value ?? value;
         if (isSwitchChange(el, type)) value = String(el.checked);
         const input = new ActionInputT(type, json === null ? String(value ?? "") : null, !!el?.checked, event.keyCode ?? 0, mods, id(el?.parentElement), json).pack(b);
@@ -14856,6 +14927,65 @@
         FrameRequest.startFrameRequest(b);
         FrameRequest.addAction(b, action);
         return finishRequest(b, FrameRequest.endFrameRequest(b), stream, sequence);
+    }
+    const latestButton = "button.ewe-latest-value[value]";
+    const virtualGroup = ".ewe-virtual-values[id]";
+    function acceptsClick(node) {
+        return !node.matches(":disabled") && !node.closest("[hidden], [inert], [data-ewe-unavailable], [aria-disabled=true]");
+    }
+    function currentClickTarget(frames, mount, flight, value) {
+        let group;
+        for (const button of mount.querySelectorAll(latestButton)){
+            const owner = button.closest(virtualGroup);
+            if (owner?.id !== flight.group || button.closest("[data-ewe-root]")?.id !== flight.root || frames.receivingView(button) !== mount) continue;
+            const enabled = button.getAttribute("primal:onclick") === flight.reference && acceptsClick(button);
+            if (button.value === value) return enabled ? button : null;
+            if (enabled && owner?.id) group = owner;
+        }
+        return group;
+    }
+    function watchLatestPress(doc, frames, trigger) {
+        if (!doc?.addEventListener || !frames?.receivingView) return;
+        let press;
+        function down(event) {
+            if (!event.isPrimary || event.pointerType !== "mouse") return;
+            press = undefined;
+            if (event.button !== 0) return;
+            const button = event.target?.closest?.(latestButton);
+            if (!button || !acceptsClick(button)) return;
+            const mount = frames.receivingView(button);
+            const root = button.closest("[data-ewe-root]")?.id;
+            const reference = button.getAttribute("primal:onclick");
+            if (mount?.isConnected && root && reference) {
+                press = {
+                    button,
+                    mount,
+                    root,
+                    reference,
+                    group: button.closest(virtualGroup)?.id,
+                    value: button.value,
+                    pointer: event.pointerId
+                };
+            }
+        }
+        function up(event) {
+            if (!press || press.pointer !== event.pointerId) return;
+            const original = press;
+            press = undefined;
+            if (event.type !== "pointerup" || event.button !== 0 || original.button.isConnected || !original.mount.isConnected) return;
+            const button = event.target?.closest?.(latestButton);
+            if (button && button.value === original.value && doc.elementFromPoint(event.clientX, event.clientY)?.closest(latestButton) === button && currentClickTarget(frames, original.mount, original, original.value) === button) {
+                void trigger(original.reference, button, event, "click");
+            }
+        }
+        doc.addEventListener("pointerdown", down, true);
+        doc.addEventListener("pointerup", up, true);
+        doc.addEventListener("pointercancel", up, true);
+        return ()=>{
+            doc.removeEventListener("pointerdown", down, true);
+            doc.removeEventListener("pointerup", up, true);
+            doc.removeEventListener("pointercancel", up, true);
+        };
     }
     class WebActionManager {
         #busy = new Set();
@@ -14923,7 +15053,7 @@
         }
         hello() {
             const b = new Builder();
-            const hello = new ClientHelloT(13, Platform.Web, MountSurface.Web, 0n, true, this.deps.server?.requestTag ?? 0n);
+            const hello = new ClientHelloT(14, Platform.Web, MountSurface.Web, 0n, true, this.deps.server?.requestTag ?? 0n);
             return finishRequest(b, new FrameRequestT(null, hello).pack(b), 0n, 0n);
         }
         applyCaps(caps) {
@@ -14953,8 +15083,51 @@
                 (this.deps.reload ?? (()=>globalThis.location.reload()))();
             }
         }
+        #latest = new WeakMap();
         async trigger(reference, el, event = {}, type = event.type) {
-            return this.#submit(reference, el, event, type, undefined);
+            const submit = ()=>this.#submit(reference, el, event, type, undefined);
+            if (type !== "click" || !el?.matches?.(latestButton)) return submit();
+            const frames = this.deps.frames;
+            const mount = frames?.receivingView?.(el);
+            const root = el.closest("[data-ewe-root]")?.id;
+            const group = el.closest(virtualGroup)?.id;
+            if (!root || !mount?.isConnected || mount === el) return submit();
+            if (!acceptsClick(el)) return;
+            const active = this.#latest.get(mount);
+            if (active) {
+                if (active.reference !== reference || active.root !== root || active.group !== group) {
+                    return this.onError({
+                        code: "Busy"
+                    });
+                }
+                active.pending = el.value;
+                return;
+            }
+            const flight = {
+                reference,
+                root,
+                group,
+                pending: undefined
+            };
+            this.#latest.set(mount, flight);
+            try {
+                await submit();
+                while(flight.pending !== undefined && this.#latest.get(mount) === flight){
+                    frames.flush();
+                    const value = flight.pending;
+                    flight.pending = undefined;
+                    if (!mount.isConnected || this.#latest.get(mount) !== flight) return;
+                    const target = currentClickTarget(frames, mount, flight, value);
+                    if (target) await this.#submit(reference, target, {
+                        type
+                    }, type, undefined, false, undefined, value);
+                }
+            } finally{
+                if (this.#latest.get(mount) === flight) this.#latest.delete(mount);
+            }
+        }
+        cancelPendingClicks() {
+            this.#latest = new WeakMap();
         }
         async triggerStructured(reference, el, payload, event = {}, type = event.type) {
             if (payload === undefined) return this.onError({
@@ -14973,7 +15146,7 @@
                 type: "data"
             }, "data", payload, true);
         }
-        async #submit(reference, el, event, type, payload, delivery = false, parent) {
+        async #submit(reference, el, event, type, payload, delivery = false, parent, clickValue) {
             let claimed;
             let fault = "BadRequest";
             const fail = (detail)=>{
@@ -15027,6 +15200,9 @@
                     this.#busy.add(root);
                 }
                 if (choice.route === "host" && page) {
+                    if (clickValue !== undefined && el.matches(virtualGroup)) return fail({
+                        code: "UnsupportedAction"
+                    });
                     fault = "HostThrew";
                     const result = await page.call(el, {
                         node: el,
@@ -15049,7 +15225,7 @@
                     if (encoded === undefined) throw new Error("The payload cannot be encoded as JSON.");
                     json = new TextEncoder().encode(encoded);
                 }
-                const bytes = encodeAction(choice.route + ":" + ref.name, parent ? null : el, event, type, state, this.streamId, this.#next, json);
+                const bytes = encodeAction(choice.route + ":" + ref.name, parent ? null : el, event, type, state, this.streamId, this.#next, json, clickValue);
                 if (bytes.length > this.limit) throw new Error("Request too large");
                 ++this.#next;
                 fault = "Transport";
@@ -15423,6 +15599,8 @@
         manager.dispose = ()=>{
             if (installations.get(runtime) !== manager.dispose) return;
             installations.delete(runtime);
+            detachLatestPress?.();
+            manager.cancelPendingClicks();
             manager.detachControls?.();
             if (wasmUi.EventDispatcher.actionHook === trigger) wasmUi.EventDispatcher.actionHook = null;
             const i = extensions.indexOf(extend);
@@ -15430,6 +15608,7 @@
         };
         installations.set(runtime, manager.dispose);
         const doc = deps.document ?? globalThis.document;
+        const detachLatestPress = watchLatestPress(doc, deps.frames, trigger);
         if (doc && !runtime.dispatcher) {
             runtime.dispatcher = new wasmUi.EventDispatcher((id)=>manager.onError({
                     code: "UnavailableOrigin",

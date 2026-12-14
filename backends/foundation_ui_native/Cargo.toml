@@ -21,11 +21,12 @@ tasks = ["dep:foundation_ui_project", "dep:foundation_tasks", "dep:clap", "dep:t
 bindgen = ["bindgen-cli", "uniffi/cargo-metadata"]
 bindgen-cli = ["uniffi/cli"]
 app = ["dep:foundation_wasm_ui", "dep:foundation_wasm"]
-desktop = ["dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
+desktop = ["dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "foundation_ui/gpui", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
 desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/desktop-launch"]
 desktop-test = ["dep:foundation_mobile", "dep:image", "desktop-hello", "tasks", "test-infrastructure"]
-test-infrastructure = ["dep:foundation_testing", "dep:foundation_core", "dep:foundation_http", "dep:foundation_ui", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
-window-inspection-tests = ["dep:foundation_inspect", "dep:foundation_mobile", "dep:foundation_ui"]
+desktop-test-control = ["desktop"]
+test-infrastructure = ["dep:foundation_testing", "dep:foundation_core", "dep:foundation_http", "foundation_ui/gpui-inspection", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
+window-inspection-tests = ["dep:foundation_inspect", "dep:foundation_mobile", "foundation_ui/gpui-inspection"]
 hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
 greeting-acceptance = ["desktop-test"]
 mobile-greeting-acceptance = ["greeting-acceptance"]
@@ -78,7 +79,7 @@ foundation_wasm_jsruntime = { path = "../foundation_wasm_jsruntime", optional = 
 foundation_wasm = { path = "../foundation_wasm", optional = true, version = "0.0.12" }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
-foundation_ui = { workspace = true, features = ["gpui-inspection"], optional = true }
+foundation_ui = { workspace = true, optional = true }
 gpui = { workspace = true, optional = true }
 gpui_platform = { workspace = true, optional = true, features = ["font-kit", "wayland", "x11"] }
 foundation_theme = { workspace = true, optional = true, features = ["native-manifest"] }
@@ -161,6 +162,11 @@ required-features = ["window-inspection-tests"]
 [[test]]
 name = "integration"
 path = "tests/mod.rs"
+
+[[test]]
+name = "desktop_language"
+path = "tests/desktop_language/mod.rs"
+required-features = ["desktop"]
 
 [lints]
 workspace = true

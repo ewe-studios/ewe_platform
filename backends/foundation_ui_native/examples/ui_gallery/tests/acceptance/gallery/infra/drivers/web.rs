@@ -1,7 +1,9 @@
 //! Drive the Gallery application in headless Chromium.
 
+mod arrow_scroll;
 mod local_files;
 mod notification;
+mod rapid_selection;
 mod recovery;
 mod refresh;
 mod startup;
@@ -77,6 +79,12 @@ impl<const REMOTE: bool> GalleryProtocol for BrowserGallery<REMOTE> {
         blocking::unblock(move || observe_browsing::<REMOTE>(request))
             .await
             .expect("browse the production Gallery and observe the selected image")
+    }
+
+    async fn follow_selection_with_arrows(&mut self, width: u32, height: u32) {
+        blocking::unblock(move || arrow_scroll::observe::<REMOTE>(width, height))
+            .await
+            .expect("keep the arrow selection visible within the thumbnail row");
     }
 
     async fn browse_sources(&mut self, request: SourceBrowse) -> Vec<SourceFrame> {
@@ -156,6 +164,12 @@ impl<const REMOTE: bool> GalleryProtocol for BrowserGallery<REMOTE> {
         blocking::unblock(move || local_files::changed::<REMOTE>(&gallery))
             .await
             .expect("reopen a changed private file through its retained handle")
+    }
+
+    async fn select_rapidly_and_reopen(&mut self) {
+        blocking::unblock(rapid_selection::observe::<REMOTE>)
+            .await
+            .expect("select the final thumbnail and retain it after reload");
     }
 
     async fn deleted_local_picture(&mut self, gallery: &str) -> [SourceFrame; 2] {

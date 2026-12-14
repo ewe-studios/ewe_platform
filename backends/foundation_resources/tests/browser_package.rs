@@ -15,7 +15,7 @@ output = "bindings.js"
 
 #[test]
 fn rejects_escaping_and_overlapping_output_paths() {
-    let directory = tempfile::tempdir().unwrap();
+    let directory = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
     let manifest = directory.path().join("Cargo.toml");
     let settings = manifest.with_file_name("browser.toml");
 
@@ -61,7 +61,7 @@ fn rejects_escaping_and_overlapping_output_paths() {
 
 #[test]
 fn rejects_missing_workspace_package_before_compilation() {
-    let directory = tempfile::tempdir().unwrap();
+    let directory = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
     let manifest = directory.path().join("Cargo.toml");
     fs::create_dir(directory.path().join("src")).unwrap();
     fs::write(directory.path().join("src/lib.rs"), "").unwrap();
@@ -83,6 +83,42 @@ fn rejects_missing_workspace_package_before_compilation() {
         error
             .to_string()
             .contains("Missing browser workspace package missing-worker"),
+        "{error}"
+    );
+}
+
+#[test]
+fn rejects_companions_outside_the_workspace() {
+    let directory = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    let root = directory.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(root.join("dependency/src")).unwrap();
+    fs::write(root.join("src/lib.rs"), "").unwrap();
+    fs::write(root.join("dependency/src/lib.rs"), "").unwrap();
+    fs::write(
+        root.join("dependency/Cargo.toml"),
+        "[package]\nname='external-worker'\nversion='0.1.0'\nedition='2024'\n",
+    )
+    .unwrap();
+    let manifest = root.join("Cargo.toml");
+    fs::write(
+        &manifest,
+        "[workspace]\nexclude=['dependency']\n[package]\nname='browser-fixture'\nversion='0.1.0'\nedition='2024'\n[dependencies]\nexternal-worker={path='dependency'}\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("browser.toml"),
+        format!(
+            "{BINDINGS}\n[[workspace_companion]]\npackage='external-worker'\noutput_name='worker'\ndestination='.'"
+        ),
+    )
+    .unwrap();
+
+    let error = prepare_browser(&manifest, false, true).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("Missing browser workspace package external-worker"),
         "{error}"
     );
 }

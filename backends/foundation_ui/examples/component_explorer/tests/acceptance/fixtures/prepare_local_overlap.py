@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Build the generated local browser fixture and run its live overlap test."""
+
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import tomllib
+
+
+def copy_scaffold(explorer, fixture):
+    for folder in ("application", "web"):
+        shutil.copytree(
+            explorer / folder,
+            fixture / folder,
+            ignore=shutil.ignore_patterns("target", "dist", "node_modules"),
+            symlinks=True,
+        )
+        manifest = fixture / folder / "Cargo.toml"
+
+        def dependency(match):
+            package = (explorer / folder / match[1]).resolve()
+            if package == explorer / "application":
+                return match[0]
+            return f'path = "{package.as_posix()}"'
+
+        source = re.sub(r'path = "([^"]+)"', dependency, manifest.read_text())
+        manifest.write_text(source)
+    shutil.copy2(explorer / "ewe-ui.toml", fixture / "ewe-ui.toml")
+
+
+def install_probe(repo, fixture):
+    manifest = fixture / "web/Cargo.toml"
+    source = manifest.read_text()
+    before = '"dep:wasm-bindgen"]'
+    extra = '"dep:wasm-bindgen", "dep:js-sys", "dep:foundation_ui_runtime", "dep:foundation_ui_wire"]'
+    if source.count(before) != 1:
+        raise RuntimeError("The generated web feature changed")
+    source = source.replace(before, extra)
+    workspace = tomllib.loads((repo / "Cargo.toml").read_text())["workspace"]["dependencies"]
+    dependencies = "".join(
+        f'{name} = {{ path = "{(repo / workspace[name]["path"]).as_posix()}", optional = true }}\n'
+        for name in ("foundation_ui_runtime", "foundation_ui_wire")
+    )
+    dependencies += f'js-sys = {{ version = "{workspace["js-sys"]}", optional = true }}\n\n'
+    before = "[build-dependencies]"
+    if source.count(before) != 1:
+        raise RuntimeError("The generated web dependencies changed")
+    manifest.write_text(source.replace(before, dependencies + before))
+    shutil.copy2(Path(__file__).with_name("local_overlap_app.rs"), fixture / "web/src/lib.rs")
+
+    bootstrap = fixture / "web/client/app.js"
+    source = bootstrap.read_text()
+    before = '    view: "explorer",\n'
+    if source.count(before) != 1:
+        raise RuntimeError("The generated browser application view changed")
+    bootstrap.write_text(
+        source.replace(before, before + '    viewDataAction: "host:overlap_background_refresh",\n')
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--offline", action="store_true", help="Use cached build dependencies")
+    parser.add_argument("--prepare-only", action="store_true", help="Build without launching Chromium")
+    args = parser.parse_args()
+
+    explorer = Path(__file__).resolve().parents[3]
+    repo = Path(
+        subprocess.check_output(
+            ["git", "rev-parse", "--show-toplevel"], cwd=explorer, text=True
+        ).strip()
+    )
+    target = repo / "target"
+    if not target.is_dir():
+        raise RuntimeError("Set up the shared Cargo target before running this check")
+    ewe_ui = os.environ.get("EWE_UI_BIN") or shutil.which("ewe_ui")
+    if not ewe_ui:
+        raise RuntimeError("Set EWE_UI_BIN to the standard project builder")
+
+    artifacts = repo / ".artefacts/foundation-ui-platforms/language"
+    artifacts.mkdir(parents=True, exist_ok=True)
+    fixture = Path(tempfile.mkdtemp(prefix="browser-local-overlap-", dir=artifacts))
+    copy_scaffold(explorer, fixture)
+    install_probe(repo, fixture)
+
+    offline = ["--offline"] if args.offline else []
+    links = [fixture / folder / "target" for folder in ("application", "web")]
+    try:
+        for link in links:
+            link.symlink_to(target, target_is_directory=True)
+        subprocess.run(
+            ["cargo", "metadata", *offline, "--format-version", "1"],
+            cwd=fixture / "web",
+            stdout=subprocess.DEVNULL,
+            check=True,
+        )
+        subprocess.run([ewe_ui, "build", "--target", "web", *offline], cwd=fixture, check=True)
+    finally:
+        for link in links:
+            if link.is_symlink():
+                link.unlink()
+
+    dist = fixture / "web/dist"
+    print(f"Local browser overlap fixture: {dist}", flush=True)
+    if not args.prepare_only:
+        env = os.environ | {"EWE_OVERLAP_BROWSER_DIST": str(dist)}
+        subprocess.run(
+            [
+                "cargo", "test", "--locked", *offline, "-p", "component_explorer",
+                "--features", "overlap-acceptance", "--test", "acceptance",
+                "local_overlap::", "--", "--ignored", "--test-threads=1",
+            ],
+            cwd=repo,
+            env=env,
+            check=True,
+        )
+
+
+if __name__ == "__main__":
+    main()

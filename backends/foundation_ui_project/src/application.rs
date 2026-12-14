@@ -284,6 +284,10 @@ impl Application {
         }
         for target in &self.targets {
             let folder = target.directory();
+            render(
+                &format!("ui-tests-{folder}"),
+                "application/tests/acceptance/drivers",
+            )?;
             if *target == Target::Web {
                 render("ui-web", folder)?;
                 continue;

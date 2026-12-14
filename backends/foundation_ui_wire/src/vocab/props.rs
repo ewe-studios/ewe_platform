@@ -66,6 +66,8 @@ pub fn prop_kind(prop: PropId) -> Option<PropKind> {
         | PropId::SOURCE
         | PropId::PLACEHOLDER
         | PropId::ID
+        | PropId::LANG
+        | PropId::DIR
         | PropId::UTILITY_CLASSES => PropKind::Text,
         PropId::AXIS => PropKind::Axis,
         _ => return None,

@@ -107,11 +107,11 @@ function isSwitchChange(element, type) {
     element.classList?.contains("ewe-toggle") && element.type === "checkbox";
 }
 
-function encodeAction(name, el, event, type, state, stream, sequence, json) {
+function encodeAction(name, el, event, type, state, stream, sequence, json, clickValue) {
   const id = element => Number(element?.getAttribute("primal-id") ?? 0);
   const b = new wire.Builder();
   const mods = Number(!!event.altKey) | Number(!!event.ctrlKey) << 1 | Number(!!event.shiftKey) << 2 | Number(!!event.metaKey) << 3;
-  let value = el?.value;
+  let value = clickValue ?? el?.value;
   if (event.type === "click") value = sheetSubmitField(el)?.value ?? value;
   if (isSwitchChange(el, type)) value = String(el.checked);
   const input = new wire.ActionInputT(type, json === null ? String(value ?? "") : null, !!el?.checked, event.keyCode ?? 0, mods, id(el?.parentElement), json).pack(b);
@@ -126,6 +126,70 @@ function encodeAction(name, el, event, type, state, stream, sequence, json) {
   wire.FrameRequest.startFrameRequest(b);
   wire.FrameRequest.addAction(b, action);
   return finishRequest(b, wire.FrameRequest.endFrameRequest(b), stream, sequence);
+}
+
+const latestButton = "button.ewe-latest-value[value]";
+const virtualGroup = ".ewe-virtual-values[id]";
+
+function acceptsClick(node) {
+  return !node.matches(":disabled") && !node.closest("[hidden], [inert], [data-ewe-unavailable], [aria-disabled=true]");
+}
+
+function currentClickTarget(frames, mount, flight, value) {
+  let group;
+  for (const button of mount.querySelectorAll(latestButton)) {
+    const owner = button.closest(virtualGroup);
+    if (owner?.id !== flight.group || button.closest("[data-ewe-root]")?.id !== flight.root ||
+        frames.receivingView(button) !== mount) continue;
+    const enabled = button.getAttribute("primal:onclick") === flight.reference && acceptsClick(button);
+    if (button.value === value) return enabled ? button : null;
+    if (enabled && owner?.id) group = owner;
+  }
+  // Only a named virtual group can submit an unmounted value. Its action validates
+  // the identity against the complete collection, including any intervening deletion.
+  return group;
+}
+
+// A swap between press and release removes the click listener with the old button.
+// Recover only a primary mouse release over the same choice in the same live view.
+function watchLatestPress(doc, frames, trigger) {
+  if (!doc?.addEventListener || !frames?.receivingView) return;
+  let press;
+  function down(event) {
+    if (!event.isPrimary || event.pointerType !== "mouse") return;
+    press = undefined;
+    if (event.button !== 0) return;
+    const button = event.target?.closest?.(latestButton);
+    if (!button || !acceptsClick(button)) return;
+    const mount = frames.receivingView(button);
+    const root = button.closest("[data-ewe-root]")?.id;
+    const reference = button.getAttribute("primal:onclick");
+    if (mount?.isConnected && root && reference) {
+      press = { button, mount, root, reference, group: button.closest(virtualGroup)?.id,
+        value: button.value, pointer: event.pointerId };
+    }
+  }
+  function up(event) {
+    if (!press || press.pointer !== event.pointerId) return;
+    const original = press;
+    press = undefined;
+    if (event.type !== "pointerup" || event.button !== 0 || original.button.isConnected ||
+        !original.mount.isConnected) return;
+    const button = event.target?.closest?.(latestButton);
+    if (button && button.value === original.value &&
+        doc.elementFromPoint(event.clientX, event.clientY)?.closest(latestButton) === button &&
+        currentClickTarget(frames, original.mount, original, original.value) === button) {
+      void trigger(original.reference, button, event, "click");
+    }
+  }
+  doc.addEventListener("pointerdown", down, true);
+  doc.addEventListener("pointerup", up, true);
+  doc.addEventListener("pointercancel", up, true);
+  return () => {
+    doc.removeEventListener("pointerdown", down, true);
+    doc.removeEventListener("pointerup", up, true);
+    doc.removeEventListener("pointercancel", up, true);
+  };
 }
 
 export class WebActionManager {
@@ -214,9 +278,44 @@ export class WebActionManager {
     }
   }
 
+  // Keep only a value. A reply can replace every button and change its position.
+  #latest = new WeakMap();
+
   async trigger(reference, el, event = {}, type = event.type) {
-    return this.#submit(reference, el, event, type, undefined);
+    const submit = () => this.#submit(reference, el, event, type, undefined);
+    if (type !== "click" || !el?.matches?.(latestButton)) return submit();
+    const frames = this.deps.frames;
+    const mount = frames?.receivingView?.(el);
+    const root = el.closest("[data-ewe-root]")?.id;
+    const group = el.closest(virtualGroup)?.id;
+    if (!root || !mount?.isConnected || mount === el) return submit();
+    if (!acceptsClick(el)) return;
+    const active = this.#latest.get(mount);
+    if (active) {
+      if (active.reference !== reference || active.root !== root || active.group !== group) {
+        return this.onError({code: "Busy"});
+      }
+      active.pending = el.value;
+      return;
+    }
+    const flight = { reference, root, group, pending: undefined };
+    this.#latest.set(mount, flight);
+    try {
+      await submit();
+      while (flight.pending !== undefined && this.#latest.get(mount) === flight) {
+        frames.flush();
+        const value = flight.pending;
+        flight.pending = undefined;
+        if (!mount.isConnected || this.#latest.get(mount) !== flight) return;
+        const target = currentClickTarget(frames, mount, flight, value);
+        if (target) await this.#submit(reference, target, { type }, type, undefined, false, undefined, value);
+      }
+    } finally {
+      if (this.#latest.get(mount) === flight) this.#latest.delete(mount);
+    }
   }
+
+  cancelPendingClicks() { this.#latest = new WeakMap(); }
 
   async triggerStructured(reference, el, payload, event = {}, type = event.type) {
     if (payload === undefined) return this.onError({ code: "InvalidInput" });
@@ -234,7 +333,7 @@ export class WebActionManager {
     return this.#submit(reference, el, {type:"data"}, "data", payload, true);
   }
 
-  async #submit(reference, el, event, type, payload, delivery = false, parent) {
+  async #submit(reference, el, event, type, payload, delivery = false, parent, clickValue) {
     let claimed;
     let fault = "BadRequest";
     const fail = detail => {
@@ -272,6 +371,7 @@ export class WebActionManager {
         this.#busy.add(root);
       }
       if (choice.route === "host" && page) {
+        if (clickValue !== undefined && el.matches(virtualGroup)) return fail({code: "UnsupportedAction"});
         fault = "HostThrew";
         const result = await page.call(el, { node: el, parent: el?.parentElement, event, callAction, data: payload === undefined ? ui.buildEventData(type, event, el) : payload });
         for (const bytes of (Array.isArray(result) ? result : [result])) if (bytes instanceof Uint8Array) await this.receive(bytes, viewMount);
@@ -286,7 +386,7 @@ export class WebActionManager {
         if (encoded === undefined) throw new Error("The payload cannot be encoded as JSON.");
         json = new TextEncoder().encode(encoded);
       }
-      const bytes = encodeAction(choice.route + ":" + ref.name, parent ? null : el, event, type, state, this.streamId, this.#next, json);
+      const bytes = encodeAction(choice.route + ":" + ref.name, parent ? null : el, event, type, state, this.streamId, this.#next, json, clickValue);
       if (bytes.length > this.limit) throw new Error("Request too large");
       ++this.#next;
       fault = "Transport";
@@ -599,6 +699,8 @@ export function installActionRuntime(wasmUi, deps) {
   manager.dispose = () => {
     if (installations.get(runtime) !== manager.dispose) return;
     installations.delete(runtime);
+    detachLatestPress?.();
+    manager.cancelPendingClicks();
     manager.detachControls?.();
     if (wasmUi.EventDispatcher.actionHook === trigger) wasmUi.EventDispatcher.actionHook = null;
     const i = extensions.indexOf(extend);
@@ -606,6 +708,7 @@ export function installActionRuntime(wasmUi, deps) {
   };
   installations.set(runtime, manager.dispose);
   const doc = deps.document ?? globalThis.document;
+  const detachLatestPress = watchLatestPress(doc, deps.frames, trigger);
   if (doc && !runtime.dispatcher) {
     runtime.dispatcher = new wasmUi.EventDispatcher(id => manager.onError({code: "UnavailableOrigin", detail: "No local callback " + id}),
       {scope: deps.scope});

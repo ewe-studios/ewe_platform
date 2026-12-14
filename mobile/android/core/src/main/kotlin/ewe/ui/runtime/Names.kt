@@ -55,6 +55,8 @@ internal object Names {
             PropId.HIDDEN to "HIDDEN",
             PropId.UTILITY_CLASSES to "UTILITY_CLASSES",
             PropId.ID to "ID",
+            PropId.LANG to "LANG",
+            PropId.DIR to "DIR",
         )
     val eventId =
         mapOf(

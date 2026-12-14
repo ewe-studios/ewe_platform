@@ -424,3 +424,129 @@ fn typed_stream_mount_lowers_like_the_existing_frame_element() {
     let existing = lower(&existing, &options).unwrap();
     assert_eq!(typed, existing);
 }
+
+#[test]
+fn mounted_refresh_rejects_duplicate_names_and_an_unrelated_allocator() {
+    use foundation_ui_runtime::{html, view::full_view_with_mount};
+
+    let original = html! {
+        <Stack id="page"><Text id="heading">Original heading</Text></Stack>
+    };
+    let ctx = Context::for_render(test_ctx(WALL).0);
+    let mount = full_view_with_mount(&ctx, ctx.receiver(), &original, None::<&()>)
+        .unwrap()
+        .unwrap();
+
+    let refresh = Context::for_render(ctx.inner().fork());
+    let first = html! { <Text id="heading">First heading</Text> };
+    let second = html! { <Text id="heading">Second heading</Text> };
+    let duplicate = html! { <Stack id="page">{first}{second}</Stack> };
+    let error = mount
+        .refresh(&refresh, refresh.receiver(), &duplicate, &["heading"])
+        .unwrap_err();
+    assert!(error.to_string().contains("heading"));
+    assert!(refresh.into_receiver().drain().is_empty());
+
+    let other = Context::for_render(test_ctx(WALL).0);
+    full_view_with_mount(&other, other.receiver(), &original, None::<&()>)
+        .unwrap()
+        .unwrap();
+    let refresh = Context::for_render(other.inner().fork());
+    assert!(mount
+        .refresh(&refresh, refresh.receiver(), &original, &["heading"])
+        .is_err());
+    assert!(refresh.into_receiver().drain().is_empty());
+}
+
+#[test]
+fn named_replacement_keeps_other_handles_and_rejects_stale_or_duplicate_names() {
+    use foundation_ui_runtime::{
+        action::Interaction,
+        html,
+        view::{full_view_with_mount, ViewIds},
+    };
+    use foundation_ui_wire::{PropId, PropValueT};
+
+    fn named_id(base: &foundation_context::Ctx, context: Context, name: &str) -> u32 {
+        let messages = prepare_messages(base, context.into_receiver().drain()).unwrap();
+        let UiOperationT::Place(placement) = &messages[0].operation.as_ref().unwrap().ui else {
+            panic!("Read the queued placement");
+        };
+        placement
+            .operations
+            .as_ref()
+            .unwrap()
+            .iter()
+            .find_map(|operation| {
+                let UiOperationT::SetProp(prop) = &operation.ui else {
+                    return None;
+                };
+                let PropValueT::Text(text) = &prop.value else {
+                    return None;
+                };
+                (prop.prop == PropId::ID && text.v.as_deref() == Some(name)).then_some(prop.node_id)
+            })
+            .expect("Find the named node in the queued placement")
+    }
+
+    let (base, _) = test_ctx(WALL);
+    base.store(ViewIds::default());
+    let initial = Context::for_render_on(base.clone(), MountSurface::Native);
+    let mut view = full_view_with_mount(
+        &initial,
+        initial.receiver(),
+        &html! {
+            <Stack>
+                <Stack id="rows"><Button id="old-row">Old</Button></Stack>
+                <Text id="summary">One row</Text>
+            </Stack>
+        },
+        None::<&()>,
+    )
+    .unwrap()
+    .unwrap();
+    let original = named_id(&base, initial, "old-row");
+    let old = Interaction {
+        node_id: original,
+        event_name: "tap".into(),
+        input_value: String::new(),
+        state: (),
+    };
+    assert!(view.owns_event("old-row", &old));
+
+    let rejected = Context::for_render_on(base.clone(), MountSurface::Native);
+    assert!(view
+        .replace_named(
+            &rejected,
+            rejected.receiver(),
+            "rows",
+            &html! { <Stack id="rows"><Text id="summary">Duplicate</Text></Stack> },
+            None::<&()>,
+        )
+        .is_err());
+    assert_eq!(rejected.into_receiver().drain().len(), 0);
+    assert!(view.owns_event("old-row", &old));
+
+    let update = Context::for_render_on(base.clone(), MountSurface::Native);
+    view.replace_named(
+        &update,
+        update.receiver(),
+        "rows",
+        &html! { <Stack id="rows"><Button id="new-row">New</Button></Stack> },
+        None::<&()>,
+    )
+    .unwrap();
+    let new = Interaction {
+        node_id: named_id(&base, update, "new-row"),
+        ..old
+    };
+    assert_ne!(new.node_id, original);
+    assert!(view.owns_event("new-row", &new));
+    assert!(!view.contains("old-row"));
+    let text = Context::for_render_on(base, MountSurface::Native);
+    view.refresh(
+        &text, text.receiver(),
+        &html! { <Stack><Text id="summary">New summary</Text><Button id="new-row">New label</Button></Stack> },
+        &["summary", "new-row"],
+    ).unwrap();
+}

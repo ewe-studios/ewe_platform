@@ -15,7 +15,7 @@ mod process;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub use inspector::{WindowCapture, WindowInspector};
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-pub use process::{DesktopApplication, DesktopError};
+pub use process::{CurrentApplicationInspector, DesktopApplication, DesktopError};
 
 /// An accessibility role supported by all desktop observers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]

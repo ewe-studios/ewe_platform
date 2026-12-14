@@ -412,50 +412,112 @@ fn first_refresh_advances_past_an_exhausted_range() {
     });
 }
 
+struct LocalGallery {
+    database: Arc<ui_gallery::storage::SqlGalleryStore>,
+    host: Arc<Host>,
+    gallery: GalleryId,
+    view: GalleryViewService,
+    dunes_asset: AssetKey,
+}
+
+async fn local_gallery(config: GalleryConfig) -> LocalGallery {
+    let database = Arc::new(store().await);
+    let host = Arc::new(Host::default());
+    let gallery = GalleryId::from("seaside");
+    let files = [
+        local("coast", "Coast"),
+        local("dunes", "Dunes"),
+        local("forest", "Forest"),
+    ];
+    host.local_availability.lock().unwrap().extend(
+        files
+            .iter()
+            .map(|reference| (reference.file.id.clone(), true)),
+    );
+    database.append_local(&gallery, &files).await.unwrap();
+    let dunes = ImageId::local("dunes");
+    database
+        .save(
+            &gallery,
+            &SavedViewState {
+                selected: Some(dunes),
+                position: Some(1),
+                theme: Theme::Dark,
+            },
+        )
+        .await
+        .unwrap();
+    let ctx = Ctx::host();
+    ctx.store(GalleryEnv {
+        repository: database.clone(),
+        views: database.clone(),
+        server: host.clone(),
+        cache: host.clone(),
+        local: host.clone(),
+        observer: host.clone(),
+        tasks: host.clone(),
+    });
+
+    let view = GalleryViewService::new(ctx, config).unwrap();
+    LocalGallery {
+        database,
+        host,
+        gallery,
+        view,
+        dunes_asset: files[1].asset.clone(),
+    }
+}
+
+// WHY: An earlier selection can move the last clicked image outside the thumbnail window.
+// WHAT: The saved identity still selects that image after the window changes.
+#[test]
+#[traced_test]
+fn selection_uses_the_last_identity_outside_the_new_window() {
+    block_on(async {
+        let LocalGallery {
+            host,
+            gallery,
+            view,
+            ..
+        } = local_gallery(
+            GalleryConfig::default()
+                .with_page_size(2)
+                .with_validation_radius(1),
+        )
+        .await;
+        let first = ImageId::local("coast");
+        let last = ImageId::local("forest");
+        let initial = view.open(gallery.clone()).await.unwrap();
+        for id in [&first, &last] {
+            assert!(initial.visible.items.iter().any(|item| &item.id == id));
+        }
+        let shifted = view.select_image(gallery.clone(), first).await.unwrap();
+        assert!(!shifted.visible.items.iter().any(|item| item.id == last));
+        let selected = view
+            .select_image(gallery.clone(), last.clone())
+            .await
+            .unwrap();
+        assert_eq!(selected.selection.unwrap().id, last);
+        assert_eq!(selected.position, Some(2));
+        view.close(gallery).await;
+        host.jobs.lock().unwrap().clear();
+    });
+}
+
 // WHY: File access can fail after near-window validation and before the host draws an image.
 // WHAT: A matching report hides the missing file and restores the image at its saved position.
 #[test]
 #[traced_test]
 fn unavailable_local_report_restores_selection_only_for_the_current_asset() {
     block_on(async {
-        let database = Arc::new(store().await);
-        let host = Arc::new(Host::default());
-        let gallery = GalleryId::from("seaside");
-        let files = [
-            local("coast", "Coast"),
-            local("dunes", "Dunes"),
-            local("forest", "Forest"),
-        ];
-        host.local_availability.lock().unwrap().extend(
-            files
-                .iter()
-                .map(|reference| (reference.file.id.clone(), true)),
-        );
-        database.append_local(&gallery, &files).await.unwrap();
+        let LocalGallery {
+            database,
+            host,
+            gallery,
+            view,
+            dunes_asset,
+        } = local_gallery(GalleryConfig::default()).await;
         let dunes = ImageId::local("dunes");
-        database
-            .save(
-                &gallery,
-                &SavedViewState {
-                    selected: Some(dunes.clone()),
-                    position: Some(1),
-                    theme: Theme::Dark,
-                },
-            )
-            .await
-            .unwrap();
-        let ctx = Ctx::host();
-        ctx.store(GalleryEnv {
-            repository: database.clone(),
-            views: database.clone(),
-            server: host.clone(),
-            cache: host.clone(),
-            local: host.clone(),
-            observer: host.clone(),
-            tasks: host.clone(),
-        });
-
-        let view = GalleryViewService::new(ctx, GalleryConfig::default()).unwrap();
         let initial = view.open(gallery.clone()).await.unwrap();
         assert_eq!(initial.selection.unwrap().id, dunes);
         host.local_availability
@@ -479,7 +541,7 @@ fn unavailable_local_report_restores_selection_only_for_the_current_asset() {
             dunes
         );
 
-        view.report_unavailable_local(gallery.clone(), dunes.clone(), files[1].asset.clone())
+        view.report_unavailable_local(gallery.clone(), dunes.clone(), dunes_asset)
             .await
             .unwrap();
         let updated = view.state(gallery.clone()).await.unwrap();
@@ -499,6 +561,10 @@ fn unavailable_local_report_restores_selection_only_for_the_current_asset() {
             database.local_reference(&gallery, &dunes).await.unwrap(),
             None
         );
+        // A queued click can refer to an image removed before the next window opens.
+        let after_click = view.select_image(gallery.clone(), dunes).await.unwrap();
+        assert_eq!(after_click.selection.unwrap().id, ImageId::local("forest"));
+        assert_eq!(after_click.position, Some(1));
         view.close(gallery).await;
         host.jobs.lock().unwrap().clear();
     });

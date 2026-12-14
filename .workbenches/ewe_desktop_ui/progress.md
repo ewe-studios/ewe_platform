@@ -1298,3 +1298,87 @@ Timing starts before dispatch and ends at the first matching decoded image.
 
 The memory sum counts shared pages once for each process that maps them.
 The click test waits for each image. It does not verify rapid clicks during pending actions.
+
+## Shared Gallery browser preparation, 14 December 2026
+
+The Gallery uses the [shared browser build](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery-build.md).
+The prepared application and worker WebAssembly (Wasm) binaries contain 1,826,732 and 1,891,850 bytes.
+Only the worker contains the SQLite engine.
+The native host serves both documents and all four assets. Each asset's checksum matches the preparation record.
+Both documents and the worker use the required cross-origin isolation headers.
+
+The default Gallery tests pass 11 cases when the browser preparation record does not exist.
+The focused two-tab check passes both modes. The larger startup run passes 24 of 26 cases.
+Both failures wait for the browser readiness marker in the two-tab case. The test owner checks them separately.
+The performance run passes both modes and browser restarts with saved images.
+
+| Headless thumbnail switch | Median (milliseconds) | 95th percentile (milliseconds) |
+| --- | ---: | ---: |
+| Local, 40 samples | 74.10 | 141.52 |
+| Remote, 40 samples | 72.95 | 97.53 |
+
+The evidence is in `.gallery-acceptance.local/shared-gallery-build/`.
+
+The build script rejects copied receipts with a stale worker input or a changed worker binary.
+It stages resources from the original receipt. These checks use a separate output directory.
+A follow-up diagnostic run passes all 26 startup cases.
+See `.gallery-acceptance.local/crate-move/fresh-gallery/diagnostics/startup.log`.
+Keep the intermittent two-tab failure open while the test owner collects additional runs.
+
+Strict Clippy passes for Gallery with the browser test feature.
+A second preparation leaves the valid receipt unchanged.
+
+## Gallery arrow navigation, 14 December 2026
+
+The [arrow plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery-arrows.md) covers [issue 2227](https://github.com/ewe-studios/ewe_platform/issues/2227).
+The four new Rust scenarios use headless Chrome 158.0.8127.108 on macOS.
+They cover Local and Remote at 420 by 760 pixels and at 1440 by 960 pixels.
+The tests use one executable with the prior and prepared WebAssembly (Wasm) browser files.
+
+| Window | Prior clipped width in both modes | Result with the fix |
+| --- | ---: | --- |
+| Narrow | 58 pixels on the sixth image | The whole thumbnail fits |
+| Wide | 25 pixels on the ninth image | The whole thumbnail fits |
+
+The prior files fail four of four cases. The fix passes all four.
+Each case starts with 13 visible items from 18 images.
+Repeated Next and Previous clicks cross the item window and return to the first image.
+The test compares the decoded main image source with the selected thumbnail after each click.
+It checks focus and page position. It checks minimum row movement when the item window stays the same.
+Changing the theme keeps the row position.
+Both distant-thumbnail checks and both notification expiry checks pass.
+The combined full suite follows the rapid selection fix.
+
+Use the shared browser preparation command, then run the locked `gallery_spec` test with the `arrows_reveal_the_selected_thumbnail` filter.
+Use `PRIMAL_TEST_HEADFUL=0` and the macOS Chrome executable with a fresh test profile.
+The logs are in `.gallery-acceptance.local/gallery-arrow/mac-window-{baseline,fixed}.log`.
+The `mac-window-metadata.txt` file records the exact assets and browser version.
+Linux package lint passes. Linux browser verification is blocked by [issue 2271](https://github.com/ewe-studios/ewe_platform/issues/2271).
+
+## Rapid thumbnail selection on 14 December 2026
+
+The [rapid selection check](checks/gallery-rapid-selection/check.md) covers [issue 2212](https://github.com/ewe-studios/ewe_platform/issues/2212).
+The old Local browser run missed the final image. The old Remote run passed.
+A separate Rust test holds the first reply. It reproduced Busy with the old browser runtime.
+The new runtime starts the first action immediately and keeps the latest pending thumbnail value for the receiving view.
+Ordinary actions keep their Busy protection.
+All eight held cases pass in headless Chrome on macOS.
+
+The initial full run passed 128 of 131 checks. The three failures all passed on the same binary in a separate run.
+[Issue 2282](https://github.com/ewe-studios/ewe_platform/issues/2282) tracks the failures under high load.
+Two performance runs then exposed a separate problem when the view changed between mouse press and release.
+Eight additional checks split the press and release across a server reply.
+All sixteen cases pass with the corrected runtime.
+The Gallery passes twelve unit tests. The embedded runtime passes four checks and the shared media route passes two.
+Both Clippy targets pass with warnings as errors.
+
+The final performance run passed 80 rapid and 80 alternating selections.
+The 95th percentile from the final click to the visible picture was 73.42 milliseconds in Local mode.
+The same measurement was 73.34 milliseconds in Remote mode.
+The check records the complete burst, processor use, resident memory and separate empty and populated reloads.
+
+The final serial macOS run passed all 131 Gallery checks in 558.24 seconds. No case was skipped.
+The earlier three failures passed again. Both rapid and all four arrow checks passed.
+A private profile retained the imported Red image across the old and new server builds.
+The manual Gallery on port 54682 now serves the verified build with the same origin and no data reset.
+Both modes return the isolation headers. The assets and runtime match the tested files.

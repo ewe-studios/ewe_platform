@@ -1,0 +1,4 @@
+targets = ["web"]
+
+[web]
+destination = "$OUT_DIR/resources/web"

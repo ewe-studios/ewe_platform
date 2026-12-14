@@ -17,6 +17,7 @@ pub const WEB_BEHAVIOUR_NAMES: &[&str] = &[
     "listbox",
     "measure",
     "position",
+    "reveal_inline",
 ];
 
 /// Return the identifier for a shared behaviour name.

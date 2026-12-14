@@ -10,6 +10,7 @@ import ScreenCaptureKit
 import UniformTypeIdentifiers
 
 public enum ObservationError: Error, CustomStringConvertible {
+    case popupInputUnavailable
     case accessibilityPermission
     case screenRecordingPermission
     case processUnavailable(pid_t)
@@ -21,6 +22,8 @@ public enum ObservationError: Error, CustomStringConvertible {
 
     public var description: String {
         switch self {
+        case .popupInputUnavailable:
+            return "Popup panel observation does not accept input steps."
         case .accessibilityPermission:
             return "The observer needs macOS Accessibility access."
         case .screenRecordingPermission:
@@ -45,13 +48,15 @@ public enum ObservationError: Error, CustomStringConvertible {
 public struct ApplicationObservation {
     public let pid: pid_t
     private let application: AXUIElement
+    private let windowLayer: Int
 
-    public init(pid: pid_t, messagingTimeout: Float = 1) throws {
+    public init(pid: pid_t, messagingTimeout: Float = 1, popupPanel: Bool = false) throws {
         guard AXIsProcessTrusted() else { throw ObservationError.accessibilityPermission }
         guard pid > 0, kill(pid, 0) == 0 || errno == EPERM else {
             throw ObservationError.processUnavailable(pid)
         }
         self.pid = pid
+        windowLayer = popupPanel ? Int(CGWindowLevelForKey(.popUpMenuWindow)) : 0
         application = AXUIElementCreateApplication(pid)
         let status = AXUIElementSetMessagingTimeout(application, messagingTimeout)
         guard status == .success else { throw ObservationError.accessibilityTimeout(pid, status) }
@@ -59,7 +64,7 @@ public struct ApplicationObservation {
 
     /// List Accessibility windows that each match exactly one onscreen window.
     public func windows() -> [WindowObservation] {
-        matchedWindows(pid: pid, application: application)
+        matchedWindows(pid: pid, application: application, windowLayer: windowLayer)
     }
 
     /// Wait until a window meets the caller's observation condition.
@@ -84,6 +89,9 @@ public struct ApplicationObservation {
     /// Wait for one validated request and return values from its selected window.
     public func observe(_ request: DesktopObservationRequest) async throws -> DesktopObservation {
         try request.validate()
+        guard windowLayer == 0 || request.steps.isEmpty else {
+            throw ObservationError.popupInputUnavailable
+        }
         var selectedWindow = request.window
         if !request.steps.isEmpty {
             let window = try await waitForWindow(
@@ -190,6 +198,7 @@ public struct WindowObservation {
     public let id: CGWindowID
     fileprivate let element: AXUIElement
     fileprivate let application: AXUIElement
+    fileprivate let windowLayer: Int
 
     public var title: String? { attribute(element, kAXTitleAttribute) as? String }
     public var bounds: CGRect? { elementBounds(element) }
@@ -233,7 +242,7 @@ public struct WindowObservation {
         }) else {
             throw ObservationError.windowMissingFromScreenCaptureKit(pid, id)
         }
-        guard matchedWindows(pid: pid, application: application).contains(where: {
+        guard matchedWindows(pid: pid, application: application, windowLayer: windowLayer).contains(where: {
             $0.id == id && $0.element == element
         }) else {
             throw ObservationError.accessibilityWindowChanged(pid, id)
@@ -412,19 +421,25 @@ public struct ElementObservation {
     public var bounds: CGRect? { elementBounds(element) }
 }
 
-private func matchedWindows(pid: pid_t, application: AXUIElement) -> [WindowObservation] {
+private func matchedWindows(pid: pid_t, application: AXUIElement, windowLayer: Int) -> [WindowObservation] {
     let elements = attribute(application, kAXWindowsAttribute) as? [AXUIElement] ?? []
     let accessible = elements.compactMap { element -> AccessibleWindow? in
         guard let bounds = elementBounds(element) else { return nil }
         return AccessibleWindow(element: element, title: attribute(element, kAXTitleAttribute) as? String,
                                 bounds: bounds)
     }
-    let onscreen = onscreenWindows(pid: pid)
+    let onscreen = onscreenWindows(pid: pid, layer: windowLayer)
     return accessible.compactMap { window in
         let candidates = onscreen.filter { $0.matches(window) }
         guard candidates.count == 1, let candidate = candidates.first,
               accessible.filter(candidate.matches).count == 1 else { return nil }
-        return WindowObservation(pid: pid, id: candidate.id, element: window.element, application: application)
+        return WindowObservation(
+            pid: pid,
+            id: candidate.id,
+            element: window.element,
+            application: application,
+            windowLayer: windowLayer
+        )
     }
 }
 
@@ -450,12 +465,12 @@ private struct OnscreenWindow {
     }
 }
 
-private func onscreenWindows(pid: pid_t) -> [OnscreenWindow] {
+private func onscreenWindows(pid: pid_t, layer: Int) -> [OnscreenWindow] {
     let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
         as? [[String: Any]] ?? []
     return info.compactMap { item in
         guard item[kCGWindowOwnerPID as String] as? pid_t == pid,
-              item[kCGWindowLayer as String] as? Int == 0,
+              item[kCGWindowLayer as String] as? Int == layer,
               let id = item[kCGWindowNumber as String] as? CGWindowID,
               let dictionary = item[kCGWindowBounds as String] as? NSDictionary,
               let bounds = CGRect(dictionaryRepresentation: dictionary) else { return nil }

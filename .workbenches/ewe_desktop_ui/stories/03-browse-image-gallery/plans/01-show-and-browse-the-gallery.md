@@ -317,7 +317,7 @@ Record the test commands, outcome, host, revision, and screenshot paths. Run des
 
 Review the [click sequence and expected screens](../design/rapid-selection.md) for [issue 2212](https://github.com/ewe-studios/ewe_platform/issues/2212).
 The owner requests immediate selection and permits one pending selection when the application is busy.
-This plan change awaits approval.
+The owner requests completion of the listed Gallery fixes on 14 December 2026.
 
 - Use the same selection action for all visible points on a thumbnail.
 - Start the first selection immediately. Do not add a timer.

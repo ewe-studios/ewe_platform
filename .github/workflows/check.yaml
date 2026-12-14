@@ -362,13 +362,9 @@ jobs:
           fi
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
-      - name: Install the pinned Todo browser binding tool
-        # The build script of backends/foundation_ui_native/examples/ui_todo runs the wasm-bindgen CLI
-        # (spec 69 feature 27). Install the CLI that mise.toml pins, so the
-        # tool and the wasm-bindgen crate in Cargo.lock match even when the
-        # image still holds an earlier tool (issue #1304). The macOS and
-        # Windows jobs install the same tool for the same reason.
-        if: matrix.package == 'ui_todo'
+      - name: Install the pinned browser binding tool
+        # Match the wasm-bindgen crate in Cargo.lock.
+        if: matrix.package == 'ui_todo' || matrix.package == 'ui_gallery'
         shell: bash
         env:
           MISE_LOCKED: "1"
@@ -479,11 +475,6 @@ jobs:
       - name: test
         if: matrix.package == 'foundation_ci'
         run: foundation-ci run foundation_ci --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
-
-      - name: Prepare the Gallery browser
-        if: matrix.package == 'ui_gallery'
-        shell: bash
-        run: bash ci/prepare-gallery-browser.sh
 
       - name: test
         if: matrix.package != 'foundation_ci'
@@ -621,10 +612,6 @@ jobs:
       - name: test
         if: matrix.package == 'foundation_ci'
         run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci /tmp/foundation-ci/bin/foundation-ci run foundation_ci --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
-
-      - name: Prepare the Gallery browser
-        if: matrix.package == 'ui_gallery'
-        run: docker exec ci bash ci/prepare-gallery-browser.sh
 
       - name: test
         if: matrix.package != 'foundation_ci'
@@ -792,9 +779,9 @@ jobs:
         with:
           install: false
 
-      - &todo-test-browser-binding
-        name: Install the pinned Todo browser binding tool
-        if: contains(format(' {0} ', matrix.packages), ' ui_todo ')
+      - &ui-test-browser-binding
+        name: Install the pinned browser binding tool
+        if: contains(format(' {0} ', matrix.packages), ' ui_todo ') || contains(format(' {0} ', matrix.packages), ' ui_gallery ')
         shell: bash
         run: |
           mise trust --yes mise.toml
@@ -819,12 +806,6 @@ jobs:
         run: |
           rustup target add aarch64-apple-ios
           cargo check --locked --profile uat -p foundation_ui_native --lib --target aarch64-apple-ios
-
-      - &gallery-browser-preparation
-        name: Prepare the Gallery browser
-        if: contains(format(' {0} ', matrix.packages), ' ui_gallery ')
-        shell: bash
-        run: bash ci/prepare-gallery-browser.sh
 
       - name: test
         # Run the package's macOS tests and its registered desktop suites.
@@ -954,13 +935,13 @@ jobs:
         shell: bash
         run: bash ci/install-pinned-protoc.sh
 
-      - name: Install the Todo WebAssembly target
-        if: contains(format(' {0} ', matrix.packages), ' ui_todo ')
+      - name: Install the browser WebAssembly target
+        if: contains(format(' {0} ', matrix.packages), ' ui_todo ') || contains(format(' {0} ', matrix.packages), ' ui_gallery ')
         run: rustup target add wasm32-unknown-unknown
 
       - *ui-test-tool-manager
 
-      - *todo-test-browser-binding
+      - *ui-test-browser-binding
 
       - name: Cache cargo registry and target dir
         uses: Swatinem/rust-cache@v2.9.2
@@ -969,8 +950,6 @@ jobs:
           cache-bin: "false"
           # Only master writes caches, so PR runs can't evict each other.
           save-if: ${{ github.ref == 'refs/heads/master' }}
-
-      - *gallery-browser-preparation
 
       - name: test
         # Run the package's Windows tests and its registered desktop suites.

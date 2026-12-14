@@ -1,0 +1,1 @@
+export const applicationName = "component_explorer";

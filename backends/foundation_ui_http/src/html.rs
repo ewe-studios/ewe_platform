@@ -10,14 +10,57 @@ use foundation_ui_runtime::{
     },
 };
 use foundation_ui_wire::{
-    vocab::{WEB_EVENTS, WEB_KINDS},
-    LengthUnit, PropId, PropValueT,
+    vocab::{valid_name as valid_target_name, WEB_EVENTS, WEB_KINDS},
+    HtmlMorphT, LengthUnit, MorphAction, OperationT, PropId, PropValueT, SelectorKind,
+    TargetSelectorT, WebOperationT,
 };
 use std::{borrow::Cow, fmt::Write as _, io::Write};
 
 type Attributes = Vec<(AttrName, Cow<'static, str>)>;
 
-pub(crate) fn write(
+/// Update a named browser element's children with markup from the render context.
+///
+/// Pass the element's `id` without a selector prefix.
+///
+/// # Errors
+/// Returns an error for an invalid name, invalid markup or content that requires signed state.
+pub fn replace_named_children(
+    ctx: &crate::http::Ctx,
+    name: &str,
+    html: &Html,
+) -> Result<OperationT, ViewError> {
+    if !valid_target_name(name) {
+        return Err(ViewError::Render("Invalid browser element name".into()));
+    }
+
+    let mut output = Vec::new();
+    write_view(ctx, html, &mut output, false)?;
+    let content =
+        String::from_utf8(output).map_err(|error| ViewError::Render(error.to_string()))?;
+    let mut target = TargetSelectorT::default();
+    target.kind = SelectorKind::Id;
+    target.text = Some(name.into());
+    let mut morph = HtmlMorphT::default();
+    morph.target = Some(Box::new(target));
+    morph.action = MorphAction::ReplaceChildren;
+    morph.content = Some(content);
+    let mut operation = OperationT::default();
+    operation.web = WebOperationT::HtmlMorph(Box::new(morph));
+    Ok(operation)
+}
+
+pub(crate) fn write_view(
+    ctx: &crate::http::Ctx,
+    html: &Html,
+    out: &mut dyn Write,
+    document: bool,
+) -> Result<(), ViewError> {
+    let tokens = ctx.get::<TokenTable>().unwrap_or_default();
+    let language = ctx.get::<RenderLanguage>();
+    write(html, &tokens, language.as_deref(), out, document)
+}
+
+fn write(
     html: &Html,
     tokens: &TokenTable,
     language: Option<&RenderLanguage>,
@@ -185,6 +228,8 @@ fn web_property(
         (_, PropValueT::Text(_)) => {
             let name = match prop {
                 PropId::ID => "id",
+                PropId::LANG => "lang",
+                PropId::DIR => "dir",
                 PropId::A11Y_LABEL => "aria-label",
                 PropId::SOURCE => "src",
                 PropId::PLACEHOLDER => "placeholder",

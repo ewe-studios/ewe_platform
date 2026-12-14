@@ -1,5 +1,6 @@
 //! Test the remote fixture's control requests apart from the Hello scenarios.
 
+mod recovery;
 use foundation_context::Ctx;
 use foundation_core::valtron::{valtron_test, Stream};
 use foundation_netio::{

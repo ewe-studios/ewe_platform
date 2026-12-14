@@ -1,11 +1,19 @@
 use foundation_ui_traits::{AttrName, Html};
-use foundation_ui_wire::{PlaceT, SelectorKind, TargetSelectorT};
+use foundation_ui_wire::{
+    NodeKind, PlaceT, PropId, PropValueT, SelectorKind, TargetSelectorT, UiOperationT,
+};
 use serde::Serialize;
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+};
 
-use super::lower::{append, attribute, build, Layout, Tree};
+use super::lower::{append, attr, attribute, build, refresh_properties, Layout, Tree};
 use super::{LowerError, LowerOptions, PlacementKind, TokenTable};
-use crate::action::{ActionReceiver, ActionResult, Context};
+use crate::action::{ActionError, ActionReceiver, ActionResult, Context, Interaction};
+use foundation_errstacks::ErrorTrace;
+
+mod replace;
 
 /// Allocates a contiguous range of identifiers in one mounted view.
 pub trait NodeIdAllocator: Send + Sync {
@@ -222,15 +230,146 @@ pub fn full_view<S: Serialize + ?Sized>(
     html: &Html,
     state: Option<&S>,
 ) -> ActionResult {
+    queue_full_view(ctx, out, html, state, false).map(|_| ())
+}
+
+/// The portable elements that belong to one mounted view.
+pub struct MountedView {
+    ids: Arc<ViewIds>,
+    nodes: BTreeMap<String, (u32, NodeKind)>,
+    parents: BTreeMap<u32, u32>,
+}
+
+impl MountedView {
+    fn from_tree(tree: &Tree, ids: Arc<ViewIds>) -> Self {
+        let mut kinds = BTreeMap::new();
+        let mut nodes = BTreeMap::new();
+        let mut parents = BTreeMap::new();
+        for operation in &tree.ops {
+            match &operation.ui {
+                UiOperationT::CreateNode(node) => {
+                    kinds.insert(node.node_id, node.kind);
+                }
+                UiOperationT::AppendChild(edge) => {
+                    parents.insert(edge.child_id, edge.parent_id);
+                }
+                UiOperationT::SetProp(prop) if prop.prop == PropId::ID => {
+                    if let (PropValueT::Text(text), Some(&kind)) =
+                        (&prop.value, kinds.get(&prop.node_id))
+                    {
+                        if let Some(name) = &text.v {
+                            nodes.insert(name.clone(), (prop.node_id, kind));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        Self {
+            ids,
+            nodes,
+            parents,
+        }
+    }
+
+    /// Check that an interaction came from the named element in this mount.
+    #[must_use]
+    pub fn owns_event<S, E>(&self, name: &str, event: &Interaction<S, E>) -> bool {
+        self.nodes
+            .get(name)
+            .is_some_and(|(id, _)| *id == event.node_id)
+    }
+
+    /// Check that this mount contains the named portable element.
+    #[must_use]
+    pub fn contains(&self, name: &str) -> bool {
+        self.nodes.contains_key(name)
+    }
+
+    /// Refresh the properties and direct text of existing named portable elements.
+    ///
+    /// Each element keeps its identifier, children and registered actions.
+    /// # Errors
+    /// Returns an error for another mount, duplicate names or invalid selected elements.
+    pub fn refresh(
+        &self,
+        ctx: &Context,
+        out: &ActionReceiver,
+        html: &Html,
+        names: &[&str],
+    ) -> ActionResult {
+        let ids = ctx.get::<ViewIds>().ok_or(LowerError::BadTarget)?;
+        if !Arc::ptr_eq(&self.ids.0, &ids.0) {
+            return Err(LowerError::BadTarget.into());
+        }
+        Layout::new(html)?;
+        let language = ctx.get::<foundation_i18n::RenderLanguage>();
+        let tokens = ctx.get::<TokenTable>().unwrap_or_default();
+        let mut updates = Vec::new();
+        for name in names {
+            let &(id, kind) = self.nodes.get(*name).ok_or(LowerError::BadTarget)?;
+            let element = named_element(html, name).ok_or(LowerError::BadTarget)?;
+            updates.extend(refresh_properties(
+                element,
+                id,
+                kind,
+                &tokens,
+                language.as_deref(),
+            )?);
+        }
+        for operation in updates {
+            out.render_op(operation);
+        }
+        Ok(())
+    }
+}
+
+fn named_element<'a>(html: &'a Html, name: &str) -> Option<&'a Html> {
+    if attr(html, "id") == Some(name) {
+        return Some(html);
+    }
+    html.children
+        .iter()
+        .find_map(|child| named_element(child, name))
+}
+
+/// Queue a complete view and keep its named portable elements for later updates.
+///
+/// Keep the returned handle only while this view is active. An index capture has no mounted elements.
+/// # Errors
+/// Returns a lowering, allocation or state serialization error.
+pub fn full_view_with_mount<S: Serialize + ?Sized>(
+    ctx: &Context,
+    out: &ActionReceiver,
+    html: &Html,
+    state: Option<&S>,
+) -> Result<Option<MountedView>, ErrorTrace<ActionError>> {
+    queue_full_view(ctx, out, html, state, true)
+}
+
+fn queue_full_view<S: Serialize + ?Sized>(
+    ctx: &Context,
+    out: &ActionReceiver,
+    html: &Html,
+    state: Option<&S>,
+    track_mount: bool,
+) -> Result<Option<MountedView>, ErrorTrace<ActionError>> {
     if out.capture_index(html, state.is_some())? {
-        return Ok(());
+        return Ok(None);
     }
     let tree = frame_tree(ctx, html, FIRST_MOUNTED_NODE, None)?;
+    let mount = if track_mount {
+        let ids = ctx.get::<ViewIds>().ok_or(LowerError::BadTarget)?;
+        Some(MountedView::from_tree(&tree, ids))
+    } else {
+        None
+    };
     let placement = table!(PlaceT {
         kind: PlacementKind::FullView,
         root_node: tree.root
     });
-    queue(out, tree, Some(placement), state)
+    queue(out, tree, Some(placement), state)?;
+    Ok(mount)
 }
 
 /// Builds an independent tree below a mounted parent.

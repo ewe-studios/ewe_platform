@@ -23,7 +23,8 @@ fn each_behaviour_name_is_in_one_set() {
             "hover",
             "listbox",
             "measure",
-            "position"
+            "position",
+            "reveal_inline",
         ],
     );
     assert_eq!(WebBehaviourId::ENUM_VALUES, [WebBehaviourId::UNKNOWN]);

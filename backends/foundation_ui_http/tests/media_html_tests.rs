@@ -1,14 +1,19 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use foundation_i18n::{MessageKey, RenderLanguage, Resolver};
 use foundation_netio::shared::http::{HttpRequestReader, IncomingRequestParts};
-use foundation_ui_http::{http, DocumentIsolation, Html, MediaHtmlRoute, ViewError, ViewRequest};
+use foundation_ui_http::{
+    http, replace_named_children, DocumentIsolation, Html, MediaHtmlRoute, ViewError, ViewRequest,
+};
 use foundation_ui_runtime::{
     action::{ActionResult, Context, Interaction},
     html,
     network::client_hello,
-    view::{index_content, render_index, RenderPlatform},
+    view::{index_content, render_index, MountedView, RenderPlatform},
 };
-use foundation_ui_wire::{read_frame, writer::ClientCaps, PlacementKind, Platform, WireLimits};
+use foundation_ui_wire::{
+    read_frame, writer::ClientCaps, MorphAction, PlacementKind, Platform, PropId, SelectorKind,
+    WebOperationT, WireLimits,
+};
 use futures_lite::future::block_on;
 use std::{
     borrow::Cow,
@@ -17,7 +22,7 @@ use std::{
     net::{TcpListener, TcpStream},
     sync::{
         atomic::{AtomicUsize, Ordering},
-        Arc,
+        Arc, Mutex,
     },
     time::Duration,
 };
@@ -114,6 +119,23 @@ fn request_route_with_context(
     accept: &[&str],
     platform: Option<Platform>,
 ) -> ResultBytes {
+    let caps = platform.map(|platform| {
+        if platform == Platform::Web {
+            ClientCaps::web_current()
+        } else {
+            ClientCaps::native_current(platform)
+        }
+    });
+    request_route_with_caps(ctx, route, target, accept, caps)
+}
+
+fn request_route_with_caps(
+    ctx: http::Ctx,
+    route: impl http::Serve,
+    target: &str,
+    accept: &[&str],
+    caps: Option<ClientCaps>,
+) -> ResultBytes {
     let mut app: http::shared::app::HttpApp<Arc<dyn http::Serve>> =
         http::shared::app::HttpApp::with_context(ctx.clone());
     app.router.at("/", http::get(route)).unwrap();
@@ -121,12 +143,7 @@ fn request_route_with_context(
     for value in accept {
         write!(raw_request, "Accept: {value}\r\n").unwrap();
     }
-    if let Some(platform) = platform {
-        let caps = if platform == Platform::Web {
-            ClientCaps::web_current()
-        } else {
-            ClientCaps::native_current(platform)
-        };
+    if let Some(caps) = caps {
         let hello = URL_SAFE_NO_PAD.encode(client_hello(&caps));
         write!(raw_request, "X-Ewe-Hello: {hello}\r\n").unwrap();
     }
@@ -185,6 +202,132 @@ fn request_route_with_context(
         body.to_vec()
     };
     ResultBytes { head, body }
+}
+
+struct InitialMountRequest;
+
+#[derive(Default)]
+struct ObservedMounts(Mutex<Vec<MountedView>>);
+
+async fn mounted_content(request: ViewRequest) -> Result<Html, ViewError> {
+    request.render_context().inner().store(InitialMountRequest);
+    Ok(
+        html! { <Stack id="page" lang="fr" dir="ltr"><Button id="command">Mounted command</Button></Stack> },
+    )
+}
+
+fn observe_mount(ctx: &http::Ctx, mount: MountedView) -> Result<(), ViewError> {
+    if ctx.remove::<InitialMountRequest>().is_none() || !mount.contains("command") {
+        return Err(ViewError::Render(
+            "Missing request scope or mounted command".into(),
+        ));
+    }
+    ctx.get::<ObservedMounts>()
+        .ok_or(ViewError::MissingService("mount observations"))?
+        .0
+        .lock()
+        .unwrap()
+        .push(mount);
+    Ok(())
+}
+
+#[test]
+fn mounted_view_observer_runs_for_negotiated_native_frames() {
+    let ctx = http::Ctx::host();
+    ctx.store(ObservedMounts::default());
+    let current = ClientCaps::native_current(Platform::Ios);
+    let older = ClientCaps {
+        vocabulary_version: 13,
+        ..current.clone()
+    };
+    let mime = ["application/vnd.ewe.frame"];
+    for (caps, expected_direction) in [(current, true), (older, false)] {
+        let response = request_route_with_caps(
+            ctx.clone(),
+            MediaHtmlRoute::new(mounted_content).with_mounted_view(observe_mount),
+            "/",
+            &mime,
+            Some(caps),
+        );
+        assert!(
+            response.head.starts_with("HTTP/1.1 200"),
+            "{}",
+            response.head
+        );
+        let frame = read_frame(&response.body, &WireLimits::default()).unwrap();
+        let messages = frame.kind_as_frame_message().unwrap().messages().unwrap();
+        let placement = messages.get(0).operation().unwrap().ui_as_place().unwrap();
+        let operations = placement.operations().unwrap();
+        assert_eq!(placement.kind(), PlacementKind::FullView);
+        assert_eq!(
+            operations
+                .iter()
+                .any(|op| op.ui_as_set_prop().is_some_and(|p| p.prop() == PropId::DIR)),
+            expected_direction
+        );
+        assert!(operations.iter().any(|op| op
+            .ui_as_set_text()
+            .is_some_and(|text| text.text() == Some("Mounted command"))));
+    }
+
+    for (accept, platform) in [
+        (&mime[..], Platform::Web),
+        (&["text/html"][..], Platform::Ios),
+    ] {
+        let response = request_route_with_context(
+            ctx.clone(),
+            MediaHtmlRoute::new(mounted_content).with_mounted_view(observe_mount),
+            "/",
+            accept,
+            Some(platform),
+        );
+        assert!(
+            response.head.starts_with("HTTP/1.1 200"),
+            "{}",
+            response.head
+        );
+    }
+    let response = request_route_with_context(
+        ctx.clone(),
+        MediaHtmlRoute::new(mounted_content),
+        "/",
+        &mime,
+        Some(Platform::Ios),
+    );
+    assert!(read_frame(&response.body, &WireLimits::default()).is_ok());
+    assert_eq!(
+        ctx.get::<ObservedMounts>().unwrap().0.lock().unwrap().len(),
+        2
+    );
+    assert!(ctx.get::<InitialMountRequest>().is_none());
+}
+
+#[test]
+fn invalid_native_view_does_not_notify_the_observer() {
+    let ctx = http::Ctx::host();
+    ctx.store(ObservedMounts::default());
+    let route = MediaHtmlRoute::new(|request: ViewRequest| async move {
+        request.render_context().inner().store(InitialMountRequest);
+        let first = html! { <Text id="repeated">First</Text> };
+        let second = html! { <Text id="repeated">Second</Text> };
+        Ok(html! { <Stack>{first}{second}</Stack> })
+    })
+    .with_mounted_view(observe_mount);
+    let response = request_route_with_context(
+        ctx.clone(),
+        route,
+        "/",
+        &["application/vnd.ewe.frame"],
+        Some(Platform::Ios),
+    );
+    assert!(response.head.contains("500 Internal Server Error"));
+    assert!(ctx
+        .get::<ObservedMounts>()
+        .unwrap()
+        .0
+        .lock()
+        .unwrap()
+        .is_empty());
 }
 
 struct FileIndex;
@@ -259,6 +402,42 @@ fn first_document_resolves_only_display_text() {
     assert!(body.contains("id=\"explicit-value\" value=\"File\">Fichier</option>"));
     assert!(body.contains(">File</style>"));
     assert_eq!(catalog.0.load(Ordering::Relaxed), 3);
+}
+
+#[test]
+fn named_child_update_keeps_context_and_action_names() {
+    let ctx = http::Ctx::host();
+    ctx.store(RenderLanguage::new(
+        "fr",
+        1,
+        Arc::new(FileCatalog::default()),
+    ));
+    let filename = String::from("File <&>");
+    let view = html! {
+        <Stack id="files" lang="fr" dir="ltr">
+            <Button id="file-command" a11y_label="File" on:tap="host:File">File</Button>
+            <p id="file-row">{filename.as_str()}</p>
+        </Stack>
+    };
+    let operation = replace_named_children(&ctx, "workspace", &view).unwrap();
+    let WebOperationT::HtmlMorph(operation) = operation.web else {
+        panic!("Expected a browser markup update");
+    };
+    assert_eq!(operation.action, MorphAction::ReplaceChildren);
+    let target = operation.target.as_ref().unwrap();
+    assert_eq!(target.kind, SelectorKind::Id);
+    assert_eq!(target.text.as_deref(), Some("workspace"));
+    let markup = operation.content.as_deref().unwrap();
+    assert!(markup.contains("id=\"files\" lang=\"fr\" dir=\"ltr\""));
+    assert!(markup.contains(
+        "id=\"file-command\" aria-label=\"Fichier\" primal:onclick=\"host:File\">Fichier</button>"
+    ));
+    assert!(markup.contains("id=\"file-row\"><span"));
+    assert!(markup.contains(">File &lt;&amp;&gt;</span></p>"));
+    assert!(matches!(
+        replace_named_children(&ctx, "#workspace", &view),
+        Err(ViewError::Render(_))
+    ));
 }
 
 fn separator(bytes: &[u8], pattern: &[u8]) -> usize {

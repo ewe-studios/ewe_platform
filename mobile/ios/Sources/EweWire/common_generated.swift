@@ -96,8 +96,10 @@ public enum ewe_ui_PropId: UInt16, Enum, Verifiable {
   case presentation = 17
   case utilityClasses = 18
   case id = 19
+  case lang = 20
+  case dir = 21
 
-  public static var max: ewe_ui_PropId { return .id }
+  public static var max: ewe_ui_PropId { return .dir }
   public static var min: ewe_ui_PropId { return .unknown }
 }
 

@@ -66,6 +66,15 @@ where
 
     #[scenario]
     #[valtron::test]
+    pub async fn rapid_thumbnail_clicks_keep_the_last_image_after_reload(&mut self) {
+        self.fixture
+            .protocol_driver()
+            .select_rapidly_and_reopen()
+            .await;
+    }
+
+    #[scenario]
+    #[valtron::test]
     pub async fn select_an_image_by_its_thumbnail(&mut self) {
         let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
         let observed = gallery
@@ -133,6 +142,24 @@ where
         assert!(observed.scrolled_to_thumbnail);
         assert_eq!(observed.layout.current, "photo-11");
         assert_eq!(observed.layout.selected_thumbnail, "photo-11");
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn arrows_reveal_the_selected_thumbnail_in_a_narrow_window(&mut self) {
+        self.fixture
+            .protocol_driver()
+            .follow_selection_with_arrows(420, 760)
+            .await;
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn arrows_reveal_the_selected_thumbnail_in_a_wide_window(&mut self) {
+        self.fixture
+            .protocol_driver()
+            .follow_selection_with_arrows(1440, 960)
+            .await;
     }
 
     #[scenario]

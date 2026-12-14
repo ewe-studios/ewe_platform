@@ -266,7 +266,7 @@ pub(super) fn prepare(
         .parent()
         .ok_or_else(|| io::Error::other("Missing receipt directory"))?;
     fs::create_dir_all(output)?;
-    let asset_directory = validate_layout(options)?;
+    validate_layout(options)?;
     let cargo = env::var_os("CARGO").map_or_else(|| PathBuf::from("cargo"), PathBuf::from);
     let bindgen = bindgen();
     let metadata = preparation_metadata(&cargo, &manifest, offline)?;
@@ -284,7 +284,9 @@ pub(super) fn prepare(
                     .is_ok_and(|path| path == manifest)
         })
         .ok_or_else(|| io::Error::other(format!("Cargo did not report {}", manifest.display())))?;
-    let companions = resolve_workspace_companions(options, &metadata)?;
+    for companion in &options.workspace_companions {
+        workspace_package(&metadata, companion.package)?;
+    }
     let private = tempfile::tempdir_in(output)?;
     let versions = vec![version(&cargo)?, version(&bindgen)?];
     let inputs = RefCell::new(BTreeSet::from([
@@ -304,45 +306,7 @@ pub(super) fn prepare(
         target: metadata.target_directory.clone(),
         private_bindings: private.path().join("browser-bindings"),
     };
-    let mut artifacts = Vec::new();
-    if let Some((template, directory)) = options.page.zip(asset_directory) {
-        artifacts.push(write_page(
-            package,
-            private.path(),
-            template,
-            directory,
-            selected_bundle(compact),
-            &inputs,
-        )?);
-    }
-    if let Some(entry) = options.entry {
-        let tree = private.path().join("modules");
-        let entry = stage_sources(
-            options,
-            SourceLayout {
-                package,
-                private: private.path(),
-                tree: &tree,
-                entry,
-                asset_directory,
-            },
-            &inputs,
-            offline,
-        )?;
-        artifacts.extend(produce_bundles(
-            options, &tools, packages, app, &tree, &entry, compact,
-        )?);
-    } else if let Some(output) = options.binding_output {
-        let files = produce_application(options, &tools, app, private.path())?;
-        artifacts.push((output.to_owned(), files.bindings));
-        artifacts.push((options.module_path.to_owned(), files.wasm));
-    }
-    for (index, (companion, worker)) in companions.into_iter().enumerate() {
-        let directory = private.path().join(format!("workspace-module-{index}"));
-        artifacts.extend(produce_workspace_module(
-            &tools, worker, companion, &directory,
-        )?);
-    }
+    let artifacts = produce_outputs(options, &metadata, &tools, app, private.path(), compact)?;
     validate_outputs(artifacts.iter().map(|(name, _)| name.as_str()))?;
     let host_bindings = &tools.private_bindings;
     let generated = tempfile::Builder::new()
@@ -365,6 +329,68 @@ pub(super) fn prepare(
         bindings,
     };
     publish_receipt(&receipt, output, generated, &data)
+}
+
+fn produce_outputs(
+    options: &BrowserPackage<'_>,
+    metadata: &Metadata,
+    tools: &Tools<'_>,
+    app: &Package,
+    private: &Path,
+    compact: bool,
+) -> io::Result<Vec<(String, PathBuf)>> {
+    let package = app
+        .manifest_path
+        .parent()
+        .ok_or_else(|| io::Error::other("Missing package directory"))?;
+    let asset_directory = validate_layout(options)?;
+    let mut artifacts = Vec::new();
+    if let Some((template, directory)) = options.page.zip(asset_directory) {
+        artifacts.push(write_page(
+            package,
+            private,
+            template,
+            directory,
+            selected_bundle(compact),
+            tools.inputs,
+        )?);
+    }
+    if let Some(entry) = options.entry {
+        let tree = private.join("modules");
+        let entry = stage_sources(
+            options,
+            &SourceLayout {
+                package,
+                private,
+                tree: &tree,
+                entry,
+                asset_directory,
+            },
+            tools.inputs,
+            tools.offline,
+        )?;
+        artifacts.extend(produce_bundles(
+            options,
+            tools,
+            &metadata.packages,
+            app,
+            &tree,
+            &entry,
+            compact,
+        )?);
+    } else if let Some(output) = options.binding_output {
+        let files = produce_application(options, tools, app, private)?;
+        artifacts.push((output.to_owned(), files.bindings));
+        artifacts.push((options.module_path.to_owned(), files.wasm));
+    }
+    for (index, companion) in options.workspace_companions.iter().enumerate() {
+        let worker = workspace_package(metadata, companion.package)?;
+        let directory = private.join(format!("workspace-module-{index}"));
+        artifacts.extend(produce_workspace_module(
+            tools, worker, companion, &directory,
+        )?);
+    }
+    Ok(artifacts)
 }
 
 fn preparation_metadata(cargo: &Path, manifest: &Path, offline: bool) -> io::Result<Metadata> {
@@ -708,7 +734,7 @@ struct SourceLayout<'a> {
 
 fn stage_sources(
     options: &BrowserPackage<'_>,
-    layout: SourceLayout<'_>,
+    layout: &SourceLayout<'_>,
     inputs: &RefCell<BTreeSet<PathBuf>>,
     offline: bool,
 ) -> io::Result<PathBuf> {
@@ -718,7 +744,7 @@ fn stage_sources(
         tree,
         entry,
         asset_directory,
-    } = layout;
+    } = *layout;
     if let Some(lock) = options.npm_lock {
         npm_runtime(package, lock, private, tree, inputs, offline)?;
     } else {
@@ -982,19 +1008,6 @@ struct Package {
 struct Target {
     name: String,
     crate_types: Vec<String>,
-}
-
-fn resolve_workspace_companions<'a, 'b>(
-    options: &'a BrowserPackage<'_>,
-    metadata: &'b Metadata,
-) -> io::Result<Vec<(&'a WorkspaceCompanion<'a>, &'b Package)>> {
-    options
-        .workspace_companions
-        .iter()
-        .map(|companion| {
-            workspace_package(metadata, companion.package).map(|package| (companion, package))
-        })
-        .collect()
 }
 
 fn workspace_package<'a>(metadata: &'a Metadata, name: &str) -> io::Result<&'a Package> {
