@@ -461,3 +461,12 @@ Both provider test names are listed. Both test bodies skip with an empty environ
 No live provider verification runs in this check.
 
 [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) · [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
+
+### Local emulator key service compatibility
+
+The Apple Silicon envelope regression passes against the pinned localgcp 0.6.0 emulator.
+The envelope rejects the wrong key, and cleanup closes the emulator listener.
+The upstream release and main revision still have the reported behavior.
+The draft report stays in the workbench. The issue stays open.
+
+[Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Draft report](../../tasks/06-release-and-safety/localgcp-kms-compatibility.md)
