@@ -171,3 +171,55 @@ fn local_catalog_restores_the_component_after_the_related_workflow() {
         check_catalog(page, address, "local")
     });
 }
+
+// Why: The visible title, description, and arrow must open the associated detail.
+// What: Trusted pointer clicks hit one named footer control and Back restores focus.
+#[test]
+#[ignore = "Requires an installed Chromium browser"]
+fn gallery_footer_uses_one_pointer_target_at_wide_and_phone_widths() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        page.goto(address).unwrap();
+        wait_until_ready(page);
+        for width in [1320, 390] {
+            page.set_viewport(width, 900).unwrap();
+            for key in ["Checkbox", "Switch", "Button", "Input", "Tabs", "Dialog"] {
+                let card = format!("#gallery-card-{key}");
+                assert_eq!(
+                    page.eval(&format!(
+                        "document.querySelectorAll('{card} .explorer-card-details button').length"
+                    ))
+                    .unwrap(),
+                    1
+                );
+                for part in ["title", "description", "arrow"] {
+                    let selector = format!("{card} .explorer-card-{part}");
+                    let target = page.locator(&selector);
+                    target.scroll_into_view().unwrap();
+                    assert_eq!(
+                        page.eval(&format!(
+                            "(() => {{ const r = document.querySelector('{selector}').getBoundingClientRect();                             return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id; }})()"
+                        ))
+                        .unwrap(),
+                        key,
+                        "{width}px {key} {part}"
+                    );
+                    target.click().unwrap();
+                    read(page, "panel-title", key);
+                    click(page, "panel-back");
+                    block_on_future_scoped(page.wait_for_observation(
+                        "The detail closes and focus returns to the original card",
+                        TIMEOUT,
+                        POLL,
+                        || {
+                            page.eval("document.activeElement.id")
+                                .map(|value| (value.as_str() == Some(key)).then_some(()))
+                        },
+                    ))
+                    .expect("Return to the matching gallery card");
+                }
+            }
+        }
+    });
+}
