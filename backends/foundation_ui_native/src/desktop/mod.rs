@@ -23,7 +23,7 @@ pub use host::{
     feature = "desktop-test-control",
     any(target_os = "macos", target_os = "windows", target_os = "linux")
 ))]
-pub use host::DesktopControl;
+pub use host::{DesktopControl, DesktopReplyHold};
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use stream::DesktopStreams;

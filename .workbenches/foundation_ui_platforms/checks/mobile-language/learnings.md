@@ -19,3 +19,13 @@ Checking only the final French screen cannot prove that a file update arrived wh
 Files first must show File with Archive. Language first must show Fichier with Notes.
 The two intermediate accessibility trees and the producer log identify the order.
 The ordinary app separately checks the actual language buttons and keyboard behavior.
+
+## Separate touch mode from focus after an update
+
+A held server reply exposes a temporary Android touch state.
+Read the dedicated window input mode with the command focus property.
+Check focus again after the translation arrives. Then press Enter once without another selection.
+The intermediate list and final list identify a stale reply even when focus returns correctly.
+
+Read the intermediate list and command from the same Android capture while a server reply waits.
+Repeated captures can consume the network timeout. Retain the first failure and check the actual error before retrying.

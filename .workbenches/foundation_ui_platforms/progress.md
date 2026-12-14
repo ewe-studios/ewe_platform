@@ -310,3 +310,26 @@ See [story evidence](stories/01-read-in-my-language/evidence.md) for the current
 Strict Clippy still reports older desktop host and action transport findings.
 The scoped check passes with those existing lint classes allowed.
 [Issue #2192](https://github.com/ewe-studios/ewe_platform/issues/2192)
+
+## Native server language and file delivery order
+
+The negotiated native initial frame records its mount in the same document that owns the actions.
+The language action updates existing labels and direction. Its reply keeps the independent file update visible.
+The native server fixture holds the real language reply and publishes the file action through the existing live stream.
+Apple and Android reproduce the stale list on the baseline. Both hosts preserve Archive in both arrival orders in French and Arabic.
+The French preview returns after the Apple check. The Android command recovers keyboard focus after a held touch ends.
+The HTTP suite passes 25 tests. The explorer passes ten tests with server support and four tests without default features.
+Strict Clippy passes with and without server support. All five standard Chromium checks pass on repeat.
+The earlier Chromium run reaches its final assertions before one shutdown failure. [Issue #2272](https://github.com/ewe-studios/ewe_platform/issues/2272)
+See the [story evidence](stories/01-read-in-my-language/evidence.md) for the host results and remaining checks.
+
+## Live desktop overlap
+
+The registered Explorer check passes all eight overlap cases on each isolated Linux display.
+It tests Local and Server, French and Arabic, and both reply orders.
+It checks the command focus, right-to-left position, selected photo, and private file name in the owned window.
+The Local tests also verify listener release after window close, an invalid frame, and a full queue.
+Strict Clippy passes for the Explorer desktop target.
+The live Windows and macOS overlap replays remain open. The earlier hosted sequential cases pass.
+The new checks and records remain in the working copy.
+[Desktop evidence](stories/01-read-in-my-language/desktop-evidence.md#live-overlap-in-the-owned-desktop-window)

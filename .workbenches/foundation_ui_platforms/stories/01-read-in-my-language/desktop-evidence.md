@@ -149,3 +149,25 @@ A new hosted run must verify the mounted update revision.
 [Windows receipts](https://github.com/ewe-studios/ewe_platform/actions/runs/49185156367/job/151312926102) · [macOS receipts](https://github.com/ewe-studios/ewe_platform/actions/runs/49185156367/job/151312926047)
 
 The local logs use `tower-mounted-fixed-{x11,wayland}.log` and `mac-mounted/mac-{local,server}-{focus,acceptance}.log`.
+
+## Live overlap in the owned desktop window
+
+The registered desktop check runs both modes on isolated X11 and Wayland with mounted updates enabled.
+Each display passes eight overlap cases. It runs French and Arabic in both reply orders for Local and Server.
+Local uses the mounted NativeCore listener. Server uses the same Rust fixture as the native mobile tests.
+The window keeps its file selection, private filename, and focused command.
+The file row shows Archive after the independent update and after the held reply.
+The command moves to the right in Arabic in the same window.
+
+The local failure checks reject an invalid update and a full one-frame queue.
+Each error leaves the view intact and detaches the listener.
+Closing the successful Local window also removes its listener.
+
+The first Server replay receives a file publication but keeps Notes.
+The renderer limited property updates to the stream marker subtree.
+A stream now applies property rows to mounted nodes in its owning view.
+It still checks the stream's identity before it applies a frame.
+
+The worktree logs use `tower-overlap-reviewed-{x11,wayland}.log`, `tower-overlap-final-malformed.log`, and `tower-overlap-final-overflow.log`.
+The recorded SHA-256 hashes match for all 14 desktop, application, and fixture source files used on Dark Tower.
+Hosted Windows verifies the earlier registered checks. Live overlap still needs the corresponding hosted replay.

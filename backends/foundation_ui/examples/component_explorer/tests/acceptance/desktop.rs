@@ -1,26 +1,31 @@
 //! Run the language cases in one owned native window per host.
 
-use std::{net::TcpListener, sync::Arc, thread, time::Duration};
+use std::{net::TcpListener, num::NonZeroUsize, sync::Arc, thread, time::Duration};
 
 use foundation_context::Ctx;
 use foundation_resources::BundledLaunchAssets;
 use foundation_ui_http::http::ShutdownSignal;
 use foundation_ui_native::{
     desktop::{
-        run_action, run_remote_action, DesktopControl, DesktopError, GeneratedTheme,
-        HttpActionTransport, LaunchAssets, TitlebarOptions, WindowOptions,
+        run_action, run_remote_action, run_remote_action_with_streams, DesktopControl,
+        DesktopError, DesktopStreams, GeneratedTheme, HttpActionTransport, LaunchAssets,
+        TitlebarOptions, WindowOptions,
     },
     infrastructure::testing::desktop::{
         CurrentApplicationInspector, ElementRole, ElementSelector, WindowObservation, WindowRequest,
     },
-    NativeCore, NativePlatform,
+    CoreError, NativeCore, NativePlatform,
 };
 use foundation_ui_wire::WireLimits;
 
+#[path = "fixtures/native_server_overlap.rs"]
+mod native_server_overlap;
+#[path = "desktop/overlap.rs"]
+mod overlap;
 #[path = "desktop/runner.rs"]
 mod runner;
 
-type TestResult = Result<(), Box<dyn std::error::Error + Send + Sync>>;
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const INITIAL_VIEW: &str = "component_catalog";
 
 #[foundation_core::valtron::valtron(seed = 0)]
@@ -41,6 +46,29 @@ fn run_window(mode: &'static str) -> TestResult {
         return Err("Set EWE_EXPLORER_MAC_PANEL=1 only for an approved, guarded panel test".into());
     }
     let ctx = foundation_core::env::try_host()?;
+    let local_core = if mode == "local" {
+        component_explorer::install(&ctx);
+        Some(
+            NativeCore::builder(
+                NativePlatform::Desktop,
+                ctx.clone(),
+                component_explorer::registry::<false>()?,
+            )
+            .build(),
+        )
+    } else {
+        None
+    };
+    let scenario_core = local_core.clone();
+    let server_run = overlap::ServerRun::from_env(&ctx)?;
+    if server_run.is_some() && local_core.is_some() {
+        return Err("A server overlap fixture requires Server mode".into());
+    }
+    let scenario_probe = server_run.as_ref().map(|run| run.probe.clone());
+    let push_failure = overlap::PushFailure::from_env()?;
+    if push_failure.is_some() && local_core.is_none() {
+        return Err("A push failure check requires Local mode".into());
+    }
     let options = WindowOptions {
         titlebar: Some(TitlebarOptions {
             title: Some("Component explorer desktop acceptance".into()),
@@ -58,7 +86,14 @@ fn run_window(mode: &'static str) -> TestResult {
         "Component explorer",
     )
     .with_test_scenario(move |control| async move {
-        let result = scenario(control, scenario_ctx).await;
+        let result = scenario(
+            control,
+            scenario_ctx,
+            scenario_core,
+            scenario_probe,
+            push_failure,
+        )
+        .await;
         match &result {
             Ok(()) => println!("{}", runner::receipt(mode)),
             Err(error) => {
@@ -70,22 +105,58 @@ fn run_window(mode: &'static str) -> TestResult {
         }
         result
     });
+    let launch = if push_failure == Some(overlap::PushFailure::Overflow) {
+        launch.with_push_queue_capacity(NonZeroUsize::MIN)
+    } else {
+        launch
+    };
     let theme = GeneratedTheme::from_static("", &[]);
 
-    match mode {
-        "local" => {
-            component_explorer::install(&ctx);
-            let core = NativeCore::builder(
-                NativePlatform::Desktop,
-                ctx,
-                component_explorer::registry::<false>()?,
-            )
-            .build();
-            run_action(core, format!("host:{INITIAL_VIEW}"), options, theme, launch)?;
+    if let Some(core) = local_core {
+        run_action(
+            Arc::clone(&core),
+            format!("host:{INITIAL_VIEW}"),
+            options,
+            theme,
+            launch,
+        )?;
+        if !matches!(core.push_ops(Vec::new()), Err(CoreError::NoListener)) {
+            return Err("The closed desktop window still owns a frame listener".into());
         }
-        "server" => remote(ctx, options, theme, launch)?,
-        _ => return Err("Set EWE_EXPLORER_DESKTOP_MODE to local or server".into()),
+    } else if let Some(run) = server_run {
+        let result = remote_overlap(&run.probe, options, theme, launch);
+        let shutdown = run.shutdown();
+        result?;
+        shutdown?;
+    } else {
+        remote(ctx, options, theme, launch)?;
     }
+    Ok(())
+}
+
+fn remote_overlap(
+    probe: &overlap::ServerProbe,
+    options: WindowOptions,
+    theme: GeneratedTheme,
+    launch: LaunchAssets,
+) -> TestResult {
+    let endpoint = probe.endpoint();
+    let client = foundation_netio::default_http_client();
+    let limits = WireLimits::default();
+    let transport = Arc::new(HttpActionTransport::new(
+        format!("{endpoint}/action"),
+        Arc::clone(&client),
+        limits,
+    ));
+    let streams = DesktopStreams::new(endpoint, client, limits)?;
+    run_remote_action_with_streams(
+        transport,
+        "native_overlap_case".into(),
+        streams,
+        options,
+        theme,
+        launch,
+    )?;
     Ok(())
 }
 
@@ -124,15 +195,31 @@ fn remote(
     Ok(())
 }
 
-async fn scenario(mut app: DesktopControl, ctx: Ctx) -> Result<(), DesktopError> {
+async fn scenario(
+    mut app: DesktopControl,
+    ctx: Ctx,
+    local_core: Option<Arc<NativeCore>>,
+    server_probe: Option<overlap::ServerProbe>,
+    push_failure: Option<overlap::PushFailure>,
+) -> Result<(), DesktopError> {
+    if let (Some(core), Some(failure)) = (&local_core, push_failure) {
+        return overlap::verify_failure(&mut app, &ctx, core, failure).await;
+    }
     let observer = CurrentApplicationInspector::prepare(
         #[cfg(target_os = "linux")]
         &ctx,
     )
     .await
     .map_err(|error| failure(error.to_string()))?;
+    if let Some(probe) = server_probe {
+        return probe.run(&mut app, &ctx, &observer).await;
+    }
     check_focused_command(&mut app, &ctx, &observer).await?;
-    check_other_cases(&mut app, &ctx, &observer).await
+    check_other_cases(&mut app, &ctx, &observer).await?;
+    if let Some(core) = local_core {
+        overlap::local(&mut app, &ctx, &observer, &core).await?;
+    }
+    Ok(())
 }
 
 async fn check_focused_command(

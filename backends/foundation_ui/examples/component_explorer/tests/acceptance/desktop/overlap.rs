@@ -1,0 +1,402 @@
+//! Observe independent file updates in the window that receives a language reply.
+
+use std::{sync::Arc, time::Duration};
+
+use foundation_context::{timer, Ctx};
+use foundation_core::valtron::block_on_future_scoped;
+use foundation_netio::PreparedRequestBuilder;
+use foundation_ui_native::{
+    desktop::{DesktopControl, DesktopError},
+    infrastructure::testing::{
+        desktop::{CurrentApplicationInspector, WindowObservation},
+        ServerStub,
+    },
+    CoreError, EventInput, NativeCore,
+};
+use foundation_ui_wire::{ops, OperationT, OwnedFrame, Platform, WireLimits};
+
+use super::{accessible_text, act, check, expect, failure, wait_for_reply};
+
+const TIMEOUT: Duration = Duration::from_secs(8);
+
+#[derive(Clone, Copy, Debug)]
+pub(super) enum ReplyOrder {
+    LanguageFirst,
+    FilesFirst,
+}
+
+impl ReplyOrder {
+    pub(super) fn setting(self) -> &'static str {
+        match self {
+            Self::LanguageFirst => "language-first",
+            Self::FilesFirst => "files-first",
+        }
+    }
+}
+
+pub(super) fn server_receipt(order: ReplyOrder, language: &str) -> String {
+    format!(
+        "Server desktop overlap verified for {language}, {}",
+        order.setting()
+    )
+}
+
+pub(super) struct ServerRun {
+    fixture: Arc<ServerStub>,
+    pub(super) probe: ServerProbe,
+}
+
+impl ServerRun {
+    pub(super) fn from_env(ctx: &Ctx) -> super::TestResult<Option<Self>> {
+        let order = match std::env::var("EWE_EXPLORER_DESKTOP_SERVER_ORDER").as_deref() {
+            Ok("language-first") => ReplyOrder::LanguageFirst,
+            Ok("files-first") => ReplyOrder::FilesFirst,
+            Err(std::env::VarError::NotPresent) => return Ok(None),
+            _ => return Err("Set the server order to language-first or files-first".into()),
+        };
+        let locale = match std::env::var("EWE_EXPLORER_DESKTOP_SERVER_LANGUAGE").as_deref() {
+            Ok("fr") | Err(std::env::VarError::NotPresent) => "fr",
+            Ok("ar") => "ar",
+            _ => return Err("Set the server language to fr or ar".into()),
+        };
+        let (fixture, _stop_control) = super::native_server_overlap::start(ctx, Platform::Desktop);
+        let probe = ServerProbe {
+            endpoint: fixture.endpoint().to_owned(),
+            order,
+            locale,
+        };
+        Ok(Some(Self { fixture, probe }))
+    }
+
+    pub(super) fn shutdown(self) -> super::TestResult {
+        let mut fixture = Arc::try_unwrap(self.fixture)
+            .map_err(|_| "The native server overlap fixture still has active requests")?;
+        block_on_future_scoped(fixture.shutdown())?;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub(super) struct ServerProbe {
+    endpoint: String,
+    order: ReplyOrder,
+    locale: &'static str,
+}
+
+impl ServerProbe {
+    pub(super) fn endpoint(&self) -> &str {
+        &self.endpoint
+    }
+
+    pub(super) async fn run(
+        &self,
+        app: &mut DesktopControl,
+        ctx: &Ctx,
+        observer: &CurrentApplicationInspector,
+    ) -> Result<(), DesktopError> {
+        let (language, command) = locale_command(self.locale);
+        expect(app, "next-file", "Notes")?;
+        let english = accessible_text(observer, &[("file-command", "File")]).await?;
+        app.focus("file-command")?;
+
+        match self.order {
+            ReplyOrder::LanguageFirst => {
+                act(app, ctx, language).await?;
+                expect(app, "file-command", command)?;
+                expect(app, "next-file", "Notes")?;
+                self.request("publish-files", true).await?;
+                wait_text(app, ctx, "next-file", "Archive").await?;
+            }
+            ReplyOrder::FilesFirst => {
+                self.request("hold-language", true).await?;
+                app.invoke(language)?;
+                self.request("language-held", false).await?;
+                expect(app, "file-command", "File")?;
+                check(app.pending()?, "The locale reply must remain in flight")?;
+                self.request("publish-files", true).await?;
+                wait_text(app, ctx, "next-file", "Archive").await?;
+                expect(app, "file-command", "File")?;
+                check(
+                    app.pending()?,
+                    "The file stream must not complete the locale action",
+                )?;
+                self.request("release-language", true).await?;
+                wait_for_reply(app, ctx).await?;
+            }
+        }
+
+        verify_window(app, observer, &english, self.locale, command).await?;
+        println!("{}", server_receipt(self.order, self.locale));
+        Ok(())
+    }
+
+    async fn request(&self, path: &str, post: bool) -> Result<(), DesktopError> {
+        let url = format!("{}/probe/{path}", self.endpoint());
+        let builder = if post {
+            PreparedRequestBuilder::post(url.as_str())
+        } else {
+            PreparedRequestBuilder::get(url.as_str())
+        }
+        .map_err(|error| failure(error.to_string()))?;
+        let response = foundation_netio::default_http_client()
+            .send_async(builder.build())
+            .await
+            .map_err(|error| failure(error.to_string()))?;
+        check(
+            response.get_status().into_usize() == 200,
+            format!(
+                "The server overlap control {path} returned {}",
+                response.get_status()
+            ),
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PushFailure {
+    Malformed,
+    Overflow,
+}
+
+impl PushFailure {
+    pub(super) fn from_env() -> super::TestResult<Option<Self>> {
+        match std::env::var("EWE_EXPLORER_DESKTOP_PUSH_FAILURE").as_deref() {
+            Ok("malformed") => Ok(Some(Self::Malformed)),
+            Ok("overflow") => Ok(Some(Self::Overflow)),
+            Err(std::env::VarError::NotPresent) => Ok(None),
+            _ => Err("Set EWE_EXPLORER_DESKTOP_PUSH_FAILURE to malformed or overflow".into()),
+        }
+    }
+}
+
+pub(super) async fn verify_failure(
+    app: &mut DesktopControl,
+    ctx: &Ctx,
+    core: &NativeCore,
+    kind: PushFailure,
+) -> Result<(), DesktopError> {
+    act(app, ctx, "concurrent-list").await?;
+    let target = app.action_input("refresh-file-list")?.node_id;
+    let original = app.text("refresh-file-list")?;
+    let expected = match kind {
+        PushFailure::Malformed => {
+            core.push_ops(vec![ops::remove_node(target)])
+                .map_err(DesktopError::Action)?;
+            "Expected a desktop placement, text update or property update"
+        }
+        PushFailure::Overflow => {
+            for text in ["First queued frame", "Frame beyond capacity"] {
+                core.push_ops(vec![ops::set_text(target, text)])
+                    .map_err(DesktopError::Action)?;
+            }
+            "The local desktop update queue is full"
+        }
+    };
+    let clock = ctx.clock();
+    let timer = ctx
+        .require_env()
+        .map_err(|error| failure(error.to_string()))?
+        .timer()
+        .ok_or_else(|| failure("No host timer"))?;
+    let deadline = clock.now() + TIMEOUT;
+    loop {
+        if let Err(error) = app.pending() {
+            check(
+                error.to_string().contains(expected),
+                format!("Unexpected push failure: {error}"),
+            )?;
+            break;
+        }
+        let now = clock.now();
+        if now >= deadline {
+            return Err(failure("The window did not report the push failure"));
+        }
+        timer
+            .sleep_until(ctx.clone(), now + Duration::from_millis(20))
+            .await;
+    }
+    expect(app, "refresh-file-list", &original)?;
+    check(
+        matches!(core.push_ops(Vec::new()), Err(CoreError::NoListener)),
+        "A failed desktop listener still accepts frames",
+    )?;
+    println!("Local desktop rejected the {kind:?} push and released its listener");
+    Ok(())
+}
+
+pub(super) async fn local(
+    app: &mut DesktopControl,
+    ctx: &Ctx,
+    observer: &CurrentApplicationInspector,
+    core: &NativeCore,
+) -> Result<(), DesktopError> {
+    for locale in ["fr", "ar"] {
+        let (language, command) = locale_command(locale);
+        for order in [ReplyOrder::LanguageFirst, ReplyOrder::FilesFirst] {
+            act(app, ctx, "updated-list").await?;
+            act(app, ctx, "show-catalog").await?;
+            act(app, ctx, "concurrent-list").await?;
+            act(app, ctx, "language-en").await?;
+            expect(app, "next-file", "Notes")?;
+            app.focus("file-command")?;
+            let english = accessible_text(observer, &[("file-command", "File")]).await?;
+            let input = app.action_input("refresh-file-list")?;
+
+            match order {
+                ReplyOrder::LanguageFirst => {
+                    // Keep the prepared file frame pending while the language action runs.
+                    let operations = prepare_files(core, input).await?;
+                    act(app, ctx, language).await?;
+                    expect(app, "file-command", command)?;
+                    expect(app, "next-file", "Notes")?;
+                    publish_files(app, ctx, core, operations).await?;
+                }
+                ReplyOrder::FilesFirst => {
+                    let held = app.hold_next_reply()?;
+                    app.invoke(language)?;
+                    timer::with_timeout(held.wait_ready(), TIMEOUT, ctx)
+                        .await
+                        .map_err(|_| failure("The locale reply did not reach the hold"))??;
+                    expect(app, "file-command", "File")?;
+                    check(app.pending()?, "The locale reply must remain in flight")?;
+                    check(
+                        app.invoke("refresh-file-list").is_err(),
+                        "A second button action must remain unavailable",
+                    )?;
+                    let operations = prepare_files(core, input).await?;
+                    publish_files(app, ctx, core, operations).await?;
+                    expect(app, "file-command", "File")?;
+                    check(
+                        app.pending()?,
+                        "The file update must not complete the locale action",
+                    )?;
+                    held.release()?;
+                    wait_for_reply(app, ctx).await?;
+                }
+            }
+
+            verify_window(app, observer, &english, locale, command).await?;
+            println!("Local desktop overlap passed for {command}, {order:?}");
+            act(app, ctx, "show-catalog").await?;
+        }
+    }
+    Ok(())
+}
+
+fn locale_command(locale: &str) -> (&'static str, &'static str) {
+    if locale == "fr" {
+        ("language-fr", "Fichier")
+    } else {
+        ("language-ar", "ملف")
+    }
+}
+
+async fn verify_window(
+    app: &mut DesktopControl,
+    observer: &CurrentApplicationInspector,
+    english: &WindowObservation,
+    locale: &str,
+    command: &str,
+) -> Result<(), DesktopError> {
+    let selected = if locale == "fr" {
+        "Photo sélectionnée : 2"
+    } else {
+        "الصورة المحددة: 2"
+    };
+    let updated = accessible_text(
+        observer,
+        &[
+            ("file-command", command),
+            ("next-file", "Archive"),
+            ("private-file-name", "File"),
+            ("selected-photo", selected),
+        ],
+    )
+    .await?;
+    check(
+        updated.window == english.window,
+        "The update moved to a different window",
+    )?;
+    check(
+        app.is_focused("file-command")?,
+        "The command lost focus during the overlap",
+    )?;
+    if locale == "ar" {
+        let before = english.elements["file-command"]
+            .bounds
+            .ok_or_else(|| failure("The original command has no bounds"))?;
+        let after = updated.elements["file-command"]
+            .bounds
+            .ok_or_else(|| failure("The Arabic command has no bounds"))?;
+        check(
+            after.x > before.x + before.width,
+            "The Arabic command did not move right",
+        )?;
+    }
+    Ok(())
+}
+
+async fn prepare_files(
+    core: &NativeCore,
+    input: EventInput,
+) -> Result<Vec<OperationT>, DesktopError> {
+    // The producer calls the registry without sending another user input to the window.
+    let bytes = core
+        .trigger("host:refresh_language_files".into(), input)
+        .await
+        .map_err(DesktopError::Action)?
+        .ok_or_else(|| failure("The file producer returned no frame"))?;
+    let frame = OwnedFrame::new(bytes, &WireLimits::default())
+        .map_err(|error| failure(error.to_string()))?;
+    let body = frame
+        .view()
+        .kind_as_frame_message()
+        .ok_or_else(|| failure("The file producer returned no view message"))?;
+    let rows = body
+        .unpack()
+        .messages
+        .ok_or_else(|| failure("The file producer returned no operations"))?;
+    rows.into_iter()
+        .map(|row| {
+            row.operation
+                .map(|operation| *operation)
+                .ok_or_else(|| failure("The file producer returned a non-view message"))
+        })
+        .collect()
+}
+
+async fn publish_files(
+    app: &mut DesktopControl,
+    ctx: &Ctx,
+    core: &NativeCore,
+    operations: Vec<OperationT>,
+) -> Result<(), DesktopError> {
+    core.push_ops(operations).map_err(DesktopError::Action)?;
+    wait_text(app, ctx, "next-file", "Archive").await
+}
+
+async fn wait_text(
+    app: &mut DesktopControl,
+    ctx: &Ctx,
+    name: &str,
+    expected: &str,
+) -> Result<(), DesktopError> {
+    let clock = ctx.clock();
+    let timer = ctx
+        .require_env()
+        .map_err(|error| failure(error.to_string()))?
+        .timer()
+        .ok_or_else(|| failure("No host timer"))?;
+    let deadline = clock.now() + TIMEOUT;
+    while app.text(name)? != expected {
+        app.pending()?;
+        let now = clock.now();
+        if now >= deadline {
+            return expect(app, name, expected);
+        }
+        timer
+            .sleep_until(ctx.clone(), now + Duration::from_millis(20))
+            .await;
+    }
+    Ok(())
+}

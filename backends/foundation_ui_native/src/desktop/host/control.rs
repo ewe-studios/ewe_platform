@@ -2,6 +2,8 @@
 
 use std::{cell::Cell, future::Future, pin::Pin};
 
+use crate::EventInput;
+use foundation_core::valtron::{Pipe, PipeReceiver, PipeSender};
 use gpui::{
     AnyWindowHandle, AsyncApp, KeyDownEvent, Keystroke, Modifiers, PlatformInput, WindowHandle,
     WindowOptions,
@@ -37,6 +39,51 @@ pub(super) async fn finish(
 pub struct DesktopControl {
     window: WindowHandle<View>,
     cx: AsyncApp,
+}
+
+/// Hold the reply to one action after the action finishes.
+pub struct DesktopReplyHold {
+    ready: PipeReceiver<()>,
+    release: PipeSender<()>,
+}
+
+pub(super) struct ReplyGate {
+    ready: PipeSender<()>,
+    release: PipeReceiver<()>,
+}
+
+impl DesktopReplyHold {
+    /// Wait for the selected action to produce its reply.
+    ///
+    /// # Errors
+    ///
+    /// The action failed or the window closed before the reply was ready.
+    pub async fn wait_ready(&self) -> Result<(), DesktopError> {
+        self.ready
+            .receive()
+            .await
+            .ok_or_else(|| failure("The desktop action did not produce a held reply"))
+    }
+
+    /// Release the completed reply to the owned window.
+    ///
+    /// # Errors
+    ///
+    /// The action failed or the window closed before delivery.
+    pub fn release(self) -> Result<(), DesktopError> {
+        self.release
+            .try_send(())
+            .map_err(|_| failure("The desktop window no longer holds the reply"))
+    }
+}
+
+impl ReplyGate {
+    pub(super) async fn wait_for_release(self) {
+        if self.ready.try_send(()).is_ok() {
+            // Dropping the test handle releases the action when a test exits early.
+            let _release = self.release.receive().await;
+        }
+    }
 }
 
 impl LaunchAssets {
@@ -116,6 +163,44 @@ impl DesktopControl {
                 .ok_or_else(|| failure("The named control has no tap action"))?;
             surface.activate(reference.to_owned(), event, window, cx);
             Ok(())
+        })
+    }
+
+    /// Read the action input of a unique mounted button without invoking it.
+    ///
+    /// # Errors
+    ///
+    /// The window is closed or the named button has no action input.
+    pub fn action_input(&mut self, name: &str) -> Result<EventInput, DesktopError> {
+        self.with_surface(|surface, _, _| {
+            named(surface, name)?
+                .tap_action()
+                .map(|(_, event)| event)
+                .ok_or_else(|| failure("The named control has no tap action"))
+        })
+    }
+
+    /// Hold the next successful action reply before it changes this window.
+    ///
+    /// A held reply keeps the ordinary action controls busy.
+    ///
+    /// # Errors
+    ///
+    /// The window is closed or it already has a pending action or reply hold.
+    pub fn hold_next_reply(&mut self) -> Result<DesktopReplyHold, DesktopError> {
+        self.with_surface(|surface, _, _| {
+            if surface.pending || surface.reply_gate.is_some() {
+                return Err(failure(
+                    "The desktop window already has an action or reply hold",
+                ));
+            }
+            let (ready_send, ready) = Pipe::with_depth(1);
+            let (release, release_receive) = Pipe::with_depth(1);
+            surface.reply_gate = Some(ReplyGate {
+                ready: ready_send,
+                release: release_receive,
+            });
+            Ok(DesktopReplyHold { ready, release })
         })
     }
 

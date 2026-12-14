@@ -42,10 +42,7 @@ impl SessionServer {
     }
 
     async fn action(&self, action: &str, input: Option<(u32, &str)>) -> Vec<u8> {
-        let caps = ClientCaps {
-            platform: Platform::Desktop,
-            ..ClientCaps::web_current()
-        };
+        let caps = ClientCaps::native_current(Platform::Desktop);
         let connection = Connection::stateless(caps, MountSurface::Native, 7);
         self.dispatch(&connection, action, input).await
     }
@@ -242,5 +239,75 @@ async fn android_core_hello_enables_direction_in_server_action_frames() {
         assert_eq!(root["props"]["DIR"].as_str(), has_metadata.then_some("rtl"));
         assert_eq!(named(&view, "file-command")["text"], "ملف");
         assert_eq!(named(&view, "private-file-name")["text"], "File");
+    }
+}
+
+async fn named_action(server: &SessionServer, view: &RefStore, name: &str) -> Vec<u8> {
+    let control = named(view, name);
+    let id = u32::try_from(control["id"].as_u64().unwrap()).unwrap();
+    server
+        .action(
+            control["actions"]["TAP"].as_str().unwrap(),
+            Some((id, control["props"]["VALUE"].as_str().unwrap())),
+        )
+        .await
+}
+
+async fn open_concurrent_case(server: &SessionServer) -> RefStore {
+    let mut view = RefStore::new();
+    assert!(view.receive(&server.action("server:component_catalog", None).await));
+    let opened = named_action(server, &view, "concurrent-list").await;
+    assert!(view.receive(&opened));
+    view
+}
+
+#[valtron_test]
+async fn native_server_updates_keep_the_file_list_and_document_scope() {
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    for files_first in [false, true] {
+        let mut active = open_concurrent_case(&server).await;
+        let independent = open_concurrent_case(&server).await;
+        let original_command = named(&active, "file-command");
+        let original_locale = named(&active, "language-fr");
+        let independent_locale = named(&independent, "language-fr");
+        let id = u32::try_from(original_locale["id"].as_u64().unwrap()).unwrap();
+        let wrong_document = server
+            .action(
+                "server:change_language",
+                Some((id, independent_locale["props"]["VALUE"].as_str().unwrap())),
+            )
+            .await;
+        assert_eq!(error_code(&wrong_document), ErrorCode::InvalidInput);
+
+        let language = named_action(&server, &active, "language-fr").await;
+        let files = named_action(&server, &active, "refresh-file-list").await;
+        if files_first {
+            assert!(active.receive(&files));
+            assert_eq!(named(&active, "file-command")["text"], "File");
+            assert_eq!(named(&active, "next-file")["text"], "Archive");
+            assert!(active.receive(&language));
+        } else {
+            assert!(active.receive(&language));
+            assert_eq!(named(&active, "file-command")["text"], "Fichier");
+            assert_eq!(named(&active, "next-file")["text"], "Notes");
+            assert!(active.receive(&files));
+        }
+        let command = named(&active, "file-command");
+        assert_eq!(command["id"], original_command["id"]);
+        assert_eq!(command["text"], "Fichier");
+        assert_eq!(named(&active, "next-file")["text"], "Archive");
+        assert_eq!(named(&active, "private-file-name")["text"], "File");
+
+        let catalog = named_action(&server, &active, "show-catalog").await;
+        assert!(active.receive(&catalog));
+        let stale = server
+            .action(
+                "server:change_language",
+                Some((id, original_locale["props"]["VALUE"].as_str().unwrap())),
+            )
+            .await;
+        assert_eq!(error_code(&stale), ErrorCode::InvalidInput);
+        assert_eq!(named(&independent, "file-command")["text"], "File");
+        assert_eq!(named(&independent, "next-file")["text"], "Notes");
     }
 }

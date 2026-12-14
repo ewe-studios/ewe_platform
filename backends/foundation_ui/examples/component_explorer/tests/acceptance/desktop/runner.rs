@@ -9,7 +9,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::TestResult;
+use super::{
+    overlap::{server_receipt, ReplyOrder},
+    TestResult,
+};
 
 pub(super) fn dedicated_runner() -> bool {
     env::var("GITHUB_ACTIONS").as_deref() == Ok("true")
@@ -28,16 +31,24 @@ pub(super) fn run() -> TestResult {
     }
 
     let timeout = test_timeout()?;
-    let local = run_child("local", timeout);
-    let server = run_child("server", timeout);
-    match (local, server) {
-        (Ok(()), Ok(())) => {
-            println!("Verified both desktop language receipts");
-            Ok(())
+    let mut failures = Vec::new();
+    for mode in ["local", "server"] {
+        if let Err(error) = run_child(mode, timeout, None) {
+            failures.push(format!("{mode}: {error}"));
         }
-        (local, server) => {
-            Err(format!("Desktop language results. Local: {local:?}. Server: {server:?}").into())
+    }
+    for language in ["fr", "ar"] {
+        for order in [ReplyOrder::LanguageFirst, ReplyOrder::FilesFirst] {
+            if let Err(error) = run_child("server", timeout, Some((order, language))) {
+                failures.push(format!("{language} {}: {error}", order.setting()));
+            }
         }
+    }
+    if failures.is_empty() {
+        println!("Verified both desktop language receipts and four Server overlap receipts");
+        Ok(())
+    } else {
+        Err(format!("Desktop language failures: {}", failures.join("; ")).into())
     }
 }
 
@@ -57,17 +68,31 @@ pub(super) fn receipt(mode: &str) -> String {
     format!("Desktop language cases passed in {mode} mode")
 }
 
-fn run_child(mode: &str, timeout: Duration) -> TestResult {
-    let expected = receipt(mode);
+fn run_child(mode: &str, timeout: Duration, overlap: Option<(ReplyOrder, &str)>) -> TestResult {
     let mut command = Command::new(env::current_exe()?);
     command
         .env("EWE_EXPLORER_DESKTOP_MODE", mode)
+        .env_remove("EWE_EXPLORER_DESKTOP_PUSH_FAILURE")
+        .env_remove("EWE_EXPLORER_DESKTOP_SERVER_ORDER")
+        .env_remove("EWE_EXPLORER_DESKTOP_SERVER_LANGUAGE")
         .stdout(Stdio::piped());
     if cfg!(target_os = "macos") {
         command.env("EWE_EXPLORER_MAC_PANEL", "1");
     }
 
-    println!("Start the {mode} desktop language cases");
+    let expected = if let Some((order, language)) = overlap {
+        command
+            .env("EWE_EXPLORER_DESKTOP_SERVER_ORDER", order.setting())
+            .env("EWE_EXPLORER_DESKTOP_SERVER_LANGUAGE", language);
+        println!(
+            "Start the Server desktop overlap for {language}, {}",
+            order.setting()
+        );
+        server_receipt(order, language)
+    } else {
+        println!("Start the {mode} desktop language cases");
+        receipt(mode)
+    };
     let started = Instant::now();
     let mut child = command.spawn()?;
     let result = verify_child(&mut child, started, timeout, expected);

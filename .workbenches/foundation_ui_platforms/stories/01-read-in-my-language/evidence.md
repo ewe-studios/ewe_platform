@@ -12,13 +12,13 @@ Each host column records local and server delivery in that order.
 
 | Case | Earlier technical evidence | Browser | macOS panel | Linux X11 | Linux Wayland | Windows | iOS | Android |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `focused-command` | Full frame and browser document translate the command and accessible label. The private file value stays literal. | Partial / Partial | Partial / Partial | Partial / Partial | Partial / Partial | Open / Open | Partial / Partial | Partial / Partial |
-| `missing-command` | The resolver uses the source pattern when a catalog lookup fails. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
-| `updated-list` | The named update resolves authored messages and preserves their action references. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
-| `concurrent-list` | Local named updates keep the file list separate from the language reply. | Pass / Pass | Partial / Partial | Partial / Partial | Partial / Partial | Open / Open | Pass / Partial | Pass / Partial |
-| `photo-order` | The generated catalog and resolver produce the reordered Japanese counter. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
-| `private-name` | The consumer compiles a template with private text that contains braces. The frame preserves those characters. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
-| `missing-counter` | The resolver preserves named argument values when a translation is absent. The catalog keeps the source string. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
+| `focused-command` | Full frame and browser document translate the command and accessible label. The private file value stays literal. | Partial / Partial | Partial / Partial | Partial / Partial | Partial / Partial | Partial / Partial | Partial / Partial | Partial / Partial |
+| `missing-command` | The resolver uses the source pattern when a catalog lookup fails. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
+| `updated-list` | The named update resolves authored messages and preserves their action references. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
+| `concurrent-list` | Named updates keep the file list separate from the language reply. | Pass / Pass | Partial / Partial | Pass / Pass | Pass / Pass | Partial / Partial | Pass / Pass | Pass / Pass |
+| `photo-order` | The generated catalog and resolver produce the reordered Japanese counter. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
+| `private-name` | The consumer compiles a template with private text that contains braces. The frame preserves those characters. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
+| `missing-counter` | The resolver preserves named argument values when a translation is absent. The catalog keeps the source string. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
 
 The first request to each of the seven explorer routes returned Hypertext Transfer Protocol (HTTP) status 200 on macOS.
 All seven cases pass frame integration for Desktop, iOS and Android protocol targets. The test calls `NativeCore` and reads `RefStore` frames.
@@ -89,12 +89,25 @@ The generated local Apple application uses the real language action and a contro
 Both arrival orders pass in French and Arabic. The next file ends at Archive. The private name stays File.
 The Arabic command moves from 30.3 to 286 points from the left edge.
 The test uses device taps. Live keyboard focus for `focused-command` remains open on Apple.
-Native server overlap and live desktop overlap remain open.
+The ordinary native server apps receive the same independent file update from the test server's live stream.
+On Apple and Android, the baseline shows File and Archive while the language reply waits. The reply then restores Notes.
+With the mounted update, both server arrival orders keep Archive and the private File name.
+Apple and Android verify French and Arabic in both orders. The Apple check restores the French preview and passes the host input guard.
+On Android, system touch mode can clear the keyboard focus while the reply waits. The command regains focus after the reply. [Android server evidence](../../checks/mobile-language/android-server-mounted.md)
+The owned desktop windows verify both arrival orders on isolated X11 and Wayland.
+Both modes keep the named command focused and the selected photo unchanged.
+The file update reaches the window while the language reply is held in the file-first case.
+The Arabic command moves to the right. The private name stays File.
+Live overlap remains open on Windows and macOS.
 
 The macOS panel and isolated Linux X11 and Wayland runs check all seven cases in both modes.
 Each uses the named desktop focus handle and sends Enter to its own window. The operating system reports the translated accessible name.
-The desktop list and language actions run in sequence. The named command keeps focus and the file change stays visible.
-Desktop speech, the normal macOS application window and a signed-in Windows session remain open.
+Hosted Windows Server 2025 verifies the corresponding Local and Server cases at the signed registration revision `1a46c3880`.
+Windows moves the command from x=20 to x=947 in Arabic and returns it to x=20 in English.
+The hosted check uses separate owned processes and requires both completion receipts.
+[Windows desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/49185156367/job/151312926102)
+
+Desktop speech and the normal macOS application window remain open.
 The macOS AppKit panel preserves the foreground application and physical input, as checked by the guard.
 
 Two browser tabs on one server keep separate language, menu and list state.
@@ -128,6 +141,8 @@ The local Apple test source and captures are under `native-live-overlap/`. The t
 It holds the language reply or the file producer. Its producer runs the refresh action and sends its output through `NativeCore::push_ops`.
 Run `native-live-overlap/replay.sh` in the assigned worktree to rebuild the fixture and repeat the guarded test.
 See `ios-keyboard-probe/nativeOverlapFinal-xcodebuild.log` for the device checks and `native-live-overlap/native-proof-final-restore.log` for the preview restoration.
+The native server captures and producer logs are under `native-server-overlap/`.
+See `ios-keyboard-probe/nativeServerOverlapBaseline-xcodebuild.log` and `ios-keyboard-probe/nativeServerOverlapShared-xcodebuild.log` for the Apple server results.
 Earlier runs reached the end of the server scenarios and failed during browser shutdown. See [issue 2272](https://github.com/ewe-studios/ewe_platform/issues/2272).
 The Android capture and accessibility files start with `android-`.
 The action results are in `story-01-android-observations.log` and `story-01-android-on-device-observations.log`.

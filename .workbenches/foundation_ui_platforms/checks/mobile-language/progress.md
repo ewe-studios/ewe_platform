@@ -142,3 +142,12 @@ The [ordinary app and both update orders](android-local-mounted.md) pass on the 
 The command keeps focus and opens once. Arabic mirrors the layout. French restores it.
 Both delivery orders preserve Archive, the private name File and picture 2 of 5.
 The ordinary app is back on the test device. The emulator is off.
+
+## Android Server updates on 14 December 2026
+
+The [ordinary Android Server app](android-server-mounted.md) reproduced the stale file list when the held language reply arrived last.
+Both orders now pass on the isolated emulator. The command regains focus when the language reply arrives.
+The private file name and selected picture stay unchanged. Enter opens the menu once.
+The final shared fixture passes all four combinations of French or Arabic and the two update orders.
+The first Arabic run timed out during repeated captures. A single intermediate capture verifies the same list with unchanged time limits.
+The isolated servers and emulator are off.

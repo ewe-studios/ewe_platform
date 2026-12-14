@@ -4,6 +4,7 @@ use std::{
     cell::Cell,
     collections::{BTreeMap, BTreeSet},
     future::Future,
+    num::NonZeroUsize,
     path::Path,
     rc::Rc,
     sync::Arc,
@@ -12,13 +13,16 @@ use std::{
 #[cfg(feature = "desktop-test-control")]
 mod control;
 #[cfg(feature = "desktop-test-control")]
-pub use control::DesktopControl;
+pub use control::{DesktopControl, DesktopReplyHold};
+
+mod push;
 
 use super::{
     stream::stream_error, style, verify_reply_frame, DesktopDirection, DesktopError, DesktopNode,
     DesktopStreams, DesktopUpdate, DesktopView,
 };
 use crate::{EventInput, HostTransport, NativeCore, NativePlatform};
+use foundation_core::valtron::Pipe;
 use foundation_resources::BundledLaunchAssets;
 pub use foundation_theme::GeneratedTheme;
 use foundation_theme::NativeUtilities;
@@ -42,6 +46,7 @@ pub struct LaunchAssets {
     background: [Rgba; 2],
     label: String,
     image_paths: Option<ImagePathLookup>,
+    push_queue_capacity: usize,
     #[cfg(feature = "desktop-test-control")]
     test_scenario: Option<control::Scenario>,
 }
@@ -61,6 +66,7 @@ impl LaunchAssets {
             background: [gpui::rgb(bundle.light), gpui::rgb(bundle.dark)],
             label: label.into(),
             image_paths: None,
+            push_queue_capacity: Pipe::<Vec<u8>>::DEFAULT_DEPTH,
             #[cfg(feature = "desktop-test-control")]
             test_scenario: None,
         }
@@ -75,6 +81,15 @@ impl LaunchAssets {
         lookup: impl Fn(&str) -> Option<Arc<Path>> + 'static,
     ) -> Self {
         self.image_paths = Some(Rc::new(lookup));
+        self
+    }
+
+    /// Set the maximum number of queued local frames.
+    ///
+    /// The default is the standard Foundation pipe depth of four frames.
+    #[must_use]
+    pub fn with_push_queue_capacity(mut self, capacity: NonZeroUsize) -> Self {
+        self.push_queue_capacity = capacity.get();
         self
     }
 
@@ -425,13 +440,20 @@ where
                     Ok(content) => {
                         let _closed_window = window.update(cx, |view, window, cx| {
                             let utilities = Rc::clone(&view.utilities);
+                            let local_core =
+                                content.local_images.then(|| content.core.clone()).flatten();
                             let paths = if content.local_images {
                                 launch.image_paths
                             } else {
                                 None
                             };
                             let surface = content.mount(utilities, paths, cx);
-                            surface.update(cx, |surface, cx| surface.reconcile_streams(window, cx));
+                            surface.update(cx, |surface, cx| {
+                                surface.local_pushes = local_core.and_then(|core| {
+                                    push::attach(core, launch.push_queue_capacity, window, cx)
+                                });
+                                surface.reconcile_streams(window, cx);
+                            });
                             view.content = Some(surface);
                             cx.notify();
                         });
@@ -504,6 +526,9 @@ impl Content {
                 focus: BTreeMap::new(),
                 button_focus: BTreeMap::new(),
                 focused_once: false,
+                local_pushes: None,
+                #[cfg(feature = "desktop-test-control")]
+                reply_gate: None,
                 pending: false,
                 error: None,
                 streams: None,
@@ -529,6 +554,9 @@ impl Content {
             focus: BTreeMap::new(),
             button_focus: BTreeMap::new(),
             focused_once: false,
+            local_pushes: None,
+            #[cfg(feature = "desktop-test-control")]
+            reply_gate: None,
             pending: false,
             error: None,
             streams: self.streams,
@@ -556,6 +584,9 @@ struct Surface {
     focus: BTreeMap<u32, gpui::FocusHandle>,
     button_focus: BTreeMap<ButtonFocusKey, gpui::FocusHandle>,
     focused_once: bool,
+    local_pushes: Option<push::MountedPushes>,
+    #[cfg(feature = "desktop-test-control")]
+    reply_gate: Option<control::ReplyGate>,
     pending: bool,
     error: Option<String>,
     streams: Option<Rc<DesktopStreams>>,
@@ -587,9 +618,17 @@ impl Surface {
         };
         self.pending = true;
         self.error = None;
+        #[cfg(feature = "desktop-test-control")]
+        let reply_gate = self.reply_gate.take();
         cx.notify();
         cx.spawn_in(window, async move |surface, cx| {
             let response = DesktopUpdate::from_event(&core, reference, event).await;
+            #[cfg(feature = "desktop-test-control")]
+            if response.is_ok() {
+                if let Some(gate) = reply_gate {
+                    gate.wait_for_release().await;
+                }
+            }
             let _closed_surface = surface.update_in(cx, |surface, window, cx| {
                 if !surface.is_mounted() {
                     return;

@@ -3,10 +3,10 @@ use crate::{html, http, Html};
 
 use foundation_signals::MultiThreadedRuntime;
 use foundation_ui_runtime::action::{encode_updates, Context};
-use foundation_ui_runtime::view::{full_view, ViewIds};
+use foundation_ui_runtime::view::{full_view, full_view_with_mount, MountedView, ViewIds};
 
 use foundation_ui_wire::writer::{ClientCaps, FrameHeader, WriterConfig};
-use foundation_ui_wire::{read_frame, OwnedFrame, StreamFrameWriter};
+use foundation_ui_wire::{read_frame, MountSurface, OwnedFrame, StreamFrameWriter};
 use serde::Serialize;
 use std::any::{type_name, Any};
 use std::fmt;
@@ -54,6 +54,8 @@ pub struct ViewSession {
     writer: WriterConfig,
     signals: Arc<OnceLock<RequestSignals>>,
 }
+
+pub(crate) type MountObserver = fn(&http::Ctx, MountedView) -> Result<(), ViewError>;
 
 struct RequestSignals {
     runtime: Arc<MultiThreadedRuntime>,
@@ -271,12 +273,38 @@ impl ViewSession {
             signals: Arc::default(),
         }
     }
-    fn full(&self, tree: &Html, state: Option<&dyn ViewState>) -> Result<Vec<u8>, ViewError> {
+    fn full_context(&self) -> Result<Context, ViewError> {
         if self.caps.vocabulary_version < 6 {
             return Err(ViewError::UnsupportedVocabulary);
         }
-        let view =
-            Context::for_render_on_platform(self.ctx.clone(), self.caps.mount, self.caps.platform);
+        Ok(Context::for_render_on_platform(
+            self.ctx.clone(),
+            self.caps.mount,
+            self.caps.platform,
+        ))
+    }
+
+    pub(crate) fn is_native(&self) -> bool {
+        self.caps.mount == MountSurface::Native
+    }
+
+    pub(crate) fn mounted_frame(
+        &self,
+        tree: &Html,
+        observe: MountObserver,
+    ) -> Result<OwnedFrame, ViewError> {
+        let view = self.full_context()?;
+        let mount = full_view_with_mount(&view, view.receiver(), tree, None::<&()>)
+            .map_err(|error| ViewError::Render(error.to_string()))?
+            .ok_or_else(|| ViewError::Render("Missing native view mount".into()))?;
+        let frame = OwnedFrame::new(self.encode(view)?, self.writer.wire_limits())
+            .map_err(|error| ViewError::Render(error.to_string()))?;
+        observe(&self.ctx, mount)?;
+        Ok(frame)
+    }
+
+    fn full(&self, tree: &Html, state: Option<&dyn ViewState>) -> Result<Vec<u8>, ViewError> {
+        let view = self.full_context()?;
         if let Some(state) = state {
             state.render(&view, tree)?;
         } else {

@@ -4,9 +4,11 @@ use crate::{
     accept::{representation, IndexRepresentation},
     delivery,
     http::{self, Connection, ConnectionResult, Serve, SimpleHeader, Status},
+    response::MountObserver,
     Html, Response, ViewBody, ViewError, ViewRequest,
 };
 use foundation_netio::shared::http::SimpleResponse;
+use foundation_ui_runtime::view::MountedView;
 use std::{future::Future, sync::Arc};
 
 const INDEX_VARY: &str = "Accept, X-Ewe-Hello";
@@ -23,6 +25,7 @@ pub struct MediaHtmlRoute<F> {
     render: Arc<F>,
     wrap_html: Option<DocumentWrapper>,
     document_isolation: Option<DocumentIsolation>,
+    observe_mount: Option<MountObserver>,
 }
 
 #[derive(Clone, Copy)]
@@ -43,6 +46,7 @@ where
             render: Arc::new(render),
             wrap_html: None,
             document_isolation: None,
+            observe_mount: None,
         }
     }
 
@@ -64,6 +68,18 @@ where
     #[must_use]
     pub fn with_document_isolation(mut self, isolation: DocumentIsolation) -> Self {
         self.document_isolation = Some(isolation);
+        self
+    }
+
+    /// Observe the real mount after a native frame passes encoding.
+    /// The observer uses the same request context as the renderer.
+    /// An observer error prevents the response from being sent.
+    #[must_use]
+    pub fn with_mounted_view(
+        mut self,
+        observe: fn(&http::Ctx, MountedView) -> Result<(), ViewError>,
+    ) -> Self {
+        self.observe_mount = Some(observe);
         self
     }
 
@@ -99,7 +115,12 @@ where
                 (_, Some((wrap, url))) => wrap(content, &url),
                 _ => content,
             }),
-            IndexRepresentation::Frame => Response::frame(content),
+            IndexRepresentation::Frame => {
+                match self.observe_mount.filter(|_| session.is_native()) {
+                    Some(observe) => Response::frame(session.mounted_frame(&content, observe)?),
+                    None => Response::frame(content),
+                }
+            }
         };
         let document = matches!(&response, Response::Html(tree) if
             tree.tag.as_ref().and_then(|tag| tag.name()).is_some_and(|name| name.eq_ignore_ascii_case("html")));
@@ -138,6 +159,7 @@ where
             render: Arc::clone(&self.render),
             wrap_html: self.wrap_html,
             document_isolation: self.document_isolation,
+            observe_mount: self.observe_mount,
         };
         ConnectionResult::Async(Box::pin(async move {
             match route.respond(&ctx, request).await {

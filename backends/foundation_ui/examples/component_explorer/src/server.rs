@@ -7,6 +7,7 @@ use foundation_ui_http::{
     http::{get, native::handlers::static_asset::StaticAssetHandler, shared::app::HttpApp, Serve},
     ActionRegistryRouteHandler, Html, MediaHtmlRoute, ViewError, ViewRequest,
 };
+use foundation_ui_runtime::view::MountedView;
 use foundation_wasm_jsruntime::BROWSER_MODULES;
 
 use crate::language;
@@ -41,6 +42,13 @@ pub fn case_content(
         .map_err(|error| ViewError::Render(error.to_string()))
 }
 
+/// Attach this request's native mount to its explorer document.
+/// # Errors
+/// Returns an error if the request has no active language document.
+pub fn capture_native_mount(ctx: &Ctx, mount: MountedView) -> Result<(), ViewError> {
+    language::capture_mount(ctx, mount).map_err(|error| ViewError::Render(error.to_string()))
+}
+
 /// Return the browser styles used by the explorer.
 #[must_use]
 pub fn browser_theme() -> String {
@@ -63,7 +71,12 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
         language::initial_catalog(&request.render_context())
             .map_err(|error| ViewError::Render(error.to_string()))
     });
-    app.router.at("/", get(catalog.with_document(document)))?;
+    app.router.at(
+        "/",
+        get(catalog
+            .with_document(document)
+            .with_mounted_view(capture_native_mount)),
+    )?;
     app.router
         .mount(ActionRegistryRouteHandler::new(crate::registry::<true>()?))?;
     for case in language::CASES {
@@ -72,7 +85,9 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
         });
         app.router.at(
             &format!("/language/{}", case.name),
-            get(route.with_document(document)),
+            get(route
+                .with_document(document)
+                .with_mounted_view(capture_native_mount)),
         )?;
     }
     for (name, contents) in BROWSER_MODULES {

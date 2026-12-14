@@ -155,12 +155,12 @@ impl DesktopView {
             match operation {
                 DesktopOperation::Place(placement) => next.place(*placement, receiving_mount)?,
                 DesktopOperation::SetText(row) => {
-                    if let Some(node) = next.mounted_node(row.node_id, receiving_mount) {
+                    if let Some(node) = next.mounted_node(row.node_id) {
                         node.text = row.text;
                     }
                 }
                 DesktopOperation::SetProp(row) => {
-                    if let Some(node) = next.mounted_node(row.node_id, receiving_mount) {
+                    if let Some(node) = next.mounted_node(row.node_id) {
                         set_property(node, row.prop, row.value)?;
                     }
                 }
@@ -172,15 +172,10 @@ impl DesktopView {
         Ok(())
     }
 
-    fn mounted_node(&mut self, id: u32, receiving_mount: Option<u32>) -> Option<&mut DesktopNode> {
-        let mut scope = &mut self.0;
-        if let Some(mount) = receiving_mount {
-            let path = find_path(scope, &Selector::Node(mount))?;
-            scope = at_path(scope, &path);
-        }
-        // A delayed update can refer to an element that the view already removed.
-        let path = find_path(scope, &Selector::Node(id))?;
-        Some(at_path(scope, &path))
+    fn mounted_node(&mut self, id: u32) -> Option<&mut DesktopNode> {
+        // Live and action frames share the owning view's node identifiers.
+        let path = find_path(&self.0, &Selector::Node(id))?;
+        Some(at_path(&mut self.0, &path))
     }
 
     fn place(

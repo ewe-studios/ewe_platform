@@ -229,6 +229,13 @@ Reject interactions from a disposed view. A queued update keeps its old node ide
 The browser admits one click at a time for each view. A second click while its first reply waits returns Busy.
 Use the browser data feed to deliver the test's independent file update while a language action is active.
 
+The native server initially renders its markup after the application creates the document.
+Capture the real mounted view after the frame passes encoding. Keep the capture with that document's request and session.
+Use the same named text and property update in Local and native Server modes.
+The ordinary browser still uses its named markup update.
+The server test publishes the real file action output on the existing live stream while it holds the rendered reply.
+Start the standalone fixture inside the test executor. Accepted connections need that executor to run their server tasks.
+
 ## Use the declared input type in a typed action
 
 The view defaults macro supplies a string input when an action omits its input type.
@@ -242,3 +249,15 @@ The parent checks the child's exit code and a success receipt that names the mod
 An exit code of zero alone cannot prove that the platform reached the end of the scenario.
 Keep the watchdog active until the receipt arrives. Stop an overdue child through its own process handle.
 Use the existing desktop test registration. It adds the target to the isolated display check and the full hosted platform runs.
+
+## Deliver an independent desktop update
+
+The desktop action gate keeps a second user action out while the first reply waits.
+A Local producer sends its update through the mounted NativeCore listener.
+The listener queues the frame. The window task verifies and applies it without releasing the held reply.
+The attachment closes and drains the queue when the window releases it. A closed listener cannot retain a late frame.
+
+The Server test publishes on the server-sent event (SSE) channel while the language reply waits.
+The stream marker is a sibling of the file list. The owning desktop view contains both.
+Check the mounted stream identity, then resolve the node identifier within that view.
+Limiting a property update to the marker's empty child tree discards a valid file update.

@@ -93,4 +93,25 @@ The check verifies the final command label, layout direction, focused control, a
 CARGO_BUILD_JOBS=2 python3 backends/foundation_ui/examples/component_explorer/tests/acceptance/fixtures/prepare_local_overlap.py
 ```
 
+## Check native server overlap
+
+Start one loopback fixture per mobile arrival order. Set `EWE_NATIVE_OVERLAP_PLATFORM` to `ios` or `android`.
+
+```sh
+EWE_NATIVE_OVERLAP_PLATFORM=ios CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer \
+  --features overlap-acceptance --test acceptance native_server_overlap::serve_native_overlap_fixture \
+  -- --exact --ignored --nocapture
+```
+
+Open the mobile server app at `/language/concurrent-list` on the printed address.
+On Android Emulator, replace the host in the app address with `10.0.2.2`.
+Select French and wait for Fichier. Send `POST /probe/publish-files` and verify that Archive appears.
+For the other order, start a fresh fixture. Send `POST /probe/hold-language`, then select French.
+Wait for `GET /probe/language-held`. Send `POST /probe/publish-files` and verify File and Archive.
+Send `POST /probe/release-language`. Check Fichier, Archive and the file named File.
+Close the test app and send `POST /probe/stop` when the check finishes.
+
+The desktop acceptance runner starts this fixture and uses its registered initial action.
+See the [desktop evidence](../../../../.workbenches/foundation_ui_platforms/stories/01-read-in-my-language/desktop-evidence.md) for the runner command.
+
 The [story evidence](../../../../.workbenches/foundation_ui_platforms/stories/01-read-in-my-language/evidence.md) records each result and the missing host checks.
