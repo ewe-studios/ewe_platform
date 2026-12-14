@@ -3,20 +3,20 @@
 ## Current delivery on 14 December 2026
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 201 issue records. GitHub lists 76 open and 125 closed.
+It tracks 201 issue records. GitHub lists 74 open and 127 closed.
 
 | Worker | Assigned | Open | Closed |
 | --- | --- | --- | --- |
 | [Agent and Cloudflare](workers/agent_specs/progress.md) | 97 | 33 | 64 |
-| [Host and sandbox integration](workers/host_specs/progress.md) | 68 | 36 | 32 |
+| [Host and sandbox integration](workers/host_specs/progress.md) | 68 | 34 | 34 |
 | [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 36 | 7 | 29 |
 
-Master `c090346bc` includes merged [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240), #2177, and #2176.
+Master `bbaa439b5` includes merged [#2268](https://github.com/ewe-studios/ewe_platform/pull/2268), #2240, #2177, and #2176.
 The audit Plan failed because the nested Firecracker lock did not include the newly enabled image dependencies. The repair adds the local `ext4-view` patch so the linked product keeps the signed timestamp reader. Targeted locked metadata and the combined CI lockfile check pass after #191.
 The merged sandbox run passed 453 tests and failed the boundary scan because the importer used `block_on`. Candidate `446535b36` removes that wait and passes the boundary, importer, and registry tests. Keep #2260 open until the consolidated master gate passes.
-Agent commits `63af37471`, `8946beef5`, and `1b23e14ea` cover #931, #2262, #2264, and #2197. #191 includes the Windows quoting repair at `87c52716e`; its Windows rerun remains queued. Issue #2006 remains open for master verification. #2131 is closed after exact master verification. #2226 passes its Android and Worker provider checks. Hosted two-owner acceptance remains open for #2167. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
+Agent commits `63af37471`, `8946beef5`, and `1b23e14ea` cover #931, #2262, #2264, and #2197. #191 includes the Windows quoting repair at `87c52716e`; its Windows rerun remains queued. Issue #2006 remains open for master verification. #2131 is closed after exact master verification. #2226 passes its Android and Worker provider checks. Hosted two-owner acceptance remains open for #2167. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing. A macOS Arm64 0.0.10 package is staged in an unpublished draft release.
 
-`host_specs` is repairing #2006 on `fix/2006-nested-firecracker-lockfile` in the existing Mac `closure-integration` worktree. The topic starts from master `c090346bc`.
+`host_specs` integrates in the existing Mac `closure-integration` worktree on `fix/2268-consolidated-follow-up`. The topic starts from master `bbaa439b5`. Draft PR [#2291](https://github.com/ewe-studios/ewe_platform/pull/2291) carries the verified changes.
 The shared handoff owns the current assignment and issue state. This workbench keeps the lockfile cause and verification evidence.
 
 The owner orders `host_specs` to finish specification 77 before specification 99. `agent_specs` handles specification 83 before specification 92. `tower_checks` handles disk builder Task 02 before Task 100. These are ordered assignments, not active implementation claims.
@@ -37,13 +37,13 @@ Draft #2268 passes Linux strict all-targets Clippy for `cloudflare,testing`, `sl
 The image importer passes 15 of 15 tests on Dark Tower.
 The Mac master check passes all 30 Create tests for `cli,testing`.
 Issue #1736 is closed after this master check. Issues #1660 and #1701 are also closed after their exact master profiles pass.
-Issue #1581 stays open until the draft fix reaches master. Issue #1629 stays open because package formatting still reports unrelated image imports.
+Issue #1581 stays open until the draft fix reaches master. Issues #1626 and #1629 are closed after their exact profile and package checks pass.
 Issues #2281 and #2283 are open under `agent_specs`. Their fixes await consolidation and master verification.
 [Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859306) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859324) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
 
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
 The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) passes its plan and hosted boot.
-The owner approved the automated #2076 version 6 preset producer in [Task 06](tasks/06-release-and-safety/task.md#automated-preset-production-for-issue-2076). `host_specs` owns production after specification 77. `tower_checks` verifies the packages. The producer artifact, run, and pinned image digests remain missing.
+The owner approved the automated #2076 version 6 preset producer in [Task 06](tasks/06-release-and-safety/task.md#automated-preset-production-for-issue-2076). `host_specs` owns production. `tower_checks` verifies the packages. The macOS Arm64 0.0.10 package passed `ci/package_sandbox.sh` at `9d8169ee1`. Its 58,520,507-byte archive is in draft release 481109904 with SHA-256 `51fd658fe708311c11247b8380194376233a27000083e11b1e37ea078b9b9967`. No tag was pushed. The Linux packages, Windows package, preset producer artifact, approved producer run, and pinned image digests remain missing.
 
 ### Model secret references
 

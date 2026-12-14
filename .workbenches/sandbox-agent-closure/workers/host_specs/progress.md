@@ -1,9 +1,9 @@
 # host_specs progress
 
-14 December 2026 · 68 issues · 36 open · 32 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
+14 December 2026 · 68 issues · 34 open · 34 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
 
-Use Mac worktree `release-producer`. Its last topic is `fix/944-managed-command-cancellation` at `0578dd171`.
-Use `closure-integration` for lock repair branch `fix/2006-nested-firecracker-lockfile` from master `c090346bc`.
+Use `closure-integration` on `fix/2268-consolidated-follow-up` from master `bbaa439b5`.
+Draft PR [#2291](https://github.com/ewe-studios/ewe_platform/pull/2291) carries the current integration.
 Preserve local fixtures when fetching or switching branches.
 The tables use original issue titles from GitHub.
 
@@ -27,7 +27,17 @@ The profile logs are in `/home/darkvoid/EweStore/workspace-tests/host-specs-1581
 The image importer passes all 15 tests. The invalid-timestamp regression confirms that no image publishes after rejection.
 Mac master `c090346bc` passes all 30 `cli,testing` Create tests, including the three cases in #1736.
 GitHub closed #1736 after this check. Issues #1660 and #1701 are closed after their exact master profiles passed.
-Issue #1581 remains open until master verifies the draft fix. Issue #1626 needs a separate scope review.
+Issue #1581 remains open until master verifies the draft fix. Issues #1626 and #1629 are closed after master and strict profile verification.
+
+The Mac package build for `agent_sandbox-v0.0.10` passes at source `9d8169ee1`.
+The archive inventory, internal checksums, installer, guest helper, private libkrun probe, and signing entitlement checks pass.
+Draft release 481109904 contains the 58,520,507-byte archive and its checksum file.
+The remote archive digest matches the local file: `51fd658fe708311c11247b8380194376233a27000083e11b1e37ea078b9b9967`.
+The release stays unpublished, and no tag ref exists.
+The Kiri Arm64 container can see the worktree, but it has no `/dev/kvm` device.
+Use the approved Debian 13 nested host for Arm64 boot checks.
+The first Kiri package attempt stopped before compilation because the container image lacks `rustup`.
+The retry installs the pinned toolchain into a temporary build cache.
 
 The candidate fix already used injected context identifiers for image test directories.
 Its registry test already names the decoded byte count `uncompressed_bytes`.
@@ -285,7 +295,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Closed | Completed after the release gate accepts the canonical guest asset. | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Closed | Completed after the Dark Tower probe reports 1024 virtual processors and preserves the configured scheduling limit. | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Open | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
-| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | All four platform archives build. The boot proof has a separate #2194 repair. The hosted catalog still needs the preset producer artifact, an approved producer run, and pinned Docker and Worker image digests. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
+| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | Mac Arm64 0.0.10 package passes at `9d8169ee1` and is staged in draft release 481109904. Linux and Windows packages, preset producer artifact, approved run, and pinned Docker and Worker image digests remain pending. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Closed | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1848#issuecomment-7663928142) | Expose the installed sandbox operator version |
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Open | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |
@@ -349,8 +359,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2144#issuecomment-7663573457) | Preserve guest-root path containment under Linux emulation |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/980#issuecomment-7663928823) | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Closed | Master `c090346bc` passes 30 `cli,testing` Create tests, including every reported case. | macOS sandbox Create tests hang in the CLI profile |
-| [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Open | The affected CLI file is formatted and the dependent package check passes. Package format still reports unrelated image import ordering. | Malformed sandbox create arguments break dependent package builds |
-| [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Open | Linux draft strict Clippy passes no-CLI and CLI profiles. Keep separate for final issue review. | Sandbox Clippy fails in feature combinations without the CLI |
+| [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Closed | Master package check and the exact CLI formatting check pass. Unrelated image import ordering remains outside this issue. | Malformed sandbox create arguments break dependent package builds |
+| [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Closed | Both strict all-targets Clippy profiles pass on master and the integrated branch. | Sandbox Clippy fails in feature combinations without the CLI |
 | [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Open | Three Linux strict profiles pass. Image importer tests pass 15/15. Keep open until master verification. | Sandbox finite feature profiles expose strict Clippy failures |
 | [#2128](https://github.com/ewe-studios/ewe_platform/issues/2128) | high | Closed | Draft Clippy passed | Check the static libkrun archive request without a constant assertion |
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Closed | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |

@@ -27,6 +27,10 @@ on:
         description: Build and verify only the sandbox packages
         type: boolean
         default: false
+      sandbox_tag:
+        description: Candidate package label for a sandbox-only run. Leave empty to use the rehearsal label.
+        type: string
+        default: ""
       # The producer must also supply libkrun presets for both architectures.
       # Version 6 always includes the agent preset for each required target.
       sandbox_preset_run:
@@ -234,16 +238,21 @@ jobs:
             echo '::error::Set SANDBOX_PRESET_RUN, SANDBOX_PRESET_DOCKER_IMAGE, and SANDBOX_PRESET_WORKER_IMAGE before releasing Sandbox.'
             exit 1
           fi
+      - name: Test sandbox package label selection
+        run: python3 ci/test_select_sandbox_tag.py
       - name: Select the sandbox package label
         id: tag
         env:
-          SANDBOX_ONLY: ${{ inputs.sandbox_only }}
-        run: |
-          tag="$GITHUB_REF_NAME"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$SANDBOX_ONLY" == true ]]; then
-            tag=agent_sandbox-v0.0.0
-          fi
-          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+          SANDBOX_TAG_INPUT: ${{ inputs.sandbox_tag }}
+          SANDBOX_ONLY: ${{ inputs.sandbox_only || 'false' }}
+        run: >-
+          python3 ci/select_sandbox_tag.py
+          --event "$GITHUB_EVENT_NAME"
+          --ref-name "$GITHUB_REF_NAME"
+          --sandbox-only "$SANDBOX_ONLY"
+          --candidate "$SANDBOX_TAG_INPUT"
+          --manifest backends/foundation_sandbox/Cargo.toml
+          >> "$GITHUB_OUTPUT"
 
   sandbox:
     name: Sandbox package on ${{ matrix.runner }}
@@ -728,7 +737,7 @@ jobs:
     name: Attach to the GitHub release
     needs: [linux, sandbox, sandbox-catalog, sandbox-proof]
     if: >-
-      ${{ always() && needs.sandbox.result == 'success' &&
+      ${{ always() && github.event_name != 'workflow_dispatch' && needs.sandbox.result == 'success' &&
           ((startsWith(github.ref, 'refs/tags/agent_sandbox-v') &&
             needs.linux.result == 'skipped' && needs.sandbox-catalog.result == 'success' &&
             needs.sandbox-proof.result == 'success') ||
