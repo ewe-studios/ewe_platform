@@ -591,6 +591,7 @@ Each downloaded crate matches its reviewed package and registry SHA-256 digest.
 | [foundation_context 0.0.6](https://crates.io/crates/foundation_context/0.0.6) | 70 context and environment tests | `aee5583825b53543066428929a46c751cf34aaa0e46e5841ad7ca8d1ca812ddd` |
 | [foundation_macros 0.0.28](https://crates.io/crates/foundation_macros/0.0.28) | 10 macro hash tests and paired archive verification | `2b96274eca6efd87fac53b7f718578b00ce05230d3bee3963f632b66b98614a4` |
 | [foundation_core 0.0.28](https://crates.io/crates/foundation_core/0.0.28) | Host context test and paired archive verification | `10f4518572ab8f01e48224688f21bda81f2c3693ff57182ff6152bf2b77cf54d` |
+| [foundation_reactor 0.0.8](https://crates.io/crates/foundation_reactor/0.0.8) | 22 readiness and configuration tests | `69abf73d9cdbbf53656514ac31858143fbffd2644c002fb3651e1822d9a8000e` |
 
 The code generation tests use a nested crate in the workspace.
 Cargo excludes that fixture from the registry package.
@@ -658,4 +659,12 @@ The Core and macros commit combines the previously verified Context and template
 |---|---|---|
 | [#2296](https://github.com/ewe-studios/ewe_platform/issues/2296) | Agent specifications | Published Context with the required environment builders. |
 | [#2297](https://github.com/ewe-studios/ewe_platform/issues/2297) | Agent specifications | The external task discovery fixture fails on unchanged master. The other 20 task integration tests pass on the proposed pins. |
-| [#2298](https://github.com/ewe-studios/ewe_platform/issues/2298) | Agent specifications | Align Reactor with the Core version that Native APIs uses for readiness. |
+| [#2298](https://github.com/ewe-studios/ewe_platform/issues/2298) | Agent specifications | Published Reactor with matching Core and Context versions. The default Native APIs archive now builds. |
+
+
+Reactor version 0.0.8 comes from commit `ac9a4d08`.
+The registry archive matches the reviewed package.
+Tasks activates the virtual file system (VFS) feature in Native APIs.
+That package check requires the VFS package to use Context 0.0.6.
+
+[Reactor source](https://github.com/ewe-studios/ewe_platform/commit/ac9a4d0870b5f2b6ee05b3d32c641dd62e685b53) · [Issue #2299](https://github.com/ewe-studios/ewe_platform/issues/2299)
