@@ -53,7 +53,7 @@ The agent loop now passes session services with the executor clock. A session ab
 
 ## Follow-up checks on 14 December 2026
 
-The curated queue has 193 issue records. It has 72 open issues and 121 closed issues. Follow-ups #2196 through #2204 and #2218, #2226, and #2228 belong to `agent_specs`, `tower_checks`, and `host_specs`.
+The curated queue has 198 issue records. It has 76 open issues and 122 closed issues. Follow-ups #2196 through #2204, #2218, #2226, #2228, and #2273 through #2279 belong to `agent_specs`, `tower_checks`, and `host_specs`.
 
 Tower's saved #2195 receipts confirm 16 passing invalid-listener trials. The patched guest and standalone checks pass. Hosted run `49116859306` passes the repaired standalone diagnostic assertion, both Firecracker guest cases, and all 454 tests. Release rehearsal `49106191533` passes the protected-home boot. The Android audit failure came from an unguarded binding-provider test module. The provider itself is already gated to `multi` and WebAssembly. Applying the same gate to the test module preserves binding coverage for those supported targets and removes it from native profiles without the API. The exact local Android Clippy profile, three Worker REST tests, and three multi-feature binding tests pass. The audit run still has queued jobs.
 

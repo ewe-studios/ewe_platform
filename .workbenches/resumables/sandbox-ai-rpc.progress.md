@@ -2,7 +2,7 @@
 
 14 December 2026 · master `c090346bc` · Merged changes [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240)
 
-The initial review covers 149 open issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. Follow-up checks add #2174, #2175, #2183, and #2193 through #2204. New checks add #2218, #2226, and #2228. Include #2234, #2006, #2260, #2262, #2264, #2197, and #1005. This queue has 193 issues. GitHub lists 72 open and 121 closed.
+This queue covers 198 issues. GitHub lists 76 open and 122 closed. Each row has one workbench owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -36,10 +36,9 @@ The Firecracker demonstration and Cloudflare checks pass.
 [The planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/49143991631) reports a stale Firecracker lockfile.
 The nested lock omitted `ext4-view` and `foundation_diskimage` after `operator-cli` enabled image imports. Its own patch table also needs the local ext4-view path to retain the signed timestamp fix.
 
-1. `host_specs` integrates the approved #191 tool runner and repairs the #2132 feature gates.
-2. `tower_checks` supplies the #2198 receipt limit and #2168 context export fixes.
-3. `agent_specs` supplies #191 and the Worker fixes. Windows verification remains open.
-4. Run the consolidated hosted checks before closing draft issues.
+[Draft #2268](https://github.com/ewe-studios/ewe_platform/pull/2268) repairs both failures.
+At `9fa5fa32e`, the [planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/49178848476/job/151292323000) and [sandbox tests](https://github.com/ewe-studios/ewe_platform/actions/runs/49178848421/job/151286648811) pass.
+Later changes need checks on their own revision. Keep branch fixes open until verification on master.
 
 The closure workbench lacks a root GOAL.md and separate STORY.md files for stories 02 and 03.
 The existing feature records contain the approved outcomes.
@@ -228,16 +227,15 @@ Open issues remain eligible for their assigned worker. The work state records ap
 
 | Worker | Mac directory | Active branch | Total | Open | Closed |
 | --- | --- | --- | --- | --- | --- |
-| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/931-typed-model-secret-ref` | 90 | 26 | 64 |
-| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `closure-integration` | `fix/2006-nested-firecracker-lockfile` | 68 | 40 | 28 |
-| [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `feature/sandbox-diskimage-integration` | 35 | 6 | 29 |
+| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/931-typed-model-secret-ref` | 94 | 30 | 64 |
+| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `closure-integration` | `fix/2006-nested-firecracker-lockfile` | 68 | 39 | 29 |
+| [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `fix/2260-importer-async` | 36 | 7 | 29 |
 
 ### Next actions by worker
 
-- `agent_specs` owns #2196, #2197, and #2262. Reject conflicting sources for one model secret binding name and retain matching duplicate sources. Track the hosted AgentRPC audit and #2174 and #2183 guards. Keep #2167 open until two authorized Access owners can run the hosted proof.
-- `host_specs` owns #2006 and #2132 integration checks. Both strict #2132 profiles, image importer tests, registry tests, and the combined lockfile check pass locally. Keep issues open until hosted checks confirm them. Finish specification 77 and its master gate before specification 99.
-- `agent_specs` owns #191 and the Worker changes. Mac and Linux suites and deterministic tests pass. A Windows rerun found a command quoting bug that remains in progress. Keep #2167 open until two authorized Access owners can run the hosted proof.
-- `tower_checks` owns the disk builder Task 02 work and the #2168 and #2198 records. The receipt limit and context export fixes pass focused local tests. Keep both issues open pending master verification.
+- `host_specs` integrates the verified commits. Finish the sandbox build checks and the approved #2076 release producer.
+- `agent_specs` verifies Windows shell commands and repairs cloud key cleanup. Two owners must sign in for #2167, #1784 and #1881.
+- `tower_checks` compares the Windows disk on Linux and checks release packages. Keep #2198 and #2168 open until master verification.
 
 ## Completion rules
 
@@ -293,11 +291,11 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | low | Closed | Closed on master | foundation_agent_rpc: LocalCatalog and BackgroundLoader have no test |
 | [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | medium | Closed | GitHub closed this issue. See the report for its disposition. | agent-rpc: the remote catalog cannot serve Workers AI through the Worker AI binding |
 | [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | medium | Closed | GitHub closed this issue. See the report for its disposition. | cf-sandbox-demo: the third model path is a deterministic echo, not a model |
-| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Open | Owner decision is recorded in [Task 04](../sandbox-agent-closure/tasks/04-agent-lifecycle/task.md#model-secret-references-for-issue-931). Use typed `SecretRef` objects, reject string forms, and migrate callers and fixtures. `agent_specs` owns specification 83. | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
+| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Open | Draft #2268 requires typed secret references. The parser rejects strings before it reads secrets. The guide shows both replacements. | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
 | [#2262](https://github.com/ewe-studios/ewe_platform/issues/2262) | medium | Open | Candidate `63af37471` adds source conflict validation and passes 39 local tests, Worker WebAssembly checks, and local migration and model-turn checks. Keep open until the consolidated master gate passes. | Reject conflicting sources for an agent model secret binding |
 | [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264) | medium | Open | Candidate `8946beef5` reads instance table columns before adding `text_delivery`. Fresh and older table migration tests pass on macOS. Keep open until the consolidated master gate passes. | Check the agent instance table before adding its delivery column |
 | [#677](https://github.com/ewe-studios/ewe_platform/issues/677) | medium | Open | Gap confirmed | foundation_ai: provider backends still mint IDs from the global scru128 generator |
-| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Open | Owner approved a breaking public tool interface in Task 04. Commit [`7e8624afd`](https://github.com/ewe-studios/ewe_platform/commit/7e8624afd) is integrated. Mac and Linux native suites and four isolated deterministic tests pass. Windows verification remains open after a command quoting failure. | foundation_ai: BashTool timeout stops waiting but never kills the child process |
+| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Open | The session passes process controls and timers to tools. Linux and macOS pass the shell tests. Verify [Windows](https://github.com/ewe-studios/ewe_platform/actions/runs/49183702867) after the quoting fix. | foundation_ai: BashTool timeout stops waiting but never kills the child process |
 | [#470](https://github.com/ewe-studios/ewe_platform/issues/470) | low | Open | Gap confirmed | foundation_ai keeps two #[deprecated] builder shims |
 | [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Closed | Closed on master | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
 | [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | low | Closed | Closed on master | infrastructure_llama_bindings: build.rs produces 51 clippy warnings under -D warnings |
@@ -306,6 +304,8 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 
 | Issue | Severity | GitHub | Work state | Source title |
 | --- | --- | --- | --- | --- |
+| [#2274](https://github.com/ewe-studios/ewe_platform/issues/2274) | medium | Open | The Windows runner uses shorter paths and requires a matching test. [The first retry](https://github.com/ewe-studios/ewe_platform/actions/runs/49182122128) reaches all ten tests. | Windows single-test diagnosis cannot check out long Cargo Git paths |
+| [#2273](https://github.com/ewe-studios/ewe_platform/issues/2273) | low | Open | The agent worker corrects import order in `84b5564d0`. | Pinned formatter rejects imports in auth and CI packages |
 | [#2155](https://github.com/ewe-studios/ewe_platform/issues/2155) | medium | Closed | Draft standalone locks pass | Refresh the AgentRPC WebAssembly integration lockfile |
 | [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | medium | Closed | Closed on master | Case-duplicate spec 83 learnings files break checkouts on macOS |
 | [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | medium | Closed | GitHub closed this issue. See the report for its disposition. | Restore the strict AgentRPC package check |
@@ -322,7 +322,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#2174](https://github.com/ewe-studios/ewe_platform/issues/2174) | low | Closed | Guard fix in merged change #2177. Prepared upstream paths are excluded. The linked host remains checked. | The runtime ownership guard scans the prepared Firecracker submodule |
 | [#2183](https://github.com/ewe-studios/ewe_platform/issues/2183) | low | Closed | The stale clock allowlist repair passes on the guard topic in merged change #2177. | Clock parameter guard retains a stale environment example entry |
 | [#2193](https://github.com/ewe-studios/ewe_platform/issues/2193) | low | Closed | Pinned Rust formatter repair verified in merged change #2177. | Deployment platform imports fail pinned CI formatting |
-| [#2196](https://github.com/ewe-studios/ewe_platform/issues/2196) | medium | Open | Assigned to `agent_specs`. Build the client before reservation, preserve storage errors, and test rollback and metadata failures. | AgentRPC Worker create can leave a stale name reservation and hide storage errors |
+| [#2196](https://github.com/ewe-studios/ewe_platform/issues/2196) | medium | Open | Draft #2268 reserves names atomically and checks the claim token before rollback. The Worker fixture and 30 native tests pass. | AgentRPC Worker create can leave a stale name reservation and hide storage errors |
 | [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197) | low | Open | Candidate `1b23e14ea` decodes index metadata before choosing a migration and returns decode errors. Twenty native tests and the pinned Worker database fixture pass. Keep open until the consolidated master gate passes. | AgentRPC Worker migration ignores schema metadata decoding errors |
 
 ### Hosted streams and connections
@@ -386,6 +386,8 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 
 | Issue | Severity | GitHub | Work state | Source title |
 | --- | --- | --- | --- | --- |
+| [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) | medium | Open | Check both keys when the first cleanup fails. Use a provider test double. | AWS key service test cleanup stops before the second key |
+| [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) | medium | Open | Keep recovery records when cleanup fails. Test the failure path without cloud access. | Live key service tests discard retained cleanup state after failure |
 | [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | Windows checkout changes vendored Cloud KMS protocol hashes |
 | [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | high | Closed | GitHub closed the issue. See the linked report for its disposition. | Shared Cloud KMS bindings create a package publishing cycle |
 | [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | high | Closed | Closed on master | Live Google key creation omits the cryptoKeys collection path |
@@ -393,13 +395,13 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | low | Closed | Closed on master | The localgcp provider cannot run two deployments in one process |
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | medium | Closed | Closed on master | foundation_deployment and foundation_gcp_kms are absent from the CI matrix |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | medium | Open | Gap confirmed | The AWS and GCP KMS backends read credentials from global variables |
-| [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | medium | Open | Task 06 decision 22 approves one resource lifecycle. Select tests before provisioning and verify one cleanup per resource. | foundation-ci live-kms duplicates the KMS test-resource deployment |
-| [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | Open | [Lifecycle repair approved](../sandbox-agent-closure/tasks/06-release-and-safety/task.md) | Manual live KMS task provisions keys before selecting disabled tests |
+| [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | medium | Open | Commit `8906a31b2` removes duplicate resource creation. Three local lifecycle tests pass. Live retesting remains separate. | foundation-ci live-kms duplicates the KMS test-resource deployment |
+| [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | Open | Commit `8906a31b2` lists each selected test before running any test. Five selector checks pass without cloud access. | Manual live KMS task provisions keys before selecting disabled tests |
 | [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136) | medium | Closed | Closed on master | Keep the runtime release fixture key at the test boundary |
 | [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | medium | Open | Gap confirmed | Cloud KMS gRPC path: H2Transport is h2c only, so the real Cloud KMS endpoint (TLS) is unreachable |
 | [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | low | Closed | GitHub closed the issue. See the linked report for its disposition. | Spec 92 feature 03: the task table names GenerateDataKey and ScheduleKeyDeletion, which Cloud KMS v1 does not define |
-| [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | low | Open | Task 06 decision 23 approves upstream defect tracking and retaining the regression. | localgcp Cloud KMS: Encrypt ignores additional_authenticated_data and Decrypt returns garbage instead of an error for a wrong key |
-| [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) | low | Open | Gap confirmed | live-kms teardown fails on a transient GCP error right after the billing link |
+| [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | low | Open | The local emulator test passes on version 0.6.0. The upstream report awaits permission for external publication. | localgcp Cloud KMS: Encrypt ignores additional_authenticated_data and Decrypt returns garbage instead of an error for a wrong key |
+| [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) | low | Open | The #1483 change removes the old cleanup command. Three provider tests pass with test doubles. Verify removal on master before closure. | live-kms teardown fails on a transient GCP error right after the billing link |
 | [#1110](https://github.com/ewe-studios/ewe_platform/issues/1110) | medium | Open | The historical OrbStack report remains open. Use the approved Kiri runtime for new Mac checks. | foundation_deployment_docker: the Docker probe cannot reach the OrbStack daemon that the CLI reaches |
 | [#1901](https://github.com/ewe-studios/ewe_platform/issues/1901) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | Declare secret as a required feature for native KMS test targets |
 
@@ -487,7 +489,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#2128](https://github.com/ewe-studios/ewe_platform/issues/2128) | high | Closed | Draft Clippy passed | Check the static libkrun archive request without a constant assertion |
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Closed | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
 | [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Closed | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |
-| [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Open | On the integrated draft, strict runner-only all-targets Clippy passes with `cli,libkrun-runner`. Cargo reports one existing unused optional dependency warning. | Initialize the retained libkrun firmware handle |
+| [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Closed | The strict runner check passes on master `c090346bc` with `cli,libkrun-runner` and all targets. | Initialize the retained libkrun firmware handle |
 | [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Open | Both exact strict profiles pass on the integrated draft. The image importer passes 15 tests and the registry passes 7. Keep open for hosted verification. | Restore strict lint checks for two sandbox CLI profiles |
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Closed | Draft profile checks passed | Gate the guest download fixture by the image installer |
 | [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Closed | Draft physical verification passed | Lease the private writable disk for a jailed Firecracker image import |
@@ -519,6 +521,7 @@ The #1637 record retains the original controls.
 
 | Issue | Severity | GitHub | Work state | Source title |
 | --- | --- | --- |
+| [#2275](https://github.com/ewe-studios/ewe_platform/issues/2275) | low | Open | Commit `65a3b1012` updates five relative paths to existing examples. | Repair spec 77 links to sandbox examples |
 | [#2234](https://github.com/ewe-studios/ewe_platform/issues/2234) | high | Closed | Master run [49144444898](https://github.com/ewe-studios/ewe_platform/actions/runs/49144444898) passes the 15-test Linux importer suite and explicit release-layer compile check. | Linux release Python importer calls removed layer_reader |
 | [#2260](https://github.com/ewe-studios/ewe_platform/issues/2260) | high | Open | Candidate `446535b36` awaits the image builder through its cancellation race. The boundary, 15 importer tests, and 7 registry tests pass. Keep open until the consolidated master gate passes. | Keep the sandbox image importer async at the disk builder boundary |
 | [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Closed | Tower verified the exact hosted package and static resolver test on Arch Linux with glibc 2.44. See [worker evidence](../sandbox-agent-closure/workers/import_1637/progress.md#arch-packaged-operator-and-resolver-verification-on-14-december-2026). | Staged AMD64 operator crashes in host name resolution on Arch Linux |

@@ -1,6 +1,6 @@
 # host_specs progress
 
-14 December 2026 · 68 issues · 40 open · 28 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
+14 December 2026 · 68 issues · 39 open · 29 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
 
 Use Mac worktree `release-producer`. Its last topic is `fix/944-managed-command-cancellation` at `0578dd171`.
 Use `closure-integration` for lock repair branch `fix/2006-nested-firecracker-lockfile` from master `c090346bc`.
@@ -35,7 +35,7 @@ cargo clippy --locked --offline --profile uat -p foundation_sandbox --all-target
 The `images,testing` profile passes 15 importer tests and 7 registry tests.
 The `cli,libkrun-runner` all-targets profile passes strict Clippy. Cargo reports one existing unused optional dependency warning.
 The combined `foundation-ci check-lockfiles` passes after #191 changes the `foundation_tasks` feature boundary.
-Issues [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) and [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) remain open pending hosted checks.
+Issue [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) is closed after exact master verification. Issue [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) remains open pending hosted checks.
 
 ## Hosted failure repairs in draft #2177
 
@@ -342,7 +342,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2128](https://github.com/ewe-studios/ewe_platform/issues/2128) | high | Closed | Draft Clippy passed | Check the static libkrun archive request without a constant assertion |
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Closed | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
 | [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Closed | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |
-| [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Open | Integrated draft runner-only all-targets Clippy passes with `cli,libkrun-runner`; one existing optional dependency warning remains. | Initialize the retained libkrun firmware handle |
+| [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Closed | Exact master `c090346bc` passes locked strict runner-only all-targets Clippy with `cli,libkrun-runner`. Cargo reports one existing optional dependency warning. | Initialize the retained libkrun firmware handle |
 | [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Open | Both exact strict profiles pass on the integrated draft. Image importer 15/15 and registry 7/7 pass. Keep open pending hosted checks. | Restore strict lint checks for two sandbox CLI profiles |
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Closed | Draft profile checks passed | Gate the guest download fixture by the image installer |
 | [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Closed | Draft physical verification passed | Lease the private writable disk for a jailed Firecracker image import |
