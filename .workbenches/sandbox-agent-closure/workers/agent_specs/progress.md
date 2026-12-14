@@ -974,3 +974,7 @@ The checks use local fake credentials. The fixture removes its temporary contain
 [Issue #2327](https://github.com/ewe-studios/ewe_platform/issues/2327) tracks Durable Object restart recovery.
 The current acceptance proof keeps the Durable Object alive across caller reconnects.
 The slot still needs terminal reconciliation when the runtime loses its host task.
+
+The repeat Kiri run removes its four guest proxies, all fixture containers, and both image tags.
+The post-run inventory contains none of the fixture's resources.
+[Issue #2329](https://github.com/ewe-studios/ewe_platform/issues/2329)
