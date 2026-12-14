@@ -1,5 +1,40 @@
 # Component explorer screens
 
+## Interactive gallery proposal
+
+The owner requests a large rounded card for each component. Each card shows a preview, a name and a short description.
+People can use the sample or open the complete example. The owner approves the proposed card design for implementation on 14 December 2026.
+
+[Current browser capture](gallery/baseline.png) · [Desktop proposal](gallery/gallery-desktop.png) · [Phone proposal](gallery/gallery-phone.png)
+
+The design examples illustrate intended coverage. Only registered, working panels appear in the application.
+The [gallery plan](../stories/04-navigate/plans/01-outcome-gallery.md) defines interactions and verification.
+
+### Desktop
+
+![Proposed desktop gallery with a preview and a separate detail link for each component](gallery/gallery-desktop.png)
+
+### Phone
+
+![Proposed phone gallery with one card across and room for touch input](gallery/gallery-phone.png)
+
+### Reading and interaction
+
+1. Select Components or Stories. Search by name or filter Components by category.
+2. Try a control in the preview. Keep the gallery open and show the changed state immediately.
+3. Select the title, description or arrow to open one complete demonstration.
+4. Return to the same card. Keep its state, filters, scroll position and keyboard focus.
+
+Use one link for the name, description and arrow. Give the link a clear focus outline.
+Keep each sample control separate from the link. Show its own focus indicator.
+Use a lighter border on dark surfaces. Maintain visible outlines for checked, mixed, disabled and focused states.
+Let translated names and descriptions wrap. Increase the card height before clipping a control or label.
+
+## Original layouts and captures
+
+The following records show the earlier layouts and running language cases.
+
+
 These layouts show the proposed controls. Replace each diagram with a linked capture after verifying the corresponding host.
 Keep a record of the expected states with each capture.
 

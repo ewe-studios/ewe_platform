@@ -1,6 +1,7 @@
 # Browse individual components and complete stories
 
 The owner approves this plan, the revised layouts and implementation on 14 December 2026.
+The [interactive gallery revision](01-outcome-gallery.md) receives approval on 14 December 2026. The original approval covers the two sections and their demonstrations.
 It extends the [Explorer plan](../../../plans/component-explorer.md) and uses the [navigation feature](../features/01-outcome.md).
 Review the [screen layouts](../../../design/component-explorer.md#two-catalog-sections) and [complete panel list](../../../source-map.md#explorer-reference-update).
 

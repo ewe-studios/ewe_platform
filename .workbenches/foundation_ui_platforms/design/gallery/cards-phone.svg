@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="1880" viewBox="0 0 390 1880" role="img" aria-labelledby="title desc">
+  <title id="title">Component Explorer gallery on a phone</title>
+  <desc id="desc">A single column with six preview cards beneath the Components and Stories navigation, search, and category filter.</desc>
+  <defs>
+    <symbol id="arrow" viewBox="0 0 44 44">
+      <circle cx="22" cy="22" r="21" fill="#EEF3FF"/>
+      <path d="M15 22h14m-6-6 6 6-6 6" fill="none" stroke="#2457C5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="search" viewBox="0 0 20 20">
+      <circle cx="8.5" cy="8.5" r="5.4" fill="none" stroke="#78849A" stroke-width="1.6"/>
+      <path d="m12.5 12.5 4 4" fill="none" stroke="#78849A" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="tick" viewBox="0 0 20 20">
+      <path d="m4.5 10.5 3.6 3.4 7.6-8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="box-on" viewBox="0 0 24 24">
+      <rect x="1" y="1" width="22" height="22" rx="6" fill="#2457C5"/>
+      <path d="m5.5 12.2 4.1 3.8 8.8-9" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="box-mixed" viewBox="0 0 24 24">
+      <rect x="1" y="1" width="22" height="22" rx="6" fill="#2457C5"/>
+      <path d="M6 12h12" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="box-off" viewBox="0 0 24 24">
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="#fff" stroke="#9BA7B8" stroke-width="1.5"/>
+    </symbol>
+    <symbol id="switch-on" viewBox="0 0 52 30">
+      <rect width="52" height="30" rx="15" fill="#2457C5"/>
+      <circle cx="37" cy="15" r="11" fill="#fff"/>
+    </symbol>
+  </defs>
+  <rect width="390" height="1880" fill="#F7F6F2"/>
+  <path d="M0 0h390v7H0z" fill="#2457C5"/>
+  <g font-family="Avenir Next, Helvetica Neue, sans-serif">
+    <text x="20" y="66" font-size="31" font-weight="700" fill="#17243B" letter-spacing="-.65">Component Explorer</text><text x="20" y="95" font-size="14" font-weight="400" fill="#52627A" >Preview a control, then open its full example.</text><text x="20" y="144" font-size="15" font-weight="700" fill="#2457C5" >Components</text><text x="136" y="144" font-size="15" font-weight="600" fill="#52627A" >Stories</text><path d="M20 159h350" stroke="#E1E3E7"/><path d="M20 159h90" stroke="#2457C5" stroke-width="3" stroke-linecap="round"/><rect x="20" y="176" width="350" height="48" rx="12" fill="#FFFFFF" stroke="#D9DEE6"/><use href="#search" x="36" y="191" width="20" height="20"/><text x="68" y="206" font-size="15" font-weight="400" fill="#52627A" >Find a component</text><rect x="20" y="236" width="350" height="48" rx="12" fill="#FFFFFF" stroke="#D9DEE6"/><text x="36" y="265" font-size="14" font-weight="700" fill="#17243B" >All categories</text><path d="m340 256 6 6 6-6" fill="none" stroke="#65738A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(0 308)">
+      <rect x="20" y="0" width="350" height="244" rx="20" fill="#FFFFFF" stroke="#DFE3E8"/>
+      <rect x="32" y="12" width="326" height="146" rx="14" fill="#F1F5FC"/>
+      <use href="#box-mixed" x="48" y="25" width="22" height="22"/><text x="84" y="42" font-size="15" font-weight="600" fill="#17243B" >All files</text><use href="#box-on" x="48" y="69" width="22" height="22"/><text x="84" y="86" font-size="15" font-weight="400" fill="#17243B" >Notes</text><use href="#box-off" x="48" y="113" width="22" height="22"/><text x="84" y="130" font-size="15" font-weight="400" fill="#17243B" >Photos</text>
+      <text x="39" y="191" font-size="21" font-weight="700" fill="#17243B" >Checkbox</text>
+      <text x="39" y="217" font-size="13" font-weight="400" fill="#52627A" >Select one file or the entire group.</text>
+      <use href="#arrow" x="304" y="174" width="44" height="44"/>
+    </g>
+    <g transform="translate(0 568)">
+      <rect x="20" y="0" width="350" height="244" rx="20" fill="#FFFFFF" stroke="#DFE3E8"/>
+      <rect x="32" y="12" width="326" height="146" rx="14" fill="#F1F5FC"/>
+      <text x="51" y="75" font-size="16" font-weight="700" fill="#17243B" >Product updates</text><text x="51" y="101" font-size="13" font-weight="400" fill="#52627A" >Receive release notes</text><use href="#switch-on" x="280" y="58" width="52" height="30"/>
+      <text x="39" y="191" font-size="21" font-weight="700" fill="#17243B" >Switch</text>
+      <text x="39" y="217" font-size="13" font-weight="400" fill="#52627A" >Turn a preference on or off.</text>
+      <use href="#arrow" x="304" y="174" width="44" height="44"/>
+    </g>
+    <g transform="translate(0 828)">
+      <rect x="20" y="0" width="350" height="244" rx="20" fill="#FFFFFF" stroke="#DFE3E8"/>
+      <rect x="32" y="12" width="326" height="146" rx="14" fill="#F1F5FC"/>
+      <rect x="59" y="60" width="142" height="44" rx="10" fill="#2457C5"/><text x="130.0" y="88" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">Save changes</text><rect x="213" y="60" width="113" height="44" rx="10" fill="#FFFFFF" stroke="#AAB8CB"/><text x="269.5" y="88" font-size="14" font-weight="700" fill="#17243B" text-anchor="middle">Cancel</text>
+      <text x="39" y="191" font-size="21" font-weight="700" fill="#17243B" >Button</text>
+      <text x="39" y="217" font-size="13" font-weight="400" fill="#52627A" >Run a named action with a clear result.</text>
+      <use href="#arrow" x="304" y="174" width="44" height="44"/>
+    </g>
+    <g transform="translate(0 1088)">
+      <rect x="20" y="0" width="350" height="244" rx="20" fill="#FFFFFF" stroke="#DFE3E8"/>
+      <rect x="32" y="12" width="326" height="146" rx="14" fill="#F1F5FC"/>
+      <text x="52" y="42" font-size="13" font-weight="700" fill="#17243B" >Message draft</text><rect x="52" y="53" width="286" height="49" rx="10" fill="#FFFFFF" stroke="#AAB8CB"/><text x="68" y="83" font-size="15" font-weight="400" fill="#52627A" >Type a message</text>
+      <text x="39" y="191" font-size="21" font-weight="700" fill="#17243B" >Input</text>
+      <text x="39" y="217" font-size="13" font-weight="400" fill="#52627A" >Enter a value and keep the draft in view.</text>
+      <use href="#arrow" x="304" y="174" width="44" height="44"/>
+    </g>
+    <g transform="translate(0 1348)">
+      <rect x="20" y="0" width="350" height="244" rx="20" fill="#FFFFFF" stroke="#DFE3E8"/>
+      <rect x="32" y="12" width="326" height="146" rx="14" fill="#F1F5FC"/>
+      <text x="51" y="48" font-size="15" font-weight="700" fill="#2457C5" >Overview</text><text x="146" y="48" font-size="15" font-weight="600" fill="#52627A" >Details</text><path d="M51 62h70" stroke="#2457C5" stroke-width="2.6" stroke-linecap="round"/><path d="M51 70h286" stroke="#D8DFE9"/><text x="51" y="111" font-size="13" font-weight="400" fill="#52627A" >Keep related pages in one clear path.</text>
+      <text x="39" y="191" font-size="21" font-weight="700" fill="#17243B" >Tabs</text>
+      <text x="39" y="217" font-size="13" font-weight="400" fill="#52627A" >Keep the selected section close at hand.</text>
+      <use href="#arrow" x="304" y="174" width="44" height="44"/>
+    </g>
+    <g transform="translate(0 1608)">
+      <rect x="20" y="0" width="350" height="244" rx="20" fill="#FFFFFF" stroke="#DFE3E8"/>
+      <rect x="32" y="12" width="326" height="146" rx="14" fill="#E9EEF7"/>
+      <rect x="48" y="24" width="294" height="120" rx="13" fill="#FFFFFF" stroke="#DBE2ED"/><text x="64" y="51" font-size="16" font-weight="700" fill="#17243B" >Share this file?</text><text x="64" y="73" font-size="13" font-weight="400" fill="#52627A" >Choose who can open the file.</text><rect x="64" y="85" width="98" height="44" rx="10" fill="#FFFFFF" stroke="#AAB8CB"/><text x="113.0" y="113" font-size="14" font-weight="700" fill="#17243B" text-anchor="middle">Cancel</text><rect x="177" y="85" width="149" height="44" rx="10" fill="#2457C5"/><text x="251.5" y="113" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">Share file</text>
+      <text x="39" y="191" font-size="21" font-weight="700" fill="#17243B" >Dialog</text>
+      <text x="39" y="217" font-size="13" font-weight="400" fill="#52627A" >Act on a request and keep your draft.</text>
+      <use href="#arrow" x="304" y="174" width="44" height="44"/>
+    </g>
+  </g>
+</svg>
