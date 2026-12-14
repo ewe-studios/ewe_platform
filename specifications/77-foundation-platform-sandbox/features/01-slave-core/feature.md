@@ -680,3 +680,24 @@ The two musl checks prove that the slave feature has no C dependency.
 - All `unsafe` is in `sys.rs` and the `fork` child block.
 - `ci/packages.toml` runs the `slave` tests on Linux, and opts macOS and Windows out with
   the reason "the slave is a Linux guest program".
+
+## Read readiness after a lost event
+
+Linux reports pipe readiness through the reactor. The slave also checks the
+descriptor directly when it waits. A direct check can find data after the
+reactor loses the event that reports it.
+
+```mermaid
+flowchart LR
+    Writer[Write one byte] --> Event[Observe and clear the read event]
+    Event --> Probe[Check the descriptor directly]
+    Probe --> Read[Read the byte]
+```
+
+The test clears the event while the byte stays in the pipe.
+
+Given a pipe with one unread byte and no recorded read event, the direct check
+reports that the reader can read. After the reader drains the pipe, it reports
+that no byte is ready. The test uses the same public check as the slave wait.
+
+[Issue 866](https://github.com/ewe-studios/ewe_platform/issues/866)

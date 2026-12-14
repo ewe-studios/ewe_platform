@@ -2300,3 +2300,12 @@ Dark Tower passes three locked strict profiles: Cloudflare tests, slave command 
 The image importer passes all 15 tests, including rejected timestamp publication.
 Mac master `c090346bc` passes all 30 Create tests for the command-line interface and testing features.
 Issue [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) remains open until master verification.
+## Linux streaming readiness
+
+Dark Tower rebuilds master `c090346bcc` with locked inputs. Three slave suite runs pass.
+Each run passes all 75 tests and includes the two streaming cases from the issue.
+The direct pipe readiness test passes in a separate local Cargo fixture.
+That fixture uses the unchanged master reactor as a dependency.
+Keep the issue open for the original timing in the shared response transport.
+
+[Issue 866](https://github.com/ewe-studios/ewe_platform/issues/866) · [Local sandbox guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md)
