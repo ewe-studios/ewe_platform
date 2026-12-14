@@ -155,3 +155,19 @@ The upstream superblock fixture uses Git Large File Storage (Git LFS).
 A direct source download can return a short pointer file instead of the 1024-byte fixture.
 Check its declared object hash before packaging and tests.
 The signed timestamp reader passes the negative fractional timestamp `-1.5` through a built image.
+
+## Verify the published packages on 15 December 2026
+
+The focused boundary test must use `--test mod boundary::blocking_only_at_boundaries -- --exact`.
+The exact master run passes one test, and the master Sandbox E2E run also passes.
+These results complete the #2260 master acceptance.
+
+A clean external Cargo project can compile both published disk crates without the workspace patch.
+This proves registry resolution and crate compilation for `foundation_diskimage` 0.0.1 and `foundation_ext4_view` 1.0.1.
+It does not prove the full packaged sandbox image feature.
+Cargo starts that package verification, then MacSSD free space drops below the coordinator's 5 GiB floor.
+Stop the build and keep #2288 open until the packaged image-feature check passes.
+
+The Windows comparison records a completed same-candidate proof on `1217d48b6`.
+Earlier progress lines that say the comparison remains open are stale.
+The proof does not include a separate Windows run on the later `ff0e58a2` master revision.

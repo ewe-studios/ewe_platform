@@ -4,9 +4,31 @@
 
 ## Active unit
 
-Continue the approved [Task 02](tasks/02-integrate-sandbox-import/task.md) in the consolidated draft [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240).
+Continue the approved [Task 02](tasks/02-integrate-sandbox-import/task.md).
 The owner approved revision `6a835841f268de7a876a30ca029164f596a55f27` on 13 December 2026.
-The integration source is candidate `eb8ee827c` on master base `e3772ac4d`.
+The importer integration landed in merged pull request [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240).
+Release and safety follow-ups landed in merged pull requests #2291 and #2321.
+
+## Master verification on 15 December 2026
+
+The exact master revision is [`ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868`](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The focused boundary test passes: one test passed and 107 tests were filtered.
+The `Sandbox E2E` workflow also passed on this exact revision in [run 49325908318](https://github.com/ewe-studios/ewe_platform/actions/runs/49325908318).
+Issue [#2260](https://github.com/ewe-studios/ewe_platform/issues/2260) is closed after these master checks.
+
+The published crates `foundation_diskimage` 0.0.1 and `foundation_ext4_view` 1.0.1 are available.
+A clean temporary consumer compiled both crates from the registry with locked, offline Cargo commands.
+The consumer used no workspace patch and its temporary files were removed.
+The full packaged `foundation_sandbox` image-feature verification did not finish.
+Cargo packaged 454 files, then verification compiled dependencies.
+The run stopped when MacSSD free space reached 4.3 GiB.
+Do not close issue [#2288](https://github.com/ewe-studios/ewe_platform/issues/2288) until this package verification passes.
+The public consumer result does not replace the packaged image-feature check.
+
+The detailed Windows disk comparison below completes on candidate `1217d48b6`.
+It validates Linux, Mac, and Windows outputs on one source revision.
+It does not record a separate Windows run on master `ff0e58a2`.
+The complete performance comparison remains open because the source-built guest baseline lacks memory and peak temporary-storage measurements.
 
 ### Public disk dependencies for #2288
 
@@ -26,8 +48,8 @@ On 14 December 2026, branch `fix/2260-importer-async` starts from master revisio
 The importer now awaits the disk builder through its existing cancellation race.
 The boundary check passes 1 test, the importer suite passes 15 tests, and the registry suite passes 7 tests on this candidate.
 The importer tests include stalled Docker cancellation and cleanup.
-The Windows output comparison still needs its assigned host check.
-Track the blocking-drive regression in [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260).
+The Windows output comparison later passes on candidate `1217d48b6`; see the cross-platform section below.
+The blocking-drive regression is fixed, and [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260) is closed after master verification.
 
 ## Master verification for issues 2218, 2228, and 2234
 
@@ -39,7 +61,8 @@ The Linux-only `stage_release_python` route is unchanged from master.
 The Linux importer suite and explicit Linux compile check pass.
 The compile log is `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/linux-check.log`.
 Issues [2218](https://github.com/ewe-studios/ewe_platform/issues/2218), [2228](https://github.com/ewe-studios/ewe_platform/issues/2228), and [2234](https://github.com/ewe-studios/ewe_platform/issues/2234) are verified on master.
-Windows output comparison remains open. Three Windows guests were active on Dark Tower and were left untouched.
+Three Windows guests were active during this earlier check and were left untouched.
+The later cross-platform section records the Windows output comparison on candidate `1217d48b6`.
 
 ## Done
 
@@ -81,16 +104,15 @@ Windows output comparison remains open. Three Windows guests were active on Dark
 
 ## Next
 
-Verify Windows output on the integrated candidate.
-Record each verified platform result in the sandbox guide.
+Complete the packaged image-feature verification for #2288 when storage allows.
+Measure memory and peak temporary storage for the source-built guest baseline.
 Add staged-ext4 corruption coverage if the verifier test seam is approved.
 
 ## Known gaps
 
-The builder rejects unknown archive extensions and extended attributes that exceed one filesystem attribute block.
-The block is 4,096 bytes and also holds attribute headers, names, and padding.
+The production native import route is integrated and passes the master Sandbox E2E run.
+The builder rejects unknown archive extensions and extended attributes above one 4,096-byte filesystem block.
 The existing guest extractor keeps the security capability attribute and ignores other extended attributes.
-The production import and compatibility checks remain open.
 [Issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
 
 The registry cache retention tests previously selected 4,096 MiB images for each import.
