@@ -32,3 +32,12 @@ The published-service test must use the real process spawner.
 The earlier no-network test still needs its `SurvivingSpawner` fixture, so keep that override local to that helper.
 Rust string continuation removed the Python indentation after `while`.
 Use concatenated string literals and compile the emitted script to check its syntax.
+
+The published recovery manager needs `GuestNetworkConfig`; otherwise the Firecracker driver rejects `NetworkMode::Host` before boot.
+The default configuration provides guest and host link addresses.
+The driver copies published ports from the spec into this configuration and adds DNS forwards from the spec.
+This test uses IP addresses and needs no DNS lookup.
+
+The published child reports the helper process id, not the Firecracker monitor id.
+The run directory `pid` file therefore cannot pin the monitor sockets.
+Read the `monitor` field from `network-owner.json`, check its guest id, then verify both monitor sockets.
