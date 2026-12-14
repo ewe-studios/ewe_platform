@@ -826,7 +826,6 @@ fn e2e_recover_published_services_after_operator_exit() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let rootfs = ci_rootfs(&ctx, &host);
     let first_port = available_loopback_port();
     let second_port = loop {
         let port = available_loopback_port();
@@ -1155,7 +1154,6 @@ fn assert_published_reply(port: u16, expected: &str) {
     use std::net::{SocketAddr, TcpStream};
     let address = SocketAddr::from(([127, 0, 0, 1], port));
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
-    let mut last_error = None;
     loop {
         let response = (|| {
             let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(2))?;
@@ -1165,7 +1163,7 @@ fn assert_published_reply(port: u16, expected: &str) {
             stream.take(128).read_to_end(&mut reply)?;
             std::io::Result::Ok(reply)
         })();
-        match response {
+        let error = match response {
             Ok(reply) => {
                 assert_eq!(
                     String::from_utf8_lossy(&reply),
@@ -1174,11 +1172,11 @@ fn assert_published_reply(port: u16, expected: &str) {
                 );
                 return;
             }
-            Err(error) => last_error = Some(error),
-        }
+            Err(error) => error,
+        };
         assert!(
             std::time::Instant::now() < deadline,
-            "published port {port} did not answer: {last_error:?}"
+            "published port {port} did not answer: {error:?}"
         );
         std::thread::sleep(Duration::from_millis(50));
     }
