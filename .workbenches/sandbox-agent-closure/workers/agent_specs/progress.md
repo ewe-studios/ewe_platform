@@ -645,3 +645,13 @@ The Docker client decoder and mock daemon pass 15 tests.
 All affected locks pass locked Cargo metadata checks.
 
 [Issue #2304](https://github.com/ewe-studios/ewe_platform/issues/2304) · [Issue #2306](https://github.com/ewe-studios/ewe_platform/issues/2306) · [Issue #2308](https://github.com/ewe-studios/ewe_platform/issues/2308)
+
+### Task registry compatibility version
+
+Tasks 0.1.1 accepts Context 0.0.5 from a direct consumer.
+Its caret requirement can select 0.1.2, which accepts Context 0.0.6.
+Consumers that keep the old Context can pin Tasks to 0.1.1.
+Tasks 0.2.0 passes all 21 integration tests and locked package verification.
+An independent consumer builds the normalized archive with Context 0.0.6.
+
+[Issue #2310](https://github.com/ewe-studios/ewe_platform/issues/2310)

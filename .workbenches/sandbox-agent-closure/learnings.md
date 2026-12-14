@@ -297,3 +297,7 @@ Authentication and Database exchange Context at storage entry points.
 The authorization adapter exchanges transport headers, extensions, and connection context.
 Cargo can compile each workspace crate while the registry graph has incompatible type versions.
 Verify consumer packages in the same group before publishing a new dependency version.
+
+The Tasks runner accepts Context as a public type.
+When that Context version changes, release a new minor version of Tasks.
+Verify an independent consumer with the same Context version.
