@@ -2703,3 +2703,11 @@ The pinned emulator regression also passes and stops the service.
 The gated live provider proof remains separate.
 
 [Issue 1122](https://github.com/ewe-studios/ewe_platform/issues/1122)
+
+## Master proof for private key cleanup state
+
+On Apple Silicon with macOS 27.2.1, all six focused lifecycle tests pass.
+The locked, offline run uses unmodified [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The tests use fake resources and check retained state after failure or cancellation.
+They also check that cleanup runs once and preserves the original failure.
+[#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) stays open for the recovery command.

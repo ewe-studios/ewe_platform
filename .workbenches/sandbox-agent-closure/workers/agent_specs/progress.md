@@ -956,3 +956,11 @@ The archive contains 445 files.
 - [Consolidated package source](https://github.com/ewe-studios/ewe_platform/commit/08011897d7e08ca01e809fb296574e36dee972f5)
 - [Sandbox 0.0.10](https://crates.io/crates/foundation_sandbox/0.0.10)
 - SHA-256 `4b689160a1305f3765fa4bfd103fbc373937951ff0c12ff08e729a5b9681b194`
+
+## Master proof for private key cleanup state
+
+On Apple Silicon with macOS 27.2.1, all six focused lifecycle tests pass.
+The locked, offline run uses unmodified [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The tests use fake resources and check retained state after failure or cancellation.
+They also check that cleanup runs once and preserves the original failure.
+[#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) stays open for the recovery command.

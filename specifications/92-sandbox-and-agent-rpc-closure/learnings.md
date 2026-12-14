@@ -1812,3 +1812,9 @@ A remote error can include credential text. The adapter returns the status code 
 The cleartext path is for loopback emulators.
 
 [Issue 1122](https://github.com/ewe-studios/ewe_platform/issues/1122)
+
+## Private key cleanup state after cancellation
+
+On master, dropping a live proof future leaves the original owner-only file.
+Successful cleanup removes the test state, even when the test itself fails.
+The retained file supplies a record for recovery. The command to reopen and replay it remains open in [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278).
