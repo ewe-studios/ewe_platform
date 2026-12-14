@@ -17,7 +17,7 @@ foundation_infracore = { path = "../foundation_infracore", version = "0.0.1", fe
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 # Enrollment, the certificate signing request, the mutual-TLS (mTLS) client
 # configurations and the server proof (spec 81 / 87).
-foundation_auth = { path = "../foundation_auth", version = "0.0.18" }
+foundation_auth = { path = "../foundation_auth", version = "0.0.19" }
 # The `ErrorTrace` type of a failed Connect call.
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
 # The HTTP client, the Unix-socket transport and the HTTP/2 gRPC health probe.

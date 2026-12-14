@@ -30,7 +30,7 @@ features = ["turso", "d1", "r2"]
 
 [dependencies.foundation_deployment]
 path = "../foundation_deployment"
-version = "0.0.8"
+version = "0.0.9"
 
 [dependencies.foundation_macros]
 workspace = true

@@ -1983,7 +1983,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_auth"
-version = "0.0.18"
+version = "0.0.19"
 dependencies = [
  "argon2",
  "async-trait",
@@ -2785,7 +2785,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_db"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "async-lock",
  "async-stream",
@@ -2819,7 +2819,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_deployment"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "base85rs",
  "bytes",

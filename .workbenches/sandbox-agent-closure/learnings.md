@@ -292,3 +292,8 @@ They must resolve the same network transport and Core package versions.
 Generated clients pass a prepared request to helpers that Deployment re-exports.
 The old helpers still serve consumers of NetIO 0.0.20.
 Their new registry version accepts the types from NetIO 0.0.21.
+
+Authentication and Database exchange Context at storage entry points.
+The authorization adapter exchanges transport headers, extensions, and connection context.
+Cargo can compile each workspace crate while the registry graph has incompatible type versions.
+Verify consumer packages in the same group before publishing a new dependency version.

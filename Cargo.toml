@@ -135,7 +135,7 @@ foundation_i18n_build = { path = "backends/foundation_i18n_build", version = "0.
 # feature 13). The SigV4 signer lives here.
 foundation_infracore = { path = "backends/foundation_infracore", version = "0.0.1" }
 # The central deployment crate, shared by the per-platform provider crates.
-foundation_deployment = { path = "backends/foundation_deployment", version = "0.0.8" }
+foundation_deployment = { path = "backends/foundation_deployment", version = "0.0.9" }
 foundation_deployment_aws = { path = "backends/foundation_deployment_aws", version = "0.0.1" }
 foundation_deployment_gcp = { path = "backends/foundation_deployment_gcp", version = "0.0.1" }
 foundation_gcp_kms_types = { path = "backends/foundation_gcp_kms_types", version = "0.0.1" }
@@ -154,7 +154,7 @@ foundation_wireguard = { path = "backends/foundation_wireguard", version = "0.0.
 quick-xml = "0.42.0"
 tar = "0.4.46"
 flate2 = "1.1.11"
-foundation_db = { path = "backends/foundation_db", version = "0.0.14", default-features = false }
+foundation_db = { path = "backends/foundation_db", version = "0.0.15", default-features = false }
 # Keep the dependency name distinct from the replica feature in foundation_db.
 libsql_backend = { package = "libsql", version = "=0.10.0", default-features = false }
 swc_bundler = { version = "59", default-features = false }

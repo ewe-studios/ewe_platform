@@ -15,7 +15,7 @@ workspace = true
 # printing it (`Secret` of spec 86).
 [target.'cfg(not(target_family = "wasm"))'.dependencies.foundation_auth]
 path = "../../foundation_auth"
-version = "0.0.18"
+version = "0.0.19"
 default-features = false
 
 # Native only: used by `dns_ops.rs` and `types.rs`.
@@ -32,7 +32,7 @@ version = "0.0.6"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies.foundation_deployment]
 path = "../../foundation_deployment"
-version = "0.0.8"
+version = "0.0.9"
 
 # Native only: nothing on wasm32 uses it.
 [target.'cfg(not(target_family = "wasm"))'.dependencies.foundation_macros]
@@ -123,7 +123,7 @@ foundation_cloudflare_types = { path = "../types", version = "0.1.5", optional =
 # `workers` feature so crates that only use the REST API don't pull wasm deps.
 [target.'cfg(target_family = "wasm")'.dependencies]
 foundation_cloudflare_access = { path = "../access", version = "0.1.4", optional = true }
-foundation_auth = { path = "../../foundation_auth", version = "0.0.18", default-features = false, optional = true }
+foundation_auth = { path = "../../foundation_auth", version = "0.0.19", default-features = false, optional = true }
 foundation_netio = { path = "../../foundation_netio", version = "0.0.21", default-features = false, features = ["wasm-fetch"], optional = true }
 
 worker = { version = "0.8.3", features = ["d1"], optional = true }

@@ -632,3 +632,16 @@ The API helper fixture tests cover bounded body streams and exported types.
 All affected locks pass locked Cargo metadata checks.
 
 [Issue #2302](https://github.com/ewe-studios/ewe_platform/issues/2302) · [Issue #2303](https://github.com/ewe-studios/ewe_platform/issues/2303) · [Issue #2307](https://github.com/ewe-studios/ewe_platform/issues/2307)
+
+### Registry storage and service packages
+
+The Database package uses the same Context version as Authentication.
+Authentication and Deployment use the same transport and helper versions as their consumers.
+The ten-package archive dry run verifies the connected chain.
+Storage passes nine local tests.
+Authentication fixtures pass six lifecycle tests.
+The ConnectRPC transport and adapter pass 35 tests.
+The Docker client decoder and mock daemon pass 15 tests.
+All affected locks pass locked Cargo metadata checks.
+
+[Issue #2304](https://github.com/ewe-studios/ewe_platform/issues/2304) · [Issue #2306](https://github.com/ewe-studios/ewe_platform/issues/2306) · [Issue #2308](https://github.com/ewe-studios/ewe_platform/issues/2308)
