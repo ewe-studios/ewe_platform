@@ -608,6 +608,8 @@ Each downloaded crate matches its reviewed package and registry SHA-256 digest.
 | [foundation_connectrpc_auth 0.0.2](https://crates.io/crates/foundation_connectrpc_auth/0.0.2) | 30 authentication adapter tests | `1024453508b2a0ed3e5edffac33d51112378cc537b005a3409bb0e641425c5be` |
 | [foundation_tasks 0.2.0](https://crates.io/crates/foundation_tasks/0.2.0) | 21 integration tests and independent Context consumer | `01c511c8feca02ce3c0795dd3e0423580a75a59fac98083fa025119b39b560ab` |
 | [foundation_sandbox_release 0.2.0](https://crates.io/crates/foundation_sandbox_release/0.2.0) | 22 tests and exact legacy document rejection | `35de95250438062d51b1098e998e27bd91406970c5d8462eb6c5652704e0923f` |
+| [foundation_deployment_docker 0.2.0](https://crates.io/crates/foundation_deployment_docker/0.2.0) | 15 decoder and mock daemon tests | `d5f77a597843732eae5fb8e06fa8291b22889938b57d3e72c61bb0fbd0605c8d` |
+| [foundation_deployment_platform 0.2.0](https://crates.io/crates/foundation_deployment_platform/0.2.0) | Six simulated Sandbox provider tests | `072a5410269d47d0c1d3dd0026d0f0e85aac7793584659b4efea2fd06f306bdc` |
 
 The code generation tests use a nested crate in the workspace.
 Cargo excludes that fixture from the registry package.
@@ -925,3 +927,11 @@ The Codegentools 0.1.8 generation fixture passes unchanged on 0.1.10.
 The registry audit finds no direct published dependency floor on Tasks 0.1.2 or Zones 0.1.4.
 
 [Tasks 0.2 source](https://github.com/ewe-studios/ewe_platform/commit/2581435f0ebbef1b69008f0b45b41ae8455d7cea) · [Catalog 0.2 source](https://github.com/ewe-studios/ewe_platform/commit/16d3f6ed19c2874c6116427c9799b4128bf40b6e)
+
+
+Docker and platform version 0.2.0 come from commit `a9128b5d`.
+Both archive checksums match the downloaded registry packages.
+The old 0.1 line remains available for consumers of its public transport types.
+The platform package uses the Docker feature in verification.
+
+[Docker and platform package source](https://github.com/ewe-studios/ewe_platform/commit/a9128b5d792d7a511a358321745a1b2fd66bca1b)
