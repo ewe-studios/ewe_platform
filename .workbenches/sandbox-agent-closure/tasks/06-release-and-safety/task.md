@@ -86,6 +86,22 @@ flowchart LR
     A -->|Local deployment credential| H[Owner deploys separately]
 ```
 
+### Registry credential validation for issue 2076
+
+Use the documented Cloudflare response fields. Treat the registry password as a secret with no required internal format.
+Bind the response to the local push-only request. Limit the lifetime to 129600 minutes (90 days).
+Accept only a successful response to the helper's own push-only request.
+Check the login at the fixed registry root before storage. Reject redirects.
+The registry uses Basic authentication. This check confirms login only.
+Use the requested duration to set a local deadline. Reject any explicit conflicting rights or expiry.
+Only the protected release upload tests actual push access.
+Do not upload, download, or list images during validation.
+Use simulated replies to test each failure and the protected secret transfer.
+Report the failed step without credentials. Keep live issuance separate from these tests.
+The [Cloudflare credential response](https://developers.cloudflare.com/api/containers/registries/credentials/methods/generate/) does not document returned permissions or expiry.
+The [Docker registry authentication guide](https://docs.docker.com/reference/api/registry/auth/) describes opaque bearer tokens and operation-specific scopes.
+These checks support login validation only, not independent proof of registry rights or expiry.
+
 ### Worker assignments
 
 - `host_specs` owns the release workflow, the isolated upload job, the guide and integration into pull request 2291.
@@ -96,14 +112,14 @@ flowchart LR
 ### Release requirements
 
 1. Request only `push` from the [Cloudflare managed registry](https://developers.cloudflare.com/api/containers/registries/credentials/methods/generate/).
-2. Require a positive lifetime in minutes. Reject other registries and unexpected permissions.
+2. Request 129600 minutes. Reject another registry or a response that conflicts with the request.
 3. Keep the issuing credential outside GitHub. Never use automatic login discovery or store secrets in files or logs.
 4. Store only the temporary registry login in a protected GitHub environment.
 5. Restrict the upload job to authorized releases and the configured account's `agent-rpc-worker` image.
 6. Give build jobs, pull requests and untrusted branches no access to the registry login.
 7. Push the image and record its content digest from the upload result. Do not pull or list images.
 8. Give the workflow no Cloudflare account token, deployment rights, deletion rights or credential renewal function.
-9. Stop publication if the login expires, authorization fails or the upload returns no valid digest.
+9. Stop publication if the local deadline elapsed, login fails or the upload returns no valid digest.
 10. Keep package checks available without credentials. Never count these checks as a successful registry upload.
 11. Keep Docker Hub credentials separate. Do not use them to bypass Cloudflare permission checks.
 
@@ -128,7 +144,7 @@ Scenario: Push one release image
   And the workflow performs no deployment or account operation
 
 Scenario: Reject unsafe or unusable credentials
-  Given a missing, expired, invalid or excessive credential
+  Given a missing login, a failed login, a response mismatch or an elapsed local deadline
   When the release job requests publication
   Then publication stops without a broader credential
   And the logs contain no credential values

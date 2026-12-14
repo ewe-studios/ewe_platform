@@ -41,7 +41,11 @@ The environment has reviewer `influx6`, allows only `agent_sandbox-v*` tags, and
 The offline release-tool fixture passes 1 of 1. It creates seven preset entries and validates a version 6 catalog with fixture inputs.
 Manual run [49248867751](https://github.com/ewe-studios/ewe_platform/actions/runs/49248867751) passes package builds, both Linux preset builds, and boot proof.
 It uses `sandbox_only=true`, so it skips private preset inputs and version 6 catalog generation.
-The hosted stable-tag producer and catalog still need the owner-issued push-only credential and one successful run.
+The credential helper now checks login at the fixed registry root. This proves authentication only. It does not prove the granted permission or provider expiry.
+The Cloudflare API documents only account, host, username, and password in its credential response. The owner requests push permission and a 90-day lifetime. The helper applies a local deadline.
+An anonymous `GET https://registry.cloudflare.com/v2/` returned the expected Basic challenge. Synthetic checker tests pass 18 of 18. No live credential or authenticated request was used for these tests.
+Two earlier owner-approved issuance attempts were not confirmed stored. Their permissions and expiry remain unknown. No further request ran.
+The hosted stable-tag producer and catalog still need owner verification and one successful run.
 Issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open.
 
 Master still has an older Cloudflare image job that reads `SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY` and `CLOUDFLARE_API_TOKEN` without the protected release environment.

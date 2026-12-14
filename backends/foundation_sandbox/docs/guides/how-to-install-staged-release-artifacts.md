@@ -133,10 +133,15 @@ A stable Sandbox tag needs these repository settings:
 - `DOCKERHUB_EWESTUDIO_TOKEN`: the separate Docker Hub repository token.
 - `CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL`: a temporary registry login in the `sandbox-image-push` environment.
 
-The Cloudflare credential must have only the `push` permission.
-The owner issues it locally with the approved helper and chooses a positive lifetime in minutes.
-The helper streams it to the protected environment without writing it to a file.
-The helper rejects another host, a missing expiry, or any permission beyond `push`.
+The owner requests only the `push` permission for the Cloudflare managed registry.
+The owner requests a lifetime of 129600 minutes (90 days).
+The helper checks the documented account and registry host fields.
+It checks login at the fixed registry root over HTTPS and rejects redirects.
+This check confirms login only. It does not confirm push access or provider expiry.
+The helper keeps the password opaque and sets a local deadline from request time.
+Only the approved release upload tests push access.
+The helper streams the credential to the protected environment without writing it to a file.
+It rejects another host, a failed login, or a mismatched response.
 Set `CLOUDFLARE_ACCOUNT_ID` to the approved 32-character account identifier.
 Run these commands on the owner's local machine before the tag release:
 
@@ -145,18 +150,18 @@ read -r -s -p 'Cloudflare account token: ' api_token
 printf '\n'
 trap 'unset api_token' EXIT
 printf '%s\n' "$api_token" | python3 ci/issue_cloudflare_registry_push_credential.py \
-  --account-id "$CLOUDFLARE_ACCOUNT_ID" --expiration-minutes 15
+  --account-id "$CLOUDFLARE_ACCOUNT_ID" --expiration-minutes 129600
 ```
 
 The helper stores only the temporary registry login in `sandbox-image-push`.
-The owner starts the tag release soon after issuance because the credential expires.
+The owner starts the tag release within the local 90-day deadline.
 GitHub runs the image build on Ubuntu 24.04 and requires owner review before the push.
-The owner must approve that job before its short-lived credential expires.
+The owner must approve that job before the recorded local deadline.
 Do not add a Cloudflare account token, deployment token, or local administrator credential.
 
 A manual branch run can build and inspect packages without registry credentials.
 It does not push an image or create a version 6 catalog.
-The tagged job stops if the repository path is wrong, the credential is missing or expired, or the push gives no digest.
+The tagged job stops if the repository path is wrong, the credential is missing, its local deadline elapsed, or the push gives no digest.
 The workflow keeps the Worker code archive separate from the container image.
 
 The draft release stays private until an owner approves publication.

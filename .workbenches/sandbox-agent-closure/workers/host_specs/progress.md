@@ -17,9 +17,13 @@ Use only Kiri for Mac containers. Kiri is ready on MacSSD. Verify the selected r
 
 ## Current checks
 
-The #2076 workflow saves its Cloudflare Worker image before any registry login. A separate `sandbox-preset-worker-image` job runs only for tag pushes matching `agent_sandbox-v*`. It uses the owner-reviewed `sandbox-image-push` environment, validates the exact account `agent-rpc-worker` path, and stores the digest returned by the push. The environment has no secret. Tower's helper fixtures pass 9 of 9 cases. No registry credential or live upload was used.
+The #2076 workflow saves its Cloudflare Worker image before any registry login. A separate `sandbox-preset-worker-image` job runs only for tag pushes matching `agent_sandbox-v*`. It uses the owner-reviewed `sandbox-image-push` environment, validates the exact account `agent-rpc-worker` path, and stores the digest returned by the push. The environment has no stored secret.
+Checker commit `8fd145bd5` requests only push permission, keeps the password opaque, and validates login at the fixed registry root. This proves login only. It does not prove push permission or provider expiry. The synthetic suite passes 18 of 18 cases.
+An unauthenticated request to `https://registry.cloudflare.com/v2/` returned HTTP 401 and the expected Basic challenge. No credential or image operation was used for this check.
+The two earlier owner-approved issuance attempts remain unverified. Neither was confirmed stored. The permission and expiry remain unknown. No further request or authenticated login was made.
+The current branch also includes #2330 commits `628d07f43` and `4036292a6`. Both nested offline metadata checks pass. Run `49299052589` remains a historical Plan failure, and it needs a new full Plan run after these lock updates.
 The CodeQL alert at the issuer success output is tracked in [the PR 2321 check record](../../must-fix.md).
-Tower's fix is commit `fb377a7a4` and passes 10 synthetic credential tests. Recheck CodeQL after integration.
+Tower's CodeQL fix is included in checker commit `8fd145bd5`. Recheck CodeQL after integration.
 WireGuard 0.0.12 is published. Pin commit `2e7137776` passes the offline operator CLI check.
 The final independent registry-backed Sandbox consumer check remains open under #2320.
 
@@ -32,8 +36,8 @@ This checks the producer structure. It does not verify production archives, imag
 Manual run [49248867751](https://github.com/ewe-studios/ewe_platform/actions/runs/49248867751) passes package builds, both native preset builds, and boot proof.
 The run uses `sandbox_only=true`. It skips private preset inputs and the version 6 catalog.
 The owner-reviewed `sandbox-image-push` environment has reviewer `influx6` and tag rule `agent_sandbox-v*`.
-The environment has no credential. No token was issued and no image was pushed.
-The release remains blocked on an owner-issued, short-lived push-only credential and one successful stable-tag producer and catalog run.
+The environment has no stored credential. The earlier two issuance attempts may have created a temporary credential, but storage was not confirmed.
+The release remains blocked on an owner-verified push-only credential, a successful stable-tag producer and catalog run.
 The final registry-backed Sandbox package check remains open under #2320.
 
 ## Isolate the Cloudflare release destination on 14 December 2026
