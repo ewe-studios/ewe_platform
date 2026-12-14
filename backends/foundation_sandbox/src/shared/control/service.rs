@@ -544,6 +544,33 @@ impl SandboxService for ControlService {
         request: Request<CreateRequest>,
     ) -> ConnectResult<Pin<Box<dyn FuturesStream<Item = ConnectResult<CreateEvent>> + Send>>> {
         use futures::TryStreamExt;
+        #[cfg(all(
+            feature = "cloudflare",
+            any(target_family = "wasm", feature = "testing")
+        ))]
+        if let Some(operation) = ctx
+            .ctx
+            .get::<crate::shared::cloudflare::control::AcceptedCreateCall>()
+        {
+            operation
+                .start(self.limits.clone(), request.msg.spec, &ctx)
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+            let observer = ctx.clone();
+            let max_error = self.limits.max_error_message;
+            let response = futures::stream::once(async move {
+                operation
+                    .observe(observer)
+                    .await
+                    .map(CreateEvent::Created)
+                    .map_err(|error| error.current_context().to_connect(max_error).into())
+            });
+            return Ok(with_create_heartbeats(
+                ctx,
+                &self.limits,
+                Box::pin(response),
+            ));
+        }
         let service = self.clone();
         let (progress, events) = futures::channel::mpsc::channel(0);
         let prepare = futures::stream::once(async move {
@@ -798,6 +825,19 @@ impl SandboxService for ControlService {
                 .to_connect(self.limits.max_error_message),
             )
         })?;
+        #[cfg(all(feature = "cloudflare", target_family = "wasm"))]
+        if let Some(call) = _ctx
+            .ctx
+            .get::<crate::shared::cloudflare::control::AcceptedKillCall>()
+        {
+            if let Some(report) = call
+                .terminate_pending(&id, &_ctx)
+                .await
+                .map_err(|error| self.connect_error(&error))?
+            {
+                return Ok(Response::new(report));
+            }
+        }
         let report = self
             .control
             .kill(id.clone())

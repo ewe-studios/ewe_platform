@@ -656,3 +656,12 @@ Master ties preparation to the response stream.
 The existing hosted case expects cleanup when the client closes during preparation.
 
 [Task 04 gap](https://github.com/ewe-studios/ewe_platform/issues/2324)
+
+### Accept a Cloudflare sandbox creation
+
+Seven native tests pass on Apple Silicon.
+A local Worker continues a launch after the accepted response closes.
+Two retries keep the same sandbox identifier and container class.
+A separate test confirms that an owner can cancel only the selected incomplete operation.
+
+[Issue #2324](https://github.com/ewe-studios/ewe_platform/issues/2324)

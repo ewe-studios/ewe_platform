@@ -1665,3 +1665,10 @@ The response still owns the preparation future.
 The entry Worker generates a new sandbox identifier for each request.
 Keep a durable, owner-scoped identity before notifying a caller of acceptance.
 A retry cannot use a fresh random identity as an operation key.
+
+### Create response ownership
+
+Register the complete preparation future with the Durable Object before sending acceptance.
+Preparing the create response can run the launch itself on WebAssembly.
+A key must select the same container class across retries.
+An explicit cancellation reaches the launch separately from the observer's disconnect.

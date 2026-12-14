@@ -215,3 +215,19 @@ Keep three separate controls.
 Use a local fixture to hold launch between acceptance and readiness.
 Check a lost acknowledgement, duplicate retry, failed launch, and cancellation racing completion.
 Verify that another owner cannot observe, retry or cancel the operation.
+
+## Local accepted Create result
+
+The authenticated Worker owns the default accepted creation.
+A caller can select caller-owned execution with the explicit request header.
+The caller supplies an idempotency key to retry after losing the full response.
+
+Seven native tests pass on Apple Silicon.
+The tests cover replay, foreign owners, launch failure, and cancellation order.
+The local Worker package also runs on the Kiri container host.
+Both configured classes launch and run their expected commands.
+The fixture drops the accepted response and retries twice with one sandbox identity.
+A changed class returns an error. An explicit kill stops one incomplete launch.
+The independent sandbox stays ready. The fixture removes its own containers and images.
+
+[Issue #2324](https://github.com/ewe-studios/ewe_platform/issues/2324)

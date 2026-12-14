@@ -956,3 +956,17 @@ The archive contains 445 files.
 - [Consolidated package source](https://github.com/ewe-studios/ewe_platform/commit/08011897d7e08ca01e809fb296574e36dee972f5)
 - [Sandbox 0.0.10](https://crates.io/crates/foundation_sandbox/0.0.10)
 - SHA-256 `4b689160a1305f3765fa4bfd103fbc373937951ff0c12ff08e729a5b9681b194`
+
+## Cloudflare accepted creation
+
+The local Worker starts the accepted operation independently of the caller.
+An identical retry uses the same owner, identifier, and container class.
+The caller can request a caller-owned creation when the operation must follow its stream.
+The Worker returns the identifier in the accepted response metadata.
+
+Seven native tests pass. The Worker WebAssembly package builds.
+The Kiri fixture drops the accepted response, retries twice, and rejects a changed class.
+The fixture also cancels one pending launch and checks a separate ready sandbox.
+The checks use local fake credentials. The fixture removes its temporary containers and images.
+
+[Issue #2324](https://github.com/ewe-studios/ewe_platform/issues/2324)
