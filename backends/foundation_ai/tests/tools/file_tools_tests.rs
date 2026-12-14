@@ -470,6 +470,7 @@ mod bash {
     #[derive(Default)]
     struct FakeProcess {
         active: std::sync::Mutex<Option<foundation_tasks::Cancellation>>,
+        script: std::sync::Mutex<Option<std::ffi::OsString>>,
         stopped: std::sync::atomic::AtomicBool,
         complete: std::sync::atomic::AtomicBool,
     }
@@ -477,7 +478,7 @@ mod bash {
     impl foundation_tasks::TaskProcess for FakeProcess {
         fn run(
             &self,
-            _: foundation_tasks::ProcessCommand,
+            command: foundation_tasks::ProcessCommand,
             _: Arc<dyn foundation_tasks::TaskOutput>,
             cancellation: foundation_tasks::Cancellation,
         ) -> std::pin::Pin<
@@ -485,6 +486,8 @@ mod bash {
         > {
             Box::pin(async move {
                 *self.active.lock().expect("record process") = Some(cancellation.clone());
+                *self.script.lock().expect("record shell script") =
+                    command.shell_script().map(std::ffi::OsStr::to_os_string);
                 if self.complete.load(std::sync::atomic::Ordering::SeqCst) {
                     return Ok(());
                 }
@@ -538,11 +541,16 @@ mod bash {
         process
             .complete
             .store(true, std::sync::atomic::Ordering::SeqCst);
+        let script = r#"echo "value with spaces & punctuation""#;
         let result = BashTool::with_timeout(timeout)
-            .execute(ctx, args(&[("command", "fake")]))
+            .execute(ctx, args(&[("command", script)]))
             .await
             .expect("completion wins");
         assert!(text_of(&result).contains("exit_code: 0"));
+        assert_eq!(
+            process.script.lock().expect("recorded script").as_deref(),
+            Some(std::ffi::OsStr::new(script))
+        );
         assert!(!process
             .active
             .lock()
