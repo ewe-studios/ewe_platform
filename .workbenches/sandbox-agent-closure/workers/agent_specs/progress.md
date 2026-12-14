@@ -532,3 +532,12 @@ The pinned localgcp emulator regression passes and checks that the service stops
 The tests send no live key service requests. Integration verification remains open.
 
 [Issue 1122](https://github.com/ewe-studios/ewe_platform/issues/1122) · [IPv6 follow-up](https://github.com/ewe-studios/ewe_platform/issues/1577)
+
+### Numeric HTTP/2 loopback addresses
+
+The cleartext socket uses the parsed numeric address.
+Both request paths use the bracket-aware host display form for the wire authority.
+The IPv4 and IPv6 server fixtures check the exact authority and unary result.
+All 20 locked HTTP/2 streaming tests pass on Apple Silicon, including six secure tests.
+
+[Issue 1577](https://github.com/ewe-studios/ewe_platform/issues/1577)
