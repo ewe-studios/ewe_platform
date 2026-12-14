@@ -2718,3 +2718,18 @@ The JSON Web Token (JWT) signing-key dependency remains on 0.12.
 
 The keychain dependency update passes the four macOS provisioning tests.
 The older curve family remains only through the JWT signing-key dependency in both audited graphs.
+
+On Apple Silicon with macOS 27.2.1, all six focused lifecycle tests pass.
+The locked, offline run uses unmodified [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The tests use fake resources and check retained state after failure or cancellation.
+They also check that cleanup runs once and preserves the original failure.
+[#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) stays open for the recovery command.
+
+## Master proof for Amazon Web Services key cleanup
+
+All eleven fake Key Management Service tests pass on Apple Silicon with macOS 27.2.1.
+The locked, offline run uses unmodified [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The tests check both owned keys, replay after partial cleanup, and rejection of invalid ownership.
+They also check failed record writes, uncertain creation, and rollback that keeps known keys.
+The pinned provider model check passes. No live requests or emulator startup occur.
+GitHub closes [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) and [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281).

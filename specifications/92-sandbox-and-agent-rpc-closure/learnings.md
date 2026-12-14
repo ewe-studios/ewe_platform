@@ -1827,3 +1827,13 @@ Its features cannot disable the old curve dependency.
 
 The passphrase fixture from `age` 0.12.1 verifies decryption with `age` 0.13.0.
 The all-target workspace tree verifies that the keychain update removes the old curve dependency.
+
+On master, dropping a live proof future leaves the original owner-only file.
+Successful cleanup removes the test state, even when the test itself fails.
+The retained file supplies a record for recovery. The command to reopen and replay it remains open in [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278).
+
+## Cleanup replay on master
+
+A partial cleanup keeps the unfinished key and skips confirmed deletion on replay.
+An uncertain create result requires a retained uncertainty marker, even if cleanup succeeds for every known key.
+The mock transport proves both cases without a live provider or an emulator.
