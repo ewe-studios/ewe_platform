@@ -252,3 +252,6 @@ Two cloud key test fixtures have no registry release.
 A path-only test dependency keeps each fixture available to workspace tests.
 Cargo leaves those path-only entries out of the registry manifest.
 The registry archive keeps the same authentication implementation.
+
+The provider rejects an invalid processor count before it checks the root.
+Set a valid processor limit on the test driver when testing a root error.

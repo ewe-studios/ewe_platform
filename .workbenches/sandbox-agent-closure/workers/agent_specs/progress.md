@@ -550,3 +550,13 @@ An independent consumer builds the normalized archive and verifies the bearer to
 It uses the same public authentication imports as the ConnectRPC adapter.
 
 [Issue #2290](https://github.com/ewe-studios/ewe_platform/issues/2290)
+
+### Deployment platform registry dependencies
+
+The deployment platform keeps Sandbox as a path-only test dependency.
+The versioned test edge creates a registry cycle.
+The platform provider suite passes all six tests on Apple Silicon.
+The unsupported root test uses a valid virtual processor count.
+The package dry run still needs the deployment Docker crate.
+
+[Issue #2290](https://github.com/ewe-studios/ewe_platform/issues/2290) · [Issue #2294](https://github.com/ewe-studios/ewe_platform/issues/2294)
