@@ -3267,3 +3267,15 @@ Its regression makes the body bytes arrive during registration.
 This case covers a different wait.
 
 [Slave readiness fix](https://github.com/ewe-studios/ewe_platform/commit/aa0a28389befac1429aca64c2fa0dc5a6fa38a59) · [Request body fix](https://github.com/ewe-studios/ewe_platform/commit/7342c64b8a2b43366a8b1a6674a76ada556c4296)
+
+## Local operator image command tests
+
+The operator must resolve the image from the same store that receives the import.
+The test calls the normal dispatcher with a simulated provider and a private image store.
+A failed Docker configuration applies to a Docker source.
+A local archive source can still import and publish a disk.
+
+The current image run requires an explicit program. The existing feature specifies
+the image manifest command when the caller omits the program.
+
+[Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Manifest command issue](https://github.com/ewe-studios/ewe_platform/issues/2287)

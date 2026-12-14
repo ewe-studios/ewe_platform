@@ -244,6 +244,34 @@ async fn prepare_krun(
 }
 
 #[cfg(feature = "control")]
+struct NativeSandboxCommands;
+
+#[cfg(feature = "control")]
+#[async_trait::async_trait]
+impl crate::cli::sandbox::LocalSandboxCommands for NativeSandboxCommands {
+    async fn provider(
+        &self,
+        ctx: &foundation_context::Ctx,
+    ) -> crate::shared::error::SandboxResult<
+        std::sync::Arc<dyn crate::shared::control::SandboxProvider>,
+    > {
+        let manager = crate::native::host::local_manager(ctx, None).await?;
+        Ok(manager)
+    }
+
+    #[cfg(all(unix, feature = "images"))]
+    fn docker(
+        &self,
+    ) -> crate::shared::error::SandboxResult<
+        std::sync::Arc<dyn crate::native::docker::api::DockerApi>,
+    > {
+        let client = foundation_deployment_docker::DockerClient::connect_with_defaults()
+            .map_err(crate::native::docker::api::map_error)?;
+        Ok(std::sync::Arc::new(client))
+    }
+}
+
+#[cfg(feature = "control")]
 enum HostCommand {
     Sandbox(Box<SandboxCommand>),
     #[cfg(feature = "installer")]
@@ -354,6 +382,9 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
         }
     }
     ctx.store(SandboxHost::native(config));
+    ctx.store(crate::cli::sandbox::LocalSandboxCommandEnv(
+        std::sync::Arc::new(NativeSandboxCommands),
+    ));
     ctx.store(fs.clone());
     #[cfg(feature = "native-lan")]
     ctx.store(crate::native::local_tls::LocalTlsRoot::discover(|name| {

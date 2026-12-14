@@ -178,7 +178,7 @@ The Apple Silicon run passes five native configuration checks and one connection
 | [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | The job allows 90 minutes and uses a Cargo cache. Hosted Linux job 150512265136 passed in 24 minutes and 41 seconds. | Review closure against a passing hosted run. |
 | [#960](https://github.com/ewe-studios/ewe_platform/issues/960), [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | The product test reads `/proc/1/cmdline` directly and the exact test target compiles. The donor proof and Spec 77 both inspect the saved image layer. | Verify the process assertion in the hosted product fixture. |
 | [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | The private port client documents the four unsupported methods. Its only consumer calls open_exchange. Four transport tests passed on Apple Silicon. | Closed. The documented private client has one consumer. |
-| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | The current image suite tests the parser and simulated importer separately. The command handler constructs Docker and the local manager directly. | Agree on a small host injection point for the combined command-line proof. |
+| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | The operator dispatch test imports, lists, runs, and removes an image with fake Docker and sandbox services. | Verify the combined candidate. Issue 2287 tracks manifest command fallback. |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | The local Wrangler stub reproduced the persistent target with a supplied demo name. The patched task passes named, default, and failed-deploy cases. Each named call targets the separate Worker, container, and agent address. | Review closure after integration. |
 | [#924](https://github.com/ewe-studios/ewe_platform/issues/924), [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | The Docker and Cloudflare driver identities map to their provider identities. Spec 77 names the generated deployment crate. | Review closure. |
 | [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | The independent examples use the `dev` feature-check profile. Workspace members still receive the workspace profile. | Closed after checking the standalone Cargo development profile on master. |
@@ -315,7 +315,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Closed | Closed on master | The Cloudflare demo buffers a control error before applying its limit |
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Closed, retired | Closed as obsolete | The persistent Cloudflare demo has no scheduled probe |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Closed | Closed on master | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
-| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Open | Needs platform proof | foundation_deployment_platform: the CLI image flow test is missing |
+| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Open | Operator flow verified on Apple Silicon | Verify the combined candidate before closure. |
 | [#924](https://github.com/ewe-studios/ewe_platform/issues/924) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | foundation_sandbox: the provider id maps Docker and Cloudflare drivers to Firecracker |
 | [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | medium | Closed | Closed on master | spec77: the plans name ewe_deployables::cloudflare, which spec 70 deleted |
 
@@ -556,3 +556,17 @@ The request body fix in `7342c64b8` checks readiness after the socket registers 
 They protect different waits. Keep the streaming issue open.
 
 [Issue 866](https://github.com/ewe-studios/ewe_platform/issues/866) · [Issue 1637](https://github.com/ewe-studios/ewe_platform/issues/1637) · [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md)
+
+### Operator image commands
+
+The current dispatcher uses the local sandbox provider from the host context.
+The image import command opens Docker only for its Docker source.
+The test exercises import, list, run, and removal with a fake Docker Engine.
+All 18 import tests and two run routing tests pass with locked inputs on Apple Silicon.
+
+On Dark Tower, master `c090346bcc` passes the local run routing test.
+Its operator reports a missing image key with status 125 without a remote address.
+The Firecracker candidate boot prints Alpine 3.22.8.
+The candidate and master have identical run command code.
+
+[Issue 997](https://github.com/ewe-studios/ewe_platform/issues/997) · [Issue 1572](https://github.com/ewe-studios/ewe_platform/issues/1572) · [Issue 2287](https://github.com/ewe-studios/ewe_platform/issues/2287)
