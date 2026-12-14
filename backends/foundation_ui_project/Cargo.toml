@@ -10,7 +10,7 @@ include = ["src/**", "templates/**", "build.rs", "mobile-release.toml", "rust-ve
 [dependencies]
 clap.workspace = true
 foundation_macros.workspace = true
-foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
+foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["multi"] }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
 foundation_packager = { path = "../foundation_packager", version = "0.1.9" }
 serde.workspace = true

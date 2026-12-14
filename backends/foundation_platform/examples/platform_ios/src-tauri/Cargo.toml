@@ -19,8 +19,8 @@ foundation_platform = { path = "../../.." }
 
 [dependencies]
 tauri = { version = "2.13.0", features = [] }
-foundation_core = { path = "../../../../foundation_core", version = "0.0.27", features = ["multi"] }
-foundation_context = { path = "../../../../foundation_context", version = "0.0.5" }
+foundation_core = { path = "../../../../foundation_core", version = "0.0.28", features = ["multi"] }
+foundation_context = { path = "../../../../foundation_context", version = "0.0.6" }
 foundation_platform = { path = "../../.." }
 foundation_ui_traits = { path = "../../../../foundation_ui_traits" }
 foundation_wasm = { path = "../../../../foundation_wasm" }

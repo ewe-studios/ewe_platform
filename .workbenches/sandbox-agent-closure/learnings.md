@@ -272,3 +272,44 @@ The registry archive keeps the same authentication implementation.
 
 The provider rejects an invalid processor count before it checks the root.
 Set a valid processor limit on the test driver when testing a root error.
+
+
+### Context package version
+
+The published Context version does not contain the host environment builders.
+Core uses the local code in workspace tests.
+Use the same Context version for packages that exchange environment data.
+Verify the published dependency path with Cargo before the release.
+
+### Template package verification
+
+The published UI traits version 0.0.7 does not export the template text check.
+The test workspace uses the newer local source.
+Verify the normalized package against registry dependencies to find this difference.
+Release internationalization, UI traits, and the template in dependency order.
+
+### Core types in registry packages
+
+Rust treats the same type from two package versions as two types.
+Registry verification detects mixed Core versions at the Reactor call boundary.
+Use consistent Core and Context pins for packages that exchange scheduler data.
+
+Reactor and Native APIs exchange the Core readiness waker.
+A Reactor release must use the same Core version as its Native APIs consumer.
+The registry package check reproduced the type mismatch before the version change.
+
+The Native APIs default package build does not use its file system feature.
+Tasks activates that feature and passes Context into the file metadata constructors.
+A consumer package build verifies this additional Context type boundary.
+
+An explicit parent rustup toolchain becomes an environment override.
+That override takes priority over the repository toolchain file in the child.
+Remove the override only from the fixture's child command.
+
+The WireGuard archive builds with the existing network transport package.
+Use the actual consumer compile result to choose version changes.
+The seeded network proof runs without access to a host tunnel device.
+
+ConnectRPC sends a Prost descriptor from its build script to the generator.
+The published generator previously used Prost 0.12 while the workspace used 0.14.
+Verify the dependent build script against the public generator archive.

@@ -590,7 +590,7 @@ The published code and its command feature pass the Cargo archive build.
 
 Catalog commit `f4a5195f` changes two manifest pins and five lock entries.
 The scope leaves the signed binary release candidate on its separate revision.
-The signed assets still need their release workflow proof.
+The signed assets are staged in private draft release 481109904. The updated workflow still needs to produce and verify a complete version 6 catalog.
 
 [Catalog version commit](https://github.com/ewe-studios/ewe_platform/commit/f4a5195f5ea146399718f05b8d3435e51a5af64b) · [Sandbox asset work](https://github.com/ewe-studios/ewe_platform/issues/2076) · [Signed publication gate](https://github.com/ewe-studios/ewe_platform/issues/2102)
 
@@ -635,3 +635,83 @@ The unsupported root test uses a valid virtual processor count.
 The package dry run still needs the deployment Docker crate.
 
 [Issue #2290](https://github.com/ewe-studios/ewe_platform/issues/2290) · [Issue #2294](https://github.com/ewe-studios/ewe_platform/issues/2294)
+
+
+### Context registry dependency
+
+The Core package needs seven environment builders from Context.
+Version 0.0.6 contains the same code as master and uses a new registry version.
+All 70 Context tests pass on Apple Silicon.
+The locked Cargo archive dry run passes.
+All 32 changed lock files pass locked Cargo metadata checks.
+
+[Issue #2296](https://github.com/ewe-studios/ewe_platform/issues/2296)
+
+### Template registry dependencies
+
+The template package requires the public text check from UI traits.
+The UI traits patch needs the internationalization package.
+Cargo verifies all three packages together with the locked dependency set.
+The internationalization suite passes 10 tests.
+The UI traits suite passes 16 tests.
+The template consumer suite passes 15 tests.
+All 37 affected lock files pass Cargo metadata checks.
+
+[Issue #2295](https://github.com/ewe-studios/ewe_platform/issues/2295)
+
+### Core and macros registry versions
+
+Core and macros use version 0.0.28 in the same release group.
+Cargo verifies both archives with the public template and Context packages.
+Ten macro hash tests and the host context test pass on Apple Silicon.
+Native API package verification still needs the matching Reactor version.
+
+[Issue #2289](https://github.com/ewe-studios/ewe_platform/issues/2289) · [Issue #2298](https://github.com/ewe-studios/ewe_platform/issues/2298)
+
+### Reactor registry dependency
+
+Reactor version 0.0.8 uses Core 0.0.28 and Context 0.0.6.
+The locked Cargo archive compiles with the published dependencies.
+The Apple Silicon Reactor suite passes 22 tests.
+Its existing documentation example remains ignored.
+All 24 changed lock files pass locked Cargo metadata checks.
+
+[Issue #2298](https://github.com/ewe-studios/ewe_platform/issues/2298)
+
+### Virtual file system registry dependency
+
+The virtual file system (VFS) package version 0.0.3 uses Context 0.0.6.
+All 88 Native APIs memory and scheduler file system tests pass on Apple Silicon.
+The grouped Cargo dry run verifies VFS, Native APIs, and the Tasks filesystem dependency.
+All 17 changed lock files pass locked Cargo metadata checks.
+
+[Issue #2299](https://github.com/ewe-studios/ewe_platform/issues/2299)
+
+### Task discovery test toolchain
+
+The task discovery fixture runs child Cargo from the crate directory.
+The child uses the repository toolchain even when the parent Cargo uses stable.
+The initial discovery, addition, rename, removal, and collision checks all pass.
+The complete fixture passes with both stable and pinned nightly as the parent.
+
+[Issue #2297](https://github.com/ewe-studios/ewe_platform/issues/2297)
+
+### Native APIs and WireGuard registry packages
+
+Native APIs version 0.0.19 includes the seeded network constructor.
+The virtual file system and network stack feature checks pass in the registry archive.
+The Native APIs test binaries pass 95 tests on Apple Silicon.
+All 17 affected locks pass locked Cargo metadata checks.
+The WireGuard package uses the new Native APIs version.
+
+[Issue #2289](https://github.com/ewe-studios/ewe_platform/issues/2289)
+
+### ConnectRPC code generator package
+
+Generator version 0.0.8 uses Prost 0.14.
+The ConnectRPC build script uses the same descriptor version.
+All eight generator tests pass on Apple Silicon.
+Cargo verifies the locked generator archive.
+All ten changed lock files pass Cargo metadata checks.
+
+[Issue #2300](https://github.com/ewe-studios/ewe_platform/issues/2300)

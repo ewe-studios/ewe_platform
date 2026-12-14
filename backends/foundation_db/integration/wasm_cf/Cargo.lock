@@ -456,7 +456,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_context"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "derive_more",
  "foundation_compact",
@@ -465,7 +465,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_core"
-version = "0.0.27"
+version = "0.0.28"
 dependencies = [
  "base64",
  "bytes",
@@ -548,7 +548,7 @@ version = "0.0.1"
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.27"
+version = "0.0.28"
 dependencies = [
  "base85rs",
  "brotli 8.0.4",
@@ -614,7 +614,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_reactor"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "foundation_context",
  "foundation_core",
@@ -638,14 +638,14 @@ dependencies = [
 
 [[package]]
 name = "foundation_ui_traits"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "foundation_i18n",
 ]
 
 [[package]]
 name = "foundation_vfs"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "derive_more",
