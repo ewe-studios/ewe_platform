@@ -518,3 +518,10 @@ The local Linux Arm64 container lacks `/dev/kvm`. The hosted boot result remains
 
 The Linux Arm64 test binary compiles. All 40 Firecracker driver and manager restore tests pass.
 The required live check fails before boot in Kiri. The probe reports missing virtualization and guest tools.
+
+### Task 06, decision 26, 14 December 2026
+
+The [dependency audit](tasks/06-release-and-safety/dependency-audit.md) covers the workspace, linked operator and upstream Firecracker.
+Current master already removes the duplicate linked Firecracker patch for #2314.
+The lock refresh clears six unsoundness warnings across the two product locks.
+Keep #447 open. Issue #2317 tracks the incompatible cryptography changes.

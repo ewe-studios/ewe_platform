@@ -413,3 +413,8 @@ The recovery path applies only if the host preserves the monitor.
 The live restart fixture disables termination on parent exit for its direct monitors.
 The replacement operator checks a different file marker in each original guest.
 The existing Sandbox E2E workflow requires a runner with Kernel-based Virtual Machine (KVM) support.
+
+### Task 06, decision 26, 14 December 2026
+
+The linked operator uses its own lock. Its Firecracker dependency selects the patched `serde_json` 1.0.157.
+The upstream lock selects 1.0.151. Check both before changing the source pin.

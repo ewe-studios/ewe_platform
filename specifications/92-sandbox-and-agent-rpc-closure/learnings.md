@@ -1812,3 +1812,8 @@ A remote error can include credential text. The adapter returns the status code 
 The cleartext path is for loopback emulators.
 
 [Issue 1122](https://github.com/ewe-studios/ewe_platform/issues/1122)
+
+### Feature 15, dependency audit, 14 December 2026
+
+The resolver uses Rust 1.98. Deno still requires exactly `rand` 0.8.5.
+The linked operator excludes Deno. Updating `jwt-simple` there permits `rand` 0.8.8.
