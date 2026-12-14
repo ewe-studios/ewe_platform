@@ -2489,6 +2489,35 @@ impl crate::shared::host::ProcessSpawner for FakeProcessSpawner {
         })
     }
 
+    fn recover(
+        &self,
+        _ctx: foundation_context::Ctx,
+        pid: u32,
+        sockets: &[&std::path::Path],
+        _interval: std::time::Duration,
+    ) -> SandboxResult<Option<Arc<dyn crate::shared::host::ChildProcess>>> {
+        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some((child, spec)) = state
+            .children
+            .iter()
+            .zip(&state.specs)
+            .find(|(child, _)| child.pid == pid && child.is_live())
+        else {
+            return Ok(None);
+        };
+        if sockets
+            .iter()
+            .any(|socket| socket.parent() != Some(spec.cwd.as_path()))
+        {
+            return Ok(None);
+        }
+        Ok(Some(Arc::new(FakeChildProcess {
+            pid,
+            state: Arc::clone(&child.state),
+            live: Arc::clone(&child.live),
+        })))
+    }
+
     fn is_running(&self, pid: u32) -> bool {
         let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state

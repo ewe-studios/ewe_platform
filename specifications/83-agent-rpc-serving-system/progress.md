@@ -647,3 +647,12 @@ Four locked transport fakes and 12 native key-selection tests pass on Apple Sili
 The tests use fake credentials and send no requests to a live service.
 
 [Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Task 04 accepted creation
+
+The seven named Task 04 issues and the typed secret reference issue are closed.
+The broader accepted creation test still needs an independent operation on the Worker.
+Master ties preparation to the response stream.
+The existing hosted case expects cleanup when the client closes during preparation.
+
+[Task 04 gap](https://github.com/ewe-studios/ewe_platform/issues/2324)

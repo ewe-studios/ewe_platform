@@ -20,9 +20,9 @@ It boots the Alpine guest after static installation and repair.
 The new [private libkrun guide](../../backends/foundation_sandbox/docs/guides/how-to-install-private-libkrun.md) covers prerequisites, commands, repair, and cleanup.
 The guide index and signed fixture link to it. The local sandbox guide also links to this workflow guide.
 
-Issue [#2305](https://github.com/ewe-studios/ewe_platform/issues/2305) tracks incompatible firmware selection.
-The topic fix makes an unsupported ABI incompatible during release selection and invalid during install or use.
-Keep #1828 and #2305 open until the change reaches master and passes the master checks.
+Issue [#2305](https://github.com/ewe-studios/ewe_platform/issues/2305) is closed on master `673cf2719`.
+The merged fix treats an unsupported ABI as incompatible during release selection.
+Issue #1828 remains open under `tower_checks` until its Linux and Windows checks pass on current source.
 Dark Tower Linux and Windows Server 2022 checks remain required for Task 01.
 The established Tower SSH host timed out on 14 December with strict host-key checks enabled.
 No current-source native Linux or Windows check ran in this follow-up.
@@ -35,26 +35,93 @@ Local release fixtures cover invalid signatures, failed uploads, retries, and id
 No real key service or public release was used in this review.
 Issue [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) stays open pending master and draft verification.
 
-The #2076 catalog job still downloads `sandbox-preset-inputs` from an external producer run.
-Stable tags require `SANDBOX_PRESET_RUN` and pinned Docker and Worker image values.
-The release workflow does not produce that preset artifact from the same source revision.
-The producer artifact and image digests remain missing. Issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open.
+The #2076 producer now builds the Worker image without registry credentials.
+A separate tag-only job pushes it through the owner-reviewed `sandbox-image-push` environment.
+The environment has reviewer `influx6` and allows only `agent_sandbox-v*` tags.
+The offline release-tool fixture passes 1 of 1. It creates seven preset entries and validates a version 6 catalog with fixture inputs.
+Manual run [49248867751](https://github.com/ewe-studios/ewe_platform/actions/runs/49248867751) passes package builds, both Linux preset builds, and boot proof.
+It uses `sandbox_only=true`, so it skips private preset inputs and version 6 catalog generation.
+The credential helper now checks login at the fixed registry root. This proves authentication only. It does not prove the granted permission or provider expiry.
+The Cloudflare API documents only account, host, username, and password in its credential response. The owner requests push permission and a 90-day lifetime. The helper applies a local deadline.
+An anonymous `GET https://registry.cloudflare.com/v2/` returned the expected Basic challenge. Synthetic checker tests pass 18 of 18. No live credential or authenticated request was used for these tests.
+Two earlier owner-approved issuance attempts were not confirmed stored. Their permissions and expiry remain unknown. No request followed the second attempt until the later successful staging request recorded here.
+One staging image push succeeded from the local Kiri build. The destination is `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker:staging-2321-570a25b7c9de-20261214`, with registry digest `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
+The temporary login is stored in the protected environment. Its local deadline is 14 March 2027. No secret value is recorded.
+This was a staging upload only. No stable release tag, hosted release, or Worker deployment ran.
+The hosted stable-tag producer and catalog still need owner verification and one successful run.
+The exact `570a25b7c` source has a verified local `linux/amd64` Worker image. Its non-production tag is `ewe-agent-rpc-worker:staging-2321-570a25b7c9de-20261214`.
+The guest verifier and image startup check passed. The BuildKit image digest is `sha256:c02e0b2ac2a3a422f466a05862c776540e6d07b9cb9cd57d7764f67818644b07`.
+Tower completed the one approved staging push recorded above. No deployment was run.
+Issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open.
+
+Master still has an older Cloudflare image job that reads `SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY` and `CLOUDFLARE_API_TOKEN` without the protected release environment.
+The follow-up uses the isolated variable `SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY` only in the protected release path.
+Master `673cf2719` has no reference to this new name.
+The configured target is `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker`.
+The protected environment still has no secrets, and no workflow run was started for this configuration change.
+
+### Follow-up after merged #2291
+
+The next draft starts from master `673cf2719` in `fix/2291-consolidated-follow-up`.
+Run [49230574615](https://github.com/ewe-studios/ewe_platform/actions/runs/49230574615) failed in both Linux preset jobs because `protoc` was missing.
+The follow-up installs the pinned compiler before the package build.
+The x86-64 and Arm64 checksums come from `mise.lock`.
+The next hosted check must use `sandbox_only=true`. It must not push an image or release.
+Cloudflare clients 0.2.0 and deployment 0.3.0 are published from `f4d8254c0`.
+The Cloudflare receipt is `bb2a6ea85`. The normalized umbrella archive digest is `321e0081b3803c3d7af4f300d77e1a0a3e4d337551fbb7fd53e47398f0bf4ae0`.
+The disk builder 0.0.1 and ext4 reader 1.0.1 are published from verified source commit [`251e9a48b`](https://github.com/ewe-studios/ewe_platform/commit/251e9a48b633e0a9f8816f361ef02a12debecbe1).
+Their downloaded archives match clean committed-source repacks.
+The four locked metadata checks pass after removing the stale Firecracker ext4 path patch.
+The full lockfile checker stops on `backends/foundation_ui/examples/component_explorer/web/Cargo.lock`.
+That failure is outside the Sandbox scope and remains unchanged.
+Issue [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) blocks the registry-backed operator package check.
+Published WireGuard 0.0.11 uses NetIO 0.0.20 while the sandbox uses NetIO 0.0.21.
+Agent_specs reports a green grouped dry run with WireGuard 0.0.12 and four native tests.
+The new WireGuard package, lock pins, and final registry-backed check remain pending.
+The protected environment has reviewer `influx6`, tag policy `agent_sandbox-v*`, no bypass, and no secret.
+Do not issue a registry credential or run a live image upload in this follow-up.
+WireGuard 0.0.12 is now published. Its registry checksum matches the reviewed archive.
+Pin integration `2e7137776` passes the offline `foundation_sandbox` operator CLI check.
+The final independent registry-backed consumer check remains pending under #2320.
+Run [49248867751](https://github.com/ewe-studios/ewe_platform/actions/runs/49248867751) succeeds for the package matrix, both Linux preset builds, and boot proof.
+It uses `sandbox_only=true`, so it skips registry inputs and version 6 catalog assembly.
+
+### Follow-up after merged #2291
+
+The next draft starts from master `673cf2719` in `fix/2291-consolidated-follow-up`.
+Run [49230574615](https://github.com/ewe-studios/ewe_platform/actions/runs/49230574615) failed in both Linux preset jobs because `protoc` was missing.
+The follow-up installs the pinned compiler before the package build.
+The x86-64 and Arm64 checksums come from `mise.lock`.
+The next hosted check must use `sandbox_only=true`. It must not push an image or release.
+Cloudflare clients 0.2.0 and deployment 0.3.0 are published from `f4d8254c0`.
+The Cloudflare receipt is `bb2a6ea85`. The normalized umbrella archive digest is `321e0081b3803c3d7af4f300d77e1a0a3e4d337551fbb7fd53e47398f0bf4ae0`.
+The disk builder 0.0.1 and ext4 reader 1.0.1 are published from the verified #2288 source.
+Their downloaded archives match clean committed-source repacks.
+The four locked metadata checks pass after removing the stale Firecracker ext4 path patch.
+The full lockfile checker stops on `backends/foundation_ui/examples/component_explorer/web/Cargo.lock`.
+That failure is outside the Sandbox scope and remains unchanged.
+The protected environment has reviewer `influx6`, tag policy `agent_sandbox-v*`, no bypass, and no secret.
+Do not issue a registry credential or run a live image upload in this follow-up.
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 201 issue records. GitHub lists 74 open and 127 closed.
+It tracks 229 issue records. GitHub lists 91 open and 138 closed.
 
-| Worker | Assigned | Open | Closed |
-| --- | --- | --- | --- |
-| [Agent and Cloudflare](workers/agent_specs/progress.md) | 97 | 33 | 64 |
-| [Host and sandbox integration](workers/host_specs/progress.md) | 68 | 34 | 34 |
-| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 36 | 7 | 29 |
+| Worker | Worktree | Responsibility |
+|---|---|---|
+| `host_specs` | `closure-integration` | Release workflow, Windows and WireGuard checks, #2076, #2102, #2317, and #447 |
+| `agent_specs` | `fix-personal-grants` | AgentRPC, Cargo publication, hosted Access checks, #2167, #1784, and #2294 |
+| `tower_checks` | `foundation-diskimage` | Disk packages, #2288, #1828, and #1137 |
+| `sandbox-audit` | `sandbox-audit` | Dependency security audit |
+| `sandbox-recovery` | `sandbox-recovery` | Firecracker restart recovery, including #1580 |
+| `sandbox-cloudflare` | `sandbox-cloudflare` | Cloudflare capabilities #952 through #957 |
 
-Master `bbaa439b5` includes merged [#2268](https://github.com/ewe-studios/ewe_platform/pull/2268), #2240, #2177, and #2176.
-The audit Plan failed because the nested Firecracker lock did not include the newly enabled image dependencies. The repair adds the local `ext4-view` patch so the linked product keeps the signed timestamp reader. Targeted locked metadata and the combined CI lockfile check pass after #191.
+Master `673cf2719` includes merged [#2291](https://github.com/ewe-studios/ewe_platform/pull/2291), #2240, #2177, and #2176.
+The nested Firecracker manifest uses the versioned ext4-view workspace dependency. It has no local path patch.
+Four locked metadata checks pass on the follow-up branch. The combined lockfile check stops on an unrelated Foundation UI example lockfile.
 The merged sandbox run passed 453 tests and failed the boundary scan because the importer used `block_on`. Candidate `446535b36` removes that wait and passes the boundary, importer, and registry tests. Keep #2260 open until the consolidated master gate passes.
-Agent commits `63af37471`, `8946beef5`, and `1b23e14ea` cover #931, #2262, #2264, and #2197. #191 includes the Windows quoting repair at `87c52716e`; its Windows rerun remains queued. Issue #2006 remains open for master verification. #2131 is closed after exact master verification. #2226 passes its Android and Worker provider checks. Hosted two-owner acceptance remains open for #2167. The #2076 producer implementation awaits hosted verification. Release `agent_sandbox-v0.0.10` remains a private draft.
+Agent commits `63af37471`, `8946beef5`, and `1b23e14ea` cover #931, #2262, #2264, and #2197. Windows run [49186095056](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056) passes 11 tests for #191. Issues #931, #191, #2006, #2196, #2197, #2262, and #2264 are closed on current master. #2131 is closed after exact master verification. #2132 remains open. #2226 passes its Android and Worker provider checks. Hosted two-owner acceptance remains open for #2167. Release `agent_sandbox-v0.0.10` remains a private draft.
 
-`host_specs` integrates in the existing Mac `closure-integration` worktree on `fix/2268-consolidated-follow-up`. The topic starts from master `bbaa439b5`. Draft PR [#2291](https://github.com/ewe-studios/ewe_platform/pull/2291) carries the verified changes.
+`host_specs` integrates in the existing Mac `closure-integration` worktree on `fix/2291-consolidated-follow-up`. The topic starts from master `673cf2719`.
 The shared handoff owns the current assignment and issue state. This workbench keeps the lockfile cause and verification evidence.
 
 The owner orders `host_specs` to finish specification 77 before specification 99. `agent_specs` handles specification 83 before specification 92. `tower_checks` handles disk builder Task 02 before Task 100. These are ordered assignments, not active implementation claims.
@@ -82,6 +149,7 @@ Issues #2281 and #2283 are open under `agent_specs`. Their fixes await consolida
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
 The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) passes its plan and hosted boot.
 The owner approved the automated #2076 version 6 preset producer in [Task 06](tasks/06-release-and-safety/task.md#automated-preset-production-for-issue-2076). `host_specs` owns production. `tower_checks` verifies the packages. Earlier, the macOS Arm64 0.0.10 package passed `ci/package_sandbox.sh` at `9d8169ee1`. Its first archive had SHA-256 `51fd658fe708311c11247b8380194376233a27000083e11b1e37ea078b9b9967`.
+The Cloudflare producer builds an image without registry credentials and saves a short-retention workflow artifact. A separate job runs only for `agent_sandbox-v*` tag pushes. It needs owner approval through the `sandbox-image-push` environment before it reads the temporary login. The environment currently holds the temporary login used for the staging push recorded above. The job rejects branch and manual workflow runs, validates the fixed `agent-rpc-worker` destination, and records the pushed digest. The Worker archive remains separate. Stable release verification and deployment remain incomplete.
 
 The later package run [49214751101](https://github.com/ewe-studios/ewe_platform/actions/runs/49214751101) passed for macOS Arm64, Linux AMD64, Linux Arm64, and Windows AMD64 at `a69e6e61e`. The Mac archive was replaced with the run output. All four package archives and their sidecars now match the run. The private draft release has 36 assets. Remote readback matches every GitHub digest and all 18 checksum sidecars. It contains no generated preset catalog or test key. No tag was pushed.
 
@@ -431,3 +499,14 @@ Four locked transport fakes and 12 native key-selection tests pass on Apple Sili
 The tests use fake credentials and send no requests to a live service.
 
 [Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+## Task 03 Firecracker recovery on 14 December 2026
+
+[Issue #1580](https://github.com/ewe-studios/ewe_platform/issues/1580) now has a recovery path for a surviving direct monitor.
+The [recovery checks](tasks/03-operator-and-runtime/task.md#firecracker-recovery-checks-for-1580) use the existing process file and saved guest endpoint.
+The manager reopens the record, checks guest readiness and stops the selected guest.
+
+Kiri on Linux Arm64 passes 33 Firecracker driver tests and seven manager restore tests.
+The driver tests include a real socket ownership check and a simulated monitor with a file record store.
+The published port test checks release on stop. It does not prove a live restart.
+The container lacks `/dev/kvm`. Verify the [guide](../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest) on a host that preserves a guest.

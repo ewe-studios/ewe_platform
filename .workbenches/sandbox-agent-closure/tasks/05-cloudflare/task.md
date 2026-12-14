@@ -61,3 +61,87 @@ All 11 visible instance records showed inactive. All six application placements 
 | `a0367f31-5ff2-4bc9-a110-5df0bee10f49` | HTTP 200 | HTTP 404 (1609) |
 
 The refreshed application inventory was empty. The cleanup called only the four application deletion endpoints.
+
+## Issue 952 local verification, 14 December 2026
+
+On Apple Silicon macOS, the library starts two simulated classes with different manifest digests.
+The test selects the product class first and then Alpine.
+It checks each service reply and recomputes each digest from a separate manifest file.
+Unknown images cause no start attempt. Repeated identifiers, repeated digests and missing pins fail registration.
+The deployment check confirms that Wrangler keeps each class pin and rejects invalid plans before deployment.
+
+- `cargo test --offline -p foundation_sandbox --features cloudflare,testing --test mod cloudflare::container::` passes all 12 tests.
+- `cargo test --offline -p foundation_deployment_cloudflare --test deploy_product each_class_keeps_its_registry_digest` passes.
+- The changed Rust files pass the format check. Both manifest digests match the independent file check.
+
+See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
+No hosted resources participate. The stock Worker exports one sandbox class. Hosted verification remains open.
+
+## Issue 953 local verification, 14 December 2026
+
+On Apple Silicon macOS, `cloudflare::container::terminal_stream_and_disconnect_policy` passes with the `cloudflare,testing` features.
+The fixture checks input, output, a resize, process exit, late input, termination and transfer of a live session.
+Without a provider, the library returns a typed capability error before execution.
+The [guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#interactive-terminals) describes the required provider.
+The stock Worker has no terminal provider. Hosted acceptance remains open.
+
+## Issue 954 local verification, 14 December 2026
+
+The owner receives the service reply. Missing owners, anonymous callers, foreign owners and the guest control port fail before container access.
+The WebAssembly check passes with `cloudflare,cloudflare-grants` for `wasm32-unknown-unknown`.
+All 14 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
+The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+Hosted verification remains open.
+
+## Issue 955 local verification, 14 December 2026
+
+The fixture streams a split archive between independent guest handles and applies the received bytes with the guest unpacker.
+The restored file contains `hello`. Its owner and group match the fixture, and its mode is `0640`.
+The runtime request returns `UnsupportedCapability` before execution.
+All 15 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
+The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+Hosted verification remains open.
+
+## Issue 956 local verification, 14 December 2026
+
+The allowed request and local redirect pass. A foreign host, changed port, credentials and foreign redirect fail before transport.
+The additional driver test rejects startup, wake and reattachment without confirmed enforcement.
+The broader local suite passes 109 of 110 checks twice. `driver_ignores_cpu_and_memory` expects eight virtual processors despite the limit of one.
+Issue 872 requires the limit check. The resource test is outside Task 05.
+All 16 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
+The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+Hosted verification remains open.
+
+## Issue 957 local verification, 14 December 2026
+
+The host stores two archive parts, reopens its saved record and restores the files under a fresh sandbox identifier.
+Another owner cannot restore or delete the objects. Corrupt data fails the digest check. Cleanup empties the fixture bucket.
+The additional outbound driver test passes. The R2 adapter passes the `wasm32-unknown-unknown` check with `cloudflare,cloudflare-grants`.
+All 17 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
+The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+Hosted verification remains open.
+
+## Final local check
+
+Commit `5c3ed00c2` passes the 18 focused tests and the deployment digest test.
+The final local Cloudflare suite passes 111 tests and fails one.
+Run `cargo test --offline -p foundation_sandbox --features cloudflare,testing --test mod cloudflare:: -- --skip e2e`.
+The only failure is `driver_ignores_cpu_and_memory` at `backends/foundation_sandbox/tests/cloudflare/driver.rs:338`.
+It requests eight virtual processors. The driver limits the count to one.
+The coordinator needs to track the test conflict with issue 872 separately.
+No hosted test, deployment, or release runs in this check.
+
+## Issue 952 shipped Worker verification
+
+The WebAssembly (Wasm) Worker exports the primary and alternate sandbox classes.
+The Worker selects a class by its configured image digest. The index routes later calls by sandbox identifier.
+The default Worker configuration still supports its existing image name.
+
+On Apple Silicon macOS, Miniflare and Kiri start two Linux containers through the built Worker.
+The local fixture verifies each image manifest and its matching engine image.
+The alternate class returns `alternate-fixture` from digest `sha256:00c60537f4201f1d2b2304ccabe79ca715721c756035d8e09d8db7656d2adf5f`.
+The primary class returns `primary-fixture` from digest `sha256:e562bcf0061bf09dca67b72c293d68db99728f41c59df2da022669a97a325b58`.
+The Worker rejects an unknown digest. Both Stop calls return status 200.
+The Wasm check, Worker bundle build, 15 native routing and class tests, and deployment digest test pass.
+
+See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) for the local check.

@@ -232,20 +232,15 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
         env:
           DOCKER_REPOSITORY: ${{ vars.SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY }}
-          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY }}
         run: |
           set -euo pipefail
           if [[ ! "$DOCKER_REPOSITORY" =~ ^docker\.io/[a-z0-9._-]+/[a-z0-9._-]+$ ]]; then
             echo '::error::Set SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY to a private Docker Hub repository.'
             exit 1
           fi
-          if [[ ! "$CLOUDFLARE_REPOSITORY" =~ ^registry\.cloudflare\.com/[a-z0-9]+/[a-z0-9._-]+$ ]]; then
-            echo '::error::Set SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY to a Cloudflare managed registry path.'
-            exit 1
-          fi
-          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
-            echo '::error::Set the scoped CLOUDFLARE_API_TOKEN secret before a stable Sandbox release.'
+          if [[ ! "$CLOUDFLARE_REPOSITORY" =~ ^registry\.cloudflare\.com/[a-f0-9]{32}/agent-rpc-worker$ ]]; then
+            echo '::error::Set SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY to the approved Cloudflare agent-rpc-worker repository.'
             exit 1
           fi
 
@@ -456,6 +451,8 @@ jobs:
         with:
           fetch-depth: 1
           submodules: false
+      - name: Install the pinned Protocol Buffers compiler
+        run: bash ci/install-pinned-protoc.sh
       - uses: actions/download-artifact@v8
         with:
           name: agent_sandbox-${{ needs.sandbox-plan.outputs.tag }}-${{ matrix.target }}
@@ -547,39 +544,33 @@ jobs:
           python3 ci/sandbox_preset_native_manifest.py create \
             --root "$PWD" --release-tag "$SANDBOX_TAG" --arch "$ARCH" \
             --dist "$PWD/dist" --output "$PWD/dist/native-$ARCH.json"
-      - name: Build and stage the Cloudflare worker container image
-        if: matrix.arch == 'x86_64' && vars.SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY != ''
+      - name: Build the Cloudflare Worker container image without credentials
+        if: matrix.arch == 'x86_64'
         shell: bash
         env:
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
-          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
-            echo '::error::Cloudflare image staging needs the scoped CLOUDFLARE_API_TOKEN secret.'
-            exit 1
-          fi
-          uses=$(find "$RUNNER_TEMP/guest" -maxdepth 1 -type f \
+          guest=$(find "$RUNNER_TEMP/guest" -maxdepth 1 -type f \
             -name "ewe_sandbox_slave-$SANDBOX_TAG-x86_64-unknown-linux-musl" -print -quit)
-          test -n "$uses" && test -s "$uses"
-          chmod 0755 "$uses"
-          python3 ci/verify_sandbox_guest.py x86_64 "$uses"
-          cp "$uses" infrastructure/sandbox_worker/agent_sandbox
-          chmod 0755 infrastructure/sandbox_worker/agent_sandbox
-          wrangler_version=$(python3 -c 'import tomllib; print(tomllib.load(open("ci/sandbox.toml", "rb"))["wrangler_version"])')
-          npm install --global "wrangler@$wrangler_version"
-          image_tag="preset-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}"
-          image="$CLOUDFLARE_REPOSITORY:$image_tag"
-          wrangler containers build infrastructure/sandbox_worker --tag "$image" --push
-          digest=$(docker image inspect --format '{{join .RepoDigests "\n"}}' "$image" |
-            awk -v prefix="$CLOUDFLARE_REPOSITORY@sha256:" 'index($0, prefix) == 1 { print; exit }')
-          [[ "$digest" =~ ^registry\.cloudflare\.com/[a-z0-9]+/[a-z0-9._-]+@sha256:[a-f0-9]{64}$ ]] || {
-            echo '::error::Cloudflare did not return a valid registry digest.'
-            exit 1
-          }
-          printf '%s\n' "$digest" > dist/cloudflare-image-ref.txt
-          rm -f infrastructure/sandbox_worker/agent_sandbox
+          test -n "$guest" && test -s "$guest"
+          chmod 0755 "$guest"
+          python3 ci/verify_sandbox_guest.py x86_64 "$guest"
+          context="$RUNNER_TEMP/cloudflare-worker-context"
+          mkdir -p "$context"
+          cp "$guest" "$context/agent_sandbox"
+          cp infrastructure/sandbox_worker/Dockerfile "$context/Dockerfile"
+          image_tag="preset-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          local_image="ewe-agent-rpc-worker:$image_tag"
+          docker build --platform linux/amd64 --tag "$local_image" "$context"
+          docker save --output "$RUNNER_TEMP/cloudflare-worker-image.tar" "$local_image"
+      - uses: actions/upload-artifact@v7
+        if: matrix.arch == 'x86_64'
+        with:
+          name: sandbox-worker-container-image
+          path: ${{ runner.temp }}/cloudflare-worker-image.tar
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@v7
         with:
           name: sandbox-preset-native-${{ matrix.arch }}
@@ -587,13 +578,90 @@ jobs:
             dist/agent-rpc-*.tar.gz*
             dist/native-${{ matrix.arch }}.json
             dist/docker-image-${{ matrix.arch }}.txt
-            dist/cloudflare-image-ref.txt
           if-no-files-found: error
+
+  sandbox-preset-worker-image:
+    name: Push the verified Worker image
+    needs: [sandbox-plan, sandbox-preset-native]
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/agent_sandbox-v') && vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY != '' }}
+    runs-on: ubuntu-24.04
+    environment:
+      name: sandbox-image-push
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: sandbox-worker-container-image
+          path: ${{ runner.temp }}/worker-image
+      - name: Configure non-persistent registry credentials
+        shell: bash
+        env:
+          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$CLOUDFLARE_REPOSITORY" =~ ^registry\.cloudflare\.com/[a-f0-9]{32}/agent-rpc-worker$ ]]; then
+            echo '::error::The configured Cloudflare destination is not the approved agent-rpc-worker repository.'
+            exit 1
+          fi
+          helper="$RUNNER_TEMP/docker-credential-cloudflare-push"
+          install -m 0755 ci/docker-credential-cloudflare-push "$helper"
+          printf '%s\n' "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker-config"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          python3 - "$DOCKER_CONFIG/config.json" <<'PYTHON'
+          import json
+          import sys
+          from pathlib import Path
+          Path(sys.argv[1]).write_text(json.dumps({"credHelpers": {
+              "registry.cloudflare.com": "cloudflare-push"
+          }}), encoding="utf-8")
+          PYTHON
+          printf 'DOCKER_CONFIG=%s\n' "$DOCKER_CONFIG" >> "$GITHUB_ENV"
+      - name: Push the image and record the registry digest
+        id: push
+        shell: bash
+        env:
+          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY }}
+          CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL: ${{ secrets.CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL" || {
+            echo '::error::The protected Cloudflare push credential is missing or expired.'
+            exit 1
+          }
+          image_tag="preset-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          image="ewe-agent-rpc-worker:$image_tag"
+          docker load --input "$RUNNER_TEMP/worker-image/cloudflare-worker-image.tar" >/dev/null
+          docker tag "$image" "$CLOUDFLARE_REPOSITORY:$image_tag"
+          if ! docker push "$CLOUDFLARE_REPOSITORY:$image_tag" > "$RUNNER_TEMP/cloudflare-push.log" 2>&1; then
+            echo '::error::Cloudflare rejected the Worker image push. Check the protected push credential and expiry.'
+            exit 1
+          fi
+          digest=$(sed -nE 's/.*digest: (sha256:[a-f0-9]{64}).*/\1/p' \
+            "$RUNNER_TEMP/cloudflare-push.log" | tail -n 1)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+            echo '::error::Cloudflare did not return a valid pushed image digest.'
+            exit 1
+          }
+          printf '%s@%s\n' "$CLOUDFLARE_REPOSITORY" "$digest" \
+            > "$RUNNER_TEMP/cloudflare-image-ref.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-preset-cloudflare-image-ref
+          path: ${{ runner.temp }}/cloudflare-image-ref.txt
+          if-no-files-found: error
+          retention-days: 1
 
   sandbox-preset-inputs:
     name: Assemble private version 6 preset inputs
-    needs: [sandbox-plan, sandbox-preset-native, sandbox]
-    if: ${{ (inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v')) && vars.SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY != '' && vars.SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY != '' }}
+    needs: [sandbox-plan, sandbox-preset-native, sandbox-preset-worker-image, sandbox]
+    if: ${{ startsWith(github.ref, 'refs/tags/agent_sandbox-v') && vars.SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY != '' && vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY != '' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -610,6 +678,10 @@ jobs:
         with:
           name: sandbox-preset-native-aarch64
           path: ${{ runner.temp }}/native-aarch64
+      - uses: actions/download-artifact@v8
+        with:
+          name: sandbox-preset-cloudflare-image-ref
+          path: ${{ runner.temp }}/cloudflare-image
       - uses: actions/download-artifact@v8
         with:
           name: sandbox-worker-archive
@@ -666,6 +738,7 @@ jobs:
         id: native
         env:
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
+          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY }}
         run: |
           set -euo pipefail
           mkdir -p dist preset-inputs/archives
@@ -677,13 +750,17 @@ jobs:
             --input "$RUNNER_TEMP/native-x86_64/native-x86_64.json" \
             --input "$RUNNER_TEMP/native-aarch64/native-aarch64.json" \
             --output "$RUNNER_TEMP/native.json"
-          python3 - "$RUNNER_TEMP/native-x86_64/cloudflare-image-ref.txt" <<'PYTHON'
+          python3 - "$RUNNER_TEMP/cloudflare-image/cloudflare-image-ref.txt" <<'PYTHON'
           from pathlib import Path
+          import os
           import re
           import sys
           ref = Path(sys.argv[1]).read_text(encoding="ascii").strip()
-          if not re.fullmatch(r"registry\.cloudflare\.com/[a-z0-9]+/[a-z0-9._-]+@sha256:[a-f0-9]{64}", ref):
-              raise SystemExit("Cloudflare Worker image reference is not digest-pinned")
+          repository = os.environ["CLOUDFLARE_REPOSITORY"]
+          if not re.fullmatch(r"registry\.cloudflare\.com/[a-f0-9]{32}/agent-rpc-worker", repository):
+              raise SystemExit("Cloudflare Worker destination is not the approved repository")
+          if not re.fullmatch(re.escape(repository) + r"@sha256:[a-f0-9]{64}", ref):
+              raise SystemExit("Cloudflare Worker image reference does not match its destination digest")
           PYTHON
           for archive in dist/agent-rpc-*.tar.gz; do
             cp "$archive" "$archive.sha256" preset-inputs/archives/
@@ -696,7 +773,7 @@ jobs:
           toolchain=$(cat ci/release-rust-toolchain)
           rustup toolchain install "$toolchain" --profile minimal --no-self-update
           docker_image=$(cat "$RUNNER_TEMP/docker-image-ref.txt")
-          worker_image=$(cat "$RUNNER_TEMP/native-x86_64/cloudflare-image-ref.txt")
+          worker_image=$(cat "$RUNNER_TEMP/cloudflare-image/cloudflare-image-ref.txt")
           cargo "+$toolchain" run --locked --profile uat -p foundation_ci -- \
             sandbox-preset-manifest --dir dist --tag "$SANDBOX_TAG" \
             --docker-image "$docker_image" --worker-image "$worker_image" \
@@ -704,7 +781,7 @@ jobs:
             --out preset-inputs/presets.json
           test "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))) )' preset-inputs/presets.json)" -eq 7
           cp "$RUNNER_TEMP/docker-image-ref.txt" preset-inputs/docker-image-ref.txt
-          cp "$RUNNER_TEMP/native-x86_64/cloudflare-image-ref.txt" preset-inputs/cloudflare-image-ref.txt
+          cp "$RUNNER_TEMP/cloudflare-image/cloudflare-image-ref.txt" preset-inputs/cloudflare-image-ref.txt
           cp "$RUNNER_TEMP/native.json" preset-inputs/native-presets.json
           printf '{"source_commit":"%s","release_tag":"%s"}\n' \
             "$GITHUB_SHA" "$SANDBOX_TAG" > preset-inputs/source.json
@@ -801,7 +878,7 @@ jobs:
             dist/sandbox-named-host-slave-examples.tar.gz*
           if-no-files-found: error
 
-  # backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md
+  # Guide: backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md
   sandbox-proof:
     name: Boot installed sandbox release artifacts
     needs: [sandbox-plan, sandbox-catalog, sandbox-preset-inputs]

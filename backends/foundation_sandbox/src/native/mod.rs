@@ -46,6 +46,8 @@ mod publication;
 
 /// Native host configuration, process and socket access.
 pub mod host;
+#[cfg(all(target_os = "linux", feature = "firecracker"))]
+mod recovered_process;
 
 /// Select the local operator facilities supported by the host.
 pub mod operator;

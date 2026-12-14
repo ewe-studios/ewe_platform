@@ -137,6 +137,22 @@ pub fn route(path: &str, body: &[u8]) -> SandboxResult<RouteTarget> {
     unknown_method()
 }
 
+/// Read the root filesystem from a Create message or Connect frame.
+///
+/// # Errors
+/// Return an invalid specification error if the message is malformed.
+pub fn create_rootfs(body: &[u8]) -> SandboxResult<crate::shared::spec::RootFs> {
+    serde_json::from_slice::<crate::shared::rpc::messages::CreateRequest>(message_of(body))
+        .map(|request| request.spec.rootfs)
+        .map_err(|error| {
+            SandboxError::InvalidSpec {
+                field: "create".into(),
+                reason: error.to_string(),
+            }
+            .into()
+        })
+}
+
 /// The error of a path that is not a method of the two services.
 fn unknown_method() -> crate::shared::error::SandboxResult<RouteTarget> {
     Err(SandboxError::NotFound {

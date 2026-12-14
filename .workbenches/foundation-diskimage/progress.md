@@ -8,6 +8,18 @@ Continue the approved [Task 02](tasks/02-integrate-sandbox-import/task.md) in th
 The owner approved revision `6a835841f268de7a876a30ca029164f596a55f27` on 13 December 2026.
 The integration source is candidate `eb8ee827c` on master base `e3772ac4d`.
 
+### Public disk dependencies for #2288
+
+The owner approved publication of `foundation_diskimage` 0.0.1 and the signed timestamp reader on 14 December 2026.
+The clean source starts at consolidated candidate `67aca7e2a`.
+The reader package is `foundation_ext4_view` 1.0.1 and keeps the Rust library name `ext4_view`.
+The package manifests, provenance, and locks are ready on this branch.
+The reader passes 58 tests and 2 documentation tests.
+The disk builder passes 13 acceptance tests, including the pre-epoch fractional timestamp case.
+The reader archive includes 50 files and passes package verification and the publication dry run.
+The disk builder package still needs registry resolution after the reader package is published.
+Next, commit and push the verified files, confirm the remote commit, publish the reader, then verify and publish the builder.
+
 ## Importer async boundary repair
 
 On 14 December 2026, branch `fix/2260-importer-async` starts from master revision `c090346bc`.

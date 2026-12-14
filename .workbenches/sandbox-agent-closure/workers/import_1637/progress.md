@@ -23,7 +23,7 @@ Keep issues for branch-only fixes open until master verification passes. Issues 
 | [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Open | Topic fix and separate-context CLI test pass; await master verification. See [context export verification](#sandboxfile-export-context-on-14-december-2026). | Sandboxfile export fails when the context differs from the working directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Closed | Completed on master #2172. Native macOS, Linux, and Windows each pass 41 checks. Measured peak is 128 KiB per operation. | Bound memory use in BlobDelta file operations |
 | [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) | low | Open | Tower implementation is commit [`0242ad2e1`](https://github.com/ewe-studios/ewe_platform/commit/0242ad2e1). Receipt-limit tests pass; await master verification. See [receipt-limit verification](#verification-receipt-limit-configuration-on-14-december-2026). | Configure the image verification receipt size limit |
-| [#2275](https://github.com/ewe-studios/ewe_platform/issues/2275) | low | Open | Topic link repair passes the spec 77 document check; await master verification. | Repair spec 77 links to sandbox examples |
+| [#2275](https://github.com/ewe-studios/ewe_platform/issues/2275) | low | Closed | Master `673cf2719` has all five repaired links; the 49-file local-target scan finds no missing paths. | Repair spec 77 links to sandbox examples |
 | [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194) | high | Closed | Master includes the protected-home workflow. Replacement rehearsal `49106191533` passes the protected-home boot. See [hosted release verification](#hosted-release-verification-on-14-december-2026). | Use a protected home in the privileged sandbox release proof |
 
 ### Image import and storage
@@ -367,3 +367,15 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The 120-second override passes all 18 Linux Arm64 execution tests. An emulated Linux AMD64 run has 65 passes and three separate confinement failures.
 - The emulated run reports no deadline failure. Current confinement failures remain visible.
 - The initial review keeps the synchronous snapshot and calls for a separate current-state inspection. The proof is above.
+
+### Issue 1137 emulation follow-up, 14 December 2026
+
+The shared code still uses the configured five-second default for remote calls.
+The slave test client uses a 60-second default and accepts `EWE_SANDBOX_TEST_RPC_TIMEOUT_SECONDS`.
+The Linux slave falls back to a manual guest-root walk when `openat2` returns `ENOSYS`.
+These fixes are present in the current master tree. This worktree has no changes to those files.
+The prior AMD64 emulation summary reports 65 passes, three confinement failures, and no deadline failure.
+It has no exact source revision or raw run log, so it cannot close the emulation acceptance.
+The Mac has no `qemu-x86_64` executable. The Kiri ARM64 Docker daemon has an active Rust container.
+Tower runs native AMD64 and does not reproduce AMD64 emulation on ARM64.
+No assigned idle emulation lane is recorded. Keep #1137 open until a fresh emulated run records the exact revision and results.

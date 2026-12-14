@@ -419,6 +419,19 @@ fn word(file: &mut File, offset: u64) -> u32 {
     u32::from_le_bytes(bytes)
 }
 
+#[test]
+#[traced_test]
+fn preserves_pre_epoch_fractional_timestamp() {
+    let mut archive = Archive::new();
+    archive.pax(&[("mtime", b"-1.5")]).file(b"dated", b"data");
+
+    let case = ImageCase::new();
+    let (_, image) = case.build(vec![layer(archive.finish())]);
+    let modified = image.metadata("/dated").unwrap().modified();
+    assert_eq!(modified.seconds(), -2);
+    assert_eq!(modified.nanoseconds(), 500_000_000);
+}
+
 const CAPABILITY: &[u8] = &[1, 0, 0, 2, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 const ACL: &[u8] = &[
     2, 0, 0, 0, 1, 0, 7, 0, 255, 255, 255, 255, 4, 0, 5, 0, 255, 255, 255, 255, 32, 0, 1, 0, 255,

@@ -492,6 +492,10 @@ impl SandboxHandle {
     /// image manifest or the manifest has no command, or the error of the
     /// slave call.
     pub async fn start_cmd(&self) -> SandboxResult<ExecHandle> {
+        self.exec(self.image_command()?).await
+    }
+
+    fn image_command(&self) -> SandboxResult<Command> {
         let manifest = self
             .ops
             .manifest()
@@ -499,11 +503,14 @@ impl SandboxHandle {
                 field: "cmd".to_string(),
                 reason: "the sandbox has no image manifest".to_string(),
             })?;
-        let argv = manifest.cmd.ok_or_else(|| SandboxError::InvalidSpec {
-            field: "cmd".to_string(),
-            reason: "the image manifest has no command".to_string(),
-        })?;
-        self.exec(Command::new(argv)).await
+        let argv = manifest
+            .cmd
+            .filter(|argv| !argv.is_empty())
+            .ok_or_else(|| SandboxError::InvalidSpec {
+                field: "cmd".to_string(),
+                reason: "the image manifest has no command".to_string(),
+            })?;
+        Ok(Command::new(argv))
     }
 
     /// Runs one command and captures its output, up to `max_captured_output`

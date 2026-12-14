@@ -627,7 +627,7 @@ The signed assets are staged in private draft release 481109904. The updated wor
 |---|---|---|
 | [#2286](https://github.com/ewe-studios/ewe_platform/issues/2286) | Agent specifications | Apply the pinned formatter to the reactor completion match in a separate change. |
 | [#2287](https://github.com/ewe-studios/ewe_platform/issues/2287) | Agent specifications | Verify local image command fallback and cleanup with the operator fixture. |
-| [#2288](https://github.com/ewe-studios/ewe_platform/issues/2288) | Agent specifications | Sandbox packaging needs the private disk builder decision and a public signed timestamp reader. |
+| [#2288](https://github.com/ewe-studios/ewe_platform/issues/2288) | Tower checks | Verify the published disk packages and the public signed timestamp reader with the sandbox consumer. |
 | [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) | Agent specifications | Verify core and macros together at 0.0.28, and native APIs at 0.0.19. |
 | [#2290](https://github.com/ewe-studios/ewe_platform/issues/2290) | Agent specifications | Keep workspace tests and repair their package dependency declarations. |
 | [#2292](https://github.com/ewe-studios/ewe_platform/issues/2292) | Agent specifications | Track the three withdrawn Serde 1.0.229 pins with resolver issue #447. |
@@ -935,3 +935,24 @@ The old 0.1 line remains available for consumers of its public transport types.
 The platform package uses the Docker feature in verification.
 
 [Docker and platform package source](https://github.com/ewe-studios/ewe_platform/commit/a9128b5d792d7a511a358321745a1b2fd66bca1b)
+
+## Verify local image commands
+
+Apple Silicon passes two command-line cases on unmodified master `673cf2719`.
+They verify image import, listing, local command execution and removal.
+They also verify a tar import with no available Docker client.
+
+The same check with the #2287 patch passes all three cases.
+It verifies the stored command, explicit override and cleanup after a missing command.
+The probe uses a simulated guest and fake Docker services.
+
+[Issue #997](https://github.com/ewe-studios/ewe_platform/issues/997) · [Issue #1572](https://github.com/ewe-studios/ewe_platform/issues/1572) · [Issue #2287](https://github.com/ewe-studios/ewe_platform/issues/2287)
+
+## Publish Sandbox 0.0.10
+
+The registry archive matches the reviewed package from the consolidated source.
+The archive contains 445 files.
+
+- [Consolidated package source](https://github.com/ewe-studios/ewe_platform/commit/08011897d7e08ca01e809fb296574e36dee972f5)
+- [Sandbox 0.0.10](https://crates.io/crates/foundation_sandbox/0.0.10)
+- SHA-256 `4b689160a1305f3765fa4bfd103fbc373937951ff0c12ff08e729a5b9681b194`

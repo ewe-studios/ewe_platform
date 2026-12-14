@@ -4,13 +4,14 @@ use std::sync::Arc;
 
 use clap::Parser as _;
 use foundation_context::Ctx;
+use foundation_deployment_docker::generated::json::ImageConfig;
 use foundation_sandbox::cli::sandbox::{
     self, LocalSandboxCommandEnv, LocalSandboxCommands, SandboxCli,
 };
 use foundation_sandbox::native::docker::api::DockerApi;
 use foundation_sandbox::shared::{
     control::{
-        testing::{ScriptedSlave, SimDriver, SlaveCall},
+        testing::{ScriptedSlave, SimDriver, SlaveCall, SubstrateOp},
         SandboxProvider,
     },
     error::{SandboxError, SandboxResult},
@@ -50,23 +51,23 @@ async fn invoke(ctx: &Ctx, args: &[&str]) -> i32 {
     sandbox::run(ctx.clone(), cli).await
 }
 
-#[test]
-fn cli_image_flow() {
+const IMAGE_COMMAND: &[&str] = &["/bin/echo", "from the image"];
+
+fn image_harness(seed: u64, exit: i32) -> (Harness, Arc<ScriptedSlave>) {
     assert!(
         std::env::var_os("EWE_SANDBOX_CONNECT").is_none(),
         "the local CLI fixture must have no remote endpoint"
     );
-    let _serial = crate::control::support::serial();
     let slave = Arc::new(ScriptedSlave::new());
     slave.with_exec_events(vec![
         ExecEventKind::Started { pid: 42 },
         ExecEventKind::Exit {
-            code: Some(7),
+            code: Some(exit),
             signal: None,
         },
     ]);
     let harness = Harness::build(
-        997,
+        seed,
         Arc::new(SimDriver::new(DriverId::Firecracker)),
         &slave,
         FakeDockerApi::new(),
@@ -77,10 +78,38 @@ fn cli_image_flow() {
     harness
         .docker
         .set_export(ExportBody::Bytes(archive_bytes()));
+    harness.docker.set_image_config(
+        IMAGE,
+        ImageConfig {
+            entrypoint: Some(
+                IMAGE_COMMAND
+                    .iter()
+                    .map(|value| (*value).to_string())
+                    .collect(),
+            ),
+            ..ImageConfig::default()
+        },
+    );
+    (harness, slave)
+}
+
+#[test]
+fn cli_image_flow() {
+    let _serial = crate::control::support::serial();
+    let (harness, slave) = image_harness(997, 7);
     const TAG: &str = "cli-image-flow";
     const COMMAND: &[&str] = &["/bin/echo", "fixture"];
-
     crate::pool::block_on(async {
+        assert_eq!(invoke(&harness.ctx, &["run"]).await, 64);
+        let remote = format!(
+            "unix:{}",
+            harness.directory.path().join("missing.sock").display()
+        );
+        assert_eq!(
+            invoke(&harness.ctx, &["run", "--connect", &remote, "--image", TAG]).await,
+            64
+        );
+        assert_eq!(harness.driver.launch_calls(), 0);
         assert_eq!(
             invoke(&harness.ctx, &["image", "import", "invalid"]).await,
             64
@@ -147,7 +176,37 @@ fn cli_image_flow() {
 }
 
 #[test]
+fn cli_run_uses_the_manifest_command() {
+    let _serial = crate::control::support::serial();
+    let (harness, slave) = image_harness(2287, 9);
+    const TAG: &str = "manifest-command";
+    let source = format!("docker:{IMAGE}");
+
+    crate::pool::block_on(async {
+        assert_eq!(
+            invoke(
+                &harness.ctx,
+                &["image", "import", &source, "--tag", TAG, "--size-mib", "64"],
+            )
+            .await,
+            0
+        );
+        assert_eq!(
+            invoke(&harness.ctx, &["run", "--image", TAG, "--network", "none"]).await,
+            9
+        );
+        assert!(slave
+            .calls()
+            .iter()
+            .any(|call| matches!(call, SlaveCall::Exec { argv, .. } if argv == IMAGE_COMMAND)));
+        assert_eq!(slave.call_count("shutdown"), 1);
+        assert_eq!(invoke(&harness.ctx, &["image", "rm", TAG]).await, 0);
+    });
+}
+
+#[test]
 fn cli_tar_does_not_require_a_docker_client() {
+    assert!(std::env::var_os("EWE_SANDBOX_CONNECT").is_none());
     let _serial = crate::control::support::serial();
     let harness = Harness::new(1572);
     let archive = harness.directory.path().join("fixture.tar");
@@ -191,6 +250,11 @@ fn cli_tar_does_not_require_a_docker_client() {
             .await
             .is_ok());
         assert_eq!(harness.create_calls(), 0);
+        assert_eq!(
+            invoke(&harness.ctx, &["run", "--image", "tar-fixture"]).await,
+            64
+        );
+        assert_eq!(harness.driver.substrate().op_count(SubstrateOp::Kill), 1);
         assert_eq!(
             invoke(&harness.ctx, &["image", "rm", "tar-fixture"]).await,
             0

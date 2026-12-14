@@ -86,6 +86,22 @@ flowchart LR
     A -->|Local deployment credential| H[Owner deploys separately]
 ```
 
+### Registry credential validation for issue 2076
+
+Use the documented Cloudflare response fields. Treat the registry password as a secret with no required internal format.
+Bind the response to the local push-only request. Limit the lifetime to 129600 minutes (90 days).
+Accept only a successful response to the helper's own push-only request.
+Check the login at the fixed registry root before storage. Reject redirects.
+The registry uses Basic authentication. This check confirms login only.
+Use the requested duration to set a local deadline. Reject any explicit conflicting rights or expiry.
+Only the protected release upload tests actual push access.
+Do not upload, download, or list images during validation.
+Use simulated replies to test each failure and the protected secret transfer.
+Report the failed step without credentials. Keep live issuance separate from these tests.
+The [Cloudflare credential response](https://developers.cloudflare.com/api/containers/registries/credentials/methods/generate/) does not document returned permissions or expiry.
+The [Docker registry authentication guide](https://docs.docker.com/reference/api/registry/auth/) describes opaque bearer tokens and operation-specific scopes.
+These checks support login validation only, not independent proof of registry rights or expiry.
+
 ### Worker assignments
 
 - `host_specs` owns the release workflow, the isolated upload job, the guide and integration into pull request 2291.
@@ -96,19 +112,36 @@ flowchart LR
 ### Release requirements
 
 1. Request only `push` from the [Cloudflare managed registry](https://developers.cloudflare.com/api/containers/registries/credentials/methods/generate/).
-2. Require a positive lifetime in minutes. Reject other registries and unexpected permissions.
+2. Request 129600 minutes. Reject another registry or a response that conflicts with the request.
 3. Keep the issuing credential outside GitHub. Never use automatic login discovery or store secrets in files or logs.
 4. Store only the temporary registry login in a protected GitHub environment.
 5. Restrict the upload job to authorized releases and the configured account's `agent-rpc-worker` image.
 6. Give build jobs, pull requests and untrusted branches no access to the registry login.
 7. Push the image and record its content digest from the upload result. Do not pull or list images.
 8. Give the workflow no Cloudflare account token, deployment rights, deletion rights or credential renewal function.
-9. Stop publication if the login expires, authorization fails or the upload returns no valid digest.
+9. Stop publication if the local deadline elapsed, login fails or the upload returns no valid digest.
 10. Keep package checks available without credentials. Never count these checks as a successful registry upload.
 11. Keep Docker Hub credentials separate. Do not use them to bypass Cloudflare permission checks.
 
 The registry issues the permission for a registry domain.
 The workflow must check the destination separately. Do not assume the registry restricts the login to one image.
+
+Use repository variable `SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY` for the Cloudflare image destination.
+Do not reuse `SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY`.
+Master still uses that older variable in an unprotected release job with a Cloudflare account token.
+Keep the new variable name exclusive to the protected `sandbox-image-push` workflow in this follow-up.
+Before setting the variable, verify that master does not reference its name.
+Set it only to the approved `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker` destination.
+The variable contains no credential. Keep the protected environment secret separate from this variable.
+
+### One staging upload on 14 December 2026
+
+The local Kiri build used source `570a25b7c9dec17cfca52b58b7384f33ff431dbd`.
+The verified image tag is `staging-2321-570a25b7c9de-20261214`.
+The owner-approved local push returned registry digest `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
+The protected environment now holds a temporary login with a local deadline of 14 March 2027.
+No secret value is recorded. No stable release tag, hosted release, or Worker deployment ran.
+The stable-tag producer and version 6 catalog remain open.
 
 ### Acceptance checks
 
@@ -120,7 +153,7 @@ Scenario: Push one release image
   And the workflow performs no deployment or account operation
 
 Scenario: Reject unsafe or unusable credentials
-  Given a missing, expired, invalid or excessive credential
+  Given a missing login, a failed login, a response mismatch or an elapsed local deadline
   When the release job requests publication
   Then publication stops without a broader credential
   And the logs contain no credential values
@@ -132,7 +165,7 @@ Scenario: Check a package without secrets
 ```
 
 Record the test platform and outcomes in the release guide and workbench.
-Keep live verification open until the owner supplies the temporary registry login and the release job verifies the upload.
+Keep the stable release gate open until the producer creates the version 6 catalog and all source-matched checks pass.
 
 ## Containment acceptance
 
