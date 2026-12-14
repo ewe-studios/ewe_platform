@@ -1852,3 +1852,10 @@ A root workspace lock check does not validate those files.
 Run locked, offline Cargo metadata on each affected root and refresh only the stale lockfiles.
 The six sandbox and agent graphs now resolve the same P-256 0.14.0 version as the main workspace.
 The `jwt-simple` dependency still retains the older curve family in the checked graphs.
+
+## Secure key transport and live proof
+
+The local Google Cloud job tests the same secure transport that a live endpoint needs.
+It proves certificate checks, endpoint constraints and token redaction with a fake credential.
+The historical live cloud test exercises the REST backend.
+Keep the secure gRPC live acceptance separate from the transport fix.

@@ -1003,3 +1003,12 @@ The locked, offline runs use unmodified [master ff0e58a2](https://github.com/ewe
 The checks cover independent selection, preflight before provisioning, skipped proof, and one cleanup per test.
 They use fake credentials and resources.
 GitHub closes [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) and [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133).
+
+## Master transport and feature acceptance
+
+All 20 locked native HTTP/2 streaming tests pass on Apple Silicon with macOS 27.2.1.
+The exact-master hosted Google Cloud job passes five TLS fixtures and one emulator regression.
+[#1577](https://github.com/ewe-studios/ewe_platform/issues/1577) and [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) close.
+The Google Cloud live gRPC acceptance remains open. No live credential is used in this verification.
+
+[Master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868) · [Hosted Google Cloud tests](https://github.com/ewe-studios/ewe_platform/actions/runs/49325908069)
