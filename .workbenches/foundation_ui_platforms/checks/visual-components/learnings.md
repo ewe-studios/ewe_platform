@@ -67,6 +67,12 @@ Local actions and negotiated server replies use the same desktop restoration pat
 The desktop application shares named server image assets through its launch configuration.
 Server content uses only exact keys in that registry. The application keeps an independent resolver for local views.
 
+Responsive Tabs uses the desktop layout breakpoint and the caller's narrow count.
+The wide strip and More share one named command for each tab. The host moves focus when a resize hides its current target.
+GPUI's simulated resize callback tries to borrow the application again. The test uses the documented bounds-change entry point after resizing.
+The grouped Sidebar keeps its named route keys and labels. The expanded sidebar displays its header and footer.
+The palette fixture sends the same theme utilities as the desktop launcher and reads the painted values from the scene.
+
 [Desktop direction input issue #2349](https://github.com/ewe-studios/ewe_platform/issues/2349)
 [Picture caption issue #2352](https://github.com/ewe-studios/ewe_platform/issues/2352)
 [Desktop layout gesture issue #2353](https://github.com/ewe-studios/ewe_platform/issues/2353)
@@ -82,3 +88,7 @@ Server content uses only exact keys in that registry. The application keeps an i
 [Marker motion issue #2378](https://github.com/ewe-studios/ewe_platform/issues/2378)
 [Named desktop route history issue #2382](https://github.com/ewe-studios/ewe_platform/issues/2382)
 [Registered server image keys issue #2384](https://github.com/ewe-studios/ewe_platform/issues/2384)
+[Responsive desktop tabs issue #2387](https://github.com/ewe-studios/ewe_platform/issues/2387)
+[Nested sidebar routes issue #2388](https://github.com/ewe-studios/ewe_platform/issues/2388)
+[Description list border issue #2389](https://github.com/ewe-studios/ewe_platform/issues/2389)
+[Desktop system menu issue #2390](https://github.com/ewe-studios/ewe_platform/issues/2390)

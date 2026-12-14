@@ -318,7 +318,7 @@ impl Notification {
                 status(
                     key.clone().into(),
                     label.clone(),
-                    "notification",
+                    "notification live-region-polite",
                     label.clone(),
                 )
             }));

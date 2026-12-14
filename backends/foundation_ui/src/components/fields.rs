@@ -938,6 +938,12 @@ pub struct ColorChannelLabels {
     pub blue: HtmlText,
 }
 
+/// Identifies the text that shows the current local palette preview.
+pub const COLOR_PREVIEW_CLASS: &str = "color-preview";
+
+/// Carries the color value of a named desktop swatch wrapper.
+pub const COLOR_SWATCH_PREFIX: &str = "color-swatch-";
+
 /// A named palette and hexadecimal color field with a separate preview value.
 #[derive(Clone, Debug)]
 pub struct ColorPicker {
@@ -1063,22 +1069,57 @@ impl ColorPicker {
         &self,
         swatches: impl IntoIterator<Item = (impl AsRef<str>, impl Into<HtmlText>, RgbColor)>,
     ) -> Html {
+        self.render_swatches(swatches, None)
+    }
+
+    /// Render a preview that follows native desktop swatch hover without sending an action.
+    #[must_use]
+    pub fn render_hover_palette(
+        &self,
+        swatches: impl IntoIterator<Item = (impl AsRef<str>, impl Into<HtmlText>, RgbColor)>,
+        preview_label: impl Into<HtmlText>,
+    ) -> Html {
+        self.render_swatches(swatches, Some(preview_label.into()))
+    }
+
+    fn render_swatches(
+        &self,
+        swatches: impl IntoIterator<Item = (impl AsRef<str>, impl Into<HtmlText>, RgbColor)>,
+        preview_label: Option<HtmlText>,
+    ) -> Html {
         let mut picker = named("Stack", self.name.clone(), Some(self.label.clone()));
         let field = TextInput::new(format!("{}-value", self.name), self.label.clone())
             .with_submit(self.action.clone())
             .render(self.draft.clone());
         picker.children.push(field);
+        let hover_enabled = preview_label.is_some();
+        if let Some(label) = preview_label {
+            let mut display = text(self.displayed().to_string().into());
+            display.attributes.extend([
+                ("id".into(), format!("{}-preview", self.name).into()),
+                ("a11y_label".into(), label),
+                ("class".into(), COLOR_PREVIEW_CLASS.into()),
+            ]);
+            picker.children.push(display);
+        }
         picker
             .children
             .extend(swatches.into_iter().map(|(key, label, color)| {
-                Button::new(
-                    format!("{}-{}", self.name, key.as_ref()),
-                    label,
-                    self.action.clone(),
-                )
-                .with_value(color.to_string())
-                .with_selected(self.committed == color)
-                .render(true)
+                let name = format!("{}-{}", self.name, key.as_ref());
+                let swatch = Button::new(name.clone(), label, self.action.clone())
+                    .with_value(color.to_string())
+                    .with_selected(self.committed == color)
+                    .render(true);
+                if !hover_enabled {
+                    return swatch;
+                }
+                let mut source = named("Stack", format!("{name}-hover"), None);
+                source.attributes.push((
+                    "class".into(),
+                    format!("{COLOR_SWATCH_PREFIX}{:06x}", color.0).into(),
+                ));
+                source.children.push(swatch);
+                source
             }));
         picker
     }

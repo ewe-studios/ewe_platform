@@ -224,3 +224,64 @@ async fn message_viewport_preserves_a_named_row_offset_after_prepending() {
         before.top()
     );
 }
+
+// WHY: Streaming must preserve the position of an earlier named row.
+// WHAT: Append two chunks to one response, then compare text, identity, and viewport bounds.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn catalog_last_column_stream_keeps_the_same_named_reading_position() {
+    use foundation_ui_native::{
+        desktop::{px, size, HeadlessDesktop},
+        EventInput,
+    };
+    use foundation_ui_wire::OwnedFrame;
+
+    let mut messages = MessageScroller::new(
+        "conversation",
+        (0..20).map(|i| (format!("message-{i}"), format!("Message {i}"))),
+    );
+    assert!(messages.reading("message-5"));
+    let before = messages.render();
+    let (_, view, limits) = mount(html! { <Stack height="90">{before}</Stack> }).await;
+    assert!(messages.append_chunk("message-19", " streamed"));
+    assert!(messages.append_chunk("message-19", " response"));
+    assert_eq!(messages.reading_key(), Some("message-5"));
+    let after = messages.render();
+    let (core, _, _) = mount(html! { <Stack height="90">{after}</Stack> }).await;
+    let bytes = core
+        .trigger(
+            "host:desktop_content_fixture".into(),
+            EventInput::receiving_view(),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    let frame = OwnedFrame::new(bytes, &limits).expect("New desktop view");
+    let mut shape = view.clone();
+    shape.apply_frame(&frame, &limits).unwrap();
+    let answer = find(shape.root(), "message-19").unwrap();
+    assert_eq!(answer.name(), Some("message-19"));
+    assert_eq!(answer.text(), Some("Message 19 streamed response"));
+    assert_eq!(
+        find(shape.root(), "conversation").unwrap().children().len(),
+        20
+    );
+
+    let mut desktop = HeadlessDesktop::open(view, size(px(320.), px(120.)));
+    desktop.scroll_to_offset("conversation", px(-78.));
+    let before = desktop
+        .named_bounds("message-5")
+        .expect("Visible named row");
+    assert!(before.top() >= px(0.) && before.bottom() <= px(90.));
+
+    desktop
+        .apply_frame(&frame, &limits)
+        .expect("Replace conversation view");
+    assert_eq!(
+        desktop
+            .named_bounds("message-5")
+            .expect("Retained row")
+            .top(),
+        before.top()
+    );
+}

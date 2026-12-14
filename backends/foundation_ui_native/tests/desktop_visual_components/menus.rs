@@ -422,3 +422,52 @@ async fn nested_menu_keys_restore_focus_and_share_the_shortcut_action() {
     );
     assert_eq!(host.named_text("count").as_deref(), Some("2"));
 }
+
+// WHY: A launched native menu must use its named command and respect current availability.
+// WHAT: Install its projected menu tree, then dispatch enabled and disabled actions through GPUI.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn native_menu_installs_the_projected_menu_and_dispatches_one_nested_action() {
+    use foundation_resources::BundledLaunchAssets;
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop, LaunchAssets};
+    use gpui::OwnedMenuItem;
+
+    let (core, view) = mount(Kind::Native).await;
+    let mut launch = LaunchAssets::new(
+        BundledLaunchAssets {
+            png: include_bytes!("../acceptance/hello/app/public/splash.png"),
+            light: 0,
+            dark: 0,
+        },
+        "Native menu",
+    )
+    .with_system_menus([native_menu()]);
+    let mut host = HeadlessDesktop::open_with_core(view, Some(core), size(px(640.), px(360.)));
+    host.install_system_menus(&mut launch);
+    assert!(host.focus_named("menu-trigger"));
+    let menus = host.system_menus();
+    let [export] = menus.as_slice() else {
+        panic!("Expected the desktop Export menu")
+    };
+    let [OwnedMenuItem::Submenu(formats)] = export.items.as_slice() else {
+        panic!("Expected nested formats")
+    };
+    let [OwnedMenuItem::Action {
+        action: enabled,
+        checked: true,
+        disabled: false,
+        ..
+    }, OwnedMenuItem::Action {
+        action: locked,
+        disabled: true,
+        ..
+    }] = formats.items.as_slice()
+    else {
+        panic!("Expected one checked command and one locked command")
+    };
+    host.dispatch_action(locked.boxed_clone());
+    assert_eq!(host.named_text("count").as_deref(), Some("0"));
+    host.dispatch_action(enabled.boxed_clone());
+    assert_eq!(host.named_text("result").as_deref(), Some("PDF selected"));
+    assert_eq!(host.named_text("count").as_deref(), Some("1"));
+}

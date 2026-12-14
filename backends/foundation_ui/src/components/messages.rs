@@ -1,6 +1,11 @@
 //! Named message content, attachment actions, and document state.
 
-use alloc::{borrow::Cow, format, string::String, vec::Vec};
+use alloc::{
+    borrow::Cow,
+    format,
+    string::{String, ToString},
+    vec::Vec,
+};
 use core::ops::Range;
 
 use foundation_ui_traits::{Html, HtmlText};
@@ -190,6 +195,12 @@ impl DiffLine {
     }
 }
 
+/// Marks a named document whose text can be selected and copied.
+pub const SELECTABLE_DOCUMENT_CLASS: &str = "selectable-document";
+
+/// Marks the selected change in a rendered diff.
+pub const DIFF_CURRENT_CLASS: &str = "diff-current";
+
 /// A named ordered diff with navigation between changes.
 #[derive(Clone, Debug)]
 pub struct Diff {
@@ -247,17 +258,64 @@ impl Diff {
         index
     }
 
+    /// Render named change controls around the ordered diff.
+    #[must_use]
+    pub fn render_navigation(
+        &self,
+        previous: impl Into<HtmlText>,
+        next: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Html {
+        let action = action.into();
+        let first = self.current.unwrap_or(self.lines.len());
+        let next_start = self.current.map_or(0, |index| index + 1);
+        let previous_available = self.lines[..first]
+            .iter()
+            .any(|line| line.change != Change::Context);
+        let next_available = self.lines[next_start..]
+            .iter()
+            .any(|line| line.change != Change::Context);
+        let mut view = named("Stack", format!("{}-navigation", self.name), None);
+        view.children.extend([
+            self.render_lines(true),
+            Button::new(format!("{}-previous", self.name), previous, action.clone())
+                .with_value("previous")
+                .render(previous_available),
+            Button::new(format!("{}-next", self.name), next, action)
+                .with_value("next")
+                .render(next_available),
+        ]);
+        view
+    }
+
     /// Render the ordered lines with their change type.
     #[must_use]
     pub fn render(&self) -> Html {
+        self.render_lines(false)
+    }
+
+    fn render_lines(&self, interactive: bool) -> Html {
         let mut diff = named("Stack", self.name.clone(), None);
-        for line in &self.lines {
+        if interactive {
+            diff.attributes
+                .push(("class".into(), SELECTABLE_DOCUMENT_CLASS.into()));
+        }
+        for (index, line) in self.lines.iter().enumerate() {
             let mut node = text(line.content.clone());
-            let classes = match line.change {
+            let kind = match line.change {
                 Change::Context => "diff-line diff-context",
                 Change::Removed => "diff-line diff-removed",
                 Change::Added => "diff-line diff-added",
             };
+            let classes = if interactive && self.current == Some(index) {
+                format!("{kind} {DIFF_CURRENT_CLASS}")
+            } else {
+                String::from(kind)
+            };
+            if interactive {
+                node.attributes
+                    .push(("id".into(), format!("{}-line-{index}", self.name).into()));
+            }
             node.attributes.push(("class".into(), classes.into()));
             diff.children.push(node);
         }
@@ -335,6 +393,38 @@ impl EditorDiff {
                 .render(self.line + 1 < self.before.len().max(self.after.len())),
         ]);
         group
+    }
+
+    /// Render aligned read-only lines in one named viewport.
+    ///
+    /// Keep the line names stable when the caller changes the line-number gutter.
+    #[must_use]
+    pub fn render_scroll(&self, show_line_numbers: bool) -> Html {
+        let rows = (0..self.before.len().max(self.after.len())).map(|index| {
+            let mut row = named("Stack", format!("{}-row-{index}", self.name), None);
+            row.attributes.push(("axis".into(), "horizontal".into()));
+            if show_line_numbers {
+                row.children.push(text((index + 1).to_string().into()));
+            }
+            for (suffix, lines) in [("before", &self.before), ("after", &self.after)] {
+                let mut line = text(lines.get(index).cloned().unwrap_or_else(|| "".into()));
+                line.attributes.push((
+                    "id".into(),
+                    format!("{}-{suffix}-{index}", self.name).into(),
+                ));
+                row.children.push(line);
+            }
+            row
+        });
+        let mut viewport = scroll_rows(self.name.clone(), rows);
+        if let Some((_, classes)) = viewport
+            .attributes
+            .iter_mut()
+            .find(|(name, _)| name.name() == Some("class"))
+        {
+            *classes = format!("{} {SELECTABLE_DOCUMENT_CLASS}", classes.as_ref()).into();
+        }
+        viewport
     }
 
     /// Render the two read-only lines at the shared document position.

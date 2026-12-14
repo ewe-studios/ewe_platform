@@ -8396,6 +8396,7 @@ dependencies = [
  "foundation_core",
  "foundation_db",
  "foundation_http",
+ "foundation_i18n",
  "foundation_inspect",
  "foundation_mobile",
  "foundation_netio",

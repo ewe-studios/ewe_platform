@@ -33,6 +33,8 @@ mod remembered_routes;
 #[cfg(feature = "desktop-headless-tests")]
 mod server_images;
 mod visual_details;
+#[cfg(feature = "desktop-headless-tests")]
+mod workspace_public;
 
 struct Fixture(Html);
 struct FixtureIndex;

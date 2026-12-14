@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::{find_node_id, DesktopNode};
-use crate::desktop::keyboard::has_class;
+use crate::desktop::{keyboard::has_class, responsive_tabs::ResponsiveTabs};
 
 #[derive(Default)]
 pub(super) struct TabsFocus {
@@ -76,15 +76,7 @@ fn collect_panels<'a>(node: &'a DesktopNode, result: &mut Vec<Panel<'a>>) {
     }
     if has_class(node, "shell") {
         if let (Some(workspace), [tabs, content, ..]) = (node.name(), node.children()) {
-            if let Some(tab) = tabs
-                .children()
-                .first()
-                .filter(|strip| has_class(strip, "tabs-strip"))
-                .into_iter()
-                .flat_map(DesktopNode::children)
-                .find(|tab| tab.tab_selected() == Some(true))
-                .and_then(DesktopNode::value)
-            {
+            if let Some(tab) = selected_tab(tabs) {
                 result.push(Panel {
                     workspace,
                     tab,
@@ -96,6 +88,22 @@ fn collect_panels<'a>(node: &'a DesktopNode, result: &mut Vec<Panel<'a>>) {
     for child in node.children() {
         collect_panels(child, result);
     }
+}
+
+fn selected_tab(tabs: &DesktopNode) -> Option<&str> {
+    if let Some(responsive) = ResponsiveTabs::from_node(tabs) {
+        return responsive
+            .wide_choices()
+            .find(|tab| tab.tab_selected() == Some(true))
+            .and_then(DesktopNode::value);
+    }
+    tabs.children()
+        .first()
+        .filter(|strip| has_class(strip, "tabs-strip"))?
+        .children()
+        .iter()
+        .find(|tab| tab.tab_selected() == Some(true))
+        .and_then(DesktopNode::value)
 }
 
 pub(super) fn find_control<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {

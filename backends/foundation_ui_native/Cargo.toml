@@ -110,6 +110,7 @@ base64.workspace = true
 foundation_testing.workspace = true
 ewe_specs = { workspace = true }
 foundation_browser.workspace = true
+foundation_i18n.workspace = true
 
 image = { workspace = true, features = ["png"] }
 foundation_theme = { workspace = true, features = ["native-manifest"] }

@@ -9,6 +9,7 @@ mod carousel;
 mod host;
 mod keyboard;
 mod modal;
+mod responsive_tabs;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod stream;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]

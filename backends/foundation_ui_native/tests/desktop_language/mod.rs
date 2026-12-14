@@ -4,6 +4,8 @@
 
 #[cfg(feature = "desktop-headless-tests")]
 mod calendar_colors;
+#[cfg(feature = "desktop-headless-tests")]
+mod catalog_actions;
 mod collection_catalog;
 mod collection_input;
 mod collections;
@@ -16,6 +18,8 @@ mod editor_input;
 mod fields;
 #[cfg(feature = "desktop-headless-tests")]
 mod forms_keyboard;
+#[cfg(feature = "desktop-headless-tests")]
+mod interrupt_catalog;
 mod messages;
 #[cfg(feature = "desktop-headless-tests")]
 mod overlay_triggers;

@@ -161,3 +161,47 @@ async fn overlay_triggers_popover_escape_dispatches_once_and_returns_focus() {
     desktop.press_key("escape");
     assert_eq!(state.lock().unwrap().closes, 1);
 }
+
+// WHY: A long hover card owns its scrolling while the current page remains in place.
+#[valtron_test]
+async fn catalog_last_column_hover_card_scrolls_to_its_final_line() {
+    let trigger = Button::new("long-help-trigger", "Help", FEEDBACK).render(true);
+    let rows = (1..=16).map(|line| {
+        let name = format!("long-help-{line}");
+        html! { <Stack id={name} height="24"><Text>{format!("Line {line}")}</Text></Stack> }
+    });
+    let card = HoverCard::new("long-help-card", "Long help")
+        .with_desktop_trigger("long-help-trigger")
+        .render(html! { <Stack width="160" height="96"><Scroll id="long-help-scroll">{rows}</Scroll></Stack> });
+    let (_, view, _) = mount(html! {
+        <Stack>
+            <Stack id="parent-reading-line" height="24"><Text>Keep reading</Text></Stack>
+            {trigger}{card}
+        </Stack>
+    })
+    .await;
+    let mut host = HeadlessDesktop::open(view, size(px(420.), px(300.)));
+    let parent = host.named_bounds("parent-reading-line").unwrap();
+    host.pointer_hover(host.named_bounds("long-help-trigger").unwrap().center());
+    host.redraw();
+    let viewport = host.named_bounds("long-help-scroll").unwrap();
+    let last_before = host.named_bounds("long-help-16").unwrap();
+    assert!(
+        last_before.bottom() > viewport.bottom(),
+        "{last_before:?} in {viewport:?}"
+    );
+    host.scroll_event(gpui::ScrollEvent {
+        position: viewport.center(),
+        delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-500.))),
+        touch_phase: gpui::TouchPhase::Moved,
+        modifiers: gpui::Modifiers::default(),
+        source: gpui::ScrollSource::Pointer,
+    });
+    host.redraw();
+    let last = host.named_bounds("long-help-16").unwrap();
+    assert!(last.top() >= viewport.top() && last.bottom() <= viewport.bottom());
+    host.pointer_hover(point(px(410.), px(290.)));
+    host.redraw();
+    assert!(host.named_bounds("long-help-card").is_none());
+    assert_eq!(host.named_bounds("parent-reading-line"), Some(parent));
+}

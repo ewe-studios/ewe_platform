@@ -21,7 +21,7 @@ use crate::shared::{
         RESIZABLE_PANE_CLASS, SPLITTER_HORIZONTAL_CLASS, SPLITTER_VERTICAL_CLASS,
     },
     slider::SliderRange,
-    tabs::{REMEMBERED_VIEW_CLASS, REVEAL_TAB_FOCUS_CLASS},
+    tabs::{REMEMBERED_VIEW_CLASS, RESPONSIVE_TABS_CLASS, REVEAL_TAB_FOCUS_CLASS},
 };
 
 fn node(tag: &'static str, name: Cow<'static, str>, classes: &'static str) -> Html {
@@ -766,6 +766,28 @@ impl Tabs {
         visible_limit: usize,
         overflow: Option<(&Button, bool)>,
     ) -> Html {
+        self.render_choices(tabs, visible_limit, overflow, false)
+    }
+
+    /// Show all choices in the wide desktop strip and use More in a narrow viewport.
+    /// The narrow strip keeps the caller's visible limit and the original named actions.
+    #[must_use]
+    pub fn render_responsive(
+        &self,
+        tabs: &[NavigationTab],
+        narrow_limit: usize,
+        overflow: (&Button, bool),
+    ) -> Html {
+        self.render_choices(tabs, narrow_limit, Some(overflow), true)
+    }
+
+    fn render_choices(
+        &self,
+        tabs: &[NavigationTab],
+        visible_limit: usize,
+        overflow: Option<(&Button, bool)>,
+        responsive: bool,
+    ) -> Html {
         let (visible, remaining) = tabs.split_at(visible_limit.min(tabs.len()));
         let mut strip = Html::view_element(
             "SegmentedControl",
@@ -779,12 +801,25 @@ impl Tabs {
             .children
             .extend(visible.iter().map(|tab| tab.render(&self.selected)));
         let mut view = node("Stack", self.name.clone(), "tabs");
+        if responsive {
+            view.attributes
+                .retain(|(name, _)| name.name() != Some("class"));
+            view.attributes.push((
+                "class".into(),
+                alloc::format!("tabs {RESPONSIVE_TABS_CLASS}").into(),
+            ));
+        }
         view.children.push(strip);
         if !remaining.is_empty() {
             if let Some((trigger, open)) = overflow {
-                view.children
-                    .push(trigger.clone().with_selected(open).render(true));
-                if open {
+                let trigger = trigger.clone().with_selected(open);
+                let trigger = if responsive {
+                    trigger.append_class("tabs-responsive-more")
+                } else {
+                    trigger
+                };
+                view.children.push(trigger.render(true));
+                if open || responsive {
                     let mut overflow = Html::view_element(
                         "Stack",
                         vec![("class".into(), "tabs-overflow".into())],
@@ -836,6 +871,75 @@ pub enum SidebarMode {
     Fixed,
 }
 
+/// A route or nested group in a sidebar.
+#[derive(Clone, Debug)]
+pub enum SidebarEntry {
+    /// An individual named route.
+    Route(NavigationTab),
+    /// A named group with its own entries.
+    Group(SidebarGroup),
+}
+
+/// A named set of related sidebar entries.
+#[derive(Clone, Debug)]
+pub struct SidebarGroup {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    entries: Vec<SidebarEntry>,
+}
+
+impl SidebarGroup {
+    /// Set the group's name, label, and ordered entries.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        entries: Vec<SidebarEntry>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            entries,
+        }
+    }
+
+    fn render(&self, selected: &str, compact: bool) -> Html {
+        let classes = if compact {
+            "sidebar-group"
+        } else {
+            "sidebar-group sidebar-group-expanded"
+        };
+        let mut group = node("Stack", self.name.clone(), classes);
+        group
+            .attributes
+            .push(("a11y_label".into(), self.label.clone()));
+        if !compact {
+            let mut heading = Html::view_element("Text", vec![], false);
+            heading.children.push(Html {
+                text: Some(self.label.clone()),
+                ..Html::new()
+            });
+            group.children.push(heading);
+        }
+        group.children.extend(
+            self.entries
+                .iter()
+                .map(|entry| entry.render(selected, compact)),
+        );
+        group
+    }
+}
+
+impl SidebarEntry {
+    fn render(&self, selected: &str, compact: bool) -> Html {
+        match self {
+            Self::Route(route) if compact => route.render_compact(selected),
+            Self::Route(route) => route.render(selected),
+            Self::Group(group) => group.render(selected, compact),
+        }
+    }
+}
+
 /// A named sidebar with a reachable trigger and persistent route keys.
 #[derive(Clone, Debug)]
 pub struct Sidebar {
@@ -858,6 +962,44 @@ impl Sidebar {
     /// Render the routes that remain available in the current mode.
     #[must_use]
     pub fn render(&self, collapsed: bool, selected: &str, routes: &[NavigationTab]) -> Html {
+        let mut view = self.frame(collapsed);
+        if collapsed && self.mode == SidebarMode::Compact {
+            view.children
+                .extend(routes.iter().map(|route| route.render_compact(selected)));
+        } else if !collapsed || self.mode != SidebarMode::Offcanvas {
+            view.children
+                .extend(routes.iter().map(|route| route.render(selected)));
+        }
+        view
+    }
+
+    /// Render named route groups and optional slots around the expanded navigation.
+    #[must_use]
+    pub fn render_grouped(
+        &self,
+        collapsed: bool,
+        selected: &str,
+        entries: &[SidebarEntry],
+        header: Option<Html>,
+        footer: Option<Html>,
+    ) -> Html {
+        let mut view = self.frame(collapsed);
+        if collapsed && self.mode == SidebarMode::Offcanvas {
+            return view;
+        }
+        let compact = collapsed && self.mode == SidebarMode::Compact;
+        if !compact {
+            view.children.extend(header);
+        }
+        view.children
+            .extend(entries.iter().map(|entry| entry.render(selected, compact)));
+        if !compact {
+            view.children.extend(footer);
+        }
+        view
+    }
+
+    fn frame(&self, collapsed: bool) -> Html {
         let classes = match (collapsed, self.mode) {
             (true, SidebarMode::Compact) => "sidebar sidebar-compact",
             (true, SidebarMode::Offcanvas) => "sidebar sidebar-offcanvas",
@@ -871,13 +1013,6 @@ impl Sidebar {
             } else {
                 toggle.render(true)
             });
-        }
-        if collapsed && self.mode == SidebarMode::Compact {
-            view.children
-                .extend(routes.iter().map(|route| route.render_compact(selected)));
-        } else if !collapsed || self.mode != SidebarMode::Offcanvas {
-            view.children
-                .extend(routes.iter().map(|route| route.render(selected)));
         }
         view
     }

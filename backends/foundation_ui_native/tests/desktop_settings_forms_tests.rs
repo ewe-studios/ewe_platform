@@ -200,4 +200,5 @@ async fn desktop_radio_commits_one_named_choice() {
     assert!(!pickup.is_checked());
 }
 
+mod panel_input;
 mod reference;

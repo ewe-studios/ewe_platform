@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use foundation_theme::NativeStyleValues;
 use gpui::{
     div, linear_color_stop, linear_gradient, px, relative, rgb, Animation, AnimationExt,
     AnyElement, Context, Div, IntoElement, ParentElement, Role, Stateful,
@@ -51,6 +52,25 @@ fn is_badge_indicator(node: &DesktopNode) -> bool {
     ["badge-count", "badge-icon", "badge-dot"]
         .into_iter()
         .any(|class| has_class(node, class))
+}
+
+pub(super) fn description_border(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    utilities: &NativeStyleValues,
+    viewport: style::Viewport,
+) -> Stateful<Div> {
+    let color = style::value(node, utilities, "border-color", viewport.dark)
+        .and_then(|value| gpui::Rgba::try_from(value).ok())
+        .unwrap_or_else(|| rgb(if viewport.dark { 0x576070 } else { 0xabb6c7 }));
+    let horizontal = || div().absolute().left_0().right_0().h(px(1.)).bg(color);
+    let vertical = || div().absolute().top_0().bottom_0().w(px(1.)).bg(color);
+    view.relative()
+        .p_2()
+        .child(horizontal().top_0())
+        .child(horizontal().bottom_0())
+        .child(vertical().left_0())
+        .child(vertical().right_0())
 }
 
 pub(super) fn badge_indicator(

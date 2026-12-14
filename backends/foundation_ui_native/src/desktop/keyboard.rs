@@ -159,7 +159,34 @@ impl DesktopView {
         .is_some()
     }
 
-    pub(super) fn tab_key_target(&self, focused: u32, key: DesktopControlKey) -> Option<u32> {
+    pub(super) fn tab_key_target(
+        &self,
+        focused: u32,
+        key: DesktopControlKey,
+        narrow: bool,
+    ) -> Option<u32> {
+        if let Some((tabs, direction)) = self.responsive_tabs(focused) {
+            use super::responsive_tabs::preferred;
+            if focused == tabs.more.id() {
+                return (narrow
+                    && tabs.is_open()
+                    && key.forward(Axis::Vertical, direction) == Some(true))
+                .then(|| preferred(tabs.overflow.children().iter()).map(DesktopNode::id))
+                .flatten();
+            }
+            let (choices, axis): (Vec<_>, _) = if !narrow {
+                (
+                    tabs.wide_choices().filter(|tab| tab.is_enabled()).collect(),
+                    Axis::Horizontal,
+                )
+            } else if tabs.is_overflow(focused) && tabs.is_open() {
+                (enabled_tabs(tabs.overflow).collect(), Axis::Vertical)
+            } else {
+                (enabled_tabs(tabs.strip).collect(), Axis::Horizontal)
+            };
+            let forward = key.forward(axis, direction)?;
+            return adjacent(&choices, focused, forward).map(DesktopNode::id);
+        }
         let (strip, _, direction) = find_scope(
             self.root(),
             focused,
@@ -170,7 +197,21 @@ impl DesktopView {
         adjacent(&enabled_tabs(strip).collect::<Vec<_>>(), focused, forward).map(DesktopNode::id)
     }
 
-    pub(super) fn tab_group_tab_stop(&self, id: u32) -> Option<bool> {
+    pub(super) fn tab_group_tab_stop(&self, id: u32, narrow: bool) -> Option<bool> {
+        if let Some((tabs, _)) = self.responsive_tabs(id) {
+            use super::responsive_tabs::preferred;
+            if id == tabs.more.id() {
+                return None;
+            }
+            let selected = if !narrow {
+                preferred(tabs.wide_choices())
+            } else if tabs.is_overflow(id) {
+                preferred(tabs.overflow.children().iter())
+            } else {
+                preferred(tabs.strip.children().iter())
+            };
+            return Some(selected.is_some_and(|tab| tab.id() == id));
+        }
         let (strip, target, _) =
             find_scope(self.root(), id, DesktopDirection::default(), is_tabs_strip)?;
         if target.kind() != NodeKind::BUTTON {
@@ -178,8 +219,26 @@ impl DesktopView {
         }
         let selected = enabled_tabs(strip)
             .find(|tab| tab.tab_selected() == Some(true))
-            .or_else(|| enabled_tabs(strip).next())?;
-        Some(selected.id() == id)
+            .or_else(|| enabled_tabs(strip).next());
+        Some(selected.is_some_and(|tab| tab.id() == id))
+    }
+
+    pub(super) fn responsive_tab_focus(&self, focused: u32, narrow: bool) -> Option<u32> {
+        self.responsive_tabs(focused)?
+            .0
+            .focus_replacement(focused, narrow)
+    }
+
+    fn responsive_tabs(
+        &self,
+        focused: u32,
+    ) -> Option<(super::responsive_tabs::ResponsiveTabs<'_>, DesktopDirection)> {
+        use super::responsive_tabs::ResponsiveTabs;
+        let (scope, _, direction) =
+            find_scope(self.root(), focused, DesktopDirection::default(), |node| {
+                ResponsiveTabs::from_node(node).is_some()
+            })?;
+        Some((ResponsiveTabs::from_node(scope)?, direction))
     }
 
     pub(super) fn menu_key_action(

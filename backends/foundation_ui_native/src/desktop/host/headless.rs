@@ -9,8 +9,8 @@ use gpui::{
 };
 
 use super::{
-    bind_focus_keys, find_node_id, image_path, DesktopNode, DesktopView, ImagePathLookup,
-    LaunchAssets, NativeCore, Surface,
+    bind_focus_keys, find_node_id, image_path, DesktopNode, DesktopView, GeneratedTheme,
+    ImagePathLookup, LaunchAssets, NativeCore, NativeStyleValues, Surface,
 };
 
 /// The desktop renderer with a simulated window and a fixed viewport.
@@ -57,6 +57,7 @@ impl HeadlessDesktop {
             viewport,
             None,
             super::route_history::DEFAULT_CAPACITY,
+            Rc::default(),
         )
     }
 
@@ -74,6 +75,7 @@ impl HeadlessDesktop {
             viewport,
             Some(Rc::new(lookup)),
             super::route_history::DEFAULT_CAPACITY,
+            Rc::default(),
         )
     }
 
@@ -91,6 +93,25 @@ impl HeadlessDesktop {
             viewport,
             launch.image_paths_for(false),
             launch.route_history_capacity,
+            Rc::default(),
+        )
+    }
+
+    /// Mount a desktop view with the production theme utilities.
+    #[must_use]
+    pub fn open_with_theme(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        theme: GeneratedTheme,
+    ) -> Self {
+        Self::open_fixture(
+            view,
+            core,
+            viewport,
+            None,
+            super::route_history::DEFAULT_CAPACITY,
+            Rc::new(theme.native_style_values()),
         )
     }
 
@@ -102,7 +123,7 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
         capacity: NonZeroUsize,
     ) -> Self {
-        Self::open_fixture(view, core, viewport, None, capacity)
+        Self::open_fixture(view, core, viewport, None, capacity, Rc::default())
     }
 
     fn open_fixture(
@@ -111,6 +132,7 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
         image_paths: Option<ImagePathLookup>,
         route_history_capacity: NonZeroUsize,
+        utilities: Rc<NativeStyleValues>,
     ) -> Self {
         let mut app = TestApp::new();
         app.update(bind_focus_keys);
@@ -122,7 +144,7 @@ impl HeadlessDesktop {
                 ..WindowOptions::default()
             },
             |_, _| {
-                let mut surface = Surface::new(view, core, Rc::default(), route_history_capacity);
+                let mut surface = Surface::new(view, core, utilities, route_history_capacity);
                 surface.image_paths = image_paths;
                 surface
             },
@@ -163,6 +185,13 @@ impl HeadlessDesktop {
             .read(|surface, _| named(surface.view.root(), name)?.tab_selected())
     }
 
+    /// Paint the current frame on the simulated platform and inspect its accessibility data.
+    #[must_use]
+    pub fn current_accessibility_tree(&self) -> Option<String> {
+        let view = self.0.read(|surface, _| surface.view.clone());
+        Self::accessibility_tree(view)
+    }
+
     /// Read text copied to the simulated platform clipboard.
     #[must_use]
     pub fn clipboard_text(&self) -> Option<String> {
@@ -172,6 +201,24 @@ impl HeadlessDesktop {
     /// Install an application key binding on the simulated desktop platform.
     pub fn bind_key(&mut self, binding: gpui::KeyBinding) {
         self.0.update(|_, _, cx| cx.bind_keys([binding]));
+    }
+
+    /// Install the configured menu bar through the same setup as a desktop launch.
+    pub fn install_system_menus(&mut self, launch: &mut LaunchAssets) {
+        self.0.update(|_, _, cx| launch.install_system_menus(cx));
+    }
+
+    /// Read the menu tree installed on the simulated platform.
+    #[must_use]
+    pub fn system_menus(&self) -> Vec<gpui::OwnedMenu> {
+        self.0.read(|_, cx| cx.get_menus().unwrap_or_default())
+    }
+
+    /// Send an application action through the simulated desktop window.
+    pub fn dispatch_action(&mut self, action: Box<dyn gpui::Action>) {
+        self.0
+            .update(|_, window, cx| window.dispatch_action(action, cx));
+        self.0.draw();
     }
 
     /// Send a key through the native bindings and settle the view layout.
@@ -188,8 +235,9 @@ impl HeadlessDesktop {
 
     /// Return the text of a visible named element.
     pub fn named_text(&mut self, name: &str) -> Option<String> {
-        self.0
-            .update(|surface, _, _| named(surface.view.root(), name)?.text().map(str::to_owned))
+        self.0.update(|surface, _, _| {
+            super::color_input::text(named(surface.view.root(), name)?, surface).map(str::to_owned)
+        })
     }
 
     /// Give focus to an enabled named control on the simulated platform.
@@ -220,6 +268,15 @@ impl HeadlessDesktop {
     /// Settle pending simulated work and draw the next frame.
     pub fn redraw(&mut self) {
         self.0.update(|_, _, _| {});
+        self.0.draw();
+    }
+
+    /// Resize the simulated viewport through the native window.
+    pub fn resize(&mut self, size: Size<Pixels>) {
+        self.0.update(|_, window, cx| {
+            window.resize(size);
+            window.bounds_changed(cx);
+        });
         self.0.draw();
     }
 

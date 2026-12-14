@@ -29,6 +29,10 @@ impl Selection {
 
 pub(super) fn document(node: &DesktopNode) -> bool {
     has_class(node, "welcome-document")
+        || has_class(
+            node,
+            foundation_ui::components::messages::SELECTABLE_DOCUMENT_CLASS,
+        )
 }
 
 pub(super) fn is_text(node: &DesktopNode) -> bool {

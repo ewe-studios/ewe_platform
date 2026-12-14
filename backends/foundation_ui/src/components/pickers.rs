@@ -6,6 +6,8 @@ use alloc::{
     vec::Vec,
 };
 
+use core::num::NonZeroU32;
+
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{Button, Radio};
@@ -58,6 +60,30 @@ impl ChoiceOption {
     }
 }
 
+/// A named set of choices with a visible and accessible heading.
+#[derive(Clone, Debug)]
+pub struct ChoiceGroup {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    options: Vec<ChoiceOption>,
+}
+
+impl ChoiceGroup {
+    /// Set the group name and label.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        options: Vec<ChoiceOption>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            options,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Kind {
     Select,
@@ -73,6 +99,8 @@ pub struct ChoicePicker {
     kind: Kind,
     actions: ChoiceActions,
     options: Vec<ChoiceOption>,
+    groups: Vec<ChoiceGroup>,
+    results: Option<(NonZeroU32, HtmlText)>,
 }
 
 impl ChoicePicker {
@@ -90,6 +118,8 @@ impl ChoicePicker {
             kind: Kind::Select,
             actions,
             options,
+            groups: Vec::new(),
+            results: None,
         }
     }
 
@@ -121,6 +151,24 @@ impl ChoicePicker {
         }
     }
 
+    /// Add choices under a named heading.
+    #[must_use]
+    pub fn with_group(mut self, group: ChoiceGroup) -> Self {
+        self.groups.push(group);
+        self
+    }
+
+    /// Keep the result viewport at the given height in pixels.
+    #[must_use]
+    pub fn with_results_panel(
+        mut self,
+        height: NonZeroU32,
+        empty_label: impl Into<HtmlText>,
+    ) -> Self {
+        self.results = Some((height, empty_label.into()));
+        self
+    }
+
     /// Render the trigger and, when open, the current query and matching choices.
     /// Application state keeps the accepted choice and decides when to close.
     #[must_use]
@@ -134,6 +182,7 @@ impl ChoicePicker {
         let selected_option = self
             .options
             .iter()
+            .chain(self.groups.iter().flat_map(|group| &group.options))
             .find(|option| Some(option.value.as_ref()) == selected);
         let trigger_label =
             selected_option.map_or_else(|| self.label.clone(), |option| option.label.clone());
@@ -176,27 +225,84 @@ impl ChoicePicker {
             false,
         ));
         let query = query.to_lowercase();
-        for option in self
-            .options
-            .iter()
-            .filter(|option| option.label.as_ref().to_lowercase().contains(&query))
-        {
-            let name = format!("{}-{}", self.name, option.value);
-            let choice = if matches!(self.kind, Kind::Command) {
-                Button::new(name, option.label.clone(), self.actions.select.clone())
-                    .with_value(option.value.clone())
-                    .render(option.enabled)
-            } else {
-                Radio::new(
-                    name,
-                    option.label.clone(),
-                    option.value.clone(),
-                    self.actions.select.clone(),
-                )
-                .render(Some(option.value.as_ref()) == selected, option.enabled)
-            };
-            control.children.push(choice);
+        let mut matches = self.matching_options(&self.options, &query, selected);
+        for group in &self.groups {
+            let options = self.matching_options(&group.options, &query, selected);
+            if options.is_empty() {
+                continue;
+            }
+            let mut heading = Html::view_element("Text", vec![], false);
+            heading.children.push(Html {
+                text: Some(group.label.clone()),
+                ..Html::new()
+            });
+            let mut section = Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), format!("{}-{}", self.name, group.name).into()),
+                    ("a11y_label".into(), group.label.clone()),
+                ],
+                false,
+            );
+            section.children.push(heading);
+            section.children.extend(options);
+            matches.push(section);
+        }
+        if let Some((height, empty_label)) = &self.results {
+            if matches.is_empty() {
+                let mut empty = Html::view_element(
+                    "Text",
+                    vec![("id".into(), format!("{}-empty", self.name).into())],
+                    false,
+                );
+                empty.children.push(Html {
+                    text: Some(empty_label.clone()),
+                    ..Html::new()
+                });
+                matches.push(empty);
+            }
+            let mut results = Html::view_element(
+                "Scroll",
+                vec![
+                    ("id".into(), format!("{}-results", self.name).into()),
+                    ("class".into(), "choice-fixed-results".into()),
+                    ("height".into(), format!("{height}").into()),
+                ],
+                false,
+            );
+            results.children = matches;
+            control.children.push(results);
+        } else {
+            control.children.extend(matches);
         }
         control
+    }
+
+    fn matching_options(
+        &self,
+        options: &[ChoiceOption],
+        query: &str,
+        selected: Option<&str>,
+    ) -> Vec<Html> {
+        options
+            .iter()
+            .filter(|option| option.label.as_ref().to_lowercase().contains(query))
+            .map(|option| {
+                let name = format!("{}-{}", self.name, option.value);
+                if matches!(self.kind, Kind::Command) {
+                    Button::new(name, option.label.clone(), self.actions.select.clone())
+                        .with_value(option.value.clone())
+                        .render(option.enabled)
+                } else {
+                    Radio::new(
+                        name,
+                        option.label.clone(),
+                        option.value.clone(),
+                        self.actions.select.clone(),
+                    )
+                    .render(Some(option.value.as_ref()) == selected, option.enabled)
+                }
+            })
+            .collect()
     }
 }

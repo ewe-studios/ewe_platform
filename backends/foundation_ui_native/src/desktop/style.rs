@@ -15,6 +15,10 @@ pub(super) struct Viewport {
     pub(super) dark: bool,
 }
 
+pub(super) fn is_narrow(width: f32) -> bool {
+    width < MEDIUM_WIDTH
+}
+
 pub(super) fn value<'a>(
     node: &DesktopNode,
     utilities: &'a NativeStyleValues,

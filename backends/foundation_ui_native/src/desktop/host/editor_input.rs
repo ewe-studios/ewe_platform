@@ -2,7 +2,9 @@
 
 use std::ops::Range;
 
-use foundation_ui::components::messages::EDITOR_CLASS;
+use foundation_ui::{
+    components::messages::EDITOR_CLASS, shared::phone_mask::SELECTABLE_INPUT_CLASS,
+};
 use gpui::{App, ClipboardItem, KeyDownEvent};
 
 use super::DesktopNode;
@@ -43,8 +45,13 @@ pub(super) struct Draft {
     redo: Vec<Edit>,
 }
 
+pub(super) fn accepts_selection(node: &DesktopNode) -> bool {
+    node.is_text_field()
+        && (has_class(node, EDITOR_CLASS) || has_class(node, SELECTABLE_INPUT_CLASS))
+}
+
 pub(super) fn contains_editor(node: &DesktopNode, name: &str) -> bool {
-    if node.name() == Some(name) && node.is_text_field() && has_class(node, EDITOR_CLASS) {
+    if node.name() == Some(name) && accepts_selection(node) {
         return true;
     }
     node.children()
@@ -64,14 +71,25 @@ impl Draft {
         (self.text == text && !selected.is_empty()).then_some(selected)
     }
 
-    pub(super) fn key(&mut self, current: &str, event: &KeyDownEvent, cx: &mut App) -> KeyResult {
+    fn sync(&mut self, current: &str) {
         if self.text != current {
             self.text = current.to_owned();
             self.selection = Selection::at(current.len());
             self.undo.clear();
             self.redo.clear();
         }
+    }
 
+    pub(super) fn select_all(&mut self, current: &str) {
+        self.sync(current);
+        self.selection = Selection {
+            anchor: 0,
+            caret: current.len(),
+        };
+    }
+
+    pub(super) fn key(&mut self, current: &str, event: &KeyDownEvent, cx: &mut App) -> KeyResult {
+        self.sync(current);
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
         let changed = if modifiers.secondary(cx) && !modifiers.alt {

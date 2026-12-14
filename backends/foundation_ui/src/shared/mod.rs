@@ -7,6 +7,7 @@ pub mod whole_number;
 pub mod tabs;
 
 pub mod layout;
+pub mod phone_mask;
 pub mod rows;
 
 pub mod attachment;

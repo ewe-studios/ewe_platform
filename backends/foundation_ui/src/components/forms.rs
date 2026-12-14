@@ -5,7 +5,10 @@ use core::{num::NonZeroU64, ops::RangeInclusive};
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use crate::shared::whole_number::{WholeNumberError, WholeNumberFormat};
+use crate::shared::{
+    phone_mask::SELECT_ALL_INPUT_CLASS,
+    whole_number::{WholeNumberError, WholeNumberFormat},
+};
 
 use super::{Button, TextInput};
 
@@ -114,6 +117,7 @@ pub struct InputGroup {
     name: Cow<'static, str>,
     field: TextInput,
     addons: Vec<Button>,
+    select_all: Option<(Cow<'static, str>, HtmlText)>,
 }
 
 impl InputGroup {
@@ -124,6 +128,7 @@ impl InputGroup {
             name: name.into(),
             field,
             addons: Vec::new(),
+            select_all: None,
         }
     }
 
@@ -131,6 +136,17 @@ impl InputGroup {
     #[must_use]
     pub fn with_addon(mut self, button: Button) -> Self {
         self.addons.push(button);
+        self
+    }
+
+    /// Add a desktop-local control that selects the named input's text.
+    #[must_use]
+    pub fn with_select_all(
+        mut self,
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+    ) -> Self {
+        self.select_all = Some((name.into(), label.into()));
         self
     }
 
@@ -145,9 +161,32 @@ impl InputGroup {
             ],
             false,
         );
-        group
-            .children
-            .push(self.field.render_enabled(draft, enabled));
+        let field = if self.select_all.is_some() {
+            self.field.clone().with_local_selection()
+        } else {
+            self.field.clone()
+        };
+        group.children.push(field.render_enabled(draft, enabled));
+        if let Some((name, label)) = self.select_all.as_ref() {
+            let mut addon = Html::view_element(
+                "Button",
+                vec![
+                    ("id".into(), name.clone().into()),
+                    ("a11y_label".into(), label.clone()),
+                    ("class".into(), SELECT_ALL_INPUT_CLASS.into()),
+                    ("value".into(), self.field.name().to_string().into()),
+                    (
+                        "enabled".into(),
+                        if enabled { "true" } else { "false" }.into(),
+                    ),
+                ],
+                false,
+            );
+            let mut text = Html::new();
+            text.text = Some(label.clone());
+            addon.children.push(text);
+            group.children.push(addon);
+        }
         group
             .children
             .extend(self.addons.iter().map(|addon| addon.render(enabled)));
