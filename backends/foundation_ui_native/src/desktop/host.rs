@@ -28,16 +28,16 @@ pub use foundation_theme::GeneratedTheme;
 use foundation_theme::NativeUtilities;
 use foundation_ui::{
     gpui::{tab_button, SwitchView},
-    shared::ui_base::SwitchState,
+    shared::ui_base::{CheckState, SwitchState},
 };
 use foundation_ui_runtime::action::{ActionRef, Origin};
 use foundation_ui_wire::{Alignment, Axis, NodeKind, OwnedFrame, Platform, WireLimits};
 use futures_util::StreamExt as _;
 use gpui::{
-    div, img, relative, AnyElement, AppContext as _, BackgroundExecutor, Context, Entity, Image,
-    ImageFormat, InteractiveElement, IntoElement, KeyBinding, ObjectFit, ParentElement, QuitMode,
-    Render, RenderImage, Rgba, Role, StatefulInteractiveElement, Styled, StyledImage, Task, Window,
-    WindowAppearance,
+    div, img, relative, AccessibleAction, AnyElement, AppContext as _, BackgroundExecutor, Context,
+    Div, Entity, Image, ImageFormat, InteractiveElement, IntoElement, KeyBinding, ObjectFit,
+    ParentElement, QuitMode, Render, RenderImage, Rgba, Role, Stateful, StatefulInteractiveElement,
+    Styled, StyledImage, Task, Toggled, Window, WindowAppearance,
 };
 
 pub use gpui::{point, px, size, Bounds, TitlebarOptions, WindowBounds, WindowOptions};
@@ -956,6 +956,9 @@ fn element(
     if node.kind() == NodeKind::TOGGLE {
         return Some(render_switch(node, surface, dark, cx));
     }
+    if let Some(state) = node.checkbox_state() {
+        return Some(render_checkbox(node, state, surface, dark, cx));
+    }
     // Foundation allocates the numeric handle. Use it as the internal identity only.
     let mut view = div().id(node.id() as usize);
     view = match direction {
@@ -1217,11 +1220,99 @@ fn render_switch(
         },
         dark,
     };
-    let mut control = style::apply(presentation.render(), node, &surface.utilities, dark);
+    let control = style::apply(presentation.render(), node, &surface.utilities, dark);
+    bind_checked_control(control, node, node.switch_action(), surface, cx)
+}
+
+fn render_checkbox(
+    node: &DesktopNode,
+    state: CheckState,
+    surface: &Surface,
+    dark: bool,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let label = node.label().or_else(|| node.text()).unwrap_or_default();
+    let identity: gpui::ElementId = node.name().map_or_else(
+        || (node.id() as usize).into(),
+        |name| format!("foundation-checkbox-{name}").into(),
+    );
+    let mut control = div().id(identity);
+    if let Some(name) = node.name() {
+        control = control.accessibility_id(name.to_owned());
+    }
+    let (mark, toggled) = match state {
+        CheckState::Unchecked => ("", Toggled::False),
+        CheckState::Checked => ("✓", Toggled::True),
+        CheckState::Indeterminate => ("−", Toggled::Mixed),
+    };
+    let border = gpui::rgb(if dark { 0x009A_9EA8 } else { 0x0062_6570 });
+    let focus_border = gpui::rgb(if dark { 0x008E_ABFF } else { 0x0041_69E1 });
+    let check_fill = gpui::rgb(if dark { 0x0034_69D5 } else { 0x0024_5CCC });
+    let mut box_view = div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(20.0))
+        .rounded_md()
+        .border_1()
+        .border_color(border);
+    if state != CheckState::Unchecked {
+        box_view = box_view
+            .bg(check_fill)
+            .text_color(gpui::white())
+            .child(mark);
+    }
+    let control = control
+        .flex()
+        .items_center()
+        .gap_2()
+        .px_2()
+        .py_1()
+        .rounded_md()
+        .border_2()
+        .border_color(gpui::transparent_black())
+        .role(Role::CheckBox)
+        .aria_label(label.to_owned())
+        .aria_toggled(toggled)
+        .aria_disabled(!node.is_enabled())
+        .child(box_view)
+        .children(node.text().map(str::to_owned));
+    let control = if node.is_enabled() {
+        control
+            .focusable()
+            .tab_stop(true)
+            .focus_visible(move |style| style.border_color(focus_border))
+    } else {
+        control.opacity(0.6)
+    };
+    let mut control = style::apply(control, node, &surface.utilities, dark);
+    let action = node.checkbox_action();
+    if let Some((reference, event)) = action.as_ref().filter(|_| surface.core.is_some()) {
+        let reference = (*reference).to_owned();
+        let event = event.clone();
+        let surface = cx.entity().downgrade();
+        control = control.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            if let Some(surface) = surface.upgrade() {
+                surface.update(cx, |view, cx| {
+                    view.activate(reference.clone(), event.clone(), window, cx);
+                });
+            }
+        });
+    }
+    bind_checked_control(control, node, action, surface, cx)
+}
+
+fn bind_checked_control(
+    mut control: Stateful<Div>,
+    node: &DesktopNode,
+    action: Option<(&str, EventInput)>,
+    surface: &Surface,
+    cx: &Context<Surface>,
+) -> AnyElement {
     if let Some(handle) = surface.button_focus.get(&ButtonFocusKey::from(node)) {
         control = control.track_focus(handle);
     }
-    if let Some((reference, event)) = node.switch_action().filter(|_| surface.core.is_some()) {
+    if let Some((reference, event)) = action.filter(|_| surface.core.is_some()) {
         let click_reference = reference.to_owned();
         let key_reference = click_reference.clone();
         let click_event = event.clone();
@@ -1264,7 +1355,8 @@ fn collect_button_keys(node: &DesktopNode, out: &mut BTreeSet<ButtonFocusKey>) {
         && (node.kind() == NodeKind::SUBMIT_BUTTON
             || (matches!(node.kind(), NodeKind::BUTTON | NodeKind::CANCEL_BUTTON)
                 && node.tap_action().is_some())
-            || (node.kind() == NodeKind::TOGGLE && node.change_action().is_some()))
+            || (matches!(node.kind(), NodeKind::TOGGLE | NodeKind::CHECKBOX)
+                && node.change_action().is_some()))
     {
         out.insert(ButtonFocusKey::from(node));
     }

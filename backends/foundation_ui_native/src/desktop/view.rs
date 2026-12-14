@@ -5,6 +5,7 @@ use std::{
 
 use super::DesktopError;
 use crate::EventInput;
+use foundation_ui::shared::ui_base::CheckState;
 use foundation_ui_runtime::action::ActionRef;
 use foundation_ui_wire::{
     vocab, writer::columnar_rows, Alignment, Axis, EventId, LengthT, LengthUnit, LiveMountT,
@@ -79,6 +80,7 @@ pub struct DesktopNode {
     parent: u32,
     enabled: bool,
     checked: bool,
+    indeterminate: bool,
     tab_selected: Option<bool>,
     value: Option<String>,
     state: Vec<u8>,
@@ -535,6 +537,7 @@ fn register_node(
                 parent: 0,
                 enabled: true,
                 checked: false,
+                indeterminate: false,
                 tab_selected: None,
                 value: None,
                 state: Vec::new(),
@@ -563,6 +566,7 @@ fn apply(
                     | NodeKind::SHEET_TITLE
                     | NodeKind::BUTTON
                     | NodeKind::TOGGLE
+                    | NodeKind::CHECKBOX
                     | NodeKind::TEXT_INPUT
                     | NodeKind::SUBMIT_BUTTON
                     | NodeKind::CANCEL_BUTTON
@@ -600,7 +604,7 @@ fn apply(
                 (NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON, EventId::TAP) => {
                     node.tap = Some(reference);
                 }
-                (NodeKind::TEXT_INPUT | NodeKind::TOGGLE, EventId::CHANGE) => {
+                (NodeKind::TEXT_INPUT | NodeKind::TOGGLE | NodeKind::CHECKBOX, EventId::CHANGE) => {
                     node.change = Some(reference);
                 }
                 (NodeKind::TEXT_INPUT, EventId::SUBMIT) => node.submit = Some(reference),
@@ -703,8 +707,13 @@ fn set_property(
         (PropId::UTILITY_CLASSES, PropValueT::Text(value)) => node.classes = value.v,
         (PropId::HIDDEN, PropValueT::Bool(value)) => node.hidden = value.v,
         (PropId::ENABLED, PropValueT::Bool(value)) => node.enabled = value.v,
-        (PropId::CHECKED, PropValueT::Bool(value)) if node.kind == NodeKind::TOGGLE => {
+        (PropId::CHECKED, PropValueT::Bool(value))
+            if matches!(node.kind, NodeKind::TOGGLE | NodeKind::CHECKBOX) =>
+        {
             node.checked = value.v;
+        }
+        (PropId::INDETERMINATE, PropValueT::Bool(value)) if node.kind == NodeKind::CHECKBOX => {
+            node.indeterminate = value.v;
         }
         (PropId::CHECKED, PropValueT::Bool(value)) if node.kind == NodeKind::BUTTON => {
             node.tab_selected = Some(value.v);
@@ -895,7 +904,7 @@ impl DesktopNode {
         ))
     }
 
-    /// The registered change action for an enabled text field or switch.
+    /// The registered change action for an enabled control.
     #[must_use]
     pub fn change_action(&self) -> Option<&str> {
         self.change.as_deref().filter(|_| self.enabled)
@@ -907,8 +916,30 @@ impl DesktopNode {
         if self.kind != NodeKind::TOGGLE {
             return None;
         }
+        self.checked_change(!self.checked)
+    }
+
+    /// The committed state of a checkbox.
+    #[must_use]
+    pub fn checkbox_state(&self) -> Option<CheckState> {
+        if self.kind != NodeKind::CHECKBOX {
+            return None;
+        }
+        Some(match (self.indeterminate, self.checked) {
+            (true, _) => CheckState::Indeterminate,
+            (false, true) => CheckState::Checked,
+            (false, false) => CheckState::Unchecked,
+        })
+    }
+
+    /// The change action and next value for an enabled checkbox.
+    #[must_use]
+    pub fn checkbox_action(&self) -> Option<(&str, EventInput)> {
+        self.checked_change(self.checkbox_state()?.activate() == CheckState::Checked)
+    }
+
+    fn checked_change(&self, checked: bool) -> Option<(&str, EventInput)> {
         let reference = self.change_action()?;
-        let checked = !self.checked;
         Some((
             reference,
             EventInput {
