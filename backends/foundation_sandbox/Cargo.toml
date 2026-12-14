@@ -97,11 +97,11 @@ foundation_connectrpc_auth = { workspace = true, optional = true }
 foundation_nativeapis = { workspace = true, features = ["signal", "vfs-native"] }
 # The `Provider` trait and its identifier types (feature 06). The trait stays in
 # the deployment crate; only the sandbox facade lives here (decision D1).
-foundation_deployment_platform = { path = "../foundation_deployment_platform", version = "0.1.9", optional = true }
+foundation_deployment_platform = { path = "../foundation_deployment_platform", version = "0.2.0", optional = true }
 # The Docker Engine API client, its generated types and its streamed bodies
 # (feature 10). The driver uses them as they are; it adds no request body of its
 # own (invariant I9).
-foundation_deployment_docker = { path = "../foundation_deployment_docker", version = "0.1.9", default-features = false, features = ["docker"], optional = true }
+foundation_deployment_docker = { path = "../foundation_deployment_docker", version = "0.2.0", default-features = false, features = ["docker"], optional = true }
 foundation_diskimage = { path = "../foundation_diskimage", version = "0.0.1", optional = true }
 ext4-view = { workspace = true, optional = true }
 

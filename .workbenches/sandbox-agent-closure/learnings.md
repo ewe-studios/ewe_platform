@@ -297,3 +297,7 @@ Authentication and Database exchange Context at storage entry points.
 The authorization adapter exchanges transport headers, extensions, and connection context.
 Cargo can compile each workspace crate while the registry graph has incompatible type versions.
 Verify consumer packages in the same group before publishing a new dependency version.
+
+The Docker client returns its public network transport type.
+The platform uses the same type for image import.
+Use separate version ranges when the public transport type changes.

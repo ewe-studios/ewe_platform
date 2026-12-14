@@ -645,3 +645,13 @@ The Docker client decoder and mock daemon pass 15 tests.
 All affected locks pass locked Cargo metadata checks.
 
 [Issue #2304](https://github.com/ewe-studios/ewe_platform/issues/2304) · [Issue #2306](https://github.com/ewe-studios/ewe_platform/issues/2306) · [Issue #2308](https://github.com/ewe-studios/ewe_platform/issues/2308)
+
+### Docker and platform registry compatibility versions
+
+Docker and platform use version 0.2.0 for their new public transport types.
+Cargo verifies both archives with the Docker feature enabled.
+All 15 Docker decoder and mock daemon tests pass.
+The six Sandbox provider tests pass with simulated guests.
+The platform keeps Sandbox as a local test dependency.
+
+[Issue #2290](https://github.com/ewe-studios/ewe_platform/issues/2290) · [Issue #2294](https://github.com/ewe-studios/ewe_platform/issues/2294)
