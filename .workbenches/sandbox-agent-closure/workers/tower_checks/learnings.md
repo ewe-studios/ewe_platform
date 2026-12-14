@@ -23,3 +23,12 @@ One later approved registry request returned documented account and host fields.
 The request asked for push permission. The documented response does not prove effective permissions or exact expiry.
 The local deadline uses the requested 90-day duration. One staging push confirmed that this credential can push the selected image.
 Do not report this as independent proof that the credential has no other rights.
+
+The first hosted issue #1580 test failed during input validation because the spec omitted `DriverId::Firecracker`.
+The runner uses the nonlinked runtime. `FirecrackerLaunch::HostDefault` selects its direct launch path.
+An explicit unjailed request needs linked-runtime permission and is invalid in this runner.
+
+The published-service test must use the real process spawner.
+The earlier no-network test still needs its `SurvivingSpawner` fixture, so keep that override local to that helper.
+Rust string continuation removed the Python indentation after `while`.
+Use concatenated string literals and compile the emitted script to check its syntax.

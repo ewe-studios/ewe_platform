@@ -39,3 +39,17 @@ The local deadline is 14 March 2027. No secret value is recorded here.
 One local image push succeeded for `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker:staging-2321-570a25b7c9de-20261214`.
 The registry digest is `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
 No retry, stable release tag, hosted release, or Worker deployment ran.
+
+## Issue #1580 published guest regression
+
+The published-service recovery test and its guide are on branch `fix/1580-live-published-services`.
+Commits `ebfa90c22`, `709d886a4`, and `5ba2e7e92` add the test, guide index, readiness checks, and preview prerequisites.
+
+The first hosted run failed before guest boot. Run [49416144737](https://github.com/ewe-studios/ewe_platform/actions/runs/49416144737), job [152104084905](https://github.com/ewe-studios/ewe_platform/actions/runs/49416144737/job/152104084905), tested integration revision `92cc8266a85f92be8f804fe90fe8d1eb16a312f3`.
+It reported 468 passing tests and one failure. The new helper did not set the Firecracker driver before validation.
+The failure did not exercise guest startup, persistence, recovery, or port checks.
+
+Commit `a346349a3` selected the Firecracker driver. Commit `09d408fd4` uses the host-default direct launch, removes the spawner override from this published test, and fixes Python service indentation.
+The existing no-network recovery test keeps its spawner override.
+The exact emitted Python service passes syntax compilation.
+The corrected hosted live run and Kiri compile remain in progress.
