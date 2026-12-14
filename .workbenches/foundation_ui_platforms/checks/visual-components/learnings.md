@@ -64,6 +64,9 @@ A bookmark stores the named focus and the named viewport row with its offset. It
 The application sets the inactive history capacity. The desktop removes the oldest inactive bookmark at capacity.
 Local actions and negotiated server replies use the same desktop restoration path.
 
+The desktop application shares named server image assets through its launch configuration.
+Server content uses only exact keys in that registry. The application keeps an independent resolver for local views.
+
 [Desktop direction input issue #2349](https://github.com/ewe-studios/ewe_platform/issues/2349)
 [Picture caption issue #2352](https://github.com/ewe-studios/ewe_platform/issues/2352)
 [Desktop layout gesture issue #2353](https://github.com/ewe-studios/ewe_platform/issues/2353)
@@ -78,3 +81,4 @@ Local actions and negotiated server replies use the same desktop restoration pat
 [Sidebar width issue #2377](https://github.com/ewe-studios/ewe_platform/issues/2377)
 [Marker motion issue #2378](https://github.com/ewe-studios/ewe_platform/issues/2378)
 [Named desktop route history issue #2382](https://github.com/ewe-studios/ewe_platform/issues/2382)
+[Registered server image keys issue #2384](https://github.com/ewe-studios/ewe_platform/issues/2384)

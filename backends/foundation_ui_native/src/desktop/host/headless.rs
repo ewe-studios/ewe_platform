@@ -9,7 +9,8 @@ use gpui::{
 };
 
 use super::{
-    bind_focus_keys, find_node_id, DesktopNode, DesktopView, ImagePathLookup, NativeCore, Surface,
+    bind_focus_keys, find_node_id, image_path, DesktopNode, DesktopView, ImagePathLookup,
+    LaunchAssets, NativeCore, Surface,
 };
 
 /// The desktop renderer with a simulated window and a fixed viewport.
@@ -76,6 +77,23 @@ impl HeadlessDesktop {
         )
     }
 
+    /// Mount a server view with the same image policy as the desktop launcher.
+    #[must_use]
+    pub fn open_with_server_assets(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        launch: &LaunchAssets,
+    ) -> Self {
+        Self::open_fixture(
+            view,
+            core,
+            viewport,
+            launch.image_paths_for(false),
+            launch.route_history_capacity,
+        )
+    }
+
     /// Mount a view with a specific inactive-route history capacity.
     #[must_use]
     pub fn open_with_route_history_capacity(
@@ -125,6 +143,16 @@ impl HeadlessDesktop {
             named(surface.view.root(), name)?
                 .image_source()
                 .map(str::to_owned)
+        })
+    }
+
+    /// Resolve one image key through the mounted view's configured registry.
+    pub fn resolved_image_path(&self, name: &str) -> Option<Arc<std::path::Path>> {
+        self.0.read(|surface, _| {
+            image_path(
+                surface.image_paths.as_ref(),
+                named(surface.view.root(), name)?,
+            )
         })
     }
 

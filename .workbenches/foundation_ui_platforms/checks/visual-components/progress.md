@@ -62,6 +62,11 @@ The named route checks open two lists with the same control names, separate filt
 Both initial runs move the second list by 96 pixels when it first opens.
 The final local and server action checks return to the same filter, row position, and focused control.
 The return checks also remove or disable the focused row and confirm that it does not regain focus.
+The signed route history change passes 172 native checks on macOS and 172 on Linux.
+
+The server image check first fails because the host has no separate image registry for server views.
+The final macOS check reads a negotiated server action reply and resolves the exact application-approved key.
+An unregistered lookalike key and an absolute file path retain their readable alternatives.
 
 | Control | Headless behavior | Remaining acceptance |
 | --- | --- | --- |

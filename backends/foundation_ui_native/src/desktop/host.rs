@@ -74,6 +74,7 @@ pub struct LaunchAssets {
     background: [Rgba; 2],
     label: String,
     image_paths: Option<ImagePathLookup>,
+    server_image_paths: Option<ImagePathLookup>,
     reduce_motion: bool,
     route_history_capacity: NonZeroUsize,
     push_queue_capacity: usize,
@@ -96,6 +97,7 @@ impl LaunchAssets {
             background: [gpui::rgb(bundle.light), gpui::rgb(bundle.dark)],
             label: label.into(),
             image_paths: None,
+            server_image_paths: None,
             reduce_motion: false,
             route_history_capacity: route_history::DEFAULT_CAPACITY,
             push_queue_capacity: Pipe::<Vec<u8>>::DEFAULT_DEPTH,
@@ -114,6 +116,26 @@ impl LaunchAssets {
     ) -> Self {
         self.image_paths = Some(Rc::new(lookup));
         self
+    }
+
+    /// Share bundled local images with server views by exact application-owned keys.
+    /// The server receives no image paths. The default registry is empty.
+    #[must_use]
+    pub fn with_server_image_paths(
+        mut self,
+        images: impl IntoIterator<Item = (String, Arc<Path>)>,
+    ) -> Self {
+        let images: BTreeMap<_, _> = images.into_iter().collect();
+        self.server_image_paths = Some(Rc::new(move |key| images.get(key).cloned()));
+        self
+    }
+
+    fn image_paths_for(&self, local: bool) -> Option<ImagePathLookup> {
+        if local {
+            self.image_paths.clone()
+        } else {
+            self.server_image_paths.clone()
+        }
     }
 
     /// Set the application's initial preference for reduced motion.
@@ -404,7 +426,7 @@ pub fn run_frame(
 fn run_window<F>(
     options: WindowOptions,
     theme: GeneratedTheme,
-    launch: LaunchAssets,
+    mut launch: LaunchAssets,
     pending: impl FnOnce(BackgroundExecutor) -> F + 'static,
 ) -> Result<(), DesktopError>
 where
@@ -439,7 +461,7 @@ where
                     Ok(image) => Splash {
                         image,
                         background: launch.background,
-                        label: launch.label,
+                        label: std::mem::take(&mut launch.label),
                     },
                     Err(error) => {
                         open_result.set(Some(Err(DesktopError::Launch {
@@ -487,13 +509,15 @@ where
                             let utilities = Rc::clone(&view.utilities);
                             let local_core =
                                 content.local_images.then(|| content.core.clone()).flatten();
-                            let paths = if content.local_images {
-                                launch.image_paths
-                            } else {
-                                None
-                            };
-                            let surface =
-                                content.mount(utilities, paths, launch.route_history_capacity, cx);
+                            let paths = launch.image_paths_for(content.local_images);
+                            let server_paths = launch.image_paths_for(false);
+                            let surface = content.mount(
+                                utilities,
+                                paths,
+                                server_paths,
+                                launch.route_history_capacity,
+                                cx,
+                            );
                             surface.update(cx, |surface, cx| {
                                 surface.local_pushes = local_core.and_then(|core| {
                                     push::attach(core, launch.push_queue_capacity, window, cx)
@@ -556,6 +580,7 @@ impl Content {
         self,
         utilities: Rc<NativeStyleValues>,
         image_paths: Option<ImagePathLookup>,
+        server_image_paths: Option<ImagePathLookup>,
         route_history_capacity: NonZeroUsize,
         cx: &mut Context<View>,
     ) -> Entity<Surface> {
@@ -570,6 +595,7 @@ impl Content {
                     route_history_capacity,
                 );
                 surface.mounted = Some(Rc::clone(&mounted));
+                surface.image_paths = server_image_paths.clone();
                 surface
             });
             regions.insert(
