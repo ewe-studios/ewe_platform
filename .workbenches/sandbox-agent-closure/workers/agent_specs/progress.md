@@ -588,6 +588,9 @@ Each downloaded crate matches its reviewed package and registry SHA-256 digest.
 | [foundation_i18n 0.0.1](https://crates.io/crates/foundation_i18n/0.0.1) | 10 message resolution tests | `c7cb734647ffd2368a2071ec160ec507c2267aa2b54f7e7ee7b5249199860cf0` |
 | [foundation_ui_traits 0.0.8](https://crates.io/crates/foundation_ui_traits/0.0.8) | 16 markup tests | `8041ec63ff67e38168fc474deec03e348cfd587c60d817b6a6e53e4e4baf375e` |
 | [foundation_ui_template 0.0.1](https://crates.io/crates/foundation_ui_template/0.0.1) | 15 translation package consumer tests | `703ddbcbf61e805c10383ce3d82038c85dcfa65cce2fce4113c4641bfaf9f738` |
+| [foundation_context 0.0.6](https://crates.io/crates/foundation_context/0.0.6) | 70 context and environment tests | `aee5583825b53543066428929a46c751cf34aaa0e46e5841ad7ca8d1ca812ddd` |
+| [foundation_macros 0.0.28](https://crates.io/crates/foundation_macros/0.0.28) | 10 macro hash tests and paired archive verification | `2b96274eca6efd87fac53b7f718578b00ce05230d3bee3963f632b66b98614a4` |
+| [foundation_core 0.0.28](https://crates.io/crates/foundation_core/0.0.28) | Host context test and paired archive verification | `10f4518572ab8f01e48224688f21bda81f2c3693ff57182ff6152bf2b77cf54d` |
 
 The code generation tests use a nested crate in the workspace.
 Cargo excludes that fixture from the registry package.
@@ -642,3 +645,17 @@ All 37 affected lock files pass locked Cargo metadata checks.
 Each published archive is identical to its reviewed archive.
 
 [Template prerequisite source](https://github.com/ewe-studios/ewe_platform/commit/38e71c5d4e272723c5e417ae87c6ddc02b03cc5a)
+
+
+Context version 0.0.6 comes from commit `16d4bda2`.
+Core and macros version 0.0.28 come from commit `efd1563e`.
+The registry archives match the reviewed packages.
+The Core and macros commit combines the previously verified Context and template pins.
+
+[Context source](https://github.com/ewe-studios/ewe_platform/commit/16d4bda2bdf624a5879f3d441ef196a783709a01) · [Core and macros source](https://github.com/ewe-studios/ewe_platform/commit/efd1563eedce3867d262366f2a9e6403b058c0c0)
+
+| Issue | Owner | Current state |
+|---|---|---|
+| [#2296](https://github.com/ewe-studios/ewe_platform/issues/2296) | Agent specifications | Published Context with the required environment builders. |
+| [#2297](https://github.com/ewe-studios/ewe_platform/issues/2297) | Agent specifications | The external task discovery fixture fails on unchanged master. The other 20 task integration tests pass on the proposed pins. |
+| [#2298](https://github.com/ewe-studios/ewe_platform/issues/2298) | Agent specifications | Align Reactor with the Core version that Native APIs uses for readiness. |
