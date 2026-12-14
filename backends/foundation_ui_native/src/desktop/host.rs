@@ -1655,6 +1655,9 @@ fn element_content(
         .aria_disabled(!node.is_enabled())
         .aria_label(node.label().unwrap_or(text).to_owned())
         .child(text.to_owned());
+        if let Some(expanded) = node.expanded_state() {
+            button = button.aria_expanded(expanded);
+        }
         if let Some(selected) = node.tab_selected() {
             button = if style::value(node, &surface.utilities, "section-style", viewport.dark)
                 == Some("underline")

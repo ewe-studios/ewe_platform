@@ -114,6 +114,12 @@ impl HeadlessDesktop {
             .read(|surface, _| named(surface.view.root(), name)?.value().map(str::to_owned))
     }
 
+    /// Read the expanded state of a visible named control.
+    pub fn named_expanded(&self, name: &str) -> Option<bool> {
+        self.0
+            .read(|surface, _| named(surface.view.root(), name)?.expanded_state())
+    }
+
     /// Start a pointer gesture in the simulated window.
     pub fn pointer_press(&mut self, position: gpui::Point<Pixels>) {
         self.0

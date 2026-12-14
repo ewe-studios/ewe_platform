@@ -13,7 +13,7 @@ use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
     collections::{named, text},
-    Button, TextInput,
+    Button, Dialog, TextInput,
 };
 
 /// A validated date in the Gregorian calendar.
@@ -207,6 +207,17 @@ enum PendingDate {
     Complete(DateRange),
 }
 
+/// Visible and accessible labels for the date picker commands.
+#[derive(Clone, Debug)]
+pub struct DatePickerLabels {
+    /// Label for the action that opens the editor.
+    pub open: HtmlText,
+    /// Label for the action that commits and closes the editor.
+    pub confirm: HtmlText,
+    /// Label for the action that closes the editor and keeps the prior value.
+    pub cancel: HtmlText,
+}
+
 /// A named date or date-range field with explicit confirmation.
 #[derive(Clone, Debug)]
 pub struct DatePicker {
@@ -223,6 +234,13 @@ pub struct DatePicker {
 }
 
 impl DatePicker {
+    /// Activation value that opens the editor.
+    pub const OPEN: &'static str = "open";
+    /// Activation value that commits the complete draft.
+    pub const CONFIRM: &'static str = "confirm";
+    /// Activation value that discards the current draft.
+    pub const CANCEL: &'static str = "cancel";
+
     /// Create a field for one date.
     #[must_use]
     pub fn date(
@@ -363,6 +381,69 @@ impl DatePicker {
         TextInput::new(self.name.clone(), self.label.clone())
             .with_submit(self.action.clone())
             .render(self.draft.clone())
+    }
+
+    /// Render a named editor with the supplied calendar days and translated labels.
+    ///
+    /// The action receives a command value, a selected date, or the submitted field text.
+    #[must_use]
+    pub fn render_picker(
+        &self,
+        labels: DatePickerLabels,
+        days: impl IntoIterator<Item = (CalendarDate, impl Into<HtmlText>)>,
+    ) -> Html {
+        let mut picker = named("Stack", format!("{}-picker", self.name), None);
+        let mut opener = Button::new(
+            format!("{}-open", self.name),
+            labels.open,
+            self.action.clone(),
+        )
+        .with_value(Self::OPEN)
+        .render(true);
+        opener.attributes.push((
+            "expanded".into(),
+            if self.open { "true" } else { "false" }.into(),
+        ));
+        picker.children.push(opener);
+        if !self.open {
+            if !self.draft.is_empty() {
+                picker.children.push(text(self.draft.clone().into()));
+            }
+            return picker;
+        }
+
+        let mut content = Html::view_element("Stack", Vec::new(), false);
+        content.children.push(self.render());
+        content.children.extend(self.render_days(days));
+        let confirmation = matches!(self.pending, PendingDate::Complete(_)) && !self.invalid_draft;
+        content.children.push(
+            Button::new(
+                format!("{}-confirm", self.name),
+                labels.confirm,
+                self.action.clone(),
+            )
+            .with_value(Self::CONFIRM)
+            .render(confirmation),
+        );
+        let mut cancel = named(
+            "CancelButton",
+            format!("{}-cancel", self.name),
+            Some(labels.cancel.clone()),
+        );
+        cancel
+            .attributes
+            .push(("value".into(), Self::CANCEL.into()));
+        cancel
+            .attributes
+            .push(("ewe:on:tap".into(), self.action.clone().into()));
+        let mut label = Html::new();
+        label.text = Some(labels.cancel);
+        cancel.children.push(label);
+        content.children.push(cancel);
+
+        let dialog = Dialog::new(format!("{}-dialog", self.name), self.label.clone());
+        picker.children.push(dialog.render(content));
+        picker
     }
 
     /// Render the available days while the date field is open.

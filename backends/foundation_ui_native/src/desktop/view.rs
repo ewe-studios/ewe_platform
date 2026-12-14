@@ -107,7 +107,7 @@ pub struct DesktopNode {
     slider_max: Option<u32>,
     slider_step: Option<NonZeroU32>,
     slider_scale: SliderScale,
-    expanded: bool,
+    expanded: Option<bool>,
     tab_selected: Option<bool>,
     value: Option<String>,
     state: Vec<u8>,
@@ -658,7 +658,7 @@ fn register_node(
                 slider_max: None,
                 slider_step: None,
                 slider_scale: SliderScale::default(),
-                expanded: false,
+                expanded: None,
                 tab_selected: None,
                 value: None,
                 state: Vec::new(),
@@ -919,10 +919,10 @@ fn set_property(
         (PropId::EXPANDED, PropValueT::Bool(value))
             if matches!(
                 node.kind,
-                NodeKind::SELECT | NodeKind::COMBOBOX | NodeKind::COMMAND
+                NodeKind::BUTTON | NodeKind::SELECT | NodeKind::COMBOBOX | NodeKind::COMMAND
             ) =>
         {
-            node.expanded = value.v;
+            node.expanded = Some(value.v);
         }
         (PropId::VALUE, PropValueT::Text(value))
             if matches!(
@@ -1364,6 +1364,12 @@ impl DesktopNode {
     /// Whether a choice control displays its list of options.
     #[must_use]
     pub fn is_expanded(&self) -> bool {
+        self.expanded.unwrap_or(false)
+    }
+
+    /// Return the expanded state if the application supplied one.
+    #[must_use]
+    pub const fn expanded_state(&self) -> Option<bool> {
         self.expanded
     }
 

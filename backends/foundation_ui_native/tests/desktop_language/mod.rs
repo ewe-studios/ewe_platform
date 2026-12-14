@@ -4,6 +4,8 @@
 
 mod collections;
 mod content;
+#[cfg(feature = "desktop-headless-tests")]
+mod date_picker;
 mod dialog;
 mod fields;
 mod messages;
