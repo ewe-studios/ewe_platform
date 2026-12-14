@@ -196,6 +196,23 @@ The image directory helper already uses an injected context identifier. Keep it 
 The registry test already names the decoded byte count `uncompressed_bytes`.
 The remaining Clippy failures came from an unconditional test pool module, unpack stage reports without `testing`, and an empty assertion.
 Feature gates must follow test callers so supported command, staging, and image profiles keep their helpers.
+
+## Version 6 agent preset production
+
+The optimized Arm64 agent build takes about 25 minutes on the assigned Linux lane.
+The release profile produces a 32 MiB binary. The local Ubuntu image keeps that exact binary.
+The 384 MiB disk passes `e2fsck` and contains a regular executable with mode 0755.
+Extracting the agent from the disk gives the same SHA-256 digest as the release binary.
+
+The disk script changes into its temporary build directory before it runs the operator.
+Pass an absolute operator path to the script. A relative path points into the temporary directory and fails.
+Create the release output directory before copying the binary into it.
+The failed copy did not affect the successful Cargo build.
+
+The release draft needs remote readback after upload.
+GitHub asset digests and the uploaded checksum sidecars matched all 36 staged files.
+Do not treat package checks or local disk checks as a completed version 6 catalog proof.
+The catalog still needs a successful hosted producer run with approved private registry destinations.
 ### Retry ownership after key service cleanup
 
 The typed Google Cloud provider keeps its state when a version request fails.
