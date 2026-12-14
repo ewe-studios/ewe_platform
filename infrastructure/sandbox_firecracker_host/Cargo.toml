@@ -22,8 +22,6 @@ foundation_sandbox = { path = "../../backends/foundation_sandbox", default-featu
 ext4-view = { path = "../../patches/ext4-view" }
 # Only Firecracker depends on this crate in this product graph.
 vmm-sys-util = { path = "source/vmm-sys-util-0.15.0" }
-# Keep the sandbox importer on the workspace-patched signed timestamp reader.
-ext4-view = { path = "../../patches/ext4-view" }
 
 [profile.release]
 panic = "abort"

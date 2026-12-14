@@ -431,3 +431,9 @@ Four locked transport fakes and 12 native key-selection tests pass on Apple Sili
 The tests use fake credentials and send no requests to a live service.
 
 [Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Task 06, decision 26, 14 December 2026
+
+The [dependency audit](tasks/06-release-and-safety/dependency-audit.md) covers the workspace, linked operator and upstream Firecracker.
+The branch removes the duplicate patch in #2314 and clears six unsoundness warnings across the two product locks.
+Keep #447 open. Issue #2317 tracks the incompatible cryptography changes.
