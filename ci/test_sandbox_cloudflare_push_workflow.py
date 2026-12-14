@@ -39,6 +39,8 @@ class CloudflarePushWorkflowTests(unittest.TestCase):
         )
         self.assertIn("name: sandbox-image-push", publisher)
         self.assertIn("secrets.CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL", publisher)
+        self.assertIn("vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY", publisher)
+        self.assertNotIn("SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY", self.workflow)
         self.assertIn("actions: read", publisher)
         self.assertIn("contents: read", publisher)
 
@@ -72,6 +74,7 @@ class CloudflarePushWorkflowTests(unittest.TestCase):
             r"registry\.cloudflare\.com/[a-f0-9]{32}/agent-rpc-worker$",
             publisher,
         )
+        self.assertIn("vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY", inputs)
         self.assertIn("sandbox-preset-worker-image", inputs)
         self.assertNotIn("inputs.sandbox_only", inputs)
         self.assertIn("name: sandbox-preset-cloudflare-image-ref", publisher)

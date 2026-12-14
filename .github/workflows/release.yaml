@@ -232,7 +232,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
         env:
           DOCKER_REPOSITORY: ${{ vars.SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY }}
-          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY }}
+          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY }}
         run: |
           set -euo pipefail
           if [[ ! "$DOCKER_REPOSITORY" =~ ^docker\.io/[a-z0-9._-]+/[a-z0-9._-]+$ ]]; then
@@ -240,7 +240,7 @@ jobs:
             exit 1
           fi
           if [[ ! "$CLOUDFLARE_REPOSITORY" =~ ^registry\.cloudflare\.com/[a-f0-9]{32}/agent-rpc-worker$ ]]; then
-            echo '::error::Set SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY to the approved Cloudflare agent-rpc-worker repository.'
+            echo '::error::Set SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY to the approved Cloudflare agent-rpc-worker repository.'
             exit 1
           fi
 
@@ -583,7 +583,7 @@ jobs:
   sandbox-preset-worker-image:
     name: Push the verified Worker image
     needs: [sandbox-plan, sandbox-preset-native]
-    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/agent_sandbox-v') && vars.SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY != '' }}
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/agent_sandbox-v') && vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY != '' }}
     runs-on: ubuntu-24.04
     environment:
       name: sandbox-image-push
@@ -602,7 +602,7 @@ jobs:
       - name: Configure non-persistent registry credentials
         shell: bash
         env:
-          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY }}
+          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY }}
         run: |
           set -euo pipefail
           if [[ ! "$CLOUDFLARE_REPOSITORY" =~ ^registry\.cloudflare\.com/[a-f0-9]{32}/agent-rpc-worker$ ]]; then
@@ -627,7 +627,7 @@ jobs:
         id: push
         shell: bash
         env:
-          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY }}
+          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY }}
           CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL: ${{ secrets.CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL }}
         run: |
           set -euo pipefail
@@ -661,7 +661,7 @@ jobs:
   sandbox-preset-inputs:
     name: Assemble private version 6 preset inputs
     needs: [sandbox-plan, sandbox-preset-native, sandbox-preset-worker-image, sandbox]
-    if: ${{ startsWith(github.ref, 'refs/tags/agent_sandbox-v') && vars.SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY != '' && vars.SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY != '' }}
+    if: ${{ startsWith(github.ref, 'refs/tags/agent_sandbox-v') && vars.SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY != '' && vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY != '' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -738,7 +738,7 @@ jobs:
         id: native
         env:
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
-          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY }}
+          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY }}
         run: |
           set -euo pipefail
           mkdir -p dist preset-inputs/archives

@@ -44,6 +44,12 @@ It uses `sandbox_only=true`, so it skips private preset inputs and version 6 cat
 The hosted stable-tag producer and catalog still need the owner-issued push-only credential and one successful run.
 Issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open.
 
+Master still has an older Cloudflare image job that reads `SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY` and `CLOUDFLARE_API_TOKEN` without the protected release environment.
+The follow-up uses the isolated variable `SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY` only in the protected release path.
+Master `673cf2719` has no reference to this new name.
+The configured target is `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker`.
+The protected environment still has no secrets, and no workflow run was started for this configuration change.
+
 ### Follow-up after merged #2291
 
 The next draft starts from master `673cf2719` in `fix/2291-consolidated-follow-up`.

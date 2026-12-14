@@ -36,6 +36,17 @@ The environment has no credential. No token was issued and no image was pushed.
 The release remains blocked on an owner-issued, short-lived push-only credential and one successful stable-tag producer and catalog run.
 The final registry-backed Sandbox package check remains open under #2320.
 
+## Isolate the Cloudflare release destination on 14 December 2026
+
+Master `673cf2719` uses the old `SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY` variable in an unprotected legacy image job.
+The follow-up uses `SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY` only in the protected release path.
+Master has no reference to the new variable name.
+The variable points to `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker`.
+The protected `sandbox-image-push` environment requires reviewer `influx6` and accepts `agent_sandbox-v*` tags.
+It has no secrets. The repository has no Cloudflare secret names.
+The workflow has no Cloudflare account token and no push credential was created.
+The new variable does not change the behavior of current master.
+
 
 The nested Firecracker lock and the Cloudflare registry pins are integrated on the follow-up branch.
 All four locked metadata checks pass for the root, Firecracker, Sandbox demo, and Worker manifests.

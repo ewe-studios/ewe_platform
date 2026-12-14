@@ -110,6 +110,14 @@ flowchart LR
 The registry issues the permission for a registry domain.
 The workflow must check the destination separately. Do not assume the registry restricts the login to one image.
 
+Use repository variable `SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY` for the Cloudflare image destination.
+Do not reuse `SANDBOX_PRESET_CLOUDFLARE_STAGING_REPOSITORY`.
+Master still uses that older variable in an unprotected release job with a Cloudflare account token.
+Keep the new variable name exclusive to the protected `sandbox-image-push` workflow in this follow-up.
+Before setting the variable, verify that master does not reference its name.
+Set it only to the approved `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker` destination.
+The variable contains no credential. The protected environment secret remains separate and empty until the owner issues a push-only registry login.
+
 ### Acceptance checks
 
 ```gherkin
