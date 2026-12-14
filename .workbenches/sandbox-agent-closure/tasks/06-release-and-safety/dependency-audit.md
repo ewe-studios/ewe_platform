@@ -136,3 +136,15 @@ The test and the native compile check pass on macOS.
 The registry dry run builds the package from published dependencies.
 Locked workspace metadata and both Linux operator trees pass.
 Both product locks select only `crypto-bigint` 0.7.12.
+
+### Registry verification for authentication 0.0.20
+
+Cargo publishes [authentication 0.0.20](https://crates.io/crates/foundation_auth/0.0.20) from source commit `0c58bb8e784774f87aba5d1a3740d5ec2a72c2cd`.
+The registry checksum matches the downloaded package.
+Its Secure Hash Algorithm 256-bit (SHA-256) checksum is `54044207f40f7368d3ef0a3729d6b0d573b9ff4d80537b2c60b250848c9429f8`.
+The package records a clean source commit, and all 245 packaged source files match it.
+
+A separate Cargo project uses exact registry versions and no source overrides.
+It verifies all three old tokens and signs and verifies three new tokens on macOS.
+Its lock selects only `crypto-bigint` 0.7.12.
+The auth build passes for WebAssembly. All 84 native key and signed-secret tests pass.

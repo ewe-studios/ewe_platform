@@ -2721,3 +2721,6 @@ The older curve family remains only through the JWT signing-key dependency in bo
 
 Authentication 0.0.20 passes native compatibility and registry package checks.
 Both product locks contain only the patched `crypto-bigint` series.
+
+The published authentication archive and the independent registry consumer pass verification.
+The workbench records the source commit and archive checksum.

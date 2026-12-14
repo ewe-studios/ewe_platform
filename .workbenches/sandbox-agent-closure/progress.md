@@ -451,3 +451,6 @@ The #2317 advisory stays open in both graphs through `jwt-simple`.
 
 Authentication 0.0.20 passes the registry dry run and legacy token compatibility test.
 The workspace and linked operator locks remove `crypto-bigint` 0.5.5.
+
+Authentication 0.0.20 is published.
+The downloaded archive matches its source commit and the independent registry consumer passes.
