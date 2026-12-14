@@ -122,3 +122,18 @@ The receipt limit bounds reading, not receipt creation.
 Read at most one byte beyond the configured maximum to detect an oversized receipt.
 Use saturating addition after checked conversion so the read bound cannot overflow.
 An oversized receipt triggers a full disk verification.
+
+## Compare the fixed image across operating systems
+
+Candidate `1217d48b6` produces the same fixed-capacity image on Apple Silicon, Linux, and Windows.
+The 143-file archive produces a 268,435,456-byte disk with digest
+`5875cab984d20ff9c847a6f2ed95b6d5332e4ac38d01481d3aa70e1768468eac` on all three hosts.
+Linux `e2fsck` and the payload checker independently accept the Linux and Windows outputs.
+The Windows host uses the native ext4 reader because it has no `e2fsck` tool.
+
+The production Mac import path publishes the archive through `image import` and verifies it in 44.50 seconds.
+A second import finds the stored image in 14.32 seconds.
+This confirms the command path and its cache hit on the candidate.
+The same candidate boots Alpine 3.22.8 on both Mac and Linux.
+The matched legacy guest extraction binaries fail three runs at different offsets before the five-second unpack call deadline.
+This reproduces closed issue #1637; the native builder comparison completes three runs.

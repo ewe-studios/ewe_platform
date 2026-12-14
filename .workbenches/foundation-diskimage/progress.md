@@ -102,3 +102,29 @@ Issue [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) awaits ma
 `ImageLimits` now configures the cached receipt read limit with a 2,048-byte default.
 The focused receipt test passes one case, and the image store suite passes 11 cases.
 Issue [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) awaits master verification.
+
+## Windows disk comparison on candidate 1217d48b6
+
+On 14 December 2026, the assigned Windows Server 2022 guest passed all 13 `foundation_diskimage` acceptance tests.
+The Windows, Linux, and Mac fixed-capacity outputs are 268,435,456 bytes.
+All three outputs have SHA-256 digest `5875cab984d20ff9c847a6f2ed95b6d5332e4ac38d01481d3aa70e1768468eac`.
+Linux `e2fsck` and the independent payload checker accepted the Linux and Windows outputs.
+They matched all 143 archive files and metadata.
+The Windows run also checked automatic sizing and a layered boot image.
+
+The Mac importer used the production `image import` command.
+Its first 143-file import took 44.50 seconds and used 20.8 MiB maximum resident memory.
+The repeat import hit the image store and took 14.32 seconds.
+The image list and verify commands passed.
+
+The same candidate booted Alpine 3.22.8 through libkrun on the Mac and Firecracker on Linux.
+The legacy guest extraction comparison failed three times at different byte offsets before the five-second unpack call deadline.
+This reproduces the already closed issue [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) with its matched historical binaries.
+The native image builder comparison completed three runs on the Mac.
+The exact timings and command receipts are in [verification.md](verification.md).
+
+The exact source, commands, output paths, and results are in [verification.md](verification.md).
+The user steps are in the [image import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+and [disk boot guide](../../backends/foundation_sandbox/docs/guides/how-to-boot-a-composed-disk.md).
+The user workflow proofs now pass on the same candidate.
+The legacy guest extraction performance comparison remains open because the baseline reproduces issue #1637.
