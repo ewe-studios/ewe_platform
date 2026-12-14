@@ -103,3 +103,5 @@ mod recovery;
 
 #[cfg(feature = "components")]
 mod settings_forms;
+
+mod slider_gesture;

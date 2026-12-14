@@ -40,6 +40,8 @@ The locked InputGroup test covers the desktop frame and inactive actions. [Issue
 
 Live assistive roles and speech remain open. The Speech test uses a controlled recognizer without a microphone.
 Picker Escape and focus restoration, Radio group focus movement, and Toolbar arrow navigation remain open.
-Slider dragging, two-thumb ranges, and nonlinear scales remain open.
+The Slider renderer previews pointer movement and submits one distinct value on release.
+A range has two named endpoints on separate native tracks. The headless checks enforce their order.
+Live pointer verification, a shared two-thumb track, and nonlinear scales remain open.
 
-[Check steps](check.md) · [Findings](learnings.md)
+[Check steps](check.md) · [Findings](learnings.md) · [Slider follow-up](slider-follow-up.md)

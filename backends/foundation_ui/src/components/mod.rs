@@ -43,7 +43,7 @@ pub mod overlays;
 pub mod fields;
 
 mod slider;
-pub use slider::Slider;
+pub use slider::{RangeSlider, Slider};
 
 mod pickers;
 pub use pickers::{ChoiceActions, ChoiceOption, ChoicePicker};

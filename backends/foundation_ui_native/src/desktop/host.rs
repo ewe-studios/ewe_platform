@@ -27,6 +27,7 @@ use foundation_core::valtron::Pipe;
 use foundation_resources::BundledLaunchAssets;
 pub use foundation_theme::GeneratedTheme;
 use foundation_theme::NativeStyleValues;
+use foundation_ui::shared::slider::{SliderDrag, SliderKey};
 use foundation_ui::{
     gpui::{tab_button, NativeMenuCommand, SwitchView},
     shared::ui_base::{CheckState, SwitchState},
@@ -534,6 +535,7 @@ impl Content {
                 modal_handle: None,
                 focus_origin: None,
                 scroll_handles: BTreeMap::new(),
+                slider_drag: None,
                 focused_once: false,
                 local_pushes: None,
                 #[cfg(feature = "desktop-test-control")]
@@ -566,6 +568,7 @@ impl Content {
             modal_handle: None,
             focus_origin: None,
             scroll_handles: BTreeMap::new(),
+            slider_drag: None,
             focused_once: false,
             local_pushes: None,
             #[cfg(feature = "desktop-test-control")]
@@ -600,6 +603,7 @@ struct Surface {
     modal_handle: Option<gpui::FocusHandle>,
     focus_origin: Option<u32>,
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
+    slider_drag: Option<(ButtonFocusKey, SliderDrag)>,
     focused_once: bool,
     local_pushes: Option<push::MountedPushes>,
     #[cfg(feature = "desktop-test-control")]
@@ -1679,7 +1683,15 @@ fn render_slider(
     )
     .absolute()
     .size_full();
-    let fraction = (value - range.min()) as f32 / (range.max() - range.min()) as f32;
+    let key = ButtonFocusKey::from(node);
+    let preview = surface
+        .slider_drag
+        .as_ref()
+        .filter(|(target, _)| *target == key)
+        .and_then(|(_, drag)| drag.preview())
+        .unwrap_or(value);
+    let fraction =
+        (preview.saturating_sub(range.min())) as f32 / (range.max() - range.min()).max(1) as f32;
     let track = div()
         .relative()
         .h_2()
@@ -1711,37 +1723,83 @@ fn render_slider(
     let Some(handle) = surface.button_focus.get(&ButtonFocusKey::from(node)) else {
         return slider.into_any_element();
     };
-    let pointer_node = node.clone();
+    let start_bounds = Rc::clone(&bounds);
+    let move_bounds = Rc::clone(&bounds);
+    let release_bounds = Rc::clone(&bounds);
+    let start_key = ButtonFocusKey::from(node);
+    let move_key = ButtonFocusKey::from(node);
+    let handle = handle.clone();
+    let release_node = node.clone();
+    let release_outside = node.clone();
     let key_node = node.clone();
     slider = slider
         .focusable()
-        .track_focus(handle)
+        .track_focus(&handle)
         .cursor_pointer()
-        .on_click(
-            cx.listener(move |surface, event: &gpui::ClickEvent, window, cx| {
-                if matches!(event, gpui::ClickEvent::Keyboard(_)) {
+        .on_mouse_down(
+            gpui::MouseButton::Left,
+            cx.listener(move |surface, event: &gpui::MouseDownEvent, window, cx| {
+                if surface.pending {
                     return;
                 }
-                if let Some(bounds) = bounds.get() {
-                    let width: f32 = bounds.size.width.into();
-                    if width > 0.0 {
-                        let offset: f32 = (event.position().x - bounds.origin.x).into();
-                        let requested = range.at_fraction(f64::from(offset / width));
-                        dispatch_slider(surface, &pointer_node, requested, window, cx);
+                if let Some(fraction) = slider_fraction(start_bounds.get(), event.position) {
+                    surface.slider_drag =
+                        Some((start_key.clone(), SliderDrag::begin(range, value, fraction)));
+                    window.focus(&handle, cx);
+                    cx.notify();
+                }
+            }),
+        )
+        .on_mouse_move(
+            cx.listener(move |surface, event: &gpui::MouseMoveEvent, _, cx| {
+                if let Some((target, drag)) = surface.slider_drag.as_mut() {
+                    if *target == move_key && event.dragging() {
+                        if let Some(fraction) = slider_fraction(move_bounds.get(), event.position) {
+                            let previous = drag.preview();
+                            if drag.move_to(fraction) != previous {
+                                cx.notify();
+                            }
+                        }
                     }
                 }
             }),
         )
+        .on_mouse_up(
+            gpui::MouseButton::Left,
+            cx.listener(move |surface, event: &gpui::MouseUpEvent, window, cx| {
+                release_slider_drag(
+                    surface,
+                    &release_node,
+                    slider_fraction(release_bounds.get(), event.position),
+                    window,
+                    cx,
+                );
+            }),
+        )
+        .on_mouse_up_out(
+            gpui::MouseButton::Left,
+            cx.listener(move |surface, event: &gpui::MouseUpEvent, window, cx| {
+                release_slider_drag(
+                    surface,
+                    &release_outside,
+                    slider_fraction(bounds.get(), event.position),
+                    window,
+                    cx,
+                );
+            }),
+        )
         .on_key_down(
             cx.listener(move |surface, event: &gpui::KeyDownEvent, window, cx| {
-                let requested = match event.keystroke.key.as_str() {
-                    "left" | "down" => range.advance(value, false),
-                    "right" | "up" => range.advance(value, true),
-                    "home" => range.min(),
-                    "end" => range.max(),
+                let key = match event.keystroke.key.as_str() {
+                    "left" | "down" => SliderKey::Decrease,
+                    "right" | "up" => SliderKey::Increase,
+                    "home" => SliderKey::Home,
+                    "end" => SliderKey::End,
                     _ => return,
                 };
-                dispatch_slider(surface, &key_node, requested, window, cx);
+                if let Some(requested) = range.key_value(value, key) {
+                    dispatch_slider(surface, &key_node, requested, window, cx);
+                }
                 cx.stop_propagation();
             }),
         );
@@ -1760,6 +1818,39 @@ fn render_slider(
         });
     }
     slider.into_any_element()
+}
+
+fn slider_fraction(
+    bounds: Option<Bounds<gpui::Pixels>>,
+    position: gpui::Point<gpui::Pixels>,
+) -> Option<f64> {
+    let bounds = bounds?;
+    let width: f32 = bounds.size.width.into();
+    let offset: f32 = (position.x - bounds.origin.x).into();
+    (width > 0.0).then(|| f64::from(offset / width))
+}
+
+fn release_slider_drag(
+    surface: &mut Surface,
+    node: &DesktopNode,
+    fraction: Option<f64>,
+    window: &mut Window,
+    cx: &mut Context<Surface>,
+) {
+    let key = ButtonFocusKey::from(node);
+    if surface
+        .slider_drag
+        .as_ref()
+        .is_none_or(|(target, _)| *target != key)
+    {
+        return;
+    }
+    if let Some((_, mut drag)) = surface.slider_drag.take() {
+        if let Some(requested) = fraction.and_then(|fraction| drag.release(fraction)) {
+            dispatch_slider(surface, node, requested, window, cx);
+        }
+        cx.notify();
+    }
 }
 
 fn dispatch_slider(
@@ -1913,7 +2004,7 @@ fn bind_checked_control(
     control.into_any_element()
 }
 
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum ButtonFocusKey {
     Named(String),
     Unnamed(u32),

@@ -18,3 +18,10 @@ The full wire test covers both the previous versions and the new entries.
 A disabled field keeps its value and label. The desktop host skips its focus and edit handlers.
 A mixed macOS Checkbox requires numeric accessibility value 2. The adapter otherwise maps it to a true Boolean.
 A cancelled speech attempt releases its identity. A later result can only commit for the active attempt.
+
+
+## Keep Slider steps on the configured grid
+
+The maximum can be between two step points. Subtraction from that maximum can skip a valid point.
+Find the previous grid point from the lower bound. For a step of three, ten moves down to nine.
+Keep pointer previews separate from the accepted value. Release submits one changed value.

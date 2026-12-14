@@ -1130,7 +1130,7 @@ impl DesktopNode {
     /// Read the bounds and step of a slider with a valid range.
     #[must_use]
     pub fn slider_range(&self) -> Option<SliderRange> {
-        SliderRange::new(self.slider_min?, self.slider_max?, self.slider_step?)
+        SliderRange::including_fixed(self.slider_min?, self.slider_max?, self.slider_step?)
     }
 
     /// Read the current slider value after range and step validation.

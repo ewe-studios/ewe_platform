@@ -9,12 +9,12 @@ use std::{
 use foundation_core::valtron::valtron_test;
 use foundation_ui::{
     components::{
-        Button, ChoiceActions, ChoiceOption, ChoicePicker, InputGroup, Rating, Slider, Speech,
-        Step, Stepper, Switch, TextInput, Textarea, Toggle, Toolbar,
+        Button, ChoiceActions, ChoiceOption, ChoicePicker, InputGroup, RangeSlider, Rating, Slider,
+        Speech, Step, Stepper, Switch, TextInput, Textarea, Toggle, Toolbar,
     },
     gpui::Kbd,
     shared::{
-        slider::SliderRange,
+        slider::{SliderKey, SliderRange, SliderSelection},
         speech::{SpeechAttempt, SpeechError, SpeechRecognizer, SpeechState},
         ui_base::SwitchState,
     },
@@ -119,6 +119,23 @@ impl RenderPlatform for Reference {
                     &state.query,
                     probe.key != "SelectLocked",
                 )
+            }
+            "RangeSlider" | "RangeSliderAtEnd" => {
+                let at_end = probe.key == "RangeSliderAtEnd";
+                let (max, step, lower, upper) = if at_end {
+                    (10, 3, 10, 10)
+                } else {
+                    (100, 5, 20, 65)
+                };
+                let range = SliderRange::new(0, max, NonZeroU32::new(step).unwrap()).unwrap();
+                RangeSlider::new(
+                    "control",
+                    "Volume range",
+                    range,
+                    ("Minimum volume".into(), "host:set_lower_volume".into()),
+                    ("Maximum volume".into(), "host:set_upper_volume".into()),
+                )
+                .render(SliderSelection::new(range, lower, upper).unwrap(), true)
             }
             "Slider" | "SliderLocked" => Slider::new(
                 "control",
@@ -664,4 +681,61 @@ async fn desktop_speech_denies_permission_cancels_and_accepts_one_final_result()
     let transcript = &view.root().children()[0].children()[2];
     assert_eq!(transcript.name(), Some("speech-transcript"));
     assert_eq!(transcript.text(), Some("Accepted speech"));
+}
+
+#[valtron_test]
+async fn desktop_slider_range_keeps_distinct_named_action_targets_and_order() {
+    let (_, view) = mount(Probe {
+        key: "RangeSlider",
+        role: "STACK",
+        value: None,
+    })
+    .await;
+    let [lower, upper] = view.root().children()[0].children() else {
+        panic!("Expected two range endpoints")
+    };
+    assert_eq!(
+        (lower.name(), upper.name()),
+        (Some("control-lower"), Some("control-upper"))
+    );
+    assert_eq!(
+        (lower.slider_value(), upper.slider_value()),
+        (Some(20), Some(65))
+    );
+    assert_eq!(lower.slider_range().unwrap().max(), 65);
+    assert_eq!(upper.slider_range().unwrap().min(), 20);
+    let (lower_action, lower_event) = lower
+        .slider_action(90)
+        .expect("Move the lower endpoint up to the upper one");
+    let (upper_action, upper_event) = upper
+        .slider_action(5)
+        .expect("Move the upper endpoint down to the lower one");
+    assert_eq!(
+        (lower_action, lower_event.value.as_str()),
+        ("host:set_lower_volume", "65")
+    );
+    assert_eq!(
+        (upper_action, upper_event.value.as_str()),
+        ("host:set_upper_volume", "20")
+    );
+    let (_, coincident) = mount(Probe {
+        key: "RangeSliderAtEnd",
+        role: "STACK",
+        value: None,
+    })
+    .await;
+    let [lower, upper] = coincident.root().children()[0].children() else {
+        panic!("Keep both coincident endpoints")
+    };
+    assert_eq!(
+        (lower.slider_value(), upper.slider_value()),
+        (Some(10), Some(10))
+    );
+    let next = lower
+        .slider_range()
+        .unwrap()
+        .key_value(10, SliderKey::Decrease)
+        .unwrap();
+    assert_eq!(lower.slider_action(next).unwrap().1.value, "9");
+    assert!(upper.slider_action(9).is_none());
 }

@@ -1,10 +1,10 @@
 //! A named slider with inclusive linear bounds.
 
-use alloc::{borrow::Cow, string::ToString, vec};
+use alloc::{borrow::Cow, format, string::ToString, vec};
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use crate::shared::slider::SliderRange;
+use crate::shared::slider::{SliderRange, SliderSelection};
 
 /// A controlled linear slider. Its action receives a snapped value.
 #[derive(Clone, Debug)]
@@ -54,5 +54,60 @@ impl Slider {
             props.push(("ewe:on:change".into(), self.action.clone().into()));
         }
         Html::view_element("Slider", props, false)
+    }
+}
+
+/// A range control with independently named lower and upper endpoints.
+#[derive(Clone, Debug)]
+pub struct RangeSlider {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    range: SliderRange,
+    lower: Slider,
+    upper: Slider,
+}
+
+impl RangeSlider {
+    /// Set the shared scale and the separate endpoint labels and actions.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        range: SliderRange,
+        lower: (HtmlText, Cow<'static, str>),
+        upper: (HtmlText, Cow<'static, str>),
+    ) -> Self {
+        let name = name.into();
+        Self {
+            lower: Slider::new(format!("{name}-lower"), lower.0, range, lower.1),
+            upper: Slider::new(format!("{name}-upper"), upper.0, range, upper.1),
+            name,
+            label: label.into(),
+            range,
+        }
+    }
+
+    /// Render both values. A coincident endpoint remains readable at its bound.
+    #[must_use]
+    pub fn render(&self, selection: SliderSelection, enabled: bool) -> Html {
+        let mut lower = self.lower.clone();
+        let mut upper = self.upper.clone();
+        let low_value = self.range.snap(selection.lower());
+        let high_value = self.range.snap(selection.upper());
+        lower.range = SliderRange::including_fixed(self.range.min(), high_value, self.range.step())
+            .unwrap_or(self.range);
+        upper.range = SliderRange::including_fixed(low_value, self.range.max(), self.range.step())
+            .unwrap_or(self.range);
+        let mut group = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("a11y_label".into(), self.label.clone()),
+            ],
+            false,
+        );
+        group.children.push(lower.render(low_value, enabled));
+        group.children.push(upper.render(high_value, enabled));
+        group
     }
 }
