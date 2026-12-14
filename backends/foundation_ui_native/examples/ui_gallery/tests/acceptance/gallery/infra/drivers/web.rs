@@ -1,5 +1,6 @@
 //! Drive the Gallery application in headless Chromium.
 
+mod arrow_scroll;
 mod local_files;
 mod notification;
 mod recovery;
@@ -77,6 +78,12 @@ impl<const REMOTE: bool> GalleryProtocol for BrowserGallery<REMOTE> {
         blocking::unblock(move || observe_browsing::<REMOTE>(request))
             .await
             .expect("browse the production Gallery and observe the selected image")
+    }
+
+    async fn follow_selection_with_arrows(&mut self, width: u32, height: u32) {
+        blocking::unblock(move || arrow_scroll::observe::<REMOTE>(width, height))
+            .await
+            .expect("keep the arrow selection visible within the thumbnail row");
     }
 
     async fn browse_sources(&mut self, request: SourceBrowse) -> Vec<SourceFrame> {

@@ -12,6 +12,27 @@ const asBytes = input => ArrayBuffer.isView(input)
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 const defaultFrameBytes = 4 * 1024 * 1024;
 
+function namedInlineScrollContainers(root) {
+  const selector = ".ewe-preserve-inline-scroll[id]";
+  const containers = Array.from(root.querySelectorAll?.(selector) ?? []);
+  if (root.matches?.(selector)) containers.unshift(root);
+  return containers;
+}
+
+function preserveInlineScroll(previous, replacement) {
+  const oldContainers = namedInlineScrollContainers(previous);
+  if (oldContainers.length === 0) return undefined;
+  const positions = new Map(oldContainers
+    .map(node => [node.id, { scrollLeft: node.scrollLeft, tagName: node.tagName }]));
+  const containers = namedInlineScrollContainers(replacement);
+  return () => {
+    for (const container of containers) {
+      const old = positions.get(container.id);
+      if (old?.tagName === container.tagName) container.scrollLeft = old.scrollLeft;
+    }
+  };
+}
+
 export function isFrame(input) {
   const b = asBytes(input);
   return b.length >= 8 && b[4] === 69 && b[5] === 87 && b[6] === 70 && b[7] === 49;
@@ -778,8 +799,10 @@ export class FrameApplicator {
         nextFocus = replacement.id === focused.id ? replacement :
           Array.from(replacement.querySelectorAll("[id]")).find(node => node.id === focused.id);
       }
+      const restoreInlineScroll = preserveInlineScroll(target, replacement);
       this.discard(target);
       target.replaceWith(replacement);
+      restoreInlineScroll?.();
       if (this.document.activeElement === this.document.body && nextFocus?.tagName === "BUTTON" &&
           nextFocus.getAttribute("role") === focused.getAttribute("role") &&
           !nextFocus.matches(":disabled") && !nextFocus.closest("[hidden], [inert]")) {

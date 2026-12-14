@@ -1327,3 +1327,30 @@ Keep the intermittent two-tab failure open while the test owner collects additio
 
 Strict Clippy passes for Gallery with the browser test feature.
 A second preparation leaves the valid receipt unchanged.
+
+## Gallery arrow navigation, 14 December 2026
+
+The [arrow plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery-arrows.md) covers [issue 2227](https://github.com/ewe-studios/ewe_platform/issues/2227).
+The four new Rust scenarios use headless Chrome 158.0.8127.108 on macOS.
+They cover Local and Remote at 420 by 760 pixels and at 1440 by 960 pixels.
+The tests use one executable with the prior and prepared WebAssembly (Wasm) browser files.
+
+| Window | Prior clipped width in both modes | Result with the fix |
+| --- | ---: | --- |
+| Narrow | 58 pixels on the sixth image | The whole thumbnail fits |
+| Wide | 25 pixels on the ninth image | The whole thumbnail fits |
+
+The prior files fail four of four cases. The fix passes all four.
+Each case starts with 13 visible items from 18 images.
+Repeated Next and Previous clicks cross the item window and return to the first image.
+The test compares the decoded main image source with the selected thumbnail after each click.
+It checks focus and page position. It checks minimum row movement when the item window stays the same.
+Changing the theme keeps the row position.
+Both distant-thumbnail checks and both notification expiry checks pass.
+The combined full suite follows the rapid selection fix.
+
+Use the shared browser preparation command, then run the locked `gallery_spec` test with the `arrows_reveal_the_selected_thumbnail` filter.
+Use `PRIMAL_TEST_HEADFUL=0` and the macOS Chrome executable with a fresh test profile.
+The logs are in `.gallery-acceptance.local/gallery-arrow/mac-window-{baseline,fixed}.log`.
+The `mac-window-metadata.txt` file records the exact assets and browser version.
+Linux package lint passes. Linux browser verification is blocked by [issue 2271](https://github.com/ewe-studios/ewe_platform/issues/2271).

@@ -705,6 +705,27 @@ function transition(scope){
   mo.observe(el, { attributes: true, attributeFilter: ['data-open', 'data-closed'] });
 }
 
+function revealInline(scope) {
+  const container = scope.parent();
+  const name = scope.args.find(arg => arg.name === "mode")?.value?.v;
+  if (!container || !name) return;
+  const child = Array.from(container.children).find(node => node.id === name);
+  if (!child || !container.clientWidth) return;
+
+  const containerBounds = container.getBoundingClientRect();
+  const childBounds = child.getBoundingClientRect();
+  const scale = containerBounds.width / container.offsetWidth;
+  if (!(scale > 0)) return;
+  const left = containerBounds.left + container.clientLeft * scale;
+  const right = left + container.clientWidth * scale;
+  const before = childBounds.left - left;
+  const after = childBounds.right - right;
+  if (before < 0 && after > 0) return;
+
+  const delta = before < 0 ? before : Math.max(after, 0);
+  if (delta) container.scrollBy({ left: delta / scale, behavior: "instant" });
+}
+
 const active = new WeakMap();
 const custom = new Map();
 
@@ -743,6 +764,7 @@ export const WEB_ONLY = Object.freeze({
     (mode === "tab_indicator" ? tab_indicator : panel_size)(scope);
   }),
   position: machinery(position),
+  reveal_inline: machinery(revealInline),
 });
 
 export function registerWebBehaviour(name, fn) {

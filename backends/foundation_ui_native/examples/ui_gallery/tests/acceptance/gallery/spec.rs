@@ -137,6 +137,24 @@ where
 
     #[scenario]
     #[valtron::test]
+    pub async fn arrows_reveal_the_selected_thumbnail_in_a_narrow_window(&mut self) {
+        self.fixture
+            .protocol_driver()
+            .follow_selection_with_arrows(420, 760)
+            .await;
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn arrows_reveal_the_selected_thumbnail_in_a_wide_window(&mut self) {
+        self.fixture
+            .protocol_driver()
+            .follow_selection_with_arrows(1440, 960)
+            .await;
+    }
+
+    #[scenario]
+    #[valtron::test]
     pub async fn browse_server_images_before_local_images(&mut self) {
         let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
         let observed = gallery

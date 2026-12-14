@@ -12827,6 +12827,27 @@
             ]
         });
     }
+    function revealInline(scope) {
+        const container = scope.parent();
+        const name = scope.args.find((arg)=>arg.name === "mode")?.value?.v;
+        if (!container || !name) return;
+        const child = Array.from(container.children).find((node)=>node.id === name);
+        if (!child || !container.clientWidth) return;
+        const containerBounds = container.getBoundingClientRect();
+        const childBounds = child.getBoundingClientRect();
+        const scale = containerBounds.width / container.offsetWidth;
+        if (!(scale > 0)) return;
+        const left = containerBounds.left + container.clientLeft * scale;
+        const right = left + container.clientWidth * scale;
+        const before = childBounds.left - left;
+        const after = childBounds.right - right;
+        if (before < 0 && after > 0) return;
+        const delta = before < 0 ? before : Math.max(after, 0);
+        if (delta) container.scrollBy({
+            left: delta / scale,
+            behavior: "instant"
+        });
+    }
     const active = new WeakMap();
     const custom = new Map();
     function machinery(fn) {
@@ -12872,7 +12893,8 @@
             const mode = scope.args.find((arg)=>arg.name === "mode")?.value?.v;
             (mode === "tab_indicator" ? tab_indicator : panel_size)(scope);
         }),
-        position: machinery(position)
+        position: machinery(position),
+        reveal_inline: machinery(revealInline)
     });
     function registerWebBehaviour(name, fn) {
         if (typeof fn !== "function") throw new TypeError("Expected a behaviour function");
@@ -12941,6 +12963,30 @@
         fatal: true
     });
     const defaultFrameBytes = 4 * 1024 * 1024;
+    function namedInlineScrollContainers(root) {
+        const selector = ".ewe-preserve-inline-scroll[id]";
+        const containers = Array.from(root.querySelectorAll?.(selector) ?? []);
+        if (root.matches?.(selector)) containers.unshift(root);
+        return containers;
+    }
+    function preserveInlineScroll(previous, replacement) {
+        const oldContainers = namedInlineScrollContainers(previous);
+        if (oldContainers.length === 0) return undefined;
+        const positions = new Map(oldContainers.map((node)=>[
+                node.id,
+                {
+                    scrollLeft: node.scrollLeft,
+                    tagName: node.tagName
+                }
+            ]));
+        const containers = namedInlineScrollContainers(replacement);
+        return ()=>{
+            for (const container of containers){
+                const old = positions.get(container.id);
+                if (old?.tagName === container.tagName) container.scrollLeft = old.scrollLeft;
+            }
+        };
+    }
     function isFrame(input) {
         const b = asBytes(input);
         return b.length >= 8 && b[4] === 69 && b[5] === 87 && b[6] === 70 && b[7] === 49;
@@ -13949,8 +13995,10 @@
                 ].includes(selector?.kind)) {
                     nextFocus = replacement.id === focused.id ? replacement : Array.from(replacement.querySelectorAll("[id]")).find((node)=>node.id === focused.id);
                 }
+                const restoreInlineScroll = preserveInlineScroll(target, replacement);
                 this.discard(target);
                 target.replaceWith(replacement);
+                restoreInlineScroll?.();
                 if (this.document.activeElement === this.document.body && nextFocus?.tagName === "BUTTON" && nextFocus.getAttribute("role") === focused.getAttribute("role") && !nextFocus.matches(":disabled") && !nextFocus.closest("[hidden], [inert]")) {
                     nextFocus.focus({
                         preventScroll: true

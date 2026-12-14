@@ -1027,3 +1027,16 @@ The receipt hashes the workspace manifest and lockfile.
 A change to those files requires a new preparation, even if the application source is unchanged.
 A successful focused browser run can still miss a failure seen after other startup cases.
 Keep both the separate and broader check results.
+
+## Preserve the thumbnail row during arrow navigation
+
+The former selection kept the new main image visible while the selected thumbnail went past the row edge.
+A view replacement also constructed a new row without its previous horizontal scroll position.
+The browser runtime restores that position for the named row before it applies the selection behavior.
+The behavior measures the named thumbnail and scrolls the row by the distance to its clipped edge.
+Only a selection transition requests reveal. An unrelated render can preserve a manual scroll position.
+
+The Gallery shows a window of items around the selected image.
+For the 18-image fixture, the initial window contains the first 13 items.
+Track the live selection by image name when the window changes.
+This verifies that the new current image stays in view as earlier or later items leave the window.
