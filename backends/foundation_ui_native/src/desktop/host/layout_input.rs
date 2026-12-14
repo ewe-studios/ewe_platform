@@ -52,12 +52,6 @@ pub(super) fn is_fixed_pane(node: &DesktopNode) -> bool {
     has_class(node, RESIZABLE_FIXED_PANE_CLASS)
 }
 
-pub(super) fn keeps_focus(node: &DesktopNode) -> bool {
-    splitter_axis(node).is_some()
-        || has_class(node, DOCK_PANEL_DRAG_CLASS)
-        || has_class(node, GRID_TILE_DRAG_CLASS)
-}
-
 pub(super) fn bind_drag_and_drop(
     mut view: Stateful<Div>,
     node: &DesktopNode,

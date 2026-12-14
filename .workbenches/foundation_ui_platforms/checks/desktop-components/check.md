@@ -21,12 +21,12 @@ Use the configured Cargo cache and target on each host. The test profile is `uat
 
 ```sh
 env -u DISPLAY -u WAYLAND_DISPLAY cargo test --locked --offline --profile uat \
-  -p foundation_ui_native --features desktop \
+  -p foundation_ui_native --features desktop-headless-tests \
   --test desktop_language --test desktop_visual_components --test integration \
-  --no-fail-fast -- --include-ignored --test-threads=2
+  --no-fail-fast
 ```
 
-## Results
+## Baseline results before the simulated host cases
 
 Tested code revision `226b1123cd26f575e8e93291d04105555a1ac2cf`.
 
@@ -53,6 +53,8 @@ The existing hosted suites also pass two Hello, four Greeting, and three Inspect
 
 ## Joint desktop acceptance for vocabulary 18
 
+Tested signed revision `7af58d991678ea7ba37040cdca76776f703b14ac` on 15 December 2026.
+
 macOS and Dark Tower Linux each pass 132 headless tests with none ignored.
 
 | Target | macOS | Dark Tower Linux |
@@ -61,20 +63,29 @@ macOS and Dark Tower Linux each pass 132 headless tests with none ignored.
 | Desktop Visual Components | 43 | 43 |
 | Native Integration | 39 | 39 |
 
-```sh
-cargo test --locked --offline --profile uat -p foundation_ui_native \
-  --features desktop-headless-tests --test desktop_language \
-  --test desktop_visual_components --test integration --no-fail-fast
-```
-
 The public component suite passes 41 tests. The wire suite passes 104 tests. Generated binding checks pass.
 See the [archive and scoped Windows retry record](../desktop-otp-popup-viewport/progress.md#joint-desktop-acceptance).
 
 ## Follow-up checks
 
+On 15 December 2026, macOS and Dark Tower each pass 51 desktop language tests at signed revision
+`2bafb26be77662cf5197f14587be772711d2bd51`.
+See the [DatePicker keyboard check](../desktop-date-picker/progress.md).
+
 The desktop headless suite verifies named focus reveal, named popup placement, and automatic verification-code submission.
 The virtual list headless check verifies range requests and row offset retention.
 See the [desktop verification codes, popups, and viewport results](../desktop-otp-popup-viewport/progress.md).
+
+## Combined input and navigation follow-ups
+
+On 15 December 2026, macOS and Dark Tower Linux each pass 146 tests.
+Desktop Language passes 53, Desktop Visual Components passes 54, and Native Integration passes 39.
+No tests are ignored. Linux verifies the 25 source and fixture paths against the archive manifest.
+The archive digest is `44bcea7d7213a2cac035772c3ba0686b48918f7d108db5542e893826cd1f081a`.
+
+See the [form keyboard results](../desktop-form-keyboard/progress.md) and
+the [navigation focus results](../desktop-navigation-focus/progress.md).
+The visual suite also verifies the same named Icon action on vocabulary 17 and 18.
 
 ## Open gaps
 

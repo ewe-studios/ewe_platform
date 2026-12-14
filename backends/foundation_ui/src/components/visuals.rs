@@ -9,13 +9,14 @@ use alloc::{
 };
 use core::num::{NonZeroU32, NonZeroUsize};
 
+pub use foundation_ui_traits::drawing::{DrawingCommand, DrawingMark};
 use foundation_ui_traits::{
-    drawing::{Drawing, DrawingCommand, DrawingFit, DrawingMark},
+    drawing::{Drawing, DrawingFit},
     Html, HtmlText,
 };
 
 use super::Picture;
-use crate::shared::plot::LinearScale;
+use crate::shared::{avatar::avatar_initials, plot::LinearScale};
 
 /// Text, a dot, or a named icon for a badge.
 #[derive(Clone, Debug)]
@@ -243,14 +244,6 @@ impl Avatar {
                 .with_utility_classes("avatar")
                 .render(source);
         }
-        let mut parts = self.person.split_whitespace();
-        let first = parts.next().and_then(|part| part.chars().next());
-        let last = parts.last().and_then(|part| part.chars().next());
-        let initials: String = first
-            .into_iter()
-            .chain(last)
-            .flat_map(char::to_uppercase)
-            .collect();
         let mut view = Html::view_element(
             "Text",
             vec![
@@ -260,14 +253,7 @@ impl Avatar {
             ],
             false,
         );
-        set_text(
-            &mut view,
-            if initials.is_empty() {
-                "•".into()
-            } else {
-                initials.into()
-            },
-        );
+        set_text(&mut view, avatar_initials(&self.person).into());
         view
     }
 }
@@ -343,13 +329,36 @@ impl Icon {
     /// Set size, color, or transform classes defined by the caller's theme.
     #[must_use]
     pub fn with_utility_classes(self, classes: impl Into<Cow<'static, str>>) -> Self {
-        Self(self.0.with_utility_classes(classes))
+        Self(
+            self.0
+                .with_utility_classes(format!("icon {}", classes.into())),
+        )
     }
 
     /// Render the glyph from its asset key.
     #[must_use]
     pub fn render(&self, asset: impl Into<HtmlText>) -> Html {
         self.0.render(asset)
+    }
+
+    /// Render validated inline vector geometry. An empty label marks a decorative glyph.
+    #[must_use]
+    pub fn render_inline(&self, marks: Vec<DrawingMark>) -> Option<Html> {
+        let drawing = Drawing {
+            fit: DrawingFit::Contain,
+            marks,
+        };
+        if drawing.marks.is_empty() || !drawing.is_valid() {
+            return None;
+        }
+        Some(self.0.render_node(
+            "DrawingSurface",
+            vec![
+                ("width".into(), "24".into()),
+                ("height".into(), "24".into()),
+                ("drawing".into(), drawing.to_attribute().into()),
+            ],
+        ))
     }
 }
 

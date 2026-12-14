@@ -60,8 +60,23 @@ fn is_open_menu(node: &DesktopNode) -> bool {
     is_menu(node) && picker_trigger(node).and_then(DesktopNode::tab_selected) == Some(true)
 }
 
+fn is_disclosure(node: &DesktopNode) -> bool {
+    has_class(node, "collapsible")
+}
+
 fn is_popup_control(node: &DesktopNode) -> bool {
-    is_picker(node) || is_menu(node)
+    is_picker(node) || is_menu(node) || is_disclosure(node)
+}
+
+fn is_tabs_strip(node: &DesktopNode) -> bool {
+    has_class(node, "tabs-strip")
+}
+
+fn enabled_tabs(strip: &DesktopNode) -> impl Iterator<Item = &DesktopNode> {
+    strip
+        .children()
+        .iter()
+        .filter(|tab| tab.kind() == NodeKind::BUTTON && tab.is_enabled() && !tab.is_hidden())
 }
 
 fn is_picker(node: &DesktopNode) -> bool {
@@ -144,8 +159,27 @@ impl DesktopView {
         .is_some()
     }
 
-    pub(super) fn owns_menu_focus(&self, id: u32) -> bool {
-        find_scope(self.root(), id, DesktopDirection::default(), is_menu).is_some()
+    pub(super) fn tab_key_target(&self, focused: u32, key: DesktopControlKey) -> Option<u32> {
+        let (strip, _, direction) = find_scope(
+            self.root(),
+            focused,
+            DesktopDirection::default(),
+            is_tabs_strip,
+        )?;
+        let forward = key.forward(Axis::Horizontal, direction)?;
+        adjacent(&enabled_tabs(strip).collect::<Vec<_>>(), focused, forward).map(DesktopNode::id)
+    }
+
+    pub(super) fn tab_group_tab_stop(&self, id: u32) -> Option<bool> {
+        let (strip, target, _) =
+            find_scope(self.root(), id, DesktopDirection::default(), is_tabs_strip)?;
+        if target.kind() != NodeKind::BUTTON {
+            return None;
+        }
+        let selected = enabled_tabs(strip)
+            .find(|tab| tab.tab_selected() == Some(true))
+            .or_else(|| enabled_tabs(strip).next())?;
+        Some(selected.id() == id)
     }
 
     pub(super) fn menu_key_action(
@@ -385,8 +419,8 @@ fn collect_pickers(node: &DesktopNode, scopes: &mut Vec<PickerScope>) {
             let focus_on_open = first.map_or(trigger.id(), DesktopNode::id);
             scopes.push(PickerScope {
                 name: name.to_owned(),
-                open: if is_menu(node) {
-                    is_open_menu(node)
+                open: if is_menu(node) || is_disclosure(node) {
+                    trigger.tab_selected() == Some(true)
                 } else {
                     node.is_expanded()
                 },

@@ -8,7 +8,9 @@ use gpui::{
     WindowOptions,
 };
 
-use super::{bind_focus_keys, find_node_id, DesktopNode, DesktopView, NativeCore, Surface};
+use super::{
+    bind_focus_keys, find_node_id, DesktopNode, DesktopView, ImagePathLookup, NativeCore, Surface,
+};
 
 /// The desktop renderer with a simulated window and a fixed viewport.
 pub struct HeadlessDesktop(TestAppWindow<Surface>);
@@ -48,6 +50,26 @@ impl HeadlessDesktop {
         core: Option<Arc<NativeCore>>,
         viewport: Size<Pixels>,
     ) -> Self {
+        Self::open_fixture(view, core, viewport, None)
+    }
+
+    /// Mount with the same registered image path lookup as a desktop application.
+    #[must_use]
+    pub fn open_with_image_paths(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        lookup: impl Fn(&str) -> Option<Arc<std::path::Path>> + 'static,
+    ) -> Self {
+        Self::open_fixture(view, core, viewport, Some(Rc::new(lookup)))
+    }
+
+    fn open_fixture(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        image_paths: Option<ImagePathLookup>,
+    ) -> Self {
         let mut app = TestApp::new();
         app.update(bind_focus_keys);
         let bounds = Bounds::new(point(px(0.0), px(0.0)), viewport);
@@ -57,10 +79,35 @@ impl HeadlessDesktop {
                 show: false,
                 ..WindowOptions::default()
             },
-            |_, _| Surface::new(view, core, Rc::default()),
+            |_, _| {
+                let mut surface = Surface::new(view, core, Rc::default());
+                surface.image_paths = image_paths;
+                surface
+            },
         );
         window.draw();
         Self(window)
+    }
+
+    /// Read the text painted in place of a named image that cannot load.
+    pub fn image_fallback(&self, name: &str) -> Option<String> {
+        self.0
+            .read(|surface, _| surface.image_fallbacks.borrow().get(name).cloned())
+    }
+
+    /// Read the current resource key for a named image.
+    pub fn image_source(&self, name: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            named(surface.view.root(), name)?
+                .image_source()
+                .map(str::to_owned)
+        })
+    }
+
+    /// Read text copied to the simulated platform clipboard.
+    #[must_use]
+    pub fn clipboard_text(&self) -> Option<String> {
+        self.0.read(|_, cx| cx.read_from_clipboard()?.text())
     }
 
     /// Install an application key binding on the simulated desktop platform.

@@ -22,10 +22,15 @@ pub use headless::HeadlessDesktop;
 
 mod carousel_input;
 mod drawing;
+mod form_input;
+mod image;
+mod rich_label;
 mod layout_input;
 mod popup;
 mod push;
+mod selectable_text;
 mod slider;
+mod tabs_focus;
 mod viewport;
 
 use super::{
@@ -48,9 +53,9 @@ use foundation_ui_wire::{Alignment, Axis, NodeKind, OwnedFrame, Platform, WireLi
 use futures_util::StreamExt as _;
 use gpui::{
     div, img, relative, AccessibleAction, AnyElement, AppContext as _, BackgroundExecutor, Context,
-    Div, Entity, Image, ImageFormat, InteractiveElement, IntoElement, KeyBinding, ObjectFit,
-    ParentElement, QuitMode, Render, RenderImage, Rgba, Role, Stateful, StatefulInteractiveElement,
-    Styled, StyledImage, Task, Toggled, Window, WindowAppearance,
+    Div, Entity, Image, ImageFormat, InteractiveElement, IntoElement, KeyBinding, ParentElement,
+    QuitMode, Render, RenderImage, Rgba, Role, Stateful, StatefulInteractiveElement, Styled, Task,
+    Toggled, Window, WindowAppearance,
 };
 
 pub use gpui::{point, px, size, Bounds, TitlebarOptions, WindowBounds, WindowOptions};
@@ -569,6 +574,8 @@ struct Surface {
     measured_bounds: headless::MeasuredBounds,
     #[cfg(feature = "desktop-headless-tests")]
     painted_plots: drawing::PaintedPlots,
+    #[cfg(feature = "desktop-headless-tests")]
+    image_fallbacks: image::ObservedFallbacks,
     plot_guides: drawing::PlotGuides,
     core: Option<Arc<NativeCore>>,
     regions: BTreeMap<String, MountedRegion>,
@@ -580,9 +587,12 @@ struct Surface {
     button_focus: BTreeMap<ButtonFocusKey, gpui::FocusHandle>,
     modal_focus: DesktopModalFocus,
     picker_focus: DesktopPickerFocus,
+    tabs_focus: tabs_focus::TabsFocus,
+    text_selection: Option<selectable_text::Selection>,
     modal_handle: Option<gpui::FocusHandle>,
     focus_origin: Option<u32>,
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
+    requested_form_focus: Option<u32>,
     viewport_anchors: Vec<viewport::Anchor>,
     viewport_restore: BTreeMap<u32, viewport::Restore>,
     viewport_jumps: BTreeMap<String, usize>,
@@ -617,6 +627,8 @@ impl Surface {
             measured_bounds: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
             painted_plots: Rc::default(),
+            #[cfg(feature = "desktop-headless-tests")]
+            image_fallbacks: Rc::default(),
             plot_guides: BTreeMap::new(),
             view,
             core,
@@ -629,9 +641,12 @@ impl Surface {
             button_focus: BTreeMap::new(),
             modal_focus: DesktopModalFocus::default(),
             picker_focus: DesktopPickerFocus::default(),
+            tabs_focus: tabs_focus::TabsFocus::default(),
+            text_selection: None,
             modal_handle: None,
             focus_origin: None,
             scroll_handles: BTreeMap::new(),
+            requested_form_focus: None,
             viewport_anchors: Vec::new(),
             viewport_restore: BTreeMap::new(),
             viewport_jumps: BTreeMap::new(),
@@ -806,6 +821,20 @@ impl Surface {
         }
     }
 
+    fn route_time_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(route) = self
+            .focused_node(window)
+            .and_then(|id| form_input::time_key(self.view.root(), id, key))
+        else {
+            return false;
+        };
+        match route {
+            form_input::TimeRoute::Focus(id) => self.focus_node(id, window, cx),
+            form_input::TimeRoute::Step(action, event) => self.activate(action, event, window, cx),
+        }
+        true
+    }
+
     fn route_control_key(
         &mut self,
         key: &str,
@@ -827,6 +856,10 @@ impl Surface {
             return true;
         }
         if let Some(target) = self.view.menu_key_target(focused, key) {
+            self.focus_node(target, window, cx);
+            return true;
+        }
+        if let Some(target) = self.view.tab_key_target(focused, key) {
             self.focus_node(target, window, cx);
             return true;
         }
@@ -931,25 +964,33 @@ impl Surface {
         cx: &Context<Self>,
     ) -> Result<(), DesktopError> {
         let replaces_surface = mount.is_none() && update.has_full_view();
+        let focused = self.focused_node(window);
+        let tabs_before = self.tabs_focus.capture(self.view.root(), focused);
         let focused_control = replaces_surface
-            .then(|| self.focused_node(window))
+            .then_some(focused)
             .flatten()
             .and_then(|id| find_node_id(self.view.root(), id))
-            .filter(|node| {
-                node.name().is_some()
-                    && (self.view.radio_group_tab_stop(node.id()).is_some()
-                        || self.view.owns_menu_focus(node.id())
-                        || layout_input::keeps_focus(node))
-            })
-            .map(ButtonFocusKey::from);
+            .and_then(|node| {
+                Some((
+                    node.id(),
+                    node.name()?.to_owned(),
+                    node.kind(),
+                    node.value().map(str::to_owned),
+                ))
+            });
         let captured = self
             .viewport_anchors
             .is_empty()
             .then(|| viewport::capture(self.view.root(), &self.scroll_handles));
-        let picker_origin = self
-            .focused_node(window)
-            .filter(|&id| self.view.owns_picker_focus(id));
+        let picker_origin = focused.filter(|&id| self.view.owns_picker_focus(id));
+        let previous_form_focus = form_input::requested_focus(self.view.root());
         self.view.apply(update, mount)?;
+        if let Some(target) = form_input::requested_focus(self.view.root())
+            .filter(|target| Some(*target) != previous_form_focus)
+        {
+            self.requested_form_focus = Some(target);
+        }
+        self.tabs_focus.restore(self.view.root(), &tabs_before);
         drawing::prune(self.view.root(), &mut self.plot_guides);
         self.focus_origin = self.focus_origin.or(picker_origin);
         if let Some(captured) = captured {
@@ -958,6 +999,28 @@ impl Surface {
         self.popups = self.view.popup_index();
         if replaces_surface {
             self.regions.clear();
+            let focused_control = focused_control.and_then(|(old_id, name, kind, old_value)| {
+                let node = tabs_focus::find_control(self.view.root(), &name)?;
+                if node.kind() != kind {
+                    return None;
+                }
+                if node.is_text_field() {
+                    let id = node.id();
+                    if id != old_id {
+                        if let Some(handle) = self.focus.remove(&old_id) {
+                            self.focus.insert(id, handle);
+                        }
+                    }
+                    let draft = self.inputs.remove(&old_id);
+                    self.inputs.remove(&id);
+                    if old_value.as_deref() == node.value() {
+                        if let Some(draft) = draft {
+                            self.inputs.insert(id, draft);
+                        }
+                    }
+                }
+                Some(ButtonFocusKey::from(node))
+            });
             self.button_focus
                 .retain(|key, _| Some(key) == focused_control.as_ref());
         } else {
@@ -1100,6 +1163,8 @@ impl Render for Surface {
         self.measured_bounds.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.painted_plots.borrow_mut().clear();
+        #[cfg(feature = "desktop-headless-tests")]
+        self.image_fallbacks.borrow_mut().clear();
         self.viewport_restore =
             viewport::resolve(self.view.root(), std::mem::take(&mut self.viewport_anchors));
         viewport::resolve_jumps(
@@ -1122,7 +1187,7 @@ impl Render for Surface {
                 .or_insert_with(|| cx.focus_handle().tab_stop(true));
         }
         let mut buttons = BTreeSet::new();
-        collect_button_keys(self.view.root(), &mut buttons);
+        collect_button_keys(self.view.root(), &mut buttons, false);
         self.button_focus.retain(|key, _| buttons.contains(key));
         for key in buttons {
             self.button_focus
@@ -1135,13 +1200,14 @@ impl Render for Surface {
             .or_else(|| self.focused_node(window));
         let modal_target = self.modal_focus.update(&self.view, focused);
         let picker_target = self.picker_focus.update(&self.view, focused);
+        let tab_target = self.tabs_focus.take_target(self.view.root());
         if self.modal_focus.current().is_some() {
             self.modal_handle.get_or_insert_with(|| cx.focus_handle());
         } else {
             self.modal_handle = None;
         }
         let focus_target = modal_target.or_else(|| {
-            picker_target.filter(|target| {
+            picker_target.or(tab_target).filter(|target| {
                 self.modal_focus.current().is_none_or(|modal| {
                     find_node_id(self.view.root(), modal)
                         .and_then(|modal| find_node_id(modal, *target))
@@ -1149,6 +1215,10 @@ impl Render for Surface {
                 })
             })
         });
+        let requested_form_focus = self.requested_form_focus.take().filter(|&target| {
+            self.modal_focus.allows(target) && find_node_id(self.view.root(), target).is_some()
+        });
+        let focus_target = focus_target.or(requested_form_focus);
         if let Some(target) = focus_target {
             self.focus_node(target, window, cx);
             self.focused_once = true;
@@ -1193,6 +1263,12 @@ impl Render for Surface {
                     }
                     if !key.keystroke.modifiers.modified()
                         && surface.route_control_key(&key.keystroke.key, window, cx)
+                    {
+                        cx.stop_propagation();
+                        return;
+                    }
+                    if !key.keystroke.modifiers.modified()
+                        && surface.route_time_key(&key.keystroke.key, window, cx)
                     {
                         cx.stop_propagation();
                         return;
@@ -1408,6 +1484,9 @@ fn element_content(
         return None;
     }
     let direction = node.direction().unwrap_or(inherited_direction);
+    if let Some((button, _)) = content_button(node) {
+        return element(button, surface, viewport, direction, cx);
+    }
     if node.kind() == NodeKind::OVERLAY {
         if node
             .children()
@@ -1470,14 +1549,7 @@ fn element_content(
         return Some(render_toggle(view, node, surface, viewport, cx));
     }
     if node.kind() == NodeKind::IMAGE {
-        let mut image = style::apply(view.role(Role::Image), node, &surface.utilities, viewport);
-        if let Some(label) = node.label() {
-            image = image.aria_label(label.to_owned());
-        }
-        if let Some(path) = image_path(surface.image_paths.as_ref(), node) {
-            image = image.child(img(path).size_full().object_fit(ObjectFit::Cover));
-        }
-        return Some(image.into_any_element());
+        return Some(image::render(view, node, surface, viewport));
     }
     if node.is_text_field() {
         let id = node.id();
@@ -1641,6 +1713,18 @@ fn element_content(
         NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON | NodeKind::CANCEL_BUTTON
     ) {
         let text = node.text().unwrap_or_default();
+        let face = if super::keyboard::has_class(node, "button-with-content-trigger") {
+            find_node_id(surface.view.root(), node.parent())
+                .and_then(content_button)
+                .map(|(_, content)| content)
+                .filter(|content| {
+                    content.kind() != NodeKind::STACK
+                        || !super::keyboard::has_class(content, "icon")
+                })
+                .and_then(|content| element(content, surface, viewport, direction, cx))
+        } else {
+            None
+        };
         let mut button = style::apply(
             view.px_3()
                 .py_2()
@@ -1654,7 +1738,7 @@ fn element_content(
         .role(Role::Button)
         .aria_disabled(!node.is_enabled())
         .aria_label(node.label().unwrap_or(text).to_owned())
-        .child(text.to_owned());
+        .child(face.unwrap_or_else(|| text.to_owned().into_any_element()));
         if let Some(expanded) = node.expanded_state() {
             button = button.aria_expanded(expanded);
         }
@@ -1667,7 +1751,13 @@ fn element_content(
                 tab_button(button, selected)
             };
         }
-        if super::keyboard::has_class(node, "menu-trigger") {
+        if super::keyboard::has_class(node, "breadcrumb-route") {
+            button = button.role(Role::Link);
+        } else if super::keyboard::has_class(node, "disclosure-trigger") {
+            button = button
+                .role(Role::Button)
+                .aria_expanded(node.tab_selected().unwrap_or(false));
+        } else if super::keyboard::has_class(node, "menu-trigger") {
             button = button
                 .role(Role::Button)
                 .aria_expanded(node.tab_selected().unwrap_or(false));
@@ -1682,8 +1772,15 @@ fn element_content(
             }
         }
         if let Some(handle) = surface.button_focus.get(&ButtonFocusKey::from(node)) {
+            let time_tab_stop = form_input::time_tab_stop(surface.view.root(), node);
+            if time_tab_stop.is_some() {
+                button = button.role(Role::SpinButton).aria_value(text.to_owned());
+            }
+            let tab_stop = time_tab_stop
+                .or_else(|| surface.view.tab_group_tab_stop(node.id()))
+                .unwrap_or(true);
             button = button
-                .track_focus(handle)
+                .track_focus(&handle.clone().tab_stop(tab_stop))
                 .focus_visible(|style| style.border_color(gpui::rgb(0x0041_69E1)));
         }
         let field = if node.kind() == NodeKind::SUBMIT_BUTTON && node.is_enabled() {
@@ -1756,6 +1853,9 @@ fn element_content(
             viewport.dark,
         ));
     }
+    if super::keyboard::has_class(node, "label-highlighted") {
+        return Some(rich_label::render(view, node, viewport.dark));
+    }
     if matches!(
         node.kind(),
         NodeKind::NAVIGATION_TITLE | NodeKind::SHEET_TITLE
@@ -1790,17 +1890,18 @@ fn element_content(
         let mut label = view
             .role(Role::Label)
             .aria_label(node.label().unwrap_or(text).to_owned())
-            .aria_value(text.to_owned())
-            .child(text.to_owned());
+            .aria_value(text.to_owned());
         if let Some(priority) = node.live_region_priority() {
             label = label.a11y_synthetic_children(move |builder| {
                 set_live_region_accessibility(builder.parent_node(), priority);
             });
         }
-        return Some(label.into_any_element());
+        return Some(selectable_text::render(label, node, text, surface, cx));
     }
     if super::keyboard::has_class(node, "menu-entries") {
         view = view.role(Role::Menu);
+    } else if super::keyboard::has_class(node, "tabs-strip") {
+        view = view.role(Role::TabList);
     }
     if let Some(label) = node.label() {
         let role = match node.kind() {
@@ -1898,6 +1999,11 @@ fn element_content(
             _ => view.flex_col(),
         },
     };
+    let view = if super::keyboard::has_class(node, "welcome") {
+        view.flex_1().min_h_0()
+    } else {
+        view
+    };
     let view = style::layout(view, node, &surface.utilities, viewport);
     let view = carousel_input::attach(view, node, cx);
     if let Some(region) = node.name().and_then(|name| surface.regions.get(name)) {
@@ -1912,6 +2018,16 @@ fn element_content(
             )
             .into_any_element(),
     )
+}
+
+fn content_button(node: &DesktopNode) -> Option<(&DesktopNode, &DesktopNode)> {
+    let [button, content] = node.children() else {
+        return None;
+    };
+    (super::keyboard::has_class(node, "button-with-content")
+        && button.kind() == NodeKind::BUTTON
+        && super::keyboard::has_class(button, "button-with-content-trigger"))
+    .then_some((button, content))
 }
 
 fn render_switch(
@@ -2189,14 +2305,23 @@ impl From<&DesktopNode> for ButtonFocusKey {
     }
 }
 
-fn collect_button_keys(node: &DesktopNode, out: &mut BTreeSet<ButtonFocusKey>) {
+fn collect_button_keys(
+    node: &DesktopNode,
+    out: &mut BTreeSet<ButtonFocusKey>,
+    inside_document: bool,
+) {
     if node.is_hidden() {
         return;
     }
+    let inside_document = inside_document || selectable_text::document(node);
+    if inside_document && selectable_text::is_text(node) {
+        out.insert(ButtonFocusKey::from(node));
+    }
     if node.is_enabled()
-        && (node
-            .drawing()
-            .is_some_and(|drawing| !drawing.marks.is_empty())
+        && ((!super::keyboard::has_class(node, "icon")
+            && node
+                .drawing()
+                .is_some_and(|drawing| !drawing.marks.is_empty()))
             || matches!(node.kind(), NodeKind::SUBMIT_BUTTON | NodeKind::RADIO)
             || (matches!(node.kind(), NodeKind::BUTTON | NodeKind::CANCEL_BUTTON)
                 && node.tap_action().is_some())
@@ -2208,7 +2333,7 @@ fn collect_button_keys(node: &DesktopNode, out: &mut BTreeSet<ButtonFocusKey>) {
         out.insert(ButtonFocusKey::from(node));
     }
     for child in node.children() {
-        collect_button_keys(child, out);
+        collect_button_keys(child, out, inside_document);
     }
 }
 

@@ -39,19 +39,30 @@ The production host then paints a guide at Tuesday. The arrow keys return to the
 Escape removes the guide.
 The wire suite passes all 104 checks. This includes invalid geometry, size limits, and older desktop delivery.
 
+The native image loader rejects a corrupt registered file and paints the readable Picture alternative and Avatar initials.
+Retry replaces the Picture source with the registered valid file while the Avatar keeps its fallback.
+The inline Icon paints a typed vector inside a Search button. Enter runs the named Search action once.
+The first compatibility check finds a child on the vocabulary 17 button.
+Both final macOS inline checks pass. The vocabulary 17 and 18 frames keep a leaf button and run its named action.
+
+The language checks first lose focus during a complete Arabic view change.
+The highlighted label also exposes its Chinese match as a separate accessibility node.
+The macOS language run passes all seven checks after both fixes.
+The row mirrors and retains the named Save command. The highlighted text wraps as one readable label.
+
 | Control | Headless behavior | Remaining acceptance |
 | --- | --- | --- |
-| Avatar | Use initials and keep an overflow count when a portrait is unavailable. | Observe the asset loader when an existing portrait fails. |
+| Avatar | Use initials and keep an overflow count. The native loader also paints initials when a registered portrait fails to decode. | Check portrait crop and fallback appearance when window checks resume. |
 | Badge | Cap the count, omit zero, preserve the dot and icon, and dispatch the attached command once. | Check indicator placement when visual work resumes. |
 | Carousel | Dispatch named actions through a known unavailable picture. Resolve arrows by axis and reading direction. Move once after a completed swipe. | Verify physical inputs and complete the Linux pointer adapter. |
 | Chart | Paint and update signed bars and radar. Paint line, area, stacked bars, pie, candlestick and Sankey marks. Select the same named guide with pointer and keyboard. | Check physical input and appearance when desktop window checks resume. |
 | DescriptionList | Keep named pairs in order with their spans and separator. | Compare the different layouts on a desktop surface. |
-| Icon | Replace the bound asset and preserve the Search command name and action. | Add inline vector data to the native asset path. |
-| Image | Mount an available source and keep the fallback description when the source is absent. | Observe failure from the live asset loader. |
+| Icon | Replace a bound asset or paint an inline vector. Preserve an icon-only Search button's accessible name and named action. | Check icon appearance when window checks resume. |
+| Image | Keep the description when a source is absent or fails to decode. Recover through the named Retry action. | Check physical presentation and crop. |
 | Marker | Keep a status label and prefer the caller's icon to a loading indicator. | Verify the motion styles and reduced-motion behavior. |
 | Tag | Preserve Warning across filled and outline style classes. | Check appearance in the host theme. |
-| Label | Mask a private value and preserve the exact public match. | Check rich label reading and wrapping on the host. |
-| LayoutDirection | Apply Arabic direction and preserve the literal file name and action. | Check logical button placement on the host. |
+| Label | Mask private text. Render highlighted Unicode as one accessible label and measure its wrap at two widths. | Observe appearance and reading with assistive input. |
+| LayoutDirection | Mirror named buttons when an Arabic frame replaces the view. Retain the focused action and run it through Enter. | Check appearance when window checks resume. |
 | LiveRegion | Preserve separate priorities and reject a duplicate status update. Map polite status and assertive alert roles on the desktop. | Observe speech and focus with assistive input. |
 | ThemeColors | Keep preview and current palettes separate and apply the preview once. | Check the resulting shell appearance. |
 | Accordion | Check single and multiple expansion and an unavailable trigger. | Check focus order inside interactive content. |

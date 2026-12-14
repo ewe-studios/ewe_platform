@@ -59,6 +59,198 @@ fn icon_fixture(source: &'static str) -> Html {
     </Stack> }
 }
 
+#[cfg(feature = "desktop-headless-tests")]
+struct OpenAssetFixture;
+
+#[cfg(feature = "desktop-headless-tests")]
+struct RetryAssetFixture;
+
+#[cfg(feature = "desktop-headless-tests")]
+#[foundation_ui_runtime::view_defaults(name = "desktop_open_asset_fixture")]
+impl RenderPlatform for OpenAssetFixture {
+    async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
+        index_content(ctx, asset_fixture("damaged")).await
+    }
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+#[foundation_ui_runtime::view_defaults(name = "desktop_retry_asset_fixture")]
+impl RenderPlatform for RetryAssetFixture {
+    async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
+        index_content(ctx, asset_fixture("valid")).await
+    }
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+fn asset_fixture(source: &'static str) -> Html {
+    use foundation_ui::components::Picture;
+
+    let picture = Picture::new("satellite", "Satellite image of the coast").render(source);
+    let avatar = Avatar::new("portrait", "Jason Lee").render(Some("damaged".into()));
+    let retry = Button::new(
+        "retry-image",
+        "Retry image",
+        "host:desktop_retry_asset_fixture",
+    )
+    .render(true);
+    html! { <Stack id="image-fixture">{picture}{avatar}{retry}</Stack> }
+}
+
+// WHY: A real decode failure must leave a useful alternative and permit recovery.
+// WHAT: Load a corrupt registered file, read both alternatives, and retry with a valid file.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn desktop_assets_use_picture_and_avatar_fallbacks_after_decode_failure() {
+    use std::{path::Path, sync::Arc};
+
+    use foundation_ui_native::{
+        desktop::{px, size, HeadlessDesktop},
+        NativeCore, NativePlatform,
+    };
+    use foundation_ui_runtime::action::ActionRegistry;
+
+    let context = foundation_core::env::host();
+    context.store(foundation_ui_runtime::view::ViewIds::default());
+    let mut actions = ActionRegistry::new();
+    actions.register(OpenAssetFixture).unwrap();
+    actions.register(RetryAssetFixture).unwrap();
+    let core = NativeCore::builder(NativePlatform::Desktop, context, actions).build();
+    let bytes = core.open_index::<OpenAssetFixture>().await.unwrap();
+    let limits = WireLimits::default();
+    let frame = OwnedFrame::new(bytes, &limits).unwrap();
+    let view = foundation_ui_native::desktop::DesktopView::from_frame(&frame, &limits).unwrap();
+    let mut host =
+        HeadlessDesktop::open_with_image_paths(view, Some(core), size(px(500.), px(600.)), |key| {
+            let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+            let relative = match key {
+                "damaged" => "tests/desktop_visual_components/corrupt.png",
+                "valid" => "tests/acceptance/hello/app/public/splash.png",
+                _ => return None,
+            };
+            Some(Arc::from(root.join(relative)))
+        });
+    host.redraw();
+    assert_eq!(
+        host.image_fallback("satellite").as_deref(),
+        Some("Satellite image of the coast")
+    );
+    assert_eq!(host.image_fallback("portrait").as_deref(), Some("JL"));
+
+    assert!(host.focus_named("retry-image"));
+    host.press_key("enter");
+    host.redraw();
+    assert_eq!(host.image_source("satellite").as_deref(), Some("valid"));
+    assert!(host.image_fallback("satellite").is_none());
+    assert_eq!(host.image_fallback("portrait").as_deref(), Some("JL"));
+}
+
+fn inline_search_fixture() -> Html {
+    use foundation_ui_wire::drawing::{DrawingCommand, DrawingMark};
+
+    let glyph = Icon::new("search-glyph", "")
+        .render_inline(vec![DrawingMark {
+            name: "lens".into(),
+            color: 0x28354BFF,
+            stroke_width: 0.08,
+            commands: vec![
+                DrawingCommand::Move([0.25, 0.25]),
+                DrawingCommand::Line([0.75, 0.75]),
+            ],
+        }])
+        .expect("Create a valid inline vector");
+    Button::new("search-action", "Search", "host:visual_fixture_open_inbox")
+        .render_with_content(glyph, true)
+}
+
+// WHY: Both desktop vocabulary versions require an enabled leaf button.
+// WHAT: Gate the button and glyph for each peer, then run the original named action.
+#[valtron_test]
+async fn inline_icon_button_preserves_the_named_text_action_for_both_vocabularies() {
+    use foundation_ui_native::desktop::DesktopView;
+    use foundation_ui_wire::{
+        read_frame,
+        writer::{write_messages, ClientCaps, FrameHeader, WriterConfig},
+        Platform,
+    };
+
+    let (core, _) = mount(inline_search_fixture()).await;
+    let bytes = core.open_index::<super::FixtureIndex>().await.unwrap();
+    let limits = WireLimits::default();
+    let frame = read_frame(&bytes, &limits).unwrap();
+    let messages: Vec<_> = frame
+        .kind_as_frame_message()
+        .unwrap()
+        .messages()
+        .unwrap()
+        .iter()
+        .map(|message| message.unpack())
+        .collect();
+    for vocabulary_version in [17, 18] {
+        let caps = ClientCaps {
+            vocabulary_version,
+            ..ClientCaps::native_current(Platform::Desktop)
+        };
+        let (bytes, _) = write_messages(
+            messages.clone(),
+            &caps,
+            FrameHeader {
+                stream_id: frame.stream_id(),
+                sequence_id: frame.sequence_id(),
+                ack: 0,
+            },
+            &WriterConfig::default(),
+        )
+        .unwrap();
+        let gated = OwnedFrame::new(bytes, &limits).unwrap();
+        let view = DesktopView::from_frame(&gated, &limits).unwrap();
+        let button = named(view.root(), "search-action").unwrap();
+        assert!(
+            button.children().is_empty(),
+            "Vocabulary {vocabulary_version}"
+        );
+        assert_eq!(button.text(), Some("Search"));
+        assert_eq!(button.label(), Some("Search"));
+        let glyph = named(view.root(), "search-glyph").unwrap();
+        let kind = if vocabulary_version == 18 {
+            NodeKind::DRAWING_SURFACE
+        } else {
+            NodeKind::STACK
+        };
+        assert_eq!(glyph.kind(), kind);
+        let (action, event) = button.tap_action().unwrap();
+        let result = core.trigger(action.into(), event).await.unwrap().unwrap();
+        let frame = OwnedFrame::new(result, &limits).unwrap();
+        let result = DesktopView::from_frame(&frame, &limits).unwrap();
+        assert_eq!(
+            named(result.root(), "inbox-result").unwrap().text(),
+            Some("Inbox open")
+        );
+    }
+}
+
+// WHY: An inline glyph can be the entire visible content of an action.
+// WHAT: Paint the vector and activate the named Search button through the desktop host.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn inline_icon_paints_inside_an_accessibly_named_desktop_button() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+
+    let (core, view) = mount(inline_search_fixture()).await;
+    let button = named(view.root(), "search-action").unwrap();
+    assert_eq!(button.label(), Some("Search"));
+    let mut host = HeadlessDesktop::open_with_core(view, Some(core), size(px(360.), px(180.)));
+    assert!(host.plot_mark_points("search-glyph", "lens").is_some());
+    let glyph = host.named_bounds("search-glyph").unwrap();
+    let button = host.named_bounds("search-action").unwrap();
+    assert!(button.contains(&glyph.center()));
+    assert!(host.focus_named("search-action"));
+    host.press_key("enter");
+    assert_eq!(
+        host.named_text("inbox-result").as_deref(),
+        Some("Inbox open")
+    );
+}
+
 // WHY: An icon adds a glyph while the enclosing action keeps its accessible name.
 // WHAT: The desktop resolves the named source and exposes the separate Search action.
 #[valtron_test]

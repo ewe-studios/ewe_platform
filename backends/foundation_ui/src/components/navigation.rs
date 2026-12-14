@@ -208,7 +208,10 @@ impl Breadcrumb {
                 view.children.push(label(divider));
             }
             let child = match item {
-                BreadcrumbItem::Route(button, enabled) => button.render(*enabled),
+                BreadcrumbItem::Route(button, enabled) => button
+                    .clone()
+                    .append_class("breadcrumb-route")
+                    .render(*enabled),
                 BreadcrumbItem::Location(name, title) => {
                     let mut location = node("Text", name.clone(), "");
                     location.children.push(Html {
@@ -647,7 +650,7 @@ impl Welcome {
     /// Render the introduction in the named scroll region.
     #[must_use]
     pub fn render(&self, introduction: Html) -> Html {
-        let mut scroll = node("Scroll", self.scroll_name.clone(), "");
+        let mut scroll = node("Scroll", self.scroll_name.clone(), "welcome-document");
         scroll.children.push(introduction);
         let mut page = node("Stack", self.name.clone(), "welcome");
         page.children.push(scroll);
@@ -733,7 +736,10 @@ impl Tabs {
         let (visible, remaining) = tabs.split_at(visible_limit.min(tabs.len()));
         let mut strip = Html::view_element(
             "SegmentedControl",
-            vec![("axis".into(), "horizontal".into())],
+            vec![
+                ("axis".into(), "horizontal".into()),
+                ("class".into(), "tabs-strip".into()),
+            ],
             false,
         );
         strip

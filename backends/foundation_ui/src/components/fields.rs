@@ -514,6 +514,26 @@ pub enum TimeSegment {
     Second,
 }
 
+/// Marks the named group of keyboard-editable time segments.
+pub const TIME_FIELD_CLASS: &str = "time-segments";
+
+/// Marks a named time segment that accepts arrow input.
+pub const TIME_SEGMENT_CLASS: &str = "time-segment";
+
+/// Requests focus on a named control when an update first supplies the marker.
+pub const FOCUS_ON_UPDATE_CLASS: &str = "focus-on-update";
+
+/// Accessible labels for individual time segments.
+#[derive(Clone, Debug)]
+pub struct TimeFieldLabels {
+    /// Label for the hours segment.
+    pub hour: HtmlText,
+    /// Label for the minutes segment.
+    pub minute: HtmlText,
+    /// Label for the seconds segment.
+    pub second: HtmlText,
+}
+
 /// A named editable time field with a separate display format.
 #[derive(Clone, Debug)]
 pub struct TimeField {
@@ -658,6 +678,72 @@ impl TimeField {
         } else {
             format!("{hour:02}:{:02}{period}", self.value.minute)
         }
+    }
+
+    /// Apply the segment and direction from a desktop time-step event.
+    pub fn step_from_action(&mut self, action: &str) -> bool {
+        let Some((segment, direction)) = action.split_once(':') else {
+            return false;
+        };
+        let segment = match segment {
+            "hour" => TimeSegment::Hour,
+            "minute" => TimeSegment::Minute,
+            "second" => TimeSegment::Second,
+            _ => return false,
+        };
+        let delta = match direction {
+            "up" => 1,
+            "down" => -1,
+            _ => return false,
+        };
+        self.step(segment, delta)
+    }
+
+    /// Render segments with one keyboard entry point in the desktop host.
+    ///
+    /// Arrow input sends the segment and step direction to the named action.
+    #[must_use]
+    pub fn render_segmented(&self, labels: TimeFieldLabels) -> Html {
+        let mut field = named("Stack", self.name.clone(), Some(self.label.clone()));
+        field.attributes.extend([
+            ("class".into(), TIME_FIELD_CLASS.into()),
+            ("axis".into(), "horizontal".into()),
+        ]);
+        let hour = match self.cycle {
+            HourCycle::TwentyFour => self.value.hour,
+            HourCycle::Twelve => (self.value.hour + 11) % 12 + 1,
+        };
+        field.children.extend([
+            self.render_segment("hour", labels.hour, hour),
+            text(":".into()),
+            self.render_segment("minute", labels.minute, self.value.minute),
+        ]);
+        if self.seconds {
+            field.children.extend([
+                text(":".into()),
+                self.render_segment("second", labels.second, self.value.second),
+            ]);
+        }
+        if self.cycle == HourCycle::Twelve {
+            let period = if self.value.hour < 12 { "AM" } else { "PM" };
+            field.children.push(text(period.into()));
+        }
+        field
+    }
+
+    fn render_segment(&self, segment: &str, label: HtmlText, value: u8) -> Html {
+        let mut button = Button::new(
+            format!("{}-{segment}", self.name),
+            label,
+            self.action.clone(),
+        )
+        .with_utility_classes(TIME_SEGMENT_CLASS)
+        .with_value(segment.to_owned())
+        .render(self.enabled);
+        let mut value_text = Html::new();
+        value_text.text = Some(format!("{value:02}").into());
+        button.children = alloc::vec![value_text];
+        button
     }
 
     /// Render the text and its submit action using the current availability.
@@ -1001,6 +1087,35 @@ impl Questionnaire {
             }
         }
         Ok(&self.answers)
+    }
+
+    /// Activation value sent by the questionnaire submit control.
+    pub const SUBMIT: &'static str = "submit";
+
+    /// Render the submit action and request focus on a known invalid question.
+    #[must_use]
+    pub fn render_form(&self, submit_label: impl Into<HtmlText>, invalid: Option<&str>) -> Html {
+        let mut form = self.render();
+        for (question, item) in self.questions.iter().zip(&mut form.children) {
+            if invalid == Some(question.key.as_str()) {
+                if let Some(control) = item.children.first_mut() {
+                    control
+                        .attributes
+                        .push(("class".into(), FOCUS_ON_UPDATE_CLASS.into()));
+                }
+                break;
+            }
+        }
+        form.children.push(
+            Button::new(
+                format!("{}-submit", self.name),
+                submit_label,
+                self.action.clone(),
+            )
+            .with_value(Self::SUBMIT)
+            .render(true),
+        );
+        form
     }
 
     /// Render each question and its own validation message.

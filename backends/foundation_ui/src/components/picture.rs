@@ -1,6 +1,6 @@
-use alloc::{borrow::Cow, vec};
+use alloc::{borrow::Cow, vec, vec::Vec};
 
-use foundation_ui_traits::{Html, HtmlText};
+use foundation_ui_traits::{AttrName, Html, HtmlText};
 
 /// A named image with a persistent text alternative.
 #[derive(Clone, Debug)]
@@ -34,15 +34,23 @@ impl Picture {
     /// Render a source through the host's ordinary image loader.
     #[must_use]
     pub fn render(&self, source: impl Into<HtmlText>) -> Html {
+        self.render_node("Image", vec![("source".into(), source.into())])
+    }
+
+    pub(super) fn render_node(
+        &self,
+        tag: &'static str,
+        specific: Vec<(AttrName, HtmlText)>,
+    ) -> Html {
         let mut attributes = vec![
             ("id".into(), self.name.clone().into()),
             ("a11y_label".into(), self.accessibility_label.clone()),
-            ("source".into(), source.into()),
         ];
         if let Some(classes) = &self.utility_classes {
             attributes.push(("class".into(), classes.clone().into()));
         }
-        Html::view_element("Image", attributes, false)
+        attributes.extend(specific);
+        Html::view_element(tag, attributes, false)
     }
 
     /// Show the image and its description. Omit the image when its source is unavailable.
@@ -61,7 +69,11 @@ impl Picture {
         text.text = Some(self.accessibility_label.clone());
         description.children.push(text);
 
-        let mut content = Html::view_element("Stack", vec![], false);
+        let mut content = Html::view_element(
+            "Stack",
+            vec![("class".into(), "picture-with-description".into())],
+            false,
+        );
         content
             .children
             .extend(source.map(|source| self.render(source)));

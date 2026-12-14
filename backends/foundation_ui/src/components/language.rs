@@ -51,6 +51,7 @@ impl Label {
             "Stack",
             vec![
                 ("id".into(), self.name.clone().into()),
+                ("class".into(), "label-highlighted".into()),
                 ("a11y_label".into(), resolved.clone().into()),
                 ("axis".into(), "horizontal".into()),
             ],

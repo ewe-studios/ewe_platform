@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use foundation_ui_wire::drawing::{Drawing, DrawingCommand, DrawingFit};
 use gpui::{
     canvas, point, rgba, Bounds, Context, Div, IntoElement, ParentElement, PathBuilder, Pixels,
-    Point, Stateful, Styled,
+    Point, Stateful, StatefulInteractiveElement, Styled,
 };
 
 use super::{DesktopNode, Surface};
@@ -20,14 +20,25 @@ pub(super) type PaintedPlots = std::rc::Rc<
 >;
 
 pub(super) fn render(
-    view: Stateful<Div>,
+    mut view: Stateful<Div>,
     node: &DesktopNode,
     drawing: &Arc<Drawing>,
     surface: &Surface,
     cx: &Context<Surface>,
     dark: bool,
 ) -> gpui::AnyElement {
-    let guides = guide::Guides::new(node, drawing, surface);
+    let is_icon = super::super::keyboard::has_class(node, "icon");
+    if is_icon {
+        view = view.role(gpui::Role::Image);
+        if let Some(label) = node.label().filter(|label| !label.is_empty()) {
+            view = view.aria_label(label.to_owned());
+        } else {
+            view = view.a11y_synthetic_children(|builder| builder.parent_node().set_hidden());
+        }
+    }
+    let guides = (!is_icon)
+        .then(|| guide::Guides::new(node, drawing, surface))
+        .flatten();
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
     let drawing = Arc::clone(drawing);

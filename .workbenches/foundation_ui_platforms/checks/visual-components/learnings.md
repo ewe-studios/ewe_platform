@@ -42,6 +42,15 @@ The simulated desktop captures the same path endpoints that the host sends to th
 The guide links painted marks to named values in the view. Pointer movement and arrow keys select those values.
 The native host paints a crosshair and exposes the selected value. Escape clears the selection.
 
+The native image element calls its fallback after a file fails to decode.
+Picture and Avatar share the same loader. The named Picture description and Avatar initials stay available after failure.
+An explicit Picture caption supplies the description without an extra fallback label.
+An inline Icon sends validated path data to the drawing surface. The enclosing button owns the action and accessible name.
+
+The highlight uses byte ranges in one shaped text value. It wraps without separate accessibility labels for each match.
+The desktop retains focus after a full view replacement when the visible, enabled control keeps its name and kind.
+The native button places a passive sibling in its face. Both peers receive a leaf button with a readable name and action.
+
 [Desktop direction input issue #2349](https://github.com/ewe-studios/ewe_platform/issues/2349)
 [Picture caption issue #2352](https://github.com/ewe-studios/ewe_platform/issues/2352)
 [Desktop layout gesture issue #2353](https://github.com/ewe-studios/ewe_platform/issues/2353)

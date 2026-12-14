@@ -8,6 +8,8 @@ mod content;
 mod date_picker;
 mod dialog;
 mod fields;
+#[cfg(feature = "desktop-headless-tests")]
+mod forms_keyboard;
 mod messages;
 mod overlays;
 #[cfg(feature = "desktop-headless-tests")]

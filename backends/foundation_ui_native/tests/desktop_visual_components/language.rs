@@ -63,6 +63,71 @@ async fn layout_direction_sets_arabic_direction_without_changing_private_text() 
     assert!(named(root, "save").unwrap().tap_action().is_some());
 }
 
+// WHY: A locale update must preserve the command the user is about to activate.
+// WHAT: Replace the view with a mirrored layout, keep named focus, and activate it once.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn language_change_mirrors_the_row_and_keeps_the_focused_named_command() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+    use foundation_ui_wire::{OwnedFrame, WireLimits};
+
+    let row = || {
+        html! { <Stack id="commands" axis="horizontal">
+            <Button id="save-document" on:tap={super::OpenInbox}>Save</Button>
+            <Button id="cancel-document" on:tap={super::OpenInbox}>Cancel</Button>
+        </Stack> }
+    };
+    let (core, first) = mount(LayoutDirection::LeftToRight.apply(row(), "en")).await;
+    let (translated, _) = mount(LayoutDirection::RightToLeft.apply(row(), "ar")).await;
+    let bytes = translated
+        .open_index::<super::FixtureIndex>()
+        .await
+        .unwrap();
+    let limits = WireLimits::default();
+    let frame = OwnedFrame::new(bytes, &limits).unwrap();
+
+    let mut host = HeadlessDesktop::open_with_core(first, Some(core), size(px(420.), px(180.)));
+    assert!(host.focus_named("save-document"));
+    assert!(
+        host.named_bounds("save-document").unwrap().left()
+            < host.named_bounds("cancel-document").unwrap().left()
+    );
+    host.apply_frame(&frame, &limits).unwrap();
+    assert!(
+        host.named_bounds("save-document").unwrap().left()
+            > host.named_bounds("cancel-document").unwrap().left()
+    );
+    assert_eq!(host.focused_name().as_deref(), Some("save-document"));
+    host.press_key("enter");
+    assert_eq!(
+        host.named_text("inbox-result").as_deref(),
+        Some("Inbox open")
+    );
+}
+
+// WHY: Highlighted text of mixed scripts must wrap as one readable label.
+// WHAT: Match only the Unicode substring and measure the wrapped native label.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn rich_language_label_shapes_one_wrapping_unicode_value() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+
+    let text = "Save the 中文 label with its complete original value.";
+    let label = Label::new("rich-label", text).render_highlighted(text, "中文");
+    let private = Label::new("masked-label", "ConfidentialRecord-42").render_masked();
+    let (_, view) = mount(html! { <Stack id="label-layout">{label}{private}</Stack> }).await;
+    let tree = HeadlessDesktop::accessibility_tree(view.clone()).unwrap();
+    assert!(tree.contains(text));
+    assert!(!tree.contains("ConfidentialRecord-42"));
+    assert!(!tree.contains("\"label\": \"中文\""));
+    let wide = HeadlessDesktop::open(view.clone(), size(px(640.), px(180.)));
+    let narrow = HeadlessDesktop::open(view, size(px(140.), px(180.)));
+    let wide_bounds = wide.named_bounds("rich-label").unwrap();
+    let narrow_bounds = narrow.named_bounds("rich-label").unwrap();
+    assert!(narrow_bounds.size.width <= px(140.));
+    assert!(narrow_bounds.size.height > wide_bounds.size.height);
+}
+
 fn live_region_fixture() -> Html {
     let mut save = LiveRegion::new("save-status", AnnouncementPriority::Polite);
     assert!(save.update("Saved"));
