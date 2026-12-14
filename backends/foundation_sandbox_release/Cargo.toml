@@ -1,6 +1,6 @@
 [package]
 name = "foundation_sandbox_release"
-version = "0.1.0"
+version = "0.1.1"
 description = "Release catalog types for sandbox guests and kernels"
 edition.workspace = true
 rust-version.workspace = true
