@@ -26,7 +26,7 @@ consumes the typed deployment and never starts a service by hand.
 | Layer | Runs | Provisioned by |
 |---|---|---|
 | Emulator | Every pull request | A `foundation_deployment` provider that starts moto or localgcp and returns the endpoint and credentials |
-| Live | Nightly and manual, behind a feature flag | The same provider against the real account |
+| Live | Nightly and manual, with explicit provider selection | The same provider against the real account |
 
 This exercises the deployment crate. If a provider is missing a step (a service, a key, an
 endpoint), the fix goes into `foundation_deployment`, not into a test script.
@@ -38,9 +38,9 @@ endpoint), the fix goes into `foundation_deployment`, not into a test script.
 | B1 | Envelope round trip on AWS | the moto endpoint | a sealer seals and opens a record | the bytes match |
 | B2 | Envelope round trip on GCP | the localgcp endpoint | a sealer seals and opens a record | the bytes match |
 | B3 | A bad credential fails typed | the emulator with a wrong key | a seal runs | a typed authentication error, not a panic |
-| B4 | The live test is behind a flag | the feature flag is off | the suite runs | the live tests skip with a printed reason |
-| B5 | The live test runs when enabled | the flag is on and credentials exist | the suite runs | the live tests run against the real account |
-| B6 | The live test cleans up | real credentials | the nightly job runs | no key remains after the run |
+| B4 | The live test requires explicit selection | the feature or the provider opt-in is absent | the suite runs | the test body makes no provider call |
+| B5 | The live test runs when selected | the test feature, provider opt-in, and credentials are ready | the selector starts the exact test | the test verifies the deployment |
+| B6 | The live test cleans up | real credentials | the nightly job runs | the service refuses use of keys scheduled for destruction |
 
 ## 3. Work
 
@@ -48,8 +48,8 @@ endpoint), the fix goes into `foundation_deployment`, not into a test script.
 |---|---|
 | T1 | Add a `foundation_deployment` provider for the KMS test resource: it starts moto or localgcp, or reaches the real account, and returns the endpoint, credentials and key as a typed deployment. |
 | T2 | Make the emulator tests consume that deployment; no test starts a service. |
-| T3 | Add the real-account test behind a feature flag. It skips with a printed reason until the flag is on; the workflow that turns the flag on installs the AWS and GCP command-line tools and the credentials. |
-| T4 | Prove cleanup: the deployment destroys every key and service it made, and the check fails when one remains. |
+| T3 | Require the provider feature and explicit selection in the manual or hosted command. Each command lists the exact test before it can provision keys. |
+| T4 | Prove cleanup: the deployment schedules destruction of live test keys and removes local test services. |
 | T5 | Fix every gap the tests expose in `foundation_deployment`; file an issue with a severity for each gap outside this change. |
 
 ## 4. Tests, drivers and oracles
@@ -58,16 +58,33 @@ endpoint), the fix goes into `foundation_deployment`, not into a test script.
 |---|---|---|---|
 | B1, B2 | integration | moto, localgcp | expected outcome |
 | B3 | fault | a wrong key | typed error |
-| B4 | policy | no credentials | a printed skip |
-| B5 | conservation | the real account | no key remains |
+| B4 | policy | missing feature or opt-in | no provider call |
+| B5 | integration | exact test selection | verified completion line |
+| B6 | conservation | the real account | scheduled destruction and refusal to use the key |
 
 ## 5. Verify
 
 ```bash
-cargo test -p foundation_deployment --profile uat
-cargo test -p foundation_auth --profile uat --features kms-aws
-cargo test -p foundation_gcp_kms --profile uat
+cargo test --locked -p foundation_auth --profile uat --features testing --test kms_tests lifecycle::
+cargo run --locked --profile uat -p foundation_ci -- live-kms --provider aws
+cargo run --locked --profile uat -p foundation_ci -- live-kms --provider gcp
 ```
+
+The first command uses a fake resource to check cleanup after success and failure.
+The other commands use the selected provider account. See the [credential setup](../04-live-cloud-resources/feature.md).
+Use the standard authentication test target to check the local emulator.
+
+```mermaid
+flowchart LR
+  A[Manual or hosted selection] --> B[Verify credentials and list exact tests]
+  B --> C[Run each selected test]
+  C --> D[Deploy through its typed provider]
+  D --> E[Verify seal and open]
+  E --> F[Clean up the deployment once]
+  F --> G[Verify the cleanup result]
+```
+
+The selector runs no deployment code. The selected test owns its deployment and cleanup.
 
 ## 6. Done when
 

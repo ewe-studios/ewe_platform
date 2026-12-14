@@ -1734,3 +1734,13 @@ Poll caller cancellation before opening a transport.
 A deadline detected inside the request still returns its deadline error.
 
 [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564)
+
+### Live key service test selection
+
+Cargo returns success for both an empty exact test filter and a test that skips in its body.
+The selector checks the listed test name before execution and requires a completion line afterward.
+The tests only enable live work when the selector sets an explicit provider value.
+The shared helper runs cleanup once after a successful deployment, including after a test panic.
+When deployment fails, the typed provider keeps responsibility for partial cleanup.
+
+[#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) · [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)

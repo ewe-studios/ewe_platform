@@ -448,3 +448,16 @@ Master and the exact pull request snapshot both reproduce seven import-order dif
 The full package formatting check passes on Apple Silicon.
 The pinned formatter on Dark Tower Linux rejects the seven old files and accepts their replacements.
 [Issue 2193](https://github.com/ewe-studios/ewe_platform/issues/2193) · [Failed job](https://github.com/ewe-studios/ewe_platform/actions/runs/49070681107/job/151006213480)
+
+### Shared live key service test lifecycle
+
+The manual command and hosted workflow use the same Key Management Service (KMS) test selector.
+The selector lists each exact test before it permits any live test to start.
+It rejects missing credentials, a missing test, and a skipped test with distinct results.
+The five Apple Silicon selector tests pass with a fake Cargo executable.
+Five checks of the hosted credential gate pass with fake values.
+The three no-op lifecycle tests pass with both provider features.
+Both provider test names are listed. Both test bodies skip with an empty environment.
+No live provider verification runs in this check.
+
+[#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) · [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)

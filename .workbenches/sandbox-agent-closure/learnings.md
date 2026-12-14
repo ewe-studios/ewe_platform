@@ -163,3 +163,13 @@ The guard excludes this exact path and still checks the linked host source.
 The prepared checkout passes with 17 allowlisted reads and zero violations.
 The integration test checks both submodule states and rejects a first-party direct read.
 [Issue 2174](https://github.com/ewe-studios/ewe_platform/issues/2174)
+
+### Live key service test selection
+
+Cargo returns success for both an empty exact test filter and a test that skips in its body.
+The selector checks the listed test name before execution and requires a completion line afterward.
+The tests only enable live work when the selector sets an explicit provider value.
+The shared helper runs cleanup once after a successful deployment, including after a test panic.
+When deployment fails, the typed provider keeps responsibility for partial cleanup.
+
+[#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) · [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
