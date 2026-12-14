@@ -163,3 +163,11 @@ The shared helper runs cleanup once after a successful deployment, including aft
 When deployment fails, the typed provider keeps responsibility for partial cleanup.
 
 [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) · [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
+
+### Emulator authentication coverage
+
+The localgcp Key Management Service (KMS) emulator omits additional authenticated data (AAD) in its symmetric handlers.
+The envelope regression checks application authentication and emulator cleanup.
+Use the live service check to verify rejection by Google Cloud KMS.
+
+[Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Upstream release](https://github.com/slokam-ai/localgcp/releases/tag/v0.6.0) · [Symmetric handlers](https://github.com/slokam-ai/localgcp/blob/851a7e08bb0981b207139131c8207f1bd10cd5b2/internal/kms/service.go#L157-L190)
