@@ -411,3 +411,11 @@ The private profile selects French. Automatic per-control voice selection remain
 Both [Chromium language tests](stories/01-read-in-my-language/desktop-evidence.md#chromium-speech-while-the-command-keeps-focus) pass with Orca active on Dark Tower.
 Local and Server keep keyboard focus while File changes to Fichier.
 The private profile uses English for File and French for Fichier. The audio service completes both French utterances.
+
+## Story 01 package replay prerequisites
+
+The [first package run](https://github.com/ewe-studios/ewe_platform/actions/runs/49240990035) stops before Windows testing.
+The [browser lockfile](https://github.com/ewe-studios/ewe_platform/issues/2318) now tracks the four workspace versions.
+The [linked manifest](https://github.com/ewe-studios/ewe_platform/issues/2319) keeps one local patch for the signed timestamp reader.
+The Mac prepares the pinned Firecracker source. All 46 nested lockfiles pass the repository check.
+Windows still needs a new run for both files-first cases.

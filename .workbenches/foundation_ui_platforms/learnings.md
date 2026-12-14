@@ -332,3 +332,10 @@ Orca ignores focus events while it reads the full page. Its debug log records th
 Turn off automatic reading on page load in the private profile before checking a focused control.
 A four-second pause lets Orca queue Fichier, but earlier narration can still occupy the audio service.
 Wait for speech to finish. Compare each command with the output module events and the recording.
+
+## Check nested workspaces after a version change
+
+A root lockfile check misses the separate Component Explorer web workspace.
+The [planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/49240990035/job/151487194733) stops at the first stale lockfile.
+The remaining manifests can still contain errors. The linked Firecracker manifest declared the same local patch twice.
+Run `foundation_ci sandbox-prepare-firecracker` before `foundation_ci check-lockfiles` to include the pinned source in the check.
