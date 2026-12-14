@@ -278,4 +278,19 @@ The Linux replay runs `foundation-ci run-many --step desktop-test component_expl
 Both modes pass in isolated X11 and Wayland sessions on Dark Tower.
 Both parent runs verify the two child exit codes and success receipts.
 A separate process probe also rejects a missing receipt, an error exit with a receipt, and a timed-out process.
-The Windows and hosted macOS results remain open until the package run completes.
+Both hosted modes pass on Windows Server 2025 and in the macOS nonactivating panel.
+The hosted Linux job passes both modes on X11 and Wayland.
+[Explorer package run](https://github.com/ewe-studios/ewe_platform/actions/runs/49185156367)
+
+## Desktop frame updates for the mounted language view
+
+The desktop parser accepts text and property updates in frames with placements.
+It applies the frame in order and retains mounted node identity.
+An invalid operation leaves the previous view intact.
+The frame tests and both isolated Linux display sessions pass with mounted Explorer updates.
+Both guarded macOS panel scenarios also pass. The foreground and physical input stay unchanged.
+[Issue #2284](https://github.com/ewe-studios/ewe_platform/issues/2284)
+
+Strict Clippy still reports older desktop host and action transport findings.
+The scoped check passes with those existing lint classes allowed.
+[Issue #2192](https://github.com/ewe-studios/ewe_platform/issues/2192)

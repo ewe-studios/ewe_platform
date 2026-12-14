@@ -9,7 +9,8 @@ use foundation_ui_runtime::action::ActionRef;
 use foundation_ui_wire::{
     vocab, writer::columnar_rows, Alignment, Axis, EventId, LengthT, LengthUnit, LiveMountT,
     MobileOperation, NodeKind, Operation, OwnedFrame, Place, PlacementKind, PropId, PropValueT,
-    SelectorKind, TargetSelector, UiOperation, UiOperationT, WebOperation, WireLimits,
+    SelectorKind, SetPropT, SetTextT, TargetSelector, UiOperation, UiOperationT, WebOperation,
+    WireLimits,
 };
 
 /// The validated root of a Foundation desktop view.
@@ -17,8 +18,14 @@ use foundation_ui_wire::{
 pub struct DesktopView(DesktopNode);
 
 pub(crate) struct DesktopUpdate {
-    placements: Vec<Placement>,
+    operations: Vec<DesktopOperation>,
     max_depth: usize,
+}
+
+enum DesktopOperation {
+    Place(Box<Placement>),
+    SetText(Box<SetTextT>),
+    SetProp(Box<SetPropT>),
 }
 
 struct Placement {
@@ -89,11 +96,13 @@ impl DesktopView {
     ///
     /// Rejects unsupported operations or invalid tree topology.
     pub fn from_frame(frame: &OwnedFrame, limits: &WireLimits) -> Result<Self, DesktopError> {
-        let DesktopUpdate { mut placements, .. } = DesktopUpdate::from_frame(frame, limits)?;
-        if placements.len() != 1 {
+        let update = DesktopUpdate::from_frame(frame, limits)?;
+        if update.operations.len() != 1 {
             return Err(malformed("Expected one complete desktop view"));
         }
-        let placement = placements.remove(0);
+        let Some(DesktopOperation::Place(placement)) = update.operations.into_iter().next() else {
+            return Err(malformed("Expected a full-view placement"));
+        };
         if placement.kind != PlacementKind::FullView {
             return Err(malformed("Expected a full-view placement"));
         }
@@ -101,6 +110,19 @@ impl DesktopView {
             .content
             .map(Self)
             .ok_or_else(|| malformed("Missing desktop view tree"))
+    }
+
+    /// Apply a frame to the current desktop view.
+    ///
+    /// # Errors
+    ///
+    /// Rejects unsupported operations and invalid layouts without changing the view.
+    pub fn apply_frame(
+        &mut self,
+        frame: &OwnedFrame,
+        limits: &WireLimits,
+    ) -> Result<(), DesktopError> {
+        self.apply(DesktopUpdate::from_frame(frame, limits)?, None)
     }
 
     pub(crate) fn region_instance(&self, name: &str) -> Option<Arc<()>> {
@@ -129,13 +151,36 @@ impl DesktopView {
         receiving_mount: Option<u32>,
     ) -> Result<(), DesktopError> {
         let mut next = self.clone();
-        for placement in update.placements {
-            next.place(placement, receiving_mount)?;
+        for operation in update.operations {
+            match operation {
+                DesktopOperation::Place(placement) => next.place(*placement, receiving_mount)?,
+                DesktopOperation::SetText(row) => {
+                    if let Some(node) = next.mounted_node(row.node_id, receiving_mount) {
+                        node.text = row.text;
+                    }
+                }
+                DesktopOperation::SetProp(row) => {
+                    if let Some(node) = next.mounted_node(row.node_id, receiving_mount) {
+                        set_property(node, row.prop, row.value)?;
+                    }
+                }
+            }
         }
         let mut names = BTreeSet::new();
         validate_names(&next.0, &mut names, update.max_depth)?;
         self.0 = next.0;
         Ok(())
+    }
+
+    fn mounted_node(&mut self, id: u32, receiving_mount: Option<u32>) -> Option<&mut DesktopNode> {
+        let mut scope = &mut self.0;
+        if let Some(mount) = receiving_mount {
+            let path = find_path(scope, &Selector::Node(mount))?;
+            scope = at_path(scope, &path);
+        }
+        // A delayed update can refer to an element that the view already removed.
+        let path = find_path(scope, &Selector::Node(id))?;
+        Some(at_path(scope, &path))
     }
 
     fn place(
@@ -240,42 +285,58 @@ impl DesktopUpdate {
         let messages = body
             .messages()
             .ok_or_else(|| malformed("Missing view messages"))?;
-        if messages.is_empty() {
-            return Err(malformed("Missing desktop placements"));
+        let mut operations = Vec::new();
+        for message in messages {
+            if message.control().is_some() || message.data().is_some() {
+                return Err(DesktopError::Unsupported {
+                    operation: "Desktop view cannot display control or data messages",
+                });
+            }
+            let operation = message
+                .operation()
+                .ok_or_else(|| malformed("Missing view operation"))?;
+            check_platform(operation)?;
+            if let Some(place) = operation.ui_as_place() {
+                operations.push(DesktopOperation::Place(Box::new(decode_placement(
+                    place, limits,
+                )?)));
+            } else if operation.ui_type() != UiOperation::NONE {
+                operations.push(decode_mutation(operation.unpack().ui)?);
+            } else if operation.columnar().is_none() {
+                return Err(malformed("Missing desktop view operation"));
+            }
+            if let Some(batch) = operation.columnar() {
+                for row in columnar_rows(batch).map_err(|error| malformed(error.to_string()))? {
+                    operations.push(decode_mutation(row)?);
+                }
+            }
         }
-        let placements = messages
-            .iter()
-            .map(|message| {
-                if message.control().is_some() || message.data().is_some() {
-                    return Err(DesktopError::Unsupported {
-                        operation: "Desktop view cannot display control or data messages",
-                    });
-                }
-                let operation = message
-                    .operation()
-                    .ok_or_else(|| malformed("Missing view operation"))?;
-                check_platform(operation)?;
-                if operation.columnar().is_some() {
-                    return Err(DesktopError::Unsupported {
-                        operation: "Columnar rows outside a desktop placement",
-                    });
-                }
-                let place = operation.ui_as_place().ok_or(DesktopError::Unsupported {
-                    operation: "Expected a desktop placement",
-                })?;
-                decode_placement(place, limits)
-            })
-            .collect::<Result<_, _>>()?;
+        if operations.is_empty() {
+            return Err(malformed("Missing desktop view operations"));
+        }
         Ok(Self {
-            placements,
+            operations,
             max_depth: limits.depth(),
         })
     }
 
     pub(crate) fn has_full_view(&self) -> bool {
-        self.placements
-            .iter()
-            .any(|operation| operation.kind == PlacementKind::FullView)
+        self.operations.iter().any(|operation| {
+            matches!(operation, DesktopOperation::Place(place) if place.kind == PlacementKind::FullView)
+        })
+    }
+}
+
+fn decode_mutation(row: UiOperationT) -> Result<DesktopOperation, DesktopError> {
+    match row {
+        UiOperationT::SetText(value) if value.node_id != 0 => Ok(DesktopOperation::SetText(value)),
+        UiOperationT::SetProp(value) if value.node_id != 0 => Ok(DesktopOperation::SetProp(value)),
+        UiOperationT::SetText(_) | UiOperationT::SetProp(_) => Err(malformed(
+            "A desktop update requires a nonzero node identifier",
+        )),
+        _ => Err(DesktopError::Unsupported {
+            operation: "Expected a desktop placement, text update or property update",
+        }),
     }
 }
 
@@ -517,88 +578,7 @@ fn apply(
             node.text = row.text;
         }
         UiOperationT::SetProp(row) => {
-            let node = &mut find(nodes, row.node_id)?.node;
-            match (row.prop, row.value) {
-                (PropId::ID, PropValueT::Text(value)) => {
-                    let name = value
-                        .v
-                        .filter(|name| vocab::valid_name(name))
-                        .ok_or_else(|| malformed("Invalid named element identifier"))?;
-                    node.name = Some(name);
-                }
-                (PropId::A11Y_LABEL, PropValueT::Text(value)) => node.label = value.v,
-                (PropId::LANG, PropValueT::Text(value)) => node.language = value.v,
-                (PropId::DIR, PropValueT::Text(value)) => {
-                    node.direction = Some(match value.v.as_deref() {
-                        Some("ltr") => DesktopDirection::LeftToRight,
-                        Some("rtl") => DesktopDirection::RightToLeft,
-                        _ => return Err(malformed("Invalid desktop reading direction")),
-                    });
-                }
-                (PropId::SOURCE, PropValueT::Text(value)) if node.kind == NodeKind::IMAGE => {
-                    node.image_source = value.v;
-                }
-                (PropId::AXIS, PropValueT::Axis(value))
-                    if matches!(value.v, Axis::Vertical | Axis::Horizontal) =>
-                {
-                    node.axis = value.v;
-                }
-                (PropId::ALIGN, PropValueT::Alignment(value)) => node.alignment = Some(value.v),
-                (PropId::SPACING | PropId::PADDING, PropValueT::Length(value)) => {
-                    let length = value
-                        .v
-                        .filter(|length| {
-                            length.value.is_finite()
-                                && length.value >= 0.0
-                                && matches!(length.unit, LengthUnit::Point | LengthUnit::Percent)
-                        })
-                        .ok_or_else(|| malformed("Invalid layout spacing or padding"))?;
-                    if row.prop == PropId::SPACING {
-                        node.spacing = Some(length);
-                    } else {
-                        node.padding = Some(length);
-                    }
-                }
-                (PropId::WIDTH | PropId::HEIGHT, PropValueT::Length(value)) => {
-                    let length = value
-                        .v
-                        .filter(|length| {
-                            length.value.is_finite()
-                                && length.value >= 0.0
-                                && matches!(
-                                    length.unit,
-                                    LengthUnit::Point | LengthUnit::Percent | LengthUnit::Auto
-                                )
-                        })
-                        .ok_or_else(|| malformed("Invalid layout length"))?;
-                    if row.prop == PropId::WIDTH {
-                        node.width = Some(length);
-                    } else {
-                        node.height = Some(length);
-                    }
-                }
-                (PropId::UTILITY_CLASSES, PropValueT::Text(value)) => node.classes = value.v,
-                (PropId::HIDDEN, PropValueT::Bool(value)) => node.hidden = value.v,
-                (PropId::ENABLED, PropValueT::Bool(value)) => node.enabled = value.v,
-                (PropId::CHECKED, PropValueT::Bool(value)) if node.kind == NodeKind::TOGGLE => {
-                    node.checked = value.v;
-                }
-                (PropId::VALUE, PropValueT::Text(value))
-                    if matches!(node.kind, NodeKind::BUTTON | NodeKind::TEXT_INPUT) =>
-                {
-                    node.value = value.v;
-                }
-                (PropId::PLACEHOLDER, PropValueT::Text(value))
-                    if node.kind == NodeKind::TEXT_INPUT =>
-                {
-                    node.placeholder = value.v;
-                }
-                (prop, _) => {
-                    return Err(DesktopError::Unsupported {
-                        operation: prop.variant_name().unwrap_or("Unknown node property"),
-                    });
-                }
-            }
+            set_property(&mut find(nodes, row.node_id)?.node, row.prop, row.value)?;
         }
         UiOperationT::BindAction(row) => {
             let node = &mut find(nodes, row.node_id)?.node;
@@ -633,6 +613,93 @@ fn apply(
         _ => {
             return Err(DesktopError::Unsupported {
                 operation: "Unsupported desktop node construction",
+            });
+        }
+    }
+    Ok(())
+}
+
+fn set_property(
+    node: &mut DesktopNode,
+    property: PropId,
+    value: PropValueT,
+) -> Result<(), DesktopError> {
+    match (property, value) {
+        (PropId::ID, PropValueT::Text(value)) => {
+            let name = value
+                .v
+                .filter(|name| vocab::valid_name(name))
+                .ok_or_else(|| malformed("Invalid named element identifier"))?;
+            node.name = Some(name);
+        }
+        (PropId::A11Y_LABEL, PropValueT::Text(value)) => node.label = value.v,
+        (PropId::LANG, PropValueT::Text(value)) => node.language = value.v,
+        (PropId::DIR, PropValueT::Text(value)) => {
+            node.direction = Some(match value.v.as_deref() {
+                Some("ltr") => DesktopDirection::LeftToRight,
+                Some("rtl") => DesktopDirection::RightToLeft,
+                _ => return Err(malformed("Invalid desktop reading direction")),
+            });
+        }
+        (PropId::SOURCE, PropValueT::Text(value)) if node.kind == NodeKind::IMAGE => {
+            node.image_source = value.v;
+        }
+        (PropId::AXIS, PropValueT::Axis(value))
+            if matches!(value.v, Axis::Vertical | Axis::Horizontal) =>
+        {
+            node.axis = value.v;
+        }
+        (PropId::ALIGN, PropValueT::Alignment(value)) => node.alignment = Some(value.v),
+        (PropId::SPACING | PropId::PADDING, PropValueT::Length(value)) => {
+            let length = value
+                .v
+                .filter(|length| {
+                    length.value.is_finite()
+                        && length.value >= 0.0
+                        && matches!(length.unit, LengthUnit::Point | LengthUnit::Percent)
+                })
+                .ok_or_else(|| malformed("Invalid layout spacing or padding"))?;
+            if property == PropId::SPACING {
+                node.spacing = Some(length);
+            } else {
+                node.padding = Some(length);
+            }
+        }
+        (PropId::WIDTH | PropId::HEIGHT, PropValueT::Length(value)) => {
+            let length = value
+                .v
+                .filter(|length| {
+                    length.value.is_finite()
+                        && length.value >= 0.0
+                        && matches!(
+                            length.unit,
+                            LengthUnit::Point | LengthUnit::Percent | LengthUnit::Auto
+                        )
+                })
+                .ok_or_else(|| malformed("Invalid layout length"))?;
+            if property == PropId::WIDTH {
+                node.width = Some(length);
+            } else {
+                node.height = Some(length);
+            }
+        }
+        (PropId::UTILITY_CLASSES, PropValueT::Text(value)) => node.classes = value.v,
+        (PropId::HIDDEN, PropValueT::Bool(value)) => node.hidden = value.v,
+        (PropId::ENABLED, PropValueT::Bool(value)) => node.enabled = value.v,
+        (PropId::CHECKED, PropValueT::Bool(value)) if node.kind == NodeKind::TOGGLE => {
+            node.checked = value.v;
+        }
+        (PropId::VALUE, PropValueT::Text(value))
+            if matches!(node.kind, NodeKind::BUTTON | NodeKind::TEXT_INPUT) =>
+        {
+            node.value = value.v;
+        }
+        (PropId::PLACEHOLDER, PropValueT::Text(value)) if node.kind == NodeKind::TEXT_INPUT => {
+            node.placeholder = value.v;
+        }
+        (prop, _) => {
+            return Err(DesktopError::Unsupported {
+                operation: prop.variant_name().unwrap_or("Unknown node property"),
             });
         }
     }

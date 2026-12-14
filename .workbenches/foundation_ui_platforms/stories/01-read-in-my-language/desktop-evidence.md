@@ -69,6 +69,7 @@ The desktop renderer fix allows the catalog and case views to mount. [Issue #226
 | macOS, nonactivating AppKit panel | Pass | Pass |
 | macOS, normal application window | Open | Open |
 | Windows interactive console | No verified guest session | No verified guest session |
+| Windows Server 2025, GitHub-hosted | Pass at registration revision | Pass at registration revision |
 
 The four Linux runs and both macOS panel runs cover all seven cases. They include English, French and Arabic accessible command names.
 The tests check the GPUI focus handle after the list and language changes. Enter opens the menu once.
@@ -125,3 +126,26 @@ cargo test --locked --profile uat -p foundation_ui_native \
 ```
 
 Dark Tower passes the single frame test. Its log is `tower-frame-final.log`.
+
+## Mounted property updates
+
+The first Local replay rejects the language update because the desktop parser expects a placement.
+Server mode passes because that path continues to send placements.
+[Issue #2284](https://github.com/ewe-studios/ewe_platform/issues/2284)
+
+The decoder now applies placements, text updates, and property updates in frame order.
+It accepts scalar and columnar rows, and ignores an update whose node is absent from its original scope.
+It rejects an invalid frame before it replaces the current view.
+The three windowless tests pass. They cover mixed rows, stale handles, rollback, and vocabulary 13.
+
+With mounted updates enabled, both modes pass in isolated X11 and Wayland and in guarded macOS panels.
+The native accessibility service reports Archive and the localized command.
+File retains named focus and moves from left to right for Arabic. Restoring English returns the same command.
+The Mac guard reports foreground process 13475 throughout both runs. It detects no physical input change.
+The panel binary precedes removal of a redundant explicit iterator call. The final source passes the Linux frame tests.
+
+The earlier registration revision passes both modes on hosted Windows and macOS.
+A new hosted run must verify the mounted update revision.
+[Windows receipts](https://github.com/ewe-studios/ewe_platform/actions/runs/49185156367/job/151312926102) · [macOS receipts](https://github.com/ewe-studios/ewe_platform/actions/runs/49185156367/job/151312926047)
+
+The local logs use `tower-mounted-fixed-{x11,wayland}.log` and `mac-mounted/mac-{local,server}-{focus,acceptance}.log`.
