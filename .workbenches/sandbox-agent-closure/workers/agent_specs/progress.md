@@ -570,3 +570,48 @@ The Firecracker candidate boot prints Alpine 3.22.8.
 The candidate and master have identical run command code.
 
 [Issue 997](https://github.com/ewe-studios/ewe_platform/issues/997) · [Issue 1572](https://github.com/ewe-studios/ewe_platform/issues/1572) · [Issue 2287](https://github.com/ewe-studios/ewe_platform/issues/2287)
+
+### Sandbox registry dependencies
+
+Rust 1.98 verifies the release archives with the locked dependency resolution.
+The package sources match master `bbaa439b5` or the catalog version commit.
+Each downloaded crate matches its reviewed package and registry SHA-256 digest.
+
+| Package and version | Exact test evidence | Registry SHA-256 |
+|---|---|---|
+| [foundation_api_common 0.0.2](https://crates.io/crates/foundation_api_common/0.0.2) | 13 deployment body tests | `d89f00da16153405d66039991084ac71ab7def97f0f414875a04ed1081f19d84` |
+| [foundation_codegentools 0.1.10](https://crates.io/crates/foundation_codegentools/0.1.10) | 51 generator and command tests | `cae7b5a50524189c312dad82ee4f9611ad8b58aa732fa039f72fc66095fc9372` |
+| [foundation_deployment 0.0.8](https://crates.io/crates/foundation_deployment/0.0.8) | 36 deployment tests | `dc5d6a9f7721783fdfb9292add0759e5f7fb968147568b91c0747f83b0badd22` |
+| [foundation_sandbox_release 0.1.1](https://crates.io/crates/foundation_sandbox_release/0.1.1) | 22 catalog tests and five lock checks | `f3098532b088bea760cab83e5ffae269ad2ad64e5e0086a80075594a07c8c7f7` |
+
+The code generation tests use a nested crate in the workspace.
+Cargo excludes that fixture from the registry package.
+The published code and its command feature pass the Cargo archive build.
+
+Catalog commit `f4a5195f` changes two manifest pins and five lock entries.
+The scope leaves the signed binary release candidate on its separate revision.
+The signed assets still need their release workflow proof.
+
+[Catalog version commit](https://github.com/ewe-studios/ewe_platform/commit/f4a5195f5ea146399718f05b8d3435e51a5af64b) · [Sandbox asset work](https://github.com/ewe-studios/ewe_platform/issues/2076) · [Signed publication gate](https://github.com/ewe-studios/ewe_platform/issues/2102)
+
+### Registry release follow-up
+
+| Issue | Owner | Current state |
+|---|---|---|
+| [#2286](https://github.com/ewe-studios/ewe_platform/issues/2286) | Agent specifications | Apply the pinned formatter to the reactor completion match in a separate change. |
+| [#2287](https://github.com/ewe-studios/ewe_platform/issues/2287) | Agent specifications | Verify local image command fallback and cleanup with the operator fixture. |
+| [#2288](https://github.com/ewe-studios/ewe_platform/issues/2288) | Agent specifications | Sandbox packaging needs the private disk builder decision and a public signed timestamp reader. |
+| [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) | Agent specifications | Verify core and macros together at 0.0.28, and native APIs at 0.0.19. |
+| [#2290](https://github.com/ewe-studios/ewe_platform/issues/2290) | Agent specifications | Keep workspace tests and repair their package dependency declarations. |
+| [#2292](https://github.com/ewe-studios/ewe_platform/issues/2292) | Agent specifications | Track the three withdrawn Serde 1.0.229 pins with resolver issue #447. |
+
+The core release must expose `env::try_host` before the task package can build.
+The native application programming interface (API) release must expose
+`NetStack::new_seeded` before the WireGuard package can build.
+The core and macros packages use one release group.
+
+The AWS and Google Cloud test crates have no registry versions.
+Keep their path dependencies in the authentication workspace tests.
+The deployment platform and Sandbox packages have a versioned test cycle.
+Keep the platform test dependency as a path.
+Keep the ConnectRPC versioned WireGuard test requirement when WireGuard publishes.
