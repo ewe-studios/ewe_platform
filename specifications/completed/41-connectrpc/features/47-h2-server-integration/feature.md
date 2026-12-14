@@ -536,3 +536,24 @@ serialized by `FairGate`), not an h2 defect — all six pass either way.
   resets the stream with `FlowControlError` if the per-stream body pipe is full,
   rather than withholding WINDOW_UPDATE. Depth is `STREAM_PIPE_DEPTH = 32`
   frames. Proper flow control is F32 (`http2-flow-tuning`).
+
+## Follow-up for numeric loopback addresses
+
+Retain the parsed Internet Protocol (IP) address for the socket.
+Use the URI host display form for the HTTP/2 request authority.
+The display form adds brackets to an Internet Protocol version 6 (IPv6) literal.
+
+```mermaid
+flowchart LR
+    URI[Parsed request URI] --> Socket[IP address and port for the socket]
+    URI --> Header[Display host and port for the request authority]
+```
+
+Both paths use the same parsed request address.
+
+| Example | Expected result |
+|---|---|
+| The server listens on `127.0.0.1`. | The client connects. The request authority contains the address and port. |
+| The server listens on `::1`. | The client connects. The request authority encloses the address in brackets. |
+
+[Issue 1577](https://github.com/ewe-studios/ewe_platform/issues/1577)

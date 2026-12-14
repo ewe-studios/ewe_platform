@@ -108,3 +108,11 @@ A `loop {}` that drains an unbounded pipe or retries an I/O operation hogs
 the worker and starves other tasks. Use bounded drains
 (`MAX_OUTBOUND_PER_POLL`) and return `Pending` or `Delayed` when the source
 is empty or the sink is full.
+
+## Socket addresses and request authorities
+
+The socket uses the IP address and port from the parsed request.
+The wire authority uses the host display form. It brackets an IPv6 literal.
+A certificate check still uses the matching host from the injected endpoint.
+
+[Issue 1577](https://github.com/ewe-studios/ewe_platform/issues/1577)
