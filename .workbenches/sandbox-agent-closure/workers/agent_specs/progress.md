@@ -1025,3 +1025,9 @@ No live credential lookup or provider operation occurs during preflight.
 Both locked simulation runs pass all four tests on macOS 27.2.1.
 The independent workspace matches both traces for each of 32 seeds.
 Agent Specs tracks the Google Cloud failed state write and rollback gap in [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363).
+
+## Exact-master native compatibility and archive checks
+
+All 22 native tests pass on macOS 27.2.1 with fake or loopback resources.
+The suites cover archive, native bearer access, enrollment, migration, revocation, and manifest listeners.
+The exact-master normal sandbox operator dependency graph contains no AgentRPC or model crate.

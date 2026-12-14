@@ -681,7 +681,7 @@ Each row identifies its proof or remaining acceptance.
 | [03 Agent RPC core](features/03-agent-rpc-core/feature.md) | Complete. The four core tasks provide the service, registry, codecs, and streaming paths. [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) closes after cancellation verification. |
 | [04 Native host and deterministic simulation testing](features/04-native-host-and-dst/feature.md) | Implemented. The native host and real-registry simulation are on master. [#908](https://github.com/ewe-studios/ewe_platform/issues/908), [#802](https://github.com/ewe-studios/ewe_platform/issues/802), [#905](https://github.com/ewe-studios/ewe_platform/issues/905), and [#906](https://github.com/ewe-studios/ewe_platform/issues/906) close. The native compatibility receipt describes the legacy and current clients. |
 | [05 Worker host and web client](features/05-worker-host-and-web-client/feature.md) | Implemented. The Miniflare database and Worker, browser turn, and archive checks are recorded. Typed references and Worker persistence fixes are on master in [#2268](https://github.com/ewe-studios/ewe_platform/pull/2268). |
-| [06 Cloudflare host](features/06-cloudflare/feature.md) | Hosted Workers AI passes Connect and gRPC-Web. Named preset activation [#1939](https://github.com/ewe-studios/ewe_platform/issues/1939) closes. Public native selection, the second listener, and two-owner hosted isolation remain open. Agent Specs owns the hosted proof for [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167), [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784), and [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881). Both approved owners must sign in. |
+| [06 Cloudflare host](features/06-cloudflare/feature.md) | Hosted Workers AI passes Connect and gRPC-Web. Named preset activation [#1939](https://github.com/ewe-studios/ewe_platform/issues/1939) closes. The private Unix and TCP listeners pass, and [#1924](https://github.com/ewe-studios/ewe_platform/issues/1924) closes. Hosted native model transport passed through the protected Worker. Independent public owner isolation remains open. Agent Specs owns the hosted proof for [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167), [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784), and [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881). Both approved owners must sign in. |
 | [07 Pluggable Agent RPC](features/07-pluggable-agent-rpc/feature.md) | Complete. The pluggable landing task is on master through [#126](https://github.com/ewe-studios/ewe_platform/pull/126). |
 | [08 Key protection at rest](features/08-key-protection-at-rest/feature.md) | Verified. Native restart and signing rotation pass on Linux and macOS. The current credential source tests cover host selection without live credentials. See the restart and rotation receipts above. |
 
@@ -703,3 +703,10 @@ On Apple Silicon with macOS 27.2.1, both locked, offline runs pass all four test
 The isolated simulation workspace uses [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
 Each run compares identical traces for two runs of each of 32 fixed seeds.
 The suite also checks enrollment, real registry lifecycle and a typed storage failure.
+
+### Exact-master native host and Worker archive checks
+
+Apple Silicon with macOS 27.2.1 runs 22 locked, offline tests on [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The tests verify native enrollment over mutual Transport Layer Security, access secrets, migration, and revocation.
+The manifest test runs one agent on a private Unix socket and TCP.
+The archive suite includes nine cases, including preservation on upload failure.
