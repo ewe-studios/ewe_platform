@@ -2290,4 +2290,4 @@ Issue [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) remains o
 Five links now point to their existing sandbox example files under `backends/foundation_sandbox/examples/`.
 The spec 77 document check reads 49 Markdown files and reports zero problems.
 The files in the example directories remain unchanged.
-See [issue #2275](https://github.com/ewe-studios/ewe_platform/issues/2275).
+Issue [#2275](https://github.com/ewe-studios/ewe_platform/issues/2275) stays open until master verification.

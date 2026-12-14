@@ -1,6 +1,6 @@
 # import_1637 progress
 
-14 December 2026 · 33 issues · 5 open · 28 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
+14 December 2026 · 34 issues · 6 open · 28 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
 
 ## Current assignment
 
@@ -12,6 +12,7 @@ The original `import_1637` test evidence stays in the dated sections below.
 The [host queue](../host_specs/progress.md) owns [#944](https://github.com/ewe-studios/ewe_platform/issues/944), which is closed on master.
 It also owns [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076). Tower verifies the release artifacts and the separate boot gate.
 Tower verified #2218 timestamp handling and #2228 registry-test sizing on master. Both issues are closed.
+Keep issues for branch-only fixes open until master verification passes. Issues [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168), [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198), and [#2275](https://github.com/ewe-studios/ewe_platform/issues/2275) remain open.
 
 ### Active release and storage follow-ups
 
@@ -22,6 +23,7 @@ Tower verified #2218 timestamp handling and #2228 registry-test sizing on master
 | [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Open | Topic fix and separate-context CLI test pass; await master verification. See [context export verification](#sandboxfile-export-context-on-14-december-2026). | Sandboxfile export fails when the context differs from the working directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Closed | Completed on master #2172. Native macOS, Linux, and Windows each pass 41 checks. Measured peak is 128 KiB per operation. | Bound memory use in BlobDelta file operations |
 | [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) | low | Open | Tower implementation is commit [`0242ad2e1`](https://github.com/ewe-studios/ewe_platform/commit/0242ad2e1). Receipt-limit tests pass; await master verification. See [receipt-limit verification](#verification-receipt-limit-configuration-on-14-december-2026). | Configure the image verification receipt size limit |
+| [#2275](https://github.com/ewe-studios/ewe_platform/issues/2275) | low | Open | Topic link repair passes the spec 77 document check; await master verification. | Repair spec 77 links to sandbox examples |
 | [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194) | high | Closed | Master includes the protected-home workflow. Replacement rehearsal `49106191533` passes the protected-home boot. See [hosted release verification](#hosted-release-verification-on-14-december-2026). | Use a protected home in the privileged sandbox release proof |
 
 ### Image import and storage
