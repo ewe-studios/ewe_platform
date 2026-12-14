@@ -2,8 +2,8 @@
 
 15 December 2026 · master `ff0e58a2` · Open draft [#2361](https://github.com/ewe-studios/ewe_platform/pull/2361)
 
-This queue covers 237 issues. GitHub lists 88 open and 149 closed.
-Open issues by severity are 17 high, 40 medium, 30 low, and 1 unspecified.
+This queue covers 237 issues. GitHub lists 87 open and 150 closed.
+Open issues by severity are 16 high, 40 medium, 30 low, and 1 unspecified.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
@@ -40,11 +40,9 @@ Master passes 22 native AgentRPC checks, seven legacy and seven current enrollme
 Master also passes the fake key cleanup, credential selection, and native transport tests.
 The current sandbox-only rehearsal passes all four platform package jobs, both native preset builds, version 3 catalog assembly, and hosted installed-artifact boot. Private version 6 inputs were skipped. [Rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158).
 
-The last completed Plan run, [49356962183](https://github.com/ewe-studios/ewe_platform/actions/runs/49356962183), stopped at the out-of-scope Component Explorer lockfile.
-Issue #2318 is closed and tracks the earlier cf-agent-rpc lock, not this UI failure. No UI lock change is in scope.
-Plan run [49363989144](https://github.com/ewe-studios/ewe_platform/actions/runs/49363989144) also fails on the Component Explorer web lock.
-Issue #2318 is closed and does not track this UI lock. No UI lock change is in scope.
-The current draft refreshes both cf-agent-rpc example locks before the previous UI failure. Issue #2330 remains open until this draft merges.
+Plan run [49363989144](https://github.com/ewe-studios/ewe_platform/actions/runs/49363989144) fails on `backends/foundation_ui/examples/component_explorer/web/Cargo.lock`.
+Issue #2318 is closed and tracks this Component Explorer lock. No UI change is in scope.
+Both cf-agent-rpc example lock checks pass before the Component Explorer failure. Issue #2330 remains open until this draft merges.
 
 ### Independent release branch
 
@@ -52,7 +50,7 @@ The current draft refreshes both cf-agent-rpc example locks before the previous 
 It publishes `foundation_auth` 0.0.20 from `0c58bb8e7`, with receipt `d80ccfb5`.
 It publishes `foundation_connectrpc_auth` 0.0.3 and `foundation_deployment_cloudflare` 0.4.0 from `e7597fd3b`, with receipt `865093497`.
 The downloaded archives and registry consumer checks pass. This branch is separate from master and draft #2361.
-The release graph audit at `314ad416f` clears the targeted crypto-bigint advisory. It reports one Linux AMD64 operator advisory, zero Arm64 operator advisories, and 26 unfiltered workspace advisories. The 9 operator unsoundness warnings trace to [#2365](https://github.com/ewe-studios/ewe_platform/issues/2365). The Component Explorer dependency pin remains outside the authorized scope.
+The release graph audit at `314ad416f` clears the targeted crypto-bigint advisory. It reports one Linux AMD64 operator advisory, zero Arm64 operator advisories, and 26 unfiltered workspace advisories. The 9 operator unsoundness warnings trace to [#2365](https://github.com/ewe-studios/ewe_platform/issues/2365). A `foundation_ui_runtime` development dependency pin is separate from the Component Explorer web lock and remains outside this pull request. The independent release source already has that pin.
 [Audit and receipts](https://github.com/ewe-studios/ewe_platform/blob/cef26a59d04a7a224a66419c871bd238f4acfe2c/.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/dependency-audit.md).
 
 ### Evidence matrices
@@ -158,7 +156,7 @@ Current remote references and readbacks take priority over the last known values
 | Agent, API, and Cloudflare, `agent_specs` | `fix-personal-grants`, `fix/931-typed-model-secret-ref` and its current release follow-up. | Own Cargo publication and compatibility, hosted Access for #2167 and #1784, and the assigned agent package issues. #931, #2262, #2264, #2196, and #2197 are closed on current master. |
 | Disk and guest checks, `tower_checks` | `foundation-diskimage`, `fix/2288-publish-disk-crates`. | Verify #2288 packages and #1137 emulation. The prior emulation run lacks an exact source and raw log. |
 | Dependency security, `sandbox-audit` | `sandbox-audit`, `fix/sandbox-audit-lane`. | Audit assigned dependencies and report package-level fixes. |
-| Guest restart and private-runtime checks, `sandbox-recovery` | `sandbox-recovery`, `fix/sandbox-recovery-lane`. | Verify the approved Firecracker restart path for #1580 and the private Linux libkrun check for #1828. |
+| Guest restart and private-runtime checks, `sandbox-recovery` | `sandbox-recovery`, `fix/sandbox-recovery-lane`. | #1828 Linux proof is complete. Verify the approved Firecracker restart path for #1580. |
 | Cloudflare capabilities, `sandbox-cloudflare` | `sandbox-cloudflare`, `fix/sandbox-cloudflare-lane`. | Check approved capabilities #952 through #957. |
 | Historical guest and image work, `import_1637` | `fix-stop-dropped-future`, `fix/sandbox-guest-followup` at local `92374f6d5`. Original #1637 fix `331b33e6d`. | `tower_checks` succeeds this worker. Preserve the local topic and ignored `.tmp/issue-1637/`, `.tmp/sandbox-guest-followup/`, and `.tmp/sandbox-image-followup/`. Consult the historical proof before replaying a guest change. |
 | Historical disk builder, `diskimage` | Prototype [#2143](https://github.com/ewe-studios/ewe_platform/pull/2143) on master and separate [overlay repair #2142](https://github.com/ewe-studios/ewe_platform/pull/2142). | `tower_checks` succeeds the prototype owner. Use the same Mac worktree in the disk row for pending integration. Keep the overlay and BlobDelta receipts separate. |
@@ -263,7 +261,7 @@ The sandbox image verification Task 02 is approved and complete. Master includes
 
 ## Ownership
 
-The current register covers 237 issues. GitHub lists 88 open and 149 closed.
+The current register covers 237 issues. GitHub lists 87 open and 150 closed.
 The coordinator assigns work to the named worker. The host worker integrates reviewed changes.
 
 | Worker | Worktree | Responsibility |
@@ -272,7 +270,7 @@ The coordinator assigns work to the named worker. The host worker integrates rev
 | `agent_specs` | `fix-personal-grants` | AgentRPC, Cargo publication, hosted Access checks, #2167, #1784, and #2294 |
 | `tower_checks` | `foundation-diskimage` | Disk packages, #2288, and #1137 |
 | `sandbox-audit` | `sandbox-audit` | Dependency security audit |
-| `sandbox-recovery` | `sandbox-recovery` | Firecracker restart recovery, including #1580, and private Linux libkrun verification for #1828 |
+| `sandbox-recovery` | `sandbox-recovery` | Firecracker restart recovery for #1580 and completed Linux private libkrun verification for #1828 |
 | `sandbox-cloudflare` | `sandbox-cloudflare` | Cloudflare capabilities #952 through #957 |
 
 ### Next actions by worker
@@ -281,7 +279,7 @@ The coordinator assigns work to the named worker. The host worker integrates rev
 - `agent_specs` owns hosted Access for #2167 and #1784 and the Google Cloud gates #2362 and #2363.
 - `tower_checks` verifies disk packages and records the assigned #1137 emulation lane status.
 - `sandbox-audit` checks the assigned dependency security findings.
-- `sandbox-recovery` verifies the approved guest restart path for #1580 and the private Linux libkrun check for #1828.
+- `sandbox-recovery` verifies the approved guest restart path for #1580. Its exact-master Linux proof closed #1828.
 - `sandbox-cloudflare` owns #952–#957, #2327, and #2364 through master verification.
 
 ## Completion rules
@@ -476,7 +474,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Closed | `host_specs` | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |
 | [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Closed | `host_specs` | Staged package and Arm64 boot pass | Supply Linux UAPI headers for the static sandbox release operator |
 | [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Open | `host_specs` | Public endpoint absent | Public Sandbox Pages installer still serves the old sample-script path |
-| [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Open | `sandbox-recovery` | The local Apple Silicon package installs the private runtime and passes `doctor --driver libkrun`, then boots Alpine from the staged catalog. Current-source Linux private-only verification is assigned to `sandbox-recovery`; Windows verification remains open. | Use the trusted private libkrun library directory during the host probe |
+| [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Closed | `sandbox-recovery` | Closed after exact-master Linux AMD64 diagnosis and guest boot. A signed fixture proves the private transitive dependency loads by absolute path, fails on a missing sibling, and repairs offline. [Task 01 evidence](../../.workbenches/sandbox-agent-closure/tasks/01-private-libkrun/task.md#dark-tower-shared-runtime-verification) | Use the trusted private libkrun library directory during the host probe |
 | [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Closed | `host_specs` | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1666#issuecomment-7663539915) | Released v0.0.8 guest rejects Sandboxfile ADD |
 | [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Closed | `host_specs` | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1665#issuecomment-7663539176) | Let automated sandbox installs authenticate release metadata |
 | [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Open | `host_specs` | Unused helper absent | Firecracker build reports an unused network error helper |

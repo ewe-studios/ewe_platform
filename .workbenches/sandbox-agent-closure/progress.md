@@ -1,6 +1,6 @@
 # Closure progress
 
-## Current delivery on 14 December 2026
+## Current delivery on 15 December 2026
 
 ### Task 01 private libkrun follow-up
 
@@ -22,10 +22,10 @@ The guide index and signed fixture link to it. The local sandbox guide also link
 
 Issue [#2305](https://github.com/ewe-studios/ewe_platform/issues/2305) is closed on master `673cf2719`.
 The merged fix treats an unsupported ABI as incompatible during release selection.
-Issue #1828 remains open under `tower_checks` until its Linux and Windows checks pass on current source.
-Dark Tower Linux and Windows Server 2022 checks remain required for Task 01.
-The established Tower SSH host timed out on 14 December with strict host-key checks enabled.
-No current-source native Linux or Windows check ran in this follow-up.
+Issue [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) is closed after exact-master Linux AMD64 diagnosis and guest boot.
+The signed fixture verifies private sibling loading, missing-file failure, and offline repair.
+Windows capability checks remain separate Task 01 acceptance work.
+The [verification record](tasks/01-private-libkrun/task.md#dark-tower-shared-runtime-verification) lists source and checksums.
 
 ### Release integrity review on 14 December 2026
 
@@ -64,7 +64,7 @@ Master still has an older Cloudflare image job that reads `SANDBOX_PRESET_CLOUDF
 The follow-up uses the isolated variable `SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY` only in the protected release path.
 Master `673cf2719` has no reference to this new name.
 The configured target is `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker`.
-The protected environment still has no secrets, and no workflow run was started for this configuration change.
+At this readback, the protected environment had no secret and no workflow run had started for this configuration change. The later approved staging push is recorded above.
 
 ### Follow-up after merged #2291
 
@@ -84,8 +84,8 @@ Issue [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) blocks th
 Published WireGuard 0.0.11 uses NetIO 0.0.20 while the sandbox uses NetIO 0.0.21.
 Agent_specs reports a green grouped dry run with WireGuard 0.0.12 and four native tests.
 The new WireGuard package, lock pins, and final registry-backed check remain pending.
-The protected environment has reviewer `influx6`, tag policy `agent_sandbox-v*`, no bypass, and no secret.
-Do not issue a registry credential or run a live image upload in this follow-up.
+At this readback, the protected environment had reviewer `influx6`, tag policy `agent_sandbox-v*`, no bypass, and no secret. The later approved staging push is recorded above.
+No further credential request or staging upload is authorized in this follow-up.
 WireGuard 0.0.12 is now published. Its registry checksum matches the reviewed archive.
 Pin integration `2e7137776` passes the offline `foundation_sandbox` operator CLI check.
 The final independent registry-backed consumer check remains pending under #2320.
@@ -106,19 +106,19 @@ Their downloaded archives match clean committed-source repacks.
 The four locked metadata checks pass after removing the stale Firecracker ext4 path patch.
 The full lockfile checker stops on `backends/foundation_ui/examples/component_explorer/web/Cargo.lock`.
 That failure is outside the Sandbox scope and remains unchanged.
-The protected environment has reviewer `influx6`, tag policy `agent_sandbox-v*`, no bypass, and no secret.
-Do not issue a registry credential or run a live image upload in this follow-up.
+At this readback, the protected environment had reviewer `influx6`, tag policy `agent_sandbox-v*`, no bypass, and no secret. The later approved staging push is recorded above.
+No further credential request or staging upload is authorized in this follow-up.
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 229 issue records. GitHub lists 91 open and 138 closed.
+It tracks 237 issue records. GitHub lists 87 open and 150 closed.
 
 | Worker | Worktree | Responsibility |
 |---|---|---|
 | `host_specs` | `closure-integration` | Release workflow, Windows and WireGuard checks, #2076, #2102, #2317, and #447 |
 | `agent_specs` | `fix-personal-grants` | AgentRPC, Cargo publication, hosted Access checks, #2167, #1784, and #2294 |
-| `tower_checks` | `foundation-diskimage` | Disk packages, #2288, #1828, and #1137 |
+| `tower_checks` | `foundation-diskimage` | Disk packages, #2288, and #1137 |
 | `sandbox-audit` | `sandbox-audit` | Dependency security audit |
-| `sandbox-recovery` | `sandbox-recovery` | Firecracker restart recovery, including #1580 |
+| `sandbox-recovery` | `sandbox-recovery` | Firecracker restart recovery, including #1580, and completed Linux verification for #1828 |
 | `sandbox-cloudflare` | `sandbox-cloudflare` | Cloudflare capabilities #952 through #957 |
 
 Master `673cf2719` includes merged [#2291](https://github.com/ewe-studios/ewe_platform/pull/2291), #2240, #2177, and #2176.
