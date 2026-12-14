@@ -595,6 +595,7 @@ Each downloaded crate matches its reviewed package and registry SHA-256 digest.
 | [foundation_vfs 0.0.3](https://crates.io/crates/foundation_vfs/0.0.3) | 88 file system consumer tests | `98d3df435883dd992b45fa4214212545f173fa76c7da57b49f68440c674fa147` |
 | [foundation_nativeapis 0.0.19](https://crates.io/crates/foundation_nativeapis/0.0.19) | 95 file system and network stack tests | `fc26d08e92e61c0a121e4ff9373adcdeee72c229931577cf2b20367da762e700` |
 | [foundation_wireguard 0.0.11](https://crates.io/crates/foundation_wireguard/0.0.11) | Unprivileged network data plane test | `15d3559c63fa851e71884434010a947106f631f0a7970863a2f4561ff6454a3a` |
+| [foundation_tasks 0.1.2](https://crates.io/crates/foundation_tasks/0.1.2) | 21 task integration tests, including external task discovery | `355582fd47c7d10a9018b4ef4ba4fb1faa781a4227b82ea4ffb2ad8d20411500` |
 
 The code generation tests use a nested crate in the workspace.
 Cargo excludes that fixture from the registry package.
@@ -787,3 +788,10 @@ WireGuard uses the previously published network transport dependency.
 The task discovery test change is an ancestor of the release commit.
 
 [Native and WireGuard source](https://github.com/ewe-studios/ewe_platform/commit/33db3356ff49aa8ef1e2d711617fa083e7fb2726) · [Task discovery fixture](https://github.com/ewe-studios/ewe_platform/commit/3e444672d3b57620c21b165853ef7a424729f123)
+
+
+Tasks version 0.1.2 comes from the same source commit as Native APIs and WireGuard.
+All 21 tests pass with the corrected child Cargo command.
+The downloaded registry package exactly matches the reviewed archive.
+
+[Tasks package source](https://github.com/ewe-studios/ewe_platform/commit/33db3356ff49aa8ef1e2d711617fa083e7fb2726) · [Issue #2300](https://github.com/ewe-studios/ewe_platform/issues/2300)
