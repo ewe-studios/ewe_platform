@@ -610,3 +610,13 @@ All 17 affected locks pass locked Cargo metadata checks.
 The WireGuard package uses the new Native APIs version.
 
 [Issue #2289](https://github.com/ewe-studios/ewe_platform/issues/2289)
+
+### ConnectRPC code generator package
+
+Generator version 0.0.8 uses Prost 0.14.
+The ConnectRPC build script uses the same descriptor version.
+All eight generator tests pass on Apple Silicon.
+Cargo verifies the locked generator archive.
+All ten changed lock files pass Cargo metadata checks.
+
+[Issue #2300](https://github.com/ewe-studios/ewe_platform/issues/2300)

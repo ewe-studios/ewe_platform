@@ -2696,7 +2696,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_connectrpc_codegen"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "buffa-build",
  "prost",

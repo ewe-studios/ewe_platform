@@ -280,3 +280,7 @@ Remove the override only from the fixture's child command.
 The WireGuard archive builds with the existing network transport package.
 Use the actual consumer compile result to choose version changes.
 The seeded network proof runs without access to a host tunnel device.
+
+ConnectRPC sends a Prost descriptor from its build script to the generator.
+The published generator previously used Prost 0.12 while the workspace used 0.14.
+Verify the dependent build script against the public generator archive.
