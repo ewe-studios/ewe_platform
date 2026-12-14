@@ -1,0 +1,26 @@
+---
+id: visual-components
+trigger: workbench
+scope: Public Picture and Carousel controls
+---
+
+# Check the visual components
+
+Run these commands from the assigned worktree with its configured Cargo storage.
+
+```sh
+cargo fmt -p foundation_ui -- --check
+cargo clippy --locked -p foundation_ui --features components --all-targets -- -D warnings
+cargo test --locked -p foundation_ui --features components
+cargo check --locked -p foundation_ui --features components --target wasm32-unknown-unknown
+```
+
+Picture keeps its description when the source is missing. A source can use caller style classes.
+Carousel keeps the active item at a bounded edge. It wraps when the caller enables looping.
+The public view shows the available navigation controls and the selected page.
+The vertical layout shows several items from the active position in order.
+The page control keeps its named action, stable value, and signed state request.
+
+See the [Visual information feature](../../stories/06-understand/features/01-outcome.md).
+
+[Results](progress.md) · [Findings](learnings.md)

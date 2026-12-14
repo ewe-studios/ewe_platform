@@ -10,6 +10,9 @@ pub use checkbox::Checkbox;
 mod button;
 pub use button::Button;
 
+mod carousel;
+pub use carousel::{Carousel, CarouselAxis};
+
 mod text_input;
 pub use text_input::TextInput;
 

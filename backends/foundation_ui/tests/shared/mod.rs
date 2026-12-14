@@ -89,7 +89,11 @@ mod whole_number;
 #[cfg(feature = "components")]
 mod button;
 #[cfg(feature = "components")]
+mod carousel;
+#[cfg(feature = "components")]
 mod checkbox;
+#[cfg(feature = "components")]
+mod picture;
 
 mod tabs;
 

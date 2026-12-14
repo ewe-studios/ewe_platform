@@ -8,6 +8,7 @@ pub struct Tab {
     name: Cow<'static, str>,
     title: HtmlText,
     action: Cow<'static, str>,
+    attach_state: bool,
 }
 
 impl Tab {
@@ -22,7 +23,15 @@ impl Tab {
             name: name.into(),
             title: title.into(),
             action: action.into(),
+            attach_state: false,
         }
+    }
+
+    /// Attach signed view state to the activation action.
+    #[must_use]
+    pub fn with_action_state(mut self) -> Self {
+        self.attach_state = true;
+        self
     }
 
     /// Render the choice and send its stable application value on activation.
@@ -38,7 +47,7 @@ impl Tab {
                 ("value".into(), value.into()),
                 ("ewe:on:tap".into(), self.action.clone().into()),
             ],
-            false,
+            self.attach_state,
         );
         let mut text = Html::new();
         text.text = Some(self.title.clone());
