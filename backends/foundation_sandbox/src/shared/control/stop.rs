@@ -8,7 +8,7 @@ use crate::shared::control::wait_until;
 use futures::future::{select, Either};
 
 use crate::shared::control::manager::Inner;
-use crate::shared::control::record::SandboxRecord;
+use crate::shared::control::record::{SandboxRecord, StopAttempt};
 use crate::shared::control::ExitReport;
 use crate::shared::control::SandboxState;
 use crate::shared::driver::{SubstrateExit, SubstrateHandle};
@@ -75,35 +75,36 @@ pub async fn stop_record(
     if record.external_slave {
         return Ok(detach_external_slave(&inner, &record));
     }
-    let mut wait_for_stop = false;
-    let substrate = {
+    let (attempt, started, substrate) = {
         let mut state = record
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        match state.state {
+        let (attempt, started) = match state.state {
             SandboxState::Stopped | SandboxState::Failed => {
                 let report = record.stop.report().or(state.exit).unwrap_or_default();
                 return Ok(report);
             }
-            SandboxState::Stopping => {
-                wait_for_stop = true;
-                None
-            }
+            SandboxState::Stopping => record.stop.attempt(record.persistent_publication()),
             SandboxState::Creating => return Err(SandboxError::SandboxStopped.into()),
             SandboxState::Ready => {
                 state.state = SandboxState::Stopping;
-                state.substrate.clone()
+                (record.stop.attempt(false).0, true)
             }
-        }
+        };
+        (attempt, started, state.substrate.clone())
     };
-    let grace = record.spec.limits.shutdown_grace;
-    if wait_for_stop {
-        return wait_for_pending_stop(&inner, &record, grace).await;
+    if !started {
+        return wait_for_pending_stop(&inner, &attempt, record.spec.limits.shutdown_grace).await;
     }
-    let work = run_stop(Arc::clone(&inner), Arc::clone(&record), substrate);
+    let work = run_stop(
+        Arc::clone(&inner),
+        Arc::clone(&record),
+        substrate,
+        Arc::clone(&attempt),
+    );
     spawn_stop_work(&inner, work);
-    record.stop.wait_result().await
+    attempt.wait_result().await
 }
 
 /// Runs one stop to its end, apart from the caller.
@@ -114,7 +115,12 @@ async fn run_stop(
     inner: Arc<Inner>,
     record: Arc<SandboxRecord>,
     substrate: Option<Arc<dyn SubstrateHandle>>,
+    attempt: Arc<StopAttempt>,
 ) {
+    if record.persistent_publication() {
+        run_publication_stop(&inner, &record, substrate.as_ref(), &attempt, false).await;
+        return;
+    }
     inner.persist(&record).await;
 
     let grace = record.spec.limits.shutdown_grace;
@@ -152,7 +158,7 @@ async fn run_stop(
     if let Some(error) = &failure {
         tracing::warn!(error = %error, id = %record.id, "the sandbox stop clean-up failed");
     }
-    finish(&inner, &record, report, failure).await;
+    finish(&inner, &record, &attempt, report, failure).await;
 }
 
 /// Kills one sandbox and cleans up.
@@ -166,34 +172,35 @@ pub async fn kill_record(
     if record.external_slave {
         return Ok(detach_external_slave(&inner, &record));
     }
-    let mut wait_for_stop = false;
-    let substrate = {
+    let (attempt, started, substrate) = {
         let mut state = record
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        match state.state {
+        let (attempt, started) = match state.state {
             SandboxState::Stopped | SandboxState::Failed => {
                 let report = record.stop.report().or(state.exit).unwrap_or_default();
                 return Ok(report);
             }
-            SandboxState::Stopping => {
-                wait_for_stop = true;
-                None
-            }
+            SandboxState::Stopping => record.stop.attempt(record.persistent_publication()),
             SandboxState::Creating | SandboxState::Ready => {
                 state.state = SandboxState::Stopping;
-                state.substrate.clone()
+                (record.stop.attempt(false).0, true)
             }
-        }
+        };
+        (attempt, started, state.substrate.clone())
     };
-    let grace = record.spec.limits.shutdown_grace;
-    if wait_for_stop {
-        return wait_for_pending_stop(&inner, &record, grace).await;
+    if !started {
+        return wait_for_pending_stop(&inner, &attempt, record.spec.limits.shutdown_grace).await;
     }
-    let work = run_kill(Arc::clone(&inner), Arc::clone(&record), substrate);
+    let work = run_kill(
+        Arc::clone(&inner),
+        Arc::clone(&record),
+        substrate,
+        Arc::clone(&attempt),
+    );
     spawn_stop_work(&inner, work);
-    record.stop.wait_result().await
+    attempt.wait_result().await
 }
 
 /// Kills one sandbox and cleans up, apart from the caller.
@@ -204,7 +211,12 @@ async fn run_kill(
     inner: Arc<Inner>,
     record: Arc<SandboxRecord>,
     substrate: Option<Arc<dyn SubstrateHandle>>,
+    attempt: Arc<StopAttempt>,
 ) {
+    if record.persistent_publication() {
+        run_publication_stop(&inner, &record, substrate.as_ref(), &attempt, true).await;
+        return;
+    }
     let exit = match &substrate {
         Some(substrate) => substrate.kill().await.ok(),
         None => None,
@@ -221,7 +233,71 @@ async fn run_kill(
     if let Some(error) = &failure {
         tracing::warn!(error = %error, id = %record.id, "the sandbox kill clean-up failed");
     }
-    finish(&inner, &record, report, failure).await;
+    finish(&inner, &record, &attempt, report, failure).await;
+}
+
+async fn run_publication_stop(
+    inner: &Arc<Inner>,
+    record: &Arc<SandboxRecord>,
+    substrate: Option<&Arc<dyn SubstrateHandle>>,
+    attempt: &StopAttempt,
+    force: bool,
+) {
+    let _publication = record.publication.lock().await;
+    inner.persist(record).await;
+    let grace = record.spec.limits.shutdown_grace;
+    let latest = record
+        .state
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .substrate
+        .clone();
+    let substrate = substrate.or(latest.as_ref());
+    let mut exit = None;
+    let cleanup = if let Some(substrate) = substrate {
+        if !force {
+            let deadline = inner.ctx.clock().now() + grace;
+            let grace_ms = u32::try_from(grace.as_millis()).unwrap_or(u32::MAX);
+            let calls = crate::shared::control::handle::record_calls(record);
+            let _ = select(
+                Box::pin(calls.shutdown(grace_ms)),
+                Box::pin(wait_until(deadline, &inner.ctx)),
+            )
+            .await;
+            exit = wait_for_exit(substrate, deadline, inner).await;
+        }
+        let deadline = inner.ctx.clock().now() + grace;
+        match select(
+            substrate.cleanup(),
+            Box::pin(wait_until(deadline, &inner.ctx)),
+        )
+        .await
+        {
+            Either::Left((result, _)) => result,
+            Either::Right(_) => Err(unconfirmed_publication_stop().into()),
+        }
+    } else {
+        Err(unconfirmed_publication_stop().into())
+    };
+    let report = ExitReport {
+        substrate_exit_code: exit.and_then(|exit| exit.code),
+        killed: force || exit.is_none(),
+    };
+    finish(
+        inner,
+        record,
+        attempt,
+        report,
+        cleanup_failure(Some(cleanup)),
+    )
+    .await;
+}
+
+fn unconfirmed_publication_stop() -> SandboxError {
+    SandboxError::Io {
+        op: "stop the published Firecracker guest".into(),
+        message: "guest exit and port release are unconfirmed".into(),
+    }
 }
 
 /// Wait for a stop that another caller started, bounded by the shutdown grace.
@@ -231,11 +307,11 @@ async fn run_kill(
 /// second stop during control-plane shutdown cannot wait forever (issue #1838).
 async fn wait_for_pending_stop(
     inner: &Arc<Inner>,
-    record: &Arc<SandboxRecord>,
+    attempt: &StopAttempt,
     grace: std::time::Duration,
 ) -> SandboxResult<ExitReport> {
     let deadline = inner.ctx.clock().now() + grace;
-    let stopped = Box::pin(record.stop.wait_result());
+    let stopped = Box::pin(attempt.wait_result());
     let elapsed = Box::pin(wait_until(deadline, &inner.ctx));
     match select(stopped, elapsed).await {
         Either::Left((report, _)) => report,
@@ -306,9 +382,15 @@ fn cleanup_failure(cleanup: Option<SandboxResult<()>>) -> Option<SandboxError> {
 async fn finish(
     inner: &Arc<Inner>,
     record: &Arc<SandboxRecord>,
+    attempt: &StopAttempt,
     report: ExitReport,
     cleanup_error: Option<SandboxError>,
 ) {
+    if cleanup_error.is_some() && record.persistent_publication() {
+        inner.persist(record).await;
+        attempt.complete_with(report, cleanup_error);
+        return;
+    }
     {
         let mut state = record
             .state
@@ -322,7 +404,7 @@ async fn finish(
     if let Err(error) = inner.store.remove(&record.id).await {
         tracing::warn!(error = %error, id = %record.id, "the record store did not remove the record");
     }
-    record.stop.complete_with(report, cleanup_error);
+    attempt.complete_with(report, cleanup_error);
 }
 
 /// Watches a ready sandbox: a substrate exit moves it to `Failed`, then
@@ -417,6 +499,21 @@ async fn fail_ready(
     substrate: &Arc<dyn SubstrateHandle>,
     exit: SubstrateExit,
 ) {
+    if record.persistent_publication() {
+        let attempt = {
+            let mut state = record
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if state.state != SandboxState::Ready {
+                return;
+            }
+            state.state = SandboxState::Stopping;
+            record.stop.attempt(false).0
+        };
+        run_publication_stop(inner, record, Some(substrate), &attempt, true).await;
+        return;
+    }
     {
         let mut state = record
             .state

@@ -1039,3 +1039,20 @@ The master source also passes seven legacy certificate tests and seven current e
 [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) closes as complete.
 [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) closes as obsolete after the old command-line teardown is removed.
 Spec 83 and Spec 92 retain the hosted acceptance gates.
+
+## Published Firecracker control recovery for issue 1580
+
+The control manager keeps the public state in Creating while it saves Ready and commits the guest supervisor.
+The published path writes Creating and Ready directly under one record lock.
+A deferred Creating write previously replaced Ready after the helper committed.
+The create regression proves the durable Ready state and the public state during the write.
+
+Recovery leaves a verified guest alive when the control service is unavailable.
+A failed cleanup retains the stored record and its ownership data.
+An explicit Stop or Kill retries the failed attempt and leaves its result with the original callers.
+
+Apple Silicon macOS passes all 114 filtered control tests using the locked disconnected build.
+Three added regressions cover create ordering, failed reattachment, and cleanup retry.
+The test snapshot uses the matching driver interface.
+The recovery worker owns the Linux process, socket, and port-release proof.
+[#1580](https://github.com/ewe-studios/ewe_platform/issues/1580)
