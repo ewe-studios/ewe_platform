@@ -164,6 +164,8 @@ pub struct ProcessCommand {
     pub env: Vec<(OsString, Option<OsString>)>,
     clear_env: bool,
     input: Option<CommandInput>,
+    #[cfg(windows)]
+    windows_shell_tail: Option<OsString>,
 }
 
 impl ProcessCommand {
@@ -176,7 +178,30 @@ impl ProcessCommand {
             env: Vec::new(),
             clear_env: false,
             input: None,
+            #[cfg(windows)]
+            windows_shell_tail: None,
         }
+    }
+
+    /// Run the script with the host shell.
+    ///
+    /// The shell interprets the script as source. Use [Self::new] for a program
+    /// with structured arguments.
+    #[must_use]
+    pub fn shell(script: impl Into<OsString>) -> Self {
+        let script = script.into();
+        #[cfg(windows)]
+        {
+            let mut process = Self::new("cmd.exe").args(["/D", "/S", "/C"]);
+            // cmd.exe /S strips the outer quote pair and keeps the script's quotes.
+            let mut tail = OsString::from("\"");
+            tail.push(script);
+            tail.push("\"");
+            process.windows_shell_tail = Some(tail);
+            process
+        }
+        #[cfg(not(windows))]
+        Self::new("sh").arg("-c").arg(script)
     }
 
     #[must_use]
@@ -248,6 +273,8 @@ impl ProcessCommand {
             env,
             clear_env,
             input,
+            #[cfg(windows)]
+            windows_shell_tail,
         } = self;
         let (stdin, input) = match input {
             Some(CommandInput::File(path)) => {
@@ -267,6 +294,11 @@ impl ProcessCommand {
             .stdin(stdin)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        #[cfg(windows)]
+        if let Some(tail) = windows_shell_tail {
+            use std::os::windows::process::CommandExt as _;
+            process.raw_arg(tail);
+        }
         if let Some(cwd) = cwd {
             process.current_dir(cwd);
         }

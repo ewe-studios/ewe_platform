@@ -308,6 +308,23 @@ mod bash {
         assert!(text.contains("oops"), "stderr captured: {text}");
     }
 
+    #[cfg(windows)]
+    #[valtron_test]
+    async fn bash_preserves_the_windows_command_and_its_quoted_arguments() {
+        let command = r#""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "[Console]::WriteLine('value with spaces & punctuation')" && exit /b 7"#;
+        let out = BashTool::new()
+            .execute(native_context(), args(&[("command", command)]))
+            .await
+            .expect("bash runs the Windows command");
+        let text = text_of(&out);
+        assert!(
+            text.lines()
+                .any(|line| line == "value with spaces & punctuation"),
+            "{text}"
+        );
+        assert!(text.contains("exit_code: 7"), "{text}");
+    }
+
     fn slow_command() -> &'static str {
         #[cfg(not(windows))]
         return "sh -c 'touch child-started; sleep 3; touch child-survived' & wait";

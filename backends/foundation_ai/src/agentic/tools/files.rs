@@ -384,10 +384,7 @@ impl ToolImpl for BashTool {
             });
         }
 
-        #[cfg(windows)]
-        let mut process = ProcessCommand::new("cmd.exe").args(["/D", "/S", "/C", command]);
-        #[cfg(not(windows))]
-        let mut process = ProcessCommand::new("sh").args(["-c", command]);
+        let mut process = ProcessCommand::shell(command);
         if let Some(cwd) = cwd {
             process = process.current_dir(cwd);
         }
