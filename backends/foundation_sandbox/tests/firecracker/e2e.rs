@@ -891,10 +891,21 @@ fn e2e_recover_published_services_after_operator_exit() {
         .iter()
         .map(|record| {
             let run_dir = run_root.join(record.id.as_str());
-            let pid = std::fs::read_to_string(run_dir.join("pid"))
-                .expect("monitor process file")
-                .parse()
-                .expect("process identifier");
+            let owner: serde_json::Value = serde_json::from_slice(
+                &std::fs::read(run_dir.join("network-owner.json"))
+                    .expect("published network owner record"),
+            )
+            .expect("published network owner JSON");
+            assert_eq!(
+                owner.get("id").and_then(serde_json::Value::as_str),
+                Some(record.id.as_str()),
+                "published network owner names the saved guest"
+            );
+            let pid = owner
+                .get("monitor")
+                .and_then(serde_json::Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok())
+                .expect("published network owner monitor process identifier");
             host.processes
                 .recover(
                     ctx.clone(),
@@ -906,7 +917,7 @@ fn e2e_recover_published_services_after_operator_exit() {
                 .expect("original monitor")
         })
         .collect();
-    let replacement = recovery_manager(&ctx, &host, store);
+    let replacement = published_recovery_manager(&ctx, &host, store);
     let mut cleanup = PublishedRecoveryCleanup::new(
         replacement,
         vec![first_id.clone(), second_id.clone()],
@@ -1009,7 +1020,7 @@ fn recovery_published_operator_helper() {
 
     let (ctx, mut host) = usable_host().expect("the first operator can boot Firecracker");
     host = recovery_host(&ctx, host, &PathBuf::from(state));
-    let manager = recovery_manager(&ctx, &host, recovery_store(&ctx, &host));
+    let manager = published_recovery_manager(&ctx, &host, recovery_store(&ctx, &host));
     let root = ci_rootfs(&ctx, &host);
     let mut guests = OperatorGuestCleanup(Vec::new());
     for (index, (host_port, guest_port)) in ports.iter().copied().zip([8081, 8082]).enumerate() {
@@ -1209,6 +1220,26 @@ fn recovery_manager(
     SandboxManager::new(
         ctx.clone(),
         vec![Arc::new(FirecrackerDriver::new())],
+        Arc::clone(&host.connector),
+        store,
+        ManagerConfig {
+            on_drop: DropPolicy::Detach,
+            ..ManagerConfig::default()
+        },
+    )
+}
+
+fn published_recovery_manager(
+    ctx: &Ctx,
+    host: &SandboxHost,
+    store: Arc<foundation_sandbox::native::record::FileRecordStore>,
+) -> SandboxManager {
+    use foundation_sandbox::shared::control::DropPolicy;
+    SandboxManager::new(
+        ctx.clone(),
+        vec![Arc::new(
+            FirecrackerDriver::new().with_network(GuestNetworkConfig::default()),
+        )],
         Arc::clone(&host.connector),
         store,
         ManagerConfig {
