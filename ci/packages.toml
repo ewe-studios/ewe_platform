@@ -541,6 +541,8 @@ runs = ["", "--no-default-features"]
 # Default Rust tests exercise the application frames on every operating system.
 # Live acceptance requires a prepared browser or an isolated desktop display.
 runs = [""]
+# Issue #2426: the full test powerset repeats the simulated desktop suite.
+timeout-minutes = 105
 desktop-tests = [
   { target = "desktop_acceptance", features = ["desktop-acceptance"] },
   { target = "desktop_headless", features = ["desktop-headless-acceptance"] },

@@ -119,3 +119,31 @@ The application and test changes preserve each named action and case.
 After the lint repair, macOS passes 44 integration and 60 simulated desktop
 tests with zero ignored. The behavior run uses the assigned worktree and the
 initial native lint changes. The later native lint work has its own checks.
+
+### Hosted Explorer lint verification
+
+The [Linux package job](https://github.com/ewe-studios/ewe_platform/actions/runs/49400208031/job/152051783870)
+passes formatting and strict Clippy at signed revision
+`a3a79821d68cf020eaadf42cfacbccf8c8bd46a9`.
+
+The [desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/49400208031/job/152050721282)
+passes in X11 and Wayland at the same revision. Each session passes 60 simulated
+tests with zero ignored cases. Each live run passes Local and Server language
+cases, the Stories wheel case, and both French and Arabic overlap orders.
+
+### Hosted Linux package time limit
+
+The regular Linux package test passes all 42 integration cases.
+The runner reaches the 60-minute job limit as Cargo Hack starts variant 17 of 23.
+The finished invocations report 1,019 passes and zero test failures.
+This count includes repeated tests across feature variants.
+
+[Issue 2426](https://github.com/ewe-studios/ewe_platform/issues/2426) records the job budget.
+Four remaining variants enable the simulated desktop tests. The first
+all-feature run takes 474 seconds with cold build work. Three other variants
+have an observed upper duration of 103 seconds. Adding this allowance to the
+elapsed 60 minutes gives approximately 97 minutes. Set the Explorer job limit
+to 105 minutes and keep the full powerset, strict lint and both desktop suites.
+
+A local Plan run checks the new value in all three operating system matrices.
+The native package stays at 60 minutes. All other Plan outputs stay identical.
