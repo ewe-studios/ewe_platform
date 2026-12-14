@@ -656,3 +656,25 @@ Master ties preparation to the response stream.
 The existing hosted case expects cleanup when the client closes during preparation.
 
 [Task 04 gap](https://github.com/ewe-studios/ewe_platform/issues/2324)
+
+## Feature acceptance on 15 December 2026
+
+The implementation baseline is [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+Each row identifies its proof or remaining acceptance.
+
+| Feature | Evidence and remaining work |
+| --- | --- |
+| [00 Foundation](features/00-foundation/feature.md) | Complete. The disposable Worker streams a real OpenRouter reply. The adjacent example serves the mock stream. Issue [#1813](https://github.com/ewe-studios/ewe_platform/issues/1813) closes. See the deployed provider receipt above. |
+| [01 Agent RPC](features/01-agent-rpc/feature.md) | Complete. The model server, streamed response, and local GGUF model path land in [#126](https://github.com/ewe-studios/ewe_platform/pull/126). |
+| [02 WebAssembly asynchronous streaming](features/02-wasm-async-streaming/feature.md) | Complete. The five lazy streaming checks land in [#124](https://github.com/ewe-studios/ewe_platform/pull/124). The deployed example exercises the generated streaming entry point. |
+| [03 Agent RPC core](features/03-agent-rpc-core/feature.md) | Complete. The four core tasks provide the service, registry, codecs, and streaming paths. [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) closes after cancellation verification. |
+| [04 Native host and deterministic simulation testing](features/04-native-host-and-dst/feature.md) | Implemented. The native host and real-registry simulation are on master. [#908](https://github.com/ewe-studios/ewe_platform/issues/908), [#802](https://github.com/ewe-studios/ewe_platform/issues/802), [#905](https://github.com/ewe-studios/ewe_platform/issues/905), and [#906](https://github.com/ewe-studios/ewe_platform/issues/906) close. The native compatibility receipt describes the legacy and current clients. |
+| [05 Worker host and web client](features/05-worker-host-and-web-client/feature.md) | Implemented. The Miniflare database and Worker, browser turn, and archive checks are recorded. Typed references and Worker persistence fixes are on master in [#2268](https://github.com/ewe-studios/ewe_platform/pull/2268). |
+| [06 Cloudflare host](features/06-cloudflare/feature.md) | Hosted Workers AI passes Connect and gRPC-Web. Named preset activation [#1939](https://github.com/ewe-studios/ewe_platform/issues/1939) closes. Public native selection, the second listener, and two-owner hosted isolation remain open. Agent Specs owns the hosted proof for [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167), [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784), and [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881). Both approved owners must sign in. |
+| [07 Pluggable Agent RPC](features/07-pluggable-agent-rpc/feature.md) | Complete. The pluggable landing task is on master through [#126](https://github.com/ewe-studios/ewe_platform/pull/126). |
+| [08 Key protection at rest](features/08-key-protection-at-rest/feature.md) | Verified. Native restart and signing rotation pass on Linux and macOS. The current credential source tests cover host selection without live credentials. See the restart and rotation receipts above. |
+
+Task 04 also tracks accepted creation [#2324](https://github.com/ewe-studios/ewe_platform/issues/2324).
+The local Worker passes lost acknowledgement, repeat request, and explicit cancellation checks.
+The implementation is on [topic bc307b058](https://github.com/ewe-studios/ewe_platform/commit/bc307b05896cc010b3d1ad4e94b1acb93476bc1a).
+The Cloudflare worker owns the separate restart recovery issue [#2327](https://github.com/ewe-studios/ewe_platform/issues/2327).

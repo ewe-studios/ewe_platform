@@ -1831,3 +1831,10 @@ Preflight lists each exact provider test before either test body can run.
 The test runner can put its test name on the same line as test output.
 A leading newline lets the selector see the exact completion line with one test thread.
 An authorized test that prints a skip still fails the selector.
+
+## Secure key transport and live proof
+
+The local Google Cloud job tests the same secure transport that a live endpoint needs.
+It proves certificate checks, endpoint constraints and token redaction with a fake credential.
+The historical live cloud test exercises the REST backend.
+Keep the secure gRPC live acceptance separate from the transport fix.
