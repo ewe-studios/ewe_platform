@@ -3288,3 +3288,7 @@ A Linux process descriptor keeps the selected process identity stable across lat
 Check the owner of both sockets and the running instance before the manager contacts the guest.
 The network helper loses its frame channel when the operator exits.
 Its published listeners close with that operator.
+
+The live restart fixture uses two real guests with separate file markers.
+Only the test process spawner changes the parent-exit policy.
+The replacement operator reads both markers after the first operator process exits.

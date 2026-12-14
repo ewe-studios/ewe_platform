@@ -39,4 +39,7 @@ The [driver tests](../../../../backends/foundation_sandbox/tests/firecracker/dri
 * Restore the prepared guest through the manager. Check that the second guest survives the first guest's removal.
 * Start a Linux process with two sockets. Reject a socket from another process. Stop only the verified process.
 
-The live guest and published service check remains open. The current network helper loses its channel when the operator exits.
+The [live restart test](../../../../backends/foundation_sandbox/tests/firecracker/e2e.rs) uses the existing Sandbox E2E workflow.
+It checks both guests after the first operator process exits. It then stops one guest and checks the other.
+A result from a runner with Kernel-based Virtual Machine (KVM) support remains open.
+The current network helper loses its channel when the operator exits. The test uses guests without published services.

@@ -20,8 +20,11 @@ use foundation_sandbox::shared::control::{
 };
 use foundation_sandbox::shared::driver::SandboxDriver;
 use foundation_sandbox::shared::error::SandboxError;
-use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+use foundation_sandbox::shared::host::{
+    ChildProcess, HostConfig, ProcessSpawner, ProcessSpec, SandboxHost,
+};
 use foundation_sandbox::shared::spec::{GuestArch, NetworkMode, RootFs, RootMode, SandboxSpec};
+use foundation_sandbox::shared::{error::SandboxResult, BoxFuture};
 
 /// A host that can run a microVM, or `None` with the reason.
 fn usable_host() -> Option<(Ctx, SandboxHost)> {
@@ -715,4 +718,221 @@ fn process_exists(pid: u32) -> bool {
     };
     // SAFETY: signal 0 checks for the process and sends nothing.
     unsafe { libc::kill(pid, 0) == 0 }
+}
+
+/// The restart procedure is in the linked Firecracker host guide.
+/// See ../../docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest.
+#[test]
+fn e2e_recover_surviving_guests_after_operator_exit() {
+    use std::io::Write as _;
+    use std::process::{Command as HostCommand, Stdio};
+
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let state = tempfile::Builder::new()
+        .prefix("ewe-recovery-")
+        .tempdir()
+        .expect("private operator state");
+    let host = recovery_host(&ctx, host, state.path());
+    let mut helper = HostCommand::new(std::env::current_exe().expect("test executable"))
+        .args([
+            "--exact",
+            "firecracker::e2e::recovery_operator_helper",
+            "--nocapture",
+        ])
+        .env("EWE_TEST_RECOVERY_STATE", state.path())
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("start the first operator");
+    let mut input = helper.stdin.take().expect("operator input");
+
+    let ready = state.path().join("ready");
+    let deadline = ctx.clock().now() + Duration::from_secs(600);
+    while !ready.is_file() {
+        assert!(helper.try_wait().expect("first operator status").is_none());
+        assert!(
+            ctx.clock().now() < deadline,
+            "first operator did not boot two guests"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
+    use foundation_sandbox::shared::control::RecordStore as _;
+    let store = recovery_store(&ctx, &host);
+    let records = crate::pool::block_on(store.list()).expect("load both saved records");
+    assert_eq!(records.len(), 2);
+    let run_root = crate::pool::block_on(host.run_root(&ctx)).expect("run root");
+    let cleanup = RecoveryCleanup(
+        records
+            .iter()
+            .map(|record| {
+                let run_dir = run_root.join(record.id.as_str());
+                let pid = std::fs::read_to_string(run_dir.join("pid"))
+                    .expect("monitor process file")
+                    .parse()
+                    .expect("process identifier");
+                host.processes
+                    .recover(
+                        ctx.clone(),
+                        pid,
+                        &[&run_dir.join("fc.sock"), &run_dir.join("v.sock")],
+                        record.spec.limits.start_retry_backoff,
+                    )
+                    .expect("check monitor sockets")
+                    .expect("original monitor")
+            })
+            .collect(),
+    );
+
+    input
+        .write_all(b"r")
+        .expect("request the first operator to exit");
+    drop(input);
+    assert!(helper.wait().expect("collect operator exit").success());
+    assert!(cleanup
+        .0
+        .iter()
+        .all(|process| process.try_wait().expect("monitor status").is_none()));
+
+    let replacement = recovery_manager(&ctx, &host, store);
+    crate::pool::block_on(replacement.restore()).expect("reconnect to both guests");
+    let first = crate::pool::block_on(replacement.get(records[0].id.clone())).expect("first guest");
+    let second =
+        crate::pool::block_on(replacement.get(records[1].id.clone())).expect("second guest");
+    assert_recovery_marker(&first);
+    assert_recovery_marker(&second);
+    crate::pool::block_on(first.stop()).expect("stop the selected guest");
+    assert!(cleanup.0[0]
+        .try_wait()
+        .expect("first monitor status")
+        .is_some());
+    assert!(cleanup.0[1]
+        .try_wait()
+        .expect("second monitor status")
+        .is_none());
+    assert_recovery_marker(&second);
+    crate::pool::block_on(second.stop()).expect("stop the second test guest");
+}
+
+/// Launch the two guests in a separate operator process.
+#[test]
+fn recovery_operator_helper() {
+    use std::io::Read as _;
+    let Some(state) = std::env::var_os("EWE_TEST_RECOVERY_STATE") else {
+        return;
+    };
+    let (ctx, mut host) = usable_host().expect("the first operator can boot Firecracker");
+    host = recovery_host(&ctx, host, &PathBuf::from(state));
+    host.processes = Arc::new(SurvivingSpawner(Arc::clone(&host.processes)));
+    ctx.store(host.clone());
+
+    let manager = recovery_manager(&ctx, &host, recovery_store(&ctx, &host));
+    let root = ci_rootfs(&ctx, &host);
+    let mut guests = OperatorGuestCleanup(Vec::new());
+    for _ in 0..2 {
+        guests.0.push(create(&host, &manager, &root));
+    }
+    for guest in &guests.0 {
+        let output = crate::pool::block_on(guest.run(Command::new([
+            "sh",
+            "-c",
+            &format!("echo {} > /tmp/recovery-id", guest.id()),
+        ])))
+        .expect("write guest identity marker");
+        assert_eq!(output.status.exit_code(), Some(0));
+    }
+    std::fs::write(host.config.state_dir.join("ready"), []).expect("announce both guests");
+    let mut request = [0];
+    let count = std::io::stdin()
+        .read(&mut request)
+        .expect("read restart request");
+    if count == 1 && request == *b"r" {
+        // The replacement operator now holds the cleanup handles.
+        guests.0.clear();
+    }
+}
+
+struct OperatorGuestCleanup(Vec<SandboxHandle>);
+
+impl Drop for OperatorGuestCleanup {
+    fn drop(&mut self) {
+        for guest in &self.0 {
+            if let Err(error) = crate::pool::block_on(guest.stop()) {
+                eprintln!("cannot clean up test guest {}: {error}", guest.id());
+            }
+        }
+    }
+}
+
+fn assert_recovery_marker(guest: &SandboxHandle) {
+    let output = crate::pool::block_on(guest.run(Command::new(["cat", "/tmp/recovery-id"])))
+        .expect("run a command through the replacement operator");
+    assert_eq!(output.status.exit_code(), Some(0));
+    assert_eq!(output.stdout, format!("{}\n", guest.id()).as_bytes());
+}
+
+fn recovery_host(ctx: &Ctx, mut host: SandboxHost, state: &std::path::Path) -> SandboxHost {
+    Arc::make_mut(&mut host.config).state_dir = state.to_path_buf();
+    ctx.store(host.clone());
+    host
+}
+
+fn recovery_store(
+    ctx: &Ctx,
+    host: &SandboxHost,
+) -> Arc<foundation_sandbox::native::record::FileRecordStore> {
+    use foundation_sandbox::native::{host::native_host_file_system, record::FileRecordStore};
+    let fs = native_host_file_system().expect("open the record filesystem");
+    Arc::new(
+        crate::pool::block_on(FileRecordStore::new(ctx, &fs, &host.config.state_dir))
+            .expect("open the operator record store"),
+    )
+}
+
+fn recovery_manager(
+    ctx: &Ctx,
+    host: &SandboxHost,
+    store: Arc<foundation_sandbox::native::record::FileRecordStore>,
+) -> SandboxManager {
+    use foundation_sandbox::shared::control::DropPolicy;
+    SandboxManager::new(
+        ctx.clone(),
+        vec![Arc::new(FirecrackerDriver::new())],
+        Arc::clone(&host.connector),
+        store,
+        ManagerConfig {
+            on_drop: DropPolicy::Detach,
+            ..ManagerConfig::default()
+        },
+    )
+}
+
+/// This fixture models a host that keeps its direct monitors across operator exit.
+struct SurvivingSpawner(Arc<dyn ProcessSpawner>);
+
+impl ProcessSpawner for SurvivingSpawner {
+    fn spawn(&self, mut spec: ProcessSpec) -> BoxFuture<'_, SandboxResult<Box<dyn ChildProcess>>> {
+        spec.kill_with_parent = false;
+        self.0.spawn(spec)
+    }
+
+    fn is_running(&self, pid: u32) -> bool {
+        self.0.is_running(pid)
+    }
+}
+
+/// On a failed assertion, clean up only the monitors pinned by this test.
+struct RecoveryCleanup(Vec<Arc<dyn ChildProcess>>);
+
+impl Drop for RecoveryCleanup {
+    fn drop(&mut self) {
+        for process in &self.0 {
+            if process.try_wait().is_ok_and(|exit| exit.is_none()) {
+                if let Err(error) = process.signal(libc::SIGKILL) {
+                    eprintln!("cannot clean up the test monitor: {error}");
+                }
+            }
+        }
+    }
 }

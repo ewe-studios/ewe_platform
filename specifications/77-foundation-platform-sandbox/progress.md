@@ -2330,3 +2330,9 @@ The same run command code is present in both revisions.
 The driver returns a handle only for a verified surviving monitor.
 The Linux Arm64 run passes 33 driver tests and seven manager restore tests.
 A live guest restart with a published service remains open under #1580.
+
+The hosted two-guest restart check is ready for the existing Sandbox E2E workflow.
+It requires Linux hardware virtualization. The local container cannot run it.
+The test covers the approved case where the runtime preserves direct guests.
+The Linux Arm64 test binary compiles. All 40 Firecracker driver and manager restore tests pass.
+The required live check reports unavailable hardware virtualization and guest tools in the local container.
