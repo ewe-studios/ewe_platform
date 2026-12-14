@@ -54,7 +54,7 @@ pub async fn export_snapshot(
             while let Some(event) = events.next().await {
                 match event? {
                     ExecEvent::Stdout(data) => return Ok(Some((data, (process, events)))),
-                    ExecEvent::Stderr(_) => continue,
+                    ExecEvent::Stderr(_) => {}
                     ExecEvent::Exit(status) if status.exit_code() == Some(0) => return Ok(None),
                     ExecEvent::Exit(status) => {
                         return Err(SandboxError::Io {

@@ -310,7 +310,7 @@ impl RestartFixture {
 
     fn request(
         &self,
-        planner: std::sync::Arc<foundation_sandbox::shared::cloudflare::DoControlPlane>,
+        planner: &std::sync::Arc<foundation_sandbox::shared::cloudflare::DoControlPlane>,
     ) -> foundation_connectrpc::ConnectResult<CreateReply> {
         use foundation_connectrpc::{Request, RpcCtx};
         use foundation_sandbox::shared::cloudflare::accepted_create::CreateScope;
@@ -321,7 +321,7 @@ impl RestartFixture {
         let scope = CreateScope::new(&self.owner, &self.key).unwrap();
         let context = accepted_create_context(
             &self.harness.ctx,
-            planner.clone(),
+            std::sync::Arc::clone(planner),
             self.owner.clone(),
             scope,
             [1; 32],
@@ -370,13 +370,13 @@ fn a_retry_after_restart_cleans_up_and_returns_a_saved_failure() {
     use futures::StreamExt;
     let fixture = RestartFixture::new(2330);
     let old = fixture.open();
-    drop(fixture.request(old.clone()).unwrap());
+    drop(fixture.request(&old).unwrap());
     fixture.orphan_container();
     fixture.interrupt();
     drop(old);
 
     let new = fixture.open();
-    let mut retry = fixture.request(new.clone()).unwrap();
+    let mut retry = fixture.request(&new).unwrap();
     assert_eq!(fixture.phase(), Some(AcceptedCreatePhase::Failed));
     assert!(block_on(retry.next()).unwrap().is_ok());
     assert!(block_on(retry.next()).unwrap().is_err());
@@ -392,7 +392,7 @@ fn a_restart_alarm_waits_for_cleanup_before_completing_cancellation() {
     use foundation_sandbox::shared::cloudflare::testing::cancel_accepted_creation;
     let fixture = RestartFixture::new(2331);
     let old = fixture.open();
-    drop(fixture.request(old.clone()).unwrap());
+    drop(fixture.request(&old).unwrap());
     fixture.orphan_container();
     assert!(block_on(cancel_accepted_creation(&old, &fixture.owner)).unwrap());
     fixture.interrupt();
@@ -423,7 +423,7 @@ fn an_accepted_ready_guest_survives_a_restart_before_the_terminal_write() {
     const SLOT_KEY: &str = "sandbox.accepted_create.v1";
     let fixture = RestartFixture::new(2332);
     let old = fixture.open();
-    drop(fixture.request(old.clone()).unwrap());
+    drop(fixture.request(&old).unwrap());
     let pending = fixture.harness.storage.value(SLOT_KEY).unwrap();
     fixture.host.release();
     assert_eq!(fixture.phase(), Some(AcceptedCreatePhase::Ready));
@@ -433,7 +433,7 @@ fn an_accepted_ready_guest_survives_a_restart_before_the_terminal_write() {
     block_on(fixture.harness.index.remove(&fixture.id)).unwrap();
     drop(old);
     let new = fixture.open();
-    let mut retry = fixture.request(new).unwrap();
+    let mut retry = fixture.request(&new).unwrap();
     assert_eq!(fixture.phase(), Some(AcceptedCreatePhase::Ready));
     assert!(fixture.harness.index.get(&fixture.id).is_some());
     assert!(matches!(

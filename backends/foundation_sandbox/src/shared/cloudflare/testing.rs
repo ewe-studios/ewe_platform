@@ -1233,6 +1233,7 @@ pub fn transport_round_trip(
 }
 
 /// Attach an authenticated accepted creation to a fixture call context.
+#[must_use]
 pub fn accepted_create_context(
     ctx: &foundation_context::Ctx,
     control: std::sync::Arc<super::DoControlPlane>,
@@ -1251,6 +1252,9 @@ pub fn accepted_create_context(
 }
 
 /// Cancel a creation using the same owner check as the Worker dispatch.
+///
+/// # Errors
+/// Returns an error if the owner check, cancellation, or recovery fails.
 pub async fn cancel_accepted_creation(
     control: &super::DoControlPlane,
     owner: &super::workload::WorkloadOwner,

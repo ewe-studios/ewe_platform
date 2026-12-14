@@ -63,3 +63,22 @@ Then the PR's check matrix.
 - Every required check passes on the merged head.
 - Every remaining red job is allow-failure with an issue and a reason.
 - #1473, #1474 and #1475 close when the PR merges.
+
+## Strict Linux package checks on 15 December 2026
+
+Dark Tower runs the repository toolchain on Linux AMD64 with warnings denied.
+The commands use the locked dependency graph, all package targets, and the continuous integration (CI) dependency lint scope.
+
+| Issue | Revision | Profile and result |
+| --- | --- | --- |
+| [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | Master `ff0e58a2b` | Installer with `--no-default-features --features default,docker-tests` passes. Both process helpers use `is_ok_and`. |
+| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | Master `ff0e58a2b` | No-default and no-default `slave,cli` pass. Shared sandbox profiles still expose diagnostics in recovery, snapshots, and the image import helper. |
+| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | Topic based on `295b5806f` | Seven named sandbox profiles pass after the lint repairs. |
+
+The seven profiles are no-default, no-default `slave,cli`, no-default `firecracker`,
+`cloudflare,testing`, `slave,cli,testing`, `images,docker,testing,slave`,
+and `images,docker,testing,slave,cli`.
+
+Keep #1581 open until the repairs reach master and the strict profiles pass there.
+The [exact master Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/49325907976/job/151781532334)
+stops earlier at the component explorer web lockfile. That hosted run provides no package lint result.

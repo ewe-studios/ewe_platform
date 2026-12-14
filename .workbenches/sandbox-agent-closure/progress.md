@@ -568,3 +568,10 @@ Dark Tower Linux AMD64 passes shared runtime diagnosis and guest launch at maste
 The signed fixture loads a private sibling, rejects it when missing, and repairs it offline.
 The real guest prints `ready` after the original package moves out of the input directory.
 [Task 01 verification and checksums](tasks/01-private-libkrun/task.md#dark-tower-shared-runtime-verification)
+
+## Feature 11 Linux lint checks on 15 December 2026
+
+Dark Tower passes the exact installer Docker-test lint profile on master `ff0e58a2b`.
+Issue [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) is closed.
+The [strict Linux sandbox profiles](../../specifications/92-sandbox-and-agent-rpc-closure/features/11-green-the-landing/feature.md#strict-linux-package-checks-on-15-december-2026) pass with the #1581 repairs.
+The topic uses integration base `295b5806f`. Repeat the checks on master before closing #1581.

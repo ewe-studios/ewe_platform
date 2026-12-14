@@ -998,14 +998,6 @@ impl OciPlan {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
-fn import_disk_error(error: &std::io::Error) -> SandboxError {
-    SandboxError::Io {
-        op: "verify the private import disk".into(),
-        message: error.to_string(),
-    }
-}
-
 /// The state that a failed import must undo.
 struct Fill {
     /// The temporary container, until it is removed.

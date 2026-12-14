@@ -85,7 +85,7 @@ fn peer_matches(path: &Path, pid: i32) -> SandboxResult<bool> {
             libc::SOL_SOCKET,
             libc::SO_PEERCRED,
             std::ptr::from_mut(&mut peer).cast(),
-            &mut length,
+            std::ptr::from_mut(&mut length),
         )
     } != 0
     {
@@ -160,7 +160,7 @@ impl ChildProcess for RecoveredProcess {
             revents: 0,
         };
         // SAFETY: The call checks one live descriptor and returns at once.
-        match unsafe { libc::poll(&mut fd, 1, 0) } {
+        match unsafe { libc::poll(std::ptr::from_mut(&mut fd), 1, 0) } {
             -1 => Err(failure("check recovered guest exit").into()),
             0 => Ok(None),
             // Only the original parent can collect the exit status.
