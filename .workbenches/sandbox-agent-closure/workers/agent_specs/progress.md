@@ -620,3 +620,15 @@ Cargo verifies the locked generator archive.
 All ten changed lock files pass Cargo metadata checks.
 
 [Issue #2300](https://github.com/ewe-studios/ewe_platform/issues/2300)
+
+### Registry transport dependency group
+
+The stable Cargo archive checks pass for the network transport and its I/O gate.
+The HTTP and ConnectRPC packages build with those versions.
+The common application programming interface (API) helpers use the new transport version.
+Deployment and the generated Access and Workers packages build with those helpers.
+The transport fixture tests cover certificate loading, readiness, and loopback connections.
+The API helper fixture tests cover bounded body streams and exported types.
+All affected locks pass locked Cargo metadata checks.
+
+[Issue #2302](https://github.com/ewe-studios/ewe_platform/issues/2302) · [Issue #2303](https://github.com/ewe-studios/ewe_platform/issues/2303) · [Issue #2307](https://github.com/ewe-studios/ewe_platform/issues/2307)

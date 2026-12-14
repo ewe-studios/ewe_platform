@@ -284,3 +284,11 @@ The seeded network proof runs without access to a host tunnel device.
 ConnectRPC sends a Prost descriptor from its build script to the generator.
 The published generator previously used Prost 0.12 while the workspace used 0.14.
 Verify the dependent build script against the public generator archive.
+
+### Registry network type boundaries
+
+HTTP, the I/O gate, and ConnectRPC exchange connection and readiness types.
+They must resolve the same network transport and Core package versions.
+Generated clients pass a prepared request to helpers that Deployment re-exports.
+The old helpers still serve consumers of NetIO 0.0.20.
+Their new registry version accepts the types from NetIO 0.0.21.

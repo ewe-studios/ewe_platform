@@ -99,12 +99,12 @@ walrus = { workspace = true, optional = true }
 foundation_codegen = { path = "../foundation_codegen", version = "0.2.5", optional = true }
 foundation_wasm_ui = { path = "../foundation_wasm_ui", version = "0.1.14", optional = true }
 foundation_wasm_jsruntime = { workspace = true, optional = true }
-foundation_http = { path = "../foundation_http", version = "0.0.19", optional = true }
+foundation_http = { path = "../foundation_http", version = "0.0.20", optional = true }
 # Spec 88 feature 03: the `/connect` route. `rpc` is the single-threaded
 # library surface; the default `rpc_multi` is not needed for a server route.
 foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20", optional = true, default-features = false, features = ["rpc"] }
 # The `/connect` route reads a chunked body's `ChunkedData` items.
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", optional = true }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", optional = true }
 futures = { version = "0.3", optional = true }
 foundation_browser = { workspace = true, optional = true }
 foundation_macros = { workspace = true, optional = true }

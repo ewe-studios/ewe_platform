@@ -13,9 +13,9 @@ foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["multi"] }
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
-foundation_http = { path = "../foundation_http", version = "0.0.19", features = ["multi", "ssl"] }
-foundation_netio = { path = "../foundation_netio", version = "0.0.20", features = ["ssl", "multi"] }
-foundation_iogate = { path = "../foundation_iogate", version = "0.0.8" }
+foundation_http = { path = "../foundation_http", version = "0.0.20", features = ["multi", "ssl"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21", features = ["ssl", "multi"] }
+foundation_iogate = { path = "../foundation_iogate", version = "0.0.9" }
 foundation_nativeapis = { path = "../foundation_nativeapis", version = "0.0.19", features = ["fd"] }
 foundation_db = { workspace = true, features = ["turso", "d1", "r2"] }
 foundation_macros = { workspace = true }
