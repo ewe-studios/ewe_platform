@@ -1665,3 +1665,9 @@ The response still owns the preparation future.
 The entry Worker generates a new sandbox identifier for each request.
 Keep a durable, owner-scoped identity before notifying a caller of acceptance.
 A retry cannot use a fresh random identity as an operation key.
+
+## Exact-master simulation
+
+The simulator uses an independent Cargo workspace and lockfile.
+The isolated workspace preserves the single-threaded engine for the fixed-seed test.
+The test runs each seed twice and compares the trace.

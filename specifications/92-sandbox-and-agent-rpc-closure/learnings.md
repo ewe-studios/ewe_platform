@@ -1849,3 +1849,10 @@ Scheduled versions continue to incur charges until destruction finishes.
 The current request uses the default window.
 At 30 days, the two versions cost approximately USD 0.1184 before test operation charges.
 [Pricing](https://cloud.google.com/kms/pricing) · [Destruction timing](https://docs.cloud.google.com/kms/docs/key-states) · [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362)
+
+## First ownership write in Google Cloud provisioning
+
+The test-state guard retains files that exist on failure.
+The Google Cloud provider first saves ownership after provisioning.
+If this save and direct rollback both fail, the guard has no durable record to retain.
+[#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) tracks the provider fix.

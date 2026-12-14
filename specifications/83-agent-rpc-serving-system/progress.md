@@ -680,3 +680,10 @@ Task 04 also tracks accepted creation [#2324](https://github.com/ewe-studios/ewe
 The local Worker passes lost acknowledgement, repeat request, and explicit cancellation checks.
 The implementation is on [topic bc307b058](https://github.com/ewe-studios/ewe_platform/commit/bc307b05896cc010b3d1ad4e94b1acb93476bc1a).
 The Cloudflare worker owns the separate restart recovery issue [#2327](https://github.com/ewe-studios/ewe_platform/issues/2327).
+
+### Exact-master simulation for feature 04
+
+On Apple Silicon with macOS 27.2.1, both locked, offline runs pass all four tests.
+The isolated simulation workspace uses [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+Each run compares identical traces for two runs of each of 32 fixed seeds.
+The suite also checks enrollment, real registry lifecycle and a typed storage failure.
