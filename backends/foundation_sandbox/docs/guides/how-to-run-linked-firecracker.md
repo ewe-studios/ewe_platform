@@ -90,6 +90,7 @@ Both runs use source revision `ea2d46d9b`.
 ### Recover published services
 
 This check needs a Linux AMD64 host with Kernel-based Virtual Machine (KVM), `/dev/net/tun`, and unprivileged user and network namespaces.
+Use a Linux preview `ewe_sandbox` build that includes the recovery change for issue #1580.
 The host must allow unjailed Firecracker launch.
 Set `EWE_SANDBOX_ALLOW_UNJAILED=1` only when the host administrator permits direct launch.
 Build the `firecracker-python` image and named kernel with the [Firecracker demo recipe](../../examples/firecracker-sandbox-demo/README.md).
