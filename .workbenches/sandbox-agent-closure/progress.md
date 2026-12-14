@@ -17,11 +17,28 @@ It skips a newer package with firmware ABI 999 and selects the compatible packag
 It rejects an invalid signature and keeps the active package. It installs and verifies a shared dependency inventory.
 The fixture reports a missing private dependency, restores it offline, and passes diagnosis after repair.
 It boots the Alpine guest after static installation and repair.
+The new [private libkrun guide](../../backends/foundation_sandbox/docs/guides/how-to-install-private-libkrun.md) covers prerequisites, commands, repair, and cleanup.
+The guide index and signed fixture link to it. The local sandbox guide also links to this workflow guide.
 
 Issue [#2305](https://github.com/ewe-studios/ewe_platform/issues/2305) tracks incompatible firmware selection.
 The topic fix makes an unsupported ABI incompatible during release selection and invalid during install or use.
 Keep #1828 and #2305 open until the change reaches master and passes the master checks.
 Dark Tower Linux and Windows Server 2022 checks remain required for Task 01.
+The established Tower SSH host timed out on 14 December with strict host-key checks enabled.
+No current-source native Linux or Windows check ran in this follow-up.
+
+### Release integrity review on 14 December 2026
+
+The current sandbox release step stages package assets before it signs the manifest.
+The publish command verifies the local signature and uploaded package digests before it promotes a draft.
+Local release fixtures cover invalid signatures, failed uploads, retries, and idempotent promotion.
+No real key service or public release was used in this review.
+Issue [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) stays open pending master and draft verification.
+
+The #2076 catalog job still downloads `sandbox-preset-inputs` from an external producer run.
+Stable tags require `SANDBOX_PRESET_RUN` and pinned Docker and Worker image values.
+The release workflow does not produce that preset artifact from the same source revision.
+The producer artifact and image digests remain missing. Issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open.
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
 It tracks 201 issue records. GitHub lists 76 open and 125 closed.

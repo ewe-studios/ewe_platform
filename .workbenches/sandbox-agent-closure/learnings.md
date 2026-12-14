@@ -17,6 +17,21 @@ The package smoke binary does not enable test release endpoints.
 The signed loopback fixture needs a test build with a release tag and embedded guest.
 The first fixture run lacked both inputs and failed before guest preparation.
 The corrected build passed install, diagnosis, boot, upgrade, rollback, repair, and shared dependency checks.
+The fixture docstring alone did not meet the user guide requirement.
+Link the dedicated operator guide from the fixture, guide index, and local workflow guide.
+
+## Release signing and preset production
+
+The tag workflow stages package assets before it signs them.
+The publish command checks the local signature and remote asset digests before it promotes a draft.
+The release fixtures cover a failed signature, a failed upload, a retry, and repeated publication.
+They do not prove access to the real signing key or a public release.
+
+The catalog workflow does not produce its own preset input bundle.
+It downloads that bundle from the run named by `SANDBOX_PRESET_RUN`.
+Stable tags also need pinned Docker and Worker image values.
+The workflow builds a Worker archive, but it does not build the version 6 preset input artifact.
+Keep #2076 open until one source revision produces and verifies every preset input.
 
 ## Nested Cargo workspace lockfiles
 
