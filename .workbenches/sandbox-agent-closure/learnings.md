@@ -409,3 +409,7 @@ The monitor must own both local sockets and report the saved sandbox identifier.
 The manager already checks guest readiness through the restored connection.
 Normal direct launches request termination when the parent exits.
 The recovery path applies only if the host preserves the monitor.
+
+The live restart fixture disables termination on parent exit for its direct monitors.
+The replacement operator checks a different file marker in each original guest.
+The existing Sandbox E2E workflow requires a runner with Kernel-based Virtual Machine (KVM) support.

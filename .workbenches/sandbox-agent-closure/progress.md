@@ -510,3 +510,11 @@ Kiri on Linux Arm64 passes 33 Firecracker driver tests and seven manager restore
 The driver tests include a real socket ownership check and a simulated monitor with a file record store.
 The published port test checks release on stop. It does not prove a live restart.
 The container lacks `/dev/kvm`. Verify the [guide](../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest) on a host that preserves a guest.
+
+A two-guest restart test now uses the existing Sandbox E2E workflow.
+The replacement operator reads both original guest markers and stops one guest.
+The test checks that the second monitor stays live and that its guest still accepts commands.
+The local Linux Arm64 container lacks `/dev/kvm`. The hosted boot result remains open.
+
+The Linux Arm64 test binary compiles. All 40 Firecracker driver and manager restore tests pass.
+The required live check fails before boot in Kiri. The probe reports missing virtualization and guest tools.

@@ -81,7 +81,10 @@ ewe_sandbox list
 The other guests must keep their original identifiers.
 The [driver checks](../../tests/firecracker/driver.rs) cover recovery and rejection.
 On 14 December 2026, Linux Arm64 passes the simulated restart and real socket ownership checks.
-A live restart on a host with KVM remains open.
+The [live restart check](../../tests/firecracker/e2e.rs) runs in the existing Sandbox E2E workflow.
+It uses two direct guests without host networking.
+The check confirms that both original guests answer after restart and that stopping one leaves the other running.
+A result from a runner with KVM remains open.
 
 ## Verify the full linked package
 

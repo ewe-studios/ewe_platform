@@ -3289,6 +3289,10 @@ Check the owner of both sockets and the running instance before the manager cont
 The network helper loses its frame channel when the operator exits.
 Its published listeners close with that operator.
 
+The live restart fixture uses two real guests with separate file markers.
+Only the test process spawner changes the parent-exit policy.
+The replacement operator reads both markers after the first operator process exits.
+
 ## Cloudflare container classes, issue 952
 
 The native adapter kept the image digest. Wrangler discarded it and wrote only the repository or tag.
