@@ -104,6 +104,13 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Return the current selected flag of a named row.
+    #[must_use]
+    pub fn selected_flag(&self, name: &str) -> Option<bool> {
+        self.0
+            .read(|surface, _| named(surface.view.root(), name)?.tab_selected())
+    }
+
     /// Read text copied to the simulated platform clipboard.
     #[must_use]
     pub fn clipboard_text(&self) -> Option<String> {
@@ -153,6 +160,30 @@ impl HeadlessDesktop {
     pub fn redraw(&mut self) {
         self.0.update(|_, _, _| {});
         self.0.draw();
+    }
+
+    /// Change the motion preference of the simulated application.
+    pub fn set_reduce_motion(&mut self, reduce_motion: bool) {
+        self.0
+            .update(|_, _, cx| cx.set_reduce_motion(reduce_motion));
+        self.0.draw();
+    }
+
+    /// Advance the simulated executor clock and draw the next frame.
+    pub fn advance_animation(&mut self, elapsed: std::time::Duration) {
+        let executor = self.0.read(|_, cx| cx.background_executor().clone());
+        executor.advance_clock(elapsed);
+        self.0.draw();
+    }
+
+    /// Read the rectangles painted in the current simulated frame.
+    pub fn painted_quads(&mut self) -> Vec<gpui::Quad> {
+        self.0.update(|_, window, _| window.painted_quads())
+    }
+
+    /// Return the device scale used by the simulated window.
+    pub fn scale_factor(&mut self) -> f32 {
+        self.0.update(|_, window, _| window.scale_factor())
     }
 
     /// Read the value of a visible named control.

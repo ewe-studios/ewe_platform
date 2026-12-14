@@ -299,6 +299,44 @@ impl EditorDiff {
         true
     }
 
+    /// Move to the next pair of lines.
+    pub const NEXT: &'static str = "next";
+
+    /// Move to the previous pair of lines.
+    pub const PREVIOUS: &'static str = "previous";
+
+    /// Apply one named revision navigation request.
+    pub fn navigate(&mut self, direction: &str) -> bool {
+        let target = match direction {
+            Self::NEXT => self.line.checked_add(1),
+            Self::PREVIOUS => self.line.checked_sub(1),
+            _ => None,
+        };
+        target.is_some_and(|line| self.reveal(line))
+    }
+
+    /// Render aligned revisions and named controls for their shared line position.
+    #[must_use]
+    pub fn render_navigation(
+        &self,
+        previous: impl Into<HtmlText>,
+        next: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Html {
+        let action = action.into();
+        let mut group = named("Stack", format!("{}-navigation", self.name), None);
+        group.children.extend([
+            self.render(),
+            Button::new(format!("{}-previous", self.name), previous, action.clone())
+                .with_value(Self::PREVIOUS)
+                .render(self.line > 0),
+            Button::new(format!("{}-next", self.name), next, action)
+                .with_value(Self::NEXT)
+                .render(self.line + 1 < self.before.len().max(self.after.len())),
+        ]);
+        group
+    }
+
     /// Render the two read-only lines at the shared document position.
     #[must_use]
     pub fn render(&self) -> Html {
@@ -318,6 +356,9 @@ impl EditorDiff {
         group
     }
 }
+
+/// Marks a named textarea that keeps document selection and history.
+pub const EDITOR_CLASS: &str = "document-editor";
 
 /// A named editable document and its current text.
 #[derive(Clone, Debug)]
@@ -369,9 +410,13 @@ impl Editor {
     /// Render the current document value with its available actions.
     #[must_use]
     pub fn render(&self) -> Html {
-        Textarea::new(self.name.clone(), self.label.clone())
+        let mut editor = Textarea::new(self.name.clone(), self.label.clone())
             .with_submit(self.submit.clone())
-            .render(self.content.clone(), !self.read_only)
+            .render(self.content.clone(), !self.read_only);
+        editor
+            .attributes
+            .push(("class".into(), EDITOR_CLASS.into()));
+        editor
     }
 }
 

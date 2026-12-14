@@ -1,6 +1,12 @@
 //! Named navigation controls for application views.
 
-use alloc::{borrow::Cow, collections::BTreeSet, string::ToString, vec, vec::Vec};
+use alloc::{
+    borrow::Cow,
+    collections::BTreeSet,
+    string::{String, ToString},
+    vec,
+    vec::Vec,
+};
 use core::{
     num::{NonZeroU32, NonZeroUsize},
     ops::RangeInclusive,
@@ -664,6 +670,7 @@ pub struct NavigationTab {
     key: Cow<'static, str>,
     control: Tab,
     enabled: bool,
+    icon: Option<Html>,
 }
 
 impl NavigationTab {
@@ -674,6 +681,7 @@ impl NavigationTab {
             key: key.into(),
             control,
             enabled: true,
+            icon: None,
         }
     }
 
@@ -684,9 +692,34 @@ impl NavigationTab {
         self
     }
 
+    /// Set the passive icon shown when the route uses a compact sidebar.
+    #[must_use]
+    pub fn with_icon(mut self, icon: Html) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
     fn render(&self, selected: &str) -> Html {
         self.control
             .render_enabled(self.key.clone(), self.key == selected, self.enabled)
+    }
+
+    fn render_compact(&self, selected: &str) -> Html {
+        let icon = self.icon.clone().unwrap_or_else(|| {
+            let initial = self
+                .control
+                .title()
+                .chars()
+                .find(|c| c.is_alphanumeric())
+                .map_or_else(|| "▪".into(), |c| c.to_uppercase().collect::<String>());
+            sidebar_symbol(initial.into())
+        });
+        self.control.render_compact(
+            self.key.clone().into(),
+            self.key == selected,
+            self.enabled,
+            icon,
+        )
     }
 }
 
@@ -825,22 +858,42 @@ impl Sidebar {
     /// Render the routes that remain available in the current mode.
     #[must_use]
     pub fn render(&self, collapsed: bool, selected: &str, routes: &[NavigationTab]) -> Html {
-        let classes = if collapsed && self.mode == SidebarMode::Compact {
-            "sidebar sidebar-compact"
-        } else {
-            "sidebar"
+        let classes = match (collapsed, self.mode) {
+            (true, SidebarMode::Compact) => "sidebar sidebar-compact",
+            (true, SidebarMode::Offcanvas) => "sidebar sidebar-offcanvas",
+            _ => "sidebar",
         };
         let mut view = node("Stack", self.name.clone(), classes);
         if self.mode != SidebarMode::Fixed {
-            view.children
-                .push(self.toggle.clone().with_selected(!collapsed).render(true));
+            let toggle = self.toggle.clone().with_selected(!collapsed);
+            view.children.push(if collapsed {
+                toggle.render_with_content(sidebar_symbol("☰".into()), true)
+            } else {
+                toggle.render(true)
+            });
         }
-        if !collapsed || self.mode != SidebarMode::Offcanvas {
+        if collapsed && self.mode == SidebarMode::Compact {
+            view.children
+                .extend(routes.iter().map(|route| route.render_compact(selected)));
+        } else if !collapsed || self.mode != SidebarMode::Offcanvas {
             view.children
                 .extend(routes.iter().map(|route| route.render(selected)));
         }
         view
     }
+}
+
+fn sidebar_symbol(symbol: HtmlText) -> Html {
+    let mut glyph = Html::view_element(
+        "Text",
+        vec![("class".into(), "sidebar-symbol".into())],
+        false,
+    );
+    glyph.children.push(Html {
+        text: Some(symbol),
+        ..Html::new()
+    });
+    glyph
 }
 
 /// A dock region whose selected panel stays assigned while the region is closed.

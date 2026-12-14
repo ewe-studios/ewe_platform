@@ -44,6 +44,14 @@ That revision has the same tested code and adds this verification record.
 The existing hosted suites also pass two Hello, four Greeting, and three Inspection tests.
 [Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/49343442867/job/151849233969)
 
+## Windows lock repair follow-up
+
+On 15 December 2026, the package-scoped Windows job passes all 119 headless tests at signed revision
+`4a6f8b65eb4e92bf8dea7b438d80a6baf2fd3ff4`.
+Desktop Language passes 46, Desktop Visual Components passes 34, and Native Integration passes 39.
+No headless tests are ignored. The hosted job also passes two Hello, four Greeting, and three Inspection tests.
+[Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/49353516204/job/151910444455)
+
 ## Supporting checks
 
 - macOS passes 30 public component tests, including the three Slider gesture tests.
@@ -86,6 +94,16 @@ The archive digest is `44bcea7d7213a2cac035772c3ba0686b48918f7d108db5542e893826c
 See the [form keyboard results](../desktop-form-keyboard/progress.md) and
 the [navigation focus results](../desktop-navigation-focus/progress.md).
 The visual suite also verifies the same named Icon action on vocabulary 17 and 18.
+
+## Editor, collection, and decoration follow-ups
+
+On 15 December 2026, the same simulated desktop command passes 159 tests on macOS and Dark Tower Linux.
+Desktop Language passes 62, Desktop Visual Components passes 58, and Native Integration passes 39.
+No tests are ignored. Linux verifies the 18 source paths against the archive manifest.
+The archive digest is `7e902fef6a4c8e142a8ba0314b6c1478c0c7ce891df08fb155315d387c112d1d`.
+
+See the [editor results](../desktop-editor-input/progress.md), [collection results](../desktop-collection-input/progress.md),
+and [visual components results](../visual-components/progress.md).
 
 ## Open gaps
 

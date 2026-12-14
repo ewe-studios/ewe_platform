@@ -2,6 +2,8 @@ use alloc::{borrow::Cow, vec};
 
 use foundation_ui_traits::{Html, HtmlText};
 
+use super::button::button_content_layout;
+
 /// A named choice in a tab strip or its overflow menu.
 #[derive(Clone, Debug)]
 pub struct Tab {
@@ -65,5 +67,22 @@ impl Tab {
         text.text = Some(self.title.clone());
         item.children.push(text);
         item
+    }
+
+    pub(super) fn render_compact(
+        &self,
+        value: HtmlText,
+        selected: bool,
+        enabled: bool,
+        icon: Html,
+    ) -> Html {
+        let mut tab = self.render_enabled(value, selected, enabled);
+        tab.attributes
+            .push(("class".into(), "button-with-content-trigger".into()));
+        button_content_layout(tab, icon)
+    }
+
+    pub(super) fn title(&self) -> &str {
+        &self.title
     }
 }

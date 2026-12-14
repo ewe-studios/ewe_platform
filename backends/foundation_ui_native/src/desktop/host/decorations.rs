@@ -1,0 +1,253 @@
+//! Lay out passive badges, markers and status slots on the desktop.
+
+use std::time::Duration;
+
+use gpui::{
+    div, linear_color_stop, linear_gradient, px, relative, rgb, Animation, AnimationExt,
+    AnyElement, Context, Div, IntoElement, ParentElement, Role, Stateful,
+    StatefulInteractiveElement, Styled,
+};
+
+use super::{element, style, DesktopDirection, DesktopNode, Surface};
+use crate::desktop::keyboard::has_class;
+
+pub(super) fn badge(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    surface: &Surface,
+    viewport: style::Viewport,
+    direction: DesktopDirection,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let (contents, indicator) = node
+        .children()
+        .split_last()
+        .filter(|(child, _)| is_badge_indicator(child))
+        .map_or((node.children(), None), |(indicator, contents)| {
+            (
+                contents,
+                element(indicator, surface, viewport, direction, cx),
+            )
+        });
+    let layer = div().absolute().top_0();
+    let layer = match direction {
+        DesktopDirection::LeftToRight => layer.right_0(),
+        DesktopDirection::RightToLeft => layer.left_0(),
+    };
+    view.relative()
+        .flex()
+        .self_start()
+        .children(node.text().map(str::to_owned))
+        .children(
+            contents
+                .iter()
+                .filter_map(|child| element(child, surface, viewport, direction, cx)),
+        )
+        .children(indicator.map(|indicator| layer.child(indicator)))
+        .into_any_element()
+}
+
+fn is_badge_indicator(node: &DesktopNode) -> bool {
+    ["badge-count", "badge-icon", "badge-dot"]
+        .into_iter()
+        .any(|class| has_class(node, class))
+}
+
+pub(super) fn badge_indicator(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    dark: bool,
+) -> Stateful<Div> {
+    if has_class(node, "badge-count") || has_class(node, "badge-icon") {
+        view.flex()
+            .items_center()
+            .justify_center()
+            .px_1()
+            .rounded_full()
+            .text_xs()
+            .bg(rgb(if dark { 0x5c79c9 } else { 0x284d9c }))
+            .text_color(gpui::white())
+    } else if has_class(node, "badge-dot") {
+        view.text_xs()
+            .text_color(rgb(if dark { 0x8fa8fd } else { 0x284d9c }))
+    } else {
+        view
+    }
+}
+
+pub(super) fn status_bar(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    surface: &Surface,
+    viewport: style::Viewport,
+    direction: DesktopDirection,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let both = has_class(node, "status-bar-both-ends");
+    let has_start = both || has_class(node, "status-bar-start");
+    let has_end = both || has_class(node, "status-bar-end");
+    let mut children = node.children();
+    let start = if has_start {
+        children.split_off_first()
+    } else {
+        None
+    };
+    let end = if has_end {
+        children.split_off_last()
+    } else {
+        None
+    };
+    let render = |child| element(child, surface, viewport, direction, cx);
+    let view = view.flex().items_center().min_w_0();
+    let view = match direction {
+        DesktopDirection::LeftToRight => view.flex_row(),
+        DesktopDirection::RightToLeft => view.flex_row_reverse(),
+    };
+    let center = div().flex().flex_1().min_w_0().overflow_hidden();
+    let center = if both {
+        center.justify_center()
+    } else if has_start == (direction == DesktopDirection::LeftToRight) {
+        center.justify_end()
+    } else {
+        center.justify_start()
+    };
+    view.children(start.and_then(render))
+        .child(center.children(children.first().and_then(render)))
+        .children(end.and_then(render))
+        .into_any_element()
+}
+
+pub(super) fn marker(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    surface: &Surface,
+    viewport: style::Viewport,
+    direction: DesktopDirection,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let center = has_class(node, "marker-center");
+    let end = has_class(node, "marker-end");
+    let separator = has_class(node, "marker-separator");
+    let color = rgb(if viewport.dark { 0x576070 } else { 0xabb6c7 });
+    let line = || div().flex_1().min_w_0().h(px(1.)).bg(color);
+    let rtl = direction == DesktopDirection::RightToLeft;
+    let view = view.flex().items_center().gap_2().min_w_0();
+    let view = if rtl {
+        view.flex_row_reverse()
+    } else {
+        view.flex_row()
+    };
+    let view = if center {
+        view.justify_center()
+    } else if end == rtl {
+        view.justify_start()
+    } else {
+        view.justify_end()
+    };
+    let border = has_class(node, "marker-border");
+    let view = if border { view.relative().pb_2() } else { view };
+    view.children((separator && (center || end)).then(line))
+        .children(
+            node.children()
+                .iter()
+                .filter_map(|child| element(child, surface, viewport, direction, cx)),
+        )
+        .children((separator && !end).then(line))
+        .children(border.then(|| {
+            div()
+                .absolute()
+                .bottom_0()
+                .left_0()
+                .right_0()
+                .h(px(1.))
+                .bg(color)
+        }))
+        .into_any_element()
+}
+
+pub(super) fn spinner(view: Stateful<Div>, node: &DesktopNode, dark: bool) -> AnyElement {
+    let extent = if has_class(node, "spinner-compact") {
+        12.
+    } else {
+        16.
+    };
+    let color = rgb(if dark { 0xadbdff } else { 0x284d9c });
+    let dots = [
+        (0.5, 0.125),
+        (0.765, 0.235),
+        (0.875, 0.5),
+        (0.765, 0.765),
+        (0.5, 0.875),
+        (0.235, 0.765),
+        (0.125, 0.5),
+        (0.235, 0.235),
+    ];
+    view.role(Role::Status)
+        .aria_label(node.label().unwrap_or_default().to_owned())
+        .relative()
+        .size(px(extent))
+        .flex_none()
+        .with_animation(
+            ("foundation-spinner", node.id() as usize),
+            Animation::new(Duration::from_millis(800))
+                .repeat()
+                .with_steps(dots.len()),
+            move |view, progress| {
+                let phase = (progress * dots.len() as f32) as usize;
+                let radius = extent / 8.;
+                view.children(dots.into_iter().enumerate().map(|(index, (x, y))| {
+                    let fade = (phase + dots.len() - index) % dots.len();
+                    div()
+                        .absolute()
+                        .left(px(x * extent - radius))
+                        .top(px(y * extent - radius))
+                        .size(px(radius * 2.))
+                        .rounded_full()
+                        .bg(color.alpha(1. - fade as f32 * 0.10))
+                }))
+            },
+        )
+        .into_any_element()
+}
+
+pub(super) fn shimmer(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    direction: DesktopDirection,
+    dark: bool,
+) -> AnyElement {
+    let view = view
+        .relative()
+        .min_w_0()
+        .overflow_hidden()
+        .child(node.text().unwrap_or_default().to_owned());
+    if !has_class(node, "shimmer-running") {
+        return view.into_any_element();
+    }
+    let color = rgb(if dark { 0x8195d5 } else { 0x7799ea });
+    view.child(
+        div()
+            .absolute()
+            .top_0()
+            .h_full()
+            .w(relative(0.3))
+            .bg(linear_gradient(
+                90.,
+                linear_color_stop(color.alpha(0.), 0.),
+                linear_color_stop(color.alpha(0.45), 1.),
+            ))
+            .with_animation(
+                ("foundation-shimmer", node.id() as usize),
+                Animation::new(Duration::from_millis(950)),
+                move |sweep, progress| {
+                    let progress = if direction == DesktopDirection::RightToLeft {
+                        1. - progress
+                    } else {
+                        progress
+                    };
+                    sweep.left(relative(progress * 1.3 - 0.3))
+                },
+            ),
+    )
+    .into_any_element()
+}

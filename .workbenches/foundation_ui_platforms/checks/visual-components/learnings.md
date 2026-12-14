@@ -51,8 +51,24 @@ The highlight uses byte ranges in one shaped text value. It wraps without separa
 The desktop retains focus after a full view replacement when the visible, enabled control keeps its name and kind.
 The native button places a passive sibling in its face. Both peers receive a leaf button with a readable name and action.
 
+The badge needs a relative area around its target. The absolute indicator occupies the logical top end and leaves pointer input to the target.
+The middle status slot uses the free space between the pinned ends. One start region pushes it to the logical end.
+An end region or no ends leaves the middle content at the logical start.
+The sidebar uses the ordinary leaf route button for its name, value, and action. The desktop uses an icon in its compact face.
+The marker uses the shared spinner and shimmer state. The native scene draws the movement and keeps the content accessible.
+The simulated desktop clock lets the check observe each animation separately. The app motion preference makes each frame static.
+The desktop application can supply the initial motion preference at launch. Automatic system preference updates remain open.
+
 [Desktop direction input issue #2349](https://github.com/ewe-studios/ewe_platform/issues/2349)
 [Picture caption issue #2352](https://github.com/ewe-studios/ewe_platform/issues/2352)
 [Desktop layout gesture issue #2353](https://github.com/ewe-studios/ewe_platform/issues/2353)
 [Live region announcement issue #2354](https://github.com/ewe-studios/ewe_platform/issues/2354)
 [Focus reveal viewport issue #2355](https://github.com/ewe-studios/ewe_platform/issues/2355)
+[Image decode fallback issue #2369](https://github.com/ewe-studios/ewe_platform/issues/2369)
+[Language focus issue #2370](https://github.com/ewe-studios/ewe_platform/issues/2370)
+[Highlighted label issue #2371](https://github.com/ewe-studios/ewe_platform/issues/2371)
+[Inline button compatibility issue #2372](https://github.com/ewe-studios/ewe_platform/issues/2372)
+[Badge overlay issue #2375](https://github.com/ewe-studios/ewe_platform/issues/2375)
+[Status bar alignment issue #2376](https://github.com/ewe-studios/ewe_platform/issues/2376)
+[Sidebar width issue #2377](https://github.com/ewe-studios/ewe_platform/issues/2377)
+[Marker motion issue #2378](https://github.com/ewe-studios/ewe_platform/issues/2378)

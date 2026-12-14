@@ -487,11 +487,37 @@ fn description_row() -> Html {
     Html::view_element("Stack", vec![("axis".into(), "horizontal".into())], false)
 }
 
+/// The logical position of marker content within its row.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum MarkerAlignment {
+    /// Place content on the start side.
+    #[default]
+    Start,
+    /// Center content in the row.
+    Center,
+    /// Place content on the end side.
+    End,
+}
+
+/// The decoration that surrounds marker content.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum MarkerVariant {
+    /// Show the content by itself.
+    #[default]
+    Plain,
+    /// Fill the free space with a line.
+    Separator,
+    /// Add a border below the row.
+    Border,
+}
+
 /// A named row that pairs an optional icon with a readable status.
 #[derive(Clone, Debug)]
 pub struct Marker {
     name: Cow<'static, str>,
     status_name: Cow<'static, str>,
+    alignment: MarkerAlignment,
+    variant: MarkerVariant,
 }
 
 impl Marker {
@@ -504,7 +530,21 @@ impl Marker {
         Self {
             name: name.into(),
             status_name: status_name.into(),
+            alignment: MarkerAlignment::Start,
+            variant: MarkerVariant::Plain,
         }
+    }
+
+    /// Set the logical content position and row decoration.
+    #[must_use]
+    pub const fn with_appearance(
+        mut self,
+        alignment: MarkerAlignment,
+        variant: MarkerVariant,
+    ) -> Self {
+        self.alignment = alignment;
+        self.variant = variant;
+        self
     }
 
     /// Render the status and the available icon. A custom icon replaces the loading indicator.
@@ -515,15 +555,6 @@ impl Marker {
         icon: Option<Html>,
         loading_indicator: Option<Html>,
     ) -> Html {
-        let mut view = Html::view_element(
-            "Stack",
-            vec![
-                ("id".into(), self.name.clone().into()),
-                ("axis".into(), "horizontal".into()),
-                ("class".into(), "marker".into()),
-            ],
-            false,
-        );
         let mut text = Html::view_element(
             "Text",
             vec![
@@ -533,8 +564,42 @@ impl Marker {
             false,
         );
         set_text(&mut text, status.into());
+        self.render_with_content(text, icon, loading_indicator)
+    }
+
+    /// Render a typed content slot such as a Shimmer or a caller-supplied label.
+    /// A custom icon replaces the loading indicator.
+    #[must_use]
+    pub fn render_with_content(
+        &self,
+        content: Html,
+        icon: Option<Html>,
+        loading_indicator: Option<Html>,
+    ) -> Html {
+        let alignment = match self.alignment {
+            MarkerAlignment::Start => "marker-start",
+            MarkerAlignment::Center => "marker-center",
+            MarkerAlignment::End => "marker-end",
+        };
+        let variant = match self.variant {
+            MarkerVariant::Plain => "marker-plain",
+            MarkerVariant::Separator => "marker-separator",
+            MarkerVariant::Border => "marker-border",
+        };
+        let mut view = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("axis".into(), "horizontal".into()),
+                (
+                    "class".into(),
+                    format!("marker {alignment} {variant}").into(),
+                ),
+            ],
+            false,
+        );
         view.children.extend(icon.or(loading_indicator));
-        view.children.push(text);
+        view.children.push(content);
         view
     }
 }

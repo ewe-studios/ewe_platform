@@ -21,13 +21,17 @@ mod headless;
 pub use headless::HeadlessDesktop;
 
 mod carousel_input;
+mod collection_input;
+mod decorations;
 mod drawing;
+mod editor_input;
 mod form_input;
 mod image;
-mod rich_label;
 mod layout_input;
 mod popup;
 mod push;
+mod rich_label;
+mod scrollbar;
 mod selectable_text;
 mod slider;
 mod tabs_focus;
@@ -68,6 +72,7 @@ pub struct LaunchAssets {
     background: [Rgba; 2],
     label: String,
     image_paths: Option<ImagePathLookup>,
+    reduce_motion: bool,
     push_queue_capacity: usize,
     #[cfg(feature = "desktop-test-control")]
     test_scenario: Option<control::Scenario>,
@@ -88,6 +93,7 @@ impl LaunchAssets {
             background: [gpui::rgb(bundle.light), gpui::rgb(bundle.dark)],
             label: label.into(),
             image_paths: None,
+            reduce_motion: false,
             push_queue_capacity: Pipe::<Vec<u8>>::DEFAULT_DEPTH,
             #[cfg(feature = "desktop-test-control")]
             test_scenario: None,
@@ -103,6 +109,13 @@ impl LaunchAssets {
         lookup: impl Fn(&str) -> Option<Arc<Path>> + 'static,
     ) -> Self {
         self.image_paths = Some(Rc::new(lookup));
+        self
+    }
+
+    /// Set the application's initial preference for reduced motion.
+    #[must_use]
+    pub const fn with_reduced_motion(mut self, reduced: bool) -> Self {
+        self.reduce_motion = reduced;
         self
     }
 
@@ -407,6 +420,7 @@ where
         .with_quit_mode(QuitMode::LastWindowClosed)
         .run(move |cx| {
             bind_focus_keys(cx);
+            cx.set_reduce_motion(launch.reduce_motion);
             cx.spawn(async move |cx| {
                 let image = cx.update(|cx| launch.image.to_image_data(cx.svg_renderer()));
                 let splash = match image {
@@ -583,6 +597,7 @@ struct Surface {
     utilities: Rc<NativeStyleValues>,
     image_paths: Option<ImagePathLookup>,
     inputs: BTreeMap<u32, String>,
+    editor_drafts: BTreeMap<String, editor_input::Draft>,
     focus: BTreeMap<u32, gpui::FocusHandle>,
     button_focus: BTreeMap<ButtonFocusKey, gpui::FocusHandle>,
     modal_focus: DesktopModalFocus,
@@ -600,6 +615,7 @@ struct Surface {
     carousel_swipe: Option<carousel_input::Swipe>,
     slider_drag: Option<(ButtonFocusKey, SliderDrag)>,
     divider_drag: Option<layout_input::DividerGesture>,
+    scrollbar_drag: Option<scrollbar::Drag>,
     focused_once: bool,
     local_pushes: Option<push::MountedPushes>,
     #[cfg(feature = "desktop-test-control")]
@@ -637,6 +653,7 @@ impl Surface {
             utilities,
             image_paths: None,
             inputs: BTreeMap::new(),
+            editor_drafts: BTreeMap::new(),
             focus: BTreeMap::new(),
             button_focus: BTreeMap::new(),
             modal_focus: DesktopModalFocus::default(),
@@ -654,6 +671,7 @@ impl Surface {
             carousel_swipe: None,
             slider_drag: None,
             divider_drag: None,
+            scrollbar_drag: None,
             focused_once: false,
             local_pushes: None,
             #[cfg(feature = "desktop-test-control")]
@@ -866,6 +884,15 @@ impl Surface {
             self.focus_node(target, window, cx);
             return true;
         }
+        if let Some(command) = collection_input::tree_key(self.view.root(), focused, key) {
+            match command {
+                collection_input::TreeKey::Focus(target) => self.focus_node(target, window, cx),
+                collection_input::TreeKey::Activate(action, event) => {
+                    self.activate(action.to_owned(), event, window, cx);
+                }
+            }
+            return true;
+        }
         if let Some(target) = self.view.tab_key_target(focused, key) {
             self.focus_node(target, window, cx);
             return true;
@@ -910,7 +937,15 @@ impl Surface {
     }
 
     fn input_value(&self, id: u32) -> String {
-        self.inputs.get(&id).cloned().unwrap_or_default()
+        self.inputs
+            .get(&id)
+            .cloned()
+            .or_else(|| {
+                find_node_id(self.view.root(), id)
+                    .and_then(DesktopNode::value)
+                    .map(str::to_owned)
+            })
+            .unwrap_or_default()
     }
 
     fn edit_input(
@@ -1004,6 +1039,9 @@ impl Surface {
             self.viewport_anchors = captured;
         }
         self.popups = self.view.popup_index();
+        let root = self.view.root();
+        self.editor_drafts
+            .retain(|name, _| editor_input::contains_editor(root, name));
         if replaces_surface {
             self.regions.clear();
             let focused_control = focused_control.and_then(|(old_id, name, kind, old_value)| {
@@ -1560,12 +1598,32 @@ fn element_content(
     }
     if node.is_text_field() {
         let id = node.id();
+        let editor_name = node.name().filter(|_| {
+            super::keyboard::has_class(node, foundation_ui::components::messages::EDITOR_CLASS)
+        });
         let masked = node.is_masked_input();
         let accessible_value = node.display_value(surface.inputs.get(&id).map(String::as_str));
         let shown = if accessible_value.is_empty() {
             node.placeholder().unwrap_or_default().to_owned()
         } else {
             accessible_value.to_string()
+        };
+        let selection = editor_name
+            .and_then(|name| surface.editor_drafts.get(name))
+            .and_then(|draft| draft.visible_selection(&shown));
+        let shown = if let Some(selection) = selection {
+            gpui::StyledText::new(shown)
+                .with_highlights([(
+                    selection,
+                    gpui::HighlightStyle {
+                        background_color: Some(gpui::rgb(0x2457c5).into()),
+                        color: Some(gpui::white().into()),
+                        ..Default::default()
+                    },
+                )])
+                .into_any_element()
+        } else {
+            shown.into_any_element()
         };
         let mut field = style::apply(
             view.px_3()
@@ -1606,6 +1664,7 @@ fn element_content(
         }
         let otp_input = node.otp_length().is_some();
         let newline_on_enter = node.inserts_newline_on_enter();
+        let editor_name = editor_name.map(str::to_owned);
         let change = node.change_action().map(str::to_owned);
         let submit = node.submit_action().map(str::to_owned);
         let change_event = node.text_input_event("change");
@@ -1673,6 +1732,22 @@ fn element_content(
                                     view.activate(action, event, window, cx);
                                 }
                             }
+                        }
+                        return;
+                    }
+                    if let Some(editor) = &editor_name {
+                        let current = view.input_value(id);
+                        let draft = view.editor_drafts.entry(editor.clone()).or_default();
+                        match draft.key(&current, key, cx) {
+                            editor_input::KeyResult::Changed(value) => {
+                                view.edit_input(&change_event, value, change.clone(), window, cx);
+                                cx.stop_propagation();
+                            }
+                            editor_input::KeyResult::Handled => {
+                                cx.notify();
+                                cx.stop_propagation();
+                            }
+                            editor_input::KeyResult::Unhandled => {}
                         }
                         return;
                     }
@@ -1770,6 +1845,23 @@ fn element_content(
                 .aria_expanded(node.tab_selected().unwrap_or(false));
         } else if super::keyboard::has_class(node, "menu-item") {
             button = button.role(Role::MenuItem);
+        } else if super::keyboard::has_class(node, "tree-item") {
+            button = button
+                .role(Role::TreeItem)
+                .aria_selected(node.tab_selected().unwrap_or(false));
+        } else if super::keyboard::has_class(node, "data-table-header") {
+            button = button.role(Role::ColumnHeader);
+            if super::keyboard::has_class(node, "data-table-sort-ascending") {
+                button = button.a11y_synthetic_children(|builder| {
+                    builder
+                        .parent_node()
+                        .set_sort_direction(accesskit::SortDirection::Ascending);
+                });
+            }
+        } else if super::keyboard::has_class(node, "data-table-row") {
+            button = button
+                .role(Role::Row)
+                .aria_selected(node.tab_selected().unwrap_or(false));
         }
         if let Some(icon) = style::value(node, &surface.utilities, "button-icon", viewport.dark) {
             if icon == "chevron.down" {
@@ -1786,6 +1878,7 @@ fn element_content(
             let tab_stop = time_tab_stop
                 .or_else(|| form_input::calendar_tab_stop(surface.view.root(), node))
                 .or_else(|| surface.view.tab_group_tab_stop(node.id()))
+                .or_else(|| collection_input::tree_tab_stop(surface.view.root(), node))
                 .unwrap_or(true);
             button = button
                 .track_focus(&handle.clone().tab_stop(tab_stop))
@@ -1861,6 +1954,22 @@ fn element_content(
             viewport.dark,
         ));
     }
+    if super::keyboard::has_class(node, "badge") {
+        return Some(decorations::badge(
+            view, node, surface, viewport, direction, cx,
+        ));
+    }
+    if super::keyboard::has_class(node, "status-bar") {
+        return Some(decorations::status_bar(
+            view, node, surface, viewport, direction, cx,
+        ));
+    }
+    if super::keyboard::has_class(node, "marker") {
+        return Some(decorations::marker(
+            view, node, surface, viewport, direction, cx,
+        ));
+    }
+    view = decorations::badge_indicator(view, node, viewport.dark);
     if super::keyboard::has_class(node, "label-highlighted") {
         return Some(rich_label::render(view, node, viewport.dark));
     }
@@ -1895,10 +2004,19 @@ fn element_content(
     }
     if node.kind() == NodeKind::TEXT {
         let text = node.text().unwrap_or_default();
+        if super::keyboard::has_class(node, "sidebar-symbol") {
+            return Some(view.child(text.to_owned()).into_any_element());
+        }
         let mut label = view
             .role(Role::Label)
             .aria_label(node.label().unwrap_or(text).to_owned())
             .aria_value(text.to_owned());
+        if super::keyboard::has_class(node, "spinner") {
+            return Some(decorations::spinner(label, node, viewport.dark));
+        }
+        if super::keyboard::has_class(node, "shimmer") {
+            return Some(decorations::shimmer(label, node, direction, viewport.dark));
+        }
         if let Some(priority) = node.live_region_priority() {
             label = label.a11y_synthetic_children(move |builder| {
                 set_live_region_accessibility(builder.parent_node(), priority);
@@ -1910,6 +2028,10 @@ fn element_content(
         view = view.role(Role::Menu);
     } else if super::keyboard::has_class(node, "tabs-strip") {
         view = view.role(Role::TabList);
+    } else if super::keyboard::has_class(node, "collection-tree") {
+        view = view.role(Role::Tree);
+    } else if super::keyboard::has_class(node, "data-table") {
+        view = view.role(Role::Table);
     }
     if let Some(label) = node.label() {
         let role = match node.kind() {
@@ -1937,12 +2059,18 @@ fn element_content(
             .children()
             .iter()
             .filter_map(|child| element(child, surface, viewport, direction, cx));
-        let scroll = view
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll();
+        let bars = scrollbar::axes(node);
+        let scroll = view.flex().flex_col().flex_1().min_h_0().min_w_0();
+        let scroll = if bars.is_none_or(|axis| axis.vertical) {
+            scroll.overflow_y_scroll()
+        } else {
+            scroll
+        };
+        let scroll = if bars.is_some_and(|axis| axis.horizontal) {
+            scroll.overflow_x_scroll()
+        } else {
+            scroll
+        };
         let virtual_viewport = node.virtual_viewport();
         let scroll = if let Some(spec) = virtual_viewport {
             scroll
@@ -1962,6 +2090,8 @@ fn element_content(
                         .flex_none()
                         .h(px((spec.total - spec.end) as f32 * spec.height))
                 }))
+        } else if bars.is_some_and(|axis| axis.horizontal) {
+            scroll.items_start().children(children)
         } else if node.preserves_viewport() {
             scroll.children(node.viewport_rows().map(|child| {
                 div()
@@ -1987,6 +2117,11 @@ fn element_content(
         };
         if let Some(handle) = surface.scroll_handles.get(&node.id()) {
             let scroll = scroll.track_scroll(handle).into_any_element();
+            let scroll = if let Some(bars) = bars {
+                scrollbar::attach(scroll, bars, handle.clone(), node, surface, cx)
+            } else {
+                scroll
+            };
             let restore = surface.viewport_restore.get(&node.id()).copied();
             let observe = virtual_viewport.map(|spec| (node.id(), spec, cx.entity().downgrade()));
             if restore.is_some() || observe.is_some() {
@@ -2322,7 +2457,7 @@ fn collect_button_keys(
         return;
     }
     let inside_document = inside_document || selectable_text::document(node);
-    if inside_document && selectable_text::is_text(node) {
+    if (inside_document && selectable_text::is_text(node)) || scrollbar::axes(node).is_some() {
         out.insert(ButtonFocusKey::from(node));
     }
     if node.is_enabled()

@@ -104,15 +104,19 @@ impl Button {
     /// Preserve the named text button for peers with the original layout.
     #[must_use]
     pub fn render_with_content(&self, content: Html, enabled: bool) -> Html {
-        let mut layout = Html::view_element(
-            "Stack",
-            vec![("class".into(), "button-with-content".into())],
-            false,
-        );
         let button = self.clone().append_class("button-with-content-trigger");
-        layout.children.extend([button.render(enabled), content]);
-        layout
+        button_content_layout(button.render(enabled), content)
     }
+}
+
+pub(super) fn button_content_layout(button: Html, content: Html) -> Html {
+    let mut layout = Html::view_element(
+        "Stack",
+        vec![("class".into(), "button-with-content".into())],
+        false,
+    );
+    layout.children.extend([button, content]);
+    layout
 }
 
 fn boolean_property(value: bool) -> &'static str {

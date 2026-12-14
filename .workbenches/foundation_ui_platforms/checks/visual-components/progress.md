@@ -49,17 +49,25 @@ The language checks first lose focus during a complete Arabic view change.
 The highlighted label also exposes its Chinese match as a separate accessibility node.
 The macOS language run passes all seven checks after both fixes.
 The row mirrors and retains the named Save command. The highlighted text wraps as one readable label.
+The signed asset and language change passes 146 native checks on macOS and 146 on Linux.
+
+The badge starts below its button before the overlay fix. The final badge check measures both logical end edges and clicks the attached action.
+The status bar begins with adjacent children. The final check measures unequal slot widths with each pair of optional end regions.
+The compact sidebar begins at its expanded width. Its compact and offcanvas modes reduce width and keep the reachable named actions.
+The marker begins without appearance choices or typed content. Its final check measures the row alignment and the separator and border lines.
+The check observes both loading animations. The simulated motion preference makes both static and keeps the status text readable.
+The macOS decoration run passes all four cases.
 
 | Control | Headless behavior | Remaining acceptance |
 | --- | --- | --- |
 | Avatar | Use initials and keep an overflow count. The native loader also paints initials when a registered portrait fails to decode. | Check portrait crop and fallback appearance when window checks resume. |
-| Badge | Cap the count, omit zero, preserve the dot and icon, and dispatch the attached command once. | Check indicator placement when visual work resumes. |
+| Badge | Cap the count and omit zero. Overlay the indicator at the logical top end. Click the attached action through the overlay. | Check appearance when window checks resume. |
 | Carousel | Dispatch named actions through a known unavailable picture. Resolve arrows by axis and reading direction. Move once after a completed swipe. | Verify physical inputs and complete the Linux pointer adapter. |
 | Chart | Paint and update signed bars and radar. Paint line, area, stacked bars, pie, candlestick and Sankey marks. Select the same named guide with pointer and keyboard. | Check physical input and appearance when desktop window checks resume. |
 | DescriptionList | Keep named pairs in order with their spans and separator. | Compare the different layouts on a desktop surface. |
 | Icon | Replace a bound asset or paint an inline vector. Preserve an icon-only Search button's accessible name and named action. | Check icon appearance when window checks resume. |
 | Image | Keep the description when a source is absent or fails to decode. Recover through the named Retry action. | Check physical presentation and crop. |
-| Marker | Keep a status label and prefer the caller's icon to a loading indicator. | Verify the motion styles and reduced-motion behavior. |
+| Marker | Measure logical alignment and painted decorations. Use caller icons, spinner and typed shimmer. Keep the status readable with reduced motion. | Check physical appearance and automatic system preference updates. |
 | Tag | Preserve Warning across filled and outline style classes. | Check appearance in the host theme. |
 | Label | Mask private text. Render highlighted Unicode as one accessible label and measure its wrap at two widths. | Observe appearance and reading with assistive input. |
 | LayoutDirection | Mirror named buttons when an Arabic frame replaces the view. Retain the focused action and run it through Enter. | Check appearance when window checks resume. |
@@ -74,8 +82,8 @@ The row mirrors and retains the named Save command. The highlighted text wraps a
 | Resizable | Clamp the pane to its configured minimum. | Add divider input and check fixed pane behavior. |
 | Separator | Preserve the label and expose no activation. | Compare line and orientation appearance. |
 | Shell | Mount one panel for the selected feed. | Verify the native shell window controls when window work resumes. |
-| Sidebar | Preserve the named selected route and collapse trigger. | Check compact icon and offcanvas layout. |
-| StatusBar | Preserve logical start, center, and end slots. | Measure slot placement with different end content. |
+| Sidebar | Measure widths across compact, offcanvas, and fixed modes. Keep the selected route and collapse action reachable by name. | Check appearance and physical input. |
+| StatusBar | Measure all optional slot combinations with unequal slot widths. Mirror the logical start and end. | Check status bar appearance in the host theme. |
 | Tabs | Dispatch the overflow selection and exclude the disabled Profile action. | Check keyboard focus and restore it after the panel returns. |
 | Welcome | Mount a single named introduction scroll region. | Add and verify selectable desktop text. |
 | RevealTabFocus | Dispatch Tab and Shift+Tab through all 14 named fields. Measure each focused field inside the viewport. | Check physical input when window verification resumes. |

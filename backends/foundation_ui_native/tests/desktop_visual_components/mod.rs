@@ -21,6 +21,8 @@ use foundation_ui_runtime::{
 use foundation_ui_wire::{OwnedFrame, WireLimits};
 
 mod carousel;
+#[cfg(feature = "desktop-headless-tests")]
+mod decorations;
 mod language;
 mod menus;
 mod navigation;

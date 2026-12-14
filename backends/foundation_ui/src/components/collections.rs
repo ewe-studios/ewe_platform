@@ -9,7 +9,10 @@ use core::{
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::Button;
-use crate::shared::rows::{VIRTUAL_JUMP_CLASS, VIRTUAL_VIEWPORT_CLASS};
+use crate::shared::rows::{
+    PRESERVE_VIEWPORT_CLASS, SCROLLBAR_BOTH_CLASS, SCROLLBAR_HORIZONTAL_CLASS,
+    SCROLLBAR_VERTICAL_CLASS, VIRTUAL_JUMP_CLASS, VIRTUAL_VIEWPORT_CLASS,
+};
 
 pub use crate::shared::rows::{InvalidVirtualListViewport, VirtualListViewport};
 
@@ -224,6 +227,8 @@ impl List {
 #[derive(Clone, Debug)]
 pub struct DataTable {
     rows: KeyedRows,
+    sort_header: Option<Button>,
+    sorted_by_label: bool,
 }
 
 impl DataTable {
@@ -236,7 +241,16 @@ impl DataTable {
     ) -> Self {
         Self {
             rows: KeyedRows::new(name, rows, action),
+            sort_header: None,
+            sorted_by_label: false,
         }
+    }
+
+    /// Bind a named column header to the application's sort action.
+    #[must_use]
+    pub fn with_sort_header(mut self, header: Button) -> Self {
+        self.sort_header = Some(header);
+        self
     }
 
     /// Select a different existing key.
@@ -244,9 +258,10 @@ impl DataTable {
         self.rows.contains(key) && self.rows.choose(key)
     }
 
-    /// Sort the rows by label while preserving their keys and selection.
+    /// Sort the current and later rows by label while keeping their keys and selection.
     pub fn sort_by_label(&mut self) {
         self.rows.rows.sort_by(|(_, a), (_, b)| a.cmp(b));
+        self.sorted_by_label = true;
     }
 
     /// Append new rows. Return the number of previously unseen keys.
@@ -254,13 +269,35 @@ impl DataTable {
         &mut self,
         rows: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>,
     ) -> usize {
-        self.rows.append(rows)
+        let added = self.rows.append(rows);
+        if added != 0 && self.sorted_by_label {
+            self.sort_by_label();
+        }
+        added
     }
 
     /// Render the current row order with the selected state.
     #[must_use]
     pub fn render(&self) -> Html {
-        self.rows.render(&self.rows.rows)
+        let mut table = named("List", self.rows.name.clone(), None);
+        table.attributes.push(("class".into(), "data-table".into()));
+        if let Some(header) = self.sort_header.as_ref() {
+            let mut header = header.clone().append_class("data-table-header");
+            if self.sorted_by_label {
+                header = header.append_class("data-table-sort-ascending");
+            }
+            table.children.push(header.render(true));
+        }
+        table
+            .children
+            .extend(self.rows.rows.iter().map(|(key, label)| {
+                Button::new(key.clone(), label.clone(), self.rows.action.clone())
+                    .append_class("data-table-row")
+                    .with_value(key.clone())
+                    .with_selected(self.rows.selected.as_ref() == Some(key))
+                    .render(true)
+            }));
+        table
     }
 }
 
@@ -304,6 +341,17 @@ fn cells(cells: impl IntoIterator<Item = impl Into<HtmlText>>) -> Html {
     row
 }
 
+/// The axes that the viewport can scroll.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScrollbarAxis {
+    /// Scroll from top to bottom.
+    Vertical,
+    /// Scroll from left to right.
+    Horizontal,
+    /// Scroll in both directions.
+    Both,
+}
+
 /// The permitted positions of a named desktop scroll region.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Scrollbar<'a> {
@@ -311,6 +359,7 @@ pub struct Scrollbar<'a> {
     total: usize,
     length: usize,
     start: usize,
+    axis: ScrollbarAxis,
 }
 
 impl<'a> Scrollbar<'a> {
@@ -322,7 +371,15 @@ impl<'a> Scrollbar<'a> {
             total,
             length,
             start: 0,
+            axis: ScrollbarAxis::Vertical,
         }
+    }
+
+    /// Choose which scroll axes expose controls.
+    #[must_use]
+    pub const fn with_axis(mut self, axis: ScrollbarAxis) -> Self {
+        self.axis = axis;
+        self
     }
 
     /// Move to a valid offset. Return true if the visible range changes.
@@ -348,7 +405,18 @@ impl<'a> Scrollbar<'a> {
     /// Render named rows in the host viewport and keep their position across updates.
     #[must_use]
     pub fn render_rows(self, rows: impl IntoIterator<Item = Html>) -> Html {
-        scroll_rows(String::from(self.name), rows)
+        let marker = match self.axis {
+            ScrollbarAxis::Vertical => SCROLLBAR_VERTICAL_CLASS,
+            ScrollbarAxis::Horizontal => SCROLLBAR_HORIZONTAL_CLASS,
+            ScrollbarAxis::Both => SCROLLBAR_BOTH_CLASS,
+        };
+        let mut region = named("Scroll", String::from(self.name), None);
+        region.attributes.push((
+            "class".into(),
+            format!("{PRESERVE_VIEWPORT_CLASS} {marker}").into(),
+        ));
+        region.children.extend(rows);
+        region
     }
 }
 
@@ -359,6 +427,7 @@ pub struct TreeEntry {
     label: HtmlText,
     children: Vec<Self>,
     expanded: bool,
+    enabled: bool,
 }
 
 impl TreeEntry {
@@ -370,7 +439,15 @@ impl TreeEntry {
             label: label.into(),
             children: Vec::new(),
             expanded: false,
+            enabled: true,
         }
+    }
+
+    /// Control whether this entry accepts selection and expansion.
+    #[must_use]
+    pub fn with_enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
     }
 
     /// Add a child in display order.
@@ -388,6 +465,14 @@ pub struct Tree {
     action: Cow<'static, str>,
     entries: Vec<TreeEntry>,
     selected: Option<String>,
+    expansion: Option<TreeExpansion>,
+}
+
+#[derive(Clone, Debug)]
+struct TreeExpansion {
+    action: Cow<'static, str>,
+    open_label: HtmlText,
+    close_label: HtmlText,
 }
 
 impl Tree {
@@ -403,7 +488,24 @@ impl Tree {
             action: action.into(),
             entries: entries.into_iter().collect(),
             selected: None,
+            expansion: None,
         }
+    }
+
+    /// Bind a named folder control to the application expansion action.
+    #[must_use]
+    pub fn with_expansion_action(
+        mut self,
+        action: impl Into<Cow<'static, str>>,
+        open_label: impl Into<HtmlText>,
+        close_label: impl Into<HtmlText>,
+    ) -> Self {
+        self.expansion = Some(TreeExpansion {
+            action: action.into(),
+            open_label: open_label.into(),
+            close_label: close_label.into(),
+        });
+        self
     }
 
     /// Expand the visible parent and expose its children.
@@ -435,38 +537,77 @@ impl Tree {
     #[must_use]
     pub fn render(&self) -> Html {
         let mut tree = named("List", self.name.clone(), None);
+        tree.attributes
+            .push(("class".into(), "collection-tree".into()));
         self.render_entries(&self.entries, &mut tree.children);
         tree
     }
 
     fn render_entries(&self, entries: &[TreeEntry], output: &mut Vec<Html>) {
         for entry in entries {
-            output.push(row(
-                &entry.key,
-                entry.label.clone(),
-                &self.action,
-                self.selected(),
+            let row = Button::new(entry.key.clone(), entry.label.clone(), self.action.clone())
+                .append_class("tree-item")
+                .with_value(entry.key.clone())
+                .with_selected(self.selected() == Some(entry.key.as_str()))
+                .render(entry.enabled);
+            let Some(expansion) = self
+                .expansion
+                .as_ref()
+                .filter(|_| !entry.children.is_empty())
+            else {
+                output.push(row);
+                if entry.expanded {
+                    self.render_entries(&entry.children, output);
+                }
+                continue;
+            };
+            let (operation, label) = if entry.expanded {
+                ("collapse", expansion.close_label.clone())
+            } else {
+                ("expand", expansion.open_label.clone())
+            };
+            let toggle = Button::new(
+                format!("{}-expansion", entry.key),
+                label,
+                expansion.action.clone(),
+            )
+            .append_class("tree-toggle")
+            .with_value(format!("{operation}:{}", entry.key))
+            .render(entry.enabled);
+            let mut row = row;
+            row.attributes.push((
+                "expanded".into(),
+                if entry.expanded { "true" } else { "false" }.into(),
             ));
+            let mut branch =
+                Html::view_element("Stack", vec![("class".into(), "tree-branch".into())], false);
+            branch.children.extend([row, toggle]);
             if entry.expanded {
-                self.render_entries(&entry.children, output);
+                self.render_entries(&entry.children, &mut branch.children);
             }
+            output.push(branch);
         }
     }
 }
 
 fn visible_tree_entry(entries: &[TreeEntry], key: &str) -> bool {
     entries.iter().any(|entry| {
-        entry.key == key || (entry.expanded && visible_tree_entry(&entry.children, key))
+        entry.enabled
+            && (entry.key == key || (entry.expanded && visible_tree_entry(&entry.children, key)))
     })
 }
 
 fn set_expanded(entries: &mut [TreeEntry], key: &str, expanded: bool) -> bool {
     for entry in entries {
-        if entry.key == key && !entry.children.is_empty() && entry.expanded != expanded {
+        if entry.key == key
+            && entry.enabled
+            && !entry.children.is_empty()
+            && entry.expanded != expanded
+        {
             entry.expanded = expanded;
             return true;
         }
-        if entry.expanded && set_expanded(&mut entry.children, key, expanded) {
+        if entry.enabled && entry.expanded && set_expanded(&mut entry.children, key, expanded) {
             return true;
         }
     }

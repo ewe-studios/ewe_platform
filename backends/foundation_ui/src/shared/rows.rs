@@ -2,6 +2,13 @@
 
 use core::{fmt, num::NonZeroUsize, str::FromStr};
 
+/// Marks a measured viewport with a vertical scrollbar.
+pub const SCROLLBAR_VERTICAL_CLASS: &str = "scrollbar-vertical";
+/// Marks a measured viewport with a horizontal scrollbar.
+pub const SCROLLBAR_HORIZONTAL_CLASS: &str = "scrollbar-horizontal";
+/// Marks a measured viewport with scrollbars on both axes.
+pub const SCROLLBAR_BOTH_CLASS: &str = "scrollbar-both";
+
 /// Keep the current named row at its viewport position across desktop frame updates.
 pub const PRESERVE_VIEWPORT_CLASS: &str = "preserve-viewport";
 
