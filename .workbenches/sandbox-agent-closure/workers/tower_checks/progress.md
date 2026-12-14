@@ -1,5 +1,18 @@
 # Tower checks progress
 
+## #1137 emulated slave deadline verification, 15 December 2026
+
+The test uses source revision `5d6cc0f98748a0a74542f6a00d924f89dc10323d`.
+The affected timeout, guest syscall fallback, and slave test files match `origin/master` at `ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868`.
+The run uses the assigned Kiri Linux ARM64 host and Docker QEMU for Linux AMD64.
+The command is `cargo +nightly-2026-09-20 test --locked --offline --profile uat -p foundation_sandbox --no-default-features --features slave,testing --test mod slave:: -- --test-threads=1`.
+The run sets `EWE_SANDBOX_TEST_RPC_TIMEOUT_SECONDS=120`.
+All 74 selected tests pass. Zero tests fail or skip. The run takes 103.39 seconds after a 29 minute 9 second first build.
+The `slave::exec::exec_deadline_ends_the_process` regression passes.
+The emulated `openat2` `ENOSYS` path uses the existing manual guest-root walk, and its tests pass.
+The raw log is `.tmp/1137-emulation-5d6cc0f98.log`.
+Issue #1137 stays open pending review of the issue's named-skip wording and confirmation that this focused suite is the requested closure gate.
+
 ## Credential issuer output finding
 
 The high-severity CodeQL finding in [PR #2321](https://github.com/ewe-studios/ewe_platform/pull/2321) concerns the success output in `ci/issue_cloudflare_registry_push_credential.py`.
