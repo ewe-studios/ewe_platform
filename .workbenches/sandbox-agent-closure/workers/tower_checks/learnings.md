@@ -9,3 +9,12 @@ The 4.170.0 response passed the basic future-expiry check, but its requested lif
 Neither request was confirmed stored. Either temporary credential may remain valid. No further request was made. Do not retry when validation or storage fails.
 Capture command output only in memory. Validate all fields before sending the JSON secret to GitHub through standard input.
 Test each parsing, validation, expiry, and storage failure path with synthetic values before the next owner-approved request.
+Cloudflare documents an opaque registry password. Its credential response does not document effective permissions or expiry.
+The registry uses a Basic challenge at `/v2/`. This check proves login only. It does not prove push-only scope.
+Use the requested permissions and lifetime in the API call, then apply a local deadline from request start.
+Reject a documented identity mismatch, malformed response, explicit conflicting permission or expiry, unexpected Basic challenge, failed login, or redirect.
+Disable proxies and redirects so the API token and registry login stay on their fixed endpoints.
+Check that the protected GitHub secret does not exist before requesting a credential. Send the new secret only through standard input.
+Do not retry after a provider response when validation or storage fails. A temporary credential may remain active.
+Test the complete success and failure paths with synthetic transport and credentials. Do not run live auth for these tests.
+The 18-test suite covers control characters in API tokens, malformed challenges, redirects, failed login, and secret-storage checks.
