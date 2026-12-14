@@ -28,6 +28,13 @@ The runtime fixture injects cleanup and update errors and checks that the index 
 
 ## Shell cancellation
 
+Windows Command Prompt parses a shell script as command text.
+The standard Windows argument rules escape the script's quotes.
+PowerShell then prints the script as a string. It exits before the deadline.
+The native runner now gives Command Prompt a raw script with one outer quote pair.
+The injected runner can inspect the original script on every platform.
+[Windows command rules](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd) · [Rust raw argument API](https://doc.rust-lang.org/std/os/windows/process/trait.CommandExt.html#tymethod.raw_arg)
+
 The earlier shell timeout stopped waiting and left the process running.
 The task runner keeps ownership until the shell exits or it stops the process tree.
 A deadline cancels only that call. The tool manager does not run the timed-out shell command again.
