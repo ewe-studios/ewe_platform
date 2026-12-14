@@ -1762,3 +1762,12 @@ The live test drops its temporary directory on failure and loses that record.
 The Amazon Web Services (AWS) test provider also stops at its first failed key.
 
 [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) · [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279)
+
+### AWS key deletion state
+
+The AWS model and the application programming interface (API) reference give different invalid-state status codes.
+The provider requires the exact modeled error name with either documented status.
+A read of the same owned key must confirm pending deletion before cleanup can record success.
+The provider keeps both key identifiers. Separate flags record confirmed deletion.
+
+[#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)

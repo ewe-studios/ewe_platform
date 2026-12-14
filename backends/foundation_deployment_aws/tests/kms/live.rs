@@ -1,0 +1,331 @@
+//! Verify live key cleanup with an in-memory HTTP client.
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+
+use foundation_core::valtron::valtron_test;
+use foundation_db::core::state::FileStateStore;
+use foundation_deployment::provider_client::ProviderClient;
+use foundation_deployment_aws::{kms::AwsKmsDeployment, test_client, Deployable as _};
+use foundation_netio::shared::client::{
+    BoxedSseFutureStream, BoxedSseIterator, HttpClient, HttpExchangeClientTask,
+};
+use foundation_netio::shared::http::{
+    HttpClientError, SendSafeBody, SimpleHeader, SimpleHeaders, SimpleMethod, SimpleResponse,
+    Status,
+};
+use foundation_netio::websocket::shared::client::{
+    MessageDelivery, WebSocketClient, WebSocketConnectConfig,
+};
+use foundation_netio::websocket::shared::connector::{WebSocketConnector, WsExchangeTask};
+use foundation_netio::websocket::shared::error::WebSocketError;
+use foundation_netio::PreparedRequest;
+use serde_json::Value;
+use zeroize::Zeroizing;
+
+const FIRST_KEY: &str = "11111111-1111-4111-8111-111111111111";
+const SECOND_KEY: &str = "22222222-2222-4222-8222-222222222222";
+
+struct Reply {
+    target: &'static str,
+    key: Option<&'static str>,
+    status: Status,
+    body: String,
+}
+
+struct FakeKms(Mutex<VecDeque<Reply>>);
+
+impl FakeKms {
+    fn new(replies: impl IntoIterator<Item = Reply>) -> Arc<Self> {
+        Arc::new(Self(Mutex::new(replies.into_iter().collect())))
+    }
+
+    fn finished(&self) {
+        assert!(self.0.lock().expect("AWS reply queue").is_empty());
+    }
+}
+
+#[async_trait::async_trait]
+impl HttpClient for FakeKms {
+    async fn send_async(
+        &self,
+        request: PreparedRequest,
+    ) -> Result<SimpleResponse<SendSafeBody>, HttpClientError> {
+        let reply = self
+            .0
+            .lock()
+            .expect("AWS reply queue")
+            .pop_front()
+            .expect("only listed AWS requests are permitted");
+        assert_eq!(request.method, SimpleMethod::POST);
+        assert_eq!(
+            request.url.to_string(),
+            "https://kms.us-east-1.amazonaws.com/"
+        );
+        assert_eq!(
+            request.headers[&SimpleHeader::custom("X-Amz-Target")],
+            [reply.target]
+        );
+        let SendSafeBody::Text(body) = request.body else {
+            panic!("the AWS request needs a JSON body");
+        };
+        let request: Value = serde_json::from_str(&body).expect("the AWS request JSON");
+        assert_eq!(request.get("KeyId").and_then(Value::as_str), reply.key);
+        Ok(SimpleResponse::new(
+            reply.status,
+            SimpleHeaders::new(),
+            SendSafeBody::Text(reply.body),
+        ))
+    }
+
+    fn send(&self, _: PreparedRequest) -> Result<SimpleResponse<SendSafeBody>, HttpClientError> {
+        panic!("the provider uses asynchronous requests")
+    }
+
+    async fn send_sse_async(
+        &self,
+        _: PreparedRequest,
+    ) -> Result<BoxedSseFutureStream, HttpClientError> {
+        panic!("AWS key cleanup has no server-sent events")
+    }
+
+    fn send_sse(&self, _: PreparedRequest) -> Result<BoxedSseIterator, HttpClientError> {
+        panic!("AWS key cleanup has no server-sent events")
+    }
+
+    fn open_exchange(&self, _: PreparedRequest) -> HttpExchangeClientTask {
+        panic!("the provider uses send_async")
+    }
+}
+
+impl WebSocketConnector for FakeKms {
+    fn open_websocket(
+        &self,
+        _: &str,
+        _: WebSocketConnectConfig,
+    ) -> Result<WebSocketClient, WebSocketError> {
+        panic!("AWS key cleanup has no WebSocket requests")
+    }
+
+    fn open_websocket_task(
+        &self,
+        _: &str,
+        _: WebSocketConnectConfig,
+    ) -> Result<(WsExchangeTask, MessageDelivery), WebSocketError> {
+        panic!("AWS key cleanup has no WebSocket requests")
+    }
+}
+
+fn client(directory: &tempfile::TempDir, server: Arc<FakeKms>) -> ProviderClient<FileStateStore> {
+    let mut client = test_client(directory.path());
+    client.http_client = server;
+    let effects = foundation_core::env::simulated(&client.ctx, 1).expect("simulated effects");
+    client.ctx.store(effects);
+    client
+}
+
+fn deployment() -> AwsKmsDeployment {
+    AwsKmsDeployment::live("us-east-1").with_live_credentials(
+        Zeroizing::new("test-id".to_string()),
+        Zeroizing::new("test-secret".to_string()),
+        None,
+    )
+}
+
+fn schedule(key: &'static str, status: Status, body: impl Into<String>) -> Reply {
+    Reply {
+        target: "TrentService.ScheduleKeyDeletion",
+        key: Some(key),
+        status,
+        body: body.into(),
+    }
+}
+
+fn scheduled(key: &'static str) -> Reply {
+    schedule(
+        key,
+        Status::OK,
+        serde_json::json!({"KeyId": key, "KeyState": "PendingDeletion"}).to_string(),
+    )
+}
+
+async fn store_record(
+    deployment: &AwsKmsDeployment,
+    client: &ProviderClient<FileStateStore>,
+    endpoint: &str,
+) {
+    let state = serde_json::json!({
+        "layer": "live",
+        "region": "us-east-1",
+        "endpoint": endpoint,
+        "key_id": FIRST_KEY,
+        "wrong_key_id": SECOND_KEY,
+        "service": null
+    });
+    deployment
+        .store(client)
+        .store_typed("0", &state, &client.ctx)
+        .await
+        .expect("write old-format owned key record");
+}
+
+#[valtron_test]
+async fn cleanup_keeps_only_the_failed_key_and_replays_it() {
+    let server = FakeKms::new([
+        schedule(
+            FIRST_KEY,
+            Status::Forbidden,
+            r#"{"__type":"AccessDeniedException"}"#,
+        ),
+        scheduled(SECOND_KEY),
+        scheduled(FIRST_KEY),
+    ]);
+    let directory = tempfile::tempdir().expect("private test state");
+    let client = client(&directory, server.clone());
+    let provider = deployment();
+    store_record(&provider, &client, "https://kms.us-east-1.amazonaws.com").await;
+
+    let failure = provider
+        .destroy(0, client.clone())
+        .await
+        .expect_err("first key failed");
+    assert!(failure.to_string().contains(FIRST_KEY));
+    let saved: Value = provider
+        .store(&client)
+        .get_typed("0")
+        .await
+        .expect("read recovery state")
+        .expect("failed cleanup retains its record");
+    assert_eq!(saved["key_id"], FIRST_KEY);
+    assert_eq!(saved["wrong_key_id"], SECOND_KEY);
+    assert_eq!(saved["key_deletion_scheduled"], false);
+    assert_eq!(saved["wrong_key_deletion_scheduled"], true);
+
+    provider
+        .destroy(0, client.clone())
+        .await
+        .expect("replay the failed key");
+    provider
+        .destroy(0, client)
+        .await
+        .expect("successful cleanup removes its record");
+    server.finished();
+}
+
+#[valtron_test]
+async fn cleanup_confirms_an_already_scheduled_owned_key() {
+    for (status, reason) in [
+        (
+            Status::BadRequest,
+            r#"{"__type":"com.amazonaws.kms#KMSInvalidStateException"}"#,
+        ),
+        (Status::Conflict, r#"{"code":"KMSInvalidStateException"}"#),
+    ] {
+        let server = FakeKms::new([
+            schedule(FIRST_KEY, status, reason),
+            Reply {
+                target: "TrentService.DescribeKey",
+                key: Some(FIRST_KEY),
+                status: Status::OK,
+                body: serde_json::json!({
+                    "KeyMetadata": {
+                        "KeyId": FIRST_KEY,
+                        "Arn": format!("arn:aws:kms:us-east-1:000000000000:key/{FIRST_KEY}"),
+                        "KeyState": "PendingDeletion"
+                    }
+                })
+                .to_string(),
+            },
+            scheduled(SECOND_KEY),
+        ]);
+        let directory = tempfile::tempdir().expect("private test state");
+        let client = client(&directory, server.clone());
+        let provider = deployment();
+        store_record(&provider, &client, "https://kms.us-east-1.amazonaws.com").await;
+
+        provider
+            .destroy(0, client)
+            .await
+            .expect("both owned keys are scheduled");
+        server.finished();
+    }
+}
+
+#[valtron_test]
+async fn cleanup_keeps_state_when_an_error_discriminator_is_malformed() {
+    let server = FakeKms::new([
+        schedule(FIRST_KEY, Status::BadRequest, r#"{"__type":false}"#),
+        scheduled(SECOND_KEY),
+    ]);
+    let directory = tempfile::tempdir().expect("private test state");
+    let client = client(&directory, server.clone());
+    let provider = deployment();
+    store_record(&provider, &client, "https://kms.us-east-1.amazonaws.com").await;
+
+    provider
+        .destroy(0, client.clone())
+        .await
+        .expect_err("the malformed error is not a confirmed deletion");
+    let saved: Value = provider
+        .store(&client)
+        .get_typed("0")
+        .await
+        .expect("read state")
+        .expect("retain failed cleanup");
+    assert_eq!(saved["key_deletion_scheduled"], false);
+    assert_eq!(saved["wrong_key_deletion_scheduled"], true);
+    server.finished();
+}
+
+#[valtron_test]
+async fn cleanup_rejects_missing_or_invalid_owned_keys_before_contacting_aws() {
+    let server = FakeKms::new([]);
+    let directory = tempfile::tempdir().expect("private test state");
+    let client = client(&directory, server.clone());
+    let provider = deployment();
+    for invalid in [None, Some(""), Some(SECOND_KEY), Some("alias/aws/kms")] {
+        store_record(&provider, &client, "https://kms.us-east-1.amazonaws.com").await;
+        let store = provider.store(&client);
+        let mut saved: Value = store
+            .get_typed("0")
+            .await
+            .expect("read state")
+            .expect("owned record");
+        if let Some(key_id) = invalid {
+            saved["key_id"] = Value::String(key_id.into());
+        } else {
+            saved
+                .as_object_mut()
+                .expect("owned state object")
+                .remove("key_id");
+        }
+        store
+            .store_typed("0", &saved, &client.ctx)
+            .await
+            .expect("write invalid record");
+
+        provider
+            .destroy(0, client.clone())
+            .await
+            .expect_err("reject the invalid key record");
+        let retained: Option<Value> = store.get_typed("0").await.expect("read retained record");
+        assert_eq!(retained, Some(saved));
+    }
+    server.finished();
+}
+
+#[valtron_test]
+async fn cleanup_rejects_a_mismatched_endpoint_before_contacting_aws() {
+    let server = FakeKms::new([]);
+    let directory = tempfile::tempdir().expect("private test state");
+    let client = client(&directory, server.clone());
+    let provider = deployment();
+    store_record(&provider, &client, "https://wrong.example").await;
+
+    let failure = provider
+        .destroy(0, client)
+        .await
+        .expect_err("reject the mismatched endpoint");
+    assert!(failure.to_string().contains("saved service or endpoint"));
+    server.finished();
+}
