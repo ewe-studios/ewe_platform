@@ -42,116 +42,7 @@ fn probe_loads_private_library_dependencies_without_loader_variables() {
     use std::process::Command;
 
     let directory = tempfile::tempdir().expect("make an isolated private runtime");
-    let support_source = directory.path().join("support.c");
-    let libkrun_source = directory.path().join("libkrun.c");
-    fs::write(&support_source, "int private_value(void) { return 9; }\n")
-        .expect("write the dependency source");
-    fs::write(
-        &libkrun_source,
-        r#"
-extern int private_value(void);
-int krun_set_log_level(unsigned int value) { return (int)value; }
-int krun_create_ctx(void) { return 1; }
-int krun_set_vm_config(unsigned int context, unsigned char cpus, unsigned int memory) { return (int)(context + cpus + memory); }
-int krun_add_virtiofs3(unsigned int context, const char *tag, const char *path, unsigned long long shm, _Bool read_only) { return (int)(context + shm + read_only + (tag != 0) + (path != 0)); }
-int krun_fs_add_overlay_file(unsigned int context, const char *tag, const char *path, const unsigned char *data, unsigned long length, unsigned int mode, _Bool one_shot) { return (int)(context + length + mode + one_shot + (tag != 0) + (path != 0) + (data != 0)); }
-int krun_disable_implicit_vsock(unsigned int context) { return (int)context; }
-int krun_add_vsock(unsigned int context, unsigned int flags) { return (int)(context + flags); }
-int krun_add_vsock_port2(unsigned int context, unsigned int port, const char *path, _Bool listen) { return (int)(context + port + listen + (path != 0)); }
-int krun_set_port_map(unsigned int context, const char *const *ports) { return (int)(context + (ports != 0)); }
-int krun_set_exec(unsigned int context, const char *path, const char *const *args, const char *const *env) { return (int)(context + (path != 0) + (args != 0) + (env != 0)); }
-int krun_start_enter(unsigned int context) { return (int)context; }
-int krun_get_max_vcpus(void) { return private_value(); }
-int krun_has_feature(unsigned long long feature) { return (int)feature; }
-int krun_set_kernel(unsigned int context, const char *path, unsigned int format, const char *command_line, const char *initramfs) { return (int)(context + format + (path != 0) + (command_line != 0) + (initramfs != 0)); }
-"#,
-    )
-    .expect("write the libkrun source");
-
-    let dependency = directory.path().join(if cfg!(target_os = "macos") {
-        "libprivate-test-dependency.dylib"
-    } else {
-        "libprivate-test-dependency.so"
-    });
-    let library = directory.path().join(if cfg!(target_os = "macos") {
-        "libkrun.1.dylib"
-    } else {
-        "libkrun.so.1"
-    });
-    let firmware = directory.path().join(if cfg!(target_os = "macos") {
-        "libkrunfw.5.dylib"
-    } else {
-        "libkrunfw.so.5"
-    });
-    let dependency_name = dependency
-        .file_stem()
-        .and_then(|name| name.to_str())
-        .and_then(|name| name.strip_prefix("lib"))
-        .expect("the dependency has a linker name");
-
-    let mut dependency_build = Command::new("cc");
-    if cfg!(target_os = "macos") {
-        dependency_build.args([
-            "-dynamiclib",
-            "-Wl,-install_name,libprivate-test-dependency.dylib",
-        ]);
-    } else {
-        dependency_build.args([
-            "-shared",
-            "-fPIC",
-            "-Wl,-soname,libprivate-test-dependency.so",
-        ]);
-    }
-    let dependency_output = dependency_build
-        .arg("-o")
-        .arg(&dependency)
-        .arg(&support_source)
-        .output()
-        .expect("the C compiler starts");
-    assert!(
-        dependency_output.status.success(),
-        "build the private dependency: {}",
-        String::from_utf8_lossy(&dependency_output.stderr)
-    );
-
-    let mut library_build = Command::new("cc");
-    if cfg!(target_os = "macos") {
-        library_build.args(["-dynamiclib", "-Wl,-install_name,libkrun.1.dylib"]);
-    } else {
-        library_build.args(["-shared", "-fPIC", "-Wl,-soname,libkrun.so.1"]);
-    }
-    let library_output = library_build
-        .arg("-o")
-        .arg(&library)
-        .arg(&libkrun_source)
-        .arg("-L")
-        .arg(directory.path())
-        .arg(format!("-l{dependency_name}"))
-        .output()
-        .expect("the C compiler starts");
-    assert!(
-        library_output.status.success(),
-        "build the libkrun fixture: {}",
-        String::from_utf8_lossy(&library_output.stderr)
-    );
-
-    let mut firmware_build = Command::new("cc");
-    if cfg!(target_os = "macos") {
-        firmware_build.args(["-dynamiclib", "-Wl,-install_name,libkrunfw.5.dylib"]);
-    } else {
-        firmware_build.args(["-shared", "-fPIC", "-Wl,-soname,libkrunfw.so.5"]);
-    }
-    let firmware_output = firmware_build
-        .arg("-o")
-        .arg(&firmware)
-        .arg(&support_source)
-        .output()
-        .expect("the C compiler starts");
-    assert!(
-        firmware_output.status.success(),
-        "build the firmware fixture: {}",
-        String::from_utf8_lossy(&firmware_output.stderr)
-    );
+    let (library, firmware, dependency) = build_private_runtime(directory.path());
 
     let output = Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
         .args(["krun", "--probe", "--libkrun"])
@@ -213,4 +104,130 @@ int krun_set_kernel(unsigned int context, const char *path, unsigned int format,
         launch_error.contains("cannot read the slave program"),
         "the runner loaded the private dependency before it read the slave: {launch_error}"
     );
+}
+
+fn build_private_runtime(
+    directory: &std::path::Path,
+) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
+    use std::process::Command;
+
+    let (support_source, libkrun_source) = write_private_runtime_sources(directory);
+    let dependency = directory.join(if cfg!(target_os = "macos") {
+        "libprivate-test-dependency.dylib"
+    } else {
+        "libprivate-test-dependency.so"
+    });
+    let library = directory.join(if cfg!(target_os = "macos") {
+        "libkrun.1.dylib"
+    } else {
+        "libkrun.so.1"
+    });
+    let firmware = directory.join(if cfg!(target_os = "macos") {
+        "libkrunfw.5.dylib"
+    } else {
+        "libkrunfw.so.5"
+    });
+    let dependency_name = dependency
+        .file_stem()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_prefix("lib"))
+        .expect("the dependency has a linker name");
+
+    let mut dependency_build = Command::new("cc");
+    if cfg!(target_os = "macos") {
+        dependency_build.args([
+            "-dynamiclib",
+            "-Wl,-install_name,libprivate-test-dependency.dylib",
+        ]);
+    } else {
+        dependency_build.args([
+            "-shared",
+            "-fPIC",
+            "-Wl,-soname,libprivate-test-dependency.so",
+        ]);
+    }
+    let dependency_output = dependency_build
+        .arg("-o")
+        .arg(&dependency)
+        .arg(&support_source)
+        .output()
+        .expect("the C compiler starts");
+    assert!(
+        dependency_output.status.success(),
+        "build the private dependency: {}",
+        String::from_utf8_lossy(&dependency_output.stderr)
+    );
+
+    let mut library_build = Command::new("cc");
+    if cfg!(target_os = "macos") {
+        library_build.args(["-dynamiclib", "-Wl,-install_name,libkrun.1.dylib"]);
+    } else {
+        library_build.args(["-shared", "-fPIC", "-Wl,-soname,libkrun.so.1"]);
+    }
+    let library_output = library_build
+        .arg("-o")
+        .arg(&library)
+        .arg(&libkrun_source)
+        .arg("-L")
+        .arg(directory)
+        .arg(format!("-l{dependency_name}"))
+        .output()
+        .expect("the C compiler starts");
+    assert!(
+        library_output.status.success(),
+        "build the libkrun fixture: {}",
+        String::from_utf8_lossy(&library_output.stderr)
+    );
+
+    let mut firmware_build = Command::new("cc");
+    if cfg!(target_os = "macos") {
+        firmware_build.args(["-dynamiclib", "-Wl,-install_name,libkrunfw.5.dylib"]);
+    } else {
+        firmware_build.args(["-shared", "-fPIC", "-Wl,-soname,libkrunfw.so.5"]);
+    }
+    let firmware_output = firmware_build
+        .arg("-o")
+        .arg(&firmware)
+        .arg(&support_source)
+        .output()
+        .expect("the C compiler starts");
+    assert!(
+        firmware_output.status.success(),
+        "build the firmware fixture: {}",
+        String::from_utf8_lossy(&firmware_output.stderr)
+    );
+    (library, firmware, dependency)
+}
+
+fn write_private_runtime_sources(
+    directory: &std::path::Path,
+) -> (std::path::PathBuf, std::path::PathBuf) {
+    use std::fs;
+
+    let support_source = directory.join("support.c");
+    let libkrun_source = directory.join("libkrun.c");
+    fs::write(&support_source, "int private_value(void) { return 9; }\n")
+        .expect("write the dependency source");
+    fs::write(
+        &libkrun_source,
+        r"
+extern int private_value(void);
+int krun_set_log_level(unsigned int value) { return (int)value; }
+int krun_create_ctx(void) { return 1; }
+int krun_set_vm_config(unsigned int context, unsigned char cpus, unsigned int memory) { return (int)(context + cpus + memory); }
+int krun_add_virtiofs3(unsigned int context, const char *tag, const char *path, unsigned long long shm, _Bool read_only) { return (int)(context + shm + read_only + (tag != 0) + (path != 0)); }
+int krun_fs_add_overlay_file(unsigned int context, const char *tag, const char *path, const unsigned char *data, unsigned long length, unsigned int mode, _Bool one_shot) { return (int)(context + length + mode + one_shot + (tag != 0) + (path != 0) + (data != 0)); }
+int krun_disable_implicit_vsock(unsigned int context) { return (int)context; }
+int krun_add_vsock(unsigned int context, unsigned int flags) { return (int)(context + flags); }
+int krun_add_vsock_port2(unsigned int context, unsigned int port, const char *path, _Bool listen) { return (int)(context + port + listen + (path != 0)); }
+int krun_set_port_map(unsigned int context, const char *const *ports) { return (int)(context + (ports != 0)); }
+int krun_set_exec(unsigned int context, const char *path, const char *const *args, const char *const *env) { return (int)(context + (path != 0) + (args != 0) + (env != 0)); }
+int krun_start_enter(unsigned int context) { return (int)context; }
+int krun_get_max_vcpus(void) { return private_value(); }
+int krun_has_feature(unsigned long long feature) { return (int)feature; }
+int krun_set_kernel(unsigned int context, const char *path, unsigned int format, const char *command_line, const char *initramfs) { return (int)(context + format + (path != 0) + (command_line != 0) + (initramfs != 0)); }
+",
+    )
+    .expect("write the libkrun source");
+    (support_source, libkrun_source)
 }

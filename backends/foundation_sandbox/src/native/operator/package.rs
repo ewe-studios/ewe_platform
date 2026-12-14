@@ -316,10 +316,10 @@ async fn runtime_manifest(
             .trim_start()
             .trim_start_matches('*')
             .trim_start_matches("./");
-        if member.starts_with(PRIVATE_RUNTIME_PREFIX) && !is_private_runtime_member(&member) {
+        if member.starts_with(PRIVATE_RUNTIME_PREFIX) && !is_private_runtime_member(member) {
             return Err(failure("invalid private libkrun checksum path"));
         }
-        if !is_private_runtime_member(&member) {
+        if !is_private_runtime_member(member) {
             continue;
         }
         let member = member.to_string();

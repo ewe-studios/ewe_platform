@@ -183,7 +183,7 @@ impl ProcessCommand {
 
     /// Run the script with the host shell.
     ///
-    /// The shell interprets the script as source. Use [Self::new] for a program
+    /// The shell interprets the script as source. Use [`Self::new`] for a program
     /// with structured arguments.
     #[must_use]
     pub fn shell(script: impl Into<OsString>) -> Self {

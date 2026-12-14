@@ -2826,3 +2826,16 @@ The repository Plan still has a separate component explorer lockfile failure und
 The focused Dark Tower test run passes 16 tests. It covers accepted creation and owner isolation,
 snapshot file ownership and contents, process recovery, and image commands.
 The log has SHA-256 digest `79c2120147b138b921e296495affb1a30054f85f8e038c1ee7b58b51e0660328`.
+
+## Feature 11 Apple Silicon strict profiles on 15 December 2026
+
+The exact-master CLI profile passes with `--no-deps` at `ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868`.
+The exact-master installer profile reports eight sandbox lints with `--no-deps`.
+The topic based on `a70b45355` fixes those lints and passes both full Apple Silicon profiles.
+The private libkrun dependency smoke test passes 1/1 on macOS.
+
+Dark Tower x86_64 also passes the private libkrun dependency regression 1/1.
+Its seven-file source patch has SHA-256 digest
+`b8b97775211b00735f2dbb13a2c8cdc8a2ee0f36305e2da31a3a8f19ea44f5db`.
+The Linux run uses the locked `libkrun-runner` feature.
+Keep #2132 open until the topic reaches master and exact-master profiles pass.

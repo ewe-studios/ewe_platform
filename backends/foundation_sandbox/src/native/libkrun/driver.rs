@@ -737,21 +737,7 @@ async fn prepare_plan(
         }
         check_socket_path(&run_dir.join("slave.sock"))?;
 
-        let mut krun_mounts = Vec::with_capacity(spec.mounts.len());
-        let mut guest_mounts = Vec::with_capacity(spec.mounts.len());
-        for (index, mount) in spec.mounts.iter().enumerate() {
-            let tag = format!("{MOUNT_TAG_PREFIX}{index}");
-            krun_mounts.push(KrunMount {
-                tag: tag.clone(),
-                host_path: mount.host_path.clone(),
-                read_only: mount.read_only,
-            });
-            guest_mounts.push(GuestMount {
-                tag,
-                guest_path: mount.guest_path.clone(),
-                read_only: mount.read_only,
-            });
-        }
+        let (krun_mounts, guest_mounts) = mount_specs(spec);
 
         let config = KrunRunnerConfig {
             firmware_path: private_firmware(ctx, &host).map_err(|reason| {
@@ -808,6 +794,25 @@ async fn prepare_plan(
             Err(error)
         }
     }
+}
+
+fn mount_specs(spec: &SandboxSpec) -> (Vec<KrunMount>, Vec<GuestMount>) {
+    let mut krun_mounts = Vec::with_capacity(spec.mounts.len());
+    let mut guest_mounts = Vec::with_capacity(spec.mounts.len());
+    for (index, mount) in spec.mounts.iter().enumerate() {
+        let tag = format!("{MOUNT_TAG_PREFIX}{index}");
+        krun_mounts.push(KrunMount {
+            tag: tag.clone(),
+            host_path: mount.host_path.clone(),
+            read_only: mount.read_only,
+        });
+        guest_mounts.push(GuestMount {
+            tag,
+            guest_path: mount.guest_path.clone(),
+            read_only: mount.read_only,
+        });
+    }
+    (krun_mounts, guest_mounts)
 }
 
 /// The lifeline descriptor of this system.
@@ -1310,10 +1315,8 @@ fn private_dependencies(ctx: &Ctx) -> Vec<PathBuf> {
         any(feature = "libkrun-runner", feature = "installer-runtime")
     ))]
     {
-        return ctx
-            .get::<crate::native::operator::package::RuntimeLibrary>()
-            .map(|runtime| runtime.dependencies.clone())
-            .unwrap_or_default();
+        ctx.get::<crate::native::operator::package::RuntimeLibrary>()
+            .map_or_else(Vec::new, |runtime| runtime.dependencies.clone())
     }
     #[cfg(not(all(
         feature = "control",

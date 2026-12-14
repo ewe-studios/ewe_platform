@@ -1901,3 +1901,18 @@ Use explicit raw pointers at the Linux process interface.
 Keep the snapshot stream behavior when it receives a standard error event.
 Preserve the first six digest bytes and the twelve hexadecimal characters in an accepted creation identifier.
 The image import error helper has no callers and can be removed.
+
+## Feature 11 Apple Silicon strict profiles on 15 December 2026
+
+The exact-master installer profile has eight sandbox lint errors after dependency linting is suppressed.
+They cover private package path checks, retained library handles, mount preparation, and helper annotations.
+The exact-master CLI profile passes with `--no-deps`.
+
+The local full profiles also exposed dependency documentation lints in `foundation_auth` and
+`foundation_tasks`. The scoped edits repair those comments and replace one unnecessary clone.
+The library-handle fix must preserve Rust's field drop order. Use struct update syntax to add retained handles.
+Do not use an explicit destructor, because it can unload libkrun before its dependencies.
+
+The private runtime test proves dynamic dependency loading with loader variables cleared.
+No static libkrun archive was available for the Apple Silicon static link path.
+The separate Dark Tower run verifies the same seven-file source patch on Linux x86_64.

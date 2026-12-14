@@ -270,10 +270,12 @@ impl KrunLibrary {
                 symbols: linked::symbols(with_disks),
             });
         }
-        let mut loaded = Self::load(Some(selected), with_disks)?;
-        loaded._firmware = Some(firmware);
-        loaded._dependencies = dependency_handles;
-        Ok(loaded)
+        let loaded = Self::load(Some(selected), with_disks)?;
+        Ok(Self {
+            _firmware: Some(firmware),
+            _dependencies: dependency_handles,
+            ..loaded
+        })
     }
 }
 
