@@ -593,7 +593,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_nativeapis"
-version = "0.0.18"
+version = "0.0.19"
 dependencies = [
  "cfg-if",
  "concurrent-queue",

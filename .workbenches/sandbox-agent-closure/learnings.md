@@ -276,3 +276,7 @@ A consumer package build verifies this additional Context type boundary.
 An explicit parent rustup toolchain becomes an environment override.
 That override takes priority over the repository toolchain file in the child.
 Remove the override only from the fixture's child command.
+
+The WireGuard archive builds with the existing network transport package.
+Use the actual consumer compile result to choose version changes.
+The seeded network proof runs without access to a host tunnel device.

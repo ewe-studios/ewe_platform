@@ -600,3 +600,13 @@ The initial discovery, addition, rename, removal, and collision checks all pass.
 The complete fixture passes with both stable and pinned nightly as the parent.
 
 [Issue #2297](https://github.com/ewe-studios/ewe_platform/issues/2297)
+
+### Native APIs and WireGuard registry packages
+
+Native APIs version 0.0.19 includes the seeded network constructor.
+The virtual file system and network stack feature checks pass in the registry archive.
+The Native APIs test binaries pass 95 tests on Apple Silicon.
+All 17 affected locks pass locked Cargo metadata checks.
+The WireGuard package uses the new Native APIs version.
+
+[Issue #2289](https://github.com/ewe-studios/ewe_platform/issues/2289)
