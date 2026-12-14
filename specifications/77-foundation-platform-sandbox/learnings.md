@@ -2164,7 +2164,7 @@ for TCP, the ports, flags and checksum state.
 
 ## Firecracker command-line demo
 
-The [demo](../../examples/firecracker-sandbox-demo/README.md) checks each Python service inside its guest before it tests the published port.
+The [demo](../../backends/foundation_sandbox/examples/firecracker-sandbox-demo/README.md) checks each Python service inside its guest before it tests the published port.
 The Transmission Control Protocol (TCP) relay must wait for the guest handshake before it sends data.
 A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
 [Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
@@ -3242,3 +3242,10 @@ That caller needs both `deploy-cloudflare-cli` and `native-lan`.
 The image builder output helper is used only by the image importer.
 Gate each helper on the feature that provides its caller.
 This removes dead code without hiding supported image import code.
+
+## Keep spec links aligned with the repository layout
+
+The sandbox examples live under `backends/foundation_sandbox/examples/`.
+Spec 77 documents need that path from the repository root.
+Run the spec document check after changing relative links.
+The check now resolves all 49 files without missing targets.

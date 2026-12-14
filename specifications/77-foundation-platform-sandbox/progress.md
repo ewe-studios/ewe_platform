@@ -889,7 +889,7 @@ the list to file when the owner approves.
 
 ## Firecracker command-line demo
 
-The [runnable demo](../../examples/firecracker-sandbox-demo/README.md) builds a guest image from an empty directory.
+The [runnable demo](../../backends/foundation_sandbox/examples/firecracker-sandbox-demo/README.md) builds a guest image from an empty directory.
 It installs Python and compiles a pinned Linux kernel. The build job uploads both files with their digests.
 A separate Kernel-based Virtual Machine (KVM) job downloads and verifies the artifact before it boots two guests.
 Both guests report Linux 6.1.155 and Python 3.12.3. Both run a file round-trip and reach a public secure endpoint.
@@ -2283,4 +2283,11 @@ Both strict Apple Silicon Clippy profiles pass with `-D warnings` after these na
 The image importer passes 15 tests, and the registry passes 7 tests.
 The runner-only strict profile also passes. Cargo reports one existing unused optional dependency warning.
 The combined CI lockfile check passes after the approved #191 task runner changes.
-Issues [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) and [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) remain open pending hosted checks.
+Issue [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) remains open pending hosted checks.
+
+## Repair spec 77 example links on 14 December 2026
+
+Five links now point to their existing sandbox example files under `backends/foundation_sandbox/examples/`.
+The spec 77 document check reads 49 Markdown files and reports zero problems.
+The files in the example directories remain unchanged.
+See [issue #2275](https://github.com/ewe-studios/ewe_platform/issues/2275).
