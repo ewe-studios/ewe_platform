@@ -457,7 +457,11 @@ async fn ipc_out_of_order_responses_match_by_id() {
             .send_response(
                 VfsResponse {
                     id: second.id,
-                    body: VfsResponseBody::Data(vec![u8::try_from(second.id).expect("a test request ID fits"); 4]),
+                    body: VfsResponseBody::Data(vec![
+                        u8::try_from(second.id)
+                            .expect("a test request ID fits");
+                        4
+                    ]),
                 },
                 selector.clone(),
             )
@@ -466,7 +470,11 @@ async fn ipc_out_of_order_responses_match_by_id() {
             .send_response(
                 VfsResponse {
                     id: first.id,
-                    body: VfsResponseBody::Data(vec![u8::try_from(first.id).expect("a test request ID fits"); 4]),
+                    body: VfsResponseBody::Data(vec![
+                        u8::try_from(first.id)
+                            .expect("a test request ID fits");
+                        4
+                    ]),
                 },
                 selector,
             )

@@ -8,10 +8,10 @@
 
 use std::{sync::Arc, time::Duration};
 
-use foundation_context::{Clock, Ctx, timer::pending_deadline_count};
+use foundation_context::{timer::pending_deadline_count, Clock, Ctx};
 use foundation_core::valtron::SimulatedClock;
 use foundation_db::{DataValue, QueryStore, RusqliteConfig, RusqliteStore, StorageError};
-use futures_lite::{StreamExt, future};
+use futures_lite::{future, StreamExt};
 
 async fn memory() -> RusqliteStore {
     RusqliteStore::open(RusqliteConfig::memory(), Ctx::host())
@@ -95,26 +95,20 @@ fn parameterized_batches_commit_or_rollback_as_one_unit() {
             .await
             .unwrap();
         assert_eq!(count(&store).await, 2);
-        assert!(
-            store
-                .execute_batch_statements(&[insert(3), insert(1)])
-                .await
-                .is_err()
-        );
+        assert!(store
+            .execute_batch_statements(&[insert(3), insert(1)])
+            .await
+            .is_err());
         assert_eq!(count(&store).await, 2);
-        assert!(
-            store
-                .execute_batch_statements(&[insert(3), ("COMMIT".into(), vec![])])
-                .await
-                .is_err()
-        );
+        assert!(store
+            .execute_batch_statements(&[insert(3), ("COMMIT".into(), vec![])])
+            .await
+            .is_err());
         assert_eq!(count(&store).await, 2);
-        assert!(
-            store
-                .execute_batch_statements(&[insert(3), insert(4), insert(5)])
-                .await
-                .is_err()
-        );
+        assert!(store
+            .execute_batch_statements(&[insert(3), insert(4), insert(5)])
+            .await
+            .is_err());
         assert_eq!(count(&store).await, 2);
     });
 }
