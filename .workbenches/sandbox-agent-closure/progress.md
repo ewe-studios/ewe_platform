@@ -431,3 +431,14 @@ Four locked transport fakes and 12 native key-selection tests pass on Apple Sili
 The tests use fake credentials and send no requests to a live service.
 
 [Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+## Task 03 Firecracker recovery on 14 December 2026
+
+[Issue #1580](https://github.com/ewe-studios/ewe_platform/issues/1580) now has a recovery path for a surviving direct monitor.
+The [recovery checks](tasks/03-operator-and-runtime/task.md#firecracker-recovery-checks-for-1580) use the existing process file and saved guest endpoint.
+The manager reopens the record, checks guest readiness and stops the selected guest.
+
+Kiri on Linux Arm64 passes 33 Firecracker driver tests and seven manager restore tests.
+The driver tests include a real socket ownership check and a simulated monitor with a file record store.
+The published port test checks release on stop. It does not prove a live restart.
+The container lacks `/dev/kvm`. Verify the [guide](../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest) on a host that preserves a guest.

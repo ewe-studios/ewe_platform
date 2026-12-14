@@ -425,6 +425,17 @@ impl ProcessSpawner for NativeProcessSpawner {
         })
     }
 
+    #[cfg(all(target_os = "linux", feature = "firecracker"))]
+    fn recover(
+        &self,
+        ctx: Ctx,
+        pid: u32,
+        sockets: &[&Path],
+        interval: std::time::Duration,
+    ) -> SandboxResult<Option<Arc<dyn ChildProcess>>> {
+        super::recovered_process::RecoveredProcess::open(ctx, pid, sockets, interval)
+    }
+
     fn is_running(&self, pid: u32) -> bool {
         let Ok(pid) = libc::pid_t::try_from(pid) else {
             // A process identifier that does not fit: do not report it dead.

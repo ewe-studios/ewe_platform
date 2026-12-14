@@ -1214,3 +1214,176 @@ fn script_native_probe(
         })
     });
 }
+
+/// See ../../docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest.
+#[test]
+fn recover_only_the_monitor_that_owns_the_saved_endpoint() {
+    use foundation_sandbox::native::firecracker::generated::default::InstanceInfoState;
+    use foundation_sandbox::native::record::FileRecordStore;
+    use foundation_sandbox::shared::control::testing::{in_memory_connector, ScriptedSlave};
+    use foundation_sandbox::shared::control::{
+        ManagerConfig, RecordStore, SandboxManager, SandboxProvider, SandboxState,
+    };
+    let _guard = serial();
+    let (ctx, _clock, _timer) = sim_ctx(91, Duration::from_millis(1));
+    let fs = seeded_fs();
+    let spawner = FakeProcessSpawner::new();
+    install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
+    let api = FakeFirecrackerApi::new();
+    let original = result_of(run_launch(
+        &driver(&api),
+        &ctx,
+        sim_spec(),
+        ctx.clock().now() + Duration::from_secs(10),
+    ))
+    .expect("launch");
+    let monitor = spawner.last_child().expect("monitor");
+    let record = StoredRecord {
+        id: sandbox_id(),
+        driver: DriverId::Firecracker,
+        spec: sim_spec(),
+        state: foundation_sandbox::shared::control::SandboxState::Ready,
+        created_unix_ms: 0,
+        expires_at_unix_ms: None,
+        endpoint: Some(original.endpoint.clone()),
+        manifest: None,
+    };
+    let other_dir = PathBuf::from("/state/000000000002");
+    fs.insert_dir(&other_dir);
+    let other = crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/firecracker"),
+        args: Vec::new(),
+        env: Vec::new(),
+        cwd: other_dir.clone(),
+        stdout: other_dir.join("out"),
+        stderr: other_dir.join("err"),
+        kill_with_parent: false,
+        extra_fds: Vec::new(),
+    }))
+    .expect("other guest");
+    let restarted = driver(&api);
+    let attach = |saved: &StoredRecord| {
+        crate::pool::block_on(restarted.attach(ctx.clone(), saved)).expect("probe")
+    };
+    api.set_instance("000000000002", InstanceInfoState::Running);
+    assert!(attach(&record).is_none());
+    api.set_instance(record.id.as_str(), InstanceInfoState::Paused);
+    assert!(attach(&record).is_none());
+    api.set_instance(record.id.as_str(), InstanceInfoState::Running);
+    let mut stale = record.clone();
+    stale.endpoint = Some(SlaveEndpoint::FirecrackerVsock {
+        uds: other_dir.join("v.sock"),
+        port: 1024,
+    });
+    assert!(attach(&stale).is_none());
+    let mut networked = record.clone();
+    networked.spec.network = NetworkMode::Host;
+    assert!(attach(&networked).is_none());
+    for value in [
+        other.pid().to_string(),
+        "0".into(),
+        "1234567890123456".into(),
+    ] {
+        fs.insert_file(run_dir().join("pid"), value);
+        assert!(attach(&record).is_none());
+    }
+    assert!(monitor.signals().is_empty());
+    assert!(fs.has_dir(&run_dir()));
+    fs.insert_file(run_dir().join("pid"), monitor.pid().to_string());
+    let recovered = attach(&record).expect("matching guest");
+    assert_eq!(recovered.endpoint, original.endpoint);
+    assert_eq!(recovered.root, original.root);
+    drop(recovered);
+
+    let slave = Arc::new(ScriptedSlave::new());
+    slave.with_info_prepared(true);
+    let open_store = || {
+        crate::pool::block_on(FileRecordStore::new(
+            &ctx,
+            &fs.native(),
+            Path::new("/state"),
+        ))
+        .expect("open saved records")
+    };
+    crate::pool::block_on(open_store().put(record)).expect("save record");
+    let manager = SandboxManager::new(
+        ctx.clone(),
+        vec![Arc::new(restarted)],
+        in_memory_connector(Arc::clone(&slave)),
+        Arc::new(open_store()),
+        ManagerConfig::default(),
+    );
+    crate::pool::block_on(manager.restore()).expect("restore");
+    let handle = crate::pool::block_on(manager.get(sandbox_id())).expect("restored guest");
+    assert_eq!(handle.info().state, SandboxState::Ready);
+    assert_eq!(slave.call_count("info"), 1);
+    assert_eq!(slave.call_count("prepare"), 0);
+    assert_eq!(spawner.specs().len(), 2);
+    crate::pool::block_on(manager.kill(sandbox_id())).expect("stop selected guest");
+    assert_eq!(monitor.signals(), [libc::SIGKILL]);
+    assert!(!fs.has_dir(&run_dir()));
+    assert!(other.try_wait().expect("other guest").is_none());
+    assert!(fs.has_dir(&other_dir));
+}
+
+/// Check the Linux process descriptor without a virtual machine.
+/// See ../../docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest.
+#[test]
+fn recover_linux_socket_owner() {
+    use foundation_sandbox::native::host::NativeProcessSpawner;
+    use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+    use std::os::unix::net::UnixListener;
+    use std::process::{Command, Stdio};
+
+    // A separate process owns both listeners. Closing the input also ends the fixture.
+    if let Some(root) = std::env::var_os("EWE_TEST_RECOVERY_LISTENERS") {
+        let dir = PathBuf::from(root);
+        let _api = UnixListener::bind(dir.join("fc.sock")).expect("monitor socket");
+        let _guest = UnixListener::bind(dir.join("v.sock")).expect("guest socket");
+        println!("listeners ready");
+        std::io::stdout().flush().expect("announce listeners");
+        assert_eq!(std::io::stdin().read(&mut [0]).expect("wait for parent"), 0);
+        return;
+    }
+    let _guard = serial();
+    let fs = DriverFiles::new();
+    let api = fs.root().join("fc.sock");
+    let guest = fs.root().join("v.sock");
+    let foreign = fs.root().join("other.sock");
+    let _other = UnixListener::bind(&foreign).expect("unrelated listener");
+    let mut child = Command::new(std::env::current_exe().expect("test program"))
+        .args([
+            "--exact",
+            "firecracker::driver::recover_linux_socket_owner",
+            "--nocapture",
+        ])
+        .env("EWE_TEST_RECOVERY_LISTENERS", fs.root())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("listener process");
+    let output = BufReader::new(child.stdout.take().expect("output"));
+    assert!(output
+        .lines()
+        .any(|line| line.expect("line").contains("listeners ready")));
+    let (ctx, _clock, _timer) = sim_ctx(92, Duration::from_millis(1));
+    let spawner = NativeProcessSpawner::new();
+    let interval = SandboxLimits::default().start_retry_backoff;
+    assert!(spawner
+        .recover(ctx.clone(), child.id(), &[&api, &foreign], interval)
+        .expect("check owners")
+        .is_none());
+    assert!(child.try_wait().expect("check child").is_none());
+    let handle = spawner
+        .recover(ctx, child.id(), &[&api, &guest], interval)
+        .expect("check sockets")
+        .expect("recover process");
+    assert!(handle.try_wait().expect("live").is_none());
+    handle.signal(libc::SIGTERM).expect("stop pinned child");
+    assert!(!child.wait().expect("collect child").success());
+    assert!(handle.try_wait().expect("exited").is_some());
+    assert!(crate::pool::block_on(handle.wait())
+        .expect("wait")
+        .code
+        .is_none());
+}

@@ -173,6 +173,21 @@ pub trait ProcessSpawner: Send + Sync + 'static {
     /// [`SandboxError::Io`] when the program cannot start.
     fn spawn(&self, spec: ProcessSpec) -> BoxFuture<'_, SandboxResult<Box<dyn ChildProcess>>>;
 
+    /// Return a stable handle only if this process owns all named sockets.
+    /// Hosts without a safe process descriptor decline recovery.
+    ///
+    /// # Errors
+    /// Returns a host error if the identity check fails.
+    fn recover(
+        &self,
+        _ctx: Ctx,
+        _pid: u32,
+        _sockets: &[&Path],
+        _interval: Duration,
+    ) -> SandboxResult<Option<Arc<dyn ChildProcess>>> {
+        Ok(None)
+    }
+
     /// Whether a process with `pid` exists.
     ///
     /// A stale run directory of a control plane that crashed names a process
