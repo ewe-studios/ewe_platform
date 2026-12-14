@@ -36,7 +36,7 @@ GitHub closed [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005).
 Tool dispatch now supplies the execution context to each implementation.
 The shell reads the timer and process runner from that context.
 At the deadline, the runner stops the selected process tree and collects the exit status.
-macOS and Linux each pass 343 agentic tests and 154 tool tests. The isolated deterministic suite passes four tests. Windows verification remains open. [#191](https://github.com/ewe-studios/ewe_platform/issues/191)
+macOS and Linux each pass 343 agentic tests and 154 tool tests. The isolated deterministic suite passes four tests. The updated native runner passes all 10 focused Apple Silicon Bash tests. The [Windows runtime check](https://github.com/ewe-studios/ewe_platform/actions/runs/49183702867) is pending. [#191](https://github.com/ewe-studios/ewe_platform/issues/191)
 
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 

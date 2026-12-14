@@ -29,6 +29,13 @@ The Worker reports an invalid count or timestamp in the reply before it changes 
 
 ## Shell execution context
 
+Windows Command Prompt parses a shell script as command text.
+The standard Windows argument rules escape the script's quotes.
+PowerShell then prints the script as a string. It exits before the deadline.
+The native runner now gives Command Prompt a raw script with one outer quote pair.
+The injected runner can inspect the original script on every platform.
+[Windows command rules](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd) · [Rust raw argument API](https://doc.rust-lang.org/std/os/windows/process/trait.CommandExt.html#tymethod.raw_arg)
+
 The tool manager passes the execution context to each tool call.
 The shell starts through the shared native task runner. A separate cancellation signal belongs to each command.
 A deadline stops the command tree and waits for cleanup. Dropping the tool future also signals cancellation.
