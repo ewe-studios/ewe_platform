@@ -144,7 +144,7 @@ foundation_ui = { path = "backends/foundation_ui", version = "0.1.5", default-fe
 foundation_ui_connectrpc = { path = "backends/foundation_ui_connectrpc", version = "0.1.1" }
 foundation_ui_runtime = { path = "backends/foundation_ui_runtime", version = "0.0.9" }
 foundation_ui_template = { path = "backends/foundation_ui_template", version = "0.0.1" }
-foundation_ui_traits = { path = "backends/foundation_ui_traits", version = "0.0.7" }
+foundation_ui_traits = { path = "backends/foundation_ui_traits", version = "0.0.8" }
 foundation_ui_wire = { path = "backends/foundation_ui_wire", version = "0.0.8" }
 foundation_api_common = { path = "backends/foundation_api_common", version = "0.0.2" }
 rustix = "1.1.4"

@@ -20,7 +20,7 @@ foundation_buildtools = { path = "../foundation_buildtools", version = "0.0.3" }
 [dependencies]
 async-trait.workspace = true
 derive_more.workspace = true
-foundation_ui_traits = { path = "../foundation_ui_traits", version = "0.0.7" }
+foundation_ui_traits = { path = "../foundation_ui_traits", version = "0.0.8" }
 tracing = { workspace = true }
 foundation_macros = { workspace = true }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false, features = ["std", "crypto-chacha"] }

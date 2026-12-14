@@ -251,3 +251,10 @@ The published Context version does not contain the host environment builders.
 Core uses the local code in workspace tests.
 Use the same Context version for packages that exchange environment data.
 Verify the published dependency path with Cargo before the release.
+
+### Template package verification
+
+The published UI traits version 0.0.7 does not export the template text check.
+The test workspace uses the newer local source.
+Verify the normalized package against registry dependencies to find this difference.
+Release internationalization, UI traits, and the template in dependency order.
