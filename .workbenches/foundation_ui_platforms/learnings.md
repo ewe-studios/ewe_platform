@@ -307,3 +307,13 @@ Replace only the attachment subtree so the editor keeps its draft and identity.
 
 The Chromium driver sends Enter down and up to the focused modal button. In this test it sends no character event or click.
 Use a trusted Space press to check the browser button's activation until the driver can reproduce Enter activation.
+
+## Keep desktop fixture requests separate from application requests
+
+The Windows test requests confirmation before the application sends its held language action.
+The fixture first reports the held action after the confirmation request times out.
+Use the supervisor to confirm the action and to release it through the fixture.
+Keep the original action and file stream in the desktop client.
+
+Orca can log an utterance when Speech Dispatcher has no connected client.
+Check the selected voice and the recorded audio. The private connection uses the `unix_socket:` address prefix.

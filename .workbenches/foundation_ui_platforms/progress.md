@@ -391,3 +391,11 @@ The final standard build passes all 17 headless Chromium checks on macOS.
 It verifies the caption stays visible after the failed image load in Local and Server modes.
 [Browser shutdown issue #2272](https://github.com/ewe-studios/ewe_platform/issues/2272)
 See the [image evidence](stories/06-understand/evidence.md), [dialog evidence](stories/07-interrupt/evidence.md) and [attachment evidence](stories/08-edit/evidence.md).
+
+## Story 01 desktop overlap verification
+
+The Windows replay passes six of eight overlap cases. The two Server files-first cases time out.
+The test supervisor now handles the control requests outside the desktop client.
+Dark Tower passes all eight cases on X11 and Wayland. Both ordinary modes pass on each display.
+Both X11 modes produce the French spoken name. The revised Windows check remains open.
+See [desktop evidence](stories/01-read-in-my-language/desktop-evidence.md#windows-fixture-requests).

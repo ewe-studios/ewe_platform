@@ -170,7 +170,7 @@ It still checks the stream's identity before it applies a frame.
 
 The worktree logs use `tower-overlap-reviewed-{x11,wayland}.log`, `tower-overlap-final-malformed.log`, and `tower-overlap-final-overflow.log`.
 The recorded SHA-256 hashes match for all 14 desktop, application, and fixture source files used on Dark Tower.
-Hosted Windows verifies the earlier registered checks. Live overlap still needs the corresponding hosted replay.
+The hosted overlap results below supersede this earlier run.
 
 
 ### Hosted overlap replay
@@ -204,7 +204,34 @@ The system default voice stays active in the first test. The installed Orca code
 A second test selects French (`fr-FR`) in the private Orca profile. Speech Dispatcher reports that voice for both utterances.
 The worktree keeps `orca.log`, `orca-fr.log`, the two `browser-*-french-voice.wav` recordings and screenshots.
 See `.gallery-acceptance.local/explorer-speech/`.
-This evidence covers Chromium. Native desktop speech requires a separate test.
-The assigned Dark Tower host does not accept the test connection.
-The isolated Linux desktop build stops under high Mac load before it can launch.
-See `native-build-network.log` in the speech evidence directory.
+
+### Windows fixture requests
+
+The [Windows replay](https://github.com/ewe-studios/ewe_platform/actions/runs/49233658867/job/151472220504) checks revision `61c01fc86`.
+Both ordinary modes, four Local overlap cases and two Server language-first cases pass.
+Both Server files-first cases time out at the `language-held` request.
+The fixture reports the held language reply 57 and 69 milliseconds after the respective timeouts.
+
+The supervisor now sends each control request to the Rust fixture.
+The desktop process sends its own language action and receives the live file stream.
+The supervisor confirms the exact request name only after a successful response.
+The original single-process reproduction remains available without the supervisor.
+
+Dark Tower passes all eight overlap cases on X11 and all eight on Wayland with the supervisor.
+Each display also passes both ordinary modes. Strict Clippy passes for the desktop acceptance target.
+See `.gallery-acceptance.local/explorer-desktop/{x11-ci,wayland-pass,probes-lint}.log` in the accessibility checkout.
+Windows still requires a replay with the supervisor. [Issue #2312](https://github.com/ewe-studios/ewe_platform/issues/2312)
+
+### Native desktop speech
+
+The saved Story 01 application runs on an isolated X11 display on Dark Tower.
+The first Local test uses the screen reader default voice.
+The next test uses a French locale and a private audio device.
+In both Local and Server modes, the user selects French and focuses the command.
+Orca reports the exact command `Fichier` and role `bouton`.
+Speech Dispatcher selects `French (France)` and language `fr-fr`.
+Both recordings contain audio. This test checks a configured French voice.
+Automatic per-control voice selection remains open. [Issue #2267](https://github.com/ewe-studios/ewe_platform/issues/2267)
+
+The accessibility checkout stores the recordings under `.gallery-acceptance.local/explorer-speech/`.
+See `local-private.xf1Hy62c` and `server-private.9TYnFhVQ` for `orca.log`, `speech-receipt`, `french.wav` and `french.png`.
