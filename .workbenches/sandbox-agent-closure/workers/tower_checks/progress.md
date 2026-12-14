@@ -10,3 +10,20 @@ No real credentials were read, issued, or stored.
 
 The fix is on branch `fix/2321-codeql-credential-output`, based on `2faf5aa01`.
 It awaits review and integration through PR #2321.
+
+## Protected registry credential setup
+
+Responsible worker: `tower_checks`.
+
+The owner-approved Wrangler 4.170.0 request used the configured account, `registry.cloudflare.com`, push-only scope, and 129600 requested minutes.
+The response matched the configured account and registry host. Its password decoded as a JWT with a future integer expiry.
+The JWT did not provide a verifiable non-empty `access` claim. The check stopped before permission and requested-duration validation.
+The credential was not stored in `sandbox-image-push`. No credential value was printed or saved in a file.
+The actual permission and expiry remain unknown. The request may have created a temporary credential that remains valid until its provider-set expiry.
+No retry was made. No other Cloudflare login or credential was accessed.
+
+The existing release issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076#issuecomment-7700646663) records the blocker.
+Synthetic validation passed for 90-day expiry, configured account, registry host, push-only permissions, and rejection cases.
+The credential fixture suite passes 10 tests.
+Future owner-approved issuance must test response parsing, claim validation, expiry checks, and stdin-only storage with synthetic inputs first.
+It must report only validated metadata and stop when any claim is missing or invalid.
