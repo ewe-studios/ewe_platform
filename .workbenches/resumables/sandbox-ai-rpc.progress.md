@@ -3,7 +3,7 @@
 15 December 2026 · master `ff0e58a2` · Open draft [#2361](https://github.com/ewe-studios/ewe_platform/pull/2361)
 
 This queue covers 237 tracked issues. GitHub lists 86 open and 151 closed.
-Open issues by severity are 16 high, 40 medium, 30 low, and 1 unspecified.
+Open issues by severity are 16 high, 39 medium, 30 low, and 1 unspecified.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
@@ -261,7 +261,7 @@ The sandbox image verification Task 02 is approved and complete. Master includes
 
 ## Ownership
 
-The current register covers 237 issues. GitHub lists 87 open and 150 closed.
+The current register covers 237 issues. GitHub lists 86 open and 151 closed.
 The coordinator assigns work to the named worker. The host worker integrates reviewed changes.
 
 | Worker | Worktree | Responsibility |
