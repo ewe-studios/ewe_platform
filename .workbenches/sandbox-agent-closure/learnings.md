@@ -195,3 +195,12 @@ The image directory helper already uses an injected context identifier. Keep it 
 The registry test already names the decoded byte count `uncompressed_bytes`.
 The remaining Clippy failures came from an unconditional test pool module, unpack stage reports without `testing`, and an empty assertion.
 Feature gates must follow test callers so supported command, staging, and image profiles keep their helpers.
+### Retry ownership after key service cleanup
+
+The typed Google Cloud provider keeps its state when a version request fails.
+It still tries the other recorded version.
+Replay checks the current state and skips a version already scheduled for destruction.
+The live test drops its temporary directory on failure and loses that record.
+The Amazon Web Services (AWS) test provider also stops at its first failed key.
+
+[#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) · [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279)
