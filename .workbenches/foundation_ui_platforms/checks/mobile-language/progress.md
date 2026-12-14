@@ -71,6 +71,23 @@ See `raw-device/` and `raw-xcodebuild.log` in the same probe directory.
 The guard reports the same Mac foreground process. The check restores Full Keyboard Access to Off and returns the preview to French.
 Keyboard focus, Return activation and VoiceOver speech need separate passing checks.
 
+### Compare standard SwiftUI controls
+
+The same generated runner opens a separate control fixture on the same simulator.
+It contains a standard SwiftUI button, an explicitly focusable button and a text field.
+A tap activates the standard button. Its XCTest keyboard focus stays false during the Tab sequence.
+With Full Keyboard Access off, the first Tab focuses the text field. The next two Tabs and the letter k enter that field.
+With Full Keyboard Access on, Tab reaches the text field. The letter k leaves its value unchanged.
+The fixture assigns SwiftUI focus state to the explicitly focusable button. XCTest still reports its focus as false.
+Space and Return leave its activation count at zero in both settings.
+See `control.xcresult` and `controlOff.xcresult` in the probe directory.
+
+The direct simulator key input also places Tab and k in the text field with Full Keyboard Access on.
+Its Space and Return checks leave both button counts at zero. See `control-raw/` and `controlraw-xcodebuild.log`.
+The GameController framework reports no connected hardware keyboard in the fixture. See `keyboardConnection.xcresult`.
+The simulator returns to Full Keyboard Access off and the Explorer preview returns to French.
+Qualify the keyboard path with the standard button before using it to test Explorer focus. See [issue 2280](https://github.com/ewe-studios/ewe_platform/issues/2280).
+
 ## Android verification after the change
 
 The Android 16 emulator runs both applications with the new renderer and native library.
