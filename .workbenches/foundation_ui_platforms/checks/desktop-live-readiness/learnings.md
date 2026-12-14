@@ -13,3 +13,15 @@ The successful status still requires the signal from the held language reply.
 The Local test can install the reply hold and start its named action in one window update.
 This prevents an unrelated action from taking the hold between those steps.
 The test still rejects a second action while it holds the language reply.
+
+## Worker capacity during the Server hold
+
+The Windows native client has a blocking response-header path.
+A waiting action and the server-sent event read can occupy two task workers.
+The fixture runs in a separate process. The status probe still needs a worker in the desktop client.
+In each failed Windows run, the probe progresses when the waiting action hits its read deadline.
+
+The macOS regression holds two workers and sends the same fixture status request.
+The test drives its assertions outside the pool.
+The desktop overlap case uses the same pool configuration as that regression.
+The extra capacity applies only to the overlap client. The Server still holds the completed reply.

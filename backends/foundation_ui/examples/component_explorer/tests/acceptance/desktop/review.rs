@@ -158,33 +158,7 @@ async fn sweep(
     )
     .await?;
 
-    timing.invoke(&mut desktop, ctx, "Dialog").await?;
-    desktop.action_input("panel-back")?;
-    capture.image("components", "Dialog", "components/Dialog.png", "")?;
-    timing
-        .invoke(&mut desktop, ctx, "dialog-share-open")
-        .await?;
-    desktop.action_input("dialog-share-cancel")?;
-    capture.image(
-        "components",
-        "Dialog/share",
-        "components/Dialog-share.png",
-        "",
-    )?;
-    timing
-        .invoke(&mut desktop, ctx, "dialog-share-access")
-        .await?;
-    desktop.action_input("dialog-share-edit")?;
-    capture.image(
-        "components",
-        "Dialog/share-access",
-        "components/Dialog-share-access.png",
-        "",
-    )?;
-    timing
-        .invoke(&mut desktop, ctx, "dialog-share-cancel")
-        .await?;
-    timing.invoke(&mut desktop, ctx, "panel-back").await?;
+    capture_share(&mut desktop, ctx, &timing, &mut capture).await?;
 
     timing.invoke(&mut desktop, ctx, "catalog-stories").await?;
     let stories = desktop.named_actions("story-catalog-content")?;
@@ -233,6 +207,36 @@ async fn sweep(
         stories.len(),
         capture.window
     );
+    Ok(())
+}
+
+async fn capture_share(
+    desktop: &mut DesktopControl,
+    ctx: &Ctx,
+    timing: &ActionTiming,
+    capture: &mut Capture<'_>,
+) -> Result<(), DesktopError> {
+    timing.invoke(desktop, ctx, "Dialog").await?;
+    desktop.action_input("panel-back")?;
+    capture.image("components", "Dialog", "components/Dialog.png", "")?;
+    timing.invoke(desktop, ctx, "dialog-share-open").await?;
+    desktop.action_input("dialog-share-cancel")?;
+    capture.image(
+        "components",
+        "Dialog/share",
+        "components/Dialog-share.png",
+        "",
+    )?;
+    timing.invoke(desktop, ctx, "dialog-share-access").await?;
+    desktop.action_input("dialog-share-edit")?;
+    capture.image(
+        "components",
+        "Dialog/share-access",
+        "components/Dialog-share-access.png",
+        "",
+    )?;
+    timing.invoke(desktop, ctx, "dialog-share-cancel").await?;
+    timing.invoke(desktop, ctx, "panel-back").await?;
     Ok(())
 }
 

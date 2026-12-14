@@ -203,7 +203,7 @@ impl ServerProbe {
                             .sleep_until(ctx.clone(), ctx.clock().now() + poll_interval)
                             .await;
                     }
-                    error => return Err(unexpected_probe_status(path, error)),
+                    error => return Err(unexpected_probe_status(path, &error)),
                 }
             }
         };
@@ -219,7 +219,7 @@ impl ServerProbe {
         println!("Request the Server {path} probe");
         let status = self.probe_status(path, true).await?;
         if status != Status::OK {
-            return Err(unexpected_probe_status(path, status));
+            return Err(unexpected_probe_status(path, &status));
         }
         println!("Received the Server {path} probe reply");
         Ok(())
@@ -241,7 +241,7 @@ impl ServerProbe {
     }
 }
 
-fn unexpected_probe_status(path: &str, status: Status) -> DesktopError {
+fn unexpected_probe_status(path: &str, status: &Status) -> DesktopError {
     failure(format!(
         "The server overlap control {path} returned {status}"
     ))

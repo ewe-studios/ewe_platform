@@ -34,7 +34,7 @@ async fn serve_native_overlap_fixture() {
     stub.shutdown().await.unwrap();
 }
 
-#[valtron_test]
+#[valtron_test(seed = 0, threads = fixture::overlap_executor_threads())]
 async fn native_held_probe_returns_before_the_action_arrives() {
     use foundation_netio::{shared::http::Status, PreparedRequestBuilder};
 
@@ -56,4 +56,65 @@ async fn native_held_probe_returns_before_the_action_arrives() {
     let mut stub = Arc::try_unwrap(stub).ok().unwrap();
     stub.shutdown().await.unwrap();
     assert_eq!(observed.unwrap(), Status::Accepted);
+}
+
+#[valtron_test(seed = 0, threads = fixture::overlap_executor_threads())]
+fn native_held_probe_progresses_with_two_blocked_reads() {
+    // Drive the assertion outside the pool under test.
+    foundation_core::valtron::block_on_future_scoped(probe_with_blocked_reads());
+}
+
+async fn probe_with_blocked_reads() {
+    use std::sync::mpsc;
+
+    use foundation_core::valtron::{execute, from_future, Pipe};
+    use foundation_netio::{
+        shared::{client::ClientConfig, http::Status},
+        PreparedRequestBuilder,
+    };
+
+    let ctx = foundation_core::env::host();
+    let (stub, _stop) = fixture::start(&ctx, Platform::Desktop);
+    let client = foundation_netio::default_http_client();
+    let held = format!("{}/probe/language-held", stub.endpoint());
+    let deadline = ClientConfig::default().get_expect_continue_read_timeout();
+    let (entered, started) = Pipe::with_depth(2);
+    let mut releases = Vec::new();
+    let mut reads = Vec::new();
+    for _ in 0..2 {
+        let (release, socket) = mpsc::channel::<()>();
+        let entered = entered.clone();
+        let read = execute(
+            from_future(async move {
+                entered.try_send(()).unwrap();
+                // Model a Windows socket read that holds its worker.
+                let _closed = socket.recv();
+            }),
+            None,
+        )
+        .unwrap();
+        releases.push(release);
+        reads.push(read);
+    }
+    for _ in 0..2 {
+        assert_eq!(
+            timer::with_timeout(started.receive(), deadline, &ctx).await,
+            Ok(Some(()))
+        );
+    }
+    let observed = timer::with_timeout(
+        client.send_async(PreparedRequestBuilder::get(held.as_str()).unwrap().build()),
+        deadline,
+        &ctx,
+    )
+    .await;
+    drop(releases);
+    drop(reads);
+
+    let mut stub = Arc::try_unwrap(stub).ok().unwrap();
+    stub.shutdown().await.unwrap();
+    let response = observed
+        .expect("The status probe must run while both reads block")
+        .unwrap();
+    assert_eq!(response.get_status(), Status::Accepted);
 }

@@ -35,7 +35,15 @@ mod runner;
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const INITIAL_VIEW: &str = "component_catalog";
 
-#[foundation_core::valtron::valtron(seed = 0)]
+fn desktop_acceptance_threads() -> usize {
+    if std::env::var_os("EWE_EXPLORER_DESKTOP_SERVER_ORDER").is_some() {
+        native_server_overlap::overlap_executor_threads()
+    } else {
+        foundation_core::valtron::multi::get_allocatable_thread_count()
+    }
+}
+
+#[foundation_core::valtron::valtron(seed = 0, threads = desktop_acceptance_threads())]
 fn main() -> TestResult {
     match std::env::var("EWE_EXPLORER_DESKTOP_MODE").as_deref() {
         Ok("local") => run_window("local", false),

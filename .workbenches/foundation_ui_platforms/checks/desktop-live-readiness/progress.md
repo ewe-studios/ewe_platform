@@ -22,3 +22,22 @@ Set `EWE_EXPLORER_REVIEW_POLL_MS` to change the 20 millisecond readiness interva
 The existing `EWE_EXPLORER_DESKTOP_TIMEOUT_SECONDS` sets the upper bound for busy actions.
 
 Hosted Windows verification remains open for the combined desktop repair revision.
+
+## Windows follow-up
+
+The hosted replay passes the ordinary Local and Server cases and the Local Stories wheel case.
+The French and Arabic language-first cases also pass.
+The files-first probe returns success after the Server records the hold.
+The action connection reaches its three-second header deadline before the file probe can run.
+See [the repeat job](https://github.com/ewe-studios/ewe_platform/actions/runs/49400208031/job/152050721222).
+
+The verified ordinary cases close [issue #2422](https://github.com/ewe-studios/ewe_platform/issues/2422).
+[Issue #2312](https://github.com/ewe-studios/ewe_platform/issues/2312) remains open for both files-first cases.
+[Issue #2424](https://github.com/ewe-studios/ewe_platform/issues/2424) tracks worker exposure in the Windows HTTP transport.
+
+A macOS regression starts two blocking reads before it sends the real fixture status request.
+With only two task workers, that status request fails at the same three-second interval.
+The updated desktop overlap driver reserves capacity for the status and publication requests.
+Both macOS fixture checks pass with the updated driver configuration and the same deadlines.
+The strict macOS desktop acceptance check passes after the two repairs in [issue #2425](https://github.com/ewe-studios/ewe_platform/issues/2425).
+The live French and Arabic cases still need a Windows run of this revision.

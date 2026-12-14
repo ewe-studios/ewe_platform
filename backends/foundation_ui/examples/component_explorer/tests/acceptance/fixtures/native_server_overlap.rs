@@ -35,6 +35,13 @@ const STREAM: u64 = 9;
 const UPDATES: &str = "/probe/file-feed";
 const TIMEOUT: Duration = Duration::from_secs(30);
 
+#[must_use]
+pub fn overlap_executor_threads() -> usize {
+    // Valtron assigns half of this count to task workers. Keep workers
+    // available for probe traffic while two Windows reads block.
+    foundation_core::valtron::multi::get_allocatable_thread_count().max(8)
+}
+
 struct ReplyGate {
     armed: AtomicBool,
     entered: PipeSender<()>,
