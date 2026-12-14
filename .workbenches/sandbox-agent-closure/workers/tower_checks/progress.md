@@ -76,3 +76,13 @@ The Kiri locked offline `--no-run` compile passes on commit `973a181ad`.
 It compiles the test file from base `d719d6d7a` with only this fixture change.
 Kiri cannot run the live guest because it has no Kernel-based Virtual Machine.
 The corrected hosted live run remains pending.
+
+The next hosted run reached the published helper but failed before guest boot.
+Run [49419131195](https://github.com/ewe-studios/ewe_platform/actions/runs/49419131195), job [152114743209](https://github.com/ewe-studios/ewe_platform/actions/runs/49419131195/job/152114743209), tested integration revision `122202c54faf341d9a0e32f052c0012f9715a271`.
+The published helper used a Firecracker driver without a guest network configuration.
+The driver returned `UnsupportedNetwork`; no guest or persistence assertion ran.
+
+Commit `ba21b6c20` adds the default guest network configuration to both published managers.
+It reads the actual monitor process id from `network-owner.json` and verifies that record names the saved guest.
+The Kiri locked offline `--no-run` compile passes on this commit.
+The next hosted live run remains pending.
