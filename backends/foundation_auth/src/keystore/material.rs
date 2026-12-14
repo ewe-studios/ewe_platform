@@ -488,7 +488,7 @@ impl KeyMaterial {
         &self,
         subject_names: &[String],
     ) -> Result<(PublicMaterial, SecureBytes), KeyStoreError> {
-        use p256::elliptic_curve::sec1::ToEncodedPoint as _;
+        use p256::elliptic_curve::sec1::ToSec1Point as _;
         use p256::pkcs8::EncodePrivateKey as _;
 
         let env = self
@@ -511,7 +511,7 @@ impl KeyMaterial {
         let public = PublicMaterial {
             algorithm: "ecdsa-p256".to_string(),
             public_key_b64url: base64::engine::general_purpose::URL_SAFE_NO_PAD
-                .encode(secret.public_key().to_encoded_point(false).as_bytes()),
+                .encode(secret.public_key().to_sec1_point(false).as_bytes()),
             cert_pem: None,
             subject_names: subject_names.to_vec(),
         };

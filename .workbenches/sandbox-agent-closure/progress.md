@@ -528,3 +528,7 @@ Keep #447 open. Issue #2317 tracks the incompatible cryptography changes.
 
 The follow-up for decision 26 confirms the old cryptography dependency on both Linux operator targets.
 The audit record identifies the required upgrade for each product lock.
+
+The direct P-256 update passes a macOS build check.
+Both Linux operator trees resolve the new authentication dependency.
+The older series remains through the public signing-key dependency.

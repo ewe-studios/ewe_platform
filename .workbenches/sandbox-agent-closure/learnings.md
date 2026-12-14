@@ -421,3 +421,6 @@ The upstream lock selects 1.0.151. Check both before changing the source pin.
 
 Both product locks reject a direct `crypto-bigint` 0.7.12 update.
 The curve dependency requires 0.5. A compatible update to `jwt-simple` 0.12.17 keeps that requirement.
+
+The authentication and proxy crates use P-256 types internally.
+The project can update these edges without changing the public signing-key types.

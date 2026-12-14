@@ -82,3 +82,18 @@ Review the public signing-key variants before approving the upgrade.
 Those variants expose `jwt-simple` types.
 Check token signing and verification, private key parsing, and decryption of existing keychain data.
 Repeat both Linux operator tree checks and audit both locks.
+
+### Direct P-256 dependency update
+
+Authentication and the proxy now select the workspace `p256` 0.14 dependency.
+The linked operator selects it for authentication on both Linux targets.
+Both locks select `crypto-bigint` 0.7.12 for this curve family.
+The patch keeps the existing signing-key variants and dependency types.
+
+The linked operator still reaches the older curve family through `jwt-simple`.
+Its P-256, P-384, and secp256k1 dependencies are mandatory in the 0.12 series.
+The public `JwtSigningKey` enum accepts three concrete key types from that series.
+Accepting key types from a later series requires a public interface decision.
+
+The macOS check for `foundation_auth` and `foundation_proxy` passes with the `uat` profile.
+Locked dependency tree checks pass for both Linux operator targets.

@@ -2712,3 +2712,6 @@ Keep #447 open pending compatible fixes and a successful Dependabot run.
 
 The follow-up for feature 15 confirms the #2317 dependency paths on both Linux operator targets.
 The dependency upgrade needs review because the public signing-key variants expose dependency types.
+
+The direct P-256 update passes the macOS build check and both Linux operator tree checks.
+The JSON Web Token (JWT) signing-key dependency remains on 0.12.
