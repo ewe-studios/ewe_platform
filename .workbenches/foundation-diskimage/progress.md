@@ -19,28 +19,32 @@ Issue [#2260](https://github.com/ewe-studios/ewe_platform/issues/2260) is closed
 The published crates `foundation_diskimage` 0.0.1 and `foundation_ext4_view` 1.0.1 are available.
 A clean temporary consumer compiled both crates from the registry with locked, offline Cargo commands.
 The consumer used no workspace patch and its temporary files were removed.
-The full packaged `foundation_sandbox` image-feature verification did not finish.
-Cargo packaged 454 files, then verification compiled dependencies.
-The run stopped when MacSSD free space reached 4.3 GiB.
-Do not close issue [#2288](https://github.com/ewe-studios/ewe_platform/issues/2288) until this package verification passes.
-The public consumer result does not replace the packaged image-feature check.
+The exact master package check later passed with the assigned offline Cargo storage.
+`cargo +nightly-2026-09-20 package --locked --offline -p foundation_sandbox --features images`
+verified the packaged crate with 453 files and the published disk dependencies.
+A clean registry consumer also compiled `foundation_diskimage` 0.0.1 and
+`foundation_ext4_view` 1.0.1 without a workspace patch.
+The disk acceptance suite includes the signed fractional timestamp case.
+Issue [#2288](https://github.com/ewe-studios/ewe_platform/issues/2288) is closed after these checks.
 
 The detailed Windows disk comparison below completes on candidate `1217d48b6`.
 It validates Linux, Mac, and Windows outputs on one source revision.
 It does not record a separate Windows run on master `ff0e58a2`.
-The complete performance comparison remains open because the source-built guest baseline lacks memory and peak temporary-storage measurements.
+The Linux guest baseline now includes cgroup memory, temporary storage and write-byte measurements.
+The matched native-builder runs pass the same filesystem and payload checks.
 
 ### Public disk dependencies for #2288
 
 The owner approved publication of `foundation_diskimage` 0.0.1 and the signed timestamp reader on 14 December 2026.
 The clean source starts at consolidated candidate `67aca7e2a`.
 The reader package is `foundation_ext4_view` 1.0.1 and keeps the Rust library name `ext4_view`.
-The package manifests, provenance, and locks are ready on this branch.
+The published archives include their manifests, provenance, licenses, and locked consumer pins.
 The reader passes 58 tests and 2 documentation tests.
 The disk builder passes 13 acceptance tests, including the pre-epoch fractional timestamp case.
 The reader archive includes 50 files and passes package verification and the publication dry run.
-The disk builder package still needs registry resolution after the reader package is published.
-Next, commit and push the verified files, confirm the remote commit, publish the reader, then verify and publish the builder.
+Both versions resolve from crates.io in a clean consumer with locked, offline Cargo commands.
+The exact master sandbox package check passes with the `images` feature.
+Issue [#2288](https://github.com/ewe-studios/ewe_platform/issues/2288) is closed after those checks.
 
 ## Importer async boundary repair
 
@@ -104,8 +108,6 @@ The later cross-platform section records the Windows output comparison on candid
 
 ## Next
 
-Complete the packaged image-feature verification for #2288 when storage allows.
-Measure memory and peak temporary storage for the source-built guest baseline.
 Add staged-ext4 corruption coverage if the verifier test seam is approved.
 
 ## Known gaps
@@ -164,4 +166,4 @@ The exact source, commands, output paths, and results are in [verification.md](v
 The user steps are in the [image import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
 and [disk boot guide](../../backends/foundation_sandbox/docs/guides/how-to-boot-a-composed-disk.md).
 The user workflow proofs now pass on the same candidate.
-The complete performance comparison remains open until the source-built guest baseline has memory and peak temporary-storage measurements.
+The Linux comparison now records three guest-baseline and three native-builder runs with memory, storage, and write-byte metrics.

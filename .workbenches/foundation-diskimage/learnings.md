@@ -164,10 +164,23 @@ These results complete the #2260 master acceptance.
 
 A clean external Cargo project can compile both published disk crates without the workspace patch.
 This proves registry resolution and crate compilation for `foundation_diskimage` 0.0.1 and `foundation_ext4_view` 1.0.1.
-It does not prove the full packaged sandbox image feature.
-Cargo starts that package verification, then MacSSD free space drops below the coordinator's 5 GiB floor.
-Stop the build and keep #2288 open until the packaged image-feature check passes.
+The exact-master packaged sandbox check also passes with the `images` feature after the Cargo cache is warm.
+This verifies the packaged crate against the published dependencies.
+Issue #2288 closes after this check and the signed timestamp regressions pass.
 
 The Windows comparison records a completed same-candidate proof on `1217d48b6`.
 Earlier progress lines that say the comparison remains open are stale.
 The proof does not include a separate Windows run on the later `ff0e58a2` master revision.
+
+## Linux Task 02 measurements on 15 December 2026
+
+The pre-Task 02 operator completes the 143-file import on Dark Tower with the existing five-second call limit.
+Fresh-store guest runs pass independent filesystem checks and all 143 payload digests.
+The instrumented runs record peak memory, physical temporary allocation, and device writes.
+The matched native-builder runs produce the same digest on each run and match the cross-platform output.
+The comparison shows that the native path is faster and uses less temporary allocation on this fixture.
+Guest-path elapsed time varies widely between runs; report each run and the median.
+
+Linux cgroup version 2 rejects a process placed into a cgroup after subtree controllers are enabled there.
+Use an empty parent cgroup for controller activation and a child cgroup for the measured process.
+Fail the measurement if the process cannot enter the child cgroup.

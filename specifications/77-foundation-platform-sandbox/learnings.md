@@ -3349,3 +3349,17 @@ The fixture supplies the stored port to isolate the authenticated fetch from the
 The later fixture stages a real guest service and does not supply its port in Durable Object storage.
 The service replies only after the production Worker sends its readiness probe.
 This proves the selected port and startup path for the fixture workload.
+
+## Separate direct guest recovery from service forwarding
+
+The hosted and Dark Tower restart checks preserve two direct guests after the operator exits.
+They do not publish a guest service port or restore its control connection.
+Issue #1580 therefore remains open for the published service case.
+
+The Worker service check proves readiness and owner authorization.
+Anonymous and foreign-subject requests fail.
+It does not implement a caller's public `getTcpPort(port).fetch` route.
+Issue #954 remains open for public port forwarding.
+
+The Workerd and Kiri lifetime check verifies command timeout cleanup and saved expiry after restart.
+It also verifies another command, explicit stop, and an empty final list.
