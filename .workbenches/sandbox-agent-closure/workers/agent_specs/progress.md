@@ -871,3 +871,14 @@ The registry archive matches the reviewed archive.
 - [WireGuard 0.0.12](https://crates.io/crates/foundation_wireguard/0.0.12)
 - SHA-256 12a5e5a1380a00458c734f4b8527967d4a4ed496adef5215ad66b40e8040ecbc
 - [Issue #2320](https://github.com/ewe-studios/ewe_platform/issues/2320)
+
+## Publish Sandbox 0.0.10
+
+Cargo verifies the operator feature and publishes Sandbox 0.0.10.
+The standalone consumer compiles against the verified archive and its registry dependencies.
+The archive contains 445 files.
+The registry download matches the reviewed package contents.
+
+- [Consolidated package source](https://github.com/ewe-studios/ewe_platform/commit/08011897d7e08ca01e809fb296574e36dee972f5)
+- [Sandbox 0.0.10](https://crates.io/crates/foundation_sandbox/0.0.10)
+- SHA-256 4b689160a1305f3765fa4bfd103fbc373937951ff0c12ff08e729a5b9681b194
