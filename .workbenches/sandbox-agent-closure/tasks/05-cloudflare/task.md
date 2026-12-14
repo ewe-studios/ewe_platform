@@ -130,7 +130,8 @@ The final local Cloudflare suite passes 111 tests and fails one.
 Run `cargo test --offline -p foundation_sandbox --features cloudflare,testing --test mod cloudflare:: -- --skip e2e`.
 The only failure is `driver_ignores_cpu_and_memory` at `backends/foundation_sandbox/tests/cloudflare/driver.rs:338`.
 It requests eight virtual processors. The driver limits the count to one.
-The coordinator needs to track the test conflict with issue 872 separately.
+[Issue #2364](https://github.com/ewe-studios/ewe_platform/issues/2364) tracks the stale test after the validation fix in issue 872.
+The corrected suite passes all 124 local Cloudflare tests on the source from pull request 2361.
 No hosted test, deployment, or release runs in this check.
 
 ## Issue 952 shipped Worker verification
