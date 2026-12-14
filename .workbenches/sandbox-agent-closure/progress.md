@@ -456,3 +456,10 @@ Both original guests accept commands after the old operator exits.
 The second guest accepts commands after the first guest stops.
 The test ends with no Firecracker process or recovery run directory in its test lane.
 [Hosted restart result](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441/job/151800186990)
+
+## Task 01 shared libkrun on 15 December 2026
+
+Dark Tower Linux AMD64 passes shared runtime diagnosis and guest launch at master `ff0e58a2b`.
+The signed fixture loads a private sibling, rejects it when missing, and repairs it offline.
+The real guest prints `ready` after the original package moves out of the input directory.
+[Task 01 verification and checksums](tasks/01-private-libkrun/task.md#dark-tower-shared-runtime-verification)

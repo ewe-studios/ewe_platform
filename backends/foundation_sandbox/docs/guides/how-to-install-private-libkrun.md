@@ -72,3 +72,14 @@ The test starts a loopback release service and uses a temporary signing key.
 Use the commands above for a normal installation.
 
 The [local sandbox guide](how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos) lists the guest and kernel requirements.
+
+### Linux shared runtime verification
+
+On 15 December 2026, Dark Tower Linux AMD64 passes diagnosis and guest launch in shared mode.
+Use a preview operator with the verified shared fallback. A static package covers a separate path.
+Both commands load libkrun and firmware from the active infrastructure directory.
+The guest prints `ready` after the original extracted package moves out of the input directory.
+
+A signed loopback fixture checks a shared library that needs a private sibling.
+Diagnosis names the missing sibling. Offline repair restores it.
+See the [Task 01 verification record](../../../../.workbenches/sandbox-agent-closure/tasks/01-private-libkrun/task.md#dark-tower-shared-runtime-verification) for revisions and checksums.

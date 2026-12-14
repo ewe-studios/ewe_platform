@@ -122,6 +122,36 @@ Record the actual loaded paths for the operator, firmware, and private dependenc
 Interrupt an upgrade before activation. Repeat doctor and boot with the previous installation.
 Check that an invalid signature or digest also preserves the working installation.
 
+## Dark Tower shared runtime verification
+
+On 15 December 2026, Linux AMD64 passes at master revision `ff0e58a2b`.
+The first pass uses the approved topic revision `33ded755b`.
+The operator uses the shared runtime loader for libkrun.
+
+The signed loopback fixture installs a test library that needs a private sibling.
+Diagnosis opens the sibling from the active private generation and reports nine virtual processors.
+Remove the sibling. Diagnosis rejects the exact missing path. Offline installation restores it.
+
+A second signed fixture installs the real 0.0.9 shared libkrun and firmware.
+The tagged installer verifies the archive and its internal checksums.
+The proof moves the extracted input before it runs diagnosis and guest launch.
+Both commands load the same private runtime files through the operator. The guest prints `ready` and stops.
+Both traces show absolute paths under the active private generation.
+The commands start with no loader search variables.
+The real library uses the Linux system runtimes. The signed test library verifies the private transitive dependency.
+
+| Verified file | SHA-256 digest |
+| --- | --- |
+| Master operator | `00c2488bd820097d2b53b60dc6d629b82d12d90a7eef3fd35bce32378629b106` |
+| 0.0.9 shared libkrun | `7eb2f00d3afd760235ab267a8ab6df13ab717f07be194d3e2cdfbb1aa3eb9275` |
+| 0.0.9 firmware | `6942d3ed31c2ed75ab95158bbb289eaf0db9efd97838bb84c4c78a5d2be82b0e` |
+| Master proof log | `b87434183ce0fb5801b201ac137c446e4072603c10ef359c88fbb90e9c3974c5` |
+| Filtered trace from both revisions | `9db70cdc7a780567b8b1944c39386a6c799866dab0fed0d66a0368522b916e81` |
+
+The loader, diagnostic command, boot command, and package sources match integration revision `23031952f`.
+The workspace dependency graph changes on that revision. The Linux runtime result covers the exact master build.
+See the [private runtime guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-private-libkrun.md#linux-shared-runtime-verification).
+
 ## Done when
 
 - A fresh worker verifies Linux, macOS, and Windows checks and records package versions and results.

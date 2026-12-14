@@ -395,3 +395,10 @@ The existing Sandbox E2E workflow requires a runner with Kernel-based Virtual Ma
 The native test uses the Dark Tower local network address from the configured Secure Shell helper.
 The EweStore mount has space even when the home filesystem is full.
 A scoped process check finds no Firecracker monitor in the test lane after the run.
+
+## Task 01 shared libkrun on Dark Tower
+
+The real Linux shared libkrun uses the Linux system runtimes and loads verified private firmware.
+A signed test library adds the private sibling that the real library does not need.
+The checks separate successful hardware boot from private transitive dependency resolution.
+The same operator and active runtime generation serve diagnosis and guest launch without loader search variables.

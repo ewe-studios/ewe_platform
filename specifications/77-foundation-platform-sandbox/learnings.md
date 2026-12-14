@@ -3297,3 +3297,9 @@ The Dark Tower test uses the verified Firecracker 1.18.0 executable and a static
 It keeps the build and temporary files on the EweStore drive.
 The home filesystem has 64 kibibytes free. EweStore is a separate mount with 20 gibibytes free after the restart test.
 The test uses its own sandbox records and cleans up both guest monitors.
+
+## Shared libkrun on Dark Tower
+
+The verified private generation supplies the firmware and shared library to the probe and guest launch.
+The real Linux library needs no private sibling. The signed test library checks that dependency separately.
+A trace verifies the absolute paths after the original extracted package moves.

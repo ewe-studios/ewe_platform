@@ -2346,3 +2346,9 @@ It stops the first guest. The second monitor stays live, and its guest answers a
 The test stops the second guest and leaves no recovery run directory or monitor in its test lane.
 The hosted check passes at the same source revision. Both checks use direct guests without published services.
 [Hosted restart result](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441/job/151800186990)
+
+## Shared libkrun on Dark Tower on 15 December 2026
+
+Linux AMD64 passes diagnosis and real guest launch with a private shared runtime at master `ff0e58a2b`.
+The signed test library also passes private sibling diagnosis, missing file rejection, and offline repair.
+[Private runtime guide](../../backends/foundation_sandbox/docs/guides/how-to-install-private-libkrun.md#linux-shared-runtime-verification)
