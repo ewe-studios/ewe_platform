@@ -210,7 +210,7 @@ async fn forms_keyboard_questionnaire_focuses_the_first_invalid_answer() {
         desktop.named_text("review-recipient-error").as_deref(),
         Some("Answer this question")
     );
-    assert!(state.lock().unwrap().accepted.is_empty());
+    assert_eq!(state.lock().unwrap().accepted, Vec::<Vec<String>>::new());
     for key in ["a", "d", "a", "enter"] {
         desktop.press_key(key);
     }
@@ -256,10 +256,10 @@ async fn forms_keyboard_time_digits_commit_once_and_optionally_advance() {
         assert!(desktop.focus_named("appointment-hour"));
         desktop.press_key("2");
         desktop.press_key("9");
-        assert!(state.lock().unwrap().changes.is_empty());
+        assert_eq!(state.lock().unwrap().changes, Vec::<String>::new());
         assert_eq!(desktop.focused_name().as_deref(), Some("appointment-hour"));
         desktop.press_key("1");
-        assert!(state.lock().unwrap().changes.is_empty());
+        assert_eq!(state.lock().unwrap().changes, Vec::<String>::new());
         desktop.press_key("4");
         assert_eq!(state.lock().unwrap().changes, ["hour:14"]);
         let expected = if auto_advance {

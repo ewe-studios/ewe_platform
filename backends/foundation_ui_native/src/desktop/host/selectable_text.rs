@@ -62,8 +62,8 @@ pub(super) fn render(
         styled = styled.with_highlights([(
             range,
             HighlightStyle {
-                background_color: Some(gpui::rgb(0x2457C5).into()),
-                color: Some(gpui::white().into()),
+                background_color: Some(gpui::rgb(0x0024_57C5).into()),
+                color: Some(gpui::white()),
                 ..Default::default()
             },
         )]);

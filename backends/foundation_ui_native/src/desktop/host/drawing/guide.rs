@@ -107,9 +107,9 @@ impl Guides {
     ) -> Stateful<Div> {
         if let Some(datum) = self.selected(surface) {
             let (background, foreground) = if dark {
-                (0x1C2030, 0xFFFFFF)
+                (0x001C_2030, 0x00FF_FFFF)
             } else {
-                (0xFFFFFF, 0x222534)
+                (0x00FF_FFFF, 0x0022_2534)
             };
             view = view.aria_description(datum.label.clone()).child(
                 div()
@@ -209,9 +209,9 @@ pub(super) fn paint(
     dark: bool,
 ) {
     let color = if dark {
-        gpui::rgba(0xE4EAF4AA)
+        gpui::rgba(0xE4EA_F4AA)
     } else {
-        gpui::rgba(0x25364CAA)
+        gpui::rgba(0x2536_4CAA)
     };
     let vertical = Bounds::new(point(at.x, bounds.top()), size(px(1.0), bounds.size.height));
     let horizontal = Bounds::new(point(bounds.left(), at.y), size(bounds.size.width, px(1.0)));
@@ -266,5 +266,5 @@ fn mark_center(commands: &[DrawingCommand]) -> Option<[f32; 2]> {
         right = right.max(x);
         bottom = bottom.max(y);
     }
-    (right >= left && bottom >= top).then_some([(left + right) * 0.5, (top + bottom) * 0.5])
+    (right >= left && bottom >= top).then_some([left.midpoint(right), top.midpoint(bottom)])
 }

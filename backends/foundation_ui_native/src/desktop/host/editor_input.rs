@@ -73,7 +73,7 @@ impl Draft {
 
     fn sync(&mut self, current: &str) {
         if self.text != current {
-            self.text = current.to_owned();
+            current.clone_into(&mut self.text);
             self.selection = Selection::at(current.len());
             self.undo.clear();
             self.redo.clear();

@@ -34,6 +34,10 @@ struct ContentIndex;
 
 #[foundation_ui_runtime::view_defaults(name = "desktop_content_fixture")]
 impl RenderPlatform for ContentIndex {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The test action applies its frame without asynchronous I/O"
+    )]
     async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
         let fixture = ctx.get::<Fixture>().expect("Content fixture");
         let mount = full_view_with_mount(ctx, ctx.receiver(), &fixture.root, None::<&()>)?;
@@ -62,6 +66,10 @@ struct Feedback;
 
 #[foundation_ui_runtime::view_defaults(name = "desktop_content_feedback")]
 impl RenderPlatform for Feedback {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The test action applies its frame without asynchronous I/O"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         assert_eq!(event.event_name, "tap");
         let fixture = ctx.get::<Fixture>().expect("Content fixture");
@@ -74,6 +82,10 @@ struct CopyDraft;
 
 #[foundation_ui_runtime::view_defaults(name = "desktop_content_copy")]
 impl RenderPlatform for CopyDraft {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The test action applies its frame without asynchronous I/O"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         let fixture = ctx.get::<Fixture>().expect("Content fixture");
         let control = Clipboard::new("copy-draft", "Copy draft", COPY);

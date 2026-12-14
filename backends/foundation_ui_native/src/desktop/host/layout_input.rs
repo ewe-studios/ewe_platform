@@ -36,7 +36,7 @@ impl Render for DragPreview {
             .px_2()
             .py_1()
             .rounded_md()
-            .bg(gpui::rgb(0x2457C5))
+            .bg(gpui::rgb(0x0024_57C5))
             .text_color(gpui::white())
             .child(self.0.clone())
     }
@@ -94,7 +94,7 @@ pub(super) fn bind_drag_and_drop(
                         if drag.kind == kind {
                             if let Some(surface) = surface.upgrade() {
                                 let mut event = event.clone();
-                                event.value = drag.value.clone();
+                                event.value.clone_from(&drag.value);
                                 surface.update(cx, |surface, cx| {
                                     surface.activate(action.clone(), event, window, cx);
                                 });
@@ -156,7 +156,13 @@ fn size_at(drag: &DividerGesture, range: SliderRange, at: Pixels) -> u32 {
     let value = (f64::from(drag.start) + f64::from(shift))
         .round()
         .clamp(f64::from(range.min()), f64::from(range.max()));
-    range.snap(value as u32)
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "The rounded value is clamped to the valid u32 divider range"
+    )]
+    let value = value as u32;
+    range.snap(value)
 }
 
 pub(super) fn move_splitter(
@@ -186,7 +192,12 @@ pub(super) fn preview(surface: &Surface, pane: &DesktopNode) -> Option<(Splitter
         .children()
         .iter()
         .find(|node| ButtonFocusKey::from(*node) == drag.key)?;
-    Some((splitter_axis(divider)?, px(drag.value as f32)))
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "The pane size is converted to GPUI pixel precision"
+    )]
+    let size = px(drag.value as f32);
+    Some((splitter_axis(divider)?, size))
 }
 
 pub(super) fn splitter(
@@ -210,7 +221,7 @@ pub(super) fn splitter(
         .flex_shrink_0()
         .min_h_4()
         .min_w_4()
-        .bg(gpui::rgb(0x8190A8));
+        .bg(gpui::rgb(0x0081_90A8));
     view = match axis {
         SplitterAxis::Horizontal => view.w_4().h_full().cursor_col_resize(),
         SplitterAxis::Vertical => view.h_4().w_full().cursor_row_resize(),

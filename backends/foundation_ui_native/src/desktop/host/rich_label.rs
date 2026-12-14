@@ -11,7 +11,7 @@ use crate::desktop::keyboard::has_class;
 pub(super) fn render(view: Stateful<Div>, node: &DesktopNode, dark: bool) -> AnyElement {
     let highlight = HighlightStyle {
         font_weight: Some(FontWeight::SEMIBOLD),
-        background_color: Some(rgb(if dark { 0x253f63 } else { 0xe4edff }).into()),
+        background_color: Some(rgb(if dark { 0x0025_3f63 } else { 0x00e4_edff }).into()),
         ..Default::default()
     };
     let mut text = String::new();

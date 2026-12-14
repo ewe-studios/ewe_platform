@@ -67,31 +67,7 @@ pub(super) fn render(
                     #[cfg(feature = "desktop-headless-tests")]
                     let mut points = Vec::new();
                     for command in &mark.commands {
-                        let endpoint = match *command {
-                            DrawingCommand::Move(to) => {
-                                let to = project(bounds, to);
-                                path.move_to(to);
-                                Some(to)
-                            }
-                            DrawingCommand::Line(to) => {
-                                let to = project(bounds, to);
-                                path.line_to(to);
-                                Some(to)
-                            }
-                            DrawingCommand::Cubic(first, second, to) => {
-                                let to = project(bounds, to);
-                                path.cubic_bezier_to(
-                                    to,
-                                    project(bounds, first),
-                                    project(bounds, second),
-                                );
-                                Some(to)
-                            }
-                            DrawingCommand::Close => {
-                                path.close();
-                                None
-                            }
-                        };
+                        let endpoint = append_command(&mut path, bounds, command);
                         #[cfg(feature = "desktop-headless-tests")]
                         points.extend(endpoint);
                         #[cfg(not(feature = "desktop-headless-tests"))]
@@ -108,7 +84,7 @@ pub(super) fn render(
                             }
                         }
                         Err(error) => {
-                            tracing::warn!(mark = %mark.name, %error, "Cannot paint drawing mark")
+                            tracing::warn!(mark = %mark.name, %error, "Cannot paint drawing mark");
                         }
                     }
                 }
@@ -132,6 +108,34 @@ pub(super) fn render(
             .into_any_element()
     } else {
         view.into_any_element()
+    }
+}
+
+fn append_command(
+    path: &mut PathBuilder,
+    bounds: Bounds<Pixels>,
+    command: &DrawingCommand,
+) -> Option<Point<Pixels>> {
+    match *command {
+        DrawingCommand::Move(to) => {
+            let to = project(bounds, to);
+            path.move_to(to);
+            Some(to)
+        }
+        DrawingCommand::Line(to) => {
+            let to = project(bounds, to);
+            path.line_to(to);
+            Some(to)
+        }
+        DrawingCommand::Cubic(first, second, to) => {
+            let to = project(bounds, to);
+            path.cubic_bezier_to(to, project(bounds, first), project(bounds, second));
+            Some(to)
+        }
+        DrawingCommand::Close => {
+            path.close();
+            None
+        }
     }
 }
 

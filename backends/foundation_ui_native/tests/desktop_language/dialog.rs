@@ -48,6 +48,10 @@ struct DialogIndex;
 
 #[foundation_ui_runtime::view_defaults(name = "dialog_fixture_index")]
 impl RenderPlatform for DialogIndex {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The test action applies its frame without asynchronous I/O"
+    )]
     async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
         let draft = draft("");
         let opener = Button::new("dialog-open", "Publish", "host:dialog_fixture_open").render(true);
@@ -78,6 +82,10 @@ struct EnterDraft;
 
 #[foundation_ui_runtime::view_defaults(name = "dialog_fixture_draft")]
 impl RenderPlatform for EnterDraft {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The test action applies its frame without asynchronous I/O"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         let fixture = ctx.get::<Fixture>().expect("Dialog fixture");
         let mount = fixture.mount.lock().expect("Mount lock");
@@ -99,6 +107,10 @@ struct OpenDialog;
 
 #[foundation_ui_runtime::view_defaults(name = "dialog_fixture_open")]
 impl RenderPlatform for OpenDialog {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The test action applies its frame without asynchronous I/O"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         set_dialog(ctx, "dialog-open", &event, true)
     }
@@ -108,6 +120,10 @@ struct CloseDialog;
 
 #[foundation_ui_runtime::view_defaults(name = "dialog_fixture_close")]
 impl RenderPlatform for CloseDialog {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The test action applies its frame without asynchronous I/O"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         assert_eq!(event.input_value, "keep-draft");
         set_dialog(ctx, "dialog-cancel", &event, false)

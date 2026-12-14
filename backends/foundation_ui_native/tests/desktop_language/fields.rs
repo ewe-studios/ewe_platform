@@ -274,7 +274,7 @@ async fn desktop_otp_submits_through_headless_key_events() {
     for key in ["0", "0", "9", "4", "1", "enter"] {
         desktop.press_key(key);
     }
-    assert!(clipboard_records(&core).is_empty());
+    assert_eq!(clipboard_records(&core), Vec::<String>::new());
     desktop.press_key("2");
     desktop.press_key("enter");
     assert_eq!(clipboard_records(&core), ["009412"]);

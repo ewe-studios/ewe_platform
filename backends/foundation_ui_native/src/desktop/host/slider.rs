@@ -50,18 +50,26 @@ pub(super) fn render(
     let measured = Rc::clone(&bounds);
     let measure = canvas(
         move |bounds, _, _| measured.set(Some(bounds)),
-        |_, _, _, _| {},
+        |_, (), _, _| {},
     )
     .absolute()
     .size_full();
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "The normalized scale fraction is painted at GPUI pixel precision"
+    )]
     let start = scale.position(range, first) as f32;
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "The normalized scale fraction is painted at GPUI pixel precision"
+    )]
     let end = scale.position(range, last) as f32;
     let track = div()
         .relative()
         .w_full()
         .h_2()
         .rounded_full()
-        .bg(rgb(0x8190A8))
+        .bg(rgb(0x0081_90A8))
         .child(
             div()
                 .absolute()
@@ -69,7 +77,7 @@ pub(super) fn render(
                 .w(relative((end - start).abs()))
                 .h_full()
                 .rounded_full()
-                .bg(rgb(0x2457C5)),
+                .bg(rgb(0x0024_57C5)),
         );
     let frame = style::apply(
         view.relative().flex().items_center().w_full().h_7(),
@@ -89,12 +97,13 @@ pub(super) fn render(
                     .iter()
                     .zip(values.iter().copied())
                     .map(|(thumb, value)| {
+                        #[expect(clippy::cast_possible_truncation, reason = "The normalized thumb fraction is painted at GPUI pixel precision")]
                         let fraction = scale.position(range, value) as f32;
                         let dot = div()
                             .size_4()
                             .rounded_full()
                             .border_1()
-                            .border_color(rgb(0x2457C5))
+                            .border_color(rgb(0x0024_57C5))
                             .bg(white());
                         let element = div()
                             .id(thumb.id() as usize)
@@ -178,7 +187,7 @@ fn bind_thumb(
         thumb = thumb.on_a11y_action(action, move |_, window, cx| {
             if let Some(surface) = surface.upgrade() {
                 surface.update(cx, |surface, cx| {
-                    dispatch(surface, &node, range.advance(value, increase), window, cx)
+                    dispatch(surface, &node, range.advance(value, increase), window, cx);
                 });
             }
         });

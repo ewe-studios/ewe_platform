@@ -54,6 +54,10 @@ struct Reference;
 
 #[foundation_ui_runtime::view_defaults(name = "desktop_reference_control")]
 impl RenderPlatform for Reference {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "The fixture maps the independent controls to one typed action route"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         let &probe = ctx
             .get::<Probe>()
@@ -63,7 +67,7 @@ impl RenderPlatform for Reference {
             .get::<Mutex<String>>()
             .expect("Load the committed value");
         if !event.event_name.is_empty() {
-            *state.lock().unwrap() = event.input_value.clone();
+            state.lock().unwrap().clone_from(&event.input_value);
             ctx.get::<AtomicUsize>()
                 .unwrap()
                 .fetch_add(1, Ordering::Relaxed);

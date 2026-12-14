@@ -193,7 +193,7 @@ impl RenderPlatform for Command {
                 "preview-palette" => {
                     state
                         .colors
-                        .preview(ThemePalette::new("ink", "Ink", "ink-palette"))
+                        .preview(ThemePalette::new("ink", "Ink", "ink-palette"));
                 }
                 "apply-palette" => {
                     assert!(state.colors.apply());
@@ -324,14 +324,14 @@ async fn palette_and_description_list_update_native_paint_without_changing_the_p
             "Expected color {value:06x} for {name}"
         );
     };
-    painted(&mut host, "painted-sample", 0x762145);
-    painted(&mut host, "painted-shell", 0x762145);
+    painted(&mut host, "painted-sample", 0x0076_2145);
+    painted(&mut host, "painted-shell", 0x0076_2145);
     assert!(host.enter_named("preview-palette"));
-    painted(&mut host, "painted-sample", 0x234987);
-    painted(&mut host, "painted-shell", 0x762145);
+    painted(&mut host, "painted-sample", 0x0023_4987);
+    painted(&mut host, "painted-shell", 0x0076_2145);
     assert_eq!(host.focused_name().as_deref(), Some("preview-palette"));
     assert!(host.enter_named("apply-palette"));
-    painted(&mut host, "painted-shell", 0x234987);
+    painted(&mut host, "painted-shell", 0x0023_4987);
 
     let horizontal = host.named_bounds("workspace-owner").unwrap();
     assert!(host.enter_named("change-layout"));

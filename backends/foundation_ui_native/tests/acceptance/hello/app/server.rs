@@ -24,10 +24,10 @@ mod application;
 mod web;
 use application::{greeting_update, Error, IndexView, LIVE_ROUTE, STREAM_ID};
 
-fn publish_input(ctx: Ctx, channel: LiveChannel) -> Result<(), Error> {
+fn publish_input(ctx: &Ctx, channel: &LiveChannel) -> Result<(), Error> {
     let publisher = channel.sender();
     for line in io::stdin().lock().lines() {
-        publisher.push_messages(greeting_update(&ctx, &line?)?)?;
+        publisher.push_messages(greeting_update(ctx, &line?)?)?;
     }
     Ok(())
 }
@@ -77,7 +77,7 @@ fn main() -> Result<(), Error> {
     )?;
     if input {
         std::thread::spawn(move || {
-            if let Err(error) = publish_input(ctx, channel) {
+            if let Err(error) = publish_input(&ctx, &channel) {
                 eprintln!("Publish Hello update: {error}");
             }
         });

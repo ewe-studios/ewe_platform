@@ -19,6 +19,10 @@ const TRACK_PADDING: f32 = 2.0;
 const MIN_THUMB_LENGTH: f32 = 18.0;
 
 #[derive(Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each axis has a separate enable flag and independent placement"
+)]
 pub(super) struct Axes {
     pub(super) horizontal: bool,
     pub(super) vertical: bool,
@@ -82,7 +86,7 @@ fn geometry(
     handle: &ScrollHandle,
     viewport: Bounds<Pixels>,
     axis: Axis,
-    axes: Axes,
+    placement: Axes,
     corner: Pixels,
 ) -> Option<Geometry> {
     let maximum = axis.coordinate(handle.max_offset());
@@ -94,17 +98,17 @@ fn geometry(
     if maximum <= px(0.0) || track_length <= px(0.0) {
         return None;
     }
-    let thumb_length = (track_length * (length / (length + maximum)) as f32)
+    let thumb_length = (track_length * (length / (length + maximum)))
         .max(px(MIN_THUMB_LENGTH))
         .min(track_length);
     let travel = track_length - thumb_length;
     let fraction = (-axis.coordinate(handle.offset()) / maximum).clamp(0.0, 1.0);
-    let displacement = travel * fraction as f32;
+    let displacement = travel * fraction;
     let cross = px(TRACK_WIDTH - TRACK_PADDING);
     let (track, thumb) = match axis {
         Axis::Horizontal => {
-            let before = if axes.left { corner } else { px(0.0) };
-            let y = if axes.top {
+            let before = if placement.left { corner } else { px(0.0) };
+            let y = if placement.top {
                 viewport.top() + px(TRACK_PADDING)
             } else {
                 viewport.bottom() - px(TRACK_WIDTH)
@@ -119,8 +123,8 @@ fn geometry(
             )
         }
         Axis::Vertical => {
-            let before = if axes.top { corner } else { px(0.0) };
-            let x = if axes.left {
+            let before = if placement.top { corner } else { px(0.0) };
+            let x = if placement.left {
                 viewport.left() + px(TRACK_PADDING)
             } else {
                 viewport.right() - px(TRACK_WIDTH)
@@ -149,9 +153,13 @@ fn drag_offset(geometry: Geometry, drag: &Drag, at: Point<Pixels>) -> Pixels {
         return drag.offset;
     }
     let shift = geometry.axis.coordinate(at) - drag.origin;
-    drag.offset - geometry.maximum * (shift / geometry.travel) as f32
+    drag.offset - geometry.maximum * (shift / geometry.travel)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "Scrollbar attachment keeps pointer handlers and their shared drag state at one entry point"
+)]
 pub(super) fn attach(
     content: AnyElement,
     axes: Axes,
@@ -183,8 +191,8 @@ pub(super) fn attach(
         },
         move |_, bars, window, _| {
             for bar in bars.into_iter().flatten() {
-                window.paint_quad(fill(bar.track, gpui::rgba(0x8190A85C)));
-                window.paint_quad(fill(bar.thumb, gpui::rgb(0x526781)));
+                window.paint_quad(fill(bar.track, gpui::rgba(0x8190_A85C)));
+                window.paint_quad(fill(bar.thumb, gpui::rgb(0x0052_6781)));
                 let press = weak.clone();
                 let movement = weak.clone();
                 let release = weak.clone();
@@ -319,10 +327,10 @@ fn scroll_by_key(handle: &ScrollHandle, axes: Axes, key: &str) -> bool {
         "up" if axes.vertical => Axis::Vertical.update_offset(handle, offset.y + px(24.0)),
         "down" if axes.vertical => Axis::Vertical.update_offset(handle, offset.y - px(24.0)),
         "pageup" if axes.vertical => {
-            Axis::Vertical.update_offset(handle, offset.y + viewport.height)
+            Axis::Vertical.update_offset(handle, offset.y + viewport.height);
         }
         "pagedown" if axes.vertical => {
-            Axis::Vertical.update_offset(handle, offset.y - viewport.height)
+            Axis::Vertical.update_offset(handle, offset.y - viewport.height);
         }
         _ => return false,
     }

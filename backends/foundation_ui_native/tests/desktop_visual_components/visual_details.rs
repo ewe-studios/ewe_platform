@@ -150,7 +150,7 @@ fn inline_search_fixture() -> Html {
     let glyph = Icon::new("search-glyph", "")
         .render_inline(vec![DrawingMark {
             name: "lens".into(),
-            color: 0x28354BFF,
+            color: 0x2835_4BFF,
             stroke_width: 0.08,
             commands: vec![
                 DrawingCommand::Move([0.25, 0.25]),

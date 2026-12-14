@@ -31,6 +31,10 @@ struct Index;
 
 #[foundation_ui_runtime::view_defaults(name = "desktop_virtual_list_index")]
 impl RenderPlatform for Index {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The test action applies its frame without asynchronous I/O"
+    )]
     async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
         let state = ctx.get::<Mutex<Fixture>>().expect("Virtual list fixture");
         let mut state = state.lock().expect("Virtual list lock");
@@ -45,6 +49,10 @@ struct ChangeRange;
 
 #[foundation_ui_runtime::view_defaults(name = "desktop_virtual_list_range")]
 impl RenderPlatform for ChangeRange {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The test action applies its frame without asynchronous I/O"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         let state = ctx.get::<Mutex<Fixture>>().expect("Virtual list fixture");
         let mut guard = state.lock().expect("Virtual list lock");
@@ -101,7 +109,7 @@ async fn desktop_virtual_list_wheel_loads_the_named_range_and_keeps_selection() 
         desktop.scroll_event(ScrollEvent {
             position: point(px(40.), px(40.)),
             delta: ScrollDelta::Pixels(point(px(0.), px(distance))),
-            modifiers: Default::default(),
+            modifiers: gpui::Modifiers::default(),
             touch_phase: TouchPhase::Moved,
             source: ScrollSource::Pointer,
         });

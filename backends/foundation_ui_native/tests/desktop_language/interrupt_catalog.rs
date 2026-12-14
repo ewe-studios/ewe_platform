@@ -1,4 +1,4 @@
-//! Check the desktop Sheet, AlertDialog, and Notification catalog actions.
+//! Check the desktop Sheet, `AlertDialog`, and Notification catalog actions.
 
 use std::sync::Mutex;
 

@@ -96,7 +96,7 @@ impl TimeEntry {
                 TimeDigitRoute::Focus(node.id())
             }));
         }
-        event.event_name = "time-digit".to_owned();
+        "time-digit".clone_into(&mut event.event_name);
         event.value = format!("{}:{value:02}", event.value);
         Some(TimeDigitRoute::Set {
             action: action.to_owned(),
@@ -136,7 +136,7 @@ pub(super) fn time_key(root: &DesktopNode, focused: u32, key: &str) -> Option<Ti
     match key {
         "up" | "down" => {
             let (action, mut event) = controls[index].tap_action()?;
-            event.event_name = "time-step".to_owned();
+            "time-step".clone_into(&mut event.event_name);
             event.value = format!("{}:{key}", event.value);
             Some(TimeRoute::Step(action.to_owned(), event))
         }

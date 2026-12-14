@@ -152,7 +152,7 @@ async fn catalog_actions_editor_diff_scroll_keeps_the_paired_lines_aligned() {
         desktop.scroll_event(ScrollEvent {
             position: point(old.center().x, px(50.)),
             delta: ScrollDelta::Pixels(point(px(0.), px(-64.))),
-            modifiers: Default::default(),
+            modifiers: gpui::Modifiers::default(),
             touch_phase: TouchPhase::Moved,
             source: ScrollSource::Pointer,
         });

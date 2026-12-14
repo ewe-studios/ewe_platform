@@ -27,8 +27,8 @@ pub(super) fn value<'a>(
 ) -> Option<&'a str> {
     node.classes()
         .split_whitespace()
-        .filter_map(|class| utilities.get(class)?.get(property))
-        .last()
+        .rev()
+        .find_map(|class| utilities.get(class)?.get(property))
         .map(|values| values[usize::from(dark)].as_str())
 }
 
@@ -74,7 +74,7 @@ pub(super) fn underline_tab<E: Styled + gpui::StatefulInteractiveElement>(
 ) -> E {
     let accent = value(node, utilities, "accent-color", dark)
         .and_then(|text| Rgba::try_from(text).ok())
-        .unwrap_or_else(|| gpui::rgb(0x2457C5));
+        .unwrap_or_else(|| gpui::rgb(0x0024_57C5));
     let element = element.border_b(px(3.0)).aria_toggled(if selected {
         Toggled::True
     } else {

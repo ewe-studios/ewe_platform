@@ -47,7 +47,7 @@ async fn desktop_carousel_swipe_dispatches_once_on_completion() {
         host.scroll_event(ScrollEvent {
             position,
             delta: ScrollDelta::Pixels(point(px(x), px(y))),
-            modifiers: Default::default(),
+            modifiers: gpui::Modifiers::default(),
             touch_phase,
             source,
         });

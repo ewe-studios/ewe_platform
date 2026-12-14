@@ -18,6 +18,7 @@ pub struct HeadlessDesktop(TestAppWindow<Surface>);
 
 impl HeadlessDesktop {
     /// Return the last painted path endpoints for a named mark.
+    #[must_use]
     pub fn plot_mark_points(&self, plot: &str, mark: &str) -> Option<Vec<gpui::Point<Pixels>>> {
         self.0.read(|surface, _| {
             surface
@@ -29,6 +30,7 @@ impl HeadlessDesktop {
     }
 
     /// Read the named value selected on a chart.
+    #[must_use]
     pub fn plot_guide_label(&self, plot: &str) -> Option<String> {
         self.0.read(|surface, _| {
             let choice = surface.plot_guides.get(plot)?;
@@ -105,13 +107,15 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
         theme: GeneratedTheme,
     ) -> Self {
+        let utilities = Rc::new(theme.native_style_values());
+        drop(theme);
         Self::open_fixture(
             view,
             core,
             viewport,
             None,
             super::route_history::DEFAULT_CAPACITY,
-            Rc::new(theme.native_style_values()),
+            utilities,
         )
     }
 
@@ -125,13 +129,15 @@ impl HeadlessDesktop {
         launch: &LaunchAssets,
         local: bool,
     ) -> Self {
+        let utilities = Rc::new(theme.native_style_values());
+        drop(theme);
         let mut host = Self::open_fixture(
             view,
             core,
             viewport,
             launch.image_paths_for(local),
             launch.route_history_capacity,
-            Rc::new(theme.native_style_values()),
+            utilities,
         );
         if launch.reduce_motion {
             host.set_reduce_motion(true);
@@ -178,12 +184,14 @@ impl HeadlessDesktop {
     }
 
     /// Read the text painted in place of a named image that cannot load.
+    #[must_use]
     pub fn image_fallback(&self, name: &str) -> Option<String> {
         self.0
             .read(|surface, _| surface.image_fallbacks.borrow().get(name).cloned())
     }
 
     /// Read the current resource key for a named image.
+    #[must_use]
     pub fn image_source(&self, name: &str) -> Option<String> {
         self.0.read(|surface, _| {
             named(surface.view.root(), name)?
@@ -193,6 +201,7 @@ impl HeadlessDesktop {
     }
 
     /// Resolve one image key through the mounted view's configured registry.
+    #[must_use]
     pub fn resolved_image_path(&self, name: &str) -> Option<Arc<std::path::Path>> {
         self.0.read(|surface, _| {
             image_path(
@@ -360,22 +369,26 @@ impl HeadlessDesktop {
     }
 
     /// Read the rectangles painted in the current simulated frame.
+    #[must_use]
     pub fn painted_quads(&mut self) -> Vec<gpui::Quad> {
         self.0.update(|_, window, _| window.painted_quads())
     }
 
     /// Return the device scale used by the simulated window.
+    #[must_use]
     pub fn scale_factor(&mut self) -> f32 {
         self.0.update(|_, window, _| window.scale_factor())
     }
 
     /// Read the value of a visible named control.
+    #[must_use]
     pub fn named_value(&self, name: &str) -> Option<String> {
         self.0
             .read(|surface, _| named(surface.view.root(), name)?.value().map(str::to_owned))
     }
 
     /// Read the current native text edit, including an uncommitted draft.
+    #[must_use]
     pub fn draft_value(&self, name: &str) -> Option<String> {
         self.0.read(|surface, _| {
             let node = named(surface.view.root(), name)?;
@@ -384,6 +397,7 @@ impl HeadlessDesktop {
     }
 
     /// Read the expanded state of a visible named control.
+    #[must_use]
     pub fn named_expanded(&self, name: &str) -> Option<bool> {
         self.0
             .read(|surface, _| named(surface.view.root(), name)?.expanded_state())
@@ -447,12 +461,16 @@ impl HeadlessDesktop {
     }
 
     /// Return the measured bounds of one named element in the last drawn frame.
+    #[must_use]
     pub fn named_bounds(&self, name: &str) -> Option<Bounds<Pixels>> {
         self.0
             .read(|surface, _| surface.measured_bounds.borrow().get(name).copied())
     }
 
     /// Set the offset in a named viewport and draw its next frame.
+    ///
+    /// # Panics
+    /// Panics when the named viewport has no mounted scroll handle.
     pub fn scroll_to_offset(&mut self, name: &str, offset: Pixels) {
         self.0.update(|surface, _, cx| {
             let node = named(surface.view.root(), name).expect("Named viewport");
@@ -467,6 +485,9 @@ impl HeadlessDesktop {
     }
 
     /// Apply a verified update through the same path the desktop uses for action replies.
+    ///
+    /// # Errors
+    /// Returns an error if the frame or its update is invalid.
     pub fn apply_frame(
         &mut self,
         frame: &foundation_ui_wire::OwnedFrame,
@@ -571,7 +592,7 @@ impl Element for MeasureElement {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        _: &mut (),
+        (): &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {
@@ -584,8 +605,8 @@ impl Element for MeasureElement {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
-        _: &mut (),
-        _: &mut (),
+        (): &mut (),
+        (): &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {

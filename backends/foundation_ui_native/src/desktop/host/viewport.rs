@@ -135,11 +135,16 @@ fn collect_jumps(
         if let Some(row) = spec.jump.filter(|&row| row < spec.total) {
             next.insert(name.to_owned(), row);
             if previous.get(name) != Some(&row) {
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "Virtual row offsets are measured in GPUI pixel coordinates"
+                )]
+                let inset = px(-(row as f32) * spec.height);
                 restores.insert(
                     node.id(),
                     Restore {
                         row: None,
-                        inset: px(-(row as f32) * spec.height),
+                        inset,
                         horizontal: None,
                     },
                 );
@@ -212,7 +217,7 @@ impl Element for RestoreElement {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
-        _: &mut (),
+        (): &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {
@@ -244,7 +249,17 @@ impl Element for RestoreElement {
             if height <= 0. || spec.total == 0 {
                 return;
             }
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "The viewport start rounds down and saturates at the row boundaries"
+            )]
             let first = ((offset / spec.height).floor() as usize).min(spec.total - 1);
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "The viewport end rounds up and saturates at the row boundaries"
+            )]
             let end = (((offset + height) / spec.height).ceil() as usize)
                 .min(spec.total)
                 .min(first.saturating_add(spec.limit));
@@ -269,8 +284,8 @@ impl Element for RestoreElement {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
-        _: &mut (),
-        _: &mut (),
+        (): &mut (),
+        (): &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {

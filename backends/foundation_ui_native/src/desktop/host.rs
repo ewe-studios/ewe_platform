@@ -443,6 +443,10 @@ pub fn run_frame(
     })
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "Window startup and cleanup share the launch state and error handling"
+)]
 fn run_window<F>(
     options: WindowOptions,
     theme: GeneratedTheme,
@@ -537,7 +541,7 @@ where
                             let surface = content.mount(
                                 utilities,
                                 paths,
-                                server_paths,
+                                server_paths.as_ref(),
                                 launch.route_history_capacity,
                                 cx,
                             );
@@ -603,7 +607,7 @@ impl Content {
         self,
         utilities: Rc<NativeStyleValues>,
         image_paths: Option<ImagePathLookup>,
-        server_image_paths: Option<ImagePathLookup>,
+        server_image_paths: Option<&ImagePathLookup>,
         route_history_capacity: NonZeroUsize,
         cx: &mut Context<View>,
     ) -> Entity<Surface> {
@@ -618,7 +622,7 @@ impl Content {
                     route_history_capacity,
                 );
                 surface.mounted = Some(Rc::clone(&mounted));
-                surface.image_paths = server_image_paths.clone();
+                surface.image_paths = server_image_paths.cloned();
                 surface
             });
             regions.insert(
@@ -1384,6 +1388,10 @@ impl Render for View {
 }
 
 impl Render for Surface {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Surface rendering wires the frame and its related event handlers in one pass"
+    )]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let viewport = style::Viewport {
             width: window.viewport_size().width.into(),
@@ -1644,17 +1652,17 @@ fn render_modal(
             .p_5()
             .rounded_lg()
             .bg(if viewport.dark {
-                gpui::rgb(0x242431)
+                gpui::rgb(0x0024_2431)
             } else {
-                gpui::rgb(0xFFFFFF)
+                gpui::rgb(0x00FF_FFFF)
             })
             .text_color(if viewport.dark {
-                gpui::rgb(0xF1F4FB)
+                gpui::rgb(0x00F1_F4FB)
             } else {
-                gpui::rgb(0x17243B)
+                gpui::rgb(0x0017_243B)
             })
             .border_1()
-            .border_color(gpui::rgb(0xDDD1DF)),
+            .border_color(gpui::rgb(0x00DD_D1DF)),
         node,
         &surface.utilities,
         viewport,
@@ -1684,7 +1692,7 @@ fn render_modal(
         .size_full()
         .flex()
         .occlude()
-        .bg(gpui::rgba(0x261A3161));
+        .bg(gpui::rgba(0x261A_3161));
     let edge = node
         .classes()
         .split_ascii_whitespace()
@@ -1739,9 +1747,9 @@ fn element(
             }
             let content = element_content(popup, surface, viewport, direction, cx)?;
             let bg = if viewport.dark {
-                gpui::rgb(0x242431)
+                gpui::rgb(0x0024_2431)
             } else {
-                gpui::rgb(0xFFFFFF)
+                gpui::rgb(0x00FF_FFFF)
             };
             let overlay = div()
                 .id(("foundation-popup", popup.id() as usize))
@@ -1749,7 +1757,7 @@ fn element(
                 .bg(bg)
                 .rounded_md()
                 .border_1()
-                .border_color(gpui::rgb(0x776985))
+                .border_color(gpui::rgb(0x0077_6985))
                 .p_2()
                 .child(content);
             let overlay = overlay_input::pane(overlay, popup, cx).into_any_element();
@@ -1761,6 +1769,14 @@ fn element(
     Some(popup::attach(trigger, popups, direction))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "One node kind dispatch shares styles and accessibility with the installed action handlers"
+)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "Virtual row spacers use GPUI pixel precision"
+)]
 fn element_content(
     node: &DesktopNode,
     surface: &Surface,
@@ -1792,7 +1808,7 @@ fn element_content(
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui::rgba(0x261A3161));
+            .bg(gpui::rgba(0x261A_3161));
         if let Some(name) = node.name() {
             layer = layer.accessibility_id(name.to_owned());
         }
@@ -1830,7 +1846,11 @@ fn element_content(
         node,
         foundation_ui::components::messages::DIFF_CURRENT_CLASS,
     ) {
-        let color = if viewport.dark { 0x29394c } else { 0xdbeafe };
+        let color = if viewport.dark {
+            0x0029_394c
+        } else {
+            0x00db_eafe
+        };
         view = view.bg(gpui::rgb(color));
     }
     if node.kind() == NodeKind::RADIO {
@@ -1874,8 +1894,8 @@ fn element_content(
                 .with_highlights([(
                     selection,
                     gpui::HighlightStyle {
-                        background_color: Some(gpui::rgb(0x2457c5).into()),
-                        color: Some(gpui::white().into()),
+                        background_color: Some(gpui::rgb(0x0024_57c5).into()),
+                        color: Some(gpui::white()),
                         ..Default::default()
                     },
                 )])
@@ -1889,7 +1909,7 @@ fn element_content(
         .then(|| {
             let color = style::value(node, &surface.utilities, "placeholder-color", viewport.dark)
                 .and_then(|color| Rgba::try_from(color).ok())
-                .unwrap_or_else(|| gpui::rgb(0x6e7c94));
+                .unwrap_or_else(|| gpui::rgb(0x006e_7c94));
             render_search_icon(color)
         });
         let mut field = style::apply(
@@ -1897,7 +1917,7 @@ fn element_content(
                 .py_2()
                 .rounded_md()
                 .border_2()
-                .border_color(gpui::rgb(0x776985)),
+                .border_color(gpui::rgb(0x0077_6985)),
             node,
             &surface.utilities,
             viewport,
@@ -2119,11 +2139,9 @@ fn element_content(
             button = button.role(Role::Link);
         } else if super::keyboard::has_class(node, "tabs-responsive-more") {
             button = button.aria_expanded(node.tab_selected().unwrap_or_default());
-        } else if super::keyboard::has_class(node, "disclosure-trigger") {
-            button = button
-                .role(Role::Button)
-                .aria_expanded(node.tab_selected().unwrap_or(false));
-        } else if super::keyboard::has_class(node, "menu-trigger") {
+        } else if super::keyboard::has_class(node, "disclosure-trigger")
+            || super::keyboard::has_class(node, "menu-trigger")
+        {
             button = button
                 .role(Role::Button)
                 .aria_expanded(node.tab_selected().unwrap_or(false));
@@ -2512,7 +2530,7 @@ fn element_content(
         view
     };
     let view = if super::keyboard::has_class(node, "static-table-bordered") {
-        view.border_1().border_color(gpui::rgb(0x8190A8))
+        view.border_1().border_color(gpui::rgb(0x0081_90A8))
     } else {
         view
     };
@@ -2542,9 +2560,11 @@ fn render_responsive_tabs(
 ) -> AnyElement {
     let narrow = style::is_narrow(viewport.width);
     let render = |node| element(node, surface, viewport, direction, cx);
-    let wide_choices = (!narrow)
-        .then(|| tabs.overflow.children())
-        .unwrap_or_default();
+    let wide_choices = if narrow {
+        &[]
+    } else {
+        tabs.overflow.children()
+    };
     let choices = tabs
         .strip
         .children()
@@ -2752,7 +2772,7 @@ fn render_toggle(
     .aria_disabled(!node.is_enabled())
     .child(label);
     if pressed {
-        button = button.bg(gpui::rgb(0x2457C5)).text_color(gpui::white());
+        button = button.bg(gpui::rgb(0x0024_57C5)).text_color(gpui::white());
     }
     if action.is_some() {
         button = button.focusable().tab_stop(true);
@@ -2763,7 +2783,7 @@ fn render_toggle(
             button = button.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
                 if let Some(surface) = surface.upgrade() {
                     surface.update(cx, |view, cx| {
-                        view.activate(reference.clone(), event.clone(), window, cx)
+                        view.activate(reference.clone(), event.clone(), window, cx);
                     });
                 }
             });
@@ -2814,10 +2834,10 @@ fn render_radio(
     .child(indicator)
     .children(node.label().map(str::to_owned));
     let action = node.tap_action();
-    if !node.is_enabled() {
-        radio = radio.opacity(0.6);
-    } else {
+    if node.is_enabled() {
         radio = radio.focusable().tab_stop(true);
+    } else {
+        radio = radio.opacity(0.6);
     }
     if let Some((reference, event)) = action.as_ref().filter(|_| surface.core.is_some()) {
         let reference = (*reference).to_owned();
@@ -2826,7 +2846,7 @@ fn render_radio(
         radio = radio.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
             if let Some(surface) = surface.upgrade() {
                 surface.update(cx, |view, cx| {
-                    view.activate(reference.clone(), event.clone(), window, cx)
+                    view.activate(reference.clone(), event.clone(), window, cx);
                 });
             }
         });
@@ -2941,7 +2961,7 @@ fn collect_input_ids(node: &DesktopNode, out: &mut Vec<u32>) {
 }
 
 /// Find the one enabled text field that shares the submit button's parent.
-fn find_input_in_parent<'a>(node: &'a DesktopNode, parent: u32) -> Option<&'a DesktopNode> {
+fn find_input_in_parent(node: &DesktopNode, parent: u32) -> Option<&DesktopNode> {
     if node.is_text_field() && node.parent() == parent && node.submit_action().is_some() {
         return Some(node);
     }

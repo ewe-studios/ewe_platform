@@ -103,6 +103,10 @@ impl<const SERVER: bool> RenderPlatform for Index<SERVER> {
     fn origin() -> Option<Origin> {
         Some(origin::<SERVER>())
     }
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The test action applies its frame without asynchronous I/O"
+    )]
     async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
         let doc = ctx.get::<Mutex<Document>>().unwrap();
         let mut doc = doc.lock().unwrap();
@@ -116,6 +120,10 @@ impl<const SERVER: bool> RenderPlatform for Navigate<SERVER> {
     fn origin() -> Option<Origin> {
         Some(origin::<SERVER>())
     }
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The test action applies its frame without asynchronous I/O"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         let doc = ctx.get::<Mutex<Document>>().unwrap();
         let mut doc = doc.lock().unwrap();
@@ -150,6 +158,10 @@ impl<const SERVER: bool> RenderPlatform for Filter<SERVER> {
     fn origin() -> Option<Origin> {
         Some(origin::<SERVER>())
     }
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The test action applies its frame without asynchronous I/O"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         let doc = ctx.get::<Mutex<Document>>().unwrap();
         let mut doc = doc.lock().unwrap();

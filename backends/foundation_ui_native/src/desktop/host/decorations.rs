@@ -62,7 +62,13 @@ pub(super) fn description_border(
 ) -> Stateful<Div> {
     let color = style::value(node, utilities, "border-color", viewport.dark)
         .and_then(|value| gpui::Rgba::try_from(value).ok())
-        .unwrap_or_else(|| rgb(if viewport.dark { 0x576070 } else { 0xabb6c7 }));
+        .unwrap_or_else(|| {
+            rgb(if viewport.dark {
+                0x0057_6070
+            } else {
+                0x00ab_b6c7
+            })
+        });
     let horizontal = || div().absolute().left_0().right_0().h(px(1.)).bg(color);
     let vertical = || div().absolute().top_0().bottom_0().w(px(1.)).bg(color);
     view.relative()
@@ -85,11 +91,11 @@ pub(super) fn badge_indicator(
             .px_1()
             .rounded_full()
             .text_xs()
-            .bg(rgb(if dark { 0x5c79c9 } else { 0x284d9c }))
+            .bg(rgb(if dark { 0x005c_79c9 } else { 0x0028_4d9c }))
             .text_color(gpui::white())
     } else if has_class(node, "badge-dot") {
         view.text_xs()
-            .text_color(rgb(if dark { 0x8fa8fd } else { 0x284d9c }))
+            .text_color(rgb(if dark { 0x008f_a8fd } else { 0x0028_4d9c }))
     } else {
         view
     }
@@ -148,7 +154,11 @@ pub(super) fn marker(
     let center = has_class(node, "marker-center");
     let end = has_class(node, "marker-end");
     let separator = has_class(node, "marker-separator");
-    let color = rgb(if viewport.dark { 0x576070 } else { 0xabb6c7 });
+    let color = rgb(if viewport.dark {
+        0x0057_6070
+    } else {
+        0x00ab_b6c7
+    });
     let line = || div().flex_1().min_w_0().h(px(1.)).bg(color);
     let rtl = direction == DesktopDirection::RightToLeft;
     let view = view.flex().items_center().gap_2().min_w_0();
@@ -191,7 +201,7 @@ pub(super) fn spinner(view: Stateful<Div>, node: &DesktopNode, dark: bool) -> An
     } else {
         16.
     };
-    let color = rgb(if dark { 0xadbdff } else { 0x284d9c });
+    let color = rgb(if dark { 0x00ad_bdff } else { 0x0028_4d9c });
     let dots = [
         (0.5, 0.125),
         (0.765, 0.235),
@@ -213,17 +223,28 @@ pub(super) fn spinner(view: Stateful<Div>, node: &DesktopNode, dark: bool) -> An
                 .repeat()
                 .with_steps(dots.len()),
             move |view, progress| {
+                #[expect(
+                    clippy::cast_precision_loss,
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "The animation progress is nonnegative and maps to a fixed set of dots"
+                )]
                 let phase = (progress * dots.len() as f32) as usize;
                 let radius = extent / 8.;
                 view.children(dots.into_iter().enumerate().map(|(index, (x, y))| {
                     let fade = (phase + dots.len() - index) % dots.len();
+                    #[expect(
+                        clippy::cast_precision_loss,
+                        reason = "The fade index is bounded by the fixed dot count"
+                    )]
+                    let opacity = 1. - fade as f32 * 0.10;
                     div()
                         .absolute()
                         .left(px(x * extent - radius))
                         .top(px(y * extent - radius))
                         .size(px(radius * 2.))
                         .rounded_full()
-                        .bg(color.alpha(1. - fade as f32 * 0.10))
+                        .bg(color.alpha(opacity))
                 }))
             },
         )
@@ -244,7 +265,7 @@ pub(super) fn shimmer(
     if !has_class(node, "shimmer-running") {
         return view.into_any_element();
     }
-    let color = rgb(if dark { 0x8195d5 } else { 0x7799ea });
+    let color = rgb(if dark { 0x0081_95d5 } else { 0x0077_99ea });
     view.child(
         div()
             .absolute()

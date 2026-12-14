@@ -80,19 +80,19 @@ impl DesktopModalFocus {
         let mut opening_control = opener;
         for (index, scope) in next.iter_mut().enumerate() {
             if index < common {
-                scope.opener = self.active[index].opener.clone();
+                scope.opener.clone_from(&self.active[index].opener);
             } else {
                 scope.opener = opening_control.replace(scope.modal.clone());
             }
         }
-        let opened = common < next.len();
+        let has_new_modal = common < next.len();
         let closed = common < self.active.len();
         self.active = next;
         self.targets = targets;
 
         let focus = if closed { restore } else { focused };
         match self.active.last() {
-            Some(scope) if opened => Some(scope.first()),
+            Some(scope) if has_new_modal => Some(scope.first()),
             Some(scope) if focus.is_none_or(|id| !scope.contains(id)) => Some(scope.first()),
             _ if closed => focus,
             _ => None,

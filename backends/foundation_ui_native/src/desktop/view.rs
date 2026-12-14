@@ -16,12 +16,12 @@ use foundation_ui::{
 };
 use foundation_ui_runtime::action::ActionRef;
 use foundation_ui_wire::{
+    drawing::{unpack_drawing, Drawing},
+    vocab,
+    writer::columnar_rows,
     Alignment, Axis, EventId, LengthT, LengthUnit, LiveMountT, MobileOperation, NodeKind,
     Operation, OwnedFrame, Place, PlacementKind, PropId, PropValueT, SelectorKind, SetPropT,
     SetTextT, TargetSelector, UiOperation, UiOperationT, WebOperation, WireLimits,
-    drawing::{Drawing, unpack_drawing},
-    vocab,
-    writer::columnar_rows,
 };
 
 /// The validated root of a Foundation desktop view.
@@ -75,6 +75,10 @@ pub(super) struct VirtualViewport {
 
 /// A renderable node from a verified Foundation desktop view.
 #[derive(Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The wire model has independent visibility and control state flags"
+)]
 pub struct DesktopNode {
     instance: Arc<()>,
     id: u32,
@@ -671,6 +675,10 @@ fn register_node(
     Ok(())
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "Validate and apply each wire operation to the same staged node map"
+)]
 fn apply(
     nodes: &mut BTreeMap<u32, StagedNode>,
     operation: UiOperationT,
@@ -802,6 +810,10 @@ fn is_container(kind: NodeKind) -> bool {
     )
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "The match validates each wire property and assigns its corresponding node field"
+)]
 fn set_property(
     node: &mut DesktopNode,
     property: PropId,
@@ -903,7 +915,7 @@ fn set_property(
                     node.slider_step = Some(
                         NonZeroU32::new(number)
                             .ok_or_else(|| malformed("Slider step must be positive"))?,
-                    )
+                    );
                 }
             }
         }
@@ -1140,6 +1152,7 @@ impl DesktopNode {
     }
 
     /// The registered viewport action for an enabled scroll region.
+    #[must_use]
     pub fn viewport_action(&self) -> Option<&str> {
         self.viewport_action.as_deref().filter(|_| self.enabled)
     }
@@ -1178,8 +1191,13 @@ impl DesktopNode {
                 .parse::<usize>()
                 .ok()
         });
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "The integer row height is expressed in GPUI pixel coordinates"
+        )]
+        let height = height as f32;
         Some(VirtualViewport {
-            height: height as f32,
+            height,
             total,
             start,
             end,
@@ -1398,7 +1416,7 @@ impl DesktopNode {
         let code = foundation_ui::shared::ui_base::append_code_digits(current, input, width)?;
         let completion = (code.len() == width.get()).then(|| {
             let mut event = self.text_input_event("submit");
-            event.value = code.clone();
+            event.value.clone_from(&code);
             (action, event)
         });
         Some((code, completion))

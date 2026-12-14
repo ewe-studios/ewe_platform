@@ -42,7 +42,7 @@ pub(super) fn attach(
                 Axis::Vertical => bounds.size.height,
             });
         },
-        |_, _, _, _| {},
+        |_, (), _, _| {},
     )
     .absolute()
     .size_full();
@@ -93,7 +93,7 @@ fn swipe_key(
         *active = None;
         return None;
     }
-    swipe.delta = swipe.delta + delta;
+    swipe.delta += delta;
     if event.touch_phase != TouchPhase::Ended {
         return None;
     }
