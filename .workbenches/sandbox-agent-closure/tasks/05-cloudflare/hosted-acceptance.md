@@ -26,6 +26,16 @@ If the Access application rejects the second identity at the edge, record that r
 To verify the owner check in the Worker, also use the local signed fixture. It supplies a valid assertion for a different subject in the same application.
 Never save assertions or credential files in an acceptance record.
 
+## Named workload formats, issue 1784
+
+Use the same two approved identities and temporary projects.
+Register each project under a distinct name in its client's registry.
+Configure each project with a separate publication scope and a compatible Python container.
+Prepare and run the [four-format check](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects).
+The check uses the ordinary named command for Python, JavaScript, JavaScript with WebAssembly, and Rust.
+Record the two distinct replies for each format and the second project's reply after the first workload stops.
+Record both final workload lists and the provider readback for both publication scopes.
+
 ## Provider-dependent checks
 
 | Issue | Input needed for a hosted test | Current boundary |
