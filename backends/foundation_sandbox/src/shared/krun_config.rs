@@ -55,6 +55,12 @@ pub struct KrunDisk {
 pub struct KrunRunnerConfig {
     /// The library path, or `None` for the loader search.
     pub libkrun_path: Option<PathBuf>,
+    /// The verified private libraries to open before a shared libkrun.
+    ///
+    /// The runner opens these paths in inventory order and keeps each handle
+    /// open until the guest stops. Static libkrun packages use an empty list.
+    #[serde(default)]
+    pub libkrun_dependencies: Vec<PathBuf>,
     /// The verified absolute path of the private firmware.
     #[serde(default)]
     pub firmware_path: Option<PathBuf>,

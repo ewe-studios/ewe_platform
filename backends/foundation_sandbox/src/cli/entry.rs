@@ -88,6 +88,9 @@ struct KrunArgs {
     /// Use this verified absolute firmware path for the probe.
     #[arg(long, requires = "probe")]
     firmware: Option<std::path::PathBuf>,
+    /// Open one verified private library before libkrun. Repeat in dependency order.
+    #[arg(long, requires = "probe")]
+    dependency: Vec<std::path::PathBuf>,
 }
 
 /// Select the command before starting its runtime. Return its process exit code.
@@ -180,6 +183,7 @@ fn run_with(runtime: Runtime) -> i32 {
             args.config,
             args.libkrun.as_deref(),
             args.firmware.as_deref(),
+            &args.dependency,
         ),
         #[cfg(all(feature = "firecracker", target_os = "linux"))]
         Role::FcNet(args) => crate::native::firecracker_network::run_cli(args),
@@ -196,11 +200,12 @@ fn run_krun(
     config: Option<std::path::PathBuf>,
     library: Option<&std::path::Path>,
     firmware: Option<&std::path::Path>,
+    dependencies: &[std::path::PathBuf],
 ) -> i32 {
     use crate::native::{host::native_host_file_system, libkrun::runner};
 
     let Some(config) = config else {
-        return runner::probe_library(library, firmware);
+        return runner::probe_library_with_dependencies(library, firmware, dependencies);
     };
     let ctx = foundation_context::Ctx::host();
     let files = match native_host_file_system() {

@@ -1,5 +1,23 @@
 # Verification findings
 
+## Task 01 private runtime inventory
+
+The runtime descriptor must be included in the signed checksum manifest.
+Each dependency path must name one direct file under the private runtime directory.
+Open dependencies in dependency-first order and retain their handles beside libkrun.
+The external library override remains separate from this inventory.
+
+An unsupported firmware ABI means that a release cannot run on this host.
+Release selection must skip that package and continue to the latest compatible release.
+Install and runtime loading must still reject that ABI.
+The first fixture run exposed this distinction with ABI 999.
+Issue [#2305](https://github.com/ewe-studios/ewe_platform/issues/2305) records the regression and its fix.
+
+The package smoke binary does not enable test release endpoints.
+The signed loopback fixture needs a test build with a release tag and embedded guest.
+The first fixture run lacked both inputs and failed before guest preparation.
+The corrected build passed install, diagnosis, boot, upgrade, rollback, repair, and shared dependency checks.
+
 ## Nested Cargo workspace lockfiles
 
 A nested Cargo workspace has its own lockfile and patch table. A patch in the root workspace does not apply to it.

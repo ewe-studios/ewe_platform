@@ -761,6 +761,7 @@ async fn prepare_plan(
                 }
             })?,
             libkrun_path: host.config.libkrun_path.clone(),
+            libkrun_dependencies: private_dependencies(ctx),
             kernel,
             vcpus: spec.vcpus,
             memory_mib: spec.memory_mib,
@@ -1303,6 +1304,27 @@ fn private_firmware(ctx: &Ctx, host: &SandboxHost) -> Result<Option<PathBuf>, St
     Ok(None)
 }
 
+fn private_dependencies(ctx: &Ctx) -> Vec<PathBuf> {
+    #[cfg(all(
+        feature = "control",
+        any(feature = "libkrun-runner", feature = "installer-runtime")
+    ))]
+    {
+        return ctx
+            .get::<crate::native::operator::package::RuntimeLibrary>()
+            .map(|runtime| runtime.dependencies.clone())
+            .unwrap_or_default();
+    }
+    #[cfg(not(all(
+        feature = "control",
+        any(feature = "libkrun-runner", feature = "installer-runtime")
+    )))]
+    {
+        let _ = ctx;
+        Vec::new()
+    }
+}
+
 /// Runs `agent_sandbox krun --probe` and reads its one JSON line.
 async fn probe_library(
     ctx: &Ctx,
@@ -1322,6 +1344,10 @@ async fn probe_library(
     if let Some(firmware) = private_firmware(ctx, host)? {
         args.push("--firmware".to_string());
         args.push(firmware.display().to_string());
+    }
+    for dependency in private_dependencies(ctx) {
+        args.push("--dependency".to_string());
+        args.push(dependency.display().to_string());
     }
     let capture = run_capture(ctx, host, "libkrun", runner.clone(), args, deadline).await?;
     if capture.code != Some(0) {

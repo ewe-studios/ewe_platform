@@ -55,12 +55,6 @@ struct SignedAsset {
     sha256: String,
 }
 
-#[derive(Deserialize)]
-struct RuntimeDescriptor {
-    mode: String,
-    firmware_abi: u32,
-}
-
 #[derive(Clone, Copy, Debug, Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum RuntimeMode {
@@ -353,31 +347,17 @@ impl<'a> RuntimeRelease<'a> {
     async fn compatible_runtime(&self, root: &Path) -> Result<Option<RuntimeMode>> {
         use foundation_nativeapis::shared::vfs::VfsError;
 
-        let path = root.join("lib/ewe-sandbox/runtime.toml");
-        let entry = match self.files.inspect_path_async(path.clone()).await {
-            Ok(entry) => entry,
-            Err(error)
-                if matches!(error.current_context(), VfsError::NotFound { .. })
-                    || matches!(error.current_context(), VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound) =>
-            {
-                return Ok(None)
-            }
-            Err(error) => return Err(error.into()),
-        };
         let maximum = self.limits.max_runtime_manifest_bytes;
-        if !entry.is_file() || entry.len() > maximum as u64 {
-            return Err(invalid("invalid operator runtime descriptor"));
-        }
-        let data = self
-            .files
-            .read_file_prefix_async(path, (maximum as u64).saturating_add(1))
-            .await?;
-        if data.len() > maximum {
-            return Err(invalid(
-                "the operator runtime descriptor exceeds the size limit",
-            ));
-        }
-        let descriptor: RuntimeDescriptor = toml::from_str(std::str::from_utf8(&data)?)?;
+        let Some(descriptor) = crate::native::operator::package::read_runtime_descriptor(
+            self.files,
+            root,
+            maximum,
+            self.limits.max_entries,
+        )
+        .await?
+        else {
+            return Ok(None);
+        };
         if descriptor.firmware_abi != 5 {
             return Ok(None);
         }
@@ -393,8 +373,27 @@ impl<'a> RuntimeRelease<'a> {
             Err(error) => return Err(error.into()),
         };
         let mode = match descriptor.mode.as_str() {
-            "static" if !has_library => RuntimeMode::Static,
-            "shared" if has_library => RuntimeMode::Shared,
+            "static" if !has_library && descriptor.dependencies.is_empty() => RuntimeMode::Static,
+            "shared" if has_library => {
+                for dependency in &descriptor.dependencies {
+                    let path = root.join(dependency);
+                    match self.files.inspect_path_async(path.clone()).await {
+                        Ok(entry) if entry.is_file() => {}
+                        Ok(_) => return Err(invalid("invalid private libkrun dependency file")),
+                        Err(error)
+                            if matches!(error.current_context(), VfsError::NotFound { .. })
+                                || matches!(error.current_context(), VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound) =>
+                        {
+                            return Err(invalid(format!(
+                                "the private libkrun package is missing {}",
+                                path.display()
+                            )))
+                        }
+                        Err(error) => return Err(error.into()),
+                    }
+                }
+                RuntimeMode::Shared
+            }
             "static" | "shared" => {
                 return Err(invalid(
                     "the libkrun library inventory does not match its runtime mode",

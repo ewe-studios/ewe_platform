@@ -48,6 +48,8 @@ pub(crate) const LIBRARY: &str = "lib/ewe-sandbox/libkrun.1.dylib";
 #[cfg(target_os = "macos")]
 const FIRMWARE: &str = "lib/ewe-sandbox/libkrunfw.5.dylib";
 const MANIFEST: &str = "SHA256SUMS";
+const RUNTIME_DESCRIPTOR: &str = "lib/ewe-sandbox/runtime.toml";
+const PRIVATE_RUNTIME_PREFIX: &str = "lib/ewe-sandbox/";
 #[cfg(feature = "installer-runtime")]
 const RELEASE_RECEIPT: &str = "operator-runtime.json";
 
@@ -162,7 +164,129 @@ async fn current(files: &NativeFs, root: &Path) -> std::io::Result<Option<PathBu
     Ok(Some(root.join(name)))
 }
 
-type Digests = BTreeMap<&'static str, String>;
+type Digests = BTreeMap<String, String>;
+
+/// The signed runtime inventory for one private libkrun package.
+#[derive(Clone, Debug, serde::Deserialize)]
+pub(crate) struct RuntimeDescriptor {
+    /// `static` for a linked runner, or `shared` for a private library.
+    pub(crate) mode: String,
+    /// The bundled firmware interface supported by this runtime.
+    pub(crate) firmware_abi: u32,
+    /// Private dependency paths in dependency-first load order.
+    #[serde(default)]
+    pub(crate) dependencies: Vec<String>,
+}
+
+fn is_private_runtime_member(path: &str) -> bool {
+    let Some(name) = path.strip_prefix(PRIVATE_RUNTIME_PREFIX) else {
+        return false;
+    };
+    !name.is_empty() && !name.contains('/') && name != "." && name != ".." && !name.contains('\\')
+}
+
+pub(crate) fn validate_runtime_descriptor(
+    descriptor: &RuntimeDescriptor,
+    max_entries: usize,
+) -> std::io::Result<()> {
+    match descriptor.mode.as_str() {
+        "static" if descriptor.dependencies.is_empty() => {}
+        "static" => {
+            return Err(failure(
+                "a statically linked libkrun runtime cannot list shared dependencies",
+            ));
+        }
+        "shared" => {}
+        _ => return Err(failure("invalid private libkrun runtime mode")),
+    }
+    if descriptor.dependencies.len() > max_entries {
+        return Err(failure(
+            "the private libkrun dependency inventory exceeds the entry limit",
+        ));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for dependency in &descriptor.dependencies {
+        if !is_private_runtime_member(dependency)
+            || dependency == LIBRARY
+            || dependency == FIRMWARE
+            || !seen.insert(dependency)
+        {
+            return Err(failure(format!(
+                "invalid private libkrun dependency path {dependency}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_runtime_abi(descriptor: &RuntimeDescriptor) -> std::io::Result<()> {
+    if descriptor.firmware_abi != 5 {
+        return Err(failure("unsupported private libkrun firmware ABI"));
+    }
+    Ok(())
+}
+
+/// Read the bounded runtime descriptor without following its final link.
+pub(crate) async fn read_runtime_descriptor(
+    files: &NativeFs,
+    root: &Path,
+    max_bytes: usize,
+    max_entries: usize,
+) -> std::io::Result<Option<RuntimeDescriptor>> {
+    let path = root.join(RUNTIME_DESCRIPTOR);
+    let entry = match files.inspect_path_async(path.clone()).await {
+        Ok(entry) => entry,
+        Err(error) if not_found(&error) => return Ok(None),
+        Err(error) => return Err(failure(error)),
+    };
+    if !entry.is_file() || entry.len() > max_bytes as u64 {
+        return Err(failure("invalid private libkrun runtime descriptor"));
+    }
+    check_path(files, &path, false).await?;
+    let data = files
+        .read_file_prefix_async(path, (max_bytes as u64).saturating_add(1))
+        .await
+        .map_err(failure)?;
+    if data.len() > max_bytes {
+        return Err(failure(
+            "the private libkrun runtime descriptor exceeds the size limit",
+        ));
+    }
+    let descriptor: RuntimeDescriptor =
+        toml::from_str(std::str::from_utf8(&data).map_err(failure)?).map_err(failure)?;
+    validate_runtime_descriptor(&descriptor, max_entries)?;
+    Ok(Some(descriptor))
+}
+
+fn verify_runtime_inventory(
+    descriptor: &RuntimeDescriptor,
+    digests: &Digests,
+) -> std::io::Result<()> {
+    if !digests.contains_key(FIRMWARE) || !digests.contains_key(RUNTIME_DESCRIPTOR) {
+        return Err(failure(
+            "the private libkrun checksum manifest needs firmware and runtime descriptor records",
+        ));
+    }
+    let has_library = digests.contains_key(LIBRARY);
+    match descriptor.mode.as_str() {
+        "static" if !has_library => {}
+        "shared" if has_library => {}
+        "static" | "shared" => {
+            return Err(failure(
+                "the private libkrun library inventory does not match its runtime mode",
+            ));
+        }
+        _ => return Err(failure("invalid private libkrun runtime mode")),
+    }
+    for dependency in &descriptor.dependencies {
+        if !digests.contains_key(dependency) {
+            return Err(failure(format!(
+                "the private libkrun checksum manifest is missing {dependency}"
+            )));
+        }
+    }
+    Ok(())
+}
 
 async fn runtime_manifest(
     files: &NativeFs,
@@ -192,24 +316,23 @@ async fn runtime_manifest(
             .trim_start()
             .trim_start_matches('*')
             .trim_start_matches("./");
-        let Some(member) = [FIRMWARE, LIBRARY].into_iter().find(|file| *file == member) else {
+        if member.starts_with(PRIVATE_RUNTIME_PREFIX) && !is_private_runtime_member(&member) {
+            return Err(failure("invalid private libkrun checksum path"));
+        }
+        if !is_private_runtime_member(&member) {
             continue;
-        };
+        }
+        let member = member.to_string();
         if digest.len() != 64
             || !digest.bytes().all(|byte| byte.is_ascii_hexdigit())
             || digests
-                .insert(member, digest.to_ascii_lowercase())
+                .insert(member.clone(), digest.to_ascii_lowercase())
                 .is_some()
         {
             return Err(failure(format!(
                 "invalid libkrun package checksum for {member}"
             )));
         }
-    }
-    if !digests.contains_key(FIRMWARE) {
-        return Err(failure(format!(
-            "libkrun package manifest is missing {FIRMWARE}"
-        )));
     }
     Ok(Some(digests))
 }
@@ -219,6 +342,7 @@ async fn runtime_manifest(
 pub(crate) struct RuntimeLibrary {
     pub(crate) library: Option<PathBuf>,
     pub(crate) firmware: PathBuf,
+    pub(crate) dependencies: Vec<PathBuf>,
 }
 
 /// Resolve one immutable generation so diagnosis and launch share the same paths.
@@ -236,9 +360,19 @@ pub(crate) async fn use_private_runtime(ctx: &Ctx) -> std::io::Result<bool> {
     let mut host = SandboxHost::from_ctx(ctx).map_err(failure)?;
     let seed = generation.join("repair");
     let limit = host.config.artifact_limits.max_runtime_manifest_bytes;
+    let descriptor = read_runtime_descriptor(
+        &files,
+        &seed,
+        limit,
+        host.config.artifact_limits.max_entries,
+    )
+    .await?
+    .ok_or_else(|| failure("the private libkrun runtime descriptor is missing"))?;
+    validate_runtime_abi(&descriptor)?;
     let digests = runtime_manifest(&files, &seed, limit)
         .await?
         .ok_or_else(|| failure("the private libkrun repair manifest is missing"))?;
+    verify_runtime_inventory(&descriptor, &digests)?;
     let runtime = generation.join("runtime");
     check_path(&files, &runtime, true).await?;
     verify_files(&files, &runtime, &digests).await?;
@@ -246,20 +380,27 @@ pub(crate) async fn use_private_runtime(ctx: &Ctx) -> std::io::Result<bool> {
         ctx,
         std::sync::Arc::make_mut(&mut host.config),
         &runtime,
-        &digests,
+        &descriptor,
     );
     ctx.store(host);
     Ok(true)
 }
 
-fn select_runtime(ctx: &Ctx, config: &mut HostConfig, root: &Path, digests: &Digests) {
-    config.libkrun_path = config
-        .libkrun_path
-        .clone()
-        .or_else(|| digests.contains_key(LIBRARY).then(|| root.join(LIBRARY)));
+fn select_runtime(ctx: &Ctx, config: &mut HostConfig, root: &Path, descriptor: &RuntimeDescriptor) {
+    let packaged_library = (descriptor.mode == "shared").then(|| root.join(LIBRARY));
+    config.libkrun_path = config.libkrun_path.clone().or(packaged_library.clone());
+    let dependencies = match (&config.libkrun_path, packaged_library) {
+        (Some(selected), Some(packaged)) if selected == &packaged => descriptor
+            .dependencies
+            .iter()
+            .map(|member| root.join(member))
+            .collect(),
+        _ => Vec::new(),
+    };
     ctx.store(RuntimeLibrary {
         library: config.libkrun_path.clone(),
         firmware: root.join(FIRMWARE),
+        dependencies,
     });
 }
 
@@ -411,6 +552,20 @@ pub(crate) async fn install_private_runtime(
     let Some((source, digests)) = package.as_ref().or(saved.as_ref()) else {
         return Ok(false);
     };
+    let descriptor = read_runtime_descriptor(
+        if source.starts_with(&download_path) {
+            &download_files
+        } else {
+            &files
+        },
+        source,
+        limit,
+        host.config.artifact_limits.max_entries,
+    )
+    .await?
+    .ok_or_else(|| failure("the private libkrun runtime descriptor is missing"))?;
+    validate_runtime_abi(&descriptor)?;
+    verify_runtime_inventory(&descriptor, digests)?;
     if let (Some(previous), Some((repair, saved_digests))) = (&previous, &saved) {
         let runtime = previous.join("runtime");
         let old_receipt = read_runtime_receipt(&files, repair, limit).await?;
@@ -470,7 +625,7 @@ pub(crate) async fn install_private_runtime(
         &staged_context,
         std::sync::Arc::make_mut(&mut staged_host.config),
         &staging_path.join("runtime"),
-        digests,
+        &descriptor,
     );
     staged_context.store(scoped_files.clone());
     staged_context.store(staged_host);
