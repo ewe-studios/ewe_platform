@@ -17,7 +17,8 @@ use foundation_ui_traits::{Html, HtmlText};
 use super::Button;
 use crate::shared::rows::{
     PRESERVE_VIEWPORT_CLASS, SCROLLBAR_BOTH_CLASS, SCROLLBAR_HORIZONTAL_CLASS,
-    SCROLLBAR_VERTICAL_CLASS, VIRTUAL_JUMP_CLASS, VIRTUAL_VIEWPORT_CLASS,
+    SCROLLBAR_LEFT_CLASS, SCROLLBAR_TOP_CLASS, SCROLLBAR_VERTICAL_CLASS, VIRTUAL_JUMP_CLASS,
+    VIRTUAL_VIEWPORT_CLASS,
 };
 
 pub use crate::shared::rows::{InvalidVirtualListViewport, VirtualListViewport};
@@ -647,6 +648,20 @@ pub enum ScrollbarAxis {
     Both,
 }
 
+/// The edges that meet at the scrollbar corner.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ScrollbarPlacement {
+    /// Put the horizontal bar at the top and the vertical bar at the left.
+    TopLeft,
+    /// Put the horizontal bar at the top and the vertical bar at the right.
+    TopRight,
+    /// Put the horizontal bar at the bottom and the vertical bar at the left.
+    BottomLeft,
+    /// Put the horizontal bar at the bottom and the vertical bar at the right.
+    #[default]
+    BottomRight,
+}
+
 /// The permitted positions of a named desktop scroll region.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Scrollbar<'a> {
@@ -655,6 +670,7 @@ pub struct Scrollbar<'a> {
     length: usize,
     start: usize,
     axis: ScrollbarAxis,
+    placement: ScrollbarPlacement,
 }
 
 impl<'a> Scrollbar<'a> {
@@ -667,6 +683,7 @@ impl<'a> Scrollbar<'a> {
             length,
             start: 0,
             axis: ScrollbarAxis::Vertical,
+            placement: ScrollbarPlacement::BottomRight,
         }
     }
 
@@ -674,6 +691,13 @@ impl<'a> Scrollbar<'a> {
     #[must_use]
     pub const fn with_axis(mut self, axis: ScrollbarAxis) -> Self {
         self.axis = axis;
+        self
+    }
+
+    /// Set the edges for the enabled bars. The default is bottom right.
+    #[must_use]
+    pub const fn with_placement(mut self, placement: ScrollbarPlacement) -> Self {
+        self.placement = placement;
         self
     }
 
@@ -706,10 +730,22 @@ impl<'a> Scrollbar<'a> {
             ScrollbarAxis::Both => SCROLLBAR_BOTH_CLASS,
         };
         let mut region = named("Scroll", String::from(self.name), None);
-        region.attributes.push((
-            "class".into(),
-            format!("{PRESERVE_VIEWPORT_CLASS} {marker}").into(),
-        ));
+        let mut classes = format!("{PRESERVE_VIEWPORT_CLASS} {marker}");
+        if matches!(
+            self.placement,
+            ScrollbarPlacement::TopLeft | ScrollbarPlacement::TopRight
+        ) {
+            classes.push(' ');
+            classes.push_str(SCROLLBAR_TOP_CLASS);
+        }
+        if matches!(
+            self.placement,
+            ScrollbarPlacement::TopLeft | ScrollbarPlacement::BottomLeft
+        ) {
+            classes.push(' ');
+            classes.push_str(SCROLLBAR_LEFT_CLASS);
+        }
+        region.attributes.push(("class".into(), classes.into()));
         region.children.extend(rows);
         region
     }

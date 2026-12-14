@@ -26,3 +26,12 @@ VirtualList returns from Top to selected row 50 and then selects row 51.
 See [issue #2380](https://github.com/ewe-studios/ewe_platform/issues/2380).
 
 [Check steps](check.md) · [Findings](learnings.md) · [Issue #2373](https://github.com/ewe-studios/ewe_platform/issues/2373)
+
+## Scrollbar placement
+
+The first macOS test moved the wide row to −320 pixels. Changing sides then reset its position to zero.
+macOS and Dark Tower Linux each pass all six collection input tests. Zero tests are ignored.
+The test moves the bars from bottom right to top left. It keeps the same row order and horizontal offset.
+It then drags each moved bar and checks that it controls only its own axis.
+
+See [issue #2391](https://github.com/ewe-studios/ewe_platform/issues/2391).

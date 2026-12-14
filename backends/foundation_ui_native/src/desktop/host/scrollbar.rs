@@ -1,7 +1,8 @@
 //! Draw and control scroll thumbs from the measured desktop viewport.
 
 use foundation_ui::shared::rows::{
-    SCROLLBAR_BOTH_CLASS, SCROLLBAR_HORIZONTAL_CLASS, SCROLLBAR_VERTICAL_CLASS,
+    SCROLLBAR_BOTH_CLASS, SCROLLBAR_HORIZONTAL_CLASS, SCROLLBAR_LEFT_CLASS, SCROLLBAR_TOP_CLASS,
+    SCROLLBAR_VERTICAL_CLASS,
 };
 use gpui::{
     canvas, div, fill, point, px, size, AnyElement, Bounds, Context, DispatchPhase,
@@ -21,6 +22,8 @@ const MIN_THUMB_LENGTH: f32 = 18.0;
 pub(super) struct Axes {
     pub(super) horizontal: bool,
     pub(super) vertical: bool,
+    top: bool,
+    left: bool,
 }
 
 pub(super) fn axes(node: &DesktopNode) -> Option<Axes> {
@@ -30,6 +33,8 @@ pub(super) fn axes(node: &DesktopNode) -> Option<Axes> {
     (horizontal || vertical).then_some(Axes {
         horizontal,
         vertical,
+        top: has_class(node, SCROLLBAR_TOP_CLASS),
+        left: has_class(node, SCROLLBAR_LEFT_CLASS),
     })
 }
 
@@ -77,6 +82,7 @@ fn geometry(
     handle: &ScrollHandle,
     viewport: Bounds<Pixels>,
     axis: Axis,
+    axes: Axes,
     corner: Pixels,
 ) -> Option<Geometry> {
     let maximum = axis.coordinate(handle.max_offset());
@@ -97,10 +103,13 @@ fn geometry(
     let cross = px(TRACK_WIDTH - TRACK_PADDING);
     let (track, thumb) = match axis {
         Axis::Horizontal => {
-            let start = point(
-                viewport.left() + px(TRACK_PADDING),
-                viewport.bottom() - px(TRACK_WIDTH),
-            );
+            let before = if axes.left { corner } else { px(0.0) };
+            let y = if axes.top {
+                viewport.top() + px(TRACK_PADDING)
+            } else {
+                viewport.bottom() - px(TRACK_WIDTH)
+            };
+            let start = point(viewport.left() + px(TRACK_PADDING) + before, y);
             (
                 Bounds::new(start, size(track_length, cross)),
                 Bounds::new(
@@ -110,10 +119,13 @@ fn geometry(
             )
         }
         Axis::Vertical => {
-            let start = point(
-                viewport.right() - px(TRACK_WIDTH),
-                viewport.top() + px(TRACK_PADDING),
-            );
+            let before = if axes.top { corner } else { px(0.0) };
+            let x = if axes.left {
+                viewport.left() + px(TRACK_PADDING)
+            } else {
+                viewport.right() - px(TRACK_WIDTH)
+            };
+            let start = point(x, viewport.top() + px(TRACK_PADDING) + before);
             (
                 Bounds::new(start, size(cross, track_length)),
                 Bounds::new(
@@ -162,10 +174,10 @@ pub(super) fn attach(
                 };
             [
                 axes.horizontal
-                    .then(|| geometry(&measure, bounds, Axis::Horizontal, corner))
+                    .then(|| geometry(&measure, bounds, Axis::Horizontal, axes, corner))
                     .flatten(),
                 axes.vertical
-                    .then(|| geometry(&measure, bounds, Axis::Vertical, corner))
+                    .then(|| geometry(&measure, bounds, Axis::Vertical, axes, corner))
                     .flatten(),
             ]
         },

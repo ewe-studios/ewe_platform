@@ -239,3 +239,80 @@ async fn scrollbar_fitting_content_keeps_its_position() {
     host.press_key("end");
     assert_eq!(host.named_bounds("single-activity"), Some(original));
 }
+
+const PLACEMENT: &str = "host:desktop_scrollbar_placement_fixture";
+
+struct PlacementView;
+
+#[foundation_ui_runtime::view_defaults(name = "desktop_scrollbar_placement_fixture")]
+impl RenderPlatform for PlacementView {
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        use foundation_ui::components::collections::{ScrollbarAxis, ScrollbarPlacement};
+
+        let placement = if event.input_value == "top-left" {
+            ScrollbarPlacement::TopLeft
+        } else {
+            ScrollbarPlacement::BottomRight
+        };
+        let rows = (1..=12).map(|number| {
+            let name = format!("placement-row-{number}");
+            html! { <Stack id={name} width="620" height="24"><Text>{format!("Row {number}")}</Text></Stack> }
+        });
+        let region = Scrollbar::new("placement-scroll", 12, 5)
+            .with_axis(ScrollbarAxis::Both)
+            .with_placement(placement)
+            .render_rows(rows);
+        index_content(ctx, html! {
+            <Stack>
+                <Button id="move-tracks" value="top-left" on:tap={PlacementView}>Move tracks</Button>
+                <Stack width="300" height="120">{region}</Stack>
+            </Stack>
+        }).await
+    }
+}
+
+#[valtron_test]
+async fn scrollbar_changes_sides_without_moving_wide_rows() {
+    let (core, view) = mounted(foundation_core::env::host(), PlacementView, PLACEMENT).await;
+    let mut host = HeadlessDesktop::open_with_core(view, Some(core), size(px(420.0), px(240.0)));
+    let viewport = host.named_bounds("placement-scroll").unwrap();
+    let original = host.named_bounds("placement-row-1").unwrap();
+    let start = gpui::point(viewport.left() + px(24.0), viewport.bottom() - px(8.0));
+    let end = gpui::point(viewport.right() - px(24.0), start.y);
+    host.pointer_press(start);
+    host.pointer_drag(end);
+    host.pointer_release(end);
+    host.redraw();
+    let scrolled = host.named_bounds("placement-row-1").unwrap();
+    assert!(scrolled.left() < original.left());
+    assert_eq!(scrolled.top(), original.top());
+
+    assert!(host.focus_named("move-tracks"));
+    host.press_key("enter");
+    host.redraw();
+    assert_eq!(host.named_bounds("placement-row-1"), Some(scrolled));
+    assert!(
+        host.named_bounds("placement-row-1").unwrap().top()
+            < host.named_bounds("placement-row-2").unwrap().top()
+    );
+
+    let start = gpui::point(viewport.right() - px(24.0), viewport.top() + px(8.0));
+    let end = gpui::point(viewport.left() + px(24.0), start.y);
+    host.pointer_press(start);
+    host.pointer_drag(end);
+    host.pointer_release(end);
+    host.redraw();
+    assert_eq!(host.named_bounds("placement-row-1"), Some(original));
+
+    let start = gpui::point(viewport.left() + px(8.0), viewport.top() + px(24.0));
+    let end = gpui::point(start.x, viewport.bottom() - px(12.0));
+    host.pointer_press(start);
+    host.pointer_drag(end);
+    host.pointer_release(end);
+    host.redraw();
+    assert!(host.named_bounds("placement-row-12").unwrap().bottom() <= viewport.bottom());
+    assert_eq!(
+        host.named_bounds("placement-row-1").unwrap().left(),
+        original.left()
+    );
+}

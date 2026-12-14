@@ -8,6 +8,10 @@ pub const SCROLLBAR_VERTICAL_CLASS: &str = "scrollbar-vertical";
 pub const SCROLLBAR_HORIZONTAL_CLASS: &str = "scrollbar-horizontal";
 /// Marks a measured viewport with scrollbars on both axes.
 pub const SCROLLBAR_BOTH_CLASS: &str = "scrollbar-both";
+/// Place the horizontal scrollbar above the content.
+pub const SCROLLBAR_TOP_CLASS: &str = "scrollbar-top";
+/// Place the vertical scrollbar to the left of the content.
+pub const SCROLLBAR_LEFT_CLASS: &str = "scrollbar-left";
 
 /// Keep the current named row at its viewport position across desktop frame updates.
 pub const PRESERVE_VIEWPORT_CLASS: &str = "preserve-viewport";

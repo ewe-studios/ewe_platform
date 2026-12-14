@@ -18,12 +18,14 @@ pub(super) struct Anchor {
     region: String,
     row: Option<String>,
     inset: Pixels,
+    horizontal: Option<Pixels>,
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct Restore {
     row: Option<usize>,
     inset: Pixels,
+    horizontal: Option<Pixels>,
 }
 
 pub(super) fn capture(node: &DesktopNode, handles: &BTreeMap<u32, ScrollHandle>) -> Vec<Anchor> {
@@ -56,19 +58,23 @@ fn capture_into(
         .then(|| node.name().zip(handles.get(&node.id())))
         .flatten()
     {
+        let offset = handle.offset();
+        let horizontal = super::scrollbar::axes(node)
+            .filter(|axes| axes.horizontal)
+            .map(|_| offset.x);
         let (index, inset) = handle.logical_scroll_top();
-        let (row, inset) = if node.virtual_viewport().is_some() {
-            (None, handle.offset().y)
-        } else {
-            let row = node.viewport_rows().nth(index).and_then(DesktopNode::name);
-            (row.map(str::to_owned), inset)
-        };
-        if row.is_some() || node.virtual_viewport().is_some() {
+        let row = node
+            .virtual_viewport()
+            .is_none()
+            .then(|| node.viewport_rows().nth(index).and_then(DesktopNode::name))
+            .flatten();
+        if row.is_some() || node.virtual_viewport().is_some() || horizontal.is_some() {
             anchors.push(Anchor {
                 scope: scope.map(str::to_owned),
                 region: region.to_owned(),
-                row,
-                inset,
+                row: row.map(str::to_owned),
+                inset: if row.is_some() { inset } else { offset.y },
+                horizontal,
             });
         }
     }
@@ -99,6 +105,7 @@ pub(super) fn resolve(node: &DesktopNode, anchors: Vec<Anchor>) -> BTreeMap<u32,
                 Restore {
                     row,
                     inset: anchor.inset,
+                    horizontal: anchor.horizontal,
                 },
             ))
         })
@@ -133,6 +140,7 @@ fn collect_jumps(
                     Restore {
                         row: None,
                         inset: px(-(row as f32) * spec.height),
+                        horizontal: None,
                     },
                 );
             }
@@ -218,12 +226,16 @@ impl Element for RestoreElement {
                     .map(|row| self.handle.bounds().top() - row.top() + restore.inset),
                 None => Some(restore.inset),
             };
-            if let Some(offset) = offset {
-                let offset = offset.clamp(-self.handle.max_offset().y, px(0.));
-                if old.y != offset {
-                    self.handle.set_offset(point(old.x, offset));
-                    window.defer(cx, |window, _| window.refresh());
-                }
+            let maximum = self.handle.max_offset();
+            let next = point(
+                restore
+                    .horizontal
+                    .map_or(old.x, |value| value.clamp(-maximum.x, px(0.))),
+                offset.map_or(old.y, |value| value.clamp(-maximum.y, px(0.))),
+            );
+            if old != next {
+                self.handle.set_offset(next);
+                window.defer(cx, |window, _| window.refresh());
             }
         }
         if let Some((id, spec, surface)) = &self.observe {

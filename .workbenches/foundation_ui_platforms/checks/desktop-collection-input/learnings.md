@@ -20,3 +20,8 @@ Keep the context command separate from file selection and branch expansion.
 
 Assign a grouped table header its first column and span.
 Use that same position to find the header of each body cell.
+
+A scrollbar corner changes the tracks and hit targets.
+It does not change the row order or selection.
+A full view reply creates a new viewport handle. Restore the horizontal offset by the region name.
+Reserve corner space only when both tracks are present.
