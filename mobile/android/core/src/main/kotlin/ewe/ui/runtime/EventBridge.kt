@@ -30,7 +30,7 @@ class EventBridge(
     private val core: ActionCore,
     private val scope: CoroutineScope,
 ) {
-    private val pendingSwitches = mutableSetOf<UInt>()
+    private val pendingChanges = mutableSetOf<UInt>()
 
     init {
         store.onCaps = { frame ->
@@ -72,15 +72,19 @@ class EventBridge(
         val record = store.record(node) ?: return
         val reference = record.actions[event] ?: return
         val name = Names.eventId[event]?.lowercase() ?: return
-        val switchChange = record.kind == NodeKind.TOGGLE && event == EventId.CHANGE && json == null
-        if (switchChange) {
+        val isCheckbox = record.kind == NodeKind.CHECKBOX
+        val checkedChange = (record.kind == NodeKind.TOGGLE || isCheckbox) &&
+            event == EventId.CHANGE && json == null
+        if (checkedChange) {
+            val mixed = isCheckbox && record.props[PropId.INDETERMINATE] == Property.Flag(true)
+            val current = record.props[PropId.CHECKED] == Property.Flag(true)
             if (record.props[PropId.ENABLED] == Property.Flag(false) ||
                 record.props[PropId.HIDDEN] == Property.Flag(true) ||
-                (record.props[PropId.CHECKED] == Property.Flag(true)) == checked ||
-                !pendingSwitches.add(node)
+                (!mixed && current == checked) ||
+                !pendingChanges.add(node)
             ) return
         }
-        val input = EventInput(node, name, if (switchChange) checked.toString() else value,
+        val input = EventInput(node, name, if (checkedChange) checked.toString() else value,
             checked, record.parent ?: 0u, record.state, json)
         scope.launch {
             try {
@@ -90,7 +94,7 @@ class EventBridge(
             } catch (error: Exception) {
                 store.onError?.invoke("ActionFailed", error.message.orEmpty())
             } finally {
-                if (switchChange) pendingSwitches.remove(node)
+                if (checkedChange) pendingChanges.remove(node)
             }
         }
     }

@@ -165,6 +165,115 @@ class RuntimeTest {
         assertFalse(core.events.last().second.checked)
     }
 
+    // WHY: A mixed checkbox must send one request for a checked value.
+    // WHAT: Check the outgoing value and reject repeats and locked changes.
+    @Test
+    fun mixedCheckboxSendsOneCheckedChange() {
+        val store = NodeStore(Clock())
+        val core = Core()
+        val bridge = EventBridge(store, core, CoroutineScope(Dispatchers.Unconfined))
+        store.create(42u, NodeKind.CHECKBOX, 0)
+        val checkbox = requireNotNull(store.record(42u))
+        checkbox.actions[EventId.CHANGE] = "server:all_files"
+        checkbox.props[PropId.CHECKED] = Property.Flag(true)
+        checkbox.props[PropId.INDETERMINATE] = Property.Flag(true)
+
+        checkbox.props[PropId.ENABLED] = Property.Flag(false)
+        bridge.send(EventId.CHANGE, checkbox.id, checked = true)
+        assertTrue(core.events.isEmpty())
+
+        checkbox.props[PropId.ENABLED] = Property.Flag(true)
+        val waitForReply = CompletableDeferred<Unit>()
+        core.waitForReply = waitForReply
+        bridge.send(EventId.CHANGE, checkbox.id, checked = true)
+        bridge.send(EventId.CHANGE, checkbox.id, checked = true)
+        val (reference, event) = core.events.single()
+        assertEquals("server:all_files", reference)
+        assertEquals("true", event.value)
+        assertTrue(event.checked)
+
+        checkbox.props[PropId.INDETERMINATE] = Property.Flag(false)
+        waitForReply.complete(Unit)
+        bridge.send(EventId.CHANGE, checkbox.id, checked = true)
+        assertEquals(1, core.events.size)
+    }
+
+    // WHY: A failed or cancelled Checkbox request must allow the next activation.
+    // WHAT: Both exits release the pending change and preserve the error report.
+    @Test
+    fun checkboxCanRetryAfterFailureAndCancellation() {
+        val store = NodeStore(Clock())
+        var attempts = 0
+        val core = object : ActionCore {
+            override fun hello() = byteArrayOf()
+
+            override fun applyCapsFrame(frame: ByteArray) {}
+
+            override suspend fun trigger(reference: String, event: EventInput): ByteArray? {
+                attempts += 1
+                return when (attempts) {
+                    1 -> error("action refused")
+                    2 -> throw CancellationException("action cancelled")
+                    else -> null
+                }
+            }
+        }
+        val errors = mutableListOf<String>()
+        store.onError = { code, _ -> errors.add(code) }
+        val bridge = EventBridge(store, core, CoroutineScope(Dispatchers.Unconfined))
+        store.create(42u, NodeKind.CHECKBOX, 0)
+        val checkbox = requireNotNull(store.record(42u))
+        checkbox.actions[EventId.CHANGE] = "server:all_files"
+
+        repeat(3) { bridge.send(EventId.CHANGE, checkbox.id, checked = true) }
+
+        assertEquals(3, attempts)
+        assertEquals(listOf("ActionFailed"), errors)
+    }
+
+    // WHY: A native frame can change a mounted checkbox through either property encoding.
+    // WHAT: Read a scalar flag, apply a column update, and reject an invalid Boolean.
+    @OptIn(ExperimentalUnsignedTypes::class)
+    @Test
+    fun checkboxMixedFlagSurvivesNativeFrames() {
+        val store = NodeStore(Clock())
+        fun mixedColumn(bits: UInt): Row = { b ->
+            val batch = ColumnarBatch.createColumnarBatch(
+                b,
+                ColumnarBatch.createOpCodesVector(b, ubyteArrayOf(UiOperation.SetProp)),
+                ColumnarBatch.createNodeIdsVector(b, uintArrayOf(42u)),
+                ColumnarBatch.createArgAVector(b, uintArrayOf(PropId.INDETERMINATE.toUInt())),
+                ColumnarBatch.createArgBVector(b, uintArrayOf(bits)),
+                ColumnarBatch.createBlobAOffVector(b, uintArrayOf(0u, 0u)),
+                ColumnarBatch.createBlobBOffVector(b, uintArrayOf(0u, 0u)),
+                0,
+            )
+            Message.createMessage(b, Operation.createOperation(b, 0u, 0, 0u, 0, 0u, 0, batch), 0, 0)
+        }
+
+        store.receive(
+            frame(
+                shared(UiOperation.CreateNode) { CreateNode.createCreateNode(it, 42u, NodeKind.CHECKBOX) },
+                shared(UiOperation.SetProp) {
+                    SetProp.createSetProp(
+                        it, 42u, PropId.INDETERMINATE, PropValue.Bool, BoolValue.createBoolValue(it, false),
+                    )
+                },
+                seq = 1u,
+            ),
+        )
+        val checkbox = requireNotNull(store.record(42u))
+        assertEquals(NodeKind.CHECKBOX, checkbox.kind)
+        assertEquals(Property.Flag(false), checkbox.props[PropId.INDETERMINATE])
+
+        store.receive(frame(mixedColumn(1u), seq = 2u))
+        assertEquals(Property.Flag(true), checkbox.props[PropId.INDETERMINATE])
+
+        store.receive(frame(mixedColumn(2u), seq = 3u))
+        assertEquals(Property.Flag(true), checkbox.props[PropId.INDETERMINATE])
+        assertTrue(store.reports.any { it.toString().contains("InvalidColumnar") })
+    }
+
     @Test
     fun capsGoToCoreOnce() {
         val store = NodeStore(Clock())

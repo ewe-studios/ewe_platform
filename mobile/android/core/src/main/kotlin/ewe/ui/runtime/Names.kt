@@ -33,6 +33,7 @@ internal object Names {
             NodeKind.SUBMIT_BUTTON to "SUBMIT_BUTTON",
             NodeKind.DRAWING_SURFACE to "DRAWING_SURFACE",
             NodeKind.CANCEL_BUTTON to "CANCEL_BUTTON",
+            NodeKind.CHECKBOX to "CHECKBOX",
         )
     val propId =
         mapOf(
@@ -57,6 +58,7 @@ internal object Names {
             PropId.ID to "ID",
             PropId.LANG to "LANG",
             PropId.DIR to "DIR",
+            PropId.INDETERMINATE to "INDETERMINATE",
         )
     val eventId =
         mapOf(

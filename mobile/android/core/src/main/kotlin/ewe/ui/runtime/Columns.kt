@@ -113,7 +113,7 @@ private fun columnProp(id: UShort, unit: UInt, bits: UInt, blob: ByteArray): Pro
         }
         id == PropId.COLOR || id == PropId.BACKGROUND -> Property.Color(bits)
         id == PropId.FONT -> Property.Font(bits)
-        id in listOf(PropId.ENABLED, PropId.HIDDEN, PropId.CHECKED) -> {
+        id in listOf(PropId.ENABLED, PropId.HIDDEN, PropId.CHECKED, PropId.INDETERMINATE) -> {
             require(bits <= 1u)
             Property.Flag(bits == 1u)
         }

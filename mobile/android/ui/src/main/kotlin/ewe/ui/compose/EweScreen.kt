@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.intl.LocaleList
@@ -97,10 +98,18 @@ internal val NodeRecord.renderIdentity: Any
         val name = props[PropId.ID]?.label
         return if (name != null &&
             (kind == NodeKind.TEXT_INPUT || kind == NodeKind.SEARCH_INPUT || kind == NodeKind.TOGGLE ||
+                kind == NodeKind.CHECKBOX ||
                 kind == NodeKind.BUTTON || kind == NodeKind.STACK || kind == NodeKind.SCROLL)
         ) {
             kind to name
         } else id
+    }
+
+internal val NodeRecord.checkboxState: ToggleableState
+    get() = when {
+        flag(PropId.INDETERMINATE) -> ToggleableState.Indeterminate
+        flag(PropId.CHECKED) -> ToggleableState.On
+        else -> ToggleableState.Off
     }
 
 internal val NodeRecord.renderDirection: LayoutDirection?
@@ -255,7 +264,7 @@ private fun RenderContent(
         m = m.commandFocus(record, name, enabled)
     }
     val label = record.props[PropId.A11Y_LABEL]?.label
-    if (record.kind != NodeKind.TOGGLE) {
+    if (record.kind != NodeKind.TOGGLE && record.kind != NodeKind.CHECKBOX) {
         if (name != null) m = m.testTag(name).semantics { testTagsAsResourceId = true }
         if (label != null && record.kind != NodeKind.DRAWING_SURFACE) {
             m = m.semantics { contentDescription = label }
@@ -436,6 +445,28 @@ private fun RenderContent(
                             modifier = semantics,
                             enabled = enabled,
                         )
+                    }
+                }
+                NodeKind.CHECKBOX -> {
+                    val title = record.text
+                    val description = label ?: title
+                    val state = record.checkboxState
+                    var semantics: Modifier = Modifier.commandFocus(record, name, enabled)
+                    if (name != null) {
+                        semantics = semantics.testTag(name).semantics { testTagsAsResourceId = true }
+                    }
+                    if (description != null) {
+                        semantics = semantics.semantics { contentDescription = description }
+                    }
+                    Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        TriStateCheckbox(
+                            state = state,
+                            onClick = { bridge.send(EventId.CHANGE, id, checked = state != ToggleableState.On) },
+                            modifier = semantics,
+                            enabled = enabled,
+                        )
+                        if (title != null) Text(title, Modifier.clearAndSetSemantics {})
                     }
                 }
                 NodeKind.LIST, NodeKind.INSET_LIST ->
