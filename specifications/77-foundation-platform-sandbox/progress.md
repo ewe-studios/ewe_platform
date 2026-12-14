@@ -2323,3 +2323,16 @@ The archived guest proof on candidate `eb8ee827c` prints Alpine 3.22.8 without a
 The same run command code is present in both revisions.
 
 [Image guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) · [Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Local routing issue](https://github.com/ewe-studios/ewe_platform/issues/1572)
+
+## Imported image run commands
+
+The local operator runs the stored command when the caller omits the program.
+An explicit program takes priority.
+The operator releases the guest when its image has no stored command.
+
+On Apple Silicon, the operator fixture passes three cases with the change.
+It checks an explicit override, a stored command, and cleanup when the command is missing.
+It also checks usage errors before guest creation for remote runs and runs without an image.
+The [unmodified master revision](https://github.com/ewe-studios/ewe_platform/commit/673cf2719caa51689373e2ee98d313f55695c64f) passes both earlier command-line cases.
+
+[Image import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) · [Issue #2287](https://github.com/ewe-studios/ewe_platform/issues/2287)

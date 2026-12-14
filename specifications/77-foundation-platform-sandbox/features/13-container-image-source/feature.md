@@ -334,7 +334,32 @@ The same operator handlers run each command in order.
 | Import a source without a supported prefix. | The command returns usage status 64 before it calls Docker. |
 
 Use the real command names in the [image guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md).
-The installed operator currently requires a program argument for `run`.
-The regression exercises that interface. [Issue 2287](https://github.com/ewe-studios/ewe_platform/issues/2287) tracks the manifest command.
 
 [Issue 997](https://github.com/ewe-studios/ewe_platform/issues/997)
+
+## Run the command from an imported image
+
+For a local image, use its stored command when the caller omits the program.
+An explicit program always takes priority.
+A remote run or a run without a local image requires an explicit program.
+If the image has no command, report usage status 64 and release the sandbox.
+
+```mermaid
+flowchart LR
+    Start[Read run arguments] --> Explicit{Program supplied}
+    Explicit -->|Yes| Run[Run the supplied program]
+    Explicit -->|No| Image[Read command from the local image]
+    Image -->|Present| RunImage[Run the image command]
+    Image -->|Missing| Usage[Report usage and clean up]
+```
+
+Both execution paths use the same result and cleanup handling.
+
+| Example | Expected result |
+|---|---|
+| The stored image has a command and the caller omits the program. | The local sandbox runs the stored arguments. |
+| The caller gives a program for the same image. | The local sandbox runs the supplied arguments. |
+| The image has no command. | The operator returns usage status 64 and cleans up the sandbox. |
+| The caller omits the program without a local image. | The operator returns usage status 64 before it starts a sandbox. |
+
+[Issue 2287](https://github.com/ewe-studios/ewe_platform/issues/2287)

@@ -3279,3 +3279,10 @@ The current image run requires an explicit program. The existing feature specifi
 the image manifest command when the caller omits the program.
 
 [Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Manifest command issue](https://github.com/ewe-studios/ewe_platform/issues/2287)
+
+## Commands from imported images
+
+The local sandbox handle supplies its verified image manifest.
+Reuse that handle to resolve the command and stop the sandbox if the manifest has no command.
+Use one simulated guest per successful run in the command-line regression.
+This gives each assertion its own scripted exit and cleanup record.

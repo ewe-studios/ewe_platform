@@ -935,3 +935,15 @@ The old 0.1 line remains available for consumers of its public transport types.
 The platform package uses the Docker feature in verification.
 
 [Docker and platform package source](https://github.com/ewe-studios/ewe_platform/commit/a9128b5d792d7a511a358321745a1b2fd66bca1b)
+
+## Verify local image commands
+
+Apple Silicon passes two command-line cases on unmodified master `673cf2719`.
+They verify image import, listing, local command execution and removal.
+They also verify a tar import with no available Docker client.
+
+The same check with the #2287 patch passes all three cases.
+It verifies the stored command, explicit override and cleanup after a missing command.
+The probe uses a simulated guest and fake Docker services.
+
+[Issue #997](https://github.com/ewe-studios/ewe_platform/issues/997) · [Issue #1572](https://github.com/ewe-studios/ewe_platform/issues/1572) · [Issue #2287](https://github.com/ewe-studios/ewe_platform/issues/2287)
