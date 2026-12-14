@@ -2798,3 +2798,16 @@ The fix must make confirmed test key versions recoverable without searching for 
 The locked native tests start one agent from the manifest and report its configured model.
 The normal sandbox operator dependency graph contains no AgentRPC or model crate.
 This verifies the local layering boundary on [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+
+### Master credential selection and Google Cloud teardown
+
+On Apple Silicon with macOS 27.2.1, four backend credential tests and 12 native key selection tests pass.
+The locked, offline runs use [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+They distinguish configured host input, absent input and explicit metadata authorization.
+[#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) closes.
+
+Master passes three fake Google Cloud teardown tests.
+They check both versions, interrupted creation and safe replay.
+[Pull request #2268](https://github.com/ewe-studios/ewe_platform/pull/2268) removes the former command-line teardown path.
+Task 06 decision 31 applies, and [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) closes as obsolete.
+The separate first-save recovery issue [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) stays open.

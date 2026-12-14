@@ -687,8 +687,8 @@ Each row identifies its proof or remaining acceptance.
 
 Task 04 also tracks accepted creation [#2324](https://github.com/ewe-studios/ewe_platform/issues/2324).
 The local Worker passes lost acknowledgement, repeat request, and explicit cancellation checks.
-The implementation is on [topic bc307b058](https://github.com/ewe-studios/ewe_platform/commit/bc307b05896cc010b3d1ad4e94b1acb93476bc1a).
-The Cloudflare worker owns the separate restart recovery issue [#2327](https://github.com/ewe-studios/ewe_platform/issues/2327).
+Accepted creation, restart recovery [#2327](https://github.com/ewe-studios/ewe_platform/issues/2327), and local ownership checks are integrated in [draft PR #2361](https://github.com/ewe-studios/ewe_platform/pull/2361).
+The Cloudflare worker records 37 local checks and two Kiri container runs for the draft. Master verification remains open.
 
 ### Reconcile accepted Cloudflare creation after restart
 
@@ -710,3 +710,11 @@ Apple Silicon with macOS 27.2.1 runs 22 locked, offline tests on [master ff0e58a
 The tests verify native enrollment over mutual Transport Layer Security, access secrets, migration, and revocation.
 The manifest test runs one agent on a private Unix socket and TCP.
 The archive suite includes nine cases, including preservation on upload failure.
+
+### Legacy and current enrollment check
+
+On Apple Silicon with macOS 27.2.1, seven legacy certificate tests pass.
+Seven current enrollment tests also pass, including client-key refresh, replay refusal and certificate requests.
+Both locked, offline runs use [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+New client-key refresh uses the current host. The legacy host keeps certificate enrollment.
+See [#802](https://github.com/ewe-studios/ewe_platform/issues/802) and the [AgentRPC guide](../../backends/foundation_ai_agentrpc/README.md).

@@ -1031,3 +1031,11 @@ Agent Specs tracks the Google Cloud failed state write and rollback gap in [#236
 All 22 native tests pass on macOS 27.2.1 with fake or loopback resources.
 The suites cover archive, native bearer access, enrollment, migration, revocation, and manifest listeners.
 The exact-master normal sandbox operator dependency graph contains no AgentRPC or model crate.
+
+## Exact-master credential and enrollment acceptance
+
+Four backend credential tests, 12 native key selection tests and three Google Cloud cleanup fakes pass.
+The master source also passes seven legacy certificate tests and seven current enrollment tests.
+[#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) closes as complete.
+[#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) closes as obsolete after the old command-line teardown is removed.
+Spec 83 and Spec 92 retain the hosted acceptance gates.
