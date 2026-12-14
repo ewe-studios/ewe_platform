@@ -36,7 +36,7 @@ GitHub closed [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005).
 Tool dispatch now supplies the execution context to each implementation.
 The shell reads the timer and process runner from that context.
 At the deadline, the runner stops the selected process tree and collects the exit status.
-macOS and Linux each pass 343 agentic tests and 154 tool tests. The isolated deterministic suite passes four tests. The updated native runner passes all 10 focused Apple Silicon Bash tests. The [first Windows run](https://github.com/ewe-studios/ewe_platform/actions/runs/49183702867) passes 10 of 11 tests. PowerShell starts after the deadline in the remaining test. The test now observes both running children before it permits the deadline to end. All 10 focused Apple Silicon tests pass again. The [Windows rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056) is pending. [#191](https://github.com/ewe-studios/ewe_platform/issues/191)
+macOS and Linux each pass 343 agentic tests and 154 tool tests. The isolated deterministic suite passes four tests. The updated native runner passes all 10 focused Apple Silicon Bash tests. The [first Windows run](https://github.com/ewe-studios/ewe_platform/actions/runs/49183702867) passes 10 of 11 tests. PowerShell starts after the deadline in the remaining test. The test now observes both running children before it permits the deadline to end. All 10 focused Apple Silicon tests pass again. Windows Server 2025 passes all 11 focused Bash tests. [Windows rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056) [#191](https://github.com/ewe-studios/ewe_platform/issues/191)
 
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
