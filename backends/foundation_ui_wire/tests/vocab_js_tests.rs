@@ -119,6 +119,12 @@ const EXPECTED_WEB_MAPPINGS: &[WebMapping] = &[
         "ewe-search-input",
         &[("type", "search")],
     ),
+    (
+        NodeKind::CHECKBOX,
+        "input",
+        "ewe-checkbox",
+        &[("type", "checkbox")],
+    ),
 ];
 
 #[test]

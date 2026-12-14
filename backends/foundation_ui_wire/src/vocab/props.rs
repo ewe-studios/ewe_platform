@@ -60,7 +60,9 @@ pub fn prop_kind(prop: PropId) -> Option<PropKind> {
         PropId::ALIGN => PropKind::Alignment,
         PropId::COLOR | PropId::BACKGROUND => PropKind::ColorToken,
         PropId::FONT => PropKind::FontToken,
-        PropId::ENABLED | PropId::CHECKED | PropId::HIDDEN => PropKind::Bool,
+        PropId::ENABLED | PropId::CHECKED | PropId::HIDDEN | PropId::INDETERMINATE => {
+            PropKind::Bool
+        }
         PropId::A11Y_LABEL
         | PropId::VALUE
         | PropId::SOURCE

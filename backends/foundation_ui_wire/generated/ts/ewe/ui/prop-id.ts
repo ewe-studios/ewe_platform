@@ -24,5 +24,6 @@ export enum PropId {
   UTILITY_CLASSES = 18,
   ID = 19,
   LANG = 20,
-  DIR = 21
+  DIR = 21,
+  INDETERMINATE = 22
 }

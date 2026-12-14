@@ -18,13 +18,13 @@ pub const ENUM_MIN_PROP_ID: u16 = 0;
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
-pub const ENUM_MAX_PROP_ID: u16 = 21;
+pub const ENUM_MAX_PROP_ID: u16 = 22;
 #[deprecated(
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_PROP_ID: [PropId; 22] = [
+pub const ENUM_VALUES_PROP_ID: [PropId; 23] = [
     PropId::UNKNOWN,
     PropId::PADDING,
     PropId::SPACING,
@@ -47,6 +47,7 @@ pub const ENUM_VALUES_PROP_ID: [PropId; 22] = [
     PropId::ID,
     PropId::LANG,
     PropId::DIR,
+    PropId::INDETERMINATE,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -76,9 +77,10 @@ impl PropId {
     pub const ID: Self = Self(19);
     pub const LANG: Self = Self(20);
     pub const DIR: Self = Self(21);
+    pub const INDETERMINATE: Self = Self(22);
 
     pub const ENUM_MIN: u16 = 0;
-    pub const ENUM_MAX: u16 = 21;
+    pub const ENUM_MAX: u16 = 22;
     pub const ENUM_VALUES: &'static [Self] = &[
         Self::UNKNOWN,
         Self::PADDING,
@@ -102,6 +104,7 @@ impl PropId {
         Self::ID,
         Self::LANG,
         Self::DIR,
+        Self::INDETERMINATE,
     ];
     /// Returns the variant's name or "" if unknown.
     pub fn variant_name(self) -> Option<&'static str> {
@@ -128,6 +131,7 @@ impl PropId {
             Self::ID => Some("ID"),
             Self::LANG => Some("LANG"),
             Self::DIR => Some("DIR"),
+            Self::INDETERMINATE => Some("INDETERMINATE"),
             _ => None,
         }
     }

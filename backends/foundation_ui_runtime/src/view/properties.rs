@@ -16,6 +16,7 @@ pub fn core_kind(tag: &str) -> Option<NodeKind> {
         "TextInput" => NodeKind::TEXT_INPUT,
         "SearchInput" => NodeKind::SEARCH_INPUT,
         "Toggle" => NodeKind::TOGGLE,
+        "Checkbox" => NodeKind::CHECKBOX,
         "List" => NodeKind::LIST,
         "Scroll" => NodeKind::SCROLL,
         "Spacer" => NodeKind::SPACER,

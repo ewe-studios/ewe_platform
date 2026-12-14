@@ -171,6 +171,12 @@ pub static WEB_KINDS: &[WebKind] = &[
         class: "ewe-search-input",
         attrs: &[("type", "search")],
     },
+    WebKind {
+        kind: NodeKind::CHECKBOX,
+        tag: "input",
+        class: "ewe-checkbox",
+        attrs: &[("type", "checkbox")],
+    },
 ];
 
 pub static WEB_EVENTS: &[(EventId, &str)] = &[

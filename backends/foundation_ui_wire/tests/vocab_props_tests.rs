@@ -24,6 +24,7 @@ const PROPS: &[(PropId, PropKind)] = &[
     (PropId::ID, PropKind::Text),
     (PropId::LANG, PropKind::Text),
     (PropId::DIR, PropKind::Text),
+    (PropId::INDETERMINATE, PropKind::Bool),
 ];
 
 #[test]
