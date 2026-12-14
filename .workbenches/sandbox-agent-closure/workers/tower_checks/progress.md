@@ -72,4 +72,7 @@ The failure did not exercise guest startup, persistence, recovery, or port check
 Commit `a346349a3` selected the Firecracker driver. Commit `09d408fd4` uses the host-default direct launch, removes the spawner override from this published test, and fixes Python service indentation.
 The existing no-network recovery test keeps its spawner override.
 The exact emitted Python service passes syntax compilation.
-The corrected hosted live run and Kiri compile remain in progress.
+The Kiri locked offline `--no-run` compile passes on commit `973a181ad`.
+It compiles the test file from base `d719d6d7a` with only this fixture change.
+Kiri cannot run the live guest because it has no Kernel-based Virtual Machine.
+The corrected hosted live run remains pending.
