@@ -596,6 +596,7 @@ Each downloaded crate matches its reviewed package and registry SHA-256 digest.
 | [foundation_nativeapis 0.0.19](https://crates.io/crates/foundation_nativeapis/0.0.19) | 95 file system and network stack tests | `fc26d08e92e61c0a121e4ff9373adcdeee72c229931577cf2b20367da762e700` |
 | [foundation_wireguard 0.0.11](https://crates.io/crates/foundation_wireguard/0.0.11) | Unprivileged network data plane test | `15d3559c63fa851e71884434010a947106f631f0a7970863a2f4561ff6454a3a` |
 | [foundation_tasks 0.1.2](https://crates.io/crates/foundation_tasks/0.1.2) | 21 task integration tests, including external task discovery | `355582fd47c7d10a9018b4ef4ba4fb1faa781a4227b82ea4ffb2ad8d20411500` |
+| [foundation_connectrpc_codegen 0.0.8](https://crates.io/crates/foundation_connectrpc_codegen/0.0.8) | Eight generator tests and ten lock checks | `a8fd229a0799752b582db4b0cea235241e153960f1df4f73f24494a2b2ac2b56` |
 
 The code generation tests use a nested crate in the workspace.
 Cargo excludes that fixture from the registry package.
@@ -795,3 +796,17 @@ All 21 tests pass with the corrected child Cargo command.
 The downloaded registry package exactly matches the reviewed archive.
 
 [Tasks package source](https://github.com/ewe-studios/ewe_platform/commit/33db3356ff49aa8ef1e2d711617fa083e7fb2726) · [Issue #2300](https://github.com/ewe-studios/ewe_platform/issues/2300)
+
+
+ConnectRPC generator version 0.0.8 comes from commit `c4dccaefa`.
+Its registry archive matches the reviewed package.
+The generator and consumer use the same Prost descriptor version.
+
+[Generator package source](https://github.com/ewe-studios/ewe_platform/commit/c4dccaefaa6c0e893244dd755c14ec41d33b1d6a)
+
+The Cloudflare deployment package resolves 44 Cloudflare package names even with default features disabled.
+The types and zones versions are public.
+The other 42 generated clients need the required patch version.
+The package verification uses batches of seven generated clients and the deployment fixture tests.
+
+[Issue #2301](https://github.com/ewe-studios/ewe_platform/issues/2301)
