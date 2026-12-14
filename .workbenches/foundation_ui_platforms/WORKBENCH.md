@@ -63,7 +63,8 @@ It builds on the existing Foundation runtimes for rendering, state and named act
 `foundation_ui_native` remains a separate package and keeps all its current responsibilities.
 The component refactor leaves its application entry points and delivery paths intact.
 `foundation_ui` owns the shared rules and the web implementation.
-The `foundation_ui_components` compatibility package forwards the existing browser imports.
+Existing browser controls use `foundation_ui::web` with the `web` feature.
+Use `foundation_ui::components` with the `components` feature for named application actions.
 The [web component review](web-components.md) describes the current code and the platform boundaries.
 
 | Target owner | Responsibility |

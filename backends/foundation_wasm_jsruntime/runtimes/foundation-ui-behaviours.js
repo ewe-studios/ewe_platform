@@ -1,4 +1,4 @@
-// Browser implementations of the component machinery in foundation_ui_components.
+// Browser implementations of the component machinery in foundation_ui::web.
 import { BehaviourId } from "./foundation-ui-wire.js";
 
 function composite(scope){

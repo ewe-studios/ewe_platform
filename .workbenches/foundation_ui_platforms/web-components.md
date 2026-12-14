@@ -1,7 +1,7 @@
 # Reuse the web components across the platform stories
 
 The [ownership decision](WORKBENCH.md#component-ownership) puts all component definitions and platform adapters under `foundation_ui`.
-The `web` adapter supplies the browser implementation. The `foundation_ui_components` package forwards existing imports.
+The `foundation_ui::web` adapter supplies the browser implementation.
 The source links show the behavior to preserve or repair.
 Share typed values and named actions through the existing Foundation view and wire libraries. Let each host manage focus and gestures.
 Use the [goal](GOAL.md), [component and Base catalog](catalog.md), and [release checks](RELEASE.md) to decide what still needs evidence.

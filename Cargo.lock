@@ -8284,13 +8284,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "foundation_ui_components"
-version = "0.1.5"
-dependencies = [
- "foundation_ui",
-]
-
-[[package]]
 name = "foundation_ui_connectrpc"
 version = "0.1.1"
 dependencies = [

@@ -47,7 +47,7 @@ The arrows show view delivery and input flow for the planned switch. They do not
 
 | Current source | What it supplies | Component rule |
 | --- | --- | --- |
-| [`foundation_ui`](../../backends/foundation_ui/Cargo.toml) | `shared/ui_base` owns portable rules. The optional `web` module uses traits, wire types, signals and Wasm UI. | Preserve the [browser contracts](web-components.md) and the [existing imports](../../backends/foundation_ui_components/README.md). |
+| [`foundation_ui`](../../backends/foundation_ui/Cargo.toml) | `shared/ui_base` owns portable rules. The optional `web` module uses traits, wire types, signals and Wasm UI. | Preserve the [browser contracts](web-components.md) through [the web adapter](../../backends/foundation_ui/README.md#browser-compatibility). |
 | [`foundation_signals`](../../backends/foundation_signals/src/lib.rs) | Signals notify readers when a value changes. The current controls select single-threaded signals. | Keep browser signal handles out of shared control signatures. |
 | [`foundation_ui_template`](../../backends/foundation_ui_template/src/localization.rs) and [`foundation_macros`](../../backends/foundation_macros/src/html_macro/codegen.rs) | The parser identifies complete messages. The macros generate view operations. | Share extraction rules with [`foundation_i18n_build`](../../backends/foundation_i18n_build/README.md). Keep parsing in build tools. |
 | [`foundation_ui_traits`](../../backends/foundation_ui_traits/src/html.rs) | `Html`, [text](../../backends/foundation_ui_traits/src/text.rs), markup parts and [platform types](../../backends/foundation_ui_traits/src/platform_types.rs) describe a view. | Keep authored text distinct from private values. Reuse these types at the view boundary. |
