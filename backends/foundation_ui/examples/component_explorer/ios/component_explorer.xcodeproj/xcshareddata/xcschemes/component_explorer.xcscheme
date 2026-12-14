@@ -26,9 +26,31 @@
       buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
-      shouldUseLaunchSchemeArgsEnv = "YES">
+      shouldUseLaunchSchemeArgsEnv = "NO">
       <Testables>
+         <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary"
+               BlueprintIdentifier="BB2000000000000000000006"
+               BuildableName="LanguageUITests.xctest" BlueprintName="LanguageUITests"
+               ReferencedContainer="container:component_explorer.xcodeproj"/>
+         </TestableReference>
       </Testables>
+      <MacroExpansion>
+         <BuildableReference BuildableIdentifier="primary"
+            BlueprintIdentifier="5605D0C308ED74A66B45D2B8"
+            BuildableName="component_explorer.app" BlueprintName="component_explorer"
+            ReferencedContainer="container:component_explorer.xcodeproj"/>
+      </MacroExpansion>
+      <EnvironmentVariables>
+         <EnvironmentVariable key="EWE_EXPLORER_IOS_SERVER" value="$(EWE_EXPLORER_IOS_SERVER)" isEnabled="YES"/>
+         <EnvironmentVariable key="EWE_EXPLORER_IOS_LOCAL_APP" value="$(EWE_EXPLORER_IOS_LOCAL_APP)" isEnabled="YES"/>
+         <EnvironmentVariable key="EWE_EXPLORER_IOS_SERVER_APP" value="$(EWE_EXPLORER_IOS_SERVER_APP)" isEnabled="YES"/>
+         <EnvironmentVariable key="EWE_EXPLORER_IOS_KEYBOARD" value="$(EWE_EXPLORER_IOS_KEYBOARD)" isEnabled="YES"/>
+         <EnvironmentVariable key="EWE_EXPLORER_IOS_VOICEOVER" value="$(EWE_EXPLORER_IOS_VOICEOVER)" isEnabled="YES"/>
+         <EnvironmentVariable key="EWE_EXPLORER_IOS_HELD_LOCAL_APP" value="$(EWE_EXPLORER_IOS_HELD_LOCAL_APP)" isEnabled="YES"/>
+         <EnvironmentVariable key="EWE_EXPLORER_IOS_HELD_SERVER" value="$(EWE_EXPLORER_IOS_HELD_SERVER)" isEnabled="YES"/>
+      </EnvironmentVariables>
+
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
