@@ -13,15 +13,18 @@
 //! the key-store migration or rotation. The KEK source reads its value one
 //! time at this boundary.
 
+use std::ffi::OsString;
 use std::io::IsTerminal as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use foundation_auth::keystore::{
-    migrate_legacy_keys, FsKeyStore, KekSource, KekSourceInfo, KeyId, KeyMaterial, KeyProtection,
-    KeySealer, KeyStore, KeyStoreError, MigrationReport, PassphrasePromptKek, SecretFileKek,
+    migrate_legacy_keys, AwsKmsCredentialSource, FsKeyStore, GcpKmsCredentialSource, KekSource,
+    KekSourceInfo, KeyId, KeyMaterial, KeyProtection, KeySealer, KeyStore, KeyStoreError,
+    KmsConfig, MigrationReport, PassphrasePromptKek, RemoteKmsKek, SecretFileKek, SecretRef,
     SystemdCredentialKek,
 };
+use foundation_compact::crypto::SecureBytes;
 use foundation_context::Ctx;
 use foundation_core::env::Env;
 
@@ -63,7 +66,7 @@ pub enum KekConfig {
         allow_environment_variable: bool,
     },
     /// Envelope encryption with a remote key management service.
-    RemoteKms(foundation_auth::keystore::KmsConfig),
+    RemoteKms(KmsConfig),
 }
 
 impl KekConfig {
@@ -137,11 +140,120 @@ pub fn kek_source(
                 *allow_environment_variable,
             ),
         )),
-        Some(KekConfig::RemoteKms(config)) => Ok(Box::new(
-            foundation_auth::keystore::RemoteKmsKek::new(config.clone(), "remote-kms", clock)?,
-        )),
+        Some(KekConfig::RemoteKms(config)) => {
+            let config = resolve_native_kms_config(config, |name| std::env::var_os(name))?;
+            Ok(Box::new(RemoteKmsKek::new(config, "remote-kms", clock)?))
+        }
+
         None => default_kek_source(),
     }
+}
+
+/// Resolve remote key service configuration at native host startup.
+///
+/// The lookup supplies process variables at the host boundary.
+/// # Errors
+/// Returns a typed error if a selected credential is missing or invalid.
+pub fn resolve_native_kms_config(
+    config: &KmsConfig,
+    lookup: impl Fn(&str) -> Option<OsString>,
+) -> Result<KmsConfig, KeyStoreError> {
+    match config {
+        KmsConfig::AwsKms {
+            region,
+            key_id,
+            credentials,
+            endpoint,
+        } => {
+            let credentials = match credentials {
+                AwsKmsCredentialSource::Environment => AwsKmsCredentialSource::Supplied {
+                    access_key: environment_secret("AWS_ACCESS_KEY_ID", &lookup)?,
+                    secret_key: environment_secret("AWS_SECRET_ACCESS_KEY", &lookup)?,
+                    session_token: lookup("AWS_SESSION_TOKEN")
+                        .map(secret_variable_value)
+                        .transpose()?,
+                },
+                AwsKmsCredentialSource::Supplied {
+                    access_key,
+                    secret_key,
+                    session_token,
+                } => AwsKmsCredentialSource::Supplied {
+                    access_key: resolve_secret(access_key, &lookup)?,
+                    secret_key: resolve_secret(secret_key, &lookup)?,
+                    session_token: session_token
+                        .as_ref()
+                        .map(|token| resolve_secret(token, &lookup))
+                        .transpose()?,
+                },
+                AwsKmsCredentialSource::InstanceMetadata => {
+                    AwsKmsCredentialSource::InstanceMetadata
+                }
+            };
+            Ok(KmsConfig::AwsKms {
+                region: region.clone(),
+                key_id: key_id.clone(),
+                credentials,
+                endpoint: endpoint.clone().or_else(|| {
+                    lookup("AWS_ENDPOINT_URL_KMS").and_then(|value| value.into_string().ok())
+                }),
+            })
+        }
+        KmsConfig::GcpKms {
+            key_name,
+            credentials,
+        } => {
+            let credentials = match credentials {
+                GcpKmsCredentialSource::Environment => GcpKmsCredentialSource::AccessToken(
+                    environment_secret("GCP_ACCESS_TOKEN", &lookup)?,
+                ),
+                GcpKmsCredentialSource::AccessToken(token) => {
+                    GcpKmsCredentialSource::AccessToken(resolve_secret(token, &lookup)?)
+                }
+                GcpKmsCredentialSource::WorkloadIdentity => {
+                    GcpKmsCredentialSource::WorkloadIdentity
+                }
+            };
+            Ok(KmsConfig::GcpKms {
+                key_name: key_name.clone(),
+                credentials,
+            })
+        }
+        KmsConfig::VaultTransit { .. } => Ok(config.clone()),
+    }
+}
+
+fn resolve_secret(
+    secret: &SecretRef,
+    lookup: &impl Fn(&str) -> Option<OsString>,
+) -> Result<SecretRef, KeyStoreError> {
+    match secret {
+        SecretRef::Environment(name) => environment_secret(name, lookup),
+        SecretRef::File(_) | SecretRef::Inline(_) => secret.resolve().map(SecretRef::Inline),
+    }
+}
+
+fn environment_secret(
+    name: &str,
+    lookup: &impl Fn(&str) -> Option<OsString>,
+) -> Result<SecretRef, KeyStoreError> {
+    let value = lookup(name).ok_or_else(|| {
+        KeyStoreError::KekUnavailable(format!(
+            "the configured environment variable {name} is not set"
+        ))
+    })?;
+    secret_variable_value(value)
+}
+
+fn secret_variable_value(value: OsString) -> Result<SecretRef, KeyStoreError> {
+    let value = value.into_string().map_err(|_| {
+        KeyStoreError::Config("a key service environment credential is not Unicode".into())
+    })?;
+    if value.trim().is_empty() {
+        return Err(KeyStoreError::KekUnavailable(
+            "a key service environment credential is empty".into(),
+        ));
+    }
+    Ok(SecretRef::Inline(SecureBytes::new(value.into_bytes())))
 }
 
 /// Load the sealer that `config` names.
@@ -393,5 +505,10 @@ pub fn describe(
     config: Option<&KekConfig>,
     clock: std::sync::Arc<dyn foundation_context::Clock>,
 ) -> Result<KekSourceInfo, KeyStoreError> {
-    Ok(kek_source(config, clock)?.describe())
+    match config {
+        Some(KekConfig::RemoteKms(config)) => {
+            Ok(RemoteKmsKek::new(config.clone(), "remote-kms", clock)?.describe())
+        }
+        _ => Ok(kek_source(config, clock)?.describe()),
+    }
 }

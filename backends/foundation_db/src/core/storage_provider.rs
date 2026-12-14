@@ -37,7 +37,10 @@ pub type AsyncStorageItemStream<'a, T> =
 
 /// A single SQL parameter value (crate-owned, backend-agnostic).
 #[derive(Debug, Clone)]
-#[cfg_attr(feature = "rusqlite-browser", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "rusqlite-browser",
+    derive(serde::Serialize, serde::Deserialize)
+)]
 pub enum DataValue {
     /// SQL NULL value.
     Null,
@@ -53,7 +56,10 @@ pub enum DataValue {
 
 /// A single row from a SQL query result.
 #[derive(Debug, Clone)]
-#[cfg_attr(feature = "rusqlite-browser", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "rusqlite-browser",
+    derive(serde::Serialize, serde::Deserialize)
+)]
 pub struct SqlRow {
     columns: Vec<(String, DataValue)>,
 }

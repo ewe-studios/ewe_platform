@@ -1,5 +1,43 @@
 # Spec 83 Progress: Agent RPC
 
+## Model secret references for feature 05 (2026-12-14)
+
+The native service, Worker, and sandbox preset require typed model secret references.
+The [migration guide](../../backends/foundation_ai_agentrpc/README.md#migrate-model-secret-references) shows both object forms.
+On macOS, 39 local tests pass. The WebAssembly Worker build and local Worker migration and model turn also pass.
+The deployment plan rejects conflicting sources for one binding. [#931](https://github.com/ewe-studios/ewe_platform/issues/931) · [#2262](https://github.com/ewe-studios/ewe_platform/issues/2262)
+
+## Instance table migration
+
+The Worker adds the delivery column only if the instance table lacks it.
+Local migration, model turn, and restart checks pass on macOS with fresh and older tables. [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264)
+
+## Worker index migration metadata
+
+The Worker checks all index column names before it selects the migration.
+Three focused macOS tests pass. They check malformed results, the three source layouts, and the version check after migration.
+The local Worker persistence fixture also passes with Wrangler 4.170.0. [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197)
+
+## Worker create failure handling
+
+The scope limit check and reservation now use one SQL statement.
+A nullable claim token protects a replacement reservation from old cleanup and metadata writes.
+Version two adds that token to existing indexes.
+The native failure tests and the local Worker persistence and failure fixture pass on macOS. [#2196](https://github.com/ewe-studios/ewe_platform/issues/2196)
+
+## Master index migration proof
+
+The unmodified master revision `c090346bc` passes the Worker persistence fixture with Wrangler 4.170.0.
+The fixture checks the fresh, composite, and scoped layouts, object addresses, and credential state after restart.
+GitHub closed [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005).
+
+## Shell execution context
+
+Tool dispatch now supplies the execution context to each implementation.
+The shell reads the timer and process runner from that context.
+At the deadline, the runner stops the selected process tree and collects the exit status.
+macOS and Linux each pass 343 agentic tests and 154 tool tests. The isolated deterministic suite passes four tests. The updated native runner passes all 10 focused Apple Silicon Bash tests. The [first Windows run](https://github.com/ewe-studios/ewe_platform/actions/runs/49183702867) passes 10 of 11 tests. PowerShell starts after the deadline in the remaining test. The test now observes both running children before it permits the deadline to end. All 10 focused Apple Silicon tests pass again. Windows Server 2025 passes all 11 focused Bash tests. [Windows rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056) [#191](https://github.com/ewe-studios/ewe_platform/issues/191)
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Last updated: 2026-12-12 (the fetch transport moved to spec 85; the container control and the
@@ -599,3 +637,13 @@ The standalone WebAssembly Worker passes locked offline all-target Clippy.
 The hosted Linux runner passed the original unary and streaming sandbox checks at `9aee08fbe`.
 
 [#2175](https://github.com/ewe-studios/ewe_platform/issues/2175)
+
+### Native key service credential selection
+
+The native host resolves the AWS and Google Cloud credential sources.
+It also resolves the AWS endpoint override after the explicit endpoint choice.
+The backend requires supplied credentials or an explicit metadata source.
+Four locked transport fakes and 12 native key-selection tests pass on Apple Silicon.
+The tests use fake credentials and send no requests to a live service.
+
+[Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)

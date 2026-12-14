@@ -47,3 +47,11 @@ Last updated: 2026-07-12 (F35 server half, F49 Phase C, F50 Part C tail, io_urin
 ## Truly-remaining work
 
 *(Nothing blocking — spec 41 is complete. F51 Stage 6 tail is slid — cosmetic `R: DnsResolver + Clone` bounds, no functional impact.)*
+
+## Numeric loopback addresses
+
+The native HTTP/2 client sends a request to IPv4 and IPv6 loopback listeners.
+The server checks the full authority, including brackets for the IPv6 address.
+All 20 HTTP/2 streaming tests pass on Apple Silicon with the locked build.
+
+[Issue 1577](https://github.com/ewe-studios/ewe_platform/issues/1577)

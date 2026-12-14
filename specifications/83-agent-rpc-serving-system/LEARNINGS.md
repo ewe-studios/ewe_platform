@@ -1,5 +1,46 @@
 # LEARNINGS — Agent RPC
 
+## Model secret reference parser
+
+The native service and Worker use the same model configuration type.
+The sandbox preset uses its parser for the model reference during admission.
+The parser rejects old strings, unknown fields, and invalid names. Errors give the required structure and omit the input.
+An equal reference can share a deployment binding. A different source for that binding causes a configuration error.
+
+## Delivery column migration
+
+The Worker now checks the instance table before it adds the delivery column.
+The check avoids a repeated schema change and reports errors from the database.
+The local fixture checks the column and its default after the first open and after a restart.
+
+## Decode index metadata before schema selection
+
+The index migration now returns a storage error when a column name cannot be decoded.
+A test injects a bad row after a valid name. This proves an earlier match cannot hide the bad row.
+The valid migration still uses one atomic batch and preserves the previous object addresses.
+
+## Worker create claim tokens
+
+The Worker records a unique token for each pending reservation. A later attempt can use the same name and timestamp.
+The token protects the later attempt from a cleanup or metadata update for the earlier one.
+The Worker keeps the original claim if it cannot confirm the outcome.
+The runtime fixture injects cleanup and update errors and checks that the index retains the original record.
+
+## Shell cancellation
+
+Windows Command Prompt parses a shell script as command text.
+The standard Windows argument rules escape the script's quotes.
+PowerShell then prints the script as a string. It exits before the deadline.
+The native runner now gives Command Prompt a raw script with one outer quote pair.
+The injected runner can inspect the original script on every platform.
+The runtime deadline test observes both child starts before it allows the timer to finish.
+[Windows command rules](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd) · [Rust raw argument API](https://doc.rust-lang.org/std/os/windows/process/trait.CommandExt.html#tymethod.raw_arg)
+
+The earlier shell timeout stopped waiting and left the process running.
+The task runner keeps ownership until the shell exits or it stops the process tree.
+A deadline cancels only that call. The tool manager does not run the timed-out shell command again.
+The agent loop copies the session services while using the executor clock. The session abort test verifies that this path cancels a running command.
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Updated after each milestone/task (see
@@ -1607,3 +1648,12 @@ Otherwise startup fails at the earlier model validation step.
 The test uses an empty remote catalog to reach the signing-key diagnostic without loading a model.
 
 [#2175](https://github.com/ewe-studios/ewe_platform/issues/2175)
+
+### Key service credential boundary
+
+The native host resolves environment and file references only when it loads the selected key service.
+The configuration description can run without reading the credential.
+The request backend refuses absent, empty, or invalid credentials before a key service request.
+A metadata source must be selected explicitly. A failed supplied source never selects metadata.
+
+[Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)

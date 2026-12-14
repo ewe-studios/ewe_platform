@@ -343,6 +343,7 @@ pub struct AgentLoop<D, M> {
     session_id: SessionId,
     context_provider: ContextProvider<D, M>,
     tool_manager: ToolCallManager,
+    tool_context: Option<Ctx>,
     queues: SteeringQueues,
     memory: MemoryHierarchy<M, D>,
     message_api: MessageApi<D>,
@@ -660,6 +661,7 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
             session_id,
             context_provider,
             tool_manager,
+            tool_context: None,
             queues,
             memory,
             message_api,
@@ -687,6 +689,13 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
     pub fn with_access(mut self, access: Arc<dyn SessionAccessProvider>, user: UserId) -> Self {
         self.access = access;
         self.user = user;
+        self
+    }
+
+    /// Keep the services installed by the session when the executor drives the loop.
+    #[must_use]
+    pub(crate) fn with_tool_context(mut self, context: Ctx) -> Self {
+        self.tool_context = Some(context);
         self
     }
 
@@ -1379,6 +1388,15 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
             Err(error) => return TaskStatus::Ready(env_failure(&error)),
         };
 
+        if self.queues.is_aborted() {
+            for signal in &cancel_signals {
+                signal.store(true, Ordering::Release);
+            }
+            self.queues.reset_cancel();
+            self.state = AgentLoopState::Ending;
+            return TaskStatus::Pending(AgentProgress::SessionEnding);
+        }
+
         // Check for steering cancel — abort all in-flight tool futures.
         if self.queues.has_priority() {
             for sig in &cancel_signals {
@@ -1463,7 +1481,15 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
             let fut: core::pin::Pin<
                 Box<dyn core::future::Future<Output = Result<ToolCallResult, ToolError>> + Send>,
             > = match refused {
-                None => Box::pin(async move { mgr.execute_with_retry(&call, &retry_config).await }),
+                None => {
+                    let tool_ctx = self
+                        .tool_context
+                        .as_ref()
+                        .map_or_else(|| ctx.fork(), |session| session.rebase(ctx));
+                    Box::pin(
+                        async move { mgr.execute_with_retry(tool_ctx, &call, &retry_config).await },
+                    )
+                }
                 Some(err) => Box::pin(async move { Err(err) }),
             };
             let signal = Arc::new(AtomicBool::new(false));

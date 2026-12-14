@@ -7,7 +7,7 @@ command = "worker-build --release"
 
 [vars]
 AGENT_RPC_PUBLIC_URL = "https://agents.example.com"
-AGENT_RPC_MODELS = '[{"name":"llama-3.1-8b","provider":"workers-ai","model_id":"@cf/meta/llama-3.1-8b-instruct","api_key_secret":"WORKERS_AI_API_TOKEN"}]'
+AGENT_RPC_MODELS = '[{"name":"llama-3.1-8b","provider":"workers-ai","model_id":"@cf/meta/llama-3.1-8b-instruct","api_key_secret":{"kind":"worker_secret","name":"WORKERS_AI_API_TOKEN"}}]'
 AGENT_RPC_SECRET_PUBLIC_KEYS = '[{"kid":"k1","alg":"ed25519","public_key":"<base64url>"}]'
 AGENT_RPC_CORS_ORIGINS = "https://app.example.com"
 

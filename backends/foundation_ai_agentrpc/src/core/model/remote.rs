@@ -22,6 +22,7 @@ use foundation_context::Ctx;
 use foundation_netio::DynNetClient;
 use serde::Deserialize;
 
+use crate::core::config::SecretRef;
 use crate::core::model::catalog::{
     AgentRpcFuture, CatalogEntry, KindSupport, LoadState, ModelCapabilities, ModelCatalog,
     ModelDescriptor,
@@ -43,7 +44,7 @@ pub struct ApiModelConfig {
     #[serde(default)]
     pub base_url: Option<String>,
     /// The name of the secret that holds the API key (never the key itself).
-    pub api_key_secret: String,
+    pub api_key_secret: SecretRef,
     /// The Cloudflare account ID. Required for "workers-ai".
     #[serde(default)]
     pub account_id: Option<String>,
@@ -72,23 +73,27 @@ impl std::fmt::Debug for RemoteCatalog {
 impl RemoteCatalog {
     /// Build one [`ProviderRouter`] per model over `http`.
     ///
-    /// `secrets` reads a secret by name. It never returns a key that the
+    /// `secrets` reads a typed secret reference. It never returns a key that the
     /// caller did not name in the configuration.
     ///
     /// # Errors
     /// `AgentRpcError::Config` for an unknown provider or a missing secret.
     pub fn from_config(
         models: &[ApiModelConfig],
-        secrets: &dyn Fn(&str) -> Option<String>,
+        secrets: &dyn Fn(&SecretRef) -> Option<String>,
         http: &DynNetClient,
         ctx: &Ctx,
     ) -> AgentRpcResult<Self> {
+        if models.iter().any(|model| !model.api_key_secret.is_valid()) {
+            return Err(AgentRpcError::Config(SecretRef::INVALID.into()).into());
+        }
         let mut entries = Vec::with_capacity(models.len());
         for model in models {
             let key = secrets(&model.api_key_secret).ok_or_else(|| {
                 AgentRpcError::Config(format!(
                     "model {}: the secret {} is not set",
-                    model.name, model.api_key_secret
+                    model.name,
+                    model.api_key_secret.binding()
                 ))
             })?;
             let router = router_for(model, &key, Arc::clone(http), ctx)?;

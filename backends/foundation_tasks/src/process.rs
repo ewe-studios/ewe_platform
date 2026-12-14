@@ -8,7 +8,7 @@ use futures_util::{
     select_biased,
 };
 use std::{
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     io::{self, Read, Write},
     path::PathBuf,
     process::{Child, Command, ExitCode, ExitStatus, Stdio},
@@ -164,6 +164,7 @@ pub struct ProcessCommand {
     pub env: Vec<(OsString, Option<OsString>)>,
     clear_env: bool,
     input: Option<CommandInput>,
+    shell_script: Option<OsString>,
 }
 
 impl ProcessCommand {
@@ -176,7 +177,30 @@ impl ProcessCommand {
             env: Vec::new(),
             clear_env: false,
             input: None,
+            shell_script: None,
         }
+    }
+
+    /// Run the script with the host shell.
+    ///
+    /// The shell interprets the script as source. Use [Self::new] for a program
+    /// with structured arguments.
+    #[must_use]
+    pub fn shell(script: impl Into<OsString>) -> Self {
+        #[cfg(windows)]
+        let process = Self::new("cmd.exe").args(["/D", "/S", "/C"]);
+        #[cfg(not(windows))]
+        let process = Self::new("sh").arg("-c");
+        Self {
+            shell_script: Some(script.into()),
+            ..process
+        }
+    }
+
+    /// Get the original shell script for an injected process runner.
+    #[must_use]
+    pub fn shell_script(&self) -> Option<&OsStr> {
+        self.shell_script.as_deref()
     }
 
     #[must_use]
@@ -248,6 +272,7 @@ impl ProcessCommand {
             env,
             clear_env,
             input,
+            shell_script,
         } = self;
         let (stdin, input) = match input {
             Some(CommandInput::File(path)) => {
@@ -267,6 +292,20 @@ impl ProcessCommand {
             .stdin(stdin)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        if let Some(script) = shell_script {
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt as _;
+
+                // cmd.exe /S strips the outer quote pair and keeps the script's quotes.
+                let mut tail = OsString::from("\"");
+                tail.push(script);
+                tail.push("\"");
+                process.raw_arg(tail);
+            }
+            #[cfg(not(windows))]
+            process.arg(script);
+        }
         if let Some(cwd) = cwd {
             process.current_dir(cwd);
         }

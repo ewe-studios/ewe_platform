@@ -371,7 +371,7 @@ fn cf_agent_rpc_serves_connect() {
     let ctx = Ctx::host();
     let ([(bearer, first_scope), (second_bearer, second_scope)], public_key) = access_secrets(&ctx);
     let models = format!(
-        "[{{\"name\":\"mock\",\"provider\":\"workers-ai\",\"model_id\":\"@cf/meta/llama-3.1-8b-instruct\",\"api_key_secret\":\"WORKERS_AI_API_TOKEN\",\"account_id\":\"mock\",\"base_url\":\"http://127.0.0.1:{}\"}}]",
+        "[{{\"name\":\"mock\",\"provider\":\"workers-ai\",\"model_id\":\"@cf/meta/llama-3.1-8b-instruct\",\"api_key_secret\":{{\"kind\":\"worker_secret\",\"name\":\"WORKERS_AI_API_TOKEN\"}},\"account_id\":\"mock\",\"base_url\":\"http://127.0.0.1:{}\"}}]",
         vendor.port
     );
     let state_path = dir.join(".wrangler").join(format!("test-{first_scope}"));

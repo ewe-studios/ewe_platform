@@ -1898,6 +1898,7 @@ dependencies = [
  "foundation_nativeapis",
  "foundation_netio",
  "foundation_nostd",
+ "foundation_tasks",
  "foundation_vectors",
  "futures-lite",
  "lazy-regex",

@@ -1,6 +1,7 @@
 // Tests build the effect sources on purpose (spec 84, section 6, item 2).
 #![allow(clippy::disallowed_methods)]
 
+use foundation_context::Ctx;
 use std::sync::Arc;
 
 use foundation_ai::agentic::internals::{
@@ -240,7 +241,11 @@ impl ToolImpl for NamedTool {
         )))
     }
 
-    async fn execute(&self, _arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        _arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         Ok(ToolCallResult {
             content: foundation_ai::types::UserModelContent::Text(
                 foundation_ai::types::TextContent {
@@ -292,7 +297,10 @@ async fn shed_returns_matching_tools_as_json_and_activates_them() {
         "description".to_string(),
         serde_json::Value::String("search for patterns".into()),
     )]);
-    let result = mgr.execute_one(&shed_request(args)).await.unwrap();
+    let result = mgr
+        .execute_one(test_clock(), &shed_request(args))
+        .await
+        .unwrap();
 
     assert_eq!(returned_names(&result), vec!["grep_tool".to_string()]);
     assert!(mgr.is_active("grep_tool"));
@@ -326,7 +334,10 @@ async fn shed_respects_the_limit() {
         ),
         ("limit".to_string(), serde_json::json!(2)),
     ]);
-    let result = mgr.execute_one(&shed_request(args)).await.unwrap();
+    let result = mgr
+        .execute_one(test_clock(), &shed_request(args))
+        .await
+        .unwrap();
     assert_eq!(returned_names(&result).len(), 2);
 }
 
@@ -334,7 +345,7 @@ async fn shed_respects_the_limit() {
 async fn shed_missing_description_errors() {
     let mgr = manager_with(&[("tool_a", "First tool")]);
     let err = mgr
-        .execute_one(&shed_request(ToolArguments::new()))
+        .execute_one(test_clock(), &shed_request(ToolArguments::new()))
         .await
         .unwrap_err();
     match err {
@@ -502,7 +513,10 @@ async fn shed_reports_index_failures_to_the_model() {
         "description".to_string(),
         serde_json::Value::String("anything".into()),
     )]);
-    let result = mgr.execute_one(&shed_request(args)).await.unwrap();
+    let result = mgr
+        .execute_one(test_clock(), &shed_request(args))
+        .await
+        .unwrap();
     let foundation_ai::types::UserModelContent::Text(tc) = &result.content else {
         panic!("expected text content");
     };

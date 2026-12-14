@@ -16,7 +16,7 @@
 //! deployer reads the value from its secret store (spec 77 feature 08,
 //! invariant I12).
 
-use std::collections::BTreeMap;
+use std::collections::{btree_map::Entry, BTreeMap};
 use std::path::PathBuf;
 
 use foundation_deployment_cloudflare::{
@@ -26,7 +26,7 @@ use foundation_deployment_cloudflare::{
 
 use crate::core::config::SecretRef as ModelSecretRef;
 use crate::core::model::ApiModelConfig;
-use crate::error::AgentRpcResult;
+use crate::error::{AgentRpcError, AgentRpcResult};
 
 /// The default name of the agent-rpc Worker.
 pub const DEFAULT_WORKER_NAME: &str = "cf-agent-rpc";
@@ -163,24 +163,42 @@ impl AgentRpcConfig {
 
     /// The secrets of the plan, one for each unique name.
     ///
-    /// A model names its secret in `api_key_secret`. A name that appears two
-    /// times is one secret; the first source wins. The map is sorted by name,
-    /// so the same configuration gives the same plan.
+    /// A model names its secret in `api_key_secret`. Equal references share
+    /// one entry. The map is sorted by name.
     ///
     /// # Errors
-    /// [`crate::error::AgentRpcError::Config`] when a model names a malformed
-    /// JSON secret reference.
+    /// Returns a configuration error for an invalid model reference or two
+    /// sources for the same name.
     pub fn secret_refs(&self) -> AgentRpcResult<Vec<SecretRef>> {
-        let mut secrets: BTreeMap<String, SecretSource> = BTreeMap::new();
-        for model in &self.models {
-            let reference = ModelSecretRef::parse(&model.api_key_secret)?;
-            let (name, source) = plan_secret(&reference);
-            secrets.entry(name).or_insert(source);
+        if self
+            .models
+            .iter()
+            .any(|model| !model.api_key_secret.is_valid())
+        {
+            return Err(AgentRpcError::Config(ModelSecretRef::INVALID.into()).into());
         }
-        for secret in &self.secrets {
-            secrets
-                .entry(secret.name.clone())
-                .or_insert(secret.source.clone());
+        let mut secrets = BTreeMap::new();
+        let models = self
+            .models
+            .iter()
+            .map(|model| plan_secret(&model.api_key_secret));
+        let extras = self
+            .secrets
+            .iter()
+            .map(|secret| (secret.name.clone(), secret.source.clone()));
+        for (name, source) in models.chain(extras) {
+            match secrets.entry(name) {
+                Entry::Vacant(entry) => {
+                    entry.insert(source);
+                }
+                Entry::Occupied(entry) if entry.get() != &source => {
+                    return Err(AgentRpcError::Config(
+                        "one Worker secret binding cannot refer to different sources".into(),
+                    )
+                    .into());
+                }
+                Entry::Occupied(_) => {}
+            }
         }
         Ok(secrets
             .into_iter()

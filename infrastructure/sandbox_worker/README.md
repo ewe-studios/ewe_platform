@@ -79,7 +79,7 @@ The file is in `.gitignore`.
 SANDBOX_TOKEN=test
 AGENT_RPC_PUBLIC_URL=http://127.0.0.1:8787
 AGENT_RPC_LOCAL_PRINCIPAL=local-tests
-AGENT_RPC_MODELS='[{"name":"fake","provider":"openrouter","model_id":"fake","base_url":"http://127.0.0.1:8799","api_key_secret":"MODEL_API_KEY"}]'
+AGENT_RPC_MODELS='[{"name":"fake","provider":"openrouter","model_id":"fake","base_url":"http://127.0.0.1:8799","api_key_secret":{"kind":"worker_secret","name":"MODEL_API_KEY"}}]'
 MODEL_API_KEY=test
 ```
 
@@ -90,6 +90,7 @@ On a deployed Worker, set `AGENT_RPC_PUBLIC_URL` to its public URL.
 Set `AGENT_RPC_LOCAL_PRINCIPAL` to identify the user of its agent instance.
 To serve Workers AI, set `AGENT_RPC_BINDING_MODEL` to the provider model name.
 To serve OpenRouter, set `AGENT_RPC_MODELS` and add the named key as a secret.
+See the [model secret migration guide](../../backends/foundation_ai_agentrpc/README.md#migrate-model-secret-references).
 
 The v2 migration changes the class name and preserves its storage.
 The agent service uses its own SQL tables in that storage.
@@ -103,10 +104,18 @@ code, the first copy attempt can fail. The agent object retries on the next call
 See [Durable Object code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/).
 
 The local `test/run.sh` suite checks the copy and restarts the local Durable
-Object storage. To run only this check, build the Worker with
-`worker-build --release`. Then run `EWE_WRANGLER_BIN="$(command -v wrangler)"
-node test/agent_migration.mjs` with the Wrangler version from
-`ci/sandbox.toml`.
+Object storage. On the build machine, build the Worker with
+`worker-build --release`. Set `EWE_WRANGLER_BIN` to the Wrangler JavaScript entry
+file for the version in `ci/sandbox.toml`. Run the check from this directory.
+
+```sh
+node test/agent_migration.mjs
+node test/agent_migration.mjs build --legacy-delivery-table
+```
+
+Both runs check that one delivery column exists before and after a restart.
+The second run starts with an instance table that lacks the column.
+Each run removes its temporary storage.
 
 ## Limits
 

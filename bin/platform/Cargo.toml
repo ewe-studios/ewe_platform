@@ -21,7 +21,7 @@ path = "src/compat.rs"
 
 [dependencies]
 foundation_ui_project.workspace = true
-foundation_tasks = { workspace = true, features = ["install"] }
+foundation_tasks = { workspace = true, features = ["install", "multi"] }
 foundation_ci = { workspace = true, features = ["cloudflare-objects"] }
 foundation_ui_native = { workspace = true, features = ["tasks"] }
 blocking.workspace = true

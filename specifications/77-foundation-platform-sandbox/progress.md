@@ -4,7 +4,7 @@ _Written in ASD-STE100 Simplified Technical English (STE). Code and identifiers 
 are._
 
 **Abbreviations in this file.** remote procedure call (RPC); Hypertext Transfer Protocol
-(HTTP); virtual machine (VM); Durable
+(HTTP); command-line interface (CLI); virtual machine (VM); Durable
 Object (DO); minimum viable product (MVP); pull request (PR); continuous integration (CI);
 AeroSpace and Defence Industries Association of Europe (ASD), the owner of the STE standard
 ASD-STE100.
@@ -889,7 +889,7 @@ the list to file when the owner approves.
 
 ## Firecracker command-line demo
 
-The [runnable demo](../../examples/firecracker-sandbox-demo/README.md) builds a guest image from an empty directory.
+The [runnable demo](../../backends/foundation_sandbox/examples/firecracker-sandbox-demo/README.md) builds a guest image from an empty directory.
 It installs Python and compiles a pinned Linux kernel. The build job uploads both files with their digests.
 A separate Kernel-based Virtual Machine (KVM) job downloads and verifies the artifact before it boots two guests.
 Both guests report Linux 6.1.155 and Python 3.12.3. Both run a file round-trip and reach a public secure endpoint.
@@ -2265,3 +2265,38 @@ The rebuilt static guest reports the invalid listener in 16 concurrent trials, a
 The command-line fixture retains exit code 64 for a process that does not run as the guest init.
 See [the Firecracker guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
 [Issue #2195](https://github.com/ewe-studios/ewe_platform/issues/2195)
+
+## Image receipt limit and context export on 14 December 2026
+
+The image store receipt limit now uses `ImageLimits` with a 2,048-byte default.
+The focused test passes one case, and all 11 image store tests pass.
+The image build command now writes portable files under its selected context.
+The CLI regression passes for relative and absolute contexts outside the file provider root.
+The import guide and guide index link to this workflow and test.
+Issues [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) and [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) await master verification.
+
+## 14 December 2026: strict feature profiles
+
+The private JSON helpers compile only with both `deploy-cloudflare-cli` and `native-lan`.
+The image builder output helper compiles with `images`, which owns its importer callers.
+Both strict Apple Silicon Clippy profiles pass with `-D warnings` after these narrow gates.
+The image importer passes 15 tests, and the registry passes 7 tests.
+The runner-only strict profile also passes. Cargo reports one existing unused optional dependency warning.
+The combined CI lockfile check passes after the approved #191 task runner changes.
+Issue [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) remains open pending hosted checks.
+
+## Repair spec 77 example links on 14 December 2026
+
+Five links now point to their existing sandbox example files under `backends/foundation_sandbox/examples/`.
+The spec 77 document check reads 49 Markdown files and reports zero problems.
+The files in the example directories remain unchanged.
+Issue [#2275](https://github.com/ewe-studios/ewe_platform/issues/2275) stays open until master verification.
+
+## Strict sandbox profiles on 14 December 2026
+
+Draft #2268 gates the test pool on features that have callers.
+It gates unpack stage reports on `testing` and uses an explicit empty manifest assertion.
+Dark Tower passes three locked strict profiles: Cloudflare tests, slave command tests, and image tests.
+The image importer passes all 15 tests, including rejected timestamp publication.
+Mac master `c090346bc` passes all 30 Create tests for the command-line interface and testing features.
+Issue [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) remains open until master verification.

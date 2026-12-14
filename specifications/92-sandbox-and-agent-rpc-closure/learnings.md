@@ -1734,3 +1734,81 @@ Poll caller cancellation before opening a transport.
 A deadline detected inside the request still returns its deadline error.
 
 [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564)
+
+### Live key service test selection
+
+Cargo returns success for both an empty exact test filter and a test that skips in its body.
+The selector checks the listed test name before execution and requires a completion line afterward.
+The tests only enable live work when the selector sets an explicit provider value.
+The shared helper runs cleanup once after a successful deployment, including after a test panic.
+When deployment fails, the typed provider keeps responsibility for partial cleanup.
+
+[#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) · [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
+
+### Emulator authentication coverage
+
+The localgcp Key Management Service (KMS) emulator omits additional authenticated data (AAD) in its symmetric handlers.
+The envelope regression checks application authentication and emulator cleanup.
+Use the live service check to verify rejection by Google Cloud KMS.
+
+[Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Upstream release](https://github.com/slokam-ai/localgcp/releases/tag/v0.6.0) · [Symmetric handlers](https://github.com/slokam-ai/localgcp/blob/851a7e08bb0981b207139131c8207f1bd10cd5b2/internal/kms/service.go#L157-L190)
+
+### Retry ownership after key service cleanup
+
+The typed Google Cloud provider keeps its state when a version request fails.
+It still tries the other recorded version.
+Replay checks the current state and skips a version already scheduled for destruction.
+The live test drops its temporary directory on failure and loses that record.
+The Amazon Web Services (AWS) test provider also stops at its first failed key.
+
+[#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) · [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279)
+
+### AWS key deletion state
+
+The AWS model and the application programming interface (API) reference give different invalid-state status codes.
+The provider requires the exact modeled error name with either documented status.
+A read of the same owned key must confirm pending deletion before cleanup can record success.
+The provider keeps both key identifiers. Separate flags record confirmed deletion.
+
+[#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Private live key recovery state
+
+A temporary directory can allow group and other access under the default file-creation mask.
+Set mode 0700 on Unix and write each state file with the owner-only creator.
+Windows uses the protected file access list. The test does not depend on the directory's inherited access list.
+The original provider state contains resource ownership and cleanup progress.
+The state stores no provider credential. Dropping the live proof retains those files.
+Hosted storage lasts only for the runner lifetime.
+
+[#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Unconfirmed AWS creation
+
+An unconfirmed CreateKey response leaves a recorded phase.
+The request has no idempotency token.
+Cleanup uses only the resource identifiers that a successful response confirms.
+Later cleanup can complete known keys and still report the unconfirmed creation.
+A failed record write also triggers cleanup of the known resources in memory.
+
+[Issue 2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Key service credential boundary
+
+The native host resolves environment and file references only when it loads the selected key service.
+The configuration description can run without reading the credential.
+The request backend refuses absent, empty, or invalid credentials before a key service request.
+A metadata source must be selected explicitly. A failed supplied source never selects metadata.
+
+[Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Secure key service transport
+
+The selected HTTP/2 transport can supply its own secure origin.
+The origin, socket address, and certificate name come from one injected endpoint.
+A port or name mismatch ends the call before a dial.
+The client sends a token only after TLS and HTTP/2 negotiation.
+A remote error can include credential text. The adapter returns the status code alone.
+The cleartext path is for loopback emulators.
+
+[Issue 1122](https://github.com/ewe-studios/ewe_platform/issues/1122)

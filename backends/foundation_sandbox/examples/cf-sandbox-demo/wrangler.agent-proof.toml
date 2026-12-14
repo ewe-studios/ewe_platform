@@ -25,7 +25,7 @@ SANDBOX_IDLE_TIMEOUT_SECONDS = "480"
 # the forwarded-principal path; it must be present.
 AGENT_RPC_PUBLIC_URL = "https://ewe-agent-host-proof.workers.dev"
 # The remote model. The proof sets `OPENROUTER_API_KEY` as a secret.
-AGENT_RPC_MODELS = '[{"name":"openrouter","provider":"openrouter","model_id":"google/gemma-3-27b-it","base_url":"https://openrouter.ai/api","api_key_secret":"OPENROUTER_API_KEY"}]'
+AGENT_RPC_MODELS = '[{"name":"openrouter","provider":"openrouter","model_id":"google/gemma-3-27b-it","base_url":"https://openrouter.ai/api","api_key_secret":{"kind":"worker_secret","name":"OPENROUTER_API_KEY"}}]'
 # The forwarded principal of the proof.
 AGENT_RPC_LOCAL_PRINCIPAL = "agent-proof"
 

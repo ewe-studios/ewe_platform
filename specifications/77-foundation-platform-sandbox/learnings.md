@@ -2164,7 +2164,7 @@ for TCP, the ports, flags and checksum state.
 
 ## Firecracker command-line demo
 
-The [demo](../../examples/firecracker-sandbox-demo/README.md) checks each Python service inside its guest before it tests the published port.
+The [demo](../../backends/foundation_sandbox/examples/firecracker-sandbox-demo/README.md) checks each Python service inside its guest before it tests the published port.
 The Transmission Control Protocol (TCP) relay must wait for the guest handshake before it sends data.
 A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
 [Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
@@ -3224,3 +3224,34 @@ When the guest init process exits, Linux panics before the serial console finish
 Check the listener before tracing starts. Print the argument error, drain the serial output, and power off.
 Orderly power-off alone still truncated the error in one concurrent test.
 The physical test uses the normal kernel options and changes only the guest listener.
+
+## Image receipt limits and build context exports
+
+The cached verification receipt has a configured read limit.
+Read at most one extra byte to identify an oversized receipt.
+An oversized receipt must trigger a full image check.
+
+The image build file provider resolves relative paths from its working root.
+The portable output path must share the selected build context.
+Test relative and absolute contexts while the provider root stays elsewhere.
+
+## Feature gates for strict operator profiles
+
+The private JSON helpers are used only by the native listener code.
+That caller needs both `deploy-cloudflare-cli` and `native-lan`.
+The image builder output helper is used only by the image importer.
+Gate each helper on the feature that provides its caller.
+This removes dead code without hiding supported image import code.
+
+The current image test directory helper already uses the injected context identifier.
+Keep that helper because it avoids a system clock in tests.
+The registry test already names the decoded count `uncompressed_bytes`.
+The remaining failures were the unconditional test pool module, unpack stage reports without `testing`, and an empty assertion lint.
+Gate each item at its real callers and keep the image importer tests active.
+
+## Keep spec links aligned with the repository layout
+
+The sandbox examples live under `backends/foundation_sandbox/examples/`.
+Spec 77 documents need that path from the repository root.
+Run the spec document check after changing relative links.
+The check now resolves all 49 files without missing targets.

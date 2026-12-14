@@ -2682,8 +2682,8 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
         importer,
         Arc::clone(&manager) as Arc<dyn SandboxProvider>,
     );
-    let mut stream =
-        builder.build_portable_with_progress(file, args.context, options, PathBuf::from("builds"));
+    let output_dir = args.context.join("builds");
+    let mut stream = builder.build_portable_with_progress(file, args.context, options, output_dir);
     let result = async {
         let mut printer = BuildPrinter::default();
         while let Some(event) = stream.next().await {

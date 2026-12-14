@@ -99,7 +99,7 @@ function workerOptions(origin, release) {
         { kid: "browser-fixture", alg: "ed25519", public_key: x },
       ]),
       AGENT_RPC_MODELS: JSON.stringify([
-        { name: "fixture", provider: "openrouter", model_id: "fixture", api_key_secret: "TEST_KEY" },
+        { name: "fixture", provider: "openrouter", model_id: "fixture", api_key_secret: {kind:"worker_secret",name:"TEST_KEY"} },
       ]),
       AGENT_RPC_ARCHIVE_KEK: "42".repeat(32),
       TEST_KEY: "local-fixture-only",

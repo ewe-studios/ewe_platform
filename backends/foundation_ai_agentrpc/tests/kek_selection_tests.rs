@@ -1,12 +1,16 @@
 //! The native key encryption key (KEK) selection and the `ai_agentrpc keys`
 //! commands.
 
+use std::ffi::OsString;
 use std::io::IsTerminal as _;
 use std::sync::Arc;
 
 use foundation_ai_agentrpc::cli;
 use foundation_ai_agentrpc::keys::{self, KekConfig, KeysCommand};
-use foundation_auth::keystore::{FsKeyStore, KeyId, KeyMaterial, KeyProtection, KeyStore};
+use foundation_auth::keystore::{
+    AwsKmsCredentialSource, FsKeyStore, GcpKmsCredentialSource, KeyId, KeyMaterial, KeyProtection,
+    KeyStore, KeyStoreError, KmsConfig, SecretRef,
+};
 use foundation_context::Ctx;
 use foundation_core::valtron::valtron_test;
 use tempfile::TempDir;
@@ -314,4 +318,103 @@ fn kek_cli_migrate_runs_against_a_legacy_state_directory() {
         state.join("keys").join("secret-signing.json").exists(),
         "the sealed record is written"
     );
+}
+
+#[test]
+fn native_aws_credentials_and_endpoint_use_the_selected_host_values() {
+    let lookup = |name: &str| match name {
+        "AWS_ACCESS_KEY_ID" => Some(OsString::from("fixture-aws-access")),
+        "AWS_SECRET_ACCESS_KEY" => Some(OsString::from("fixture-aws-secret")),
+        "AWS_SESSION_TOKEN" => Some(OsString::from("fixture-aws-session")),
+        "AWS_ENDPOINT_URL_KMS" => Some(OsString::from("https://environment.example")),
+        _ => None,
+    };
+    for endpoint in [None, Some("https://configured.example".to_string())] {
+        let expected = endpoint.as_deref().unwrap_or("https://environment.example");
+        let config = KmsConfig::AwsKms {
+            region: "us-east-1".into(),
+            key_id: "example-key".into(),
+            credentials: AwsKmsCredentialSource::Environment,
+            endpoint: endpoint.clone(),
+        };
+        let resolved =
+            keys::resolve_native_kms_config(&config, lookup).expect("resolve AWS configuration");
+        assert!(!format!("{resolved:?}").contains("fixture-aws-"));
+        let KmsConfig::AwsKms {
+            endpoint: resolved_endpoint,
+            credentials:
+                AwsKmsCredentialSource::Supplied {
+                    access_key,
+                    secret_key,
+                    session_token,
+                },
+            ..
+        } = resolved
+        else {
+            panic!("the host must supply explicit AWS credentials");
+        };
+        assert_eq!(resolved_endpoint.as_deref(), Some(expected));
+        for (credential, expected) in [
+            (access_key, "fixture-aws-access"),
+            (secret_key, "fixture-aws-secret"),
+            (
+                session_token.expect("the configured session token"),
+                "fixture-aws-session",
+            ),
+        ] {
+            let SecretRef::Inline(bytes) = credential else {
+                panic!("native setup must resolve the credential");
+            };
+            assert_eq!(bytes.as_slice(), expected.as_bytes());
+        }
+    }
+}
+
+#[test]
+fn native_google_cloud_source_rejects_missing_or_empty_environment_credentials() {
+    let config = KmsConfig::GcpKms {
+        key_name: "example-key".into(),
+        credentials: GcpKmsCredentialSource::Environment,
+    };
+    let absent = keys::resolve_native_kms_config(&config, |_| None).expect_err("missing token");
+    assert!(matches!(absent, KeyStoreError::KekUnavailable(_)));
+    let empty =
+        keys::resolve_native_kms_config(&config, |_| Some(" ".into())).expect_err("empty token");
+    assert!(matches!(empty, KeyStoreError::KekUnavailable(_)));
+
+    let resolved = keys::resolve_native_kms_config(&config, |name| {
+        assert_eq!(name, "GCP_ACCESS_TOKEN");
+        Some("fixture-google-token".into())
+    })
+    .expect("resolve the token");
+    assert!(!format!("{resolved:?}").contains("fixture-google-token"));
+    let KmsConfig::GcpKms {
+        credentials: GcpKmsCredentialSource::AccessToken(SecretRef::Inline(bytes)),
+        ..
+    } = resolved
+    else {
+        panic!("the host must supply an explicit token");
+    };
+    assert_eq!(bytes.as_slice(), b"fixture-google-token");
+}
+
+#[valtron_test]
+async fn remote_key_description_does_not_read_its_credential_file() {
+    let directory = TempDir::new().expect("temporary path");
+    let config = KekConfig::RemoteKms(KmsConfig::GcpKms {
+        key_name: "example-key".into(),
+        credentials: GcpKmsCredentialSource::AccessToken(SecretRef::File(
+            directory.path().join("missing"),
+        )),
+    });
+    let ctx = test_ctx();
+    let info =
+        keys::describe(Some(&config), ctx.clock()).expect("describe without reading the token");
+    assert_eq!(info.location, "gcp-kms example-key");
+
+    let env = ctx.require_env().expect("host effects");
+    let Err(error) = keys::select_native_kek(Some(&config), &env, ctx.clock()).await else {
+        panic!("selection requires the configured file");
+    };
+    assert!(matches!(error, KeyStoreError::KekUnavailable(_)));
 }

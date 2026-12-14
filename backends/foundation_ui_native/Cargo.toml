@@ -44,7 +44,7 @@ futures-lite.workspace = true
 async-channel.workspace = true
 foundation_ui_gpu.workspace = true
 foundation_ui_project = { workspace = true, optional = true }
-foundation_tasks = { workspace = true, optional = true }
+foundation_tasks = { workspace = true, features = ["multi"], optional = true }
 clap = { workspace = true, optional = true }
 blocking.workspace = true
 tracing.workspace = true

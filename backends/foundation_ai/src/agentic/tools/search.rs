@@ -6,6 +6,7 @@
 //! `search_file` wraps a `FileSearch` backend delegating to
 //! `foundation_nativeapis::VfsSearcher` for the actual filesystem walk.
 
+use foundation_context::Ctx;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -195,7 +196,11 @@ impl ToolImpl for SearchContextTool {
         }))
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         let args = ToolArgs::new("search_context", &arguments);
         let query = args.str("query")?.to_string();
         let mode = match args.opt_str("mode")? {
@@ -310,7 +315,11 @@ impl ToolImpl for SearchFileTool {
         }))
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         let args = ToolArgs::new("search_file", &arguments);
         let query = args.str("query")?.to_string();
         let kind = match args.opt_str("kind")? {

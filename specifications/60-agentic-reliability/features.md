@@ -42,7 +42,7 @@ command. These implement them as `ToolImpl`s over the VFS
 | F05 | `read` tool — read a file (range/whole) via VFS | **DONE** — `ReadTool<F>` over `AsyncVfsFileSystem`; 1-indexed offset/limit; 4 tests |
 | F06 | `write` tool — create/overwrite a file via VFS | **DONE** — `WriteTool<F>`; create/overwrite, returns byte count; 2 tests |
 | F07 | `edit` tool — targeted string replace in a file via VFS | **DONE** — `EditTool<F>`; unique-match unless `replace_all`; absent/non-unique error; 4 tests |
-| F08 | `bash` tool — run a shell command (native), captured stdout/stderr/exit; target-gated | **DONE** — `BashTool` native `sh -c` with timeout; wasm returns unsupported; 4 tests |
+| F08 | `bash` tool — run a shell command (native), captured stdout/stderr/exit; target-gated | **DONE** — `BashTool` uses the native task runner with an injected timer. WebAssembly returns an unsupported error. |
 | F09 | Tool defaults wiring — register read/write/edit/bash in the `ToolShed` + `ToolCallManager` defaults, gated by an injected VFS/exec capability | **DONE** — `register_file_tools`/`register_shell_tool`; `build_toolshed()` fills slots by category; 2 tests |
 
 ### Phase C — Provider & quality carryover (earlier spec 60)

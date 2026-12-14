@@ -2617,3 +2617,89 @@ Apple Silicon passes 37 client, deadline, and server cancellation tests.
 The focused test also checks that cancellation closes the response pipe.
 
 [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564)
+
+### Shared live key service test lifecycle
+
+The manual command and hosted workflow use the same Key Management Service (KMS) test selector.
+The selector lists each exact test before it permits any live test to start.
+It rejects missing credentials, a missing test, and a skipped test with distinct results.
+The five Apple Silicon selector tests pass with a fake Cargo executable.
+Five checks of the hosted credential gate pass with fake values.
+The three no-op lifecycle tests pass with both provider features.
+Both provider test names are listed. Both test bodies skip with an empty environment.
+No live provider verification runs in this check.
+
+[#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) · [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
+
+### Local emulator key service compatibility
+
+The Apple Silicon envelope regression passes against the pinned localgcp 0.6.0 emulator.
+The envelope rejects the wrong key, and cleanup closes the emulator listener.
+The upstream release and main revision still have the reported behavior.
+The draft report stays in the workbench. The issue stays open.
+
+[Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Draft report](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/localgcp-kms-compatibility.md)
+
+### Google Cloud test teardown
+
+The shared selector removes the old cloud command that lists versions during teardown.
+The typed provider checks only the key versions that the test owns.
+Three locked Apple Silicon tests pass with fake provider responses.
+The legacy issue stays open until master contains the shared selector.
+The two recovery issues track separate verified gaps.
+
+[#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) · [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279)
+
+### Amazon Web Services key cleanup
+
+Cleanup attempts both recorded Amazon Web Services (AWS) keys.
+A later cleanup skips each confirmed deletion and keeps each unfinished record.
+Five locked Apple Silicon tests pass against a fake provider.
+The checks cover replay, exact invalid-state errors, malformed errors, and rejected ownership records.
+The generated messages match the pinned model. The generator rejects a changed source file.
+
+[#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Retain live key cleanup state
+
+Live tests create provider state files with owner-only access before provisioning.
+On Unix, the state directory also uses mode 0700.
+Cleanup still runs once. Failure keeps the original state file and the original error.
+Six locked Apple Silicon tests pass with fake resources.
+The tests cover a dropped future and a failed write.
+The retained record reopens through the owner-only file helper.
+The 35 file store tests and the WebAssembly compile check also pass.
+
+[#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### AWS partial test deployment rollback
+
+The Amazon Web Services (AWS) provider reserves state before provisioning.
+It saves each known key before it starts another request.
+Rollback reports the provisioning error and any cleanup failure.
+Eleven locked Apple Silicon fake tests pass. They include existing records, invalid partial state, and failed writes.
+The test does not contact AWS or start the emulator.
+
+[Issue 2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Native key service credential selection
+
+The native host resolves the AWS and Google Cloud credential sources.
+It also resolves the AWS endpoint override after the explicit endpoint choice.
+The backend requires supplied credentials or an explicit metadata source.
+Four locked transport fakes and 12 native key-selection tests pass on Apple Silicon.
+The tests use fake credentials and send no requests to a live service.
+
+[Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Secure Google Cloud key service transport
+
+The native client takes its secure origin from the injected HTTP/2 endpoint.
+The client requires a host-resolved token. It restricts cleartext to loopback.
+On Apple Silicon, all six focused transport tests pass with the locked build.
+Five local key service tests pass with the same locked build.
+The secure tests use a dummy token and a local certificate.
+The pinned emulator regression also passes and stops the service.
+The gated live provider proof remains separate.
+
+[Issue 1122](https://github.com/ewe-studios/ewe_platform/issues/1122)

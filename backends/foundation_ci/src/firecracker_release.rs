@@ -1,6 +1,6 @@
 //! Prepare the pinned Firecracker source for the linked Linux product.
 
-use crate::{CiEnvironment, staging};
+use crate::{staging, CiEnvironment};
 use foundation_tasks::{TaskContext, TaskError, TaskResult, TaskSet};
 use serde::Deserialize;
 use std::{fs, path::Path, process::Command};

@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use crate::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
 use crate::shared::ids::UploadId;
 use crate::shared::sequence::{Sequence, SequenceCheck};
-use crate::shared::unpack::{UnpackOptions, UNPACK_LIMIT_MESSAGE};
+use crate::shared::unpack::{UNPACK_LIMIT_MESSAGE, UnpackOptions};
 
 use super::{slave_error, sys};
 
@@ -191,31 +191,23 @@ impl UnpackSessions {
     }
 
     /// Records the stage of one commit, for the slow-reader test.
+    #[cfg(feature = "testing")]
     fn stage(&self, upload_id: &UploadId, stage: u8) {
-        #[cfg(feature = "testing")]
-        {
-            let mut stages = self
-                .stages
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            stages.insert(upload_id.clone(), stage);
-        }
-        #[cfg(not(feature = "testing"))]
-        let _ = (self, upload_id, stage);
+        let mut stages = self
+            .stages
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        stages.insert(upload_id.clone(), stage);
     }
 
     /// Forgets the stage of an ended commit.
+    #[cfg(feature = "testing")]
     fn stage_done(&self, upload_id: &UploadId) {
-        #[cfg(feature = "testing")]
-        {
-            let mut stages = self
-                .stages
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            stages.remove(upload_id);
-        }
-        #[cfg(not(feature = "testing"))]
-        let _ = (self, upload_id);
+        let mut stages = self
+            .stages
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        stages.remove(upload_id);
     }
 
     /// The stage of each commit that has not ended: the identifier and the
@@ -460,6 +452,7 @@ impl UnpackSessions {
             ));
         }
         session.end_input()?;
+        #[cfg(feature = "testing")]
         self.stage(&upload_id, 1);
         // The idle timeout bounds the wait for the child result. The session is
         // already out of the map, so the idle sweeper cannot end it: without
@@ -479,6 +472,7 @@ impl UnpackSessions {
         let output = match futures::future::select(read, timer).await {
             futures::future::Either::Left((output, _)) => output,
             futures::future::Either::Right(((), _)) => {
+                #[cfg(feature = "testing")]
                 self.stage(&upload_id, 4);
                 let _ = session.child.kill();
                 let _ = session.child.wait();
@@ -492,6 +486,7 @@ impl UnpackSessions {
                 .into());
             }
         };
+        #[cfg(feature = "testing")]
         self.stage(&upload_id, 2);
         match session.child.wait() {
             Ok(_) => {}
@@ -505,8 +500,10 @@ impl UnpackSessions {
                 .into());
             }
         }
+        #[cfg(feature = "testing")]
         self.stage(&upload_id, 3);
         let outcome = parse_child_outcome(output)?;
+        #[cfg(feature = "testing")]
         self.stage_done(&upload_id);
         match outcome {
             ChildOutcome::Ok { entries, bytes } => Ok((entries, bytes)),

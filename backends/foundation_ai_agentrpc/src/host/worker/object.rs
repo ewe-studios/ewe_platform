@@ -281,16 +281,33 @@ async fn build(state: &worker::State, env: &worker::Env, ctx: Ctx) -> AgentRpcRe
     )
     .await
     .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
-    // An older table has no delivery column. Add it; a duplicate column error
-    // means the table is already current.
-    let _ = sql
-        .execute(
+    let columns = sql
+        .query(
+            &format!("SELECT name FROM pragma_table_info('{INSTANCE_TABLE}')"),
+            &[],
+        )
+        .await
+        .map_err(|error| AgentRpcError::Storage(error.to_string()))?
+        .collect_all()
+        .await
+        .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+    let mut has_delivery_column = false;
+    for column in columns {
+        let name = column
+            .get_by_name::<String>("name")
+            .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+        has_delivery_column |= name == "text_delivery";
+    }
+    if !has_delivery_column {
+        sql.execute(
             &format!(
                 "ALTER TABLE {INSTANCE_TABLE} ADD COLUMN text_delivery TEXT NOT NULL DEFAULT 'delta'"
             ),
             &[],
         )
-        .await;
+        .await
+        .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+    }
 
     let catalog = crate::host::worker::entry::build_catalog(env, &config, &ctx).await?;
 

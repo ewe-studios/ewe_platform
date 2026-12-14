@@ -1,14 +1,68 @@
 # Verification findings
 
+## Nested Cargo workspace lockfiles
+
+A nested Cargo workspace has its own lockfile and patch table. A patch in the root workspace does not apply to it.
+The linked Firecracker product enables the sandbox image feature. Its nested lock therefore needs the disk builder packages and a local `ext4-view` patch.
+Without that patch, Cargo resolves the registry release and drops the signed timestamp fix for #2218.
+Regenerate the nested lock after changing the nested manifest, then check it with `cargo metadata --locked`.
+See [issue 2006](https://github.com/ewe-studios/ewe_platform/issues/2006).
+
+## Model secret reference migration
+
+The sandbox preset reads the guest manifest before it starts the service.
+It now uses the same model secret parser as the native service and the Cloudflare Worker.
+The Worker caches each key by reference kind and binding name.
+A deployment has one source per name. If two references disagree about that source, the plan returns an error. [#2262](https://github.com/ewe-studios/ewe_platform/issues/2262)
+
+## Worker instance table migration
+
+The Worker created the delivery column and then tried to add it again.
+The development WebAssembly glue printed the SQLite exception. The fixture still passed because the code ignored the SQL result.
+The Worker now reads the column names and reports read, decode, and write failures.
+The index database has a separate migration. [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264) · [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197)
+
+## Worker index schema selection
+
+The old index migration treated a failed column name decode as a missing column.
+That could select a migration for a different layout. The Worker now reports the error before it issues any schema changes.
+The tests pass a bad row after valid names for each layout discriminator. [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197)
+
+## Worker create failure handling
+
+A transport failure can occur after the object accepts creation.
+The Worker releases the claim only after a confirmed rejection. It reports a failed release with the rejection cause.
+Separate attempts can share the same clock value. A unique token identifies the original claim.
+The Worker reports an invalid count or timestamp in the reply before it changes the confirmed metadata.
+
+## Shell execution context
+
+Windows Command Prompt parses a shell script as command text.
+The standard Windows argument rules escape the script's quotes.
+PowerShell then prints the script as a string. It exits before the deadline.
+The native runner now gives Command Prompt a raw script with one outer quote pair.
+The injected runner can inspect the original script on every platform.
+The runtime deadline test observes both child starts before it allows the timer to finish.
+[Windows command rules](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd) · [Rust raw argument API](https://doc.rust-lang.org/std/os/windows/process/trait.CommandExt.html#tymethod.raw_arg)
+
+The tool manager passes the execution context to each tool call.
+The shell starts through the shared native task runner. A separate cancellation signal belongs to each command.
+A deadline stops the command tree and waits for cleanup. Dropping the tool future also signals cancellation.
+The native task dependency preserves the single-threaded deterministic simulation profile.
+The first dispatch change used only the executor context. A session test showed that this omitted its process service.
+The agent loop now passes session services with the executor clock. A session abort drops the running tool and cancels its process.
+
 ## Follow-up checks on 14 December 2026
 
-The curated queue has 188 unique issues. It has 84 open issues and 104 closed issues, including three retired reports. Follow-ups #2196 through #2204 and #2218, #2226, and #2228 belong to `agent_specs`, `tower_checks`, and `host_specs`.
+The curated queue has 198 issue records. It has 76 open issues and 122 closed issues. Follow-ups #2196 through #2204, #2218, #2226, #2228, and #2273 through #2279 belong to `agent_specs`, `tower_checks`, and `host_specs`.
 
 Tower's saved #2195 receipts confirm 16 passing invalid-listener trials. The patched guest and standalone checks pass. Hosted run `49116859306` passes the repaired standalone diagnostic assertion, both Firecracker guest cases, and all 454 tests. Release rehearsal `49106191533` passes the protected-home boot. The Android audit failure came from an unguarded binding-provider test module. The provider itself is already gated to `multi` and WebAssembly. Applying the same gate to the test module preserves binding coverage for those supported targets and removes it from native profiles without the API. The exact local Android Clippy profile, three Worker REST tests, and three multi-feature binding tests pass. The audit run still has queued jobs.
 
 The first local Android build could not find the linked `llama.cpp` submodule. After restoring the pinned gitlink, the C++ build required pinned `sccache` from `mise exec`. The assigned worktree target and Cargo cache worked without overrides. The `foundation_ai_agentrpc` WebAssembly Worker package also passes its check with the provider test gate in place.
 
-The Tower minimal and libkrun Clippy logs pass. An earlier combined test-target log fails with six lint errors. Keep #2132 open until its exact hosted profiles finish.
+The Tower minimal and libkrun Clippy logs pass. The integration worktree now passes both exact #2132 profiles with `-D warnings`. The image importer passes 15 tests, and the registry passes 7. The narrow feature gates require `native-lan` for private listener JSON helpers and `images` for the importer staging helper. Keep #2132 open until hosted checks finish.
+
+The approved #191 tool runner changes the `foundation_tasks` feature boundary. Re-run the full workspace lock check after integration. It passes with the root, nested sandbox, and Worker lockfiles updated.
 
 Dark Tower passes the focused Cloudflare zones check at `511340bb8` and master `f8b59f815`. Both generated hashes match, and the typed DNS patch remains. Wider Clippy checks remain separate.
 
@@ -117,3 +171,76 @@ The guard excludes this exact path and still checks the linked host source.
 The prepared checkout passes with 17 allowlisted reads and zero violations.
 The integration test checks both submodule states and rejects a first-party direct read.
 [Issue 2174](https://github.com/ewe-studios/ewe_platform/issues/2174)
+
+### Live key service test selection
+
+Cargo returns success for both an empty exact test filter and a test that skips in its body.
+The selector checks the listed test name before execution and requires a completion line afterward.
+The tests only enable live work when the selector sets an explicit provider value.
+The shared helper runs cleanup once after a successful deployment, including after a test panic.
+When deployment fails, the typed provider keeps responsibility for partial cleanup.
+
+[#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) · [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
+
+### Emulator authentication coverage
+
+The localgcp Key Management Service (KMS) emulator omits additional authenticated data (AAD) in its symmetric handlers.
+The envelope regression checks application authentication and emulator cleanup.
+Use the live service check to verify rejection by Google Cloud KMS.
+
+[Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Upstream release](https://github.com/slokam-ai/localgcp/releases/tag/v0.6.0) · [Symmetric handlers](https://github.com/slokam-ai/localgcp/blob/851a7e08bb0981b207139131c8207f1bd10cd5b2/internal/kms/service.go#L157-L190)
+
+## Sandbox strict profile repair
+
+The image directory helper already uses an injected context identifier. Keep it when applying older profile fixes.
+The registry test already names the decoded byte count `uncompressed_bytes`.
+The remaining Clippy failures came from an unconditional test pool module, unpack stage reports without `testing`, and an empty assertion.
+Feature gates must follow test callers so supported command, staging, and image profiles keep their helpers.
+### Retry ownership after key service cleanup
+
+The typed Google Cloud provider keeps its state when a version request fails.
+It still tries the other recorded version.
+Replay checks the current state and skips a version already scheduled for destruction.
+The live test drops its temporary directory on failure and loses that record.
+The Amazon Web Services (AWS) test provider also stops at its first failed key.
+
+[#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) · [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279)
+
+### AWS key deletion state
+
+The AWS model and the application programming interface (API) reference give different invalid-state status codes.
+The provider requires the exact modeled error name with either documented status.
+A read of the same owned key must confirm pending deletion before cleanup can record success.
+The provider keeps both key identifiers. Separate flags record confirmed deletion.
+
+[#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Private live key recovery state
+
+A temporary directory can allow group and other access under the default file-creation mask.
+Set mode 0700 on Unix and write each state file with the owner-only creator.
+Windows uses the protected file access list. The test does not depend on the directory's inherited access list.
+The original provider state contains resource ownership and cleanup progress.
+The state stores no provider credential. Dropping the live proof retains those files.
+Hosted storage lasts only for the runner lifetime.
+
+[#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Unconfirmed AWS creation
+
+An unconfirmed CreateKey response leaves a recorded phase.
+The request has no idempotency token.
+Cleanup uses only the resource identifiers that a successful response confirms.
+Later cleanup can complete known keys and still report the unconfirmed creation.
+A failed record write also triggers cleanup of the known resources in memory.
+
+[Issue 2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Key service credential boundary
+
+The native host resolves environment and file references only when it loads the selected key service.
+The configuration description can run without reading the credential.
+The request backend refuses absent, empty, or invalid credentials before a key service request.
+A metadata source must be selected explicitly. A failed supplied source never selects metadata.
+
+[Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)

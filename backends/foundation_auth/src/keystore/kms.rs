@@ -101,6 +101,35 @@ impl SecretRef {
     }
 }
 
+/// Select the credentials for an AWS key service.
+#[derive(Debug, Clone)]
+pub enum AwsKmsCredentialSource {
+    /// Read the standard AWS credential variables at native host setup.
+    Environment,
+    /// Use a key pair and optional session token selected by the host.
+    Supplied {
+        /// The access key identifier.
+        access_key: SecretRef,
+        /// The secret access key.
+        secret_key: SecretRef,
+        /// A session token for temporary credentials.
+        session_token: Option<SecretRef>,
+    },
+    /// Request the configured instance role through IMDSv2.
+    InstanceMetadata,
+}
+
+/// Select the credentials for a Google Cloud key service.
+#[derive(Debug, Clone)]
+pub enum GcpKmsCredentialSource {
+    /// Read the standard Google Cloud access token at native host setup.
+    Environment,
+    /// Use an access token selected by the host.
+    AccessToken(SecretRef),
+    /// Request a workload identity token through the metadata service.
+    WorkloadIdentity,
+}
+
 /// One remote KMS, as the host configuration names it.
 #[derive(Debug, Clone)]
 pub enum KmsConfig {
@@ -115,19 +144,23 @@ pub enum KmsConfig {
         /// The Vault token.
         token_source: SecretRef,
     },
-    /// AWS KMS `Encrypt` / `Decrypt`, signed with the instance role from the
-    /// instance metadata service version 2 (`IMDSv2`).
+    /// AWS KMS Encrypt and Decrypt with a selected credential source.
     AwsKms {
         /// The AWS region.
         region: String,
         /// The KMS key ID or alias.
         key_id: String,
+        /// The credentials selected by the host.
+        credentials: AwsKmsCredentialSource,
+        /// An optional regional endpoint override.
+        endpoint: Option<String>,
     },
-    /// GCP Cloud KMS `encrypt` / `decrypt`, with the workload's service
-    /// account from the metadata server.
+    /// Google Cloud KMS encrypt and decrypt with a selected credential source.
     GcpKms {
         /// The full key resource name.
         key_name: String,
+        /// The credentials selected by the host.
+        credentials: GcpKmsCredentialSource,
     },
 }
 
@@ -277,8 +310,8 @@ impl KekSource for RemoteKmsKek {
                 } => {
                     format!("{address} transit/{key_name}")
                 }
-                KmsConfig::AwsKms { region, key_id } => format!("aws-kms {region} {key_id}"),
-                KmsConfig::GcpKms { key_name } => format!("gcp-kms {key_name}"),
+                KmsConfig::AwsKms { region, key_id, .. } => format!("aws-kms {region} {key_id}"),
+                KmsConfig::GcpKms { key_name, .. } => format!("gcp-kms {key_name}"),
             },
             kek_id: self.kek_id.clone(),
             // The master key stays in the KMS.
@@ -319,14 +352,87 @@ pub fn build_backend(
             token_source.resolve()?,
             http,
         ))),
-        KmsConfig::AwsKms { region, key_id } => Ok(Arc::new(AwsKmsBackend::new(
-            region.clone(),
-            key_id.clone(),
-            http,
-            clock,
-        ))),
-        KmsConfig::GcpKms { key_name } => Ok(Arc::new(GcpKmsBackend::new(key_name.clone(), http))),
+        KmsConfig::AwsKms {
+            region,
+            key_id,
+            credentials,
+            endpoint,
+        } => {
+            let mut backend = AwsKmsBackend::new(region.clone(), key_id.clone(), http, clock);
+            backend.endpoint = endpoint.clone();
+            backend.credentials = Some(match credentials {
+                AwsKmsCredentialSource::Environment => {
+                    return Err(KeyStoreError::KekUnavailable(
+                        "the native host must resolve the AWS KMS environment credentials".into(),
+                    ));
+                }
+                AwsKmsCredentialSource::Supplied {
+                    access_key,
+                    secret_key,
+                    session_token,
+                } => AwsBackendCredentials::Supplied(AwsCredentials {
+                    access_key: Zeroizing::new(
+                        credential_text(access_key, "AWS access key")?.to_string(),
+                    ),
+                    secret_key: Zeroizing::new(
+                        credential_text(secret_key, "AWS secret key")?.to_string(),
+                    ),
+                    session_token: session_token
+                        .as_ref()
+                        .map(|token| {
+                            credential_text(token, "AWS session token")
+                                .map(|value| Zeroizing::new(value.to_string()))
+                        })
+                        .transpose()?,
+                }),
+                AwsKmsCredentialSource::InstanceMetadata => AwsBackendCredentials::InstanceMetadata,
+            });
+            Ok(Arc::new(backend))
+        }
+        KmsConfig::GcpKms {
+            key_name,
+            credentials,
+        } => {
+            let mut backend = GcpKmsBackend::new(key_name.clone(), http);
+            match credentials {
+                GcpKmsCredentialSource::Environment => {
+                    return Err(KeyStoreError::KekUnavailable(
+                        "the native host must resolve the Google Cloud KMS environment credentials"
+                            .into(),
+                    ));
+                }
+                GcpKmsCredentialSource::AccessToken(token) => {
+                    credential_text(token, "Google Cloud access token")?;
+                }
+                GcpKmsCredentialSource::WorkloadIdentity => {}
+            }
+            backend.credentials = Some(credentials.clone());
+            Ok(Arc::new(backend))
+        }
     }
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn credential_text<'a>(secret: &'a SecretRef, label: &str) -> Result<&'a str, KeyStoreError> {
+    let SecretRef::Inline(value) = secret else {
+        return Err(KeyStoreError::KekUnavailable(format!(
+            "the host must resolve the {label} before building the backend"
+        )));
+    };
+    let text = std::str::from_utf8(value.as_slice())
+        .map_err(|_| KeyStoreError::Config(format!("the {label} is not UTF-8")))?;
+    require_credential(text, label)?;
+    Ok(text)
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn require_credential(value: &str, label: &str) -> Result<(), KeyStoreError> {
+    if value.trim().is_empty() {
+        return Err(KeyStoreError::KekUnavailable(format!(
+            "the {label} is empty"
+        )));
+    }
+    Ok(())
 }
 
 /// A fake KMS for a test or a deterministic simulation run.
@@ -584,7 +690,7 @@ pub struct AwsKmsBackend {
     region: String,
     key_id: String,
     http: DynNetClient,
-    credentials: Option<AwsCredentials>,
+    credentials: Option<AwsBackendCredentials>,
     clock: std::sync::Arc<dyn foundation_context::Clock>,
     endpoint: Option<String>,
 }
@@ -601,17 +707,22 @@ impl std::fmt::Debug for AwsKmsBackend {
 }
 
 #[cfg(not(target_family = "wasm"))]
+enum AwsBackendCredentials {
+    Supplied(AwsCredentials),
+    InstanceMetadata,
+}
+
+#[cfg(not(target_family = "wasm"))]
 #[derive(Clone)]
 struct AwsCredentials {
-    access_key: String,
-    secret_key: String,
-    session_token: Option<String>,
+    access_key: Zeroizing<String>,
+    secret_key: Zeroizing<String>,
+    session_token: Option<Zeroizing<String>>,
 }
 
 #[cfg(not(target_family = "wasm"))]
 impl AwsKmsBackend {
-    /// An AWS KMS backend. It takes credentials from the environment or from
-    /// `IMDSv2` at the first call.
+    /// Create an AWS KMS backend that requires an explicit credential source.
     #[must_use]
     pub fn new(
         region: String,
@@ -632,9 +743,8 @@ impl AwsKmsBackend {
     /// Set the KMS endpoint, for a local emulator.
     ///
     /// The default is the regional endpoint, `https://kms.<region>.amazonaws.com`.
-    /// When no endpoint is set here, the `AWS_ENDPOINT_URL_KMS` variable is
-    /// read, which is the convention of the AWS SDK. The `SigV4` canonical host
-    /// and the `Host` header use the endpoint host and port.
+    /// The Signature Version 4 (SigV4) canonical host and the Host header use
+    /// the endpoint host and port.
     ///
     /// The endpoint must be an origin, for example `http://localhost:5000`.
     #[must_use]
@@ -644,10 +754,7 @@ impl AwsKmsBackend {
     }
 
     /// Use `access_key`, `secret_key` and an optional session token.
-    ///
-    /// These credentials come before the environment and before `IMDSv2`, so a
-    /// host can pass the values of a typed deployment without a global
-    /// variable.
+
     #[must_use]
     pub fn with_credentials(
         mut self,
@@ -655,29 +762,25 @@ impl AwsKmsBackend {
         secret_key: impl Into<String>,
         session_token: Option<String>,
     ) -> Self {
-        self.credentials = Some(AwsCredentials {
-            access_key: access_key.into(),
-            secret_key: secret_key.into(),
-            session_token,
-        });
+        self.credentials = Some(AwsBackendCredentials::Supplied(AwsCredentials {
+            access_key: Zeroizing::new(access_key.into()),
+            secret_key: Zeroizing::new(secret_key.into()),
+            session_token: session_token.map(Zeroizing::new),
+        }));
         self
     }
 
-    /// The endpoint text for this backend.
-    ///
-    /// Order: the endpoint that the builder set, the `AWS_ENDPOINT_URL_KMS`
-    /// variable, then the regional endpoint. An empty value counts as absent.
+    /// Use the AWS instance role through IMDSv2.
+    #[must_use]
+    pub fn with_instance_metadata(mut self) -> Self {
+        self.credentials = Some(AwsBackendCredentials::InstanceMetadata);
+        self
+    }
+
     fn endpoint_text(&self) -> String {
-        let configured = self
-            .endpoint
-            .clone()
-            .or_else(|| std::env::var("AWS_ENDPOINT_URL_KMS").ok())
-            .unwrap_or_default();
-        let configured = configured.trim();
-        if configured.is_empty() {
-            format!("https://kms.{}.amazonaws.com", self.region)
-        } else {
-            configured.to_string()
+        match self.endpoint.as_deref().map(str::trim) {
+            Some(endpoint) if !endpoint.is_empty() => endpoint.to_string(),
+            _ => format!("https://kms.{}.amazonaws.com", self.region),
         }
     }
 
@@ -707,20 +810,22 @@ impl AwsKmsBackend {
         Ok((url, host))
     }
 
-    /// Credentials from the environment, then from `IMDSv2`.
     async fn credentials(&self) -> Result<AwsCredentials, KeyStoreError> {
-        if let Some(credentials) = &self.credentials {
-            return Ok(credentials.clone());
-        }
-        if let (Ok(access_key), Ok(secret_key)) = (
-            std::env::var("AWS_ACCESS_KEY_ID"),
-            std::env::var("AWS_SECRET_ACCESS_KEY"),
-        ) {
-            return Ok(AwsCredentials {
-                access_key,
-                secret_key,
-                session_token: std::env::var("AWS_SESSION_TOKEN").ok(),
-            });
+        match &self.credentials {
+            Some(AwsBackendCredentials::Supplied(credentials)) => {
+                require_credential(&credentials.access_key, "AWS access key")?;
+                require_credential(&credentials.secret_key, "AWS secret key")?;
+                if let Some(token) = &credentials.session_token {
+                    require_credential(token, "AWS session token")?;
+                }
+                return Ok(credentials.clone());
+            }
+            Some(AwsBackendCredentials::InstanceMetadata) => {}
+            None => {
+                return Err(KeyStoreError::KekUnavailable(
+                    "no AWS KMS credentials are configured".into(),
+                ));
+            }
         }
         let token = self.imds_token().await?;
         let role = request_json(
@@ -745,18 +850,19 @@ impl AwsKmsBackend {
         let value: serde_json::Value = serde_json::from_str(&body)
             .map_err(|e| KeyStoreError::KekUnavailable(format!("IMDSv2 answer: {e}")))?;
         let field = |name: &str| {
-            value
+            let text = value
                 .get(name)
                 .and_then(serde_json::Value::as_str)
-                .map(str::to_string)
                 .ok_or_else(|| {
                     KeyStoreError::KekUnavailable(format!("IMDSv2 answer has no {name}"))
-                })
+                })?;
+            require_credential(text, name)?;
+            Ok(Zeroizing::new(text.to_string()))
         };
         Ok(AwsCredentials {
             access_key: field("AccessKeyId")?,
             secret_key: field("SecretAccessKey")?,
-            session_token: field("Token").ok(),
+            session_token: Some(field("Token")?),
         })
     }
 
@@ -795,7 +901,7 @@ impl AwsKmsBackend {
             &foundation_infracore::signer::Credentials {
                 access_key: &credentials.access_key,
                 secret_key: &credentials.secret_key,
-                session_token: credentials.session_token.as_deref(),
+                session_token: credentials.session_token.as_deref().map(String::as_str),
             },
         )
         .map_err(|e| KeyStoreError::Storage(format!("the AWS KMS signature: {e}")))?;
@@ -806,7 +912,10 @@ impl AwsKmsBackend {
             ("Authorization".to_string(), signed.authorization),
         ];
         if let Some(token) = &credentials.session_token {
-            headers.push(("X-Amz-Security-Token".to_string(), token.clone()));
+            headers.push((
+                "X-Amz-Security-Token".to_string(),
+                token.as_str().to_string(),
+            ));
         }
         request_json(HttpVerb::Post, &self.http, &url, &headers, body).await
     }
@@ -881,7 +990,7 @@ impl KmsBackend for AwsKmsBackend {
 pub struct GcpKmsBackend {
     key_name: String,
     http: DynNetClient,
-    token: Option<SecretRef>,
+    credentials: Option<GcpKmsCredentialSource>,
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -895,49 +1004,42 @@ impl std::fmt::Debug for GcpKmsBackend {
 
 #[cfg(not(target_family = "wasm"))]
 impl GcpKmsBackend {
-    /// A GCP Cloud KMS backend. It takes the access token from the metadata
-    /// server at each call.
+    /// Create a Google Cloud KMS backend that requires an explicit credential source.
     #[must_use]
     pub fn new(key_name: String, http: DynNetClient) -> Self {
         Self {
             key_name,
             http,
-            token: None,
+            credentials: None,
         }
     }
 
-    /// Use `token` for the Cloud KMS calls.
-    ///
-    /// The token comes before `GCP_ACCESS_TOKEN` and the metadata server. The
-    /// value is a secret and never printed.
+    /// Use an access token that the host has resolved.
     #[must_use]
     pub fn with_token(mut self, token: SecretRef) -> Self {
-        self.token = Some(token);
+        self.credentials = Some(GcpKmsCredentialSource::AccessToken(token));
         self
     }
 
-    /// The OAuth 2.0 access token for Cloud KMS.
-    ///
-    /// On a Google Compute Engine (GCE) instance or a Google Kubernetes Engine
-    /// (GKE) pod the token comes from the metadata server, and the workload
-    /// identity supplies it. On any other host, such as a developer machine or
-    /// a CI runner with a service-account key, set `GCP_ACCESS_TOKEN` to the
-    /// value of `gcloud auth print-access-token`. The environment source comes
-    /// first, so a test or a short-lived job needs no metadata server. The
-    /// variable is a secret: never print it or write it to a file.
-    async fn access_token(&self) -> Result<String, KeyStoreError> {
-        if let Some(token) = &self.token {
-            let bytes = token.resolve()?;
-            let text = String::from_utf8(bytes.to_vec()).map_err(|_| {
-                KeyStoreError::Config("the Cloud KMS access token is not UTF-8".to_string())
-            })?;
-            if !text.trim().is_empty() {
-                return Ok(text);
+    /// Request a workload identity token through the Google Cloud metadata service.
+    #[must_use]
+    pub fn with_workload_identity(mut self) -> Self {
+        self.credentials = Some(GcpKmsCredentialSource::WorkloadIdentity);
+        self
+    }
+
+    async fn access_token(&self) -> Result<Zeroizing<String>, KeyStoreError> {
+        match &self.credentials {
+            Some(GcpKmsCredentialSource::AccessToken(token)) => {
+                return Ok(Zeroizing::new(
+                    credential_text(token, "Google Cloud access token")?.to_string(),
+                ));
             }
-        }
-        if let Ok(token) = std::env::var("GCP_ACCESS_TOKEN") {
-            if !token.trim().is_empty() {
-                return Ok(token);
+            Some(GcpKmsCredentialSource::WorkloadIdentity) => {}
+            Some(GcpKmsCredentialSource::Environment) | None => {
+                return Err(KeyStoreError::KekUnavailable(
+                    "no Google Cloud KMS credentials are configured".into(),
+                ));
             }
         }
         let body = request_json(
@@ -950,13 +1052,14 @@ impl GcpKmsBackend {
         .await?;
         let value: serde_json::Value = serde_json::from_str(&body)
             .map_err(|e| KeyStoreError::KekUnavailable(format!("GCP metadata answer: {e}")))?;
-        value
+        let token = value
             .get("access_token")
             .and_then(serde_json::Value::as_str)
-            .map(str::to_string)
             .ok_or_else(|| {
                 KeyStoreError::KekUnavailable("GCP metadata answer has no access token".to_string())
-            })
+            })?;
+        require_credential(token, "Google Cloud access token")?;
+        Ok(Zeroizing::new(token.to_string()))
     }
 
     async fn call(&self, action: &str, body: &str) -> Result<String, KeyStoreError> {
@@ -969,7 +1072,10 @@ impl GcpKmsBackend {
             HttpVerb::Post,
             &self.http,
             &url,
-            &[("Authorization".to_string(), format!("Bearer {token}"))],
+            &[(
+                "Authorization".to_string(),
+                format!("Bearer {}", token.as_str()),
+            )],
             body,
         )
         .await

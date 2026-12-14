@@ -9,6 +9,7 @@ use foundation_ai_agentrpc::cloudflare::plan::{
     agent_rpc_plan, AgentRpcConfig, ContainerConfig, ARCHIVE_BINDING, DATABASE_BINDING,
     DEFAULT_INSTANCE_BINDING, DEFAULT_INSTANCE_CLASS, DEFAULT_MAX_INSTANCES,
 };
+use foundation_ai_agentrpc::core::config::SecretRef;
 use foundation_ai_agentrpc::core::model::ApiModelConfig;
 use foundation_deployment_cloudflare::{Binding, ContainerImage, SecretSource};
 
@@ -18,7 +19,9 @@ fn model(name: &str, secret: &str) -> ApiModelConfig {
         provider: "workers-ai".to_string(),
         model_id: "@cf/meta/llama-3.1-8b-instruct".to_string(),
         base_url: None,
-        api_key_secret: secret.to_string(),
+        api_key_secret: SecretRef::WorkerSecret {
+            name: secret.into(),
+        },
         account_id: Some("account".to_string()),
     }
 }
@@ -53,6 +56,34 @@ fn cloudflare_plan_refuses_a_malformed_secret_reference() {
         error.to_string().contains("api_key_secret"),
         "the error names the field: {error}"
     );
+}
+
+#[test]
+fn cloudflare_plan_rejects_conflicting_secret_sources_in_both_orders() {
+    let mut config = config();
+    let mut store = model("store", "MODEL_KEY");
+    store.api_key_secret = SecretRef::SecretsStore {
+        binding: "MODEL_KEY".into(),
+    };
+    config.models = vec![model("worker", "MODEL_KEY"), store];
+    for _ in 0..2 {
+        let error = agent_rpc_plan(&config).expect_err("the two sources conflict");
+        assert!(error
+            .to_string()
+            .contains("cannot refer to different sources"));
+        config.models.reverse();
+    }
+
+    config.models.truncate(1);
+    config.secrets = vec![foundation_deployment_cloudflare::SecretRef {
+        name: "MODEL_KEY".into(),
+        source: SecretSource::WorkerSecret,
+    }];
+    assert_eq!(valid_plan(&config).secrets.len(), 1);
+    config.secrets[0].source = SecretSource::SecretsStore {
+        store: "MODEL_KEY".into(),
+    };
+    assert!(agent_rpc_plan(&config).is_err());
 }
 
 #[test]
@@ -155,7 +186,7 @@ fn cloudflare_plan_holds_one_secret_ref_for_each_secret() {
         plan.secrets
             .iter()
             .all(|secret| secret.source == SecretSource::WorkerSecret),
-        "a plain name is a Worker secret"
+        "the typed references name Worker secrets"
     );
 }
 
@@ -164,10 +195,11 @@ fn cloudflare_plan_maps_a_secrets_store_binding() {
     // Oracle: a model that names a Secrets Store binding gives a plan secret
     // with that store, never a value.
     let mut config = config();
-    config.models = vec![model(
-        "gpt",
-        "{\"kind\":\"secrets_store\",\"binding\":\"AI_KEYS\"}",
-    )];
+    let mut secrets_store = model("gpt", "AI_KEYS");
+    secrets_store.api_key_secret = SecretRef::SecretsStore {
+        binding: "AI_KEYS".into(),
+    };
+    config.models = vec![secrets_store];
     let plan = valid_plan(&config);
     assert_eq!(plan.secrets.len(), 1);
     assert_eq!(plan.secrets[0].name, "AI_KEYS");

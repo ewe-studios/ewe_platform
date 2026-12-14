@@ -8,6 +8,27 @@ Continue the approved [Task 02](tasks/02-integrate-sandbox-import/task.md) in th
 The owner approved revision `6a835841f268de7a876a30ca029164f596a55f27` on 13 December 2026.
 The integration source is candidate `eb8ee827c` on master base `e3772ac4d`.
 
+## Importer async boundary repair
+
+On 14 December 2026, branch `fix/2260-importer-async` starts from master revision `c090346bc`.
+The importer now awaits the disk builder through its existing cancellation race.
+The boundary check passes 1 test, the importer suite passes 15 tests, and the registry suite passes 7 tests on this candidate.
+The importer tests include stalled Docker cancellation and cleanup.
+The Windows output comparison still needs its assigned host check.
+Track the blocking-drive regression in [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260).
+
+## Master verification for issues 2218, 2228, and 2234
+
+At [master revision `c090346bc`](https://github.com/ewe-studios/ewe_platform/commit/c090346bcc07ddcfc483bcea092292d3f8973edc), the importer suite passes 15 tests in 48.91 seconds on Apple Silicon.
+The registry suite passes 7 tests in 57.67 seconds on the same revision, including both blob-retention checks.
+The 15 importer tests also pass on Dark Tower Linux at [candidate `1217d48b6`](https://github.com/ewe-studios/ewe_platform/commit/1217d48b6714d902bd32c51136b4e08a6e03a02d).
+The candidate differs from master only in the async builder wait at `build_and_commit`.
+The Linux-only `stage_release_python` route is unchanged from master.
+The Linux importer suite and explicit Linux compile check pass.
+The compile log is `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/linux-check.log`.
+Issues [2218](https://github.com/ewe-studios/ewe_platform/issues/2218), [2228](https://github.com/ewe-studios/ewe_platform/issues/2228), and [2234](https://github.com/ewe-studios/ewe_platform/issues/2234) are verified on master.
+Windows output comparison remains open. Three Windows guests were active on Dark Tower and were left untouched.
+
 ## Done
 
 - Merged [the overlay copy repair](https://github.com/ewe-studios/ewe_platform/pull/2142).
@@ -43,8 +64,8 @@ The integration source is candidate `eb8ee827c` on master base `e3772ac4d`.
 - Passed all seven registry tests on Apple Silicon after adding the timestamp patch.
 - Imported and independently verified the 256 MiB Alpine disk on Dark Tower. `e2fsck` passed five checks, and `debugfs` confirmed Alpine 3.22.8.
 - Booted the disk with Firecracker 1.18.0. The guest printed Alpine 3.22.8 and exited in three seconds. The temporary state was removed.
-- Keep [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218) open until the patch reaches master.
-- Keep [issue 2234](https://github.com/ewe-studios/ewe_platform/issues/2234) open until the release layer reader reaches master.
+- Verified [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218) at master revision `c090346bc`.
+- Verified [issue 2234](https://github.com/ewe-studios/ewe_platform/issues/2234) with the Linux importer suite at candidate `1217d48b6`.
 
 ## Next
 
@@ -67,3 +88,43 @@ They now select 16 MiB images and retain the same blob assertions.
 ## Last check report
 
 See [native prototype results and the production baseline](verification.md).
+
+## CLI export path repair on 14 December 2026
+
+The `image build` command now writes portable guest files under the selected context.
+Its regression test passes with both relative and absolute context paths.
+Both command runs use a file provider rooted at a different working directory.
+The user guide and index link to the regression and describe the output location.
+Issue [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) awaits master verification.
+
+## Verification receipt limit on 14 December 2026
+
+`ImageLimits` now configures the cached receipt read limit with a 2,048-byte default.
+The focused receipt test passes one case, and the image store suite passes 11 cases.
+Issue [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) awaits master verification.
+
+## Windows disk comparison on candidate 1217d48b6
+
+On 14 December 2026, the assigned Windows Server 2022 guest passed all 13 `foundation_diskimage` acceptance tests.
+The Windows, Linux, and Mac fixed-capacity outputs are 268,435,456 bytes.
+All three outputs have SHA-256 digest `5875cab984d20ff9c847a6f2ed95b6d5332e4ac38d01481d3aa70e1768468eac`.
+Linux `e2fsck` and the independent payload checker accepted the Linux and Windows outputs.
+They matched all 143 archive files and metadata.
+The Windows run also checked automatic sizing and a layered boot image.
+
+The Mac importer used the production `image import` command.
+Its first 143-file import took 44.50 seconds and used 20.8 MiB maximum resident memory.
+The repeat import hit the image store and took 14.32 seconds.
+The image list and verify commands passed.
+
+The same candidate booted Alpine 3.22.8 through libkrun on the Mac and Firecracker on Linux.
+The legacy guest extraction comparison failed three times at different byte offsets before the five-second unpack call deadline.
+This reproduces the already closed issue [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) with its matched historical binaries.
+The native image builder comparison completed three runs on the Mac.
+The exact timings and command receipts are in [verification.md](verification.md).
+
+The exact source, commands, output paths, and results are in [verification.md](verification.md).
+The user steps are in the [image import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+and [disk boot guide](../../backends/foundation_sandbox/docs/guides/how-to-boot-a-composed-disk.md).
+The user workflow proofs now pass on the same candidate.
+The legacy guest extraction performance comparison remains open because the baseline reproduces issue #1637.

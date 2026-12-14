@@ -270,3 +270,78 @@ The image tag, temporary jail, and control group are removed after the boot.
 No Docker service was used.
 Evidence is in `/home/darkvoid/EweStore/workspace-tests/task02-accept-dec946bd0/evidence/`.
 The active Windows guests were left untouched. Windows output comparison remains open.
+
+## Importer boundary repair candidate
+
+The `fix/2260-importer-async` candidate starts from master `c090346bc`.
+The importer awaits `foundation_diskimage::build` through the existing cancellation race.
+The disk builder uses `blocking::unblock` for filesystem work.
+The `boundary::blocking_only_at_boundaries` test passes 1 test on the candidate.
+The focused importer suite passes 15 tests, including stalled-body cancellation and cleanup.
+The focused registry suite passes 7 tests, including both blob-retention cases.
+These results cover the timestamp reader and registry cache fixes present at the candidate base.
+The Linux-only release layer check and Windows output comparison still need their host lanes.
+See [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260).
+
+## Master checks for issues 2218, 2228, and 2234
+
+Master revision [`c090346bcc07ddcfc483bcea092292d3f8973edc`](https://github.com/ewe-studios/ewe_platform/commit/c090346bcc07ddcfc483bcea092292d3f8973edc) passes the focused importer suite on Apple Silicon.
+The run passes 15 tests in 48.91 seconds, including signed times, epoch-extended times, invalid timestamp rejection, and stalled-source cancellation.
+The registry suite passes 7 tests in 57.67 seconds, including recent-blob retention, old-blob removal, and unchanged retention assertions.
+The same 15 importer tests pass on Dark Tower Linux at candidate [`1217d48b6714d902bd32c51136b4e08a6e03a02d`](https://github.com/ewe-studios/ewe_platform/commit/1217d48b6714d902bd32c51136b4e08a6e03a02d) in 8.41 seconds.
+The candidate changes only the asynchronous wait inside `build_and_commit`.
+The Linux release layer method and its cached-blob reader are unchanged from master.
+The explicit Linux compile check passes in 41.87 seconds.
+The Linux test and compile logs are in `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/`.
+Three Windows guests were active on Dark Tower during this check. They were left running.
+The Windows output comparison remains open.
+
+## Same-candidate cross-platform disk proof on 1217d48b6
+
+The source revision is [`1217d48b6714d902bd32c51136b4e08a6e03a02d`](https://github.com/ewe-studios/ewe_platform/commit/1217d48b6714d902bd32c51136b4e08a6e03a02d).
+The Linux source archive has SHA-256 `f0c084a96e939517475172c08e36e5eea8ab7e113c468319f55172b51a863df5`.
+Mac, Linux, and Windows each pass all 13 `foundation_diskimage` tests with locked dependencies.
+The Windows test command is `cargo +nightly-2026-09-20 test --locked --profile uat -p foundation_diskimage`.
+The Linux and Mac test logs are in their assigned task lanes described below.
+
+Each host built the 143-file fixture as a fixed 256 MiB image.
+All three images are 268,435,456 bytes and have SHA-256 `5875cab984d20ff9c847a6f2ed95b6d5332e4ac38d01481d3aa70e1768468eac`.
+Linux `e2fsck -f -n` and `verify_payload.py` accept the Mac and Windows images.
+The checks match all 143 files and their metadata.
+Windows also checks automatic sizing and a layered boot image.
+Its three fixed-capacity runs take 5.192, 5.143, and 5.199 seconds.
+Each run writes 299,977,882 bytes at the process I/O counter.
+The measured process peaks are 4,824, 4,572, and 4,556 KiB.
+
+The production Mac command `ewe_sandbox image import tar:./archive-143.tar --size-mib 256 --tag diskimage-proof` publishes the image.
+`image list` and `image verify diskimage-proof` pass.
+The first import takes 44.50 seconds with 20.8 MiB maximum resident memory.
+The repeat import finds the stored image in 14.32 seconds.
+The recorded image architecture is `aarch64` and its source digest is `7548bbdd3d2760890416eb4e0d8d3b0e339656424628ae2a9d975c56158e996d`.
+
+The production CLI imports and verifies the Alpine guest image in isolated stores on both hosts.
+Mac libkrun boots it with `/bin/cat /etc/alpine-release` and prints `3.22.8`.
+Dark Tower Firecracker runs the same command and prints `3.22.8`.
+The Mac boot log is `.tmp/task02-mac-1217d48/guest-boot.log` in the assigned worktree.
+The Linux boot log is `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/firecracker-1217d48/firecracker-boot.log`.
+Both use network-disabled, read-only guest execution.
+
+The Mac native builder comparison completes three fixed-capacity runs in 5.083, 6.636, and 6.082 seconds.
+Peak resident memory is 6.70, 6.74, and 6.72 MiB.
+The matched legacy guest extraction baseline fails three runs at 14,680,064, 74,448,896, and 18,874,368 transferred bytes.
+Each run reports `deadline_exceeded` while filling the image.
+The baseline operator SHA-256 is `481daa5339eb7edc55ce2673ae07babcfda9c864ae83fe4f94fa95f1e6fbc8e2`.
+The guest slave SHA-256 is `51ac335673b876d0efe329d20ab201890e7dce859cfe4964b1954ae797900195`.
+The helper SHA-256 is `ae7391a54d1ea5b45558fb43f0e312736e196dbc52316a7e372319abeb7078af`.
+These match the historical comparison binaries.
+The `unpack_chunk` call uses the configured `rpc_timeout`, whose default is five seconds.
+The baseline reproduces closed issue [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637), which records the socket readiness race.
+Production timeouts were not changed.
+The native builder comparison passes; the legacy extraction comparison remains blocked by this baseline failure.
+
+The assigned Dark Tower Windows outputs and logs are in `/home/darkvoid/EweStore/workspace-tests/foundation-diskimage.erRYisad/windows/task02win1217d48/`.
+The matching Linux verification outputs are in `/home/darkvoid/EweStore/workspace-tests/foundation-diskimage.erRYisad/linux/task02win1217d48/`.
+Linux test and boot artifacts are in `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/`.
+Mac tests, production imports, boots, and comparisons are under `.tmp/task02-mac-1217d48/` in the assigned worktree.
+
+These checks verify [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218), [issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228), and [issue 2234](https://github.com/ewe-studios/ewe_platform/issues/2234) on the master code.

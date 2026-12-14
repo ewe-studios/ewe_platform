@@ -13,6 +13,7 @@
 //! `Arc<dyn ToolImpl>`. Args are read from the JSON arguments with `ToolArgs`;
 //! results are text.
 
+use foundation_context::Ctx;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -66,7 +67,11 @@ impl<F: AsyncVfsFileSystem + 'static> ToolImpl for ReadTool<F> {
         }))
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         let args = ToolArgs::new("read", &arguments);
         let path = args.str("path")?.to_string();
         let offset = args.opt_usize("offset")?;
@@ -130,7 +135,11 @@ impl<F: AsyncVfsFileSystem + 'static> ToolImpl for WriteTool<F> {
         }))
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         let args = ToolArgs::new("write", &arguments);
         let path = args.str("path")?.to_string();
         let content = args.str("content")?.to_string();
@@ -203,7 +212,11 @@ impl<F: AsyncVfsFileSystem + 'static> ToolImpl for EditTool<F> {
         }))
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         let EditArgs {
             path,
             old_string: old,
@@ -260,9 +273,12 @@ impl<F: AsyncVfsFileSystem + 'static> ToolImpl for EditTool<F> {
 /// WHY exec is separate from the VFS: file tools swap the FS base; command
 /// execution is a distinct capability that only makes sense on a native host.
 pub struct BashTool {
-    /// Max wall-clock time before the command is killed.
+    /// Maximum time before the runner stops the command tree.
     #[cfg(not(target_family = "wasm"))]
     timeout: std::time::Duration,
+    /// Maximum number of bytes retained across both output streams.
+    #[cfg(not(target_family = "wasm"))]
+    output_bytes: usize,
 }
 
 impl Default for BashTool {
@@ -270,6 +286,8 @@ impl Default for BashTool {
         Self {
             #[cfg(not(target_family = "wasm"))]
             timeout: std::time::Duration::from_secs(120),
+            #[cfg(not(target_family = "wasm"))]
+            output_bytes: 4 * 1024 * 1024,
         }
     }
 }
@@ -282,12 +300,27 @@ impl BashTool {
 
     #[must_use]
     pub fn with_timeout(timeout: std::time::Duration) -> Self {
-        #[cfg(target_family = "wasm")]
-        let _ = timeout;
-        Self {
-            #[cfg(not(target_family = "wasm"))]
-            timeout,
+        #[cfg(not(target_family = "wasm"))]
+        {
+            Self {
+                timeout,
+                ..Self::default()
+            }
         }
+        #[cfg(target_family = "wasm")]
+        {
+            let _ = timeout;
+            Self::default()
+        }
+    }
+
+    /// Set the maximum retained output. The default is four mebibytes, the
+    /// normal gRPC message limit.
+    #[must_use]
+    #[cfg(not(target_family = "wasm"))]
+    pub fn with_output_bytes(mut self, limit: usize) -> Self {
+        self.output_bytes = limit;
+        self
     }
 }
 
@@ -314,48 +347,204 @@ impl ToolImpl for BashTool {
     }
 
     #[cfg(not(target_family = "wasm"))]
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
+        use foundation_tasks::{Cancellation, ProcessCommand, TaskEnv, TaskError};
+        use futures_lite::future::or;
+
         let args = ToolArgs::new("bash", &arguments);
-        let command = args.str("command")?.to_string();
-        let cwd = args.opt_str("cwd")?.map(str::to_owned);
-        let timeout = self.timeout;
+        let command = args.str("command")?;
+        let cwd = args.opt_str("cwd")?;
+        let missing = |service: &str| ToolError::MissingEnvironment {
+            tool: "bash".into(),
+            service: service.into(),
+        };
+        let tasks = ctx
+            .get::<TaskEnv>()
+            .ok_or_else(|| missing("process runner"))?;
+        let timer = ctx
+            .env()
+            .and_then(|env| env.timer())
+            .ok_or_else(|| missing("timer"))?;
+        let deadline = ctx
+            .clock()
+            .now()
+            .checked_add(self.timeout)
+            .ok_or_else(|| exec_err("bash", "the deadline exceeds the clock range"))?;
+        if tasks.cancellation.is_cancelled() {
+            return Err(ToolError::Cancelled("bash".into()));
+        }
+        if self.timeout.is_zero() {
+            return Err(ToolError::ExecutionDeadline {
+                tool: "bash".into(),
+                cleanup_error: None,
+            });
+        }
 
-        // Blocking process spawn on a background thread; bounded by `timeout`.
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let mut cmd = std::process::Command::new("sh");
-            cmd.arg("-c").arg(&command);
-            if let Some(dir) = cwd {
-                cmd.current_dir(dir);
+        let mut process = ProcessCommand::shell(command);
+        if let Some(cwd) = cwd {
+            process = process.current_dir(cwd);
+        }
+
+        let capture = Arc::new(ShellOutput::new(self.output_bytes));
+        let cancel = Cancellation::new();
+        let mut running = tasks.process.run(process, capture.clone(), cancel.clone());
+        let mut cancel_on_drop = CancelShellOnDrop(Some(cancel.clone()));
+        let ended = or(
+            async { ShellEnd::Exit(running.as_mut().await) },
+            or(
+                async {
+                    timer.sleep_until(ctx.clone(), deadline).await;
+                    ShellEnd::Deadline
+                },
+                async {
+                    tasks.cancellation.cancelled().await;
+                    ShellEnd::Cancelled
+                },
+            ),
+        )
+        .await;
+        if matches!(&ended, ShellEnd::Exit(_)) {
+            cancel_on_drop.0 = None;
+        }
+        let code = match ended {
+            ShellEnd::Exit(Ok(())) => 0,
+            ShellEnd::Exit(Err(TaskError::Exit { code, .. })) => code,
+            ShellEnd::Exit(Err(TaskError::Signal { .. })) => -1,
+            ShellEnd::Exit(Err(TaskError::Cancelled)) => {
+                return Err(ToolError::Cancelled("bash".into()))
             }
-            let _ = tx.send(cmd.output());
-        });
-
-        let output = match rx.recv_timeout(timeout) {
-            Ok(Ok(o)) => o,
-            Ok(Err(e)) => return Err(exec_err("bash", format!("spawn failed: {e}"))),
-            Err(_) => {
-                return Err(exec_err(
-                    "bash",
-                    format!("command timed out after {}s", timeout.as_secs()),
-                ))
+            ShellEnd::Exit(Err(error)) => return Err(exec_err("bash", error.to_string())),
+            ShellEnd::Deadline | ShellEnd::Cancelled => {
+                cancel.cancel();
+                let cleanup_error = match running.await {
+                    Ok(()) | Err(TaskError::Cancelled) => None,
+                    Err(error) => Some(error.to_string()),
+                };
+                if matches!(ended, ShellEnd::Deadline) {
+                    return Err(ToolError::ExecutionDeadline {
+                        tool: "bash".into(),
+                        cleanup_error,
+                    });
+                }
+                if let Some(error) = cleanup_error {
+                    return Err(exec_err(
+                        "bash",
+                        format!("cancelled command cleanup: {error}"),
+                    ));
+                }
+                return Err(ToolError::Cancelled("bash".into()));
             }
         };
-
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let code = output.status.code().unwrap_or(-1);
-        Ok(ToolCallResult::text(format!(
-            "exit_code: {code}\nstdout:\n{stdout}\nstderr:\n{stderr}"
-        )))
+        capture.result(code)
     }
 
     #[cfg(target_family = "wasm")]
-    async fn execute(&self, _arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        _arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         Err(exec_err(
             "bash",
             "shell execution is not supported on this target",
         ))
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+struct CancelShellOnDrop(Option<foundation_tasks::Cancellation>);
+
+#[cfg(not(target_family = "wasm"))]
+impl Drop for CancelShellOnDrop {
+    fn drop(&mut self) {
+        if let Some(cancel) = self.0.take() {
+            cancel.cancel();
+        }
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+enum ShellEnd {
+    Exit(foundation_tasks::TaskResult),
+    Deadline,
+    Cancelled,
+}
+
+#[cfg(not(target_family = "wasm"))]
+struct ShellOutput {
+    limit: usize,
+    state: std::sync::Mutex<ShellCapture>,
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[derive(Default)]
+struct ShellCapture {
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+    truncated: bool,
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl ShellOutput {
+    fn new(limit: usize) -> Self {
+        Self {
+            limit,
+            state: std::sync::Mutex::new(ShellCapture::default()),
+        }
+    }
+
+    fn result(&self, code: i32) -> Result<ToolCallResult, ToolError> {
+        let capture = self
+            .state
+            .lock()
+            .map_err(|error| exec_err("bash", error.to_string()))?;
+        let stdout = String::from_utf8_lossy(&capture.stdout);
+        let stderr = String::from_utf8_lossy(&capture.stderr);
+        let suffix = if capture.truncated {
+            "\n[output truncated]"
+        } else {
+            ""
+        };
+        Ok(ToolCallResult::text(format!(
+            "exit_code: {code}\nstdout:\n{stdout}\nstderr:\n{stderr}{suffix}"
+        )))
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl foundation_tasks::TaskOutput for ShellOutput {
+    fn write<'a>(
+        &'a self,
+        stream: foundation_tasks::OutputStream,
+        bytes: &'a [u8],
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = std::io::Result<()>> + Send + 'a>> {
+        use foundation_tasks::OutputStream;
+        Box::pin(async move {
+            let mut capture = self
+                .state
+                .lock()
+                .map_err(|error| std::io::Error::other(error.to_string()))?;
+            let remaining = self
+                .limit
+                .saturating_sub(capture.stdout.len() + capture.stderr.len());
+            let take = remaining.min(bytes.len());
+            capture.truncated |= take < bytes.len();
+            match stream {
+                OutputStream::Stdout => capture.stdout.extend_from_slice(&bytes[..take]),
+                OutputStream::Stderr => capture.stderr.extend_from_slice(&bytes[..take]),
+            }
+            Ok(())
+        })
+    }
+
+    fn flush(
+        &self,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = std::io::Result<()>> + Send + '_>> {
+        Box::pin(std::future::ready(Ok(())))
     }
 }
 

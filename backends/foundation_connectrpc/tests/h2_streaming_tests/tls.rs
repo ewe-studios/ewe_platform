@@ -175,13 +175,32 @@ fn rejects_an_unconfigured_authority_before_the_dial() {
     let context = Ctx::host();
     context.store(H2TlsEndpoint::from_ca_pem("https://localhost", address, TRUSTED_CA).unwrap());
     let transport = H2Transport::tls(&context).unwrap();
+    assert_eq!(transport.tls_origin(), Some("https://localhost"));
     for uri in [
         "https://different.invalid",
+        "https://dummy@localhost",
         "http://localhost",
         "https://localhost:444",
     ] {
         assert!(matches!(
             transport.open(request(uri)),
+            Err(TransportError::Protocol(_))
+        ));
+    }
+}
+
+#[test]
+fn rejects_parts_outside_the_tls_origin() {
+    let address = SocketAddr::from(([127, 0, 0, 1], 443));
+    for origin in [
+        "https://dummy@localhost",
+        "https://localhost/service",
+        "https://localhost/?part=1",
+        "https://localhost/#part",
+        "https://localhost:444",
+    ] {
+        assert!(matches!(
+            H2TlsEndpoint::from_ca_pem(origin, address, TRUSTED_CA),
             Err(TransportError::Protocol(_))
         ));
     }

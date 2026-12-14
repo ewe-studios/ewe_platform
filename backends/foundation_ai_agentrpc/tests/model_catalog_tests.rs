@@ -33,7 +33,9 @@ fn config(name: &str, provider: &str) -> ApiModelConfig {
         provider: provider.into(),
         model_id: "some-model".into(),
         base_url: None,
-        api_key_secret: "KEY".into(),
+        api_key_secret: foundation_ai_agentrpc::core::config::SecretRef::WorkerSecret {
+            name: "KEY".into(),
+        },
         account_id: None,
     }
 }
@@ -47,7 +49,7 @@ fn the_capabilities_report_the_api_kind_and_remote_state() {
     let ctx = Ctx::host();
     let catalog = RemoteCatalog::from_config(
         &[config("gpt", "openai")],
-        &|name| (name == "KEY").then(|| "sk-test".to_string()),
+        &|name| (name.binding() == "KEY").then(|| "sk-test".to_string()),
         &http(),
         &ctx,
     )

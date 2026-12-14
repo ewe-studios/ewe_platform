@@ -43,6 +43,7 @@ pub mod extensions;
 pub mod io;
 pub mod macros;
 pub mod retries;
+pub mod secret_ref;
 pub mod synca;
 pub mod trace;
 pub mod traits;

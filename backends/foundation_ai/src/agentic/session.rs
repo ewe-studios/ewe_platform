@@ -80,6 +80,7 @@ struct SessionInner<D, M> {
     session_id: SessionId,
     router: ProviderRouter,
     tool_manager: ToolCallManager,
+    tool_context: Ctx,
     queues: SteeringQueues,
     /// Shared with tools built from `SessionParts`.
     memory: Arc<MemoryHierarchy<M, D>>,
@@ -499,6 +500,7 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentSessionBuilder<D
             policy: self.policy.unwrap_or_default(),
             router: self.router,
             tool_manager,
+            tool_context: self.ctx,
             queues,
             memory,
             message_api,
@@ -651,7 +653,8 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentSession<D, M> {
             self.inner.config.clone(),
             self.inner.models.clone(),
         )
-        .with_access(Arc::clone(&self.inner.access), self.inner.user.clone());
+        .with_access(Arc::clone(&self.inner.access), self.inner.user.clone())
+        .with_tool_context(self.inner.tool_context.clone());
 
         execute(agent_loop, None).map(TurnStream::new).map_err(|e| {
             ErrorTrace::new(AgenticError::Session(format!(

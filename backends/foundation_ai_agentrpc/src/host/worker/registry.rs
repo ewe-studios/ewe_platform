@@ -17,6 +17,9 @@ use std::sync::Arc;
 
 use crate::core::config::RegistryConfig;
 use crate::core::model::{AgentRpcFuture, Device, ModelKind};
+use crate::core::registry::worker_create::IndexClaim;
+use crate::core::registry::worker_index::migrate_index;
+pub use crate::core::registry::worker_index::INDEX_TABLE;
 use crate::core::registry::{
     object_key, Caller, InstanceInfo, InstanceRegistry, InstanceSpec, Page, TurnEventStream,
 };
@@ -25,7 +28,6 @@ use crate::proto::v1 as pb;
 use base64::Engine;
 use buffa::Message;
 use foundation_context::Ctx;
-use foundation_core::durable::sql::{SqlExecutor, SqlStatement};
 use foundation_db::wasm::bindgen::cf::D1Database;
 use foundation_db::wasm::wasm_storage::D1Executor;
 use foundation_db::{D1WasmStorage, DataValue, QueryStore, SqlRow};
@@ -34,97 +36,11 @@ use foundation_errstacks::ErrorTrace;
 use crate::host::worker::config::ServeLimits;
 use crate::host::worker::do_client::InstanceStub;
 
-/// The D1 table of the instance index.
-pub const INDEX_TABLE: &str = "agent_rpc_instances";
-
-const INDEX_MIGRATIONS: &str = "agent_rpc_index_migrations";
-const INDEX_VERSION: u8 = 1;
-const MIGRATING_TABLE: &str = "agent_rpc_instances_migrating";
-
-fn index_schema(table: &str) -> SqlStatement {
-    SqlStatement::plain(format!(
-        "CREATE TABLE {table} (\
-         object_key TEXT NOT NULL PRIMARY KEY, \
-         object_name TEXT NOT NULL, \
-         scope TEXT NOT NULL, \
-         name TEXT NOT NULL, \
-         model TEXT NOT NULL, \
-         created_ms INTEGER NOT NULL, \
-         turns INTEGER NOT NULL DEFAULT 0)"
-    ))
-}
-
-async fn migrate_index(database: Arc<D1Database>) -> AgentRpcResult<()> {
-    let database = D1Executor::new(database);
-    let columns = database
-        .query(SqlStatement::plain(format!(
-            "SELECT name FROM pragma_table_info('{INDEX_TABLE}')"
-        )))
-        .await
-        .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
-    let has_column = |name: &str| {
-        columns
-            .iter()
-            .any(|row| row.text(0).is_ok_and(|value| value == name))
-    };
-    if has_column("object_name") {
-        return verify_index_version(&database).await;
-    }
-
-    let mut statements = vec![
-        SqlStatement::plain(format!(
-            "CREATE TABLE IF NOT EXISTS {INDEX_MIGRATIONS} (version INTEGER NOT NULL PRIMARY KEY)"
-        )),
-        SqlStatement::plain(format!(
-            "INSERT INTO {INDEX_MIGRATIONS} (version) VALUES ({INDEX_VERSION})"
-        )),
-    ];
-    if columns.is_empty() {
-        statements.push(index_schema(INDEX_TABLE));
-    } else {
-        let (key, destination) = if has_column("object_key") {
-            ("object_key", "object_key")
-        } else {
-            // The composite-key schema addressed the object by its plain name.
-            ("scope || '/' || name", "name")
-        };
-        statements.extend([
-            index_schema(MIGRATING_TABLE),
-            SqlStatement::plain(format!(
-                "INSERT INTO {MIGRATING_TABLE} (object_key, object_name, scope, name, model, created_ms, turns) \
-                 SELECT {key}, {destination}, scope, name, model, created_ms, turns FROM {INDEX_TABLE}"
-            )),
-            SqlStatement::plain(format!("DROP TABLE {INDEX_TABLE}")),
-            SqlStatement::plain(format!("ALTER TABLE {MIGRATING_TABLE} RENAME TO {INDEX_TABLE}")),
-        ]);
-    }
-
-    if let Err(error) = database.transaction(statements).await {
-        // A second Worker can finish this migration after the column read.
-        if verify_index_version(&database).await.is_err() {
-            return Err(AgentRpcError::Storage(error.to_string()).into());
-        }
-    }
-    Ok(())
-}
-
-async fn verify_index_version(database: &D1Executor) -> AgentRpcResult<()> {
-    let rows = database
-        .query(SqlStatement::plain(format!(
-            "SELECT version FROM {INDEX_MIGRATIONS} WHERE version = {INDEX_VERSION}"
-        )))
-        .await
-        .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
-    if rows.is_empty() {
-        return Err(AgentRpcError::Storage("the index migration marker is absent".into()).into());
-    }
-    Ok(())
-}
-
 /// The Worker's registry over the D1 index and the instance Durable Objects.
 pub struct DurableObjectRegistry {
     env: worker::Env,
     index: Arc<D1WasmStorage>,
+    executor: D1Executor,
     config: RegistryConfig,
     limits: ServeLimits,
     ctx: Ctx,
@@ -152,11 +68,13 @@ impl DurableObjectRegistry {
         ctx: Ctx,
     ) -> AgentRpcResult<Self> {
         let database = Arc::new(database);
-        migrate_index(database.clone()).await?;
+        let executor = D1Executor::new(database.clone());
+        migrate_index(&executor).await?;
         let index = Arc::new(D1WasmStorage::new(database, "agent_rpc"));
         Ok(Self {
             env,
             index,
+            executor,
             config,
             limits,
             ctx,
@@ -164,7 +82,6 @@ impl DurableObjectRegistry {
     }
 
     fn stub(&self, caller: &Caller, object_name: &str) -> AgentRpcResult<InstanceStub> {
-        let _ = &self.limits;
         InstanceStub::new(&self.env, object_name, caller.principal.subject.as_str())
     }
 
@@ -325,84 +242,31 @@ impl InstanceRegistry for DurableObjectRegistry {
     ) -> AgentRpcFuture<'a, InstanceInfo> {
         Box::pin(async move {
             self.validate_name(&spec.name)?;
-            let scope = caller.scope.as_key().to_string();
             let key = Self::key(caller, &spec.name);
-            let count = self
-                .rows(
-                    &format!("SELECT COUNT(*) AS n FROM {INDEX_TABLE} WHERE scope = ?"),
-                    &[DataValue::Text(scope.clone())],
-                )
-                .await?
-                .first()
-                .and_then(|row| row.get_by_name::<i64>("n").ok())
-                .unwrap_or(0);
-            if u64::try_from(count).unwrap_or(u64::MAX)
-                >= u64::try_from(self.config.max_instances).unwrap_or(u64::MAX)
-            {
-                return Err(AgentRpcError::InstanceLimit(self.config.max_instances).into());
-            }
-
-            let now = foundation_compact::time::unix_millis(self.ctx.clock().wall_now());
-            let model = spec.model.name.clone().unwrap_or_default();
-            let reserved = self
-                .execute(
-                    &format!(
-                        "INSERT INTO {INDEX_TABLE} (object_key, object_name, scope, name, model, created_ms, turns) \
-                         VALUES (?, ?, ?, ?, ?, ?, 0)"
-                    ),
-                    &[
-                        DataValue::Text(key.clone()),
-                        DataValue::Text(key.clone()),
-                        DataValue::Text(scope.clone()),
-                        DataValue::Text(spec.name.clone()),
-                        DataValue::Text(model),
-                        DataValue::Integer(now),
-                    ],
-                )
-                .await;
-            if reserved.is_err() {
-                return Err(AgentRpcError::InstanceExists(spec.name).into());
-            }
-
-            let stub = self.stub(caller, &key)?;
-            let body = match stub
-                .unary(
-                    crate::proto::v1::agent_service::procedure::CREATE_INSTANCE,
-                    create_request(&spec).encode_to_vec(),
-                )
-                .await
-            {
-                Ok(body) => body,
-                Err(error) => {
-                    // The DO did not create the instance: release the name.
-                    let _ = self
-                        .execute(
-                            &format!("DELETE FROM {INDEX_TABLE} WHERE object_key = ?"),
-                            &[DataValue::Text(key)],
-                        )
-                        .await;
-                    return Err(error);
-                }
-            };
-            let info = pb::InstanceInfo::decode_from_slice(&body).map_err(|error| {
-                ErrorTrace::new(AgentRpcError::Transport(format!(
-                    "the instance info did not decode: {error}"
-                )))
+            let env = self.ctx.env().ok_or_else(|| {
+                AgentRpcError::Config("the Worker has no effect environment".into())
             })?;
-            let _ = self
-                .execute(
-                    &format!(
-                        "UPDATE {INDEX_TABLE} SET model = ?, created_ms = ?, turns = ? \
-                         WHERE object_key = ?"
-                    ),
-                    &[
-                        DataValue::Text(info.model.clone()),
-                        DataValue::Integer(i64::try_from(info.created_unix_ms).unwrap_or(now)),
-                        DataValue::Integer(i64::try_from(info.turns).unwrap_or(0)),
-                        DataValue::Text(key),
-                    ],
+            let token = env.ids().next_id().to_string();
+            let claim = IndexClaim {
+                key: &key,
+                scope: caller.scope.as_key(),
+                name: &spec.name,
+                model: spec.model.name.as_deref().unwrap_or_default(),
+                created_ms: foundation_compact::time::unix_millis(self.ctx.clock().wall_now()),
+                token: &token,
+                max_instances: self.config.max_instances,
+            };
+            let request = create_request(&spec).encode_to_vec();
+            let info = claim
+                .create(
+                    &self.executor,
+                    || self.stub(caller, &key),
+                    |stub| async move {
+                        stub.create_instance(request, self.limits.max_request_bytes)
+                            .await
+                    },
                 )
-                .await;
+                .await?;
             Ok(InstanceInfo {
                 name: info.name,
                 model: info.model,

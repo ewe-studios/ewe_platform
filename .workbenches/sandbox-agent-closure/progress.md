@@ -3,36 +3,82 @@
 ## Current delivery on 14 December 2026
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 188 unique issues: 84 open and 104 closed, including three retired.
+It tracks 201 issue records. GitHub lists 76 open and 125 closed.
 
 | Worker | Assigned | Open | Closed |
 | --- | --- | --- | --- |
-| [Agent and Cloudflare](workers/agent_specs/progress.md) | 88 | 30 | 58 |
-| [Host and sandbox integration](workers/host_specs/progress.md) | 67 | 43 | 24 |
-| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 33 | 11 | 22 |
+| [Agent and Cloudflare](workers/agent_specs/progress.md) | 97 | 33 | 64 |
+| [Host and sandbox integration](workers/host_specs/progress.md) | 68 | 36 | 32 |
+| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 36 | 7 | 29 |
 
-Master `e3772ac4d` includes [#2177](https://github.com/ewe-studios/ewe_platform/pull/2177) and [#2176](https://github.com/ewe-studios/ewe_platform/pull/2176). It also includes [#2172](https://github.com/ewe-studios/ewe_platform/pull/2172).
-It includes the BlobDelta repair, managed command cancellation, scoped Worker reset, and verified Access ownership handoff.
-Hosted two-owner acceptance remains open for #2167. New follow-ups stay open: #2196 and #2197 belong to `agent_specs`, #2198, #2218, and #2228 belong to `tower_checks`, and #2199, #2204, and #2226 belong to `host_specs`.
+Master `c090346bc` includes merged [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240), #2177, and #2176.
+The audit Plan failed because the nested Firecracker lock did not include the newly enabled image dependencies. The repair adds the local `ext4-view` patch so the linked product keeps the signed timestamp reader. Targeted locked metadata and the combined CI lockfile check pass after #191.
+The merged sandbox run passed 453 tests and failed the boundary scan because the importer used `block_on`. Candidate `446535b36` removes that wait and passes the boundary, importer, and registry tests. Keep #2260 open until the consolidated master gate passes.
+Agent commits `63af37471`, `8946beef5`, and `1b23e14ea` cover #931, #2262, #2264, and #2197. #191 includes the Windows quoting repair at `87c52716e`; its Windows rerun remains queued. Issue #2006 remains open for master verification. #2131 is closed after exact master verification. #2226 passes its Android and Worker provider checks. Hosted two-owner acceptance remains open for #2167. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
 
-The new integration branch is `consolidation/sandbox-ai-rpc-followup-2226` in the existing Mac `closure-integration` worktree.
-It starts from master `e3772ac4d` with the approved records and the #2226 test gate.
-Merged #2177 delivered Docker live inspection, the Worker index migration, the native key diagnostic fixture, runtime guards, deployment formatting, #2195 guest console handling, and #2194 protected release staging.
-Hosted run `49116859306` passes the #2204 standalone log-level assertion, both Firecracker guest cases, and 454 tests. Its Firecracker artifact demo passes. The #2194 release rehearsal `49106191533` passes, including the protected-home boot. The `foundation_ai` job in audit run `49116859324` fails on the Android feature set because the binding provider tests import cfg-gated types. The local #2226 module gate passes the exact Android Clippy profile, all three Worker REST tests, all three binding tests with `multi`, and the `foundation_ai_agentrpc` WebAssembly Worker check. The audit run remains queued. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
+`host_specs` is repairing #2006 on `fix/2006-nested-firecracker-lockfile` in the existing Mac `closure-integration` worktree. The topic starts from master `c090346bc`.
+The shared handoff owns the current assignment and issue state. This workbench keeps the lockfile cause and verification evidence.
 
 The owner orders `host_specs` to finish specification 77 before specification 99. `agent_specs` handles specification 83 before specification 92. `tower_checks` handles disk builder Task 02 before Task 100. These are ordered assignments, not active implementation claims.
+
+### Integration checks on 14 December 2026
+
+Issue #2132 now has narrow cfg gates for helpers used only by `native-lan` and `images`.
+Both strict Apple Silicon profiles pass on the integrated branch.
+The image importer passes 15 tests, and the image registry passes 7 tests.
+Exact master `c090346bc` passes the runner-only #2131 Clippy profile. Cargo reports one existing unused optional dependency warning.
+Commits `0242ad2e1` and `04818cba3` add the #2198 receipt limit and #2168 context export fix.
+Both issues stay open until master verification.
+Issues #2145, #2146, and #2194 are closed with Tower evidence.
+
+### Strict profiles and master closures on 14 December 2026
+
+Draft #2268 passes Linux strict all-targets Clippy for `cloudflare,testing`, `slave,cli,testing`, and `images,docker,testing,slave`.
+The image importer passes 15 of 15 tests on Dark Tower.
+The Mac master check passes all 30 Create tests for `cli,testing`.
+Issue #1736 is closed after this master check. Issues #1660 and #1701 are also closed after their exact master profiles pass.
+Issue #1581 stays open until the draft fix reaches master. Issue #1629 stays open because package formatting still reports unrelated image imports.
+Issues #2281 and #2283 are open under `agent_specs`. Their fixes await consolidation and master verification.
 [Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859306) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859324) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
 
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
 The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) passes its plan and hosted boot.
 The owner approved the automated #2076 version 6 preset producer in [Task 06](tasks/06-release-and-safety/task.md#automated-preset-production-for-issue-2076). `host_specs` owns production after specification 77. `tower_checks` verifies the packages. The producer artifact, run, and pinned image digests remain missing.
 
+### Model secret references
+
+[#931](https://github.com/ewe-studios/ewe_platform/issues/931) replaces model secret strings with typed objects in the agent configuration.
+The native service, Cloudflare Worker, and sandbox preset use one parser. The example manifests and fixtures use the new form.
+The deployment plan rejects conflicting sources for one binding name. [#2262](https://github.com/ewe-studios/ewe_platform/issues/2262)
+On macOS, 39 local tests pass. The Worker WebAssembly check, development build, and local migration and model turn pass.
+Three tests that require hosted credentials stay skipped.
+
+### Instance table migration
+
+The Worker reads the instance table column names before it adds `text_delivery`.
+On macOS, both local migration and model-turn tests pass with the development WebAssembly build.
+The tests start with a fresh or older table and restart the Worker. The logs show no duplicate-column error. [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264)
+
+### Worker index metadata
+
+The Worker decodes all index column names before it selects a migration.
+Twenty native tests pass on macOS. They include malformed metadata, supported layouts, and the current schema check.
+The minimal library check and local Worker persistence fixture pass. The fixture uses Wrangler 4.170.0. [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197)
+
+### Worker create reservations
+
+The Worker builds the object client before it reserves the name.
+One SQL statement checks the scope limit and claims the name.
+Index version two adds an optional token that ties cleanup and metadata updates to the original reservation.
+A confirmed rejection can release its claim. A lost reply retains the same claim.
+Thirty macOS tests pass. The local Worker fixture passes with Wrangler 4.170.0 and checks both failed cleanup and failed metadata writes. [#2196](https://github.com/ewe-studios/ewe_platform/issues/2196)
+
 ### Decisions and remaining gates
 
 - [Task 01](tasks/01-private-libkrun/task.md) keeps two executable types. Signed standalone download, update, offline repair, and boot succeeded on supported hosts in the local proofs.
 - [Task 02](tasks/02-image-verification/task.md) approves the three image verification modes. #980 is closed. The owner approved the separate [disk import integration plan](https://github.com/ewe-studios/ewe_platform/blob/6a835841f268de7a876a30ca029164f596a55f27/.workbenches/foundation-diskimage/tasks/02-integrate-sandbox-import/task.md) in commit `6a835841f`. `tower_checks` starts work on `feature/sandbox-diskimage-integration`.
 - [Task 03](tasks/03-operator-and-runtime/task.md) approves inspection, managed command cancellation, and safe runtime recovery. Keep the remaining restart checks visible.
-- [Task 04](tasks/04-agent-lifecycle/task.md) preserves accepted creation across disconnect. The owner approves the breaking #191 tool interface. Implementation and three-platform plus deterministic verification remain queued.
+- [Task 04](tasks/04-agent-lifecycle/task.md) preserves accepted creation across disconnect. The owner approves the breaking #191 tool interface. The agentic and tool suites pass on macOS and Linux. Four isolated deterministic tests pass. The updated native runner passes all 10 focused Apple Silicon Bash tests. The first Windows run [49183702867](https://github.com/ewe-studios/ewe_platform/actions/runs/49183702867) passes 10 of 11 tests because PowerShell starts after the deadline. The marker-gated test now observes both children before the deadline. Windows Server 2025 rerun [49186095056](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056) passes all 11 focused Bash tests at `e339ba732`.
 - [Task 05](tasks/05-cloudflare/task.md) records the authorized provider cleanup and its verified results.
 - [Task 06](tasks/06-release-and-safety/task.md) records the approved key lifecycle, emulator, and dependency decisions. #447 retains residual updates after the compatible subset merged.
 - Use Tower EweStore for Linux and Windows. Use native macOS and Kiri only for the appropriate Mac checks.
@@ -269,3 +315,77 @@ The sandbox Clippy step passes in the CI image with a 16 GB memory cap on Dark T
 The plan and the four powerset tests pass on Dark Tower.
 [Pull request 1981](https://github.com/ewe-studios/ewe_platform/pull/1981)
 The current hosted package and end-to-end checkpoints are listed above.
+
+### Shared live key service test lifecycle
+
+The manual command and hosted workflow use the same Key Management Service (KMS) test selector.
+The selector lists each exact test before it permits any live test to start.
+It rejects missing credentials, a missing test, and a skipped test with distinct results.
+The five Apple Silicon selector tests pass with a fake Cargo executable.
+Five checks of the hosted credential gate pass with fake values.
+The three no-op lifecycle tests pass with both provider features.
+Both provider test names are listed. Both test bodies skip with an empty environment.
+No live provider verification runs in this check.
+
+[#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) · [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
+
+### Local emulator key service compatibility
+
+The Apple Silicon envelope regression passes against the pinned localgcp 0.6.0 emulator.
+The envelope rejects the wrong key, and cleanup closes the emulator listener.
+The upstream release and main revision still have the reported behavior.
+The draft report stays in the workbench. The issue stays open.
+
+[Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Draft report](tasks/06-release-and-safety/localgcp-kms-compatibility.md)
+
+### Google Cloud test teardown
+
+The shared selector removes the old cloud command that lists versions during teardown.
+The typed provider checks only the key versions that the test owns.
+Three locked Apple Silicon tests pass with fake provider responses.
+The legacy issue stays open until master contains the shared selector.
+The two recovery issues track separate verified gaps.
+
+[#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) · [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279)
+
+### Amazon Web Services key cleanup
+
+Cleanup attempts both recorded Amazon Web Services (AWS) keys.
+A later cleanup skips each confirmed deletion and keeps each unfinished record.
+Five locked Apple Silicon tests pass against a fake provider.
+The checks cover replay, exact invalid-state errors, malformed errors, and rejected ownership records.
+The generated messages match the pinned model. The generator rejects a changed source file.
+
+[#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Retain live key cleanup state
+
+Live tests create provider state files with owner-only access before provisioning.
+On Unix, the state directory also uses mode 0700.
+Cleanup still runs once. Failure keeps the original state file and the original error.
+Six locked Apple Silicon tests pass with fake resources.
+The tests cover a dropped future and a failed write.
+The retained record reopens through the owner-only file helper.
+The 35 file store tests and the WebAssembly compile check also pass.
+
+[#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### AWS partial test deployment rollback
+
+The Amazon Web Services (AWS) provider reserves state before provisioning.
+It saves each known key before it starts another request.
+Rollback reports the provisioning error and any cleanup failure.
+Eleven locked Apple Silicon fake tests pass. They include existing records, invalid partial state, and failed writes.
+The test does not contact AWS or start the emulator.
+
+[Issue 2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Native key service credential selection
+
+The native host resolves the AWS and Google Cloud credential sources.
+It also resolves the AWS endpoint override after the explicit endpoint choice.
+The backend requires supplied credentials or an explicit metadata source.
+Four locked transport fakes and 12 native key-selection tests pass on Apple Silicon.
+The tests use fake credentials and send no requests to a live service.
+
+[Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)

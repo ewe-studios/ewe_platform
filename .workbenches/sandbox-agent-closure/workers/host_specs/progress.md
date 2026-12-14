@@ -1,10 +1,10 @@
 # host_specs progress
 
-14 December 2026 · 67 issues · 43 open · 24 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
+14 December 2026 · 68 issues · 36 open · 32 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
 
 Use Mac worktree `release-producer`. Its last topic is `fix/944-managed-command-cancellation` at `0578dd171`.
-Use `closure-integration` for follow-up branch `consolidation/sandbox-ai-rpc-followup-2226` at `a62c3d609`.
-The current master checkpoint is `e3772ac4d`. Preserve local fixtures when fetching or switching branches.
+Use `closure-integration` for lock repair branch `fix/2006-nested-firecracker-lockfile` from master `c090346bc`.
+Preserve local fixtures when fetching or switching branches.
 The tables use original issue titles from GitHub.
 
 ## Build and test hosts
@@ -16,9 +16,39 @@ Use only Kiri for Mac containers. Kiri is ready on MacSSD. Verify the selected r
 
 ## Current checks
 
-Hosted run `49116859306` passes at `f21b74625`. It passes the #2204 standalone log-level assertion, both Firecracker guest cases, and 454 tests. Its Firecracker artifact demo passes. Release rehearsal `49106191533` passes the protected-home boot. Audit run `49116859324` remains queued, and its completed `foundation_ai` job fails on native `android` because the binding test module imports types disabled without `multi`.
-The pending #2226 gate matches the provider's `multi` or WebAssembly condition. Local `uat` all-targets Clippy passes for `android`. The three Worker REST tests pass. The three binding tests pass with `multi`. `foundation_ai_agentrpc` passes its `worker` feature check for `wasm32-unknown-unknown`.
-[Sandbox end-to-end](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859306) · [Audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859324) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
+Master run `49143991631` failed Plan because nested `foundation_sandbox` dependencies were absent from `infrastructure/sandbox_firecracker_host/Cargo.lock`. The nested workspace also needed a local patch to `patches/ext4-view` to preserve the signed timestamp fix.
+The targeted `cargo metadata --locked --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml` check passes. `cargo tree --locked` resolves `ext4-view` from the local patch. The full `foundation_ci check-lockfiles` command passes after #191.
+[Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49143991631/job/151176559163) · [Merged sandbox run](https://github.com/ewe-studios/ewe_platform/actions/runs/49143991320)
+
+## Strict sandbox profiles on 14 December 2026
+
+Draft `0b921332a` passes Linux strict all-targets Clippy for `cloudflare,testing`, `slave,cli,testing`, and `images,docker,testing,slave`.
+The profile logs are in `/home/darkvoid/EweStore/workspace-tests/host-specs-1581-1626-draft-0b921332`.
+The image importer passes all 15 tests. The invalid-timestamp regression confirms that no image publishes after rejection.
+Mac master `c090346bc` passes all 30 `cli,testing` Create tests, including the three cases in #1736.
+GitHub closed #1736 after this check. Issues #1660 and #1701 are closed after their exact master profiles passed.
+Issue #1581 remains open until master verifies the draft fix. Issue #1626 needs a separate scope review.
+
+The candidate fix already used injected context identifiers for image test directories.
+Its registry test already names the decoded byte count `uncompressed_bytes`.
+I preserved both changes while I applied the remaining feature gates and assertion fix.
+
+## Strict sandbox feature profiles on 14 December 2026
+
+The #2132 failure came from helpers enabled without the features that contain their callers.
+The private JSON helpers now require `deploy-cloudflare-cli` and `native-lan`.
+`ImageStore::create_builder_output` now requires `images`.
+On Apple Silicon, both locked all-targets Clippy profiles pass with `-D warnings`:
+
+```sh
+cargo clippy --locked --offline --profile uat -p foundation_sandbox --all-targets --no-default-features --features installer,guest-services,deploy-cloudflare-cli -- -D warnings
+cargo clippy --locked --offline --profile uat -p foundation_sandbox --all-targets --no-default-features --features cli,deploy-cloudflare-cli,native-lan,artifacts -- -D warnings
+```
+
+The `images,testing` profile passes 15 importer tests and 7 registry tests.
+The `cli,libkrun-runner` all-targets profile passes strict Clippy. Cargo reports one existing unused optional dependency warning.
+The combined `foundation-ci check-lockfiles` passes after #191 changes the `foundation_tasks` feature boundary.
+Issue [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) is closed after exact master verification. Issue [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) remains open pending hosted checks.
 
 ## Hosted failure repairs in draft #2177
 
@@ -265,8 +295,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1666#issuecomment-7663539915) | Released v0.0.8 guest rejects Sandboxfile ADD |
 | [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1665#issuecomment-7663539176) | Let automated sandbox installs authenticate release metadata |
 | [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Open | Unused helper absent | Firecracker build reports an unused network error helper |
-| [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Open | Import warning absent | Gate the SandboxHost CLI import for macOS installer builds |
-| [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Open | Import warning absent | Gate the sandbox host import by its command users |
+| [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Closed | Exact master installer profile passes. | Gate the SandboxHost CLI import for macOS installer builds |
+| [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Closed | Exact master native host profile passes. | Gate the sandbox host import by its command users |
 
 ### Firecracker startup and recovery
 
@@ -279,10 +309,11 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Open | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Open | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
 | [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
-| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Open | The earlier console drain and power-off fix remains. Tower built the patched guest from a source snapshot based on `5fad9ac22` with nightly-2026-09-20, profile `agent`, and target `x86_64-unknown-linux-musl`. Features: `slave,cli,control,firecracker`. SHA-256: `12726a5babf57f67ab80faea37bd6fd3174ecf32ace802a104ace725db1d55c7`. Both physical Firecracker cases pass. Hosted run `49116859306` passes all 454 tests, including the standalone and Firecracker cases. | Keep Firecracker guest listener errors visible during startup |
-| [#2204](https://github.com/ewe-studios/ewe_platform/issues/2204) | high | Open | The standalone stderr assertion and both physical Firecracker checks pass. Hosted run `49116859306` passes the standalone assertion and both guest cases. Keep this issue open until the change reaches master and its gate passes. | Restore standalone slave debug and trace output before listener parsing |
-| [#2226](https://github.com/ewe-studios/ewe_platform/issues/2226) | high | Open | Assigned to `host_specs`. The native `android` audit profile imports binding test types while `multi` is disabled. Gate the test module like the provider. Exact local Clippy passes. All three Worker REST tests pass without `multi`. All three binding tests pass with `multi`. | Gate Worker AI binding tests behind provider feature support |
-| [#2199](https://github.com/ewe-studios/ewe_platform/issues/2199) | low | Open | The user guide links to `e2e_bad_listen_arg`, and the test links back to the guide. | Link the Firecracker listener test to its usage guide |
+| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Closed | Master run [49144444898](https://github.com/ewe-studios/ewe_platform/actions/runs/49144444898) on `c090346bc` passes `firecracker::e2e::e2e_bad_listen_arg`; the test asserts the serial console contains the listener diagnostic. Tower's physical receipts also verify guest power-off and console output. | Keep Firecracker guest listener errors visible during startup |
+| [#2204](https://github.com/ewe-studios/ewe_platform/issues/2204) | high | Closed | Master run [49144444898](https://github.com/ewe-studios/ewe_platform/actions/runs/49144444898) passes `standalone_slave_log_level_controls_only_standard_error`, `e2e_bad_listen_arg`, and `e2e_command`. The standalone test asserts debug and trace output appears only on standard error. | Restore standalone slave debug and trace output before listener parsing |
+| [#2226](https://github.com/ewe-studios/ewe_platform/issues/2226) | high | Closed | On unchanged master `c090346bc`, full Android all-targets Clippy passes with `no-default-features --features android,testing`. All three Worker REST tests pass without `multi`, and all three binding tests pass with `multi`. CI allows the existing warning debt under #441, including the `Instant::now` test timer. | Gate Worker AI binding tests behind provider feature support |
+| [#2006](https://github.com/ewe-studios/ewe_platform/issues/2006) | high | Open | The nested linked Firecracker workspace has `ext4-view` and `foundation_diskimage` lock entries. Its manifest patches `ext4-view` to the workspace reader. Targeted locked metadata, the source tree check, and the full CI lockfile check pass. Keep open for master verification. | Plan job fails on the nested sandbox_firecracker_host lockfile |
+| [#2199](https://github.com/ewe-studios/ewe_platform/issues/2199) | low | Closed | The test comment and guide link to each other. The guide index links the Firecracker test directory to the guide. Master run `49144444898` passes the Linux KVM test. | Link the Firecracker listener test to its usage guide |
 
 ### Enrollment and readiness
 
@@ -317,15 +348,15 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154) | medium | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2154#issuecomment-7663574156) | Keep image verification metadata inside the native file boundary |
 | [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/2144#issuecomment-7663573457) | Preserve guest-root path containment under Linux emulation |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/980#issuecomment-7663928823) | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
-| [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Open | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
-| [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Open | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
-| [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Open | Draft runner Clippy passed | Sandbox Clippy fails in feature combinations without the CLI |
-| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Open | Draft minimal Clippy passed | Sandbox finite feature profiles expose strict Clippy failures |
+| [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Closed | Master `c090346bc` passes 30 `cli,testing` Create tests, including every reported case. | macOS sandbox Create tests hang in the CLI profile |
+| [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Open | The affected CLI file is formatted and the dependent package check passes. Package format still reports unrelated image import ordering. | Malformed sandbox create arguments break dependent package builds |
+| [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Open | Linux draft strict Clippy passes no-CLI and CLI profiles. Keep separate for final issue review. | Sandbox Clippy fails in feature combinations without the CLI |
+| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Open | Three Linux strict profiles pass. Image importer tests pass 15/15. Keep open until master verification. | Sandbox finite feature profiles expose strict Clippy failures |
 | [#2128](https://github.com/ewe-studios/ewe_platform/issues/2128) | high | Closed | Draft Clippy passed | Check the static libkrun archive request without a constant assertion |
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Closed | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
 | [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Closed | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |
-| [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Open | Draft Clippy passed | Initialize the retained libkrun firmware handle |
-| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Open | An early combined run fails with six errors. Later pinned combined, minimal, and libkrun Clippy checks pass on Tower. Keep open for the remaining exact hosted profiles. | Restore strict lint checks for two sandbox CLI profiles |
+| [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Closed | Exact master `c090346bc` passes locked strict runner-only all-targets Clippy with `cli,libkrun-runner`. Cargo reports one existing optional dependency warning. | Initialize the retained libkrun firmware handle |
+| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Open | Both exact strict profiles pass on the integrated draft. Image importer 15/15 and registry 7/7 pass. Keep open pending hosted checks. | Restore strict lint checks for two sandbox CLI profiles |
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Closed | Draft profile checks passed | Gate the guest download fixture by the image installer |
 | [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Closed | Draft physical verification passed | Lease the private writable disk for a jailed Firecracker image import |
 | [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Closed | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |

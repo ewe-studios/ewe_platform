@@ -13,13 +13,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use foundation_deployment_docker::generated::json::ImageConfig;
-use foundation_sandbox::native::images::import::{
-    config_to_manifest as manifest_from_config, export_unpack_options, image_key, ImageImporter,
-    ImageSource, ImportEvent, ImportOptions, ImportProgress,
-};
 use foundation_sandbox::native::images::ImageStore;
+use foundation_sandbox::native::images::import::{
+    ImageImporter, ImageSource, ImportEvent, ImportOptions, ImportProgress,
+    config_to_manifest as manifest_from_config, export_unpack_options, image_key,
+};
 use foundation_sandbox::shared::control::testing::{
-    in_memory_connector, FakeProcessSpawner, ScriptedSlave, SimDriver,
+    FakeProcessSpawner, ScriptedSlave, SimDriver, in_memory_connector,
 };
 use foundation_sandbox::shared::control::{MemoryRecordStore, SandboxManager, SandboxProvider};
 use foundation_sandbox::shared::driver::SandboxDriver;
@@ -860,9 +860,10 @@ fn importer_rejects_invalid_timestamps_before_publication() {
             ),
             "{error:?}"
         );
-        assert!(crate::pool::block_on(harness.store.list())
-            .expect("the store lists")
-            .is_empty());
+        assert_eq!(
+            crate::pool::block_on(harness.store.list()).expect("the store lists"),
+            Vec::<foundation_sandbox::shared::images::ImageManifest>::new()
+        );
         assert_eq!(harness.driver.launch_calls(), 0);
     }
 }

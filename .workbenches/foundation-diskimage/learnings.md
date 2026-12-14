@@ -86,6 +86,15 @@ The default image size is 4,096 MiB, so two default imports build eight GiB of d
 Use an explicit test capacity while keeping the blob retention assertions unchanged.
 See [issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228).
 
+## Keep image building async
+
+The sandbox importer previously drove the disk builder future with `futures::executor::block_on` inside a background job.
+The disk builder already sends its blocking filesystem preparation to `blocking::unblock`.
+Await its future through the import cancellation race instead of adding a second executor boundary.
+The cancellation race sets the builder token and waits for staged cleanup before it returns.
+The boundary test catches the synchronous drive, and the stalled-body test confirms import cancellation still cleans up.
+See [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260).
+
 Linux-only release staging must be compiled on Linux.
 macOS importer tests do not compile that conditional route.
 The release path previously called a removed reader helper.
@@ -99,3 +108,32 @@ It is suitable for file-tree parity checks but cannot boot commands such as `/bi
 Use `alpine-arm64.tar` for the Apple Silicon guest proof.
 Its imported image passes independent verification, boots with libkrun, and prints Alpine `3.22.8`.
 Remove the tagged image after the proof to keep the private test state small.
+
+## Keep portable build exports inside the selected context
+
+The file provider resolves relative paths from its working root.
+The output lock and exported files must use the build context path.
+Anchor `builds` to the context so relative and absolute contexts stay together.
+The CLI regression runs both forms with a provider rooted outside the context.
+
+## Configure the cached receipt read bound
+
+The receipt limit bounds reading, not receipt creation.
+Read at most one byte beyond the configured maximum to detect an oversized receipt.
+Use saturating addition after checked conversion so the read bound cannot overflow.
+An oversized receipt triggers a full disk verification.
+
+## Compare the fixed image across operating systems
+
+Candidate `1217d48b6` produces the same fixed-capacity image on Apple Silicon, Linux, and Windows.
+The 143-file archive produces a 268,435,456-byte disk with digest
+`5875cab984d20ff9c847a6f2ed95b6d5332e4ac38d01481d3aa70e1768468eac` on all three hosts.
+Linux `e2fsck` and the payload checker independently accept the Linux and Windows outputs.
+The Windows host uses the native ext4 reader because it has no `e2fsck` tool.
+
+The production Mac import path publishes the archive through `image import` and verifies it in 44.50 seconds.
+A second import finds the stored image in 14.32 seconds.
+This confirms the command path and its cache hit on the candidate.
+The same candidate boots Alpine 3.22.8 on both Mac and Linux.
+The matched legacy guest extraction binaries fail three runs at different offsets before the five-second unpack call deadline.
+This reproduces closed issue #1637; the native builder comparison completes three runs.

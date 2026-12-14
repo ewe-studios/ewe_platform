@@ -5827,6 +5827,7 @@ dependencies = [
  "foundation_nativeapis",
  "foundation_netio",
  "foundation_nostd",
+ "foundation_tasks",
  "foundation_testing",
  "foundation_vectors",
  "futures-lite",
@@ -5837,6 +5838,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "tempfile",
  "tokenizers 0.22.2",
  "tracing",
  "tracing-test",
@@ -6104,7 +6106,6 @@ dependencies = [
  "tempfile",
  "toml 0.9.6",
  "toml_edit 0.22.27",
- "zeroize",
 ]
 
 [[package]]
@@ -7052,6 +7053,7 @@ dependencies = [
 name = "foundation_deployment_aws"
 version = "0.0.1"
 dependencies = [
+ "async-trait",
  "chrono",
  "foundation_context",
  "foundation_core",
@@ -7358,6 +7360,8 @@ dependencies = [
  "foundation_core",
  "foundation_deployment_gcp",
  "foundation_gcp_kms_types",
+ "foundation_http",
+ "foundation_netio",
  "tempfile",
 ]
 
