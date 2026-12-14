@@ -57,7 +57,8 @@ import Foundation
           value = UInt8(exactly: bits).flatMap(ewe_ui_Axis.init(rawValue:)).map {
             .axis(String(describing: $0).capitalized)
           }
-        case .enabled, .checked, .hidden: value = bits <= 1 ? .bool(bits == 1) : nil
+        case .enabled, .checked, .hidden, .indeterminate:
+          value = bits <= 1 ? .bool(bits == 1) : nil
         default: value = string().map(Value.text)
         }
         if let value { setProperty(node, prop, value, row) } else { report("BadFrame", row) }

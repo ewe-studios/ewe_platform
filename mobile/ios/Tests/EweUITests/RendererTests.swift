@@ -186,6 +186,96 @@ final class RendererTests: XCTestCase {
     XCTAssertEqual(replacement.renderIdentity, control.renderIdentity)
   }
 
+  // WHY: A mixed checkbox must keep its name and submit one checked value.
+  // WHAT: Verify locked and repeated activation at the native action boundary.
+  @MainActor func testCheckboxSendsOneChangeAndKeepsItsNamedIdentity() async throws {
+    let store = NodeStore()
+    let core = CapturingCore()
+    let bridge = EventBridge(store: store, core: core)
+    let control = try XCTUnwrap(store.make(42, .checkbox, 0))
+    control.props[.id] = .text("all-files")
+    control.props[.checked] = .bool(true)
+    control.props[.indeterminate] = .bool(true)
+    control.actions[.change] = "server:all_files"
+    control.props[.enabled] = .bool(false)
+    bridge.send(.change, node: 42, checked: true)
+
+    control.props[.enabled] = .bool(true)
+    let sent = expectation(description: "Send one checkbox change")
+    core.invoked = { [weak core] in if core?.events.count == 1 { sent.fulfill() } }
+    bridge.send(.change, node: 42, checked: true)
+    bridge.send(.change, node: 42, checked: true)
+    await fulfillment(of: [sent], timeout: 2)
+    XCTAssertEqual(core.events.map(\.value), ["true"])
+    XCTAssertEqual(core.events.map(\.checked), [true])
+
+    let replacement = try XCTUnwrap(store.make(43, .checkbox, 0))
+    replacement.props[.id] = .text("all-files")
+    replacement.props[.checked] = .bool(true)
+    XCTAssertEqual(replacement.renderIdentity, control.renderIdentity)
+  }
+
+  // WHY: The Apple renderer must keep the mixed flag from either frame encoding.
+  // WHAT: Apply both encodings and reject an invalid column value.
+  @MainActor func testCheckboxMixedFlagSurvivesNativeFrames() throws {
+    func frame(_ sequence: UInt64, _ operation: (inout FlatBufferBuilder) -> Offset) -> Data {
+      var builder = FlatBufferBuilder()
+      let op = operation(&builder)
+      let message = ewe_ui_Message.createMessage(&builder, operationOffset: op)
+      let messages = builder.createVector(ofOffsets: [message])
+      let body = ewe_ui_FrameMessage.createFrameMessage(&builder, messagesVectorOffset: messages)
+      let frame = ewe_ui_Frame.createFrame(
+        &builder, schemaVersion: 1, streamId: 9, sequenceId: sequence, kindType: .framemessage,
+        kindOffset: body)
+      ewe_ui_Frame.finish(&builder, end: frame)
+      return Data(builder.sizedByteArray)
+    }
+
+    func mixedColumn(_ sequence: UInt64, _ bits: UInt32) -> Data {
+      frame(sequence) { builder in
+        let codes = builder.createVector([ewe_ui_UiOperation.setprop.rawValue])
+        let nodes = builder.createVector([UInt32(42)])
+        let keys = builder.createVector([UInt32(ewe_ui_PropId.indeterminate.rawValue)])
+        let values = builder.createVector([bits])
+        let starts = builder.createVector([UInt32(0), UInt32(0)])
+        let batch = ewe_ui_ColumnarBatch.createColumnarBatch(
+          &builder, opCodesVectorOffset: codes, nodeIdsVectorOffset: nodes, argAVectorOffset: keys,
+          argBVectorOffset: values, blobAOffVectorOffset: starts, blobBOffVectorOffset: starts)
+        return ewe_ui_Operation.createOperation(&builder, columnarOffset: batch)
+      }
+    }
+
+    let store = NodeStore()
+    let checkbox = try XCTUnwrap(store.make(42, .checkbox, 0))
+    XCTAssertTrue(
+      store.receive(
+        frame(1) { builder in
+          let value = ewe_ui_BoolValue.createBoolValue(&builder, v: false)
+          let prop = ewe_ui_SetProp.createSetProp(
+            &builder, nodeId: 42, prop: .indeterminate, valueType: .bool, valueOffset: value)
+          return ewe_ui_Operation.createOperation(&builder, uiType: .setprop, uiOffset: prop)
+        }))
+    XCTAssertEqual(checkbox.props[.indeterminate], .bool(false))
+
+    XCTAssertTrue(store.receive(mixedColumn(2, 1)))
+    XCTAssertEqual(checkbox.props[.indeterminate], .bool(true))
+
+    _ = store.receive(mixedColumn(3, 2))
+    XCTAssertEqual(checkbox.props[.indeterminate], .bool(true))
+    XCTAssertEqual(store.reports.last?.code, "BadFrame")
+  }
+
+  // WHY: The native Toggle needs distinct selected and clear sources for a mixed state.
+  // WHAT: Map the three checkbox states to the Toggle sources.
+  @MainActor func testCheckboxProvidesNativeMixedSources() throws {
+    let checkbox = try XCTUnwrap(NodeStore().make(42, .checkbox, 0))
+    XCTAssertEqual(checkbox.checkboxValues, [false])
+    checkbox.props[.checked] = .bool(true)
+    XCTAssertEqual(checkbox.checkboxValues, [true])
+    checkbox.props[.indeterminate] = .bool(true)
+    XCTAssertEqual(checkbox.checkboxValues, [false, true])
+  }
+
   @MainActor func testTapReadsFreshAttachmentAndLaterChannelFrame() async throws {
     let channels = FakeChannels()
     let host = LiveMountHost(factory: channels)
@@ -292,7 +382,8 @@ final class RendererTests: XCTestCase {
       let store = NodeStore()
       let core = CapturingCore()
       let kinds: [NodeKind] = [
-        .stack, .overlay, .scroll, .list, .text, .image, .button, .textInput, .toggle, .spacer,
+        .stack, .overlay, .scroll, .list, .text, .image, .button, .textInput, .toggle, .checkbox,
+        .spacer,
         .unknown,
       ]
       for (index, kind) in kinds.enumerated() {
