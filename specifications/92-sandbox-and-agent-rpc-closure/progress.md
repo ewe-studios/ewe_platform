@@ -2733,3 +2733,6 @@ The independent consumer and both registry-resolved Linux sandbox dependency tre
 
 The release branch passes the targeted check for the crypto-bigint advisory.
 The workbench records residual reports, dependency constraints, and failed master security runs for #447.
+
+The release audit records the exact patch targets for the remaining dependency roots.
+Issue #2365 tracks the linked operator's networking dependency.

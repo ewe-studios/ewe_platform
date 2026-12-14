@@ -230,19 +230,23 @@ The only operator path is WireGuard, then `foundation_boringtun`, then `x25519-d
 The advisory excludes the multiplication operation in `x25519-dalek`.
 The 5.x curve dependency is separate and uses 5.1.0.
 
-The upstream lock still reports three `serde_json` 1.0.151 advisories.
-The linked operator selects 1.0.157 on both Linux targets.
+The upstream lock reports three `serde_json` 1.0.151 advisories and one `rustix` 1.1.4 warning.
+The linked operator selects the patched `serde_json` 1.0.157 and `rustix` 1.1.6 on both Linux targets.
+The upstream lock retains withdrawn `pin-project-lite` 0.2.17 and Serde 1.0.229 packages.
+The audited linked lock has zero withdrawal reports.
 Cargo Audit cannot complete the upstream withdrawal check because four entries are missing from its registry cache.
 
-| Remaining path | Constraint and issue |
-| --- | --- |
-| `foundation_testbed` → `deno_fetch` and `deno_net` → Hickory 0.25.2 | Seventeen vulnerability reports. The current Deno versions require Hickory 0.25.2. The cutover is tracked in [#139](https://github.com/ewe-studios/ewe_platform/issues/139). |
-| `libsql` 0.10.0 → Hyper 0.14 and Tonic 0.11 → `h2` 0.3.27 | One vulnerability report. The patch requires `h2` 0.4.16. This dependency remains in [#447](https://github.com/ewe-studios/ewe_platform/issues/447). |
-| `libsql` 0.10.0 → `hyper-rustls` and `tokio-rustls` 0.25 → `rustls` 0.22.4 → `rustls-webpki` 0.102.8 | Seven vulnerability reports. The patched versions require a different dependency family. The libSQL pin remains in [#447](https://github.com/ewe-studios/ewe_platform/issues/447). |
-| `foundation_wireguard` and `foundation_nativeapis` → `smoltcp` 0.12.0 → `heapless` 0.8.0 | Nine unsoundness warnings in each operator audit. A fix requires moving both callers to a later `smoltcp` family that accepts `heapless` 0.9.4. |
-| `fff-search` 0.9.6 and `ssh2-config` 0.6.0 → `git2` 0.20.4 | Two workspace warnings. The current parents require the 0.20 series. Remediation requires the 0.21 series. |
-| `ratatui` web adapter `ratzilla` → `beamterm-renderer` → `beamterm-core` 1.0.0 → `lru` 0.16.4 | One workspace warning. The current `beamterm-core` requires the 0.16 series. |
-| Deno file and input-output packages → `rand` 0.8.5 | One workspace warning. The Deno packages require exactly 0.8.5. See [#139](https://github.com/ewe-studios/ewe_platform/issues/139). |
+| Dependency root | Reports and next compatible target | Issue |
+| --- | --- | --- |
+| `foundation_testbed` → `deno_fetch` 0.285.0 and `deno_net` 0.253.0 → Hickory 0.25.2. `deno_fs` and `deno_io` also retain `rand` 0.8.5. | Seventeen vulnerability reports and one unsoundness warning. Hickory 0.26.2 covers six reports. Eleven list no patched release in the evidence. The Rand fix starts at 0.8.6 in the same series, but Deno requires exactly 0.8.5. | [Deno cutover #139](https://github.com/ewe-studios/ewe_platform/issues/139) and [security gate #447](https://github.com/ewe-studios/ewe_platform/issues/447) (high). |
+| `libsql` 0.10.0 → Hyper 0.14 and Tonic 0.11 → `h2` 0.3.27. `hyper-rustls` and `tokio-rustls` 0.25 retain `rustls` 0.22.4 and `rustls-webpki` 0.102.8. | Eight vulnerability reports. A replacement libSQL dependency graph must reach `h2` 0.4.16, `rustls` 0.23.46, and `rustls-webpki` 0.103.16 in their respective series. Published libSQL 0.10.0 still requires the old families. | [#447](https://github.com/ewe-studios/ewe_platform/issues/447) (high). |
+| `foundation_wireguard` and `foundation_nativeapis` → `smoltcp` 0.12.0 → `heapless` 0.8.0. | Nine unsoundness warnings in the workspace and each operator audit. Evaluate `smoltcp` 0.14.0 for both callers and resolve `heapless` 0.9.4 or later in that series. The dependency trace does not establish an affected call. | [#2365](https://github.com/ewe-studios/ewe_platform/issues/2365) (medium). |
+| `fff-search` 0.9.6 and `ssh2-config` 0.6.0 → `git2` 0.20.4. | Two workspace unsoundness warnings. Candidate parent versions are `fff-search` 0.12.0 and `ssh2-config` 0.10.0. Both accept `git2` 0.21.0. This pass does not test either parent upgrade. | Workspace follow-up under [#447](https://github.com/ewe-studios/ewe_platform/issues/447). |
+| `ratzilla` 0.3.1 → `beamterm-renderer` → `beamterm-core` 1.0.0 → `lru` 0.16.4. | One workspace unsoundness warning. A later parent must accept `lru` 0.18.2 or a later patched release. The published parent still requires 0.16. | Workspace follow-up under [#447](https://github.com/ewe-studios/ewe_platform/issues/447). No user interface work in this release. |
+
+The linked package's four unmaintained notices concern `bincode`, `chrono`, `rustls-pemfile`, and `unsafe-libyaml`.
+The workspace's twelve unmaintained notices remain in the raw audit evidence.
+They do not add vulnerability reports or new release blockers.
 
 The remaining advisories have no compatible lock-only repair in the current constraints.
 Cargo uses resolver 3. The test crate inherits the workspace minimum Rust version of 1.98.
@@ -250,3 +254,5 @@ The latest relevant master security runs fail for the [workspace](https://github
 The later successful [indicatif update](https://github.com/ewe-studios/ewe_platform/actions/runs/48784896885) covers a separate package.
 Keep #447 open until the affected master security runs pass.
 The #2317 repair passes this branch audit and still needs verification on master.
+The evidence covers the named release source commit.
+It makes no audit claim for the downstream integration branch or master.

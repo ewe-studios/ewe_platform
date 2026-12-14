@@ -464,3 +464,6 @@ Both registry-resolved Linux sandbox target graphs select only the patched integ
 The release source RustSec gate records the workspace and both Linux operator results.
 The crypto-bigint advisory clears on the release branch.
 The latest relevant master security runs still fail. Keep #447 open.
+
+The release audit groups each remaining advisory by its dependency root.
+Issue #2365 tracks the linked operator's heapless warnings at medium severity.

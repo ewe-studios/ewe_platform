@@ -402,3 +402,6 @@ The follow-up keeps the later merged deployment behavior and uses the existing g
 
 An architecture filter removes the curve warning on Arm64.
 The x86-64 dependency trace reaches only the excluded WireGuard multiplication operation.
+
+The same Deno root retains the Hickory and Rand versions.
+The same libSQL root retains the older transport and certificate verification versions.

@@ -1836,3 +1836,6 @@ The next release of each crate uses the new authentication type identity.
 
 A successful security updater run for an unrelated package does not verify the dependency gate.
 Check the run for the affected package set and the matching source commit.
+
+A lock file can identify a dependency even when the audit does not prove use of an affected function.
+The workbench separates those findings from the reports that prevent Dependabot closure.
