@@ -85,3 +85,20 @@ recovery socket ownership, and the image command line.
 Keep #1581 open until the repairs reach master and the strict profiles pass there.
 The [exact master Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/49325907976/job/151781532334)
 stops earlier at the component explorer web lockfile. That hosted run provides no package lint result.
+
+## Apple Silicon strict profiles on 15 December 2026
+
+The exact master source is `ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868`.
+Its `--no-deps` CLI profile passes. Its `--no-deps` installer profile reports eight sandbox lints.
+The new topic fixes these lints and both full profiles pass on Apple Silicon.
+
+| Profile | Result on the topic |
+|---|---|
+| `installer,guest-services,deploy-cloudflare-cli` | `clippy --all-targets -D warnings` passes. |
+| `cli,deploy-cloudflare-cli,native-lan,artifacts` | `clippy --all-targets -D warnings` passes. |
+| Private libkrun dependency smoke test | 1 test passes with loader variables cleared. |
+
+Both commands use nightly 2026-09-20, the locked dependency graph and offline mode.
+The local run uses the shared `uat` target on Apple Silicon.
+The smoke test builds dynamic test libraries; no static libkrun archive was available.
+Keep #2132 open until the topic reaches master and the master profiles pass.
