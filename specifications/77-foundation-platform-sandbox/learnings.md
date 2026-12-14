@@ -3301,3 +3301,7 @@ A digest identifies the manifest. A service reply checks which container receive
 Piped input alone cannot resize a terminal.
 A provider must support terminal allocation and resize before the session starts.
 Continuation must retain the input writer and event stream. Dropping the writer can close standard input.
+
+## Private service access, issue 954
+
+An initial restore can consume the fixture reply during a guest probe. Restore before creation as the Worker does.

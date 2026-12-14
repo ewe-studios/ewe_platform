@@ -2344,3 +2344,8 @@ The library streams terminal events through the execution handle.
 The session applies the disconnect policy only before exit.
 The macOS fixture passes. The stock Worker has no terminal provider.
 See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md).
+
+## Private service access, issue 954
+
+The Access service route checks the saved owner and service port before it forwards the request.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.

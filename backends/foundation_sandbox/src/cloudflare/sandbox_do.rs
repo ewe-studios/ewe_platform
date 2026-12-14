@@ -1222,6 +1222,12 @@ impl SandboxService for WorkloadActivationService {
                 return super::fetch_published_worker(&publication.address, request.inner, max)
                     .await;
             }
+            if let Some(owner) = self.access_owner() {
+                return self
+                    .container_control()?
+                    .fetch_private_service(Some(owner), request.inner)
+                    .await;
+            }
             let port =
                 self.slot
                     .read_service_port()
