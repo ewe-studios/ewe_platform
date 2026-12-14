@@ -2389,3 +2389,9 @@ It also checks usage errors before guest creation for remote runs and runs witho
 The [unmodified master revision](https://github.com/ewe-studios/ewe_platform/commit/673cf2719caa51689373e2ee98d313f55695c64f) passes both earlier command-line cases.
 
 [Image import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) · [Issue #2287](https://github.com/ewe-studios/ewe_platform/issues/2287)
+
+## Cloudflare Task 05 after merge 2321
+
+The Worker starts both image classes locally. Its private fetch returns the expected reply only to the fixture owner.
+The six native checks for issues 953 through 957 pass.
+See the [Task 05 record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md).

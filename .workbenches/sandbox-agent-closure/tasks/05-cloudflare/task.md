@@ -23,6 +23,8 @@ Remove only those resources after success, failure or explicit cancellation. Ver
 A failed deployment must never delete an existing resource with the same name.
 Apply the [cancellation policy](../04-agent-lifecycle/task.md#approved-cancellation-policy) when the caller loses its connection.
 
+See the [prepared hosted inputs](hosted-acceptance.md) for class images, service replies and the evidence to collect.
+
 ## Hosted ownership check for issues 2167, 1784 and 1881
 
 The owner approves two temporary Worker deployments within one Cloudflare account.
@@ -145,3 +147,18 @@ The Worker rejects an unknown digest. Both Stop calls return status 200.
 The Wasm check, Worker bundle build, 15 native routing and class tests, and deployment digest test pass.
 
 See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) for the local check.
+
+## Verify the merged 2321 source, 15 December 2026
+
+Build the Worker from revision `ff0e58a2b` and run the local checks on Apple Silicon macOS.
+The local Worker passes both class starts, the unknown digest rejection, the distinct replies and both Stop calls.
+The alternate and primary manifests have digests `sha256:8c4c134257e22dc12963b3c1946a1e620d0a8a3492c7871145697b3f2d5b8efd` and `sha256:402b8dc3fc22590d993ca78fd25990cd5293d7e7afe10eb98e89bba079b79075`.
+
+The private service fixture activates a workload under a signed test identity.
+It selects the port of a service that starts with the guest. The guest confirms that the port listens before the slave starts.
+The owner receives the expected response. The Worker rejects anonymous and foreign-subject requests with no service bytes.
+The test verifies access through the production route. The fixture supplies the saved port, so it does not verify the activation readiness probe.
+The separate activation readiness attempt timed out when the staged program did not listen.
+
+The six native checks for issues 953 through 957 pass on the same revision.
+See the [hosted acceptance inputs](hosted-acceptance.md) for the remaining checks.

@@ -3334,3 +3334,9 @@ The local sandbox handle supplies its verified image manifest.
 Reuse that handle to resolve the command and stop the sandbox if the manifest has no command.
 Use one simulated guest per successful run in the command-line regression.
 This gives each assertion its own scripted exit and cleanup record.
+
+## Recheck Cloudflare ownership on merged source
+
+An older guest returns status 404 for the workload startup call.
+The private service fixture uses a compatible guest and confirms that the test service listens before the slave starts.
+The fixture supplies the stored port to isolate the authenticated fetch from the workload readiness probe.
