@@ -857,3 +857,17 @@ Every download matches its registry checksum and the reviewed package contents.
 | 6 | [foundation_cloudflare_tracer 0.2.0](https://crates.io/crates/foundation_cloudflare_tracer/0.2.0) | `1abf7d5aaa16710e76855a7d009bc8332d363ffe24aadc1a5667672391a16a2b` |
 | 7 | [foundation_cloudflare_waiting_rooms 0.2.0](https://crates.io/crates/foundation_cloudflare_waiting_rooms/0.2.0) | `c903c192bcc3bf52466f63a0d25afc294a509e6340260d4077e8320dd65bcac1` |
 | 8 | [foundation_deployment_cloudflare 0.3.0](https://crates.io/crates/foundation_deployment_cloudflare/0.3.0) | `321e0081b3803c3d7af4f300d77e1a0a3e4d337551fbb7fd53e47398f0bf4ae0` |
+
+## Publish the WireGuard package for the sandbox
+
+The sandbox operator needs WireGuard and NetIO to use the same connection traits.
+WireGuard 0.0.12 uses NetIO 0.0.21.
+The combined Cargo dry run verifies both the WireGuard and sandbox packages.
+Four unprivileged WireGuard tests pass on Apple Silicon.
+The standalone consumer checks both overlay connection traits.
+The registry archive matches the reviewed archive.
+
+- [WireGuard source](https://github.com/ewe-studios/ewe_platform/commit/f104b925c518f068fa95ba9adee1fea2359c6800)
+- [WireGuard 0.0.12](https://crates.io/crates/foundation_wireguard/0.0.12)
+- SHA-256 12a5e5a1380a00458c734f4b8527967d4a4ed496adef5215ad66b40e8040ecbc
+- [Issue #2320](https://github.com/ewe-studios/ewe_platform/issues/2320)
