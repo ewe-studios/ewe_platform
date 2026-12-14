@@ -58,7 +58,7 @@ Keep issues for branch-only fixes open until master verification passes. Issues 
 | Issue | Severity | GitHub | Work state | Source title |
 | --- | --- | --- | --- | --- |
 | [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Closed | Closed after native Linux parallel tests | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
-| [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Open | Kiri QEMU run passes all 74 slave tests on files matching current master; closure awaits review of the named-skip acceptance wording. | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
+| [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Closed | Kiri QEMU run passes all 74 slave tests on files matching current master. The descriptor-based `openat2` fallback handles `ENOSYS`, so no test skip is needed. The owner accepted this result. | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
 | [#945](https://github.com/ewe-studios/ewe_platform/issues/945) | low | Open | Draft #2177 passes the current-state and saved-snapshot checks on Tower and Kiri. | foundation_sandbox: DockerHandle::container() reports stale creation time and state |
 | [#923](https://github.com/ewe-studios/ewe_platform/issues/923) | low | Closed | Draft grace tests passed | foundation_sandbox: the terminate grace is a fixed 1 second in two drivers |
 | [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Closed | Pin contract verified | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
@@ -378,7 +378,7 @@ The prior AMD64 emulation summary reports 65 passes, three confinement failures,
 It has no exact source revision or raw run log, so it cannot close the emulation acceptance.
 The Mac has no `qemu-x86_64` executable. The Kiri ARM64 Docker daemon has an active Rust container.
 Tower runs native AMD64 and does not reproduce AMD64 emulation on ARM64.
-No assigned idle emulation lane is recorded. Keep #1137 open until a fresh emulated run records the exact revision and results.
+No assigned idle emulation lane was recorded before the fresh run below.
 
 ### Issue 1137 emulated test receipt, 15 December 2026
 
@@ -390,4 +390,5 @@ All 74 selected tests pass, including `slave::exec::exec_deadline_ends_the_proce
 No tests fail or skip. The `openat2` `ENOSYS` fallback passes its path tests.
 The run takes 103.39 seconds after a 29 minute 9 second first build.
 The raw log is `.tmp/1137-emulation-5d6cc0f98.log` in the assigned `foundation-diskimage` worktree.
-The issue remains open until its requested named-skip behavior is reviewed against the passing fallback and the closure gate is confirmed.
+The owner accepts the passing fallback instead of a named skip because the syscall path succeeds through the supported fallback.
+Issue [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) is closed after this master-equivalent result.

@@ -5,7 +5,7 @@ The existing test timeout override handles slow emulation; no source change was 
 The 120-second override passes all 74 slave tests on the current master-equivalent files.
 The Linux guest root code handles `openat2` returning `ENOSYS` with a manual walk, so the syscall case passes instead of failing or being skipped.
 Record the exact source revision, master file comparison, emulated platform, command, timeout, and raw log.
-The issue's explicit request to keep a named syscall skip needs owner review because the current fallback makes the selected tests pass without a skip.
+The initial receipt asked the owner to review its named-skip request. The owner accepts the existing fallback instead: QEMU returns `ENOSYS`, the manual walk passes, and no skip is needed.
 
 The success line formatted fixed environment and secret names. The scanner flagged the flow as sensitive output, although it exposed no credential value.
 A fixed success message removes the formatting flow and avoids claiming that the secret value was displayed.

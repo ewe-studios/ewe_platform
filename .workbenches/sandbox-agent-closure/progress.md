@@ -120,7 +120,7 @@ At this readback, the protected environment had reviewer `influx6`, tag policy `
 No further credential request or staging upload is authorized in this follow-up.
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 238 issue records. GitHub lists 85 open and 153 closed.
+It tracks 238 issue records. GitHub lists 84 open and 154 closed.
 
 | Worker | Worktree | Responsibility |
 |---|---|---|
@@ -578,6 +578,12 @@ Keep #2076 open until one source revision produces and validates all required ve
 
 The live restart passes on hosted Linux AMD64 and native Dark Tower at `ea2d46d9b`.
 Both original guests accept commands after the old operator exits.
+
+### Issue #1137 emulation acceptance on 15 December 2026
+
+The exact master-equivalent Kiri QEMU run passes all 74 selected slave tests, including the configurable RPC deadline regression.
+The guest uses its descriptor-based path walk when `openat2` returns `ENOSYS`. That fallback succeeds, so the unsupported syscall does not need a test skip.
+The owner accepts this passing fallback as satisfying the reported failure. Issue [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) is closed.
 The second guest accepts commands after the first guest stops.
 The test ends with no Firecracker process or recovery run directory in its test lane.
 [Hosted restart result](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441/job/151800186990)

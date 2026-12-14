@@ -11,7 +11,14 @@ All 74 selected tests pass. Zero tests fail or skip. The run takes 103.39 second
 The `slave::exec::exec_deadline_ends_the_process` regression passes.
 The emulated `openat2` `ENOSYS` path uses the existing manual guest-root walk, and its tests pass.
 The raw log is `.tmp/1137-emulation-5d6cc0f98.log`.
-Issue #1137 stays open pending review of the issue's named-skip wording and confirmation that this focused suite is the requested closure gate.
+At the time of this receipt, the issue stayed open pending owner review of the named-skip wording.
+
+### Owner acceptance for #1137 on 15 December 2026
+
+The owner accepted the complete 74-test pass on the exact master-equivalent files.
+The descriptor-based fallback succeeds when QEMU returns `ENOSYS` for `openat2`.
+A named skip is unnecessary because the selected path tests pass.
+Issue [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) is closed.
 
 ## Credential issuer output finding
 

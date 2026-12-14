@@ -2,8 +2,8 @@
 
 15 December 2026 · master `ff0e58a2` · Open draft [#2361](https://github.com/ewe-studios/ewe_platform/pull/2361)
 
-This queue covers 238 tracked issues. GitHub lists 85 open and 153 closed.
-Open issues by severity are 15 high, 39 medium, 30 low, and 1 unspecified.
+This queue covers 238 tracked issues. GitHub lists 84 open and 154 closed.
+Open issues by severity are 15 high, 39 medium, 29 low, and 1 unspecified.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
@@ -647,7 +647,7 @@ Issue #2295 is outside this sandbox and dependency handoff.
 | Issue | Severity | GitHub | Owner | Work state | Source title |
 | --- | --- | --- | --- | --- | --- |
 | [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Closed | `tower_checks` | Closed after native Linux parallel tests | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
-| [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Open | `tower_checks` | Tower confirms the prior emulated run lacks an exact revision and raw log. Mac has no `qemu-x86_64`. Kiri ARM64 has an active Rust container. Tower is native AMD64. No idle AMD64 emulation lane is assigned. Keep open for a fresh exact-source run. | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
+| [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Closed | `tower_checks` | Closed after the exact master-equivalent QEMU run passed 74/74 slave tests with no skips. The descriptor-based fallback handles `openat2` returning `ENOSYS`; the named skip request applied only while the syscall path failed. Receipt is in the Tower worker record. | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
 | [#945](https://github.com/ewe-studios/ewe_platform/issues/945) | low | Closed | `tower_checks` | Master run [49144444898](https://github.com/ewe-studios/ewe_platform/actions/runs/49144444898) passes Docker acceptance and snapshot, fresh-inspect, stopped-state, paused-state, and daemon-error checks. | foundation_sandbox: DockerHandle::container() reports stale creation time and state |
 | [#923](https://github.com/ewe-studios/ewe_platform/issues/923) | low | Closed | `tower_checks` | Draft grace tests passed | foundation_sandbox: the terminate grace is a fixed 1 second in two drivers |
 | [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Closed | `tower_checks` | Pin contract verified | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
