@@ -8,7 +8,10 @@ use std::{
 
 use foundation_context::{timer, Ctx};
 use foundation_core::valtron::block_on_future_scoped;
-use foundation_netio::PreparedRequestBuilder;
+use foundation_netio::{
+    shared::{client::HttpClient, http::Status},
+    PreparedRequestBuilder,
+};
 use foundation_ui_native::{
     desktop::{DesktopControl, DesktopError},
     infrastructure::testing::{
@@ -19,7 +22,7 @@ use foundation_ui_native::{
 };
 use foundation_ui_wire::{ops, OperationT, OwnedFrame, Platform, WireLimits};
 
-use super::{accessible_text, act, check, expect, failure, wait_for_reply};
+use super::{accessible_text, act, check, expect, failure, wait_for_reply, ActionTiming};
 
 const TIMEOUT: Duration = Duration::from_secs(8);
 
@@ -77,6 +80,7 @@ impl ServerRun {
             Err(error) => return Err(error.into()),
         };
         let probe = ServerProbe {
+            client: foundation_netio::default_http_client(),
             endpoint,
             order,
             locale,
@@ -113,6 +117,7 @@ fn stop_fixture(fixture: Arc<ServerStub>) -> super::TestResult {
 
 #[derive(Clone)]
 pub(super) struct ServerProbe {
+    client: Arc<dyn HttpClient>,
     endpoint: String,
     order: ReplyOrder,
     locale: &'static str,
@@ -148,24 +153,26 @@ impl ServerProbe {
                 println!("Received the Server language reply");
                 expect(app, "file-command", command)?;
                 expect(app, "next-file", "Notes")?;
-                self.request("publish-files", true).await?;
+                self.request("publish-files").await?;
                 wait_text(app, ctx, "next-file", "Archive").await?;
             }
             ReplyOrder::FilesFirst => {
-                self.request("hold-language", true).await?;
+                let timing =
+                    ActionTiming::from_env().map_err(|error| failure(error.to_string()))?;
+                self.request("hold-language").await?;
                 println!("Request the held Server language change");
-                app.invoke(language)?;
-                self.request("language-held", false).await?;
+                timing.start(app, ctx, language).await?;
+                self.wait_until_held(ctx, timing.poll_interval).await?;
                 expect(app, "file-command", "File")?;
                 check(app.pending()?, "The locale reply must remain in flight")?;
-                self.request("publish-files", true).await?;
+                self.request("publish-files").await?;
                 wait_text(app, ctx, "next-file", "Archive").await?;
                 expect(app, "file-command", "File")?;
                 check(
                     app.pending()?,
                     "The file stream must not complete the locale action",
                 )?;
-                self.request("release-language", true).await?;
+                self.request("release-language").await?;
                 wait_for_reply(app, ctx).await.map_err(|error| {
                     failure(format!(
                         "The released Server language action failed: {error}"
@@ -180,8 +187,45 @@ impl ServerProbe {
         Ok(())
     }
 
-    async fn request(&self, path: &str, post: bool) -> Result<(), DesktopError> {
+    async fn wait_until_held(
+        &self,
+        ctx: &Ctx,
+        poll_interval: Duration,
+    ) -> Result<(), DesktopError> {
+        let path = "language-held";
+        let wait = async {
+            loop {
+                let status = self.probe_status(path, false).await?;
+                match status {
+                    Status::OK => return Ok(()),
+                    Status::Accepted => {
+                        ctx.timer()
+                            .sleep_until(ctx.clone(), ctx.clock().now() + poll_interval)
+                            .await;
+                    }
+                    error => return Err(unexpected_probe_status(path, error)),
+                }
+            }
+        };
+        println!("Wait for the Server language reply hold");
+        timer::with_timeout(wait, TIMEOUT, ctx)
+            .await
+            .map_err(|_| failure("The Server language reply did not reach the hold"))??;
+        println!("The Server language reply reached the hold");
+        Ok(())
+    }
+
+    async fn request(&self, path: &str) -> Result<(), DesktopError> {
         println!("Request the Server {path} probe");
+        let status = self.probe_status(path, true).await?;
+        if status != Status::OK {
+            return Err(unexpected_probe_status(path, status));
+        }
+        println!("Received the Server {path} probe reply");
+        Ok(())
+    }
+
+    async fn probe_status(&self, path: &str, post: bool) -> Result<Status, DesktopError> {
         let url = format!("{}/probe/{path}", self.endpoint());
         let builder = if post {
             PreparedRequestBuilder::post(url.as_str())
@@ -189,20 +233,18 @@ impl ServerProbe {
             PreparedRequestBuilder::get(url.as_str())
         }
         .map_err(|error| failure(error.to_string()))?;
-        let response = foundation_netio::default_http_client()
+        self.client
             .send_async(builder.build())
             .await
-            .map_err(|error| failure(format!("The Server {path} probe failed: {error}")))?;
-        check(
-            response.get_status().into_usize() == 200,
-            format!(
-                "The server overlap control {path} returned {}",
-                response.get_status()
-            ),
-        )?;
-        println!("Received the Server {path} probe reply");
-        Ok(())
+            .map(|response| response.get_status())
+            .map_err(|error| failure(format!("The Server {path} probe failed: {error}")))
     }
+}
+
+fn unexpected_probe_status(path: &str, status: Status) -> DesktopError {
+    failure(format!(
+        "The server overlap control {path} returned {status}"
+    ))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -305,8 +347,9 @@ pub(super) async fn local(
                     publish_files(app, ctx, core, operations).await?;
                 }
                 ReplyOrder::FilesFirst => {
-                    let held = app.hold_next_reply()?;
-                    app.invoke(language)?;
+                    let timing =
+                        ActionTiming::from_env().map_err(|error| failure(error.to_string()))?;
+                    let held = timing.start_held(app, ctx, language).await?;
                     timer::with_timeout(held.wait_ready(), TIMEOUT, ctx)
                         .await
                         .map_err(|_| failure("The locale reply did not reach the hold"))??;

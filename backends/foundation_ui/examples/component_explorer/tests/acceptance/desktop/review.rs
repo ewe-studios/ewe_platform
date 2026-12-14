@@ -8,7 +8,6 @@ use std::{
     path::{Path, PathBuf},
     process::{self, Command},
     sync::Arc,
-    time::Duration,
 };
 
 use component_explorer::{desktop_assets, REFERENCE_PANELS};
@@ -22,7 +21,7 @@ use foundation_ui_native::{
 };
 use foundation_ui_wire::WireLimits;
 
-use super::{failure, runner::test_timeout, wait_for_reply, TestResult};
+use super::{failure, wait_for_reply, ActionTiming, TestResult};
 
 pub(super) fn run() -> TestResult {
     if env::var("EWE_EXPLORER_MAC_PANEL").as_deref() != Ok("1") {
@@ -235,58 +234,6 @@ async fn sweep(
         capture.window
     );
     Ok(())
-}
-
-struct ActionTiming {
-    timeout: Duration,
-    poll_interval: Duration,
-}
-
-impl ActionTiming {
-    fn from_env() -> TestResult<Self> {
-        let poll_ms = match env::var("EWE_EXPLORER_REVIEW_POLL_MS") {
-            Ok(value) => value.parse::<std::num::NonZeroU64>()?.get(),
-            Err(env::VarError::NotPresent) => 20,
-            Err(error) => return Err(error.into()),
-        };
-        Ok(Self {
-            timeout: test_timeout()?,
-            poll_interval: Duration::from_millis(poll_ms),
-        })
-    }
-
-    async fn invoke(
-        &self,
-        desktop: &mut DesktopControl,
-        ctx: &Ctx,
-        name: &str,
-    ) -> Result<(), DesktopError> {
-        let clock = ctx.clock();
-        let timer = ctx
-            .require_env()
-            .map_err(|error| failure(error.to_string()))?
-            .timer()
-            .ok_or_else(|| failure("No host timer"))?;
-        let deadline = clock.now() + self.timeout;
-        loop {
-            if desktop
-                .try_invoke(name)
-                .map_err(|error| failure(format!("{name}: {error}")))?
-            {
-                break;
-            }
-            let now = clock.now();
-            if now >= deadline {
-                return Err(failure(format!("{name}: the surface stayed busy")));
-            }
-            timer
-                .sleep_until(ctx.clone(), now + self.poll_interval)
-                .await;
-        }
-        wait_for_reply(desktop, ctx)
-            .await
-            .map_err(|error| failure(format!("{name}: {error}")))
-    }
 }
 
 async fn gallery(

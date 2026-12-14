@@ -39,6 +39,7 @@ gpui = { workspace = true, optional = true }
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 foundation_browser.workspace = true
 foundation_core.workspace = true
+foundation_netio.workspace = true
 foundation_ui_native.workspace = true
 foundation_ui_wire = { workspace = true, features = ["reference"] }
 serde_json.workspace = true

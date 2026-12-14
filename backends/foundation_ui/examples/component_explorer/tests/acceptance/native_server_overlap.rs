@@ -33,3 +33,27 @@ async fn serve_native_overlap_fixture() {
         .expect("Complete publication before stopping");
     stub.shutdown().await.unwrap();
 }
+
+#[valtron_test]
+async fn native_held_probe_returns_before_the_action_arrives() {
+    use foundation_netio::{shared::http::Status, PreparedRequestBuilder};
+
+    let ctx = foundation_core::env::host();
+    let (stub, _stop) = fixture::start(&ctx, Platform::Desktop);
+    let client = foundation_netio::default_http_client();
+    let hold = format!("{}/probe/hold-language", stub.endpoint());
+    let held = format!("{}/probe/language-held", stub.endpoint());
+    let response = client
+        .send_async(PreparedRequestBuilder::post(hold.as_str()).unwrap().build())
+        .await
+        .unwrap();
+    assert_eq!(response.get_status(), Status::OK);
+    let observed = client
+        .send_async(PreparedRequestBuilder::get(held.as_str()).unwrap().build())
+        .await
+        .map(|response| response.get_status());
+
+    let mut stub = Arc::try_unwrap(stub).ok().unwrap();
+    stub.shutdown().await.unwrap();
+    assert_eq!(observed.unwrap(), Status::Accepted);
+}

@@ -169,14 +169,31 @@ impl DesktopControl {
             if surface.pending {
                 return Ok(false);
             }
-            if surface.core.is_none() {
-                return Err(failure("The desktop surface has no action registry"));
-            }
-            let (reference, event) = named(surface, name)?
-                .tap_action()
-                .ok_or_else(|| failure("The named control has no tap action"))?;
-            surface.activate(reference.to_owned(), event, window, cx);
+            let (reference, event) = named_tap(surface, name)?;
+            surface.activate(reference, event, window, cx);
             Ok(true)
+        })
+    }
+
+    /// Start a named tap action and hold its successful reply.
+    ///
+    /// Returns none if the surface is waiting for another reply. The hold
+    /// and action start share one update, so another action cannot take the hold.
+    ///
+    /// # Errors
+    /// The window cannot accept the named action or already holds a reply.
+    pub fn try_invoke_held(
+        &mut self,
+        name: &str,
+    ) -> Result<Option<DesktopReplyHold>, DesktopError> {
+        self.with_surface(|surface, window, cx| {
+            if surface.pending {
+                return Ok(None);
+            }
+            let (reference, event) = named_tap(surface, name)?;
+            let held = arm_reply_hold(surface)?;
+            surface.activate(reference, event, window, cx);
+            Ok(Some(held))
         })
     }
 
@@ -224,18 +241,12 @@ impl DesktopControl {
     /// The window is closed or it already has a pending action or reply hold.
     pub fn hold_next_reply(&mut self) -> Result<DesktopReplyHold, DesktopError> {
         self.with_surface(|surface, _, _| {
-            if surface.pending || surface.reply_gate.is_some() {
+            if surface.pending {
                 return Err(failure(
                     "The desktop window already has an action or reply hold",
                 ));
             }
-            let (ready_send, ready) = Pipe::with_depth(1);
-            let (release, release_receive) = Pipe::with_depth(1);
-            surface.reply_gate = Some(ReplyGate {
-                ready: ready_send,
-                release: release_receive,
-            });
-            Ok(DesktopReplyHold { ready, release })
+            arm_reply_hold(surface)
         })
     }
 
@@ -407,6 +418,36 @@ fn focus_handle<'a>(surface: &'a Surface, node: &DesktopNode) -> Option<&'a gpui
         .button_focus
         .get(&ButtonFocusKey::from(node))
         .or_else(|| surface.focus.get(&node.id()))
+}
+
+fn named_tap(surface: &Surface, name: &str) -> Result<(String, EventInput), DesktopError> {
+    if surface.core.is_none() {
+        return Err(failure("The desktop surface has no action registry"));
+    }
+    let (reference, event) = named(surface, name)?
+        .tap_action()
+        .ok_or_else(|| failure("The named control has no tap action"))?;
+    if !surface.is_mounted() || !surface.modal_focus.allows(event.node_id) {
+        return Err(failure(
+            "The named tap action is outside the active surface",
+        ));
+    }
+    Ok((reference.to_owned(), event))
+}
+
+fn arm_reply_hold(surface: &mut Surface) -> Result<DesktopReplyHold, DesktopError> {
+    if surface.reply_gate.is_some() {
+        return Err(failure(
+            "The desktop window already has an action or reply hold",
+        ));
+    }
+    let (ready_send, ready) = Pipe::with_depth(1);
+    let (release, release_receive) = Pipe::with_depth(1);
+    surface.reply_gate = Some(ReplyGate {
+        ready: ready_send,
+        release: release_receive,
+    });
+    Ok(DesktopReplyHold { ready, release })
 }
 
 fn named<'a>(surface: &'a Surface, name: &str) -> Result<&'a DesktopNode, DesktopError> {

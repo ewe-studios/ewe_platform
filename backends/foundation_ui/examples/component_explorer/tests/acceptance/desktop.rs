@@ -8,8 +8,8 @@ use foundation_ui_http::http::ShutdownSignal;
 use foundation_ui_native::{
     desktop::{
         run_action, run_remote_action, run_remote_action_with_streams, DesktopControl,
-        DesktopError, DesktopStreams, GeneratedTheme, HttpActionTransport, LaunchAssets,
-        TitlebarOptions, WindowOptions,
+        DesktopError, DesktopReplyHold, DesktopStreams, GeneratedTheme, HttpActionTransport,
+        LaunchAssets, TitlebarOptions, WindowOptions,
     },
     infrastructure::testing::desktop::{
         CurrentApplicationInspector, ElementRole, ElementSelector, WindowObservation, WindowRequest,
@@ -415,9 +415,93 @@ async fn check_other_cases(
     Ok(())
 }
 
+struct ActionTiming {
+    timeout: Duration,
+    poll_interval: Duration,
+}
+
+impl ActionTiming {
+    fn from_env() -> TestResult<Self> {
+        let poll_ms = match std::env::var("EWE_EXPLORER_REVIEW_POLL_MS") {
+            Ok(value) => value.parse::<std::num::NonZeroU64>()?.get(),
+            Err(std::env::VarError::NotPresent) => 20,
+            Err(error) => return Err(error.into()),
+        };
+        Ok(Self {
+            timeout: runner::test_timeout()?,
+            poll_interval: Duration::from_millis(poll_ms),
+        })
+    }
+
+    async fn invoke(
+        &self,
+        app: &mut DesktopControl,
+        ctx: &Ctx,
+        name: &str,
+    ) -> Result<(), DesktopError> {
+        self.start(app, ctx, name).await?;
+        wait_for_reply(app, ctx)
+            .await
+            .map_err(|error| failure(format!("{name}: {error}")))
+    }
+
+    async fn start(
+        &self,
+        app: &mut DesktopControl,
+        ctx: &Ctx,
+        name: &str,
+    ) -> Result<(), DesktopError> {
+        self.when_ready(ctx, name, || {
+            app.try_invoke(name).map(|accepted| accepted.then_some(()))
+        })
+        .await
+    }
+
+    async fn start_held(
+        &self,
+        app: &mut DesktopControl,
+        ctx: &Ctx,
+        name: &str,
+    ) -> Result<DesktopReplyHold, DesktopError> {
+        self.when_ready(ctx, name, || app.try_invoke_held(name))
+            .await
+    }
+
+    async fn when_ready<T>(
+        &self,
+        ctx: &Ctx,
+        name: &str,
+        mut attempt: impl FnMut() -> Result<Option<T>, DesktopError>,
+    ) -> Result<T, DesktopError> {
+        let clock = ctx.clock();
+        let timer = ctx
+            .require_env()
+            .map_err(|error| failure(error.to_string()))?
+            .timer()
+            .ok_or_else(|| failure("No host timer"))?;
+        let deadline = clock.now() + self.timeout;
+        loop {
+            if let Some(accepted) =
+                attempt().map_err(|error| failure(format!("{name}: {error}")))?
+            {
+                return Ok(accepted);
+            }
+            let now = clock.now();
+            if now >= deadline {
+                return Err(failure(format!("{name}: the surface stayed busy")));
+            }
+            timer
+                .sleep_until(ctx.clone(), (now + self.poll_interval).min(deadline))
+                .await;
+        }
+    }
+}
+
 async fn act(app: &mut DesktopControl, ctx: &Ctx, name: &str) -> Result<(), DesktopError> {
-    app.invoke(name)?;
-    wait_for_reply(app, ctx).await
+    ActionTiming::from_env()
+        .map_err(|error| failure(error.to_string()))?
+        .invoke(app, ctx, name)
+        .await
 }
 
 async fn accessible_text(

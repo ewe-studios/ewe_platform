@@ -10,7 +10,7 @@ use std::{
 
 use component_explorer::{language, server};
 use foundation_context::{timer, Ctx};
-use foundation_core::valtron::{Pipe, PipeReceiver, PipeSender};
+use foundation_core::valtron::{Pipe, PipeReceiver, PipeSender, TryRecvError};
 use foundation_errstacks::ErrorTrace;
 use foundation_ui_http::{
     http::SimpleIncomingRequest, ActionRegistryRouteHandler, FrameBody, Html, MediaHtmlRoute,
@@ -326,12 +326,18 @@ pub fn start(ctx: &Ctx, platform: Platform) -> (Arc<ServerStub>, PipeReceiver<()
     stub.register_view(
         SimpleMethod::GET,
         "/probe/language-held",
-        move |ctx, _| {
-            let reply = entered_reply.clone();
-            async move {
-                wait_for(&ctx, &reply, "rendered language reply").await?;
-                Ok::<_, ViewError>(ok())
-            }
+        move |_, _| {
+            let response = match entered_reply.try_recv() {
+                Ok(()) => Ok(ok()),
+                // Keep the control request free while the action renders.
+                Err(TryRecvError::Empty) => Ok(SimpleResponse::new(
+                    Status::Accepted,
+                    SimpleHeaders::new(),
+                    Arc::from(&b""[..]),
+                )),
+                Err(error) => Err(render_error(error)),
+            };
+            async move { response }
         },
         false,
     )
