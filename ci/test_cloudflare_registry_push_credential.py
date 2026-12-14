@@ -104,7 +104,7 @@ class DockerCredentialHelperTests(unittest.TestCase):
         env["CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL"] = json.dumps(value)
         return subprocess.run(
             [sys.executable, str(HELPER_PATH), command],
-            input=json.dumps({"ServerURL": request}), text=True, capture_output=True, env=env, check=False,
+            input=request, text=True, capture_output=True, env=env, check=False,
         )
 
     def value(self, **changes):
