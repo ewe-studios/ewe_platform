@@ -123,7 +123,7 @@ def main():
     issued_at = int(time.time())
     secret = validate_result(result, args.account_id, issued_at, issued_at + args.expiration_minutes * 60 + 60)
     store_secret(secret)
-    print(f"Stored {SECRET_NAME} in {ENVIRONMENT}; value was not displayed.")
+    print("Cloudflare registry push credential stored.")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,9 @@
 """Synthetic tests for Cloudflare managed-registry credential handling."""
 
 import base64
+from contextlib import redirect_stdout
 import importlib.util
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -96,6 +98,19 @@ class CredentialIssuerTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     issuer.store_secret(secret)
                 run.assert_called_once()
+
+    def test_success_output_is_static(self):
+        output = StringIO()
+        stdin = mock.Mock(isatty=lambda: False, readline=lambda _limit: "synthetic-token\n")
+        with (
+            mock.patch.object(sys, "argv", [str(ISSUER_PATH), "--account-id", "test-account", "--expiration-minutes", "15"]),
+            mock.patch.object(sys, "stdin", stdin),
+            mock.patch.object(issuer, "request_credential", return_value=credential()),
+            mock.patch.object(issuer, "store_secret"),
+            redirect_stdout(output),
+        ):
+            issuer.main()
+        self.assertEqual(output.getvalue(), "Cloudflare registry push credential stored.\n")
 
 
 class DockerCredentialHelperTests(unittest.TestCase):
