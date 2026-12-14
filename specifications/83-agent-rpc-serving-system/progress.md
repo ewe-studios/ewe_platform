@@ -696,3 +696,10 @@ Three native restart checks replace the old control plane and retain its storage
 The checks cover failure, cancellation after a cleanup retry, and preservation of a ready guest.
 The local Worker verifies that reconnecting to a live launch retains the original sandbox identifier.
 See the [Task 04 verification](../../.workbenches/sandbox-agent-closure/tasks/04-agent-lifecycle/task.md#restart-recovery-for-accepted-creation).
+
+### Exact-master simulation for feature 04
+
+On Apple Silicon with macOS 27.2.1, both locked, offline runs pass all four tests.
+The isolated simulation workspace uses [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+Each run compares identical traces for two runs of each of 32 fixed seeds.
+The suite also checks enrollment, real registry lifecycle and a typed storage failure.

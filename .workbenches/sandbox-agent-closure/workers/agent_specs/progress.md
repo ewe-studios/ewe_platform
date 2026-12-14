@@ -1019,3 +1019,9 @@ Agent Specs owns [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362
 The live workflow uses REST. The local gRPC tests use an emulator and fake credentials.
 The owner must confirm the test identity, project, location, ring, permissions, and destruction window before a real run.
 No live credential lookup or provider operation occurs during preflight.
+
+## Exact-master simulation and key ownership follow-up
+
+Both locked simulation runs pass all four tests on macOS 27.2.1.
+The independent workspace matches both traces for each of 32 seeds.
+Agent Specs tracks the Google Cloud failed state write and rollback gap in [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363).

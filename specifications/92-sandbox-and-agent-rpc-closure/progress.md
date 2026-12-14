@@ -2781,3 +2781,9 @@ Each row identifies its proof or remaining acceptance.
 | [17 Release and public guide](features/17-release-and-pages/feature.md) | The recorded public version 0.0.8 guide passes the link crawl and its installer sample has a separate boot receipt. Version 0.0.9 is public. Draft version 0.0.10 signing and full version 6 catalog acceptance remain [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) and [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102). |
 
 [Current master Google Cloud key service tests](https://github.com/ewe-studios/ewe_platform/actions/runs/49325908069) · [Current master Amazon key service tests](https://github.com/ewe-studios/ewe_platform/actions/runs/49325907907) · [Current master Plan job](https://github.com/ewe-studios/ewe_platform/actions/runs/49325907976/job/151781532334)
+
+### Google Cloud test ownership
+
+[#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) tracks a failed first ownership save followed by failed cleanup.
+The current typed provider returns both failures.
+The fix must make confirmed test key versions recoverable without searching for keys.

@@ -1678,3 +1678,9 @@ An explicit cancellation reaches the launch separately from the observer's disco
 The accepted slot persists after the process that owns the launch disappears.
 A pending slot can also coexist with a ready sandbox if the guest record was saved first.
 The Worker restores the sandbox and index before it saves readiness. It releases orphaned resources before it saves failure or cancellation.
+
+## Exact-master simulation
+
+The simulator uses an independent Cargo workspace and lockfile.
+The isolated workspace preserves the single-threaded engine for the fixed-seed test.
+The test runs each seed twice and compares the trace.
