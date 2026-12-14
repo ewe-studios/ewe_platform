@@ -60,12 +60,13 @@ appears in a log.
 
 ## 5. Verify
 
+The emulator test starts and stops the pinned local fixture.
+
 ```bash
-cargo run --profile uat -p foundation_ci -- services localgcp --keep-running
-GCP_KMS_ENDPOINT=http://127.0.0.1:8091 GCP_KMS_PROTOCOL=grpc cargo test -p foundation_auth --features "testing kms-grpc" --profile uat kms::gcp_grpc
+cargo test --locked --profile uat -p foundation_gcp_kms --test gcp_grpc
 cargo test -p foundation_auth --features testing --profile uat kms
 cargo fmt -p foundation_auth -- --check
-cargo clippy -p foundation_auth --features "testing kms-grpc" --all-targets --profile uat --no-deps -- -D warnings
+cargo clippy -p foundation_gcp_kms --all-targets --profile uat --no-deps -- -D warnings
 ```
 
 ## 6. Done when
@@ -73,4 +74,44 @@ cargo clippy -p foundation_auth --features "testing kms-grpc" --all-targets --pr
 - `GcpKmsBackend` makes gRPC calls against localgcp and the tests above pass.
 - The REST path is unchanged and its tests pass.
 - The workflow `kms-gcp-local` is green.
-- The real-project test of feature 04 uses the same backend with its own endpoint.
+- Feature 04 records the gated real-project proof.
+
+## 7. Secure endpoint follow-up (#1122)
+
+Use Transport Layer Security (TLS) for the remote Google Cloud Key Management Service
+(KMS). The host gives the client a resolved socket address and certificate authority
+(CA) roots through `H2TlsEndpoint`. The endpoint fixes the request authority and the server name. Google documents
+`cloudkms.googleapis.com` as the global service name. Use a host-selected trust store. The client checks the certificate and negotiates HTTP/2 before it
+sends a request. A failure ends the call. Cleartext HTTP/2 remains available for a
+loopback emulator.
+
+```mermaid
+flowchart LR
+    Host[Host context] --> Endpoint[HTTPS authority, socket address, and CA roots]
+    Endpoint --> TLS[Verify certificate and negotiate HTTP/2]
+    TLS -->|Success| Call[Send typed KMS request]
+    TLS -->|Failure| Error[Return call error]
+    Emulator[Loopback address] --> Local[Send emulator request]
+```
+
+The transport selects the connection before the client sends a request.
+
+| Scenario | Expected result |
+|---|---|
+| The local TLS fixture presents a trusted certificate for the configured name | The typed encryption request succeeds. |
+| The certificate is untrusted, the name differs, or HTTP/2 negotiation fails | The call fails before the fixture handles a request. |
+| The caller supplies a non-loopback cleartext address | The backend rejects the configuration. |
+| The caller supplies no resolved token | The backend rejects the configuration without a request. |
+
+Use a dummy token in the fixture. Record local results separately from the gated live
+provider proof. The existing live REST proof remains applicable to the REST path.
+IPv6 loopback request formatting is tracked in [issue 1577](https://github.com/ewe-studios/ewe_platform/issues/1577).
+
+[Google Cloud KMS service endpoints](https://docs.cloud.google.com/kms/docs/reference/service-apis-overview#service_endpoints)
+
+Run only the secure local fixtures with these commands.
+
+```bash
+cargo test --locked --offline --profile uat -p foundation_gcp_kms --test gcp_grpc_tls
+cargo test --locked --offline --profile uat -p foundation_connectrpc --test h2_streaming_tests tls::
+```

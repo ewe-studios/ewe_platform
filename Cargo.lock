@@ -7360,6 +7360,8 @@ dependencies = [
  "foundation_core",
  "foundation_deployment_gcp",
  "foundation_gcp_kms_types",
+ "foundation_http",
+ "foundation_netio",
  "tempfile",
 ]
 

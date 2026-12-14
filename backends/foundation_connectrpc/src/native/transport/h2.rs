@@ -471,6 +471,13 @@ impl H2Transport {
         })
     }
 
+    /// Returns the HTTPS origin of the endpoint configured for this transport.
+    #[cfg(feature = "netio-defaults")]
+    #[must_use]
+    pub fn tls_origin(&self) -> Option<&str> {
+        self.tls_endpoint.as_deref().map(H2TlsEndpoint::origin)
+    }
+
     /// An `H2Transport` that dials the given Unix domain socket for every
     /// call — h2c-over-Unix, the shape `buildkitd` listens on by default
     /// (`unix:///run/buildkit/buildkitd.sock`).

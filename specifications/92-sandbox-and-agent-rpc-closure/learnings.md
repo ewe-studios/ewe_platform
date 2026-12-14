@@ -1801,3 +1801,14 @@ The request backend refuses absent, empty, or invalid credentials before a key s
 A metadata source must be selected explicitly. A failed supplied source never selects metadata.
 
 [Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Secure key service transport
+
+The selected HTTP/2 transport can supply its own secure origin.
+The origin, socket address, and certificate name come from one injected endpoint.
+A port or name mismatch ends the call before a dial.
+The client sends a token only after TLS and HTTP/2 negotiation.
+A remote error can include credential text. The adapter returns the status code alone.
+The cleartext path is for loopback emulators.
+
+[Issue 1122](https://github.com/ewe-studios/ewe_platform/issues/1122)

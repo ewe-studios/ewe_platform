@@ -162,7 +162,7 @@ The Apple Silicon run passes five native configuration checks and one connection
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | Both backends can take supplied credentials. Both still look up credentials in the process environment as a fallback. | Trace all callers before moving fallback resolution to the host. |
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | The current planner includes deployment, the Google Cloud key service, and its types crate in all three operating system matrices. | Review closure. A package can inherit the default test settings. |
 | [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | On Apple Silicon, the second default localgcp process exited at port 4443. With unused ports assigned by the operating system, the provider started two instances, provisioned their keys, and removed them independently. | Verify the topic on the consolidated branch. |
-| [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | The Google Cloud gRPC key service backend constructs a cleartext HTTP/2 transport and an `http://` procedure URL. | Verify secure transport against a local certificate fixture before asking for a live run. |
+| [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | The backend uses the injected HTTP/2 TLS endpoint for its secure origin. The local certificate fixture uses a dummy token. | Verify the integrated candidate. The live provider proof remains separate. |
 | [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | The emulator test proves wrong-key refusal at the envelope authentication layer. That fixture does not prove the emulator rejects the decrypt request. | The December 13 check uses localgcp 0.6.0. Track the upstream defect and retain the envelope regression as Task 06 approves. |
 | [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) | The live task still sends the Google Cloud teardown version-list command once. | Defer legacy retry until the manual command has one provisioning owner. Enabling its missing test features can create duplicate keys. See [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133). |
 | [#1110](https://github.com/ewe-studios/ewe_platform/issues/1110) | On Apple Silicon, Docker selects OrbStack. Its socket is absent and both the Docker command and socket ping fail. | Keep the historical issue open. Use Kiri for new Mac container checks. |
@@ -361,7 +361,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | medium | Open | Task 06 decision 22 approves one resource lifecycle. Select tests before provisioning and verify one cleanup per resource. | foundation-ci live-kms duplicates the KMS test-resource deployment |
 | [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | Open | [Lifecycle repair approved](../../tasks/06-release-and-safety/task.md) | Manual live KMS task provisions keys before selecting disabled tests |
 | [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136) | medium | Closed | Closed on master | Keep the runtime release fixture key at the test boundary |
-| [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | medium | Open | Gap confirmed | Cloud KMS gRPC path: H2Transport is h2c only, so the real Cloud KMS endpoint (TLS) is unreachable |
+| [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | medium | Open | Local TLS fixture passes. Integration verification remains open. | Cloud KMS gRPC requires an injected secure transport for a remote endpoint. |
 | [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | low | Closed | GitHub closed the issue. See the linked report for its disposition. | Spec 92 feature 03: the task table names GenerateDataKey and ScheduleKeyDeletion, which Cloud KMS v1 does not define |
 | [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | low | Open | Task 06 decision 23 approves upstream defect tracking and retaining the regression. | localgcp Cloud KMS: Encrypt ignores additional_authenticated_data and Decrypt returns garbage instead of an error for a wrong key |
 | [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) | low | Open | Gap confirmed | live-kms teardown fails on a transient GCP error right after the billing link |
@@ -522,3 +522,13 @@ Four locked transport fakes and 12 native key-selection tests pass on Apple Sili
 The tests use fake credentials and send no requests to a live service.
 
 [Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Secure Google Cloud key service transport
+
+The backend uses the origin and certificate name from the injected HTTP/2 endpoint.
+The backend requires a host-resolved token and restricts cleartext to loopback.
+Six transport tests and five secure key service fixture tests pass on Apple Silicon.
+The pinned localgcp emulator regression passes and checks that the service stops.
+The tests send no live key service requests. Integration verification remains open.
+
+[Issue 1122](https://github.com/ewe-studios/ewe_platform/issues/1122) · [IPv6 follow-up](https://github.com/ewe-studios/ewe_platform/issues/1577)
