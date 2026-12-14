@@ -1020,6 +1020,7 @@ fn recovery_published_operator_helper() {
     for (index, (host_port, guest_port)) in ports.iter().copied().zip([8081, 8082]).enumerate() {
         let name = if index == 0 { "first" } else { "second" };
         let mut spec = SandboxSpec::new(RootFs::SquashfsImage(root.clone()));
+        spec.driver = Some(foundation_sandbox::shared::ids::DriverId::Firecracker);
         spec.firecracker_launch = foundation_sandbox::shared::spec::FirecrackerLaunch::Unjailed;
         spec.network = NetworkMode::Host;
         spec.published_tcp
