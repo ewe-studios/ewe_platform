@@ -689,3 +689,10 @@ Task 04 also tracks accepted creation [#2324](https://github.com/ewe-studios/ewe
 The local Worker passes lost acknowledgement, repeat request, and explicit cancellation checks.
 The implementation is on [topic bc307b058](https://github.com/ewe-studios/ewe_platform/commit/bc307b05896cc010b3d1ad4e94b1acb93476bc1a).
 The Cloudflare worker owns the separate restart recovery issue [#2327](https://github.com/ewe-studios/ewe_platform/issues/2327).
+
+### Reconcile accepted Cloudflare creation after restart
+
+Three native restart checks replace the old control plane and retain its storage.
+The checks cover failure, cancellation after a cleanup retry, and preservation of a ready guest.
+The local Worker verifies that reconnecting to a live launch retains the original sandbox identifier.
+See the [Task 04 verification](../../.workbenches/sandbox-agent-closure/tasks/04-agent-lifecycle/task.md#restart-recovery-for-accepted-creation).

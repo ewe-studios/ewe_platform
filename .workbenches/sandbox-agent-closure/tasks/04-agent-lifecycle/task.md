@@ -231,3 +231,20 @@ A changed class returns an error. An explicit kill stops one incomplete launch.
 The independent sandbox stays ready. The fixture removes its own containers and images.
 
 [Issue #2324](https://github.com/ewe-studios/ewe_platform/issues/2324)
+
+## Restart recovery for accepted creation
+
+[Issue 2327](https://github.com/ewe-studios/ewe_platform/issues/2327) tracks the persisted pending phase after loss of the host task.
+A fresh object checks the accepted slot before it observes a retry or processes the idle alarm.
+A ready accepted sandbox retains its identifier. The Worker restores its index entry.
+The Worker releases an interrupted launch and saves its failure. It saves an explicit cancellation after cleanup succeeds.
+The Worker keeps the result pending and retries the alarm when cleanup fails.
+
+On Apple Silicon macOS, all 37 accepted creation, control, and lifetime checks pass.
+Three checks replace the earlier control plane and retain its storage.
+They cover an interrupted launch, a cleanup failure during cancellation, and the ready guest before the terminal write.
+The local Worker and two real Kiri containers also pass the live disconnect, retry, explicit cancellation, and image class checks.
+See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#create-progress-and-disconnects).
+
+The Worker module has Secure Hash Algorithm 256 (SHA-256) digest `12046c5cc88220f5f5b822762b1373639b02689362189bfec47225ee60fbd2f3`.
+The build uses the offline Worker lock refresh for issue 2317.

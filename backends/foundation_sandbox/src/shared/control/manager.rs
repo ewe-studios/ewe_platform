@@ -583,7 +583,13 @@ impl SandboxManager {
         if self.inner.restored.swap(true, Ordering::SeqCst) {
             return Ok(());
         }
-        let stored = self.inner.store.list().await?;
+        let stored = match self.inner.store.list().await {
+            Ok(records) => records,
+            Err(error) => {
+                self.inner.restored.store(false, Ordering::SeqCst);
+                return Err(error);
+            }
+        };
         for record in stored {
             self.restore_one(record).await;
         }

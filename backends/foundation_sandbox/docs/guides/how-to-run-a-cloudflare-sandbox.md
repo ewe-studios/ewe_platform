@@ -53,9 +53,21 @@ Run `node infrastructure/sandbox_worker/test/container-classes.mjs`. The check u
 ## Create progress and disconnects
 
 Create streams progress until the sandbox is ready.
-When the Worker receives a disconnect signal, it cancels the pending Create.
-If the runtime omits the disconnect signal, the Durable Object idle alarm cleans up a pending container.
+On a registered endpoint, an accepted Create continues after the client disconnects.
+A client that sends a Create request directly can supply a 16-digit lowercase hexadecimal `Idempotency-Key`.
+Retry with the same owner, key and request. The Worker uses the same sandbox identifier.
+
+If the Durable Object restarts, a ready sandbox stays available. Its retry returns the ready identifier.
+If the launch was interrupted, the Worker releases its resources and saves the failure before the retry completes.
+An explicit owner cancellation completes after the Worker releases the resources.
+Run the usual `ewe_sandbox stop` command when you finish with a ready sandbox.
+
+A caller can keep ownership of the request with the `X-Ewe-Caller-Owned-Create: 1` header.
+A disconnect cancels a pending caller-owned Create.
 `SANDBOX_IDLE_TIMEOUT_SECONDS` sets the idle budget. The default is 600 seconds.
+
+The local macOS restart checks retain fixture storage and drop the earlier host task.
+Run `cargo test --offline -p foundation_sandbox --features cloudflare,testing --test mod cloudflare::accepted_create::`.
 
 ## Register a host protected by Cloudflare Access
 
