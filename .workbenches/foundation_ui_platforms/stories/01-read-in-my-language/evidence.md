@@ -7,18 +7,33 @@ See the [desktop evidence](desktop-evidence.md) and [mobile check record](../../
 
 ## Scenario record
 
-Each host column records local and server delivery in that order.
-**Pass** means the scenario has live evidence in that mode. **Partial** means some live steps have evidence. **Open** means live evidence is pending.
+Each pair gives Local and Server results, in that order.
+**Pass** means the live check covers the scenario. **Partial** means one or more steps still need evidence.
+**Separate** means live tests cover the steps in different runs. A single run with the screen reader active remains open.
 
-| Case | Earlier technical evidence | Browser | macOS panel | Linux X11 | Linux Wayland | Windows | iOS | Android |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `focused-command` | Full frame and browser document translate the command and accessible label. The private file value stays literal. | Partial / Partial | Partial / Partial | Partial / Partial | Partial / Partial | Partial / Partial | Partial / Partial | Partial / Partial |
-| `missing-command` | The resolver uses the source pattern when a catalog lookup fails. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
-| `updated-list` | The named update resolves authored messages and preserves their action references. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
-| `concurrent-list` | Named updates keep the file list separate from the language reply. | Pass / Pass | Partial / Partial | Pass / Pass | Pass / Pass | Partial / Partial | Pass / Pass | Pass / Pass |
-| `photo-order` | The generated catalog and resolver produce the reordered Japanese counter. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
-| `private-name` | The consumer compiles a template with private text that contains braces. The frame preserves those characters. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
-| `missing-counter` | The resolver preserves named argument values when a translation is absent. The catalog keeps the source string. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
+| Case | Browser | macOS panel | Linux X11 | Linux Wayland | Windows | iOS | Android |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `focused-command` | Separate / Separate | Partial / Partial | Pass / Pass | Pass / Pass | Partial / Partial | Partial / Partial | Separate / Separate |
+| `missing-command` | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
+| `updated-list` | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
+| `concurrent-list` | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Partial | Pass / Pass | Pass / Pass |
+| `photo-order` | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
+| `private-name` | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
+| `missing-counter` | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass |
+
+### Focus, speech and overlapping updates
+
+- [Linux](desktop-evidence.md#linux-speech-while-the-command-keeps-focus) keeps File focused during the change and records Orca speaking Fichier in both modes.
+- [Chromium](desktop-evidence.md#browser-speech-on-isolated-linux) checks keyboard focus during a scripted language action. A separate test focuses Fichier with Orca active.
+- [Android](../../checks/mobile-language/progress.md#android-verification-after-the-change) keeps keyboard focus after a tap on Français. [TalkBack](../../checks/mobile-language/progress.md#android-speech) reads Fichier in a separate run.
+- [iOS](../../checks/mobile-language/progress.md#apple-simulator-voiceover) reports Fichier Bouton after VoiceOver moves to the translated command. [Keyboard focus and Return](https://github.com/ewe-studios/ewe_platform/issues/2280) remain open.
+- [The macOS panel](../../checks/macos-language/progress.md) passes both update orders. VoiceOver and a normal application window remain open.
+- [Windows](desktop-evidence.md#windows-fixture-requests) passes both Local orders and the Server language-first order. Server files-first and screen reader speech remain open.
+
+Speech checks use configured language settings. They do not prove automatic per-control voice selection.
+The [desktop language metadata issue](https://github.com/ewe-studios/ewe_platform/issues/2267) remains open.
+
+### Supporting evidence
 
 The first request to each of the seven explorer routes returned Hypertext Transfer Protocol (HTTP) status 200 on macOS.
 All seven cases pass frame integration for Desktop, iOS and Android protocol targets. The test calls `NativeCore` and reads `RefStore` frames.
@@ -47,7 +62,8 @@ The native XCTest runner sends Tab to both installed apps. The focus property st
 Both apps show Fichier after the language change. The menu stays closed after Space in both XCTest and the direct simulator input check.
 The direct simulator check detects no change in the File button image after ten Tab keys per mode.
 Live keyboard focus retention and Return remain open on iOS.
-The iOS 27.0 simulator VoiceOver service reports the exact utterance Fichier Bouton for the focused command in both modes.
+When VoiceOver moves to the command after the change, the iOS 27.0 simulator reports Fichier Bouton in both modes.
+When VoiceOver already has focus, its [first speech sample](https://github.com/ewe-studios/ewe_platform/issues/2316) still says File Button after the label changes.
 The simulator tests verify the utterance through the platform service. Physical Apple device playback remains open.
 See the [VoiceOver check](../../checks/mobile-language/progress.md#apple-simulator-voiceover).
 The on-device iOS fixture builds both library slices and runs on the same simulator.
@@ -78,7 +94,7 @@ Wire vocabulary 14 sends the language and direction on the named view. Earlier c
 Both Chromium delivery modes move the Arabic command to the right. Returning to English moves it back to the left.
 The command keeps keyboard focus. Catalog navigation retains the language and the private file name stays literal.
 The Android Core handshake test verifies both wire vocabulary versions in the Rust integration target.
-Other display settings, reduced motion and spoken accessibility still need live checks.
+Other display settings and reduced motion still need live checks. See the speech results above.
 
 The runtime test pauses a render during its first message lookup. The active render keeps its original language after the context changes.
 The next render uses the new language. Both change directions pass.
@@ -105,9 +121,9 @@ The owned desktop windows verify both arrival orders on isolated X11 and Wayland
 Both modes keep the named command focused and the selected photo unchanged.
 The file update reaches the window while the language reply is held in the file-first case.
 The Arabic command moves to the right. The private name stays File.
-Hosted macOS passes all eight overlap cases at revision `8504ef56e`.
-Hosted Windows passes all four Local overlap cases. All four Server overlap cases time out in the native HTTP exchange.
-See the [hosted overlap receipts](desktop-evidence.md#hosted-overlap-replay).
+Hosted macOS passes all eight overlap checks at revision `61c01fc86`.
+Hosted Windows passes all four Local overlap checks and two Server checks at that revision.
+Both Server files-first checks time out. [Windows receipts](desktop-evidence.md#windows-fixture-requests)
 
 The macOS panel and isolated Linux X11 and Wayland runs check all seven cases in both modes.
 Each uses the named desktop focus handle and sends Enter to its own window. The operating system reports the translated accessible name.
@@ -116,7 +132,7 @@ Windows moves the command from x=20 to x=947 in Arabic and returns it to x=20 in
 The hosted check uses separate owned processes and requires both completion receipts.
 [Windows desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/49185156367/job/151312926102)
 
-Desktop speech and the normal macOS application window remain open.
+Windows and macOS speech and the normal macOS application window remain open.
 The macOS AppKit panel preserves the foreground application and physical input, as checked by the guard.
 
 Two browser tabs on one server keep separate language, menu and list state.
