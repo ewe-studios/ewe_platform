@@ -1992,7 +1992,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_sandbox_release"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
 ]
