@@ -137,7 +137,7 @@ impl ContainerControl for CloudflareContainerControl {
                 enable_internet: spec.network == crate::shared::spec::NetworkMode::Host,
                 env: spec.env.clone(),
             };
-            host.container.start(start)?;
+            host.start_container(start)?;
             let endpoint = runs_slave.then(|| SlaveEndpoint::CloudflarePort {
                 port: host.config.slave_port,
             });

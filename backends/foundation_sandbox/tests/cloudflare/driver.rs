@@ -601,3 +601,35 @@ fn a_resolved_guest_exit_retains_the_process_exit_diagnostic() {
         }
     );
 }
+
+/// See [the outbound guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#outbound-destinations).
+#[test]
+fn outbound_rejects_unverified_start_and_reattach() {
+    use foundation_sandbox::shared::cloudflare::outbound::OutboundPolicy;
+    let mut h = Harness::new(100, true, false);
+    h.host.config = Arc::new(
+        support::config()
+            .with_outbound(OutboundPolicy::new(&["https://approved.example"]).unwrap()),
+    );
+    let driver = CloudflareContainerDriver::new(h.host.clone(), connector(&h));
+    let mut record = stored_ready(&h, SandboxState::Ready);
+    record.spec.network = NetworkMode::Host;
+    let (_, result) = launch_result(&driver, &h, record.spec.clone());
+    assert!(matches!(
+        support::error_of(result.expect("launch result"), "unsupported"),
+        SandboxError::UnsupportedCapability { .. }
+    ));
+    assert!(matches!(
+        support::error_of(block_on(driver.attach(h.ctx.clone(), &record)), "resume"),
+        SandboxError::UnsupportedCapability { .. }
+    ));
+    assert_eq!(h.container.start_attempts(), 0);
+    h.container
+        .start(h.host.config.start_for_spec(&record.spec))
+        .expect("existing unrestricted container");
+    assert!(matches!(
+        support::error_of(block_on(driver.attach(h.ctx.clone(), &record)), "reattach"),
+        SandboxError::UnsupportedCapability { .. }
+    ));
+    assert_eq!(h.container.start_count(), 1);
+}

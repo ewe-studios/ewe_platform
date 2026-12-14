@@ -2354,3 +2354,8 @@ See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.
 
 The host can export a guest directory and restore the archive into a fresh guest. Runtime state remains unsupported.
 See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.
+
+## Outbound destinations, issue 956
+
+The provider must enforce the configured policy or reject restricted networking. The stock provider rejects it before startup.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.

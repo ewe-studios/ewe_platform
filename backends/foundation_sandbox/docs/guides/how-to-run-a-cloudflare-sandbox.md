@@ -134,3 +134,15 @@ Compare the files, owners, groups and permissions in the destination guest.
 Stop both disposable sandboxes with the client commands above.
 A runtime snapshot would also save running processes. The provider returns `UnsupportedCapability` for that request.
 The operator has no Cloudflare snapshot subcommand.
+
+## Outbound destinations
+
+A custom host needs a provider that intercepts all guest traffic and blocks direct internet access.
+Configure `CloudflareConfig::with_outbound` with the allowed secure origins.
+An origin includes the scheme, host and port. For example, `https://service.example` uses port 443.
+The default redirect budget is zero. Use `with_redirects` to permit checked redirects.
+The provider must disable automatic redirects and check every destination before sending the request.
+
+The stock Worker cannot enforce this policy. A request for restricted host networking returns `UnsupportedCapability` before startup.
+Keep networking disabled when the workload needs no outbound traffic.
+A failed capability check creates no container. Stop successful disposable runs with the client command above.

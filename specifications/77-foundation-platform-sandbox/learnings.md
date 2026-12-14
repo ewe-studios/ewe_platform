@@ -3309,3 +3309,7 @@ An initial restore can consume the fixture reply during a guest probe. Restore b
 ## Portable filesystem snapshots, issue 955
 
 The existing guest unpacker accepts streamed archive chunks. Its portable Unix reader also applies them to a test directory on macOS.
+
+## Outbound destinations, issue 956
+
+A provider must check the current policy before reattaching to an existing container. A startup check alone misses that path.

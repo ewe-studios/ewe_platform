@@ -201,7 +201,7 @@ native-lan = ["control", "managed-oauth", "deployment-registry-files", "foundati
 # and the `NetClient` seam of the shared container transport.
 managed-oauth = ["dep:foundation_netio", "dep:url", "dep:zeroize"]
 cloudflare-grants = ["cloudflare", "dep:foundation_deployment_cloudflare"]
-cloudflare = ["control", "dep:foundation_db", "dep:foundation_netio", "dep:serde-wasm-bindgen", "dep:worker"]
+cloudflare = ["control", "dep:url", "dep:foundation_db", "dep:foundation_netio", "dep:serde-wasm-bindgen", "dep:worker"]
 # `SandboxManager` (feature 02).
 control = ["dep:foundation_logging"]
 default = ["control", "firecracker", "artifacts", "artifacts-remote"]

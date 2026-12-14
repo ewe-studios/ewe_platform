@@ -222,14 +222,22 @@ fn launch_container(
             attempts,
         } => {
             let start = run.host.config.start_for_spec(&spec);
-            match run.host.container.start(start) {
+            match run.host.start_container(start) {
+                Err(error)
+                    if matches!(
+                        error.current_context(),
+                        SandboxError::UnsupportedCapability { .. }
+                    ) =>
+                {
+                    return Some((run, TaskStatus::Ready(Err(error))));
+                }
                 // A container that already runs meets the goal of the start.
                 //
                 // The local `wrangler dev` runtime can refuse a start with
                 // "already running" for a container whose `running` getter it
                 // does not answer (#ISSUE). The create continues to the settle
                 // window, where the slave answers.
-                Err(error) if is_already_running(&error) => {
+                Err(error) if is_already_running(&error) && run.host.config.outbound.is_none() => {
                     tracing::warn!(
                         error = %error,
                         "the container already runs; the start needs no work"
@@ -487,6 +495,21 @@ impl SandboxDriver for CloudflareContainerDriver {
         let created = record.created_unix_ms;
         let startup = self.host.config.start_for_spec(&record.spec);
         if self.host.container.running() {
+            if startup.enable_internet
+                && self
+                    .host
+                    .config
+                    .outbound
+                    .as_ref()
+                    .is_some_and(|policy| !self.host.container.enforces_outbound(policy))
+            {
+                return Box::pin(async {
+                    Err(SandboxError::UnsupportedCapability {
+                        capability: "outbound_allow_list".into(),
+                    }
+                    .into())
+                });
+            }
             let substrate = self.substrate(ctx, created, startup);
             return Box::pin(async move { Ok(Some(substrate)) });
         }
@@ -494,7 +517,13 @@ impl SandboxDriver for CloudflareContainerDriver {
         // the truth: start the container again and let the restore wait for the
         // slave to answer. Without this, the restore deletes a live sandbox.
         if record.state == crate::shared::control::SandboxState::Ready {
-            if let Err(error) = self.host.container.start(startup.clone()) {
+            if let Err(error) = self.host.start_container(startup.clone()) {
+                if matches!(
+                    error.current_context(),
+                    SandboxError::UnsupportedCapability { .. }
+                ) {
+                    return Box::pin(async move { Err(error) });
+                }
                 tracing::warn!(error = %error, "the slept container did not start again");
                 return Box::pin(async move { Ok(None) });
             }
@@ -607,12 +636,12 @@ impl SubstrateHandle for CloudflareSubstrateHandle {
         // the same container again; the create then waits for the slave again
         // (issue #1361).
         let start = self.startup.clone();
-        let container = Arc::clone(&self.host.container);
+        let host = self.host.clone();
         Box::pin(async move {
             // The create calls `restart` only after it saw the exit wait
             // finish. Start the container again; a running container answers
             // the platform with an error, which the create reports.
-            container.start(start)?;
+            host.start_container(start)?;
             Ok(true)
         })
     }

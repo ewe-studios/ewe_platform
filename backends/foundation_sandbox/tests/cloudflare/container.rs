@@ -673,3 +673,70 @@ fn filesystem_snapshot_preserves_ownership_permissions_and_contents() {
     assert_eq!(actual.mode() & 0o777, 0o640);
     assert_eq!(std::fs::read(restored).unwrap(), b"hello");
 }
+
+/// See [the outbound guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#outbound-destinations).
+#[test]
+fn outbound_checks_each_destination_before_transport() {
+    use foundation_sandbox::shared::cloudflare::outbound::{OutboundPolicy, OutboundTransport};
+    use foundation_sandbox::shared::container::PortResponse;
+    use foundation_sandbox::shared::{error::SandboxResult, BoxFuture};
+    use std::sync::Mutex;
+    struct Transport(Mutex<Vec<String>>);
+    impl OutboundTransport for Transport {
+        fn get_once(&self, url: url::Url) -> BoxFuture<'_, SandboxResult<PortResponse>> {
+            self.0.lock().unwrap().push(url.to_string());
+            Box::pin(async move {
+                let (status, headers) = match url.path() {
+                    "/redirect" => (
+                        302,
+                        vec![("Location".into(), "//other.example/path".into())],
+                    ),
+                    "/local" => (307, vec![("location".into(), "/ok".into())]),
+                    _ => (200, Vec::new()),
+                };
+                Ok(PortResponse {
+                    status,
+                    headers,
+                    body: Box::pin(futures::stream::empty()),
+                })
+            })
+        }
+    }
+    let transport = Transport(Mutex::new(Vec::new()));
+    let policy = OutboundPolicy::new(&["https://approved.example"])
+        .unwrap()
+        .with_redirects(1);
+    assert_eq!(
+        block_on(policy.get(&transport, "https://approved.example/local"))
+            .unwrap()
+            .status,
+        200
+    );
+    for address in [
+        "https://other.example/path",
+        "https://approved.example:444/path",
+        "https://approved.example@other.example/",
+        "https://approved.example/redirect",
+    ] {
+        assert!(matches!(
+            support::error_of(block_on(policy.get(&transport, address)), "blocked"),
+            SandboxError::Unauthorized
+        ));
+    }
+    assert_eq!(
+        *transport.0.lock().unwrap(),
+        [
+            "https://approved.example/local",
+            "https://approved.example/ok",
+            "https://approved.example/redirect"
+        ]
+    );
+    let mut h = Harness::new(99, true, false);
+    h.host.config = Arc::new(support::config().with_outbound(policy));
+    let mut spec = container_spec();
+    spec.network = NetworkMode::Host;
+    assert!(
+        matches!(support::error_of(block_on(control(&h).start(h.ctx.clone(),spec)),"no interception"),SandboxError::UnsupportedCapability{capability} if capability=="outbound_allow_list")
+    );
+    assert_eq!(h.container.start_attempts(), 0);
+}
