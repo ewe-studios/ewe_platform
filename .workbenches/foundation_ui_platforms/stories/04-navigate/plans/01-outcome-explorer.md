@@ -143,3 +143,27 @@ Add a regression test for each defect where possible. Fix each defect and repeat
 
 Review improvements after desktop stabilization. Use Material Design for Android and the Apple Human Interface Guidelines for iOS.
 Keep the same user outcomes. Adapt layout, navigation and input to each platform.
+
+### Phase 2 task brief
+
+Use the [approved cards](../../../design/component-explorer.md) for both sections.
+Keep the [84 component keys](../../../source-map.md#explorer-reference-update) separate from the 28 case routes.
+An active panel is a registered demonstration with a working preview, a detail view and a verified outcome.
+
+| Group | Component keys | Case routes | Responsibility |
+| --- | ---: | ---: | --- |
+| Settings and Forms | 29 | 6 | Panel registry, search and category selection |
+| Language, Navigation and Visual information | 27 | 13 | Desktop host, preview targets, return navigation and bundled assets |
+| Collections, Dialogs and Messages | 28 | 9 | Story cards, case routing and sample file dialog |
+
+1. Compare the active registry to the reference keys. Fail on a missing, duplicate or extra key.
+2. Use separate public control state for each demonstration. Preserve the six existing panel links.
+3. Give each family a registration function and typed state. Keep one central lookup for filters and detail routes.
+4. Give preview targets unique names. Update all related names when the preview uses a prefix.
+5. Use the same state for a preview and its detail view. Keep each workflow draft independent.
+6. Open each detail through its card. Exercise the catalog outcome, reset the state and return to the same card.
+7. Repeat the checks for each case route. Check the search text, selected group, focus and scroll position on return.
+8. Verify local and server actions with the simulated desktop host before opening the review window.
+
+Keep demonstration data local. Use the [approved sharing plan](../../07-interrupt/plans/01-outcome-share.md). Send no files or invitations.
+The separate manual gallery on port 54682 stays offline.
