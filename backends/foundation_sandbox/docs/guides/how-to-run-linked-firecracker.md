@@ -96,7 +96,7 @@ Set `EWE_SANDBOX_ALLOW_UNJAILED=1` only when the host administrator permits dire
 Build the `firecracker-python` image and named kernel with the [Firecracker demo recipe](../../examples/firecracker-sandbox-demo/README.md).
 The guest image must contain `/opt/firecracker-demo/server.py` and Python 3.
 Run the operator and all commands on the same Linux host.
-Reserve loopback ports 18080, 18081, and 18082 for this check.
+Reserve loopback ports 18081 and 18082 for this check.
 
 Set a private state directory and connect address in the Linux host terminal.
 The same state directory must remain available after the operator restarts.
@@ -104,10 +104,11 @@ The same state directory must remain available after the operator restarts.
 ```sh
 export EWE_SANDBOX_STATE_DIR="$PWD/recovery-state"
 export EWE_SANDBOX_CACHE_DIR="$PWD/recovery-cache"
-export EWE_SANDBOX_CONNECT=tcp:127.0.0.1:18080
+mkdir -p "$EWE_SANDBOX_STATE_DIR" "$EWE_SANDBOX_CACHE_DIR"
+export EWE_SANDBOX_CONNECT="unix:$EWE_SANDBOX_STATE_DIR/operator.sock"
 export EWE_SANDBOX_ALLOW_UNJAILED=1
 ewe_sandbox install --driver firecracker
-ewe_sandbox serve --listen tcp:127.0.0.1:18080 --driver firecracker > operator.log 2>&1 &
+ewe_sandbox serve --socket "$EWE_SANDBOX_STATE_DIR/operator.sock" --driver firecracker > operator.log 2>&1 &
 operator_pid=$!
 ready=0
 for attempt in $(seq 1 30); do
@@ -134,8 +135,8 @@ ewe_sandbox exec "$second" -- /bin/sh -ec \
   'nohup /usr/bin/python3 /opt/firecracker-demo/server.py second 8080 >/tmp/service.log 2>&1 </dev/null &'
 ready=0
 for attempt in $(seq 1 30); do
-  first_reply=$(curl --noproxy '*' -fsS http://127.0.0.1:18081/identity 2>/dev/null || true)
-  second_reply=$(curl --noproxy '*' -fsS http://127.0.0.1:18082/identity 2>/dev/null || true)
+  first_reply=$(curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18081/identity 2>/dev/null || true)
+  second_reply=$(curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18082/identity 2>/dev/null || true)
   if [ "$first_reply" = first ] && [ "$second_reply" = second ]; then
     ready=1
     break
@@ -152,15 +153,30 @@ Stop the operator with a hard kill, then start it again with the same address an
 ```sh
 kill -KILL "$operator_pid"
 wait "$operator_pid" || true
-ewe_sandbox serve --listen tcp:127.0.0.1:18080 --driver firecracker >> operator.log 2>&1 &
+ewe_sandbox serve --socket "$EWE_SANDBOX_STATE_DIR/operator.sock" --driver firecracker >> operator.log 2>&1 &
 operator_pid=$!
+ready=0
 for attempt in $(seq 1 30); do
-  if ewe_sandbox list >/dev/null 2>&1; then break; fi
+  if ewe_sandbox list >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
   sleep 1
 done
+test "$ready" -eq 1
 ewe_sandbox list
-curl --noproxy '*' -fsS http://127.0.0.1:18081/identity
-curl --noproxy '*' -fsS http://127.0.0.1:18082/identity
+recovered=0
+for attempt in $(seq 1 30); do
+  first_reply=$(curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18081/identity 2>/dev/null || true)
+  second_reply=$(curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18082/identity 2>/dev/null || true)
+  if [ "$first_reply" = first ] && [ "$second_reply" = second ]; then
+    recovered=1
+    break
+  fi
+  sleep 1
+done
+test "$recovered" -eq 1
+printf '%s\n%s\n' "$first_reply" "$second_reply"
 ```
 
 The list must show both original identifiers.
@@ -176,7 +192,7 @@ for attempt in $(seq 1 30); do
   sleep 1
 done
 ! curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18081/identity
-curl --noproxy '*' -fsS http://127.0.0.1:18082/identity
+curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18082/identity
 python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 18081)); s.close()'
 ewe_sandbox stop "$second"
 kill -TERM "$operator_pid"
