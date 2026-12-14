@@ -26,7 +26,10 @@ pub use index::{index_content, render_index, IndexResult};
 pub use lower::lower;
 pub use platform::{RenderFuture, RenderPlatform};
 pub use properties::{core_kind, property};
-pub use render::{full_view, mount, place, render, NodeIdAllocator, Target, ViewIds};
+pub use render::{
+    full_view, full_view_with_mount, mount, place, render, MountedView, NodeIdAllocator, Target,
+    ViewIds,
+};
 
 /// Assigns a stable node identifier to a region targeted by later actions.
 /// Use an identifier above two, outside other live regions in this mount.

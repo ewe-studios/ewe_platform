@@ -50,7 +50,7 @@ pub fn set() -> Result<TaskSet, TaskError> {
                 .unwrap_or_else(|| library.join("generated/ts/index.ts"));
             let output = args.output.unwrap_or_else(|| {
                 host.root
-                    .join("backends/foundation_wasm_ui/runtimes/foundation-ui-wire.js")
+                    .join("backends/foundation_wasm_jsruntime/runtimes/foundation-ui-wire.js")
             });
             bundle(
                 &ctx,
@@ -125,7 +125,7 @@ async fn generate(ctx: TaskContext, output: Option<PathBuf>, check: bool) -> Tas
     let root = &host.root;
     let library = root.join("backends/foundation_ui_wire");
     let asset = output.as_ref().map_or_else(
-        || root.join("backends/foundation_wasm_ui/runtimes/foundation-ui-wire.js"),
+        || root.join("backends/foundation_wasm_jsruntime/runtimes/foundation-ui-wire.js"),
         |p| root.join(p).join("foundation-ui-wire.js"),
     );
     let output = output.map_or_else(|| library.clone(), |p| root.join(p));

@@ -21,7 +21,7 @@ import {
   SignedState,
   UiOperation,
   WebOperation,
-} from '../../../foundation_wasm_ui/runtimes/foundation-ui-wire.js';
+} from '../../../foundation_wasm_jsruntime/runtimes/foundation-ui-wire.js';
 
 function fixture(name) {
   // Allocate an independent buffer so the file starts at byte zero.

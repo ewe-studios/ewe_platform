@@ -51,3 +51,9 @@ A failed readiness assertion cannot identify a database timeout by itself.
 Record which navigation failed, elapsed time, document focus, visibility, startup state and origin lock counts.
 A held Web Lock and a pending Web Lock are normal when one tab owns the database and another waits.
 These origin totals do not identify the connection owner.
+
+## Keep request data inside the recovery test fixture
+
+Checking the forwarded query and action does not require sending them back to the client.
+Compare them inside the fixture and return a fixed success or failure message.
+An action of the same length with different bytes checks that the fixture compares the body contents.

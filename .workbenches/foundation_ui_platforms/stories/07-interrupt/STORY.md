@@ -21,3 +21,5 @@ Focus returns to the command that opened the dialog.
 I hear the cancellation once and can continue.
 
 [Goal](../../GOAL.md) · [Examples](features/01-outcome.md) · [Technical plan](plans/01-outcome.md)
+
+[Host evidence](evidence.md)

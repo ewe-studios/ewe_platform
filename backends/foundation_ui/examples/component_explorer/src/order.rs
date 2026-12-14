@@ -1,0 +1,295 @@
+//! Preserve form drafts when the application validates and submits the quantity.
+
+#![expect(
+    clippy::unused_async_trait_impl,
+    reason = "The form actions queue their updates immediately"
+)]
+
+use std::{borrow::Cow, ops::RangeInclusive};
+
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
+use foundation_ui::{
+    components::TextInput,
+    shared::whole_number::{WholeNumberError, WholeNumberFormat},
+};
+use foundation_ui_runtime::{
+    action::{
+        ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
+    },
+    view::{full_view_with_mount, template_types::Html, typed_action_reference, RenderPlatform},
+};
+
+use crate::{
+    catalog::Catalog,
+    document::{self, input_error, CaseState, Document, Locale},
+};
+
+const CUSTOMER: &str = "customer-name";
+const QUANTITY: &str = "order-quantity";
+const FEEDBACK: &str = "quantity-feedback";
+const RECEIPT: &str = "order-receipt";
+const COUNT: &str = "accepted-order-count";
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct OrderCase {
+    pub(super) name: &'static str,
+    title: fn(&Ctx) -> Cow<'static, str>,
+}
+
+pub(super) const CASES: &[OrderCase] = &[
+    OrderCase {
+        name: "quantity-range",
+        title: |ctx| foundation_i18n::text!(ctx, "Check a quantity range"),
+    },
+    OrderCase {
+        name: "quantity-correction",
+        title: |ctx| foundation_i18n::text!(ctx, "Submit a corrected quantity"),
+    },
+    OrderCase {
+        name: "quantity-trailing-text",
+        title: |ctx| foundation_i18n::text!(ctx, "Correct a quantity with extra text"),
+    },
+];
+
+impl OrderCase {
+    pub(super) fn title(self, ctx: &Ctx) -> Cow<'static, str> {
+        (self.title)(ctx)
+    }
+}
+
+#[derive(Debug)]
+pub(super) struct Order {
+    case: OrderCase,
+    allowed: RangeInclusive<u64>,
+    quantity: String,
+    feedback: Option<WholeNumberError>,
+    accepted: Option<u64>,
+}
+
+impl Order {
+    fn new(case: OrderCase) -> Self {
+        Self {
+            case,
+            allowed: 1..=2_000,
+            quantity: String::new(),
+            feedback: None,
+            accepted: None,
+        }
+    }
+
+    fn set_quantity(&mut self, locale: Locale, draft: &str) {
+        draft.clone_into(&mut self.quantity);
+        let format = match locale {
+            Locale::English | Locale::Japanese => WholeNumberFormat::new(&[','], '0'),
+            Locale::French => WholeNumberFormat::new(&['\u{202f}', '\u{00a0}'], '0'),
+            Locale::Arabic => WholeNumberFormat::new(&['\u{066c}'], '٠'),
+        };
+        match format.parse(draft, self.allowed.clone()) {
+            Ok(quantity) => {
+                self.feedback = None;
+                self.accepted = Some(quantity);
+            }
+            Err(error) => self.feedback = Some(error),
+        }
+    }
+}
+
+fn feedback(order: &Order, ctx: &Ctx) -> Html {
+    let min = *order.allowed.start();
+    let max = *order.allowed.end();
+    let help = match order.feedback {
+        Some(WholeNumberError::InvalidFormat) => {
+            foundation_i18n::text!(ctx, "Quantity must contain a whole number.")
+        }
+        Some(WholeNumberError::OutOfRange) => {
+            foundation_i18n::text!(
+                ctx,
+                "Quantity must be between {min} and {max}.",
+                min = min,
+                max = max
+            )
+        }
+        None => foundation_i18n::text!(
+            ctx,
+            "Enter a quantity from {min} to {max}.",
+            min = min,
+            max = max
+        ),
+    };
+    let receipt = order.accepted.map_or_else(
+        || foundation_i18n::text!(ctx, "No order submitted"),
+        |quantity| foundation_i18n::text!(ctx, "Order quantity: {quantity}", quantity = quantity),
+    );
+    let count = usize::from(order.accepted.is_some());
+    let count = foundation_i18n::text!(ctx, "Accepted orders: {count}", count = count);
+    foundation_ui_runtime::html! {
+        <Stack id="order-feedback" spacing="6">
+            <Text id={FEEDBACK}>{help}</Text>
+            <Text id={RECEIPT}>{receipt}</Text>
+            <Text id={COUNT}>{count}</Text>
+        </Stack>
+    }
+}
+
+fn screen<const SERVER: bool>(document: &Document, order: &Order, view: &Context) -> Html {
+    let ctx = view.inner();
+    let customer_label = foundation_i18n::text!(ctx, "Name");
+    let quantity_label = foundation_i18n::text!(ctx, "Quantity");
+    let customer = TextInput::new(CUSTOMER, customer_label.clone()).render("");
+    let quantity = TextInput::new(QUANTITY, quantity_label.clone()).with_submit(if SERVER {
+        typed_action_reference::<ServerSubmit, String>()
+    } else {
+        typed_action_reference::<LocalSubmit, String>()
+    });
+    let quantity = if SERVER {
+        quantity.with_action_state()
+    } else {
+        quantity
+    };
+    let quantity = quantity.render(order.quantity.clone());
+    let title = order.case.title(ctx);
+    let feedback = feedback(order, ctx);
+    foundation_ui_runtime::html! {
+        <Stack id="order-case" lang={document.locale().tag()} dir={document.locale().direction()}>
+            <NavigationTitle>Order form</NavigationTitle>
+            <Scroll>
+                <Stack id="quantity-form" align="start" padding="20" spacing="12">
+                    <Button id="show-catalog" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
+                    <SheetTitle>{title}</SheetTitle>
+                    <Text>{customer_label}</Text>
+                    {customer}
+                    <Text>{quantity_label}</Text>
+                    {quantity}
+                    {feedback}
+                    <SubmitButton id="submit-order">Submit order</SubmitButton>
+                </Stack>
+            </Scroll>
+        </Stack>
+    }
+}
+
+fn inactive() -> ErrorTrace<ActionError> {
+    input_error("Open the order form before using its controls")
+}
+
+fn order(document: &mut Document) -> Result<&mut Order, ErrorTrace<ActionError>> {
+    let CaseState::Order(order) = &mut document.case else {
+        return Err(inactive());
+    };
+    Ok(order)
+}
+
+fn open<const SERVER: bool>(
+    context: &Context,
+    document: &mut Document,
+    case: OrderCase,
+) -> ActionResult {
+    let previous = std::mem::replace(&mut document.case, CaseState::Order(Order::new(case)));
+    let render = document::render_context(context, document);
+    let CaseState::Order(order) = &document.case else {
+        return Err(inactive());
+    };
+    let view = screen::<SERVER>(document, order, &render);
+    let signed = SERVER.then(|| document.action_value(case.name));
+    match full_view_with_mount(&render, context.receiver(), &view, signed.as_ref()) {
+        Ok(mount) => {
+            document.mount = mount;
+            Ok(())
+        }
+        Err(error) => {
+            document.case = previous;
+            Err(error)
+        }
+    }
+}
+
+pub(super) struct Open<const SERVER: bool>;
+
+#[foundation_ui_runtime::view_defaults(name = "open_order")]
+impl<const SERVER: bool> RenderPlatform for Open<SERVER> {
+    fn origin() -> Option<Origin> {
+        Some(document::origin::<SERVER>())
+    }
+
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        document::with_state::<SERVER, _>(ctx, &event.input_value, |state, argument| {
+            let case = CASES
+                .iter()
+                .copied()
+                .find(|case| case.name == argument)
+                .ok_or_else(|| input_error("Choose a registered form case"))?;
+            if document::uses_mounted_updates::<SERVER>(ctx) {
+                state.check_event(case.name, &event)?;
+            }
+            open::<SERVER>(ctx, state, case)
+        })?
+    }
+}
+
+fn submit<const SERVER: bool, T>(
+    ctx: &Context,
+    event: &Interaction<T>,
+    token: &str,
+) -> ActionResult {
+    if event.event_name != "submit" {
+        return Err(input_error("Use a submit event for the quantity"));
+    }
+    document::with_state::<SERVER, _>(ctx, token, |state, case| {
+        state.check_event(QUANTITY, event)?;
+        let render = document::render_context(ctx, state);
+        let locale = state.locale();
+        let order = order(state)?;
+        if SERVER && order.case.name != case {
+            return Err(inactive());
+        }
+        if order.accepted.is_some() {
+            return Ok(());
+        }
+        order.set_quantity(locale, &event.input_value);
+        let view = feedback(order, render.inner());
+        state
+            .mounted_view()?
+            .refresh(&render, ctx.receiver(), &view, &[FEEDBACK, RECEIPT, COUNT])
+    })?
+}
+
+struct LocalSubmit;
+struct ServerSubmit;
+
+#[foundation_ui_runtime::view_defaults(name = "submit_order")]
+impl RenderPlatform for LocalSubmit {
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        submit::<false, _>(ctx, &event, "")
+    }
+}
+
+impl RenderPlatform for ServerSubmit {
+    type State = String;
+    type Input = String;
+    const NAME: &'static str = "submit_order";
+
+    fn origin() -> Option<Origin> {
+        Some(Origin::Server)
+    }
+
+    async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
+        submit::<true, _>(ctx, &event, &event.state)
+    }
+}
+
+pub(super) fn register<const SERVER: bool>(
+    actions: &mut ActionRegistry,
+) -> Result<(), RegistrationError> {
+    actions.register(Open::<SERVER>)?;
+    if SERVER {
+        actions.register(ServerSubmit)
+    } else {
+        actions.register(LocalSubmit)
+    }
+}
+
+#[cfg(all(feature = "server", not(target_family = "wasm")))]
+pub(super) fn initial_frame(ctx: &Context, case: OrderCase) -> ActionResult {
+    document::with_new_document(ctx, |state| open::<true>(ctx, state, case))?
+}

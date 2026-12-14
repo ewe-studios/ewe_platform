@@ -215,9 +215,13 @@ impl<'a> BrowserPackage<'a> {
             .map(drop)
         }
         #[cfg(not(feature = "browser-package"))]
-        Err(io::Error::other(
-            "Enable browser-package to build browser assets",
-        ))
+        Err(io::Error::other(format!(
+            "Enable browser-package to build {}",
+            self.entry
+                .map_or("browser bindings".to_owned(), |entry| entry
+                    .display()
+                    .to_string()),
+        )))
     }
 
     /// Prepare assets for a later host build with the same browser settings.
@@ -233,7 +237,12 @@ impl<'a> BrowserPackage<'a> {
         ResourceName::new(self.module_path).map_err(io::Error::other)?;
         if let Some(binding) = self.binding_output {
             ResourceName::new(binding).map_err(io::Error::other)?;
-            if !binding.ends_with(".js") || !self.module_path.ends_with(".wasm") {
+            let has_extension = |name: &str, expected: &str| {
+                Path::new(name)
+                    .extension()
+                    .is_some_and(|extension| extension.eq_ignore_ascii_case(expected))
+            };
+            if !has_extension(binding, "js") || !has_extension(self.module_path, "wasm") {
                 return Err(io::Error::other(
                     "Bindings mode requires .js and .wasm outputs",
                 ));
@@ -325,6 +334,7 @@ impl<'a> BrowserPackage<'a> {
     }
 }
 
+#[cfg(feature = "browser-package")]
 impl WorkspaceCompanion<'_> {
     fn output(&self, name: &str) -> String {
         if self.destination == "." {

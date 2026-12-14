@@ -184,3 +184,37 @@ Cargo tracks changes to the source files. If staging fails, it keeps the last su
 - [Select, stage, and read files](doc/usage/index.md)
   - [Select build inputs](doc/usage/index.md#select-build-inputs)
   - [Stream one file](doc/usage/index.md#stream-one-file)
+
+### Use a Foundation runtime without an application entry script
+
+Declare `[bindings]` in `browser.toml` when the host serves its own runtime.
+The producer prepares the application bindings and Wasm binary.
+Add a workspace companion for a separate worker package.
+
+```toml
+module_path = "gallery.wasm"
+
+[bindings]
+output = "bindings.js"
+
+[[workspace_companion]]
+package = "foundation_db_sqlite_worker"
+output_name = "rusqlite"
+destination = "."
+```
+
+The companion publishes `rusqlite.js`, `rusqlite_bg.wasm` and any binding support files.
+Use `feature` to enable a Cargo feature on the companion package.
+Use a relative directory for `destination`, or `.` for the output root.
+Select `entry` or `[bindings]` for the application.
+Use the same preparation command and build script for both modes.
+
+A host build can expose paths relative to its Cargo workspace.
+
+```rust
+let workspace = resources.workspace()?;
+workspace.emit_root("APP_WORKSPACE")?;
+workspace.emit_path("APP_FIXTURES", "tests/fixtures")?;
+```
+
+The host can set `APP_FIXTURES` before the build to use another directory.

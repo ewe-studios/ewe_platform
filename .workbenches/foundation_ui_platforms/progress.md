@@ -213,3 +213,181 @@ See [issue 2223](https://github.com/ewe-studios/ewe_platform/issues/2223).
 ## Worker hosts
 
 Workers use Dark Tower for Linux and Windows by default. Local Mac containers use [Kiri](../../docs/build-storage.md#local-mac-containers).
+
+## Component Stories language cases, 14 December 2026
+
+The owner moves Story 01 before shared switch acceptance. Story 02 remains on hold.
+The component explorer registers the seven language cases and serves each one by name.
+The catalog contains English source text and 54 translations across French, Japanese and Arabic.
+A fresh case can set its initial language. An explicit language choice survives navigation through the catalog.
+The candidate source export resolves with its lockfile and excludes the paused Switch files and dependencies.
+Generate its web, iOS and Android starter projects with `ewe_ui new`. The starter has separate server and on-device modes.
+The live iOS server host uses the generated application. Its local server remains available from the worktree.
+
+The macOS catalog, extraction and consumer checks pass 32 tests. The runtime language suite passes five tests.
+The HTTP initial document check passes. Explorer frame integration passes all seven cases on each of three protocol targets.
+The generated iOS simulator build and live French interaction pass the visible steps in the [evidence record](stories/01-read-in-my-language/evidence.md).
+Two headless Chromium checks pass for the seven language cases and four interface languages.
+They exercise the local WebAssembly build and the real server, including a file refresh and catalog navigation.
+The server check also covers disabled and removed controls.
+The macOS desktop launcher passes its build check with the desktop feature and without default features.
+Strict Clippy passes for all explorer targets. The parent package archive list excludes the explorer.
+The generated on-device iOS fixture runs with a separate application identifier.
+Both iOS delivery modes run all seven cases. The server preview resumes afterward.
+Dark appearance and larger text pass on the iOS server view. Arabic layout direction remains open.
+The generated Android server and on-device applications run all seven cases on isolated API 36 emulators.
+The local build calls the same Rust registry through the generated native bindings.
+The overlap, speech and native desktop interaction remain open in the evidence record.
+
+See [layout issue 2245](https://github.com/ewe-studios/ewe_platform/issues/2245), [focus issue 2246](https://github.com/ewe-studios/ewe_platform/issues/2246), and [language issue 2247](https://github.com/ewe-studios/ewe_platform/issues/2247).
+
+### Verify direction and separate server documents
+
+The language root sends its language and direction through wire vocabulary 14.
+The current Android Core hello selects these properties. A hello at vocabulary 13 keeps the translated labels and omits the new properties.
+Both Chromium modes keep focus while they change direction. English restores the left-to-right layout after Arabic.
+The same server keeps its two browser documents independent. Six Explorer integration tests and three live Chromium tests pass.
+The integration tests also cover token validation, expiration, capacity and collisions.
+The Rust wire suite passes 104 tests. The existing TypeScript fixture suite passes 12 tests.
+
+A controlled render overlaps a language change in both directions. The active render keeps its language until it finishes.
+The live list update overlap, spoken output and unverified release hosts remain open in the [story evidence](stories/01-read-in-my-language/evidence.md).
+
+See [session issue 2252](https://github.com/ewe-studios/ewe_platform/issues/2252), [direction issue 2259](https://github.com/ewe-studios/ewe_platform/issues/2259) and [wire path issue 2266](https://github.com/ewe-studios/ewe_platform/issues/2266).
+
+### Preserve the file list during a language change
+
+The browser server case applies a named markup update while it keeps the current file list.
+Both live Chromium arrival orders keep the command focused and retain the updated file name in the list.
+The stream fixture uses the real action dispatcher and browser assets.
+Five Chromium tests, six explorer integration tests and 23 Hypertext Transfer Protocol (HTTP) integration tests pass on macOS.
+Local and native overlap, spoken output and the remaining host checks stay open in the [story evidence](stories/01-read-in-my-language/evidence.md).
+See [issue 2270](https://github.com/ewe-studios/ewe_platform/issues/2270).
+
+## Keep the shared switch draft paused
+
+The paused Story 02 changes are out of the active source tree.
+The assigned worktree keeps the current originals and a replayable patch under `.artefacts/foundation-ui-platforms/paused-switch-isolation-2026-12-14/`.
+The replay matches all 21 originals. The active lockfile passes Cargo metadata and the native integration target compiles.
+Keep the existing Choose fixture until Story 01 passes its release checks. See [issue 2276](https://github.com/ewe-studios/ewe_platform/issues/2276).
+
+## Explorer desktop test registration
+
+The [desktop evidence](stories/01-read-in-my-language/desktop-evidence.md#run-both-modes-in-continuous-integration) records the existing hosted workflow and its Explorer package selector.
+The Linux replay runs `foundation-ci run-many --step desktop-test component_explorer` under the project display wrapper.
+Both modes pass in isolated X11 and Wayland sessions on Dark Tower.
+Both parent runs verify the two child exit codes and success receipts.
+A separate process probe also rejects a missing receipt, an error exit with a receipt, and a timed-out process.
+Both hosted modes pass on Windows Server 2025 and in the macOS nonactivating panel.
+The hosted Linux job passes both modes on X11 and Wayland.
+[Explorer package run](https://github.com/ewe-studios/ewe_platform/actions/runs/49185156367)
+
+## Desktop frame updates for the mounted language view
+
+The desktop parser accepts text and property updates in frames with placements.
+It applies the frame in order and retains mounted node identity.
+An invalid operation leaves the previous view intact.
+The frame tests and both isolated Linux display sessions pass with mounted Explorer updates.
+Both guarded macOS panel scenarios also pass. The foreground and physical input stay unchanged.
+[Issue #2284](https://github.com/ewe-studios/ewe_platform/issues/2284)
+
+## Local language and file delivery order
+
+The on-device language reply updates the named elements already on screen. The file update changes its separate list element.
+The local frame check applies both arrival orders in French and Arabic for the desktop, Apple and Android protocol targets.
+The test rejects a duplicate name, a different allocator, and an action from a disposed view.
+On re-entry, delayed data for the old view leaves the new view unchanged.
+
+Headless Chromium exercises both arrival orders in French and Arabic through the browser data feed and the generated local app.
+Android Compose exercises both arrival orders through the existing native frame listener.
+The rebuilt local Apple app exercises both arrival orders in French and Arabic and restores the French preview after the check.
+The Linux X11 and Wayland sessions and the guarded macOS panels pass the existing desktop acceptance in both modes.
+Those desktop tests send the updates in sequence.
+The final check passes 12 lowering tests, four local integration tests and nine integration tests with server support.
+The five standard Chromium tests, the separate local overlap check and strict Clippy also pass.
+See [story evidence](stories/01-read-in-my-language/evidence.md) for the current coverage and the remaining native server, keyboard and speech checks.
+
+Strict Clippy still reports older desktop host and action transport findings.
+The scoped check passes with those existing lint classes allowed.
+[Issue #2192](https://github.com/ewe-studios/ewe_platform/issues/2192)
+
+## Native server language and file delivery order
+
+The negotiated native initial frame records its mount in the same document that owns the actions.
+The language action updates existing labels and direction. Its reply keeps the independent file update visible.
+The native server fixture holds the real language reply and publishes the file action through the existing live stream.
+Apple and Android reproduce the stale list on the baseline. Both hosts preserve Archive in both arrival orders in French and Arabic.
+The French preview returns after the Apple check. The Android command recovers keyboard focus after a held touch ends.
+The HTTP suite passes 25 tests. The explorer passes ten tests with server support and four tests without default features.
+Strict Clippy passes with and without server support. All five standard Chromium checks pass on repeat.
+The earlier Chromium run reaches its final assertions before one shutdown failure. [Issue #2272](https://github.com/ewe-studios/ewe_platform/issues/2272)
+See the [story evidence](stories/01-read-in-my-language/evidence.md) for the host results and remaining checks.
+
+## Live desktop overlap
+
+The registered Explorer check passes all eight overlap cases on each isolated Linux display.
+It tests Local and Server, French and Arabic, and both reply orders.
+It checks the command focus, right-to-left position, selected photo, and private file name in the owned window.
+The Local tests also verify listener release after window close, an invalid frame, and a full queue.
+Strict Clippy passes for the Explorer desktop target.
+The live Windows and macOS overlap replays remain open. The earlier hosted sequential cases pass.
+The new checks and records remain in the working copy.
+[Desktop evidence](stories/01-read-in-my-language/desktop-evidence.md#live-overlap-in-the-owned-desktop-window)
+
+## Shared Switch in Component Explorer
+
+The canonical `foundation_ui::components::Switch` renders a named control through the shared application frame contract.
+The Explorer has enabled, locked-off, and locked-on cases. It uses one document model for settings and language.
+On macOS, 15 Rust integration tests pass. The desktop feature adds one passing renderer test.
+The standard WebAssembly build completes. All five headless Chromium tests pass before the catalog moves.
+The browser checks cover Local and Server delivery, pointer and Space input, reset, French labels, and two independent tabs.
+Both Switch checks pass in the combined run. An earlier Local Switch check finished its assertions before Chromium returned status 2.
+The pinned Kit source check passes for eight stories, 28 scenarios, and 62 documents.
+[Settings evidence](stories/02-choose/evidence.md)
+
+## Correct a quantity in Component Explorer
+
+The form cases use the shared `TextInput` and whole-number parser.
+They update the named feedback and keep the draft fields mounted.
+The desktop-enabled Rust integration suite passes 18 checks. The two form cases pass headless Chromium in Local and Server modes.
+[Form evidence](stories/03-enter/evidence.md)
+
+## Keep a workspace selected
+
+Component Explorer has return, overflow and narrow workspace cases.
+The selected key stays independent of the printed order. The note field keeps its identity during a tab change.
+Eight Base tests and 20 desktop-enabled integration tests pass. The standard browser build includes the Explorer stylesheet.
+Both Chromium modes pass in the combined run. Earlier runs finished their assertions before Chromium returned status 2 on close.
+[Workspace evidence](stories/04-navigate/evidence.md)
+
+## Keep a selected row while its page changes
+
+Component Explorer has long, empty, and insertion collection cases.
+A named subtree replacement clears disposed row handles and keeps the other controls mounted.
+Ten Base tests, 19 Explorer Rust integration tests and the focused runtime replacement test pass on macOS.
+Headless Chromium passes the three collection cases in each delivery mode.
+[Collection evidence](stories/05-inspect/evidence.md)
+
+## Browse charts, keep a draft, and recover an attachment
+
+Component Explorer registers nine cases for images, dialogs and attachment recovery.
+All 21 cases for Stories 02 through 08 use the same catalog and named application actions.
+The public Picture and Dialog use the shared frame contract.
+The examples use four chart assets and a sample attachment. The missing chart has no asset.
+Twelve Base tests and 22 Rust integration tests pass on macOS. The desktop feature adds two passing renderer checks.
+The integration suite exercises the Desktop, Apple and Android frame contracts.
+All 99 runtime integration tests pass. The browser compatibility suites pass 56 tests.
+Strict Clippy passes for the runtime, component library and Explorer, including the desktop and overlap test targets.
+Explorer also passes strict Clippy with no default features.
+The Apple renderer passes the Swift parser check.
+The component-only dependency graphs exclude GPUI and the browser adapter on WebAssembly, Apple and Android.
+
+Live native asset loading, dialog focus and speech remain open.
+The dialog and attachment examples use controlled completion actions.
+Independent task completion, full-view draft recovery and live file picker checks remain open.
+The first browser run passes 15 checks. The dialog checks pass on repeat with Space and Escape.
+An earlier combined run reaches the scenario assertions in all 17 checks. Six checks report exit status 2 during browser shutdown.
+The final standard build passes all 17 headless Chromium checks on macOS.
+It verifies the caption stays visible after the failed image load in Local and Server modes.
+[Browser shutdown issue #2272](https://github.com/ewe-studios/ewe_platform/issues/2272)
+See the [image evidence](stories/06-understand/evidence.md), [dialog evidence](stories/07-interrupt/evidence.md) and [attachment evidence](stories/08-edit/evidence.md).

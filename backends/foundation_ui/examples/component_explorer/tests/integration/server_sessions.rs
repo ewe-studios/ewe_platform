@@ -1,0 +1,550 @@
+use std::{
+    num::NonZeroUsize,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
+
+use component_explorer::server::{app, SessionConfig};
+use foundation_context::{
+    env::{CounterSource, Env, SeededEntropy},
+    Clock, Ctx, Instant, SystemTime,
+};
+use foundation_core::valtron::valtron_test;
+use foundation_ui_native::{EventInput, NativeCore, NativePlatform};
+use foundation_ui_runtime::{
+    action::{ActionRegistry, Origin},
+    dispatch::{Connection, Dispatcher, DispatcherBuilder},
+    network::client_hello,
+};
+use foundation_ui_wire::{
+    finish_frame, read_frame, reference::RefStore, writer::ClientCaps, ActionInputT,
+    ActionRequestT, ErrorCode, FrameKindT, FrameRequestT, FrameT, MountSurface, Platform,
+    WireLimits, SCHEMA_VERSION,
+};
+
+use super::named;
+
+struct SessionServer {
+    ctx: Ctx,
+    dispatcher: Dispatcher,
+}
+
+impl SessionServer {
+    fn new(ctx: Ctx, config: SessionConfig) -> Self {
+        ctx.store(config);
+        app(ctx.clone()).expect("Install the explorer server routes and context");
+        let registry = component_explorer::registry::<true>().unwrap();
+        let dispatcher = DispatcherBuilder::new(Origin::Server, Arc::new(registry)).build();
+        Self { ctx, dispatcher }
+    }
+
+    async fn action(&self, action: &str, input: Option<(u32, &str)>) -> Vec<u8> {
+        let caps = ClientCaps::native_current(Platform::Desktop);
+        let connection = Connection::stateless(caps, MountSurface::Native, 7);
+        self.dispatch(&connection, action, input).await
+    }
+
+    async fn dispatch(
+        &self,
+        connection: &Connection,
+        action: &str,
+        input: Option<(u32, &str)>,
+    ) -> Vec<u8> {
+        let mut message = ActionRequestT::default();
+        message.action = Some(action.into());
+        if let Some((id, value)) = input {
+            let mut event = ActionInputT::default();
+            event.event_name = Some("tap".into());
+            event.value = Some(value.into());
+            message.node_id = id;
+            message.input = Some(Box::new(event));
+        }
+        self.dispatch_request(connection, message).await
+    }
+
+    async fn dispatch_request(&self, connection: &Connection, action: ActionRequestT) -> Vec<u8> {
+        let mut envelope = FrameRequestT::default();
+        envelope.action = Some(Box::new(action));
+        let mut request = FrameT::default();
+        request.schema_version = SCHEMA_VERSION;
+        request.stream_id = connection.stream_id();
+        request.sequence_id = 1;
+        request.kind = FrameKindT::FrameRequest(Box::new(envelope));
+        self.dispatcher
+            .dispatch(&self.ctx, connection, &finish_frame(&request).unwrap())
+            .await
+    }
+
+    async fn catalog(&self) -> (u32, String) {
+        let reply = self.action("server:component_catalog", None).await;
+        let mut view = RefStore::new();
+        assert!(view.receive(&reply));
+        let button = named(&view, "focused-command");
+        assert_eq!(button["actions"]["TAP"], "server:open_language");
+        (
+            u32::try_from(button["id"].as_u64().unwrap()).unwrap(),
+            button["props"]["VALUE"].as_str().unwrap().into(),
+        )
+    }
+
+    async fn expect_open(&self, control: &(u32, String)) {
+        let reply = self
+            .action("server:open_language", Some((control.0, &control.1)))
+            .await;
+        let mut view = RefStore::new();
+        assert!(view.receive(&reply));
+        assert_eq!(
+            named(&view, "language-heading")["text"],
+            "Change language while working"
+        );
+    }
+}
+
+fn signed_field_input(frame: &[u8], view: &RefStore, name: &str) -> EventInput {
+    let control = named(view, name);
+    let mut event = EventInput::receiving_view();
+    event.node_id = u32::try_from(control["id"].as_u64().unwrap()).unwrap();
+    let frame = read_frame(frame, &WireLimits::default()).unwrap();
+    let messages = frame.kind_as_frame_message().unwrap().messages().unwrap();
+    let placement = messages.get(0).operation().unwrap().ui_as_place().unwrap();
+    let state = placement
+        .operations()
+        .unwrap()
+        .iter()
+        .find_map(|operation| {
+            operation
+                .ui_as_attach_state()
+                .filter(|state| state.root_node() == event.node_id)
+        })
+        .expect("Attach the signed document to the control");
+    event.state = state.state().unwrap().bytes().to_vec();
+    event
+}
+
+async fn open_settings(server: &SessionServer) -> (RefStore, EventInput) {
+    let mut view = RefStore::new();
+    assert!(view.receive(&server.action("server:component_catalog", None).await));
+    let frame = named_action(server, &view, "product-updates").await;
+    assert!(view.receive(&frame));
+    let mut event = signed_field_input(&frame, &view, "product-updates-switch");
+    event.event_name = "change".into();
+    event.value = "true".into();
+    event.checked = true;
+    (view, event)
+}
+
+fn signed_action(reference: &str, event: EventInput) -> ActionRequestT {
+    let mut action = ActionRequestT::default();
+    action.action = Some(reference.into());
+    action.node_id = event.node_id;
+    action.state = Some(event.state);
+    let mut input = ActionInputT::default();
+    input.event_name = Some(event.event_name);
+    input.value = Some(event.value);
+    input.checked = event.checked;
+    action.input = Some(Box::new(input));
+    action
+}
+
+async fn change_setting(server: &SessionServer, event: EventInput) -> Vec<u8> {
+    let caps = ClientCaps::native_current(Platform::Desktop);
+    server
+        .dispatch_request(
+            &Connection::stateless(caps, MountSurface::Native, 7),
+            signed_action("server:product_updates", event),
+        )
+        .await
+}
+
+#[valtron_test]
+async fn a_signed_setting_update_stays_in_its_own_server_document() {
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    let (mut first, first_event) = open_settings(&server).await;
+    let (mut second, second_event) = open_settings(&server).await;
+    assert_ne!(first_event.node_id, second_event.node_id);
+    assert!(
+        first_event.state != second_event.state,
+        "Documents must have different signed state"
+    );
+
+    let mut crossed = first_event.clone();
+    crossed.node_id = second_event.node_id;
+    assert_eq!(
+        error_code(&change_setting(&server, crossed).await),
+        ErrorCode::InvalidInput
+    );
+    let mut altered = first_event.clone();
+    altered.state[0] ^= 0xff;
+    assert_eq!(
+        error_code(&change_setting(&server, altered).await),
+        ErrorCode::StateRejected
+    );
+
+    assert!(first.receive(&change_setting(&server, first_event.clone()).await));
+    assert_eq!(
+        named(&first, "product-updates-switch")["props"]["CHECKED"],
+        "true"
+    );
+    assert_eq!(
+        named(&first, "accepted-setting-changes")["text"],
+        "Accepted changes: 1"
+    );
+    assert_eq!(
+        named(&second, "product-updates-switch")["props"]["CHECKED"],
+        "false"
+    );
+    assert!(second.receive(&change_setting(&server, second_event).await));
+    assert_eq!(
+        named(&second, "accepted-setting-changes")["text"],
+        "Accepted changes: 1"
+    );
+    let reset = named_action(&server, &first, "reset-settings").await;
+    assert!(first.receive(&reset));
+    assert_eq!(
+        named(&first, "product-updates-switch")["props"]["CHECKED"],
+        "false"
+    );
+    assert_eq!(
+        named(&first, "accepted-setting-changes")["text"],
+        "Accepted changes: 0"
+    );
+    let catalog = named_action(&server, &first, "show-catalog").await;
+    assert!(first.receive(&catalog));
+    assert_eq!(
+        error_code(&change_setting(&server, first_event).await),
+        ErrorCode::InvalidInput
+    );
+}
+
+#[valtron_test]
+async fn a_browser_catalog_replaces_the_mounted_settings_view() {
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    let (view, stale) = open_settings(&server).await;
+    let web = Connection::stateless(ClientCaps::web_current(), MountSurface::Web, 7);
+    let catalog = named_action_at(&server, &web, &view, "show-catalog").await;
+    let frame = read_frame(&catalog, &WireLimits::default()).unwrap();
+    let messages = frame.kind_as_frame_message().unwrap().messages().unwrap();
+    assert!(messages.get(0).operation().is_some());
+    let reply = server
+        .dispatch_request(&web, signed_action("server:product_updates", stale))
+        .await;
+    assert_eq!(error_code(&reply), ErrorCode::InvalidInput);
+}
+
+#[cfg(feature = "desktop")]
+#[valtron_test]
+async fn desktop_forwards_signed_switch_state_after_a_named_update() {
+    use foundation_ui_native::desktop::{DesktopNode, DesktopView};
+    use foundation_ui_wire::OwnedFrame;
+
+    fn switch(node: &DesktopNode) -> Option<&DesktopNode> {
+        if node.name() == Some("product-updates-switch") {
+            Some(node)
+        } else {
+            node.children().iter().find_map(switch)
+        }
+    }
+
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    let mut view = RefStore::new();
+    assert!(view.receive(&server.action("server:component_catalog", None).await));
+    let initial = named_action(&server, &view, "product-updates").await;
+    let limits = WireLimits::default();
+    let frame = OwnedFrame::new(initial, &limits).unwrap();
+    let mut desktop = DesktopView::from_frame(&frame, &limits).unwrap();
+    let (reference, first) = switch(desktop.root()).unwrap().switch_action().unwrap();
+    assert_eq!(reference, "server:product_updates");
+    assert_eq!(first.value, "true");
+    assert!(foundation_ui_runtime::state::verify_state(&server.ctx, &first.state).is_ok());
+    let reply = change_setting(&server, first.clone()).await;
+    let frame = OwnedFrame::new(reply, &limits).unwrap();
+    desktop.apply_frame(&frame, &limits).unwrap();
+    let (reference, second) = switch(desktop.root()).unwrap().switch_action().unwrap();
+    assert_eq!(reference, "server:product_updates");
+    assert_eq!(second.node_id, first.node_id);
+    assert_eq!(second.value, "false");
+    assert!(
+        second.state == first.state,
+        "A named update must retain signed state"
+    );
+    let reply = change_setting(&server, second).await;
+    let frame = OwnedFrame::new(reply, &limits).unwrap();
+    desktop.apply_frame(&frame, &limits).unwrap();
+    assert_eq!(
+        switch(desktop.root())
+            .unwrap()
+            .switch_action()
+            .unwrap()
+            .1
+            .value,
+        "true"
+    );
+}
+
+#[valtron_test]
+async fn signed_order_submission_keeps_both_fields_and_accepts_one_quantity() {
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    for platform in [Platform::Desktop, Platform::Ios, Platform::Android] {
+        let caps = ClientCaps::native_current(platform);
+        let connection = Connection::stateless(caps, MountSurface::Native, 7);
+        let mut view = RefStore::new();
+        let catalog = server
+            .dispatch(&connection, "server:component_catalog", None)
+            .await;
+        assert!(view.receive(&catalog));
+        let open = named_action_at(&server, &connection, &view, "quantity-correction").await;
+        assert!(view.receive(&open));
+        let original_name = named(&view, "customer-name");
+        let original_quantity = named(&view, "order-quantity");
+        let mut quantity = signed_field_input(&open, &view, "order-quantity");
+        quantity.event_name = "submit".into();
+        for (draft, count) in [("2200", 0), ("2x", 0), ("1,250", 1), ("1320", 1)] {
+            quantity.value = draft.into();
+            let reply = server
+                .dispatch_request(
+                    &connection,
+                    signed_action("server:submit_order", quantity.clone()),
+                )
+                .await;
+            assert!(view.receive(&reply));
+            assert_eq!(
+                named(&view, "accepted-order-count")["text"],
+                format!("Accepted orders: {count}")
+            );
+            assert_eq!(named(&view, "customer-name"), original_name);
+            assert_eq!(named(&view, "order-quantity"), original_quantity);
+        }
+        assert_eq!(
+            named(&view, "order-receipt")["text"],
+            "Order quantity: 1250"
+        );
+    }
+}
+
+fn error_code(reply: &[u8]) -> ErrorCode {
+    read_frame(reply, &WireLimits::default())
+        .unwrap()
+        .kind_as_frame_message()
+        .unwrap()
+        .messages()
+        .unwrap()
+        .get(0)
+        .control()
+        .unwrap()
+        .error()
+        .unwrap()
+        .code()
+}
+
+#[valtron_test]
+async fn accepts_catalog_boot_and_rejects_missing_or_invalid_document_tokens() {
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    let missing = server.action("server:open_language", None).await;
+    assert_eq!(error_code(&missing), ErrorCode::InvalidInput);
+    let invalid = server
+        .action("server:open_language", Some((1, "invalid:focused-command")))
+        .await;
+    assert_eq!(error_code(&invalid), ErrorCode::InvalidInput);
+    let view = server.catalog().await;
+    server.expect_open(&view).await;
+}
+
+#[valtron_test]
+async fn a_limited_server_expires_the_old_document_without_using_the_new_one() {
+    let config = SessionConfig::default().capacity(NonZeroUsize::MIN);
+    let server = SessionServer::new(foundation_core::env::host(), config);
+    let first = server.catalog().await;
+    let second = server.catalog().await;
+    let expired = server
+        .action("server:open_language", Some((first.0, &first.1)))
+        .await;
+    assert_eq!(error_code(&expired), ErrorCode::StateExpired);
+    server.expect_open(&second).await;
+}
+
+struct SessionClock {
+    start: Instant,
+    seconds: AtomicU64,
+}
+
+impl Clock for SessionClock {
+    fn now(&self) -> Instant {
+        self.start + self.elapsed()
+    }
+
+    fn elapsed(&self) -> Duration {
+        Duration::from_secs(self.seconds.load(Ordering::Relaxed))
+    }
+
+    fn wall_now(&self) -> SystemTime {
+        SystemTime::UNIX_EPOCH + self.elapsed()
+    }
+}
+
+#[valtron_test]
+async fn idle_document_tokens_expire_on_the_injected_clock() {
+    let ctx = foundation_core::env::host();
+    let clock = Arc::new(SessionClock {
+        start: ctx.clock().now(),
+        seconds: AtomicU64::default(),
+    });
+    let ctx = ctx.with_clock(clock.clone());
+    let server = SessionServer::new(
+        ctx,
+        SessionConfig::default().idle_timeout(Duration::from_secs(30)),
+    );
+    let first = server.catalog().await;
+    clock.seconds.store(30, Ordering::Relaxed);
+    let expired = server
+        .action("server:open_language", Some((first.0, &first.1)))
+        .await;
+    assert_eq!(error_code(&expired), ErrorCode::StateExpired);
+    let second = server.catalog().await;
+    server.expect_open(&second).await;
+}
+
+#[valtron_test]
+async fn a_token_collision_never_evicts_the_existing_document() {
+    let server = SessionServer::new(
+        foundation_core::env::host(),
+        SessionConfig::default().capacity(NonZeroUsize::MIN),
+    );
+    let same_sources = || {
+        Env::effects(
+            Arc::new(SeededEntropy::new(7)),
+            Arc::new(CounterSource::new(1)),
+        )
+    };
+    server.ctx.store(same_sources());
+    let first = server.catalog().await;
+    server.ctx.store(same_sources());
+    let collision = server.action("server:component_catalog", None).await;
+    assert_eq!(error_code(&collision), ErrorCode::InvalidInput);
+    server.expect_open(&first).await;
+}
+
+#[valtron_test]
+async fn android_core_hello_enables_direction_in_server_action_frames() {
+    let ctx = foundation_core::env::host();
+    let core =
+        NativeCore::builder(NativePlatform::Android, ctx.clone(), ActionRegistry::new()).build();
+    let server = SessionServer::new(ctx, SessionConfig::default());
+    let older = ClientCaps {
+        vocabulary_version: 13,
+        ..ClientCaps::native_current(Platform::Android)
+    };
+    for (hello, has_metadata) in [(core.hello(), true), (client_hello(&older), false)] {
+        let hello = read_frame(&hello, &WireLimits::default()).unwrap();
+        let connection = Connection::from_verified_hello(hello, 7).unwrap().unwrap();
+        assert_eq!(connection.caps().platform, Platform::Android);
+        let mut view = RefStore::new();
+        assert!(view.receive(
+            &server
+                .dispatch(&connection, "server:component_catalog", None)
+                .await
+        ));
+        for (control, action) in [
+            ("focused-command", "server:open_language"),
+            ("language-ar", "server:change_language"),
+        ] {
+            let button = named(&view, control);
+            let id = u32::try_from(button["id"].as_u64().unwrap()).unwrap();
+            let value = button["props"]["VALUE"].as_str().unwrap();
+            assert!(view.receive(
+                &server
+                    .dispatch(&connection, action, Some((id, value)))
+                    .await
+            ));
+        }
+        let root = named(&view, "language-case");
+        assert_eq!(root["props"]["LANG"].as_str(), has_metadata.then_some("ar"));
+        assert_eq!(root["props"]["DIR"].as_str(), has_metadata.then_some("rtl"));
+        assert_eq!(named(&view, "file-command")["text"], "ملف");
+        assert_eq!(named(&view, "private-file-name")["text"], "File");
+    }
+}
+
+async fn named_action(server: &SessionServer, view: &RefStore, name: &str) -> Vec<u8> {
+    let caps = ClientCaps::native_current(Platform::Desktop);
+    let connection = Connection::stateless(caps, MountSurface::Native, 7);
+    named_action_at(server, &connection, view, name).await
+}
+
+async fn named_action_at(
+    server: &SessionServer,
+    connection: &Connection,
+    view: &RefStore,
+    name: &str,
+) -> Vec<u8> {
+    let control = named(view, name);
+    let id = u32::try_from(control["id"].as_u64().unwrap()).unwrap();
+    server
+        .dispatch(
+            connection,
+            control["actions"]["TAP"].as_str().unwrap(),
+            Some((id, control["props"]["VALUE"].as_str().unwrap())),
+        )
+        .await
+}
+
+async fn open_concurrent_case(server: &SessionServer) -> RefStore {
+    let mut view = RefStore::new();
+    assert!(view.receive(&server.action("server:component_catalog", None).await));
+    let opened = named_action(server, &view, "concurrent-list").await;
+    assert!(view.receive(&opened));
+    view
+}
+
+#[valtron_test]
+async fn native_server_updates_keep_the_file_list_and_document_scope() {
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    for files_first in [false, true] {
+        let mut active = open_concurrent_case(&server).await;
+        let independent = open_concurrent_case(&server).await;
+        let original_command = named(&active, "file-command");
+        let original_locale = named(&active, "language-fr");
+        let independent_locale = named(&independent, "language-fr");
+        let id = u32::try_from(original_locale["id"].as_u64().unwrap()).unwrap();
+        let wrong_document = server
+            .action(
+                "server:change_language",
+                Some((id, independent_locale["props"]["VALUE"].as_str().unwrap())),
+            )
+            .await;
+        assert_eq!(error_code(&wrong_document), ErrorCode::InvalidInput);
+
+        let language = named_action(&server, &active, "language-fr").await;
+        let files = named_action(&server, &active, "refresh-file-list").await;
+        if files_first {
+            assert!(active.receive(&files));
+            assert_eq!(named(&active, "file-command")["text"], "File");
+            assert_eq!(named(&active, "next-file")["text"], "Archive");
+            assert!(active.receive(&language));
+        } else {
+            assert!(active.receive(&language));
+            assert_eq!(named(&active, "file-command")["text"], "Fichier");
+            assert_eq!(named(&active, "next-file")["text"], "Notes");
+            assert!(active.receive(&files));
+        }
+        let command = named(&active, "file-command");
+        assert_eq!(command["id"], original_command["id"]);
+        assert_eq!(command["text"], "Fichier");
+        assert_eq!(named(&active, "next-file")["text"], "Archive");
+        assert_eq!(named(&active, "private-file-name")["text"], "File");
+
+        let catalog = named_action(&server, &active, "show-catalog").await;
+        assert!(active.receive(&catalog));
+        let stale = server
+            .action(
+                "server:change_language",
+                Some((id, original_locale["props"]["VALUE"].as_str().unwrap())),
+            )
+            .await;
+        assert_eq!(error_code(&stale), ErrorCode::InvalidInput);
+        assert_eq!(named(&independent, "file-command")["text"], "File");
+        assert_eq!(named(&independent, "next-file")["text"], "Notes");
+    }
+}

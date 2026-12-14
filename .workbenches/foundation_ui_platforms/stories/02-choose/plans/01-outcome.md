@@ -18,7 +18,8 @@ Use a named Boolean value and a disabled flag. Commit one accepted change. Rejec
 
 ## Foundation integration
 
-Use the [existing switch fixture](../../../../../backends/foundation_ui_native/tests/acceptance/choose/mod.rs) as the baseline.
+Keep the [original switch fixture](../../../../../backends/foundation_ui_native/tests/acceptance/choose/mod.rs) as a baseline for the native frame contract.
+Run the scenario from the [Component Explorer settings cases](../../../../../backends/foundation_ui/examples/component_explorer/README.md#open-a-settings-case).
 Map the switch through `foundation_ui_wire`. Bind its named action once in `foundation_ui_runtime`.
 Compare the browser input with each native control. Verify one accepted change and zero changes when locked.
 

@@ -1,7 +1,30 @@
 //! Verify the shared component rules without a host.
 
-use foundation_ui::shared::ui_base::{range_percent, toggle_selection, CheckState};
+use foundation_ui::shared::ui_base::{range_percent, toggle_selection, CheckState, SwitchState};
 use tracing_test::traced_test;
+
+#[test]
+#[traced_test]
+fn switch_accepts_a_new_value_only_when_enabled() {
+    for checked in [false, true] {
+        let mut locked = SwitchState {
+            checked,
+            enabled: false,
+        };
+        assert!(!locked.request(!checked));
+        assert_eq!(locked.checked, checked);
+    }
+
+    let mut setting = SwitchState {
+        checked: false,
+        enabled: true,
+    };
+    assert!(setting.request(true));
+    assert!(setting.checked);
+    assert!(!setting.request(true));
+    assert!(setting.request(false));
+    assert!(!setting.checked);
+}
 
 #[test]
 #[traced_test]
@@ -60,3 +83,11 @@ fn range_percent_scales_interior_values_and_limits_edges() {
         assert!((percent - expected).abs() < f64::EPSILON);
     }
 }
+
+mod whole_number;
+
+mod tabs;
+
+mod rows;
+
+mod recovery;

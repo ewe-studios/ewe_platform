@@ -1,0 +1,207 @@
+//! Serve the explorer from the standard Foundation HTTP host.
+
+use std::sync::Arc;
+
+use foundation_context::{
+    env::{EntropySourceExt, Env},
+    Ctx,
+};
+use foundation_ui_http::{
+    http::{get, native::handlers::static_asset::StaticAssetHandler, shared::app::HttpApp, Serve},
+    serve_view, ActionRegistryRouteHandler, Html, MediaHtmlRoute, Response, ViewError, ViewRequest,
+};
+use foundation_ui_runtime::{
+    action::{ActionResult, Context},
+    state::{install_state_signer, HmacStateSigner, SignerEntry, StateConfig},
+    view::MountedView,
+};
+use foundation_wasm_jsruntime::BROWSER_MODULES;
+
+use crate::{
+    catalog, collection, document as explorer_document, interrupt, language, message, order,
+    settings, visuals, workspace,
+};
+
+pub use crate::document::sessions::SessionConfig;
+
+const ASSETS: &str = "/assets/";
+const RUNTIME: &str = "foundation-ui-bootstrap.js";
+const BROWSER_ENTRY: &str = r"
+const mount = document.getElementById('application');
+await globalThis.FoundationUiBootstrap.createApp({ mount, view: 'explorer' }).boot();
+mount.dataset.ready = 'true';
+";
+
+type ServerError = Box<dyn std::error::Error + Send + Sync>;
+
+/// Wrap the initial view with the standard browser assets.
+#[must_use]
+pub fn document(view: Html) -> Html {
+    foundation_ui_http::document(view, "Component explorer", ASSETS, RUNTIME, BROWSER_ENTRY)
+}
+
+/// Render the case for the current web or native request.
+///
+/// # Errors
+/// Return an error if the server cannot open a document for the request.
+pub fn case_content(
+    request: &ViewRequest,
+    case: language::LanguageCase,
+) -> Result<Html, ViewError> {
+    language::initial_case(&request.render_context(), case)
+        .map_err(|error| ViewError::Render(error.to_string()))
+}
+
+/// Attach this request's native mount to its explorer document.
+/// # Errors
+/// Returns an error if the request has no active language document.
+pub fn capture_native_mount(ctx: &Ctx, mount: MountedView) -> Result<(), ViewError> {
+    explorer_document::capture_mount(ctx, mount)
+        .map_err(|error| ViewError::Render(error.to_string()))
+}
+
+/// Return the browser styles used by the explorer.
+#[must_use]
+pub fn browser_theme() -> String {
+    format!(
+        "{}\n{}",
+        foundation_ui_wire::vocab::CORE_CSS,
+        include_str!("../web/explorer.css")
+    )
+}
+
+/// Register the explorer cases and their scoped actions.
+///
+/// # Errors
+/// Return an error if the action or resource route cannot register.
+pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
+    crate::install(&ctx);
+    explorer_document::install_server(&ctx);
+    if !ctx.contains::<SignerEntry>() {
+        let effects = ctx
+            .get::<Env>()
+            .ok_or(ViewError::MissingService("host environment"))?;
+        let key = effects.entropy().fill_new()?;
+        let signer = HmacStateSigner::new(key, StateConfig::default())?;
+        install_state_signer(&ctx, Arc::new(signer));
+    }
+    let mut app = HttpApp::with_context(ctx);
+    let catalog = MediaHtmlRoute::new(|request: ViewRequest| async move {
+        catalog::initial_catalog(&request.render_context())
+            .map_err(|error| ViewError::Render(error.to_string()))
+    });
+    app.router.at(
+        "/",
+        get(catalog
+            .with_document(document)
+            .with_mounted_view(capture_native_mount)),
+    )?;
+    app.router
+        .mount(ActionRegistryRouteHandler::new(crate::registry::<true>()?))?;
+    for case in language::CASES {
+        let route = MediaHtmlRoute::new(move |request: ViewRequest| async move {
+            case_content(&request, *case)
+        });
+        app.router.at(
+            &format!("/language/{}", case.name),
+            get(route
+                .with_document(document)
+                .with_mounted_view(capture_native_mount)),
+        )?;
+    }
+    mount_frame_cases(&mut app)?;
+    for (path, content) in visuals::ASSETS {
+        app.router
+            .at(path, get(StaticAssetHandler::new(*content, "image/png")))?;
+    }
+    for (name, contents) in BROWSER_MODULES {
+        app.router.at(
+            &format!("{ASSETS}{name}"),
+            get(StaticAssetHandler::new(
+                contents.as_bytes(),
+                "text/javascript",
+            )),
+        )?;
+    }
+    app.router.at(
+        &format!("{ASSETS}theme.css"),
+        get(StaticAssetHandler::new(
+            browser_theme().into_bytes(),
+            "text/css",
+        )),
+    )?;
+    Ok(app)
+}
+
+fn mount_frame_cases(app: &mut HttpApp<Arc<dyn Serve>>) -> Result<(), ServerError> {
+    for case in settings::CASES {
+        mount_frame_case(app, "settings", case.name, *case, settings::initial_frame)?;
+    }
+    for case in order::CASES {
+        mount_frame_case(app, "forms", case.name, *case, order::initial_frame)?;
+    }
+    for case in workspace::CASES {
+        mount_frame_case(app, "workspace", case.name, *case, workspace::initial_frame)?;
+    }
+    for case in collection::CASES {
+        mount_frame_case(
+            app,
+            "collections",
+            case.name,
+            *case,
+            collection::initial_frame,
+        )?;
+    }
+    for case in visuals::CASES {
+        mount_frame_case(app, "visuals", case.name, *case, visuals::initial_frame)?;
+    }
+    for case in interrupt::CASES {
+        mount_frame_case(app, "dialogs", case.name, *case, interrupt::initial_frame)?;
+    }
+    for case in message::CASES {
+        mount_frame_case(app, "messages", case.name, *case, message::initial_frame)?;
+    }
+    Ok(())
+}
+
+fn mount_frame_case<T: Copy + Send + Sync + 'static>(
+    app: &mut HttpApp<Arc<dyn Serve>>,
+    group: &str,
+    name: &str,
+    case: T,
+    render: fn(&Context, T) -> ActionResult,
+) -> Result<(), ServerError> {
+    let path = format!("/{group}/{name}");
+    let frame = format!("{path}/frame");
+    app.router.at(
+        &frame,
+        get(move |ctx, request, connection| {
+            serve_view(ctx, request, connection, move |request| async move {
+                let context = request.render_context();
+                render(&context, case).map_err(|error| ViewError::Render(error.to_string()))?;
+                Ok(Response::frame(context))
+            })
+        }),
+    )?;
+    app.router.at(
+        &path,
+        get(move |ctx, request, connection| {
+            let frame = frame.clone();
+            serve_view(ctx, request, connection, move |_| async move {
+                Ok(Response::html(frame_document(&frame)))
+            })
+        }),
+    )?;
+    Ok(())
+}
+
+fn frame_document(frame_path: &str) -> Html {
+    let entry = format!(
+        r"
+const mount = document.getElementById('application');
+await globalThis.FoundationUiBootstrap.createApp({{ mount, view: 'explorer', initialRoute: '{frame_path}' }}).boot();
+mount.dataset.ready = 'true';
+"
+    );
+    foundation_ui_http::document(Html::new(), "Component explorer", ASSETS, RUNTIME, &entry)
+}

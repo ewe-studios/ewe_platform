@@ -45,6 +45,9 @@ import SwiftUI
     @State var input = ""
     @Environment(\.eweSheetDraft) private var sheetDraft
     var body: some View {
+      rendered.modifier(NodeLanguage(node: n))
+    }
+    private var rendered: AnyView {
       #if os(iOS)
         if n.props[.hidden] != .bool(true), let presentation = screen.presentation(n) {
           return AnyView(presentation.modifier(EweNodeStyle(theme: screen.theme, node: n)))
@@ -58,7 +61,7 @@ import SwiftUI
     private var ordinary: some View {
       let content: AnyView
       switch n.kind {
-      case .stack:
+      case .stack, .segmentedControl:
         let stack: AnyView
         if n.props[.axis] == .axis("Horizontal") {
           stack = AnyView(
@@ -71,7 +74,7 @@ import SwiftUI
               RecordView(screen: screen, n: child)
             })
         }
-        if case .text = n.props[.id] {
+        if case .text = n.props[.id], n.kind == .stack {
           content = AnyView(EweForm { stack })
         } else {
           content = stack
@@ -103,12 +106,14 @@ import SwiftUI
       #endif
       case .image:
         if case .text(let source) = n.props[.source] {
-          content = AnyView(AsyncImage(url: URL(string: source)))
+          content = AnyView(AsyncImage(url: URL(string: source))
+            .accessibilityLabel(n.props[.a11yLabel]?.description ?? ""))
         } else {
           content = AnyView(EmptyView())
         }
       case .button:
-        content = AnyView(Button(n.text ?? "") { screen.sendButton(n, draft: sheetDraft) })
+        content = AnyView(Button(n.text ?? "") { screen.sendButton(n, draft: sheetDraft) }
+          .accessibilityAddTraits(n.props[.checked] == .bool(true) ? .isSelected : []))
       case .submitButton:
         content = AnyView(EweSubmitButton(node: n) { screen.sendButton(n, draft: sheetDraft) })
       case .cancelButton:
@@ -211,7 +216,32 @@ import SwiftUI
     return view
   }
 }
+/// Apply explicit frame settings to this subtree. Unspecified values continue to inherit.
+@MainActor struct NodeLanguage: ViewModifier {
+  let node: NodeRecord
+  func body(content: Content) -> some View {
+    let locale = node.renderLocale
+    let direction = node.renderDirection
+    return content
+      .transformEnvironment(\.locale) { if let locale { $0 = locale } }
+      .transformEnvironment(\.layoutDirection) { if let direction { $0 = direction } }
+  }
+}
+
 extension NodeRecord {
+  var renderLocale: Locale? {
+    guard case .text(let language) = props[.lang], !language.isEmpty else { return nil }
+    return Locale(identifier: language)
+  }
+
+  var renderDirection: LayoutDirection? {
+    switch props[.dir] {
+    case .text("rtl"): .rightToLeft
+    case .text("ltr"): .leftToRight
+    default: nil
+    }
+  }
+
   enum RenderIdentity: Hashable {
     case namedControl(NodeKind, String)
     case instance(ObjectIdentifier)
@@ -219,7 +249,7 @@ extension NodeRecord {
 
   /// Keep a named control mounted when a swap changes its properties.
   var renderIdentity: RenderIdentity {
-    if kind == .textInput || kind == .searchInput || kind == .toggle,
+    if [.textInput, .searchInput, .toggle, .button, .stack, .scroll].contains(kind),
       case .text(let name) = props[.id] {
       return .namedControl(kind, name)
     }

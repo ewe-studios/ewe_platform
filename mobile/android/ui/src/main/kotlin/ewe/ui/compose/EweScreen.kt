@@ -25,14 +25,22 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -88,10 +96,18 @@ internal val NodeRecord.renderIdentity: Any
     get() {
         val name = props[PropId.ID]?.label
         return if (name != null &&
-            (kind == NodeKind.TEXT_INPUT || kind == NodeKind.SEARCH_INPUT || kind == NodeKind.TOGGLE)
+            (kind == NodeKind.TEXT_INPUT || kind == NodeKind.SEARCH_INPUT || kind == NodeKind.TOGGLE ||
+                kind == NodeKind.BUTTON || kind == NodeKind.STACK || kind == NodeKind.SCROLL)
         ) {
             kind to name
         } else id
+    }
+
+internal val NodeRecord.renderDirection: LayoutDirection?
+    get() = when (props[PropId.DIR]?.label) {
+        "rtl" -> LayoutDirection.Rtl
+        "ltr" -> LayoutDirection.Ltr
+        else -> null
     }
 
 private fun NodeRecord.length(key: UShort) = (props[key] as? Property.Length)?.number ?: 0f
@@ -135,9 +151,54 @@ fun NodeView(
     style: ScreenStyle,
     modifier: Modifier = Modifier,
 ) {
-    LayerHost(modifier) {
-        RenderNode(store, bridge, id, style)
+    val focus = remember(store, id) { CommandFocus() }
+    CompositionLocalProvider(LocalCommandFocus provides focus) {
+        LayerHost(modifier) {
+            RenderNode(store, bridge, id, style)
+        }
     }
+}
+
+/** Remember a keyboard command when touch input temporarily clears keyboard focus. */
+internal class CommandFocus {
+    private var command: String? = null
+    private var language: String? = null
+
+    fun remember(name: String?, locale: String?) {
+        command = name
+        language = locale
+    }
+
+    fun forget(name: String) {
+        if (command == name) remember(null, null)
+    }
+
+    fun changed(name: String, locale: String?): Boolean {
+        if (command != name || locale == null || language == locale) return false
+        language = locale
+        return true
+    }
+}
+
+private val LocalCommandFocus = staticCompositionLocalOf<CommandFocus> { error("Missing screen focus") }
+private val LocalRenderLanguage = compositionLocalOf<String?> { null }
+
+@Composable
+private fun Modifier.commandFocus(record: NodeRecord, name: String?, enabled: Boolean): Modifier {
+    val owner = LocalCommandFocus.current
+    if (record.kind != NodeKind.BUTTON || name == null || !enabled) {
+        return onFocusChanged { if (it.isFocused) owner.remember(null, null) }
+    }
+    val language = LocalRenderLanguage.current
+    val input = LocalInputModeManager.current
+    val requester = remember(name) { FocusRequester() }
+    DisposableEffect(owner, name) { onDispose { owner.forget(name) } }
+    LaunchedEffect(owner, name, language) {
+        if (owner.changed(name, language)) {
+            if (!input.requestInputMode(InputMode.Keyboard) || !requester.requestFocus()) owner.forget(name)
+        }
+    }
+    return focusRequester(requester).onFocusChanged { if (it.isFocused) owner.remember(name, language) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
@@ -150,6 +211,29 @@ private fun RenderNode(
     modifier: Modifier = Modifier,
 ) {
     val record = store.record(id) ?: return
+    val language = record.props[PropId.LANG]?.label?.takeIf { it.isNotBlank() }
+    val direction = record.renderDirection ?: LocalLayoutDirection.current
+    val locales = remember(language) { language?.let { LocaleList(it) } }
+    CompositionLocalProvider(
+        LocalLayoutDirection provides direction,
+        LocalRenderLanguage provides (language ?: LocalRenderLanguage.current),
+    ) {
+        ProvideTextStyle(TextStyle(localeList = locales)) {
+            RenderContent(store, bridge, record, style, modifier)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun RenderContent(
+    store: NodeStore,
+    bridge: EventBridge,
+    record: NodeRecord,
+    style: ScreenStyle,
+    modifier: Modifier,
+) {
+    val id = record.id
     val bindings = record.behaviours.sorted().mapNotNull(style.behaviours::get)
     val hidden = record.flag(PropId.HIDDEN)
     if (hidden && bindings.none { it.transition }) return
@@ -165,6 +249,11 @@ private fun RenderNode(
             .sizeProp(record.props[PropId.WIDTH], true)
             .sizeProp(record.props[PropId.HEIGHT], false)
     val name = record.props[PropId.ID]?.label
+    if (record.kind == NodeKind.BUTTON || record.kind == NodeKind.TEXT_INPUT ||
+        record.kind == NodeKind.SEARCH_INPUT || record.kind == NodeKind.TOGGLE
+    ) {
+        m = m.commandFocus(record, name, enabled)
+    }
     val label = record.props[PropId.A11Y_LABEL]?.label
     if (record.kind != NodeKind.TOGGLE) {
         if (name != null) m = m.testTag(name).semantics { testTagsAsResourceId = true }

@@ -54,3 +54,42 @@ The browser uses that text as the submitted value. Verify that translation canno
 ## Independent review check
 
 Pause a render before it joins text. Change the language. Finish the render with one snapshot. Refresh all affected labels on the next render.
+
+## Verify overlapping updates in a native desktop window
+
+Use the focused command and file list in the design above.
+Pause the completed language reply. Let the independent file producer send its real update to the same window.
+Check the file name and command focus before and after each reply.
+Run both arrival orders and keep the ordinary single-action control active.
+
+```mermaid
+sequenceDiagram
+    participant Test as Test fixture
+    participant View as Owned desktop window
+    participant Action as Language action
+    participant Files as File producer
+    Test->>View: Select the new language
+    View->>Action: Run the named action
+    Action-->>Test: Signal that the reply is ready
+    Files-->>View: Send the file update
+    Test->>View: Check the updated list while the reply waits
+    Test-->>Action: Release the reply
+    Action-->>View: Apply the named language update
+    Test->>View: Check the list, language and focus
+```
+
+The two replies can also arrive in the reverse order.
+
+Use the local core's frame listener for Local mode.
+Deliver its frames through a bounded queue and apply them on the window task.
+Keep listener ownership limited to the mounted window. Release it when the window closes.
+Report an invalid frame or a full queue. Keep an existing listener if the caller installed one.
+
+Use the existing server-sent event (SSE) stream for Server mode.
+Hold the selected reply in the reusable server fixture.
+Publish the file update with the same session and verify that delivery reaches the owned window.
+
+On the hosted Windows runner, the first overlap run times out while the live stream is open.
+Run the test service in a separate process to match the ordinary server deployment.
+The parent checks the loopback address and waits for the fixture to stop.
+Keep the same-process fixture available to distinguish a deployment issue from a transport defect.

@@ -6,12 +6,12 @@ use foundation_i18n::RenderLanguage;
 use foundation_ui_traits::{accepts_author_text, AttrName, Html, HtmlTag};
 use foundation_ui_wire::{
     vocab::{is_web_behaviour, shared_behaviour, WEB_EVENTS},
-    AppendChildT, BindActionT, CreateNodeT, EventId, OperationT, SetTextT, UiOperationT,
-    WebElementT, WebOperationT, WebRegisterNodeT, WebSetAttributeT, WebTextT,
+    AppendChildT, BindActionT, CreateNodeT, EventId, NodeKind, OperationT, PropId, SetTextT,
+    UiOperationT, WebElementT, WebOperationT, WebRegisterNodeT, WebSetAttributeT, WebTextT,
 };
 use std::collections::BTreeSet;
 
-fn attr<'a>(html: &'a Html, name: &str) -> Option<&'a str> {
+pub(super) fn attr<'a>(html: &'a Html, name: &str) -> Option<&'a str> {
     html.attributes
         .iter()
         .find(|(key, _)| key.name() == Some(name))
@@ -262,12 +262,8 @@ impl Builder<'_> {
         let core = kind.is_some();
         self.attributes(html, id, core)?;
         let language = self.language.filter(|_| html.accepts_authored_body());
-        if core && children.iter().any(|n| n.text.is_some()) {
-            self.ops
-                .push(ui(UiOperationT::SetText(Box::new(table!(SetTextT {
-                    node_id: id,
-                    text: Some(text_content(&children, language))
-                })))));
+        if core {
+            self.core_text(id, &children, language);
         }
         for child in children {
             let child_id = if child.tag.is_some() {
@@ -289,6 +285,16 @@ impl Builder<'_> {
             }
         }
         Ok(Some(id))
+    }
+
+    fn core_text(&mut self, id: u32, children: &[&Html], language: Option<&RenderLanguage>) {
+        if children.iter().any(|node| node.text.is_some()) {
+            self.ops
+                .push(ui(UiOperationT::SetText(Box::new(table!(SetTextT {
+                    node_id: id,
+                    text: Some(text_content(children, language))
+                })))));
+        }
     }
 
     fn live(&mut self, html: &Html, id: u32) -> Result<(), LowerError> {
@@ -459,6 +465,39 @@ fn text_content(children: &[&Html], language: Option<&RenderLanguage>) -> String
         .iter()
         .filter_map(|child| child.text.as_ref().map(|text| text.resolve(language)))
         .collect()
+}
+
+pub(super) fn refresh_properties(
+    html: &Html,
+    id: u32,
+    kind: NodeKind,
+    tokens: &super::TokenTable,
+    language: Option<&RenderLanguage>,
+) -> Result<Vec<OperationT>, LowerError> {
+    if html
+        .tag
+        .as_ref()
+        .and_then(HtmlTag::name)
+        .and_then(core_kind)
+        != Some(kind)
+    {
+        return Err(LowerError::BadTarget);
+    }
+    let mut builder = Builder {
+        options: LowerOptions { id_base: 0, tokens },
+        language,
+        next_local: 0,
+        used: BTreeSet::new(),
+        ops: Vec::new(),
+        markers: Vec::new(),
+    };
+    builder.attributes(html, id, true)?;
+    builder.ops.retain(
+        |operation| matches!(&operation.ui, UiOperationT::SetProp(prop) if prop.prop != PropId::ID),
+    );
+    let language = language.filter(|_| html.accepts_authored_body());
+    builder.core_text(id, &flattened(&html.children), language);
+    Ok(builder.ops)
 }
 
 pub(super) fn build(

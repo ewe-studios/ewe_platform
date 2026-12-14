@@ -25,11 +25,10 @@ pub(super) fn apply<E: Styled>(
         _ => element,
     };
     if let Some(spacing) = node.spacing() {
-        let spacing: DefiniteLength = match spacing.unit {
-            LengthUnit::Percent => relative(spacing.value / 100.0).into(),
-            _ => px(spacing.value).into(),
-        };
-        element = element.gap(spacing);
+        element = element.gap(inset(spacing));
+    }
+    if let Some(padding) = node.padding() {
+        element = element.p(inset(padding));
     }
 
     for class in node.classes().split_whitespace() {
@@ -76,6 +75,13 @@ pub(super) fn apply<E: Styled>(
         }
     }
     element
+}
+
+fn inset(value: &LengthT) -> DefiniteLength {
+    match value.unit {
+        LengthUnit::Percent => relative(value.value / 100.0),
+        _ => px(value.value).into(),
+    }
 }
 
 fn length(value: &LengthT) -> Length {

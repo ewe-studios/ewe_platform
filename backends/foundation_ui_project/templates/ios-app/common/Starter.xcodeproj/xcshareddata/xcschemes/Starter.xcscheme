@@ -26,9 +26,25 @@
       buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
-      shouldUseLaunchSchemeArgsEnv = "YES">
+      shouldUseLaunchSchemeArgsEnv = "{% if COMPOSED %}NO{% else %}YES{% endif %}">
       <Testables>
-      </Testables>
+{% if COMPOSED %}         <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary"
+               BlueprintIdentifier="BB2000000000000000000006"
+               BuildableName="CounterUITests.xctest" BlueprintName="CounterUITests"
+               ReferencedContainer="container:{{ PROJECT_NAME }}.xcodeproj"/>
+         </TestableReference>
+{% endif %}      </Testables>
+{% if COMPOSED %}      <MacroExpansion>
+         <BuildableReference BuildableIdentifier="primary"
+            BlueprintIdentifier="5605D0C308ED74A66B45D2B8"
+            BuildableName="{{ PROJECT_NAME }}.app" BlueprintName="{{ PROJECT_NAME }}"
+            ReferencedContainer="container:{{ PROJECT_NAME }}.xcodeproj"/>
+      </MacroExpansion>
+      <EnvironmentVariables>
+{% for variable in ["TITLE", "BUTTON", "VALUES", "SERVER"] %}         <EnvironmentVariable key="EWE_COUNTER_{{ variable }}" value="$(EWE_COUNTER_{{ variable }})" isEnabled="YES"/>
+{% endfor %}      </EnvironmentVariables>
+{% endif %}
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"

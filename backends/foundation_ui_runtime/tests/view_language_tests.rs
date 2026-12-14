@@ -1,15 +1,22 @@
 use std::{
     borrow::Cow,
     sync::{
-        atomic::{AtomicUsize, Ordering},
         Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
     },
 };
 
+#[cfg(not(target_family = "wasm"))]
+use std::{
+    sync::mpsc::{Receiver, Sender, channel},
+    thread,
+    time::Duration,
+};
+
 use foundation_context::Ctx;
-use foundation_i18n::{text, Message, MessageKey, RenderLanguage, Resolver};
+use foundation_i18n::{Message, MessageKey, RenderLanguage, Resolver, text};
 use foundation_ui_runtime::{
-    action::{prepare_messages, Context},
+    action::{Context, prepare_messages},
     html, html_swap,
     view::full_view,
 };
@@ -17,7 +24,7 @@ use foundation_ui_wire::{
     MountSurface, PlacementKind, PropId, PropValueT, SelectorKind, UiOperationT, WebOperationT,
 };
 
-use super::support::{test_ctx, WALL};
+use super::support::{WALL, test_ctx};
 
 #[derive(Default)]
 struct FileCatalog {
@@ -181,34 +188,101 @@ fn named_swaps_use_one_language_snapshot_each() {
         Arc::new(ReplacingCatalog(Mutex::new(Some(base.clone())))),
     ));
     for expected in ["Fichier", "File"] {
-        let render = Context::for_render_on(base.clone(), MountSurface::Native);
-        html_swap! {
-            "#file-command", &render, render.receiver(),
-            <Button id="file-command" a11y_label="File" on:tap="host:File">File</Button>
+        verify_named_command(&base, expected);
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+struct RenderGate {
+    entered: Sender<()>,
+    release: Receiver<()>,
+}
+
+#[cfg(not(target_family = "wasm"))]
+struct PausedCatalog(Mutex<Option<RenderGate>>);
+
+#[cfg(not(target_family = "wasm"))]
+impl Resolver for PausedCatalog {
+    fn pattern(&self, language: &str, message: MessageKey) -> Option<Cow<'_, str>> {
+        assert_eq!(message.source(), "File");
+        let gate = self.0.lock().unwrap().take();
+        if let Some(gate) = gate {
+            gate.entered
+                .send(())
+                .expect("Signal that rendering started");
+            gate.release
+                .recv_timeout(RENDER_GATE_TIMEOUT)
+                .expect("Release the render gate");
         }
-        .unwrap();
-        let messages = prepare_messages(&base, render.into_receiver().drain()).unwrap();
-        let UiOperationT::Place(frame) = &messages[0].operation.as_ref().unwrap().ui else {
-            panic!("expected the named swap");
-        };
-        assert_eq!(frame.kind, PlacementKind::Swap);
-        let target = frame.target.as_ref().unwrap();
-        assert_eq!(target.kind, SelectorKind::Id);
-        assert_eq!(target.text.as_deref(), Some("file-command"));
-        let operations = frame.operations.as_ref().unwrap();
-        assert!(operations.iter().any(|op| matches!(
-            &op.ui,
-            UiOperationT::SetText(text) if text.text.as_deref() == Some(expected)
-        )));
-        assert!(operations.iter().any(|op| matches!(
-            &op.ui,
-            UiOperationT::SetProp(prop) if prop.prop == PropId::A11Y_LABEL
-              && matches!(&prop.value, PropValueT::Text(text) if text.v.as_deref() == Some(expected))
-        )));
-        assert!(operations.iter().any(|op| matches!(
-            &op.ui,
-            UiOperationT::BindAction(action) if action.action.as_deref() == Some("host:File")
-        )));
+        (language == "fr").then_some(Cow::Borrowed("Fichier"))
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+const RENDER_GATE_TIMEOUT: Duration = Duration::from_secs(3);
+
+fn verify_named_command(base: &Ctx, expected: &str) {
+    let render = Context::for_render_on(base.clone(), MountSurface::Native);
+    html_swap! {
+        "#file-command", &render, render.receiver(),
+        <Button id="file-command" a11y_label="File" on:tap="host:File">File</Button>
+    }
+    .unwrap();
+    let messages = prepare_messages(base, render.into_receiver().drain()).unwrap();
+    let UiOperationT::Place(frame) = &messages[0].operation.as_ref().unwrap().ui else {
+        panic!("expected the named swap");
+    };
+    assert_eq!(frame.kind, PlacementKind::Swap);
+    let target = frame.target.as_ref().unwrap();
+    assert_eq!(target.kind, SelectorKind::Id);
+    assert_eq!(target.text.as_deref(), Some("file-command"));
+    let operations = frame.operations.as_ref().unwrap();
+    assert!(operations.iter().any(|op| matches!(
+        &op.ui,
+        UiOperationT::SetText(text) if text.text.as_deref() == Some(expected)
+    )));
+    assert!(operations.iter().any(|op| matches!(
+        &op.ui,
+        UiOperationT::SetProp(prop) if prop.prop == PropId::A11Y_LABEL
+          && matches!(&prop.value, PropValueT::Text(text) if text.v.as_deref() == Some(expected))
+    )));
+    assert!(operations.iter().any(|op| matches!(
+        &op.ui,
+        UiOperationT::BindAction(action) if action.action.as_deref() == Some("host:File")
+    )));
+}
+
+// WHY: The language can change during a render.
+// WHAT: The paused swap uses its original snapshot. The next swap uses the new language.
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn overlapping_named_swaps_use_one_language_snapshot_each() {
+    for ((before, initial), (after, updated)) in [
+        (("fr", "Fichier"), ("en", "File")),
+        (("en", "File"), ("fr", "Fichier")),
+    ] {
+        let (base, _) = test_ctx(WALL);
+        let (entered, rendering) = channel();
+        let (resume, release) = channel();
+        let catalog = Arc::new(PausedCatalog(Mutex::new(Some(RenderGate {
+            entered,
+            release,
+        }))));
+        base.store(RenderLanguage::new(before, 1, catalog));
+        thread::scope(|threads| {
+            let frame = threads.spawn(|| verify_named_command(&base, initial));
+            rendering
+                .recv_timeout(RENDER_GATE_TIMEOUT)
+                .expect("Wait for the first text lookup");
+            base.store(RenderLanguage::new(
+                after,
+                2,
+                Arc::new(FileCatalog::default()),
+            ));
+            resume.send(()).expect("Resume the original render");
+            frame.join().expect("Verify the original render");
+        });
+        verify_named_command(&base, updated);
     }
 }
 

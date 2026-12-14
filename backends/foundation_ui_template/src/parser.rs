@@ -1065,6 +1065,8 @@ fn check_core_property(cursor: &Cursor, tag: &str, name: &str, span: Span) -> Pa
             | "hidden"
             | "key"
             | "id"
+            | "lang"
+            | "dir"
             | "a11y_label"
             | "color"
             | "font"
@@ -1104,6 +1106,7 @@ fn check_core_property(cursor: &Cursor, tag: &str, name: &str, span: Span) -> Pa
             "start, center, end or stretch"
         }
         "axis" if !matches!(value.as_str(), "vertical" | "horizontal") => "vertical or horizontal",
+        "dir" if !matches!(value.as_str(), "ltr" | "rtl") => "ltr or rtl",
         "enabled" | "checked" | "hidden" if !matches!(value.as_str(), "true" | "false") => {
             "true or false"
         }

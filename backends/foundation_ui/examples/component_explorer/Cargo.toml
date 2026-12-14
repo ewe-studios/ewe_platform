@@ -1,0 +1,73 @@
+[package]
+name = "component_explorer"
+version = "0.1.0"
+default-run = "component_explorer"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+default = ["server"]
+server = ["dep:foundation_core", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime"]
+desktop = ["dep:foundation_core", "dep:foundation_netio", "dep:foundation_resources", "foundation_ui_native/desktop"]
+
+desktop-acceptance = ["desktop", "server", "foundation_ui_native/desktop-test-control", "foundation_ui_native/test-infrastructure"]
+
+overlap-acceptance = ["server", "foundation_ui_native/test-infrastructure"]
+
+[dependencies]
+foundation_context.workspace = true
+foundation_errstacks.workspace = true
+foundation_i18n = { workspace = true, features = ["context"] }
+foundation_ui = { workspace = true, features = ["components"] }
+foundation_ui_runtime.workspace = true
+foundation_ui_wire.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_core = { workspace = true, optional = true }
+foundation_ui_http = { workspace = true, optional = true }
+foundation_wasm_jsruntime = { workspace = true, optional = true }
+
+[target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))'.dependencies]
+foundation_netio = { workspace = true, optional = true }
+foundation_resources = { workspace = true, optional = true }
+foundation_ui_native = { workspace = true, optional = true }
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+foundation_browser.workspace = true
+foundation_core.workspace = true
+foundation_ui_native.workspace = true
+foundation_ui_wire = { workspace = true, features = ["reference"] }
+serde_json.workspace = true
+
+[build-dependencies]
+foundation_i18n_build.workspace = true
+
+[[bin]]
+name = "component_explorer"
+path = "src/bin/server.rs"
+required-features = ["server"]
+
+[[bin]]
+name = "component_explorer_desktop"
+path = "src/bin/desktop.rs"
+required-features = ["desktop"]
+
+[[test]]
+name = "acceptance"
+path = "tests/acceptance/mod.rs"
+
+[[test]]
+name = "integration"
+path = "tests/integration/mod.rs"
+
+[[test]]
+name = "desktop_acceptance"
+path = "tests/acceptance/desktop.rs"
+harness = false
+test = false
+required-features = ["desktop-acceptance"]
+
+[lints]
+workspace = true

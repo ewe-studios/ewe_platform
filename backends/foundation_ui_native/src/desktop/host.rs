@@ -1,23 +1,43 @@
 //! Render a Foundation view in a native desktop window.
 
-use std::{cell::Cell, collections::BTreeMap, future::Future, path::Path, rc::Rc, sync::Arc};
+use std::{
+    cell::Cell,
+    collections::{BTreeMap, BTreeSet},
+    future::Future,
+    num::NonZeroUsize,
+    path::Path,
+    rc::Rc,
+    sync::Arc,
+};
+
+#[cfg(feature = "desktop-test-control")]
+mod control;
+#[cfg(feature = "desktop-test-control")]
+pub use control::{DesktopControl, DesktopReplyHold};
+
+mod push;
 
 use super::{
-    stream::stream_error, style, verify_reply_frame, DesktopError, DesktopNode, DesktopStreams,
-    DesktopUpdate, DesktopView,
+    stream::stream_error, style, verify_reply_frame, DesktopDirection, DesktopError, DesktopNode,
+    DesktopStreams, DesktopUpdate, DesktopView,
 };
 use crate::{EventInput, HostTransport, NativeCore, NativePlatform};
+use foundation_core::valtron::Pipe;
 use foundation_resources::BundledLaunchAssets;
 pub use foundation_theme::GeneratedTheme;
 use foundation_theme::NativeUtilities;
+use foundation_ui::{
+    gpui::{tab_button, SwitchView},
+    shared::ui_base::SwitchState,
+};
 use foundation_ui_runtime::action::{ActionRef, Origin};
-use foundation_ui_wire::{Axis, NodeKind, OwnedFrame, Platform, WireLimits};
+use foundation_ui_wire::{Alignment, Axis, NodeKind, OwnedFrame, Platform, WireLimits};
 use futures_util::StreamExt as _;
 use gpui::{
     div, img, relative, AnyElement, AppContext as _, BackgroundExecutor, Context, Entity, Image,
     ImageFormat, InteractiveElement, IntoElement, KeyBinding, ObjectFit, ParentElement, QuitMode,
-    Render, RenderImage, Rgba, Role, StatefulInteractiveElement, Styled, StyledImage, Task,
-    Toggled, Window, WindowAppearance,
+    Render, RenderImage, Rgba, Role, StatefulInteractiveElement, Styled, StyledImage, Task, Window,
+    WindowAppearance,
 };
 
 pub use gpui::{point, px, size, Bounds, TitlebarOptions, WindowBounds, WindowOptions};
@@ -30,6 +50,9 @@ pub struct LaunchAssets {
     background: [Rgba; 2],
     label: String,
     image_paths: Option<ImagePathLookup>,
+    push_queue_capacity: usize,
+    #[cfg(feature = "desktop-test-control")]
+    test_scenario: Option<control::Scenario>,
 }
 
 type ImagePathLookup = Rc<dyn Fn(&str) -> Option<Arc<Path>>>;
@@ -47,6 +70,9 @@ impl LaunchAssets {
             background: [gpui::rgb(bundle.light), gpui::rgb(bundle.dark)],
             label: label.into(),
             image_paths: None,
+            push_queue_capacity: Pipe::<Vec<u8>>::DEFAULT_DEPTH,
+            #[cfg(feature = "desktop-test-control")]
+            test_scenario: None,
         }
     }
 
@@ -59,6 +85,15 @@ impl LaunchAssets {
         lookup: impl Fn(&str) -> Option<Arc<Path>> + 'static,
     ) -> Self {
         self.image_paths = Some(Rc::new(lookup));
+        self
+    }
+
+    /// Set the maximum number of queued local frames.
+    ///
+    /// The default is the standard Foundation pipe depth of four frames.
+    #[must_use]
+    pub fn with_push_queue_capacity(mut self, capacity: NonZeroUsize) -> Self {
+        self.push_queue_capacity = capacity.get();
         self
     }
 
@@ -332,11 +367,25 @@ fn run_window<F>(
 where
     F: Future<Output = Result<Content, DesktopError>>,
 {
+    #[cfg(feature = "desktop-test-control")]
+    let (launch, options, test_scenario) = launch.take_scenario(options);
+    #[cfg(feature = "desktop-test-control")]
+    let activate = test_scenario.is_none();
+    #[cfg(not(feature = "desktop-test-control"))]
+    let activate = true;
     let result = Rc::new(Cell::new(None));
     let open_result = Rc::clone(&result);
     let utilities = theme.native_utilities();
     drop(theme);
-    gpui_platform::application()
+    let application = gpui_platform::application();
+    #[cfg(all(feature = "desktop-test-control", target_os = "macos"))]
+    let application = if activate {
+        application
+    } else {
+        // On macOS this chooses Accessory before AppKit completes application startup.
+        application.with_windowing(gpui::WindowingRequest::Headless)
+    };
+    application
         .with_quit_mode(QuitMode::LastWindowClosed)
         .run(move |cx| {
             cx.bind_keys([
@@ -387,19 +436,28 @@ where
                     }
                 };
                 open_result.set(Some(Ok(())));
-                cx.update(|cx| cx.activate(true));
+                if activate {
+                    cx.update(|cx| cx.activate(true));
+                }
                 let content = pending(cx.background_executor().clone()).await;
                 let outcome = match content {
                     Ok(content) => {
                         let _closed_window = window.update(cx, |view, window, cx| {
                             let utilities = Rc::clone(&view.utilities);
+                            let local_core =
+                                content.local_images.then(|| content.core.clone()).flatten();
                             let paths = if content.local_images {
                                 launch.image_paths
                             } else {
                                 None
                             };
                             let surface = content.mount(utilities, paths, cx);
-                            surface.update(cx, |surface, cx| surface.reconcile_streams(window, cx));
+                            surface.update(cx, |surface, cx| {
+                                surface.local_pushes = local_core.and_then(|core| {
+                                    push::attach(core, launch.push_queue_capacity, window, cx)
+                                });
+                                surface.reconcile_streams(window, cx);
+                            });
                             view.content = Some(surface);
                             cx.notify();
                         });
@@ -413,6 +471,11 @@ where
                         Err(error)
                     }
                 };
+                #[cfg(feature = "desktop-test-control")]
+                if let Some(run) = test_scenario {
+                    control::finish(run, window, cx, outcome, &open_result).await;
+                    return;
+                }
                 open_result.set(Some(outcome));
             })
             .detach();
@@ -465,7 +528,11 @@ impl Content {
                 image_paths: None,
                 inputs: BTreeMap::new(),
                 focus: BTreeMap::new(),
+                button_focus: BTreeMap::new(),
                 focused_once: false,
+                local_pushes: None,
+                #[cfg(feature = "desktop-test-control")]
+                reply_gate: None,
                 pending: false,
                 error: None,
                 streams: None,
@@ -489,7 +556,11 @@ impl Content {
             image_paths,
             inputs: BTreeMap::new(),
             focus: BTreeMap::new(),
+            button_focus: BTreeMap::new(),
             focused_once: false,
+            local_pushes: None,
+            #[cfg(feature = "desktop-test-control")]
+            reply_gate: None,
             pending: false,
             error: None,
             streams: self.streams,
@@ -515,7 +586,11 @@ struct Surface {
     image_paths: Option<ImagePathLookup>,
     inputs: BTreeMap<u32, String>,
     focus: BTreeMap<u32, gpui::FocusHandle>,
+    button_focus: BTreeMap<ButtonFocusKey, gpui::FocusHandle>,
     focused_once: bool,
+    local_pushes: Option<push::MountedPushes>,
+    #[cfg(feature = "desktop-test-control")]
+    reply_gate: Option<control::ReplyGate>,
     pending: bool,
     error: Option<String>,
     streams: Option<Rc<DesktopStreams>>,
@@ -547,9 +622,17 @@ impl Surface {
         };
         self.pending = true;
         self.error = None;
+        #[cfg(feature = "desktop-test-control")]
+        let reply_gate = self.reply_gate.take();
         cx.notify();
         cx.spawn_in(window, async move |surface, cx| {
             let response = DesktopUpdate::from_event(&core, reference, event).await;
+            #[cfg(feature = "desktop-test-control")]
+            if response.is_ok() {
+                if let Some(gate) = reply_gate {
+                    gate.wait_for_release().await;
+                }
+            }
             let _closed_surface = surface.update_in(cx, |surface, window, cx| {
                 if !surface.is_mounted() {
                     return;
@@ -599,7 +682,7 @@ impl Surface {
 
     fn submit_input(
         &mut self,
-        id: u32,
+        event: &EventInput,
         submit: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -607,16 +690,12 @@ impl Surface {
         let Some(reference) = submit else {
             return;
         };
-        let value = self.input_value(id);
+        let value = self.input_value(event.node_id);
         self.activate(
             reference,
             EventInput {
-                node_id: id,
-                event_name: "submit".to_owned(),
                 value,
-                checked: false,
-                parent_node: 0,
-                state: Vec::new(),
+                ..event.clone()
             },
             window,
             cx,
@@ -634,6 +713,7 @@ impl Surface {
         self.view.apply(update, mount)?;
         if replaces_surface {
             self.regions.clear();
+            self.button_focus.clear();
         } else {
             self.regions.retain(|name, region| {
                 self.view
@@ -759,6 +839,14 @@ impl Render for Surface {
         for id in &inputs {
             self.focus.entry(*id).or_insert_with(|| cx.focus_handle());
         }
+        let mut buttons = BTreeSet::new();
+        collect_button_keys(self.view.root(), &mut buttons);
+        self.button_focus.retain(|key, _| buttons.contains(key));
+        for key in buttons {
+            self.button_focus
+                .entry(key)
+                .or_insert_with(|| cx.focus_handle().tab_stop(true));
+        }
         if !self.focused_once {
             if let Some(handle) = inputs.first().and_then(|id| self.focus.get(id)) {
                 window.focus(handle, cx);
@@ -768,7 +856,13 @@ impl Render for Surface {
         div()
             .relative()
             .size_full()
-            .children(element(self.view.root(), self, dark_appearance(window), cx))
+            .children(element(
+                self.view.root(),
+                self,
+                dark_appearance(window),
+                DesktopDirection::default(),
+                cx,
+            ))
             .children(self.error.as_deref().map(render_error))
     }
 }
@@ -795,11 +889,13 @@ fn element(
     node: &DesktopNode,
     surface: &Surface,
     dark: bool,
+    inherited_direction: DesktopDirection,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
     if node.is_hidden() {
         return None;
     }
+    let direction = node.direction().unwrap_or(inherited_direction);
     if node.kind() == NodeKind::OVERLAY {
         if node.children().iter().all(DesktopNode::is_hidden) {
             return None;
@@ -822,7 +918,7 @@ fn element(
                 .children(
                     node.children()
                         .iter()
-                        .filter_map(|child| element(child, surface, dark, cx)),
+                        .filter_map(|child| element(child, surface, dark, direction, cx)),
                 )
                 .into_any_element(),
         );
@@ -852,7 +948,7 @@ fn element(
             card.children(
                 node.children()
                     .iter()
-                    .filter_map(|child| element(child, surface, dark, cx)),
+                    .filter_map(|child| element(child, surface, dark, direction, cx)),
             )
             .into_any_element(),
         );
@@ -862,6 +958,10 @@ fn element(
     }
     // Foundation allocates the numeric handle. Use it as the internal identity only.
     let mut view = div().id(node.id() as usize);
+    view = match direction {
+        DesktopDirection::LeftToRight => view.text_left(),
+        DesktopDirection::RightToLeft => view.text_right(),
+    };
     if let Some(name) = node.name() {
         view = view.accessibility_id(name.to_owned());
     }
@@ -890,6 +990,7 @@ fn element(
         };
         let change = node.change_action().map(str::to_owned);
         let submit = node.submit_action().map(str::to_owned);
+        let submit_event = node.text_input_event("submit");
         let mut field = style::apply(
             view.px_3()
                 .py_2()
@@ -926,7 +1027,7 @@ fn element(
                 let name = key.keystroke.key.as_str();
                 match name {
                     "enter" => {
-                        view.submit_input(id, submit.clone(), window, cx);
+                        view.submit_input(&submit_event, submit.clone(), window, cx);
                         cx.stop_propagation();
                     }
                     "backspace" => {
@@ -960,7 +1061,10 @@ fn element(
         }
         return Some(field.into_any_element());
     }
-    if matches!(node.kind(), NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON) {
+    if matches!(
+        node.kind(),
+        NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON | NodeKind::CANCEL_BUTTON
+    ) {
         let text = node.text().unwrap_or_default();
         let mut button = style::apply(
             view.px_3()
@@ -973,15 +1077,25 @@ fn element(
             dark,
         )
         .role(Role::Button)
+        .aria_disabled(!node.is_enabled())
         .aria_label(node.label().unwrap_or(text).to_owned())
         .child(text.to_owned());
-        let field = if node.kind() == NodeKind::SUBMIT_BUTTON {
+        if let Some(selected) = node.tab_selected() {
+            button = tab_button(button, selected);
+        }
+        if let Some(handle) = surface.button_focus.get(&ButtonFocusKey::from(node)) {
+            button = button
+                .track_focus(handle)
+                .focus_visible(|style| style.border_color(gpui::rgb(0x0041_69E1)));
+        }
+        let field = if node.kind() == NodeKind::SUBMIT_BUTTON && node.is_enabled() {
             find_input_in_parent(surface.view.root(), node.parent())
         } else {
             None
         };
         if let Some(field) = field {
-            let field_id = field.id();
+            let key_event = field.text_input_event("submit");
+            let click_event = key_event.clone();
             let submit = field.submit_action().map(str::to_owned);
             let click_submit = submit.clone();
             let key_submit = submit;
@@ -989,19 +1103,18 @@ fn element(
                 .cursor_pointer()
                 .focusable()
                 .on_click(cx.listener(move |view, _, window, cx| {
-                    view.submit_input(field_id, click_submit.clone(), window, cx);
+                    view.submit_input(&click_event, click_submit.clone(), window, cx);
                 }))
                 .on_key_down(
                     cx.listener(move |view, key: &gpui::KeyDownEvent, window, cx| {
                         if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
-                            view.submit_input(field_id, key_submit.clone(), window, cx);
+                            view.submit_input(&key_event, key_submit.clone(), window, cx);
                             cx.stop_propagation();
                         }
                     }),
                 );
-        } else if let Some((reference, event)) = node
-            .tap_action()
-            .filter(|_| !surface.pending && surface.core.is_some())
+        } else if let Some((reference, event)) =
+            node.tap_action().filter(|_| surface.core.is_some())
         {
             let click_reference = reference.to_owned();
             let click_event = event.clone();
@@ -1024,6 +1137,24 @@ fn element(
         return Some(button.into_any_element());
     }
     let mut view = style::apply(view, node, &surface.utilities, dark);
+    if matches!(
+        node.kind(),
+        NodeKind::NAVIGATION_TITLE | NodeKind::SHEET_TITLE
+    ) {
+        let text = node.text().unwrap_or_default();
+        let (level, view) = if node.kind() == NodeKind::NAVIGATION_TITLE {
+            (1, view.text_xl())
+        } else {
+            (2, view.text_lg())
+        };
+        return Some(
+            view.role(Role::Heading)
+                .aria_level(level)
+                .aria_label(node.label().unwrap_or(text).to_owned())
+                .child(text.to_owned())
+                .into_any_element(),
+        );
+    }
     if node.kind() == NodeKind::TEXT {
         let text = node.text().unwrap_or_default();
         return Some(
@@ -1037,11 +1168,19 @@ fn element(
     if let Some(label) = node.label() {
         view = view.role(Role::Group).aria_label(label.to_owned());
     }
+    if node.kind() == NodeKind::SCROLL {
+        view = view.flex_1().min_h_0().overflow_y_scroll();
+    }
     let view = view.flex();
-    let view = if node.axis() == Axis::Horizontal {
-        view.flex_row()
-    } else {
-        view.flex_col()
+    let view = match (node.axis(), direction) {
+        (Axis::Horizontal, DesktopDirection::LeftToRight) => view.flex_row(),
+        (Axis::Horizontal, DesktopDirection::RightToLeft) => view.flex_row_reverse(),
+        (_, DesktopDirection::LeftToRight) => view.flex_col(),
+        (_, DesktopDirection::RightToLeft) => match node.alignment() {
+            Some(Alignment::Start) => view.flex_col().items_end(),
+            Some(Alignment::End) => view.flex_col().items_start(),
+            _ => view.flex_col(),
+        },
     };
     if let Some(region) = node.name().and_then(|name| surface.regions.get(name)) {
         return Some(view.child(region.surface.clone()).into_any_element());
@@ -1051,7 +1190,7 @@ fn element(
             .children(
                 node.children()
                     .iter()
-                    .filter_map(|child| element(child, surface, dark, cx)),
+                    .filter_map(|child| element(child, surface, dark, direction, cx)),
             )
             .into_any_element(),
     )
@@ -1063,72 +1202,75 @@ fn render_switch(
     dark: bool,
     cx: &Context<Surface>,
 ) -> AnyElement {
-    // Keep a named switch focused when a swap gives it a new wire identifier.
-    let view = if let Some(name) = node.name() {
-        div()
-            .id(format!("foundation-switch-{name}"))
-            .accessibility_id(name.to_owned())
-    } else {
-        div().id(node.id() as usize)
-    };
     let label = node.label().or_else(|| node.text()).unwrap_or_default();
-    let track_color = match (node.is_checked(), dark) {
-        (true, _) => 0x0024_5CCC,
-        (false, true) => 0x0059_5D67,
-        (false, false) => 0x0062_6570,
-    };
-    let mut track = div()
-        .flex()
-        .items_center()
-        .w(px(40.0))
-        .h(px(24.0))
-        .p(px(2.0))
-        .rounded_full()
-        .bg(gpui::rgb(track_color));
-    if node.is_checked() {
-        track = track.justify_end();
-    }
-    let track = track.child(div().size(px(20.0)).rounded_full().bg(gpui::white()));
-    let mut control = style::apply(
-        view.flex()
-            .items_center()
-            .gap_2()
-            .px_2()
-            .py_1()
-            .rounded_md()
-            .border_2()
-            .border_color(gpui::transparent_black()),
-        node,
-        &surface.utilities,
+    let presentation = SwitchView {
+        identity: node.name().map_or_else(
+            || (node.id() as usize).into(),
+            |name| format!("foundation-switch-{name}").into(),
+        ),
+        name: node.name(),
+        accessibility_label: label,
+        title: node.text().unwrap_or(label),
+        state: SwitchState {
+            checked: node.is_checked(),
+            enabled: node.is_enabled(),
+        },
         dark,
-    )
-    .role(Role::Switch)
-    .aria_label(label.to_owned())
-    .aria_toggled(if node.is_checked() {
-        Toggled::True
-    } else {
-        Toggled::False
-    })
-    .aria_disabled(!node.is_enabled())
-    .child(node.text().unwrap_or(label).to_owned())
-    .child(track);
-    if node.is_enabled() {
+    };
+    let mut control = style::apply(presentation.render(), node, &surface.utilities, dark);
+    if let Some(handle) = surface.button_focus.get(&ButtonFocusKey::from(node)) {
+        control = control.track_focus(handle);
+    }
+    if let Some((reference, event)) = node.switch_action().filter(|_| surface.core.is_some()) {
+        let click_reference = reference.to_owned();
+        let key_reference = click_reference.clone();
+        let click_event = event.clone();
         control = control
-            .focusable()
-            .tab_stop(true)
-            .focus_visible(|style| style.border_color(gpui::rgb(0x0041_69E1)));
-        if let Some((reference, event)) = node.switch_action().filter(|_| surface.core.is_some()) {
-            let reference = reference.to_owned();
-            control = control
-                .cursor_pointer()
-                .on_click(cx.listener(move |view, _, window, cx| {
-                    view.activate(reference.clone(), event.clone(), window, cx);
-                }));
-        }
-    } else {
-        control = control.opacity(0.6);
+            .cursor_pointer()
+            .on_click(cx.listener(move |view, _, window, cx| {
+                view.activate(click_reference.clone(), click_event.clone(), window, cx);
+            }))
+            .on_key_down(
+                cx.listener(move |view, key: &gpui::KeyDownEvent, window, cx| {
+                    if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
+                        view.activate(key_reference.clone(), event.clone(), window, cx);
+                        cx.stop_propagation();
+                    }
+                }),
+            );
     }
     control.into_any_element()
+}
+
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum ButtonFocusKey {
+    Named(String),
+    Unnamed(u32),
+}
+
+impl From<&DesktopNode> for ButtonFocusKey {
+    fn from(node: &DesktopNode) -> Self {
+        node.name().map_or(Self::Unnamed(node.id()), |name| {
+            Self::Named(name.to_owned())
+        })
+    }
+}
+
+fn collect_button_keys(node: &DesktopNode, out: &mut BTreeSet<ButtonFocusKey>) {
+    if node.is_hidden() {
+        return;
+    }
+    if node.is_enabled()
+        && (node.kind() == NodeKind::SUBMIT_BUTTON
+            || (matches!(node.kind(), NodeKind::BUTTON | NodeKind::CANCEL_BUTTON)
+                && node.tap_action().is_some())
+            || (node.kind() == NodeKind::TOGGLE && node.change_action().is_some()))
+    {
+        out.insert(ButtonFocusKey::from(node));
+    }
+    for child in node.children() {
+        collect_button_keys(child, out);
+    }
 }
 
 fn collect_input_ids(node: &DesktopNode, out: &mut Vec<u32>) {

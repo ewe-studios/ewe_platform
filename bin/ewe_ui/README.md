@@ -64,9 +64,21 @@ The generator writes shared Rust code in `application` and makes a directory for
 It records the name, shared directory, and mobile settings in `ewe-ui.toml`.
 If you choose the on-device host, the generator adds a Rust library for the mobile platforms.
 
+## Test the generated counter
+
+See `application/TESTING.md` for commands that match the selected hosts.
+Run the unit and integration suites without a device.
+
+```sh
+cargo test --manifest-path application/Cargo.toml --test units
+cargo test --manifest-path application/Cargo.toml --test integration
+```
+
+Run each acceptance test explicitly. The driver checks zero, presses Increment twice and captures all three results.
+
 ## Build and run
 
-- For the web, install Cargo, the WebAssembly target, the wasm-bindgen tools, and npm. Find the output in `web/dist`.
+- For the web, install Cargo, the WebAssembly target and the wasm-bindgen tools. Find the output in `web/dist`.
 - For Android, install the Android software development kit and Java. Use the Gradle command in the generated project.
 - For iOS, install Xcode on macOS. Add the iOS version that the simulator needs.
 - For an on-device project, install the Rust targets for your platforms. On Android, install the native development kit and cargo-ndk.

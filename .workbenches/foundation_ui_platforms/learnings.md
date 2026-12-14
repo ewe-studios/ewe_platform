@@ -166,3 +166,144 @@ See [issue 2223](https://github.com/ewe-studios/ewe_platform/issues/2223).
 ## Worker hosts
 
 The shell can find the OrbStack client even when Docker selects Kiri. Check the executable and socket before local container work.
+
+## Render each language case with one snapshot
+
+`html!` marks authored literals so the renderer can apply the catalog. A detached snapshot only changes calls that receive it.
+Give a full frame and its named updates a render context with the selected language. Reuse the action receiver for the resulting operations.
+An initial HTTP request has its own context. Give that context the same snapshot before it selects the HTML or frame output.
+Keep file names as runtime text. Use `text!` for full messages with parameters and for dynamic case titles.
+Store an explicit language choice separately from the initial case language.
+A direct visit sets the case default. Navigation through the catalog keeps the current view's choice.
+The two French fallback cases omit specific messages. The normal catalog still contains those translations.
+
+A named browser swap can remove the focused button. Carry focus only to the enabled replacement with the same name and control role.
+Keep the current focus when it belongs to another control. Removed or disabled buttons leave the focus to the host.
+
+On Xcode 27, Apple Device Hub displays the iOS simulator. Select the explorer simulator by its exact device name.
+Place the scroll container inside the navigation stack. This keeps the content near the top of a narrow screen.
+
+The standard browser build expects static binding imports in application entries. It rejects the bootstrap's computed module import.
+Use the generated binding pattern and the shared application runtime. See [issue 2251](https://github.com/ewe-studios/ewe_platform/issues/2251).
+
+UniFFI preparation can fail when its template processor traverses the linked Cargo registry.
+The iOS fixture uses the same crate source through a direct path. The assigned Cargo home and target remain in use. See [issue 2101](https://github.com/ewe-studios/ewe_platform/issues/2101).
+
+Cargo checks the package tree when the catalog build watches its root directory.
+Remove the temporary nested browser target link after packaging. See [issue 2257](https://github.com/ewe-studios/ewe_platform/issues/2257).
+
+The Android device manager can include the SDK version twice in the system image path.
+Check that the fixture image path resolves under its selected SDK. See [issue 2258](https://github.com/ewe-studios/ewe_platform/issues/2258).
+
+## Carry the language and direction with the view
+
+The view root holds `lang` and `dir`. Its content inherits both properties.
+Keep the file name as raw text. Each language option can set its own language and direction.
+Replace the named view after a language change. Reuse its action names and keep the current app values.
+The previous vocabulary omits these two properties and still receives the view elements and translated text.
+
+Keep the wire generator path aligned with the crate that serves the browser assets.
+The generator and its tests use `foundation_wasm_jsruntime/runtimes`. See [issue 2266](https://github.com/ewe-studios/ewe_platform/issues/2266).
+
+Allocate a server document when its initial route or catalog action opens. Use the existing action value to return its opaque token.
+Prune idle documents and retire the least recently used idle document at capacity. Keep a document active while an action uses it.
+Check a generated token for a collision before removing another document. Reject missing, invalid and expired tokens.
+
+An interactive Android host negotiates the vocabulary through its compiled Rust Core.
+The Kotlin subscription version does not change that handshake. Rebuild the Native Core library when the vocabulary changes.
+
+## Keep concurrent view updates in their named regions
+
+A full language update captures the file list at render time. A later stream update can reach the browser first.
+If the old language reply replaces the entire view, it can restore the old list.
+Use the named browser markup update with a retained file region. Send file changes to their separate named target.
+The browser updates the language and direction on the view and keeps the focused command.
+Pause the producer and the language reply separately to test both arrival orders. See [issue 2270](https://github.com/ewe-studios/ewe_platform/issues/2270).
+
+A local language reply can also reach the renderer after a file update.
+Keep the named elements from the first frame for the life of the view.
+Apply language, direction and translated text to those elements. Send file text through its own update.
+Reject duplicate names and a handle from another allocator before queuing any output.
+Reject interactions from a disposed view. A queued update keeps its old node identifiers after the user opens a new view.
+
+The browser admits one click at a time for each view. A second click while its first reply waits returns Busy.
+Use the browser data feed to deliver the test's independent file update while a language action is active.
+
+The native server initially renders its markup after the application creates the document.
+Capture the real mounted view after the frame passes encoding. Keep the capture with that document's request and session.
+Use the same named text and property update in Local and native Server modes.
+The ordinary browser still uses its named markup update.
+The server test publishes the real file action output on the existing live stream while it holds the rendered reply.
+Start the standalone fixture inside the test executor. Accepted connections need that executor to run their server tasks.
+
+## Use the declared input type in a typed action
+
+The view defaults macro supplies a string input when an action omits its input type.
+A typed action reference must use that input type. The paused switch draft used the unit type and blocked the native integration target.
+The archived follow-up corrects both references. The active target compiles after the pause. See [issue 2276](https://github.com/ewe-studios/ewe_platform/issues/2276).
+
+## Require proof from each native Explorer process
+
+The native test opens one owned window in each child process.
+The parent checks the child's exit code and a success receipt that names the mode.
+An exit code of zero alone cannot prove that the platform reached the end of the scenario.
+Keep the watchdog active until the receipt arrives. Stop an overdue child through its own process handle.
+Use the existing desktop test registration. It adds the target to the isolated display check and the full hosted platform runs.
+
+## Deliver an independent desktop update
+
+The desktop action gate keeps a second user action out while the first reply waits.
+A Local producer sends its update through the mounted NativeCore listener.
+The listener queues the frame. The window task verifies and applies it without releasing the held reply.
+The attachment closes and drains the queue when the window releases it. A closed listener cannot retain a late frame.
+
+The Server test publishes on the server-sent event (SSE) channel while the language reply waits.
+The stream marker is a sibling of the file list. The owning desktop view contains both.
+Check the mounted stream identity, then resolve the node identifier within that view.
+Limiting a property update to the marker's empty child tree discards a valid file update.
+
+## Keep a switch change in its document
+
+Use one named control for each action and keep its committed value in the application.
+A named property update retains the control and its focus. A new view allocates a new control identity.
+The Server change attaches the signed document state to the live switch. The desktop dispatcher forwards this state with its change event.
+The action verifies the mounted control before it changes the setting. Crossing document identities cannot apply the change.
+The Chromium driver accepts a literal space for a Space key press. The token `Space` sends a different key value.
+
+## Keep a form draft during validation
+
+A text field preserves typed letters so the user can correct an invalid quantity.
+The locale determines the accepted digit groups. Check the full draft before applying the range.
+Send the current quantity from its named field during submission. Update the feedback without replacing either text field.
+Reuse the field's signed state for its Server action on each delivery host.
+
+## Keep one workspace selection
+
+Use one tab key for the primary strip and its overflow entry. A different layout must keep that key selected.
+Hide the inactive panel while it stays mounted. Its text field keeps the user's draft.
+Wait for the menu to open before sending an input to an overflow item. A Server reply controls menu visibility.
+
+## Retain row keys across a named page replacement
+
+Keep selection in the application while the host displays a bounded page.
+The runtime replaces only the named subtree and records its new control handles.
+Reject a name already in another subtree. An old event cannot activate a row that returns with a new handle.
+Finish changing the Explorer source before rebuilding browser assets. Draft source files also change its preparation receipt.
+
+## Keep recovery state separate from its output
+
+Show each image description as text next to its picture.
+A failed request can keep its current position and offer the same previous and next actions.
+A full-size empty picture can push the description off screen. Put the description and navigation before the image.
+Update the image source and its description together when the data changes.
+
+Keep the modal slot separate from the editor, and keep the opener's name stable.
+A terminal task state controls one report. Further dismissal cannot repeat the report.
+A live region can show the report. Check assistive speech separately on each host.
+
+Give each retry an identity distinct from its attachment identity.
+Removal invalidates the current retry. Check its identity before applying a completion.
+Replace only the attachment subtree so the editor keeps its draft and identity.
+
+The Chromium driver sends Enter down and up to the focused modal button. In this test it sends no character event or click.
+Use a trusted Space press to check the browser button's activation until the driver can reproduce Enter activation.

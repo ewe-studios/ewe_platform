@@ -77,3 +77,10 @@ The Linux platform runner passes both Todo command alias tests with the pinned s
 
 Keep the diagnostic output if the Mac readiness issue returns. Repeat the full Mac Gallery checks.
 Refresh the Todo browser assets after workspace changes.
+
+## Todo fixture responses on 14 December 2026
+
+The [recovery proxy check](checks/todo-recovery-proxy/check.md) now verifies fixed replies for [issue 2285](https://github.com/ewe-studios/ewe_platform/issues/2285).
+The test fixture checks the forwarded request without returning any of its contents.
+The isolated regression and actual Rust replay fixture pass on macOS.
+The hosted CodeQL analysis must verify the finding on the new revision.

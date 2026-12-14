@@ -1,15 +1,14 @@
 use foundation_ui_wire::{
-    read_frame,
-    writer::{
-        gate, write_messages, ClientCaps, FilterReason, FilteredMessage, FilteredPart, FrameHeader,
-        WriteError, WriteReport, WriterConfig,
-    },
     BehaviourId, BindActionT, CreateNodeT, EventId, HtmlMorphT, MessageT, MobileBehaviourT,
     MobileOperation, MobileOperationT, MountSurface, NativeCommandId, NativeCommandT, NodeKind,
-    Operation, OperationT, Platform, PropId, ReplaceSubtreeT, ScriptNodeT, SetPropT, SetTextT,
-    UiBehaviourT, UiOperationT, UnbindActionT, WebAddClassT, WebAddListenerT, WebBehaviourId,
-    WebBehaviourT, WebElementT, WebOperation, WebOperationT, WebPropertyT, WebRemoveAttributeT,
-    WebRemoveListenerT, WebSetAttributeT, WebStyleT, WireLimits,
+    Operation, OperationT, Platform, PropId, PropValueT, ReplaceSubtreeT, ScriptNodeT, SetPropT,
+    SetTextT, TextValueT, UiBehaviourT, UiOperationT, UnbindActionT, WebAddClassT, WebAddListenerT,
+    WebBehaviourId, WebBehaviourT, WebElementT, WebOperation, WebOperationT, WebPropertyT,
+    WebRemoveAttributeT, WebRemoveListenerT, WebSetAttributeT, WebStyleT, WireLimits, read_frame,
+    writer::{
+        ClientCaps, FilterReason, FilteredMessage, FilteredPart, FrameHeader, WriteError,
+        WriteReport, WriterConfig, gate, write_messages,
+    },
 };
 
 use MobileOperationT as Mobile;
@@ -212,6 +211,43 @@ fn kept_messages_keep_order() {
             .map(|index| removed(index, FilteredPart::Message, FilterReason::OtherPlatform))
             .collect::<Vec<_>>(),
     );
+}
+
+#[test]
+fn older_clients_keep_the_view_without_language_properties() {
+    let label = table!(OperationT { ui: text(42) });
+    let property = |prop, value: &str| {
+        table!(OperationT {
+            ui: Ui::SetProp(Box::new(table!(SetPropT {
+                node_id: 42,
+                prop: prop,
+                value: PropValueT::Text(Box::new(table!(TextValueT {
+                    v: Some(value.into())
+                }))),
+            })))
+        })
+    };
+    let root = |operations| {
+        message(table!(OperationT {
+            ui: subtree(operations)
+        }))
+    };
+    let view = root(vec![
+        property(PropId::LANG, "ar"),
+        property(PropId::DIR, "rtl"),
+        label.clone(),
+    ]);
+    for caps in [native(), ClientCaps::web_current()] {
+        assert_eq!(write(vec![view.clone()], &caps).0, [view.clone()]);
+        let older = ClientCaps {
+            vocabulary_version: 13,
+            ..caps
+        };
+        assert_eq!(
+            write(vec![view.clone()], &older).0,
+            [root(vec![label.clone()])]
+        );
+    }
 }
 
 #[test]

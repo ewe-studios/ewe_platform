@@ -9,7 +9,8 @@ func fail(_ message: String) -> Never {
 }
 
 let arguments = CommandLine.arguments
-guard arguments.count == 3, let pid = Int32(arguments[1]) else {
+let popupPanel = arguments.count == 4 && arguments[3] == "--popup-panel"
+guard arguments.count == 3 || popupPanel, let pid = Int32(arguments[1]) else {
   fail("Expected a desktop process identifier and a request file")
 }
 
@@ -18,7 +19,7 @@ do {
     DesktopObservationRequest.self,
     from: Data(contentsOf: URL(fileURLWithPath: arguments[2]))
   )
-  let application = try ApplicationObservation(pid: pid)
+  let application = try ApplicationObservation(pid: pid, popupPanel: popupPanel)
   let observation = try await application.observe(request)
   FileHandle.standardOutput.write(try JSONEncoder().encode(observation))
 } catch {

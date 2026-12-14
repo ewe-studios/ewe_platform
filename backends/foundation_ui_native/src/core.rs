@@ -427,6 +427,31 @@ impl NativeCore {
     }
 }
 
+#[cfg(all(
+    feature = "desktop",
+    any(target_os = "macos", target_os = "windows", target_os = "linux")
+))]
+impl NativeCore {
+    pub(crate) fn attach_desktop_listener(&self, listener: Arc<dyn FrameListener>) -> bool {
+        let mut current = self.listener.lock().unwrap_or_else(PoisonError::into_inner);
+        if current.is_some() {
+            return false;
+        }
+        *current = Some(listener);
+        true
+    }
+
+    pub(crate) fn detach_desktop_listener(&self, listener: &Arc<dyn FrameListener>) {
+        let mut current = self.listener.lock().unwrap_or_else(PoisonError::into_inner);
+        if current
+            .as_ref()
+            .is_some_and(|owned| Arc::ptr_eq(owned, listener))
+        {
+            *current = None;
+        }
+    }
+}
+
 impl NativeCore {
     async fn send_event(
         &self,

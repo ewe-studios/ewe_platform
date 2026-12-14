@@ -1,0 +1,18 @@
+[package]
+name = "app_identity"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["package-resources"]
+package-resources = []
+desktop-launch = ["foundation_resources/desktop-launch"]
+
+[dependencies]
+foundation_resources = { path = "../../../../foundation_resources", version = "=0.2.1", default-features = false }
+
+[build-dependencies]
+foundation_resources = { path = "../../../../foundation_resources", version = "=0.2.1", default-features = false, features = ["build", "mobile-launch"] }
+
+[workspace]

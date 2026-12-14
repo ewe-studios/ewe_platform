@@ -1,0 +1,210 @@
+# Story 01 desktop evidence
+
+The [desktop acceptance target](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/desktop.rs) opens a native GPUI window in each mode.
+GPUI is the desktop user interface library. It owns the window, focus and keyboard dispatch.
+
+The test invokes registered actions inside the test process. It sends Enter to the owned window.
+The operating system accessibility observer reads controls by name. Its request contains no input steps.
+The test path opens the window without a request to activate the application.
+It sends no global mouse or keyboard events.
+
+Local mode uses the in-process action registry.
+Server mode opens the production Explorer application on a fixture loopback address.
+It uses the native framing handshake over Hypertext Transfer Protocol (HTTP).
+The test starts and stops its own server.
+
+## Run the target
+
+Use the assigned checkout, the configured Cargo storage and an isolated graphical session.
+On Linux, start a separate X11 server with Xvfb or a separate Wayland compositor with Sway.
+Start an accessibility session for that display.
+Use the guarded procedure below for macOS.
+On Windows, use a signed-in interactive console session.
+
+```sh
+EWE_EXPLORER_DESKTOP_MODE=local cargo test --locked --profile uat \
+  -p component_explorer --no-default-features --features desktop-acceptance --test desktop_acceptance
+EWE_EXPLORER_DESKTOP_MODE=server cargo test --locked --profile uat \
+  -p component_explorer --no-default-features --features desktop-acceptance --test desktop_acceptance
+```
+
+Set `$env:EWE_EXPLORER_DESKTOP_MODE = 'local'` in PowerShell before the first Windows command.
+Set the value to `'server'` before the second command.
+
+## Run both modes in continuous integration
+
+Continuous integration (CI) registers the Explorer target as a desktop test.
+The test starts each mode in a separate process. It requires an exit code of zero and a success receipt for each mode.
+Set `EWE_EXPLORER_DESKTOP_TIMEOUT_SECONDS` to change the 90-second limit per mode.
+If a child exceeds its limit, the parent stops that child and fails the check.
+
+Use `EWE_EXPLORER_DESKTOP_MODE=all` on an isolated Linux display or an isolated Windows console.
+GitHub-hosted runners select both modes automatically. A hosted macOS runner uses the nonactivating panel.
+A local macOS run still requires the guarded, single-mode procedure below.
+
+After the candidate reaches the branch on GitHub, select only the Explorer package.
+
+```sh
+gh workflow run check.yaml --ref feature/ui-gallery-foundations -f packages=component_explorer
+```
+
+The existing workflow runs the selected package on the supported hosts.
+The Windows shard uses Windows Server 2025, Microsoft Visual C++ (MSVC), and the pinned Rust toolchain.
+The desktop test uses the GPUI Direct3D 11 renderer and reads named controls through Windows UI Automation.
+[Prior Windows desktop run on the same runner image](https://github.com/ewe-studios/ewe_platform/actions/runs/48476010394/job/148918928870)
+
+The registered command passes on both Linux displays. Each result includes both success receipts.
+The worktree logs are `.gallery-acceptance.local/explorer-desktop/tower-ci-package-{x11,wayland}.log`.
+Strict Clippy passes for the Explorer target. The process probe verifies a missing receipt, an error exit, and timeout cleanup.
+
+## Desktop results
+
+The initial native run rejects portable heading, scroll and padding data.
+The desktop renderer fix allows the catalog and case views to mount. [Issue #2263](https://github.com/ewe-studios/ewe_platform/issues/2263)
+
+| Display | Local | Server |
+| --- | --- | --- |
+| X11, isolated Xvfb and Openbox | Pass | Pass |
+| Wayland, isolated Sway and software rendering | Pass | Pass |
+| macOS, nonactivating AppKit panel | Pass | Pass |
+| macOS, normal application window | Open | Open |
+| Windows interactive console | No verified guest session | No verified guest session |
+| Windows Server 2025, GitHub-hosted | Pass at registration revision | Pass at registration revision |
+
+The four Linux runs and both macOS panel runs cover all seven cases. They include English, French and Arabic accessible command names.
+The tests check the GPUI focus handle after the list and language changes. Enter opens the menu once.
+The accessibility service reports the Japanese count and selected photo, private filenames and the French fallback.
+
+The concurrent-list case applies the list update and language change in sequence.
+It verifies retained state. Two operations that overlap still require separate evidence.
+The accessibility bounds show the command move from x=20 to x=1361 on X11.
+On Wayland, it moves from x=20 to x=1359.
+Both modes return the command to x=20 when English is restored.
+The tests measure position within an isolated display with a width of 1440 pixels.
+
+The tests read the accessible name. Spoken output requires a screen reader.
+The GPUI adapter has no per-element accessibility language setter. [Issue #2267](https://github.com/ewe-studios/ewe_platform/issues/2267)
+
+### macOS panel
+
+The normal macOS window attempt activated the test process. The guard stopped that process.
+Normal application window coverage stays open. [Issue #2269](https://github.com/ewe-studios/ewe_platform/issues/2269)
+
+The guarded path uses an AppKit accessory application and a nonactivating panel.
+The read-only observer matches the panel at layer 101 by process, bounds and unique window identity.
+The guard observes the foreground application and physical input until the process exits.
+It stops the owned process if either changes.
+Each run requires an explicit scenario completion message and a successful exit.
+
+Build the same test with `--no-run`. Use its printed executable path with the guard.
+The guard sets `EWE_EXPLORER_MAC_PANEL=1` and selects Local or Server mode.
+The acceptance runner rejects macOS launch without this explicit panel flag.
+
+```sh
+python3 .gallery-acceptance.local/explorer-desktop/mac-proof.py "$test_executable" local
+python3 .gallery-acceptance.local/explorer-desktop/mac-proof.py "$test_executable" server
+```
+
+Both modes measured the current command at x=997 in English, x=2438 in Arabic and x=997 after restoring English.
+The foreground process stayed at 13475 throughout both runs. The guard detected no physical input change.
+The logs are `mac-local-focus.log`, `mac-local-acceptance.log`, `mac-server-focus.log` and `mac-server-acceptance.log`.
+
+### Native test logs
+
+The local log directory is `.gallery-acceptance.local/explorer-desktop/`.
+The four Linux run logs are `tower-x11-local-final.log`, `tower-x11-server-final.log`, `tower-wayland-local-final.log` and `tower-wayland-server-final.log`.
+
+## Frame compatibility
+
+The separate `desktop_language` test starts no window.
+It decodes the same view with the current vocabulary and vocabulary 13.
+The older frame keeps the headings, scroll, padding and private name after the language properties are filtered.
+
+```sh
+cargo test --locked --profile uat -p foundation_ui_native \
+  --no-default-features --features desktop --test desktop_language
+```
+
+Dark Tower passes the single frame test. Its log is `tower-frame-final.log`.
+
+## Mounted property updates
+
+The first Local replay rejects the language update because the desktop parser expects a placement.
+Server mode passes because that path continues to send placements.
+[Issue #2284](https://github.com/ewe-studios/ewe_platform/issues/2284)
+
+The decoder now applies placements, text updates, and property updates in frame order.
+It accepts scalar and columnar rows, and ignores an update whose node is absent from its original scope.
+It rejects an invalid frame before it replaces the current view.
+The three windowless tests pass. They cover mixed rows, stale handles, rollback, and vocabulary 13.
+
+With mounted updates enabled, both modes pass in isolated X11 and Wayland and in guarded macOS panels.
+The native accessibility service reports Archive and the localized command.
+File retains named focus and moves from left to right for Arabic. Restoring English returns the same command.
+The Mac guard reports foreground process 13475 throughout both runs. It detects no physical input change.
+The panel binary precedes removal of a redundant explicit iterator call. The final source passes the Linux frame tests.
+
+The earlier registration revision passes both modes on hosted Windows and macOS.
+A new hosted run must verify the mounted update revision.
+[Windows receipts](https://github.com/ewe-studios/ewe_platform/actions/runs/49185156367/job/151312926102) · [macOS receipts](https://github.com/ewe-studios/ewe_platform/actions/runs/49185156367/job/151312926047)
+
+The local logs use `tower-mounted-fixed-{x11,wayland}.log` and `mac-mounted/mac-{local,server}-{focus,acceptance}.log`.
+
+## Live overlap in the owned desktop window
+
+The registered desktop check runs both modes on isolated X11 and Wayland with mounted updates enabled.
+Each display passes eight overlap cases. It runs French and Arabic in both reply orders for Local and Server.
+Local uses the mounted NativeCore listener. Server uses the same Rust fixture as the native mobile tests.
+The window keeps its file selection, private filename, and focused command.
+The file row shows Archive after the independent update and after the held reply.
+The command moves to the right in Arabic in the same window.
+
+The local failure checks reject an invalid update and a full one-frame queue.
+Each error leaves the view intact and detaches the listener.
+Closing the successful Local window also removes its listener.
+
+The first Server replay receives a file publication but keeps Notes.
+The renderer limited property updates to the stream marker subtree.
+A stream now applies property rows to mounted nodes in its owning view.
+It still checks the stream's identity before it applies a frame.
+
+The worktree logs use `tower-overlap-reviewed-{x11,wayland}.log`, `tower-overlap-final-malformed.log`, and `tower-overlap-final-overflow.log`.
+The recorded SHA-256 hashes match for all 14 desktop, application, and fixture source files used on Dark Tower.
+Hosted Windows verifies the earlier registered checks. Live overlap still needs the corresponding hosted replay.
+
+
+### Hosted overlap replay
+
+The package-only run checks revision `8504ef56e` of pull request 2265.
+Hosted macOS passes all eight language and reply-order cases with the nonactivating AppKit panel.
+Hosted Windows passes the sequential checks and the four Local overlap cases.
+The four Server overlap cases fail while the live stream is open.
+The language-first cases time out reading a response. The files-first cases time out before the held reply receipt.
+These logs do not identify a production transport defect. [Issue #2312](https://github.com/ewe-studios/ewe_platform/issues/2312)
+The owner Mac remains locked. The separate external guard observes no foreground or input change, and no test panel receipt.
+
+[macOS overlap job](https://github.com/ewe-studios/ewe_platform/actions/runs/49195844511/job/151382368136)
+[Windows overlap job](https://github.com/ewe-studios/ewe_platform/actions/runs/49195844511/job/151382368129)
+
+The package runner starts a separate Rust fixture for each Server overlap case.
+It waits for the loopback endpoint and bounds the lifetime of both processes.
+The fixture exits after the desktop case closes. A missing receipt or nonzero exit fails the test.
+To reproduce the original arrangement, run `desktop_acceptance` with `EWE_EXPLORER_DESKTOP_MODE=server`.
+Set `EWE_EXPLORER_DESKTOP_SERVER_ORDER` to `language-first` or `files-first`, and set `EWE_EXPLORER_DESKTOP_SERVER_LANGUAGE` to `fr` or `ar`.
+Leave `EWE_EXPLORER_DESKTOP_SERVER_ENDPOINT` unset for that run.
+
+### Browser speech on isolated Linux
+
+Chromium and Orca run on a private X11 display in a Linux container.
+The test opens the Server case and the generated Local WebAssembly host in separate tabs.
+It selects Français and focuses Fichier in each tab.
+The Assistive Technology Service Provider Interface (AT-SPI) reports French for the focused button text.
+Orca sends Fichier button to Speech Dispatcher. The output goes to a private audio sink.
+The system default voice stays active in the first test. The installed Orca code has automatic voice selection disabled.
+A second test selects French (`fr-FR`) in the private Orca profile. Speech Dispatcher reports that voice for both utterances.
+The worktree keeps `orca.log`, `orca-fr.log`, the two `browser-*-french-voice.wav` recordings and screenshots.
+See `.gallery-acceptance.local/explorer-speech/`.
+This evidence covers Chromium. Native desktop speech requires a separate test.
+The assigned Dark Tower host does not accept the test connection.
+The isolated Linux desktop build stops under high Mac load before it can launch.
+See `native-build-network.log` in the speech evidence directory.

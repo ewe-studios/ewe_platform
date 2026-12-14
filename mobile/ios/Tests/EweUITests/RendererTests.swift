@@ -57,6 +57,30 @@ private func textFrame(_ sequence: UInt64, _ label: String, node: UInt32 = 42, a
 }
 
 final class RendererTests: XCTestCase {
+  @MainActor func testCommandLanguageChangesWithoutReplacingTheNamedControl() throws {
+    let store = NodeStore()
+    let command = try XCTUnwrap(store.make(40, .button, 0))
+    command.props[.id] = .text("file-command")
+    let replacement = try XCTUnwrap(store.make(41, .button, 0))
+    replacement.props[.id] = .text("file-command")
+    replacement.props[.a11yLabel] = .text("Fichier")
+    XCTAssertEqual(command.renderIdentity, replacement.renderIdentity)
+    XCTAssertNotEqual(command.renderIdentity, try XCTUnwrap(store.make(42, .button, 0)).renderIdentity)
+    let page = try XCTUnwrap(store.make(43, .stack, 0))
+    XCTAssertNil(page.renderLocale)
+    XCTAssertNil(page.renderDirection)
+    page.props[.lang] = .text("ar")
+    page.props[.dir] = .text("rtl")
+    XCTAssertEqual(page.renderLocale?.identifier, "ar")
+    XCTAssertEqual(page.renderDirection, .rightToLeft)
+    replacement.props[.lang] = .text("fr")
+    replacement.props[.dir] = .text("ltr")
+    XCTAssertEqual(replacement.renderLocale?.identifier, "fr")
+    XCTAssertEqual(replacement.renderDirection, .leftToRight)
+    replacement.props[.dir] = .text("auto")
+    XCTAssertNil(replacement.renderDirection)
+  }
+
   @MainActor func testOrderingAndObservation() async throws {
     let store = NodeStore()
     let a = try XCTUnwrap(store.make(42, .button, 0))

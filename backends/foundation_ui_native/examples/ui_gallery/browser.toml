@@ -1,0 +1,9 @@
+module_path = "gallery.wasm"
+
+[bindings]
+output = "bindings.js"
+
+[[workspace_companion]]
+package = "foundation_db_sqlite_worker"
+output_name = "rusqlite"
+destination = "."

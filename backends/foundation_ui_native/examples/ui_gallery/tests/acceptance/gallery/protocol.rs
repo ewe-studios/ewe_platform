@@ -281,6 +281,7 @@ pub(crate) struct LocalChangeObservation {
 pub(crate) trait GalleryProtocol {
     async fn open_without_images(&mut self, gallery: &str) -> EmptyGallery;
     async fn browse(&mut self, request: BrowseRequest) -> BrowseObservation;
+    async fn follow_selection_with_arrows(&mut self, width: u32, height: u32);
     async fn browse_sources(&mut self, request: SourceBrowse) -> Vec<SourceFrame>;
     async fn reopen(&mut self, request: RestoreBrowse) -> [SourceFrame; 2];
     async fn reopen_each(&mut self, request: SeparateGalleries) -> [SourceFrame; 2];
@@ -301,5 +302,6 @@ pub(crate) trait GalleryProtocol {
         action: NoticeAction,
     ) -> NoticeObservation;
     async fn changed_local_picture(&mut self, gallery: &str) -> LocalChangeObservation;
+    async fn select_rapidly_and_reopen(&mut self);
     async fn deleted_local_picture(&mut self, gallery: &str) -> [SourceFrame; 2];
 }
