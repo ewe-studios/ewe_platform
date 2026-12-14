@@ -589,3 +589,11 @@ Changing only the package destination leaves the runtime home under the runner-o
 Use the protected home for installs, boots, and checks of the catalog and state.
 Use the privileged reader to check the guest record directory.
 [Issue #2194](https://github.com/ewe-studios/ewe_platform/issues/2194)
+
+## Current hosted recovery and release review on 15 December 2026
+
+The hosted Firecracker test proves recovery by name, not only by a successful job summary.
+Run 49331097441 prints `firecracker::e2e::e2e_recover_surviving_guests_after_operator_exit ... ok`.
+The job sets `EWE_SANDBOX_E2E_REQUIRED=1` and uses the packaged Linux guest and Firecracker binary.
+A successful sandbox-only job does not prove the version 6 preset catalog when registry inputs are absent.
+Keep the catalog, signature, installer, and boot results separate in the release record.

@@ -866,3 +866,27 @@ The original home fails. The protected home passes both driver installations and
 The host boots the two drivers. The Firecracker Sandboxfile build prints the example greeting.
 The proof finds no stale guest records, jail entries, or control groups.
 [Boot job](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975/job/151002780087) · [Installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194)
+
+## Current acceptance review on 15 December 2026
+
+This table maps each acceptance requirement to its current evidence record.
+Historical checks remain valid for unchanged requirements. The current follow-up adds a hosted operator-exit recovery check.
+
+| Requirement | Current proof | Status |
+|---|---|---|
+| Linked host | The linked host install and boot receipts appear in [linked runtime](progress.md#linked-runtime) and [accepted Arm64 release rehearsal](progress.md#accepted-arm64-release-rehearsal-on-apple-m5). | Verified in prior receipts |
+| Public interface | Package and command checks appear in the [preview acceptance](progress.md#preview-acceptance-for-the-reviewed-candidate). The private role remains absent from public help. | Verified in prior receipts |
+| Build matrix | AMD64 and Arm64 linked package and boot evidence appears in the [linked runtime](progress.md#linked-runtime) and Arm64 rehearsal sections. Unsupported targets use separate feature checks. | Verified in prior receipts |
+| Shared stable revision | The shared pin is Firecracker 1.18.0 at `eaf83bb718a559d324613d566eaf776b31a62340`, recorded in [requirements](requirements.md#evidence-and-design-limits). | Verified |
+| Drift rejection | The release pin, generated API, and installer input checks are recorded in the [preview acceptance](progress.md#preview-acceptance-for-the-reviewed-candidate). | Verified in prior receipts |
+| Runtime and generated API | Runtime operations and generated interface checks are recorded in the [preview acceptance](progress.md#preview-acceptance-for-the-reviewed-candidate). | Verified in prior receipts |
+| Kernel refusal | The no-KVM and malformed-kernel refusal cases are recorded in the [preview acceptance](progress.md#preview-acceptance-for-the-reviewed-candidate). | Verified in prior receipts |
+| Network continuity | The two-guest service and published-port checks are recorded in the [linked runtime](progress.md#linked-runtime). | Verified in prior receipts |
+| Process lifecycle | Hosted run [49331097441](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441), job `151800186990`, passes `firecracker::e2e::e2e_recover_surviving_guests_after_operator_exit`. It ran with `EWE_SANDBOX_E2E_REQUIRED=1`, the packaged Linux guest, and Firecracker. The suite reports 461 passed and 0 failed. | Verified |
+| Security policy | Seccomp mode 2 and one active monitor filter are recorded for AMD64 and Arm64 in the [linked runtime](progress.md#linked-runtime). | Verified in prior receipts |
+| Lean guest | Guest startup and command execution appear in the [linked runtime](progress.md#linked-runtime) and [accepted Arm64 release rehearsal](progress.md#accepted-arm64-release-rehearsal-on-apple-m5). | Verified in prior receipts |
+| Packaging | The current-source sandbox-only release rehearsal will verify package, catalog, signature, installer, and boot steps without publication. | In progress |
+
+The hosted #1580 test proves that the surviving guest remains available after its operator exits.
+It does not replace the separate network, security, and packaging receipts above.
+The current-source release rehearsal has not completed yet. No release tag or public release is authorized.

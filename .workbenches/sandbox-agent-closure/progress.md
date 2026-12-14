@@ -536,3 +536,16 @@ The older series remains through the public signing-key dependency.
 The keychain moves to `age` 0.13.0.
 All four macOS provisioning tests pass, including the legacy passphrase fixture.
 The #2317 advisory stays open in both graphs through `jwt-simple`.
+
+### Current follow-up verification on 15 December 2026
+
+The hosted Firecracker run [49331097441](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441) completed successfully.
+Its `sandbox-e2e` job runs `firecracker::e2e::e2e_recover_surviving_guests_after_operator_exit` and reports the named test as passed.
+The job sets `EWE_SANDBOX_E2E_REQUIRED=1` and uses its built Linux guest and Firecracker binary.
+The job reports 461 passed and no failures. This closes the hosted #1580 criterion for this source.
+
+A current-source sandbox-only release rehearsal is next. It uses the manifest-matched candidate `agent_sandbox-v0.0.10`.
+The run may build packages, assemble the available catalog, verify signatures, test installation, and boot guests.
+It must not push a tag, publish a release, upload images, or deploy a Worker.
+A manual sandbox-only run without private registry inputs cannot prove the version 6 catalog.
+Keep #2076 open until one source revision produces and validates all required version 6 inputs.

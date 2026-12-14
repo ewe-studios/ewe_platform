@@ -427,3 +427,11 @@ The project can update these edges without changing the public signing-key types
 
 The keychain API can decrypt the existing passphrase format with `age` 0.13.0.
 Moving the keychain dependency removes its path to the old curve family.
+
+## Hosted #1580 recovery proof on 15 December 2026
+
+The named Firecracker recovery test passes in hosted run 49331097441, job 151800186990.
+The job uses `EWE_SANDBOX_E2E_REQUIRED=1`, the packaged Linux guest, and Firecracker.
+The full Firecracker suite reports 461 passed and 0 failed.
+The separate Cloudflare job also completed successfully. This hosted receipt covers the operator-exit recovery test.
+It does not prove version 6 catalog generation because the run did not supply private registry inputs.
