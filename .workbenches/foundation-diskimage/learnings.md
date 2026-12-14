@@ -141,3 +141,19 @@ Each output passes filesystem and payload checks.
 The older comparison binary fails three current runs but has unknown source provenance and earlier successful runs.
 Do not attribute that variable result to the repaired source or use it as the fixed baseline.
 The native builder comparison completes three runs.
+
+## Verify the published packages on 15 December 2026
+
+The focused boundary test must use `--test mod boundary::blocking_only_at_boundaries -- --exact`.
+The exact master run passes one test, and the master Sandbox E2E run also passes.
+These results complete the #2260 master acceptance.
+
+A clean external Cargo project can compile both published disk crates without the workspace patch.
+This proves registry resolution and crate compilation for `foundation_diskimage` 0.0.1 and `foundation_ext4_view` 1.0.1.
+It does not prove the full packaged sandbox image feature.
+Cargo starts that package verification, then MacSSD free space drops below the coordinator's 5 GiB floor.
+Stop the build and keep #2288 open until the packaged image-feature check passes.
+
+The Windows comparison records a completed same-candidate proof on `1217d48b6`.
+Earlier progress lines that say the comparison remains open are stale.
+The proof does not include a separate Windows run on the later `ff0e58a2` master revision.

@@ -184,7 +184,8 @@ cargo +nightly-2026-09-20 fmt -p foundation_diskimage -- --check
 ```
 
 All three commands pass.
-The production importer, native Linux and Windows checks, and integrated guest boots remain open.
+At this earlier milestone, production import, host checks, and guest boots remained open.
+Later sections record those checks.
 See the [metadata acceptance tests](../../backends/foundation_diskimage/tests/acceptance/scenarios.rs).
 
 ## Task 02 importer integration checks
@@ -204,7 +205,8 @@ The importer tests cover cache reuse, nested file read-back, invalid archive cle
 The registry import test uses the native builder and independent ext4 read-back.
 The full registry filter was stopped during its first large blob-cache fixture after five minutes of CPU-bound work.
 The 16 MiB cache test replacement passes all seven registry tests in 162.42 seconds on Apple Silicon.
-The native Linux importer and guest proofs are recorded below. Windows output comparison remains open.
+The native Linux importer and guest proofs are recorded below.
+The later `1217d48b6` section records the Windows output comparison.
 
 The whole workspace format check reports pre-existing differences in unrelated crates.
 The changed Rust files were formatted directly with rustfmt.
@@ -230,7 +232,7 @@ The workspace-wide format check still reports unrelated existing differences.
 Issues [2228](https://github.com/ewe-studios/ewe_platform/issues/2228) and [2234](https://github.com/ewe-studios/ewe_platform/issues/2234) remain open until integration reaches master.
 
 The native Linux guest proof passes on candidate `eb8ee827c` and is recorded below.
-Windows output comparison remains open.
+The later `1217d48b6` section records the Windows output comparison.
 
 ## Apple Silicon guest import
 
@@ -269,7 +271,8 @@ The guest prints `3.22.8` and exits in three seconds.
 The image tag, temporary jail, and control group are removed after the boot.
 No Docker service was used.
 Evidence is in `/home/darkvoid/EweStore/workspace-tests/task02-accept-dec946bd0/evidence/`.
-The active Windows guests were left untouched. Windows output comparison remains open.
+The active Windows guests were left untouched during this run.
+The later `1217d48b6` section records the Windows output comparison.
 
 ## Importer boundary repair candidate
 
@@ -280,7 +283,8 @@ The `boundary::blocking_only_at_boundaries` test passes 1 test on the candidate.
 The focused importer suite passes 15 tests, including stalled-body cancellation and cleanup.
 The focused registry suite passes 7 tests, including both blob-retention cases.
 These results cover the timestamp reader and registry cache fixes present at the candidate base.
-The Linux-only release layer check and Windows output comparison still need their host lanes.
+The Linux-only release layer check passes on the Linux lane described above.
+The later `1217d48b6` section records the Windows output comparison.
 See [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260).
 
 ## Master checks for issues 2218, 2228, and 2234
@@ -294,7 +298,7 @@ The Linux release layer method and its cached-blob reader are unchanged from mas
 The explicit Linux compile check passes in 41.87 seconds.
 The Linux test and compile logs are in `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/`.
 Three Windows guests were active on Dark Tower during this check. They were left running.
-The Windows output comparison remains open.
+The later `1217d48b6` section records the Windows output comparison.
 
 ## Same-candidate cross-platform disk proof on 1217d48b6
 
@@ -325,6 +329,56 @@ Dark Tower Firecracker runs the same command and prints `3.22.8`.
 The Mac boot log is `.tmp/task02-mac-1217d48/guest-boot.log` in the assigned worktree.
 The Linux boot log is `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/firecracker-1217d48/firecracker-boot.log`.
 Both use network-disabled, read-only guest execution.
+
+## Exact-master boundary and published package checks on 15 December 2026
+
+The exact master revision is [`ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868`](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The boundary test command is:
+
+```sh
+CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-diskimage/cache cargo +nightly-2026-09-20 test --locked --offline --profile uat -p foundation_sandbox --test mod boundary::blocking_only_at_boundaries -- --exact
+```
+
+The command passes one test and filters 107 tests.
+The compile takes 14 minutes and 32 seconds.
+The `Sandbox E2E` workflow also passes on this exact revision in [run 49325908318](https://github.com/ewe-studios/ewe_platform/actions/runs/49325908318).
+Issue [#2260](https://github.com/ewe-studios/ewe_platform/issues/2260) closes after these master checks.
+
+An isolated temporary consumer resolves and compiles `foundation_diskimage` 0.0.1 and `foundation_ext4_view` 1.0.1 from crates.io.
+The consumer uses no workspace patch and runs locked, offline with this worktree's Cargo home.
+The temporary manifest uses these exact package constraints:
+
+```toml
+[dependencies]
+foundation_diskimage = "=0.0.1"
+ext4-view = { package = "foundation_ext4_view", version = "=1.0.1", features = ["std"] }
+```
+
+The consumer's main function names `foundation_diskimage::BuildError` and `ext4_view::Ext4`.
+Offline lock generation selects 59 packages.
+`cargo check --locked --offline` compiles the two published crates in 1 minute and 8 seconds.
+The temporary project and its target directory are removed.
+
+The packaged image-feature check starts with this command:
+
+```sh
+CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-diskimage/cache cargo +nightly-2026-09-20 package --locked --offline -p foundation_sandbox --features images
+```
+
+Cargo packages 454 files, then starts verification.
+The verification build compiles both published disk crates and continues through other sandbox dependencies.
+The run stops when MacSSD free space reaches 4.3 GiB.
+The coordinator asks workers to pause further heavy builds.
+This run does not pass the packaged image-feature check.
+Keep issue [#2288](https://github.com/ewe-studios/ewe_platform/issues/2288) open until that check passes.
+
+## Windows evidence reconciliation
+
+Earlier sections say that the Windows comparison remains open.
+Those notes predate the completed cross-platform proof on candidate `1217d48b6`.
+That proof records all 13 disk tests on Windows, matching 256 MiB images on all three hosts, Linux filesystem checks, and the Windows automatic-sizing cases.
+The Windows result is complete for the same candidate as the Mac and Linux results.
+No separate Windows test ran on exact master `ff0e58a2`.
 
 The Mac native builder comparison completes three fixed-capacity runs in 5.083, 6.636, and 6.082 seconds.
 Peak resident memory is 6.70, 6.74, and 6.72 MiB.
