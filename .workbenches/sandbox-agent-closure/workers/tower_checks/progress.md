@@ -15,12 +15,12 @@ It awaits review and integration through PR #2321.
 
 Responsible worker: `tower_checks`.
 
-Two owner-approved issuance attempts were made. Wrangler 4.144.0 returned a generic failure. Wrangler 4.170.0 then used the configured account, `registry.cloudflare.com`, push-only scope, and 129600 requested minutes.
-The response matched the configured account and registry host. Its password decoded as a JWT with a future integer expiry.
+Two owner-approved issuance attempts were made. Wrangler 4.144.0 returned a generic validation or storage failure.
+Wrangler 4.170.0 used the configured account, `registry.cloudflare.com`, push-only scope, and 129600 requested minutes.
+Its response matched the configured account and registry host. Its password decoded as a JWT with a future integer expiry.
 The JWT did not provide a verifiable non-empty `access` claim. The check stopped before permission and requested-duration validation.
-The credential was not stored in `sandbox-image-push`. No credential value was printed or saved in a file.
-The actual permission and expiry remain unknown. The request may have created a temporary credential that remains valid until its provider-set expiry.
-No further request was made. No other Cloudflare login or credential was accessed.
+Neither attempt was confirmed stored. The actual permission and expiry remain unknown for both. Either request may have created a temporary credential that remains valid.
+No further request was made. No credential value was printed or saved in a file. No other Cloudflare login or credential was accessed.
 
 The existing release issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076#issuecomment-7700646663) records the blocker.
 Synthetic validation passed for 90-day expiry, configured account, registry host, push-only permissions, and rejection cases.
