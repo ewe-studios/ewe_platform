@@ -165,3 +165,16 @@ The scroll view keeps the language choices reachable.
 ![French language case running on the Android emulator](language-android-server.png)
 
 The file menu has opened once. The refreshed entry reads `Archive` and the selected photo remains 2.
+
+## Stories tab
+
+[Desktop before](stories/before-desktop.png) · [Desktop proposal](stories/gallery.png) · [Phone before](stories/before-phone.png) · [Phone proposal](stories/phone.png)
+
+The [Stories plan](../stories/04-navigate/plans/01-outcome-gallery.md#stories-tab) covers all 28 cases.
+Each card shows the starting state of one case. The arrow opens that case.
+
+## Share a file
+
+[Desktop before](share/before-desktop.png) · [Desktop proposal](share/desktop.png) · [Phone before](share/before-phone.png) · [Phone proposal](share/phone.png)
+
+The [dialog plan](../stories/07-interrupt/plans/01-outcome-share.md) uses sample data. The application sends no files or messages.

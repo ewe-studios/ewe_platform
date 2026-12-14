@@ -7,7 +7,8 @@ Compare the [current capture and proposed layouts](../../../design/component-exp
 ## Scope
 
 A preview is a small working example inside a card. A detail view shows the complete demonstration.
-Apply the cards to Components. Keep Stories available with all 28 cases and their existing direct links.
+Use the same card layout on the Components and Stories tabs. Preserve all 28 cases and their direct links.
+The [Stories tab revision](#stories-tab) documents the scope clarification. The earlier approval covers Components.
 Use the same [84 reference names](../../../source-map.md#explorer-reference-update). Show a card only when its panel works.
 Keep the application on its existing host. Preserve the separate running previews.
 
@@ -93,3 +94,56 @@ Use the [original host checks](01-outcome-explorer.md#evidence-and-completion). 
 Capture wide and narrow screens in both themes. Check long labels, enlarged text and both reading directions.
 Record each host, revision, mode, dimensions, active control and result. Keep mockups separate from live captures.
 Measure first usable render and activation delay with one card and with the full available set.
+
+## Stories tab
+
+The owner requests the same display on the Stories tab. The owner approves this layout and its implementation on 14 December 2026.
+Compare the [Stories designs](../../../design/component-explorer.md#stories-tab) with the existing Components gallery.
+Change the tab content only. Keep each case screen, route, initial state and acceptance criteria intact.
+
+1. Use the same header, section underline, search, category filter, page padding and responsive grid.
+2. Render one card per registered case. Keep the eight story groups and the existing translated names.
+3. Show the case starting state in the tinted preview area. Use the same public controls as the case.
+4. Use a short sentence to explain the outcome. Keep the title, description and arrow in one named action.
+5. Choose the correct action for each case. The preview must never submit a form or change a saved draft.
+6. Keep preview interaction separate from launching the case. Open the original case with its usual initial state.
+7. Restore the Stories tab, search query, category, scroll position and keyboard focus on return.
+8. Share the layout across browser, desktop and mobile hosts. Preserve the independent Components filters.
+
+Each row shows the sample content for the corresponding cards.
+
+| Story | Cards | Preview |
+| --- | ---: | --- |
+| Language | 7 | A translated command, unchanged file name, file list or photo counter |
+| Settings | 3 | Product updates in the available, locked off and locked on states |
+| Forms | 3 | A quantity field with a range, a correction or trailing text |
+| Workspaces | 3 | A selected tab, overflow menu or narrow tab bar |
+| Collections | 3 | A selected row, an empty list or an inserted row |
+| Visual information | 3 | An image, its description or its recovery state |
+| Dialogs | 3 | A draft, an interruption or a status announcement |
+| Messages | 3 | A draft and its attachment in the relevant retry or removal state |
+
+### Stories acceptance
+
+```gherkin
+Feature: Find a case on the Stories tab
+
+  Scenario: Review the starting state
+    Given I select Stories and filter by Settings
+    Then I see three cards with different switch states
+    And each card shows its name, purpose and arrow
+    And the locked switches stay locked
+
+  Scenario: Open the intended case
+    Given I select Stories and find a quantity correction
+    When I click the visible arrow
+    Then the existing quantity correction case opens once
+    When I return to Stories
+    Then the search and scroll position remain
+    And focus returns to that card
+```
+
+Compare the 28 card actions with the registered case names. Check each arrow with real pointer or touch input.
+Test each title and description separately. Verify keyboard activation and the accessible name of each link.
+Check the same viewport widths, text sizes, themes and reading directions as Components.
+Keep before and after captures for both tabs. Report each host separately.

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="1888" viewBox="0 0 390 1888" font-family="Avenir Next, Helvetica Neue, sans-serif">
+<rect x="0" y="0" width="390" height="1888" rx="0" fill="#f7f6f2" stroke="none"/>
+<rect x="0" y="0" width="390" height="8" rx="0" fill="#2457c5" stroke="none"/>
+<text x="20" y="59" fill="#17243b" font-size="31" font-weight="800">Component Explorer</text>
+<text x="20" y="91" fill="#495975" font-size="15" font-weight="500">Choose a workflow and try its controls.</text>
+<text x="20" y="145" fill="#495975" font-size="16" font-weight="650">Components</text>
+<text x="146" y="145" fill="#2457c5" font-size="16" font-weight="750">Stories</text>
+<path d="M146 159L201 159" fill="none" stroke="#2457c5" stroke-width="3" stroke-linecap="round"/>
+<rect x="20" y="174" width="350" height="50" rx="12" fill="#fff" stroke="#d9e0eb"/>
+<circle cx="45" cy="196" r="6" fill="none" stroke="#495975"/>
+<path d="M49 201L54 206" fill="none" stroke="#495975" stroke-width="2" stroke-linecap="round"/>
+<text x="71" y="205" fill="#495975" font-size="15" font-weight="500">Find a story</text>
+<rect x="20" y="234" width="350" height="50" rx="12" fill="#fff" stroke="#d9e0eb"/>
+<text x="39" y="265" fill="#17243b" font-size="15" font-weight="650">All categories</text>
+<path d="M334 256L340 262" fill="none" stroke="#495975" stroke-width="2" stroke-linecap="round"/>
+<path d="M340 262L346 256" fill="none" stroke="#495975" stroke-width="2" stroke-linecap="round"/>
+<rect x="20.0" y="310" width="350.0" height="244" rx="20" fill="#fff" stroke="#d9e0eb"/>
+<rect x="36.0" y="326" width="318.0" height="145" rx="14" fill="#f1f5fc" stroke="none"/>
+<text x="60.0" y="401.0" fill="#17243b" font-size="16" font-weight="650">Product updates</text><rect x="282.0" y="378.0" width="48" height="28" rx="14" fill="#d9e0eb" stroke="none"/><circle cx="297.0" cy="392.0" r="10" fill="#fff" stroke="none"/>
+<text x="42.0" y="513" fill="#17243b" font-size="20" font-weight="800">Product updates</text>
+<text x="42.0" y="541" fill="#495975" font-size="13" font-weight="500">Change an editable preference.</text>
+<circle cx="329.0" cy="525" r="22" fill="#f1f5fc" stroke="none"/><path d="M321.0 525L336.0 525" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/><path d="M330.0 519L336.0 525" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/><path d="M336.0 525L330.0 531" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/>
+<rect x="20.0" y="572" width="350.0" height="244" rx="20" fill="#fff" stroke="#d9e0eb"/>
+<rect x="36.0" y="588" width="318.0" height="145" rx="14" fill="#f1f5fc" stroke="none"/>
+<text x="60.0" y="663.0" fill="#17243b" font-size="16" font-weight="650">Product updates</text><rect x="282.0" y="640.0" width="48" height="28" rx="14" fill="#d9e0eb" stroke="none"/><circle cx="297.0" cy="654.0" r="10" fill="#fff" stroke="none"/><rect x="60.0" y="684.0" width="65" height="25" rx="12" fill="#e3eaf5" stroke="none"/><text x="70.0" y="701.0" fill="#495975" font-size="12" font-weight="650">Locked</text>
+<text x="42.0" y="775" fill="#17243b" font-size="20" font-weight="800">Locked off</text>
+<text x="42.0" y="803" fill="#495975" font-size="13" font-weight="500">See why a preference stays off.</text>
+<circle cx="329.0" cy="787" r="22" fill="#f1f5fc" stroke="none"/><path d="M321.0 787L336.0 787" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/><path d="M330.0 781L336.0 787" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/><path d="M336.0 787L330.0 793" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/>
+<rect x="20.0" y="834" width="350.0" height="244" rx="20" fill="#fff" stroke="#d9e0eb"/>
+<rect x="36.0" y="850" width="318.0" height="145" rx="14" fill="#f1f5fc" stroke="none"/>
+<text x="60.0" y="925.0" fill="#17243b" font-size="16" font-weight="650">Product updates</text><rect x="282.0" y="902.0" width="48" height="28" rx="14" fill="#2457c5" stroke="none"/><circle cx="317.0" cy="916.0" r="10" fill="#fff" stroke="none"/><rect x="60.0" y="946.0" width="65" height="25" rx="12" fill="#e3eaf5" stroke="none"/><text x="70.0" y="963.0" fill="#495975" font-size="12" font-weight="650">Locked</text>
+<text x="42.0" y="1037" fill="#17243b" font-size="20" font-weight="800">Locked on</text>
+<text x="42.0" y="1065" fill="#495975" font-size="13" font-weight="500">See why a preference stays on.</text>
+<circle cx="329.0" cy="1049" r="22" fill="#f1f5fc" stroke="none"/><path d="M321.0 1049L336.0 1049" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/><path d="M330.0 1043L336.0 1049" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/><path d="M336.0 1049L330.0 1055" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/>
+<rect x="20.0" y="1096" width="350.0" height="244" rx="20" fill="#fff" stroke="#d9e0eb"/>
+<rect x="36.0" y="1112" width="318.0" height="145" rx="14" fill="#f1f5fc" stroke="none"/>
+<text x="58.0" y="1147.0" fill="#495975" font-size="13" font-weight="650">Quantity</text><rect x="58.0" y="1159.0" width="274.0" height="45" rx="10" fill="#fff" stroke="#d08d8e"/><text x="72.0" y="1187.0" fill="#17243b" font-size="16" font-weight="600">24</text><text x="58.0" y="1230.0" fill="#962d35" font-size="13" font-weight="550">Use a quantity from 1 to 20.</text>
+<text x="42.0" y="1299" fill="#17243b" font-size="20" font-weight="800">Quantity range</text>
+<text x="42.0" y="1327" fill="#495975" font-size="13" font-weight="500">Check the range before you submit.</text>
+<circle cx="329.0" cy="1311" r="22" fill="#f1f5fc" stroke="none"/><path d="M321.0 1311L336.0 1311" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/><path d="M330.0 1305L336.0 1311" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/><path d="M336.0 1311L330.0 1317" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/>
+<rect x="20.0" y="1358" width="350.0" height="244" rx="20" fill="#fff" stroke="#d9e0eb"/>
+<rect x="36.0" y="1374" width="318.0" height="145" rx="14" fill="#f1f5fc" stroke="none"/>
+<text x="58.0" y="1409.0" fill="#495975" font-size="13" font-weight="650">Quantity</text><rect x="58.0" y="1421.0" width="274.0" height="45" rx="10" fill="#fff" stroke="#9bb2db"/><text x="72.0" y="1449.0" fill="#17243b" font-size="16" font-weight="600">5</text><text x="58.0" y="1492.0" fill="#305c49" font-size="13" font-weight="550">The corrected quantity is ready.</text>
+<text x="42.0" y="1561" fill="#17243b" font-size="20" font-weight="800">Correct a quantity</text>
+<text x="42.0" y="1589" fill="#495975" font-size="13" font-weight="500">Fix the quantity and keep your name.</text>
+<circle cx="329.0" cy="1573" r="22" fill="#f1f5fc" stroke="none"/><path d="M321.0 1573L336.0 1573" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/><path d="M330.0 1567L336.0 1573" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/><path d="M336.0 1573L330.0 1579" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/>
+<rect x="20.0" y="1620" width="350.0" height="244" rx="20" fill="#fff" stroke="#d9e0eb"/>
+<rect x="36.0" y="1636" width="318.0" height="145" rx="14" fill="#f1f5fc" stroke="none"/>
+<text x="58.0" y="1671.0" fill="#495975" font-size="13" font-weight="650">Quantity</text><rect x="58.0" y="1683.0" width="274.0" height="45" rx="10" fill="#fff" stroke="#d08d8e"/><text x="72.0" y="1711.0" fill="#17243b" font-size="16" font-weight="600">8 boxes</text><text x="58.0" y="1754.0" fill="#962d35" font-size="13" font-weight="550">Enter the number by itself.</text>
+<text x="42.0" y="1823" fill="#17243b" font-size="20" font-weight="800">Trailing text</text>
+<text x="42.0" y="1851" fill="#495975" font-size="13" font-weight="500">Find extra characters in a number.</text>
+<circle cx="329.0" cy="1835" r="22" fill="#f1f5fc" stroke="none"/><path d="M321.0 1835L336.0 1835" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/><path d="M330.0 1829L336.0 1835" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/><path d="M336.0 1835L330.0 1841" fill="none" stroke="#2457c5" stroke-width="2" stroke-linecap="round"/>
+</svg>
