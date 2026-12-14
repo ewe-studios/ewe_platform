@@ -20,6 +20,7 @@ use crate::shared::error::SandboxResult;
 use crate::shared::spec::{NetworkMode, SandboxSpec};
 use crate::shared::{BoxFuture, Secret};
 
+pub mod backup;
 pub mod container;
 pub mod container_service;
 pub mod control;

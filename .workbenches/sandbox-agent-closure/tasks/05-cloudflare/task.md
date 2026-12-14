@@ -111,3 +111,12 @@ Issue 872 requires the limit check. The resource test is outside Task 05.
 All 16 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
 The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
 Hosted verification remains open.
+
+## Issue 957 local verification, 14 December 2026
+
+The host stores two archive parts, reopens its saved record and restores the files under a fresh sandbox identifier.
+Another owner cannot restore or delete the objects. Corrupt data fails the digest check. Cleanup empties the fixture bucket.
+The additional outbound driver test passes. The R2 adapter passes the `wasm32-unknown-unknown` check with `cloudflare,cloudflare-grants`.
+All 17 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
+The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+Hosted verification remains open.

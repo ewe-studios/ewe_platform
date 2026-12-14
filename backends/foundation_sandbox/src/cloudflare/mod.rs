@@ -5,6 +5,7 @@
 //! traits inside [`foundation_compact::SendWrapper`]. The assertion is sound on
 //! single-threaded wasm.
 
+pub mod backup;
 #[cfg(feature = "cloudflare-grants")]
 pub mod grants;
 mod http;
