@@ -3318,3 +3318,8 @@ A provider must check the current policy before reattaching to an existing conta
 
 The first nested stream failed a Rust lifetime check. A single stream reads one bucket object at a time.
 A host needs the saved record to restore a backup after restart. Keep this record in trusted storage.
+
+## Route class selection in the Worker, issue 952
+
+Existing sandbox identifiers use a fixed format. Store the alternate class in the index to preserve that format.
+Docker saves compressed layers in some image archives. Compare each uncompressed layer digest with the image configuration.

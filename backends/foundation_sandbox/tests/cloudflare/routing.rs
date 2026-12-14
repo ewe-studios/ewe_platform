@@ -278,3 +278,26 @@ fn forwarded_activation_keeps_the_client_abort_signal() {
     assert!(!forwards_request_abort(&path("WorkloadActivateExtra")));
     assert!(!forwards_request_abort(&container_path("WorkloadActivate")));
 }
+
+#[test]
+fn create_root_routes_the_same_image_in_both_wire_formats() {
+    use foundation_sandbox::shared::cloudflare::routing::create_rootfs;
+    use foundation_sandbox::shared::rpc::messages::CreateRequest;
+    use foundation_sandbox::shared::spec::{RootFs, SandboxSpec};
+
+    let root = RootFs::ContainerImage(format!("registry.example/guest@sha256:{}", "b".repeat(64)));
+    let json = serde_json::to_vec(&CreateRequest {
+        spec: SandboxSpec::new(root.clone()),
+    })
+    .unwrap();
+    let mut frame = vec![0];
+    frame.extend(u32::try_from(json.len()).unwrap().to_be_bytes());
+    frame.extend(&json);
+    assert_eq!(create_rootfs(&json).unwrap(), root);
+    assert_eq!(create_rootfs(&frame).unwrap(), root);
+    frame.pop();
+    assert!(
+        matches!(create_rootfs(&frame).unwrap_err().current_context(),
+        SandboxError::InvalidSpec { field, .. } if field == "create")
+    );
+}

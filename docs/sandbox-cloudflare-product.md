@@ -191,7 +191,7 @@ async function exec(base: string, token: string, id: string): Promise<void> {
 |---|---|---|
 | One sandbox = one DO and its container | One sandbox = one control-plane DO and its container (feature 07) | equal |
 | `container.start({ enableInternet })` | `SandboxSpec.network` (`None` or `Host`) | equal |
-| `container.start({ image })`, more than one image for each class | [Select a pinned class](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) with `CloudflareContainerClasses`. | Each class has one fixed image. The stock Worker exports one sandbox class. |
+| `container.start({ image })`, more than one image for each class | [Select a pinned class](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) in the Worker. | Each class has one fixed image. |
 | `container.exec(argv, { cwd, env })` and `process.output()` | `SandboxHandle::exec`, `SandboxHandle::run` through the slave | equal |
 | `exec` with a terminal (`pty`) | [Terminal sessions](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#interactive-terminals) | Requires a terminal provider. The stock Worker reports an unsupported capability. |
 | `Files.readFile`, `writeFile`, with Linux error names | `read_file`, `write_file`; errors of feature 00 | equal for read and write; the other `Files` calls are done with `exec` |

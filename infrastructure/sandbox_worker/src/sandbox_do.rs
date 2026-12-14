@@ -15,7 +15,8 @@ pub struct SandboxDo {
 impl worker::DurableObject for SandboxDo {
     fn new(state: worker::State, env: worker::Env) -> Self {
         Self {
-            sandbox: SandboxObject::new(state, env, ctx(), limits()),
+            sandbox: SandboxObject::new(state, env, ctx(), limits())
+                .with_image_binding(crate::classes::PRIMARY_IMAGE),
         }
     }
 
@@ -24,6 +25,29 @@ impl worker::DurableObject for SandboxDo {
         if request.path() == legacy_state::LEGACY_AGENT_STATE_PATH {
             return legacy_state::export(self.sandbox.state(), &request);
         }
+        self.sandbox.fetch(request).await
+    }
+
+    async fn alarm(&self) -> worker::Result<worker::Response> {
+        self.sandbox.alarm().await
+    }
+}
+
+/// A second sandbox class with an independent container image and storage.
+#[worker::durable_object]
+pub struct AlternateSandboxDo {
+    sandbox: SandboxObject,
+}
+
+impl worker::DurableObject for AlternateSandboxDo {
+    fn new(state: worker::State, env: worker::Env) -> Self {
+        Self {
+            sandbox: SandboxObject::new(state, env, ctx(), limits())
+                .with_image_binding(crate::classes::ALTERNATE_IMAGE),
+        }
+    }
+
+    async fn fetch(&self, request: worker::Request) -> worker::Result<worker::Response> {
         self.sandbox.fetch(request).await
     }
 

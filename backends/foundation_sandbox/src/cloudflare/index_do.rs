@@ -127,6 +127,39 @@ impl SandboxIndexObject {
     pub async fn fetch(&self, mut request: worker::Request) -> worker::Result<worker::Response> {
         let path = request.path();
         let limit = self.limits.max_message_bytes;
+        if let Some(tail) = path.strip_prefix(super::CLASS_ROUTE_PREFIX) {
+            let id = match SandboxId::from_str(tail) {
+                Ok(id) => id,
+                Err(error) => return self.error_response(&request, error),
+            };
+            let key = format!("alternate:{id}");
+            let storage = self.state.storage();
+            let status = match request.method() {
+                worker::Method::Get => {
+                    if storage.get::<bool>(&key).await?.is_some() {
+                        204
+                    } else {
+                        404
+                    }
+                }
+                worker::Method::Put => {
+                    let _write = self.writes.lock().await;
+                    if storage.get::<bool>(&key).await?.is_some()
+                        || storage
+                            .get::<SandboxInfo>(&format!("{RECORD_PREFIX}{id}"))
+                            .await?
+                            .is_some()
+                    {
+                        409
+                    } else {
+                        storage.put(&key, true).await?;
+                        204
+                    }
+                }
+                _ => 405,
+            };
+            return Ok(worker::Response::empty()?.with_status(status));
+        }
         if let Some(tail) = path.strip_prefix(INDEX_PREFIX) {
             let id = match SandboxId::from_str(tail) {
                 Ok(id) => id,
