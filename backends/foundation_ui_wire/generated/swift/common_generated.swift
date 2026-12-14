@@ -75,8 +75,9 @@ public enum ewe_ui_NodeKind: UInt16, Enum, Verifiable {
   case select = 33
   case combobox = 34
   case command = 35
+  case rangeSlider = 36
 
-  public static var max: ewe_ui_NodeKind { return .command }
+  public static var max: ewe_ui_NodeKind { return .rangeSlider }
   public static var min: ewe_ui_NodeKind { return .unknown }
 }
 
@@ -112,8 +113,9 @@ public enum ewe_ui_PropId: UInt16, Enum, Verifiable {
   case rangeMax = 24
   case rangeStep = 25
   case expanded = 26
+  case sliderScale = 27
 
-  public static var max: ewe_ui_PropId { return .expanded }
+  public static var max: ewe_ui_PropId { return .sliderScale }
   public static var min: ewe_ui_PropId { return .unknown }
 }
 

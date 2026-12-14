@@ -747,11 +747,8 @@ impl OtpInput {
         if !self.enabled || value.is_empty() {
             return None;
         }
-        let digits = value.chars().map(code_digit).collect::<Option<String>>()?;
-        if digits.len() > self.length.get().saturating_sub(self.entered.len()) {
-            return None;
-        }
-        self.entered.push_str(&digits);
+        self.entered =
+            crate::shared::ui_base::append_code_digits(&self.entered, value, self.length)?;
         if self.entered.len() == self.length.get() {
             Some(self.entered.clone())
         } else {
@@ -785,18 +782,11 @@ impl OtpInput {
             &self.action,
             self.enabled,
         );
+        control.attributes.push((
+            "class".into(),
+            format!("masked-input otp-length-{}", self.length).into(),
+        ));
         control
-            .attributes
-            .push(("class".into(), "masked-input".into()));
-        control
-    }
-}
-
-fn code_digit(value: char) -> Option<char> {
-    match value {
-        '0'..='9' => Some(value),
-        '０'..='９' => char::from_u32(value as u32 - '０' as u32 + '0' as u32),
-        _ => None,
     }
 }
 

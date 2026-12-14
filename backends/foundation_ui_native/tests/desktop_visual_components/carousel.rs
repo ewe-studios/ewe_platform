@@ -21,6 +21,85 @@ use super::named;
 const ADVANCE: &str = "host:visual_fixture_next_picture";
 const RETREAT: &str = "host:visual_fixture_previous_picture";
 
+// WHY: Touch and trackpad users need the same adjacent items as keyboard users.
+// WHAT: A completed swipe moves once. Cross-axis and cancelled swipes do not move.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn desktop_carousel_swipe_dispatches_once_on_completion() {
+    use foundation_ui_native::desktop::{point, px, size, HeadlessDesktop};
+    use gpui::{ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+
+    let ctx = foundation_core::env::host();
+    ctx.store(ViewIds::default());
+    ctx.store(FixtureState(Mutex::new(CarouselState::default())));
+    let mut actions = ActionRegistry::new();
+    actions.register(Open).unwrap();
+    actions.register(Advance).unwrap();
+    actions.register(Retreat).unwrap();
+    let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+    let first = decode(core.open_index::<Open>().await.unwrap());
+    let mut host = HeadlessDesktop::open_with_core(first, Some(core), size(px(320.), px(240.)));
+    let input = |host: &mut HeadlessDesktop, source, touch_phase, x, y| {
+        let position = host
+            .named_bounds("charts")
+            .expect("Measure the carousel")
+            .center();
+        host.scroll_event(ScrollEvent {
+            position,
+            delta: ScrollDelta::Pixels(point(px(x), px(y))),
+            modifiers: Default::default(),
+            touch_phase,
+            source,
+        });
+    };
+    let touch = |host: &mut HeadlessDesktop, phase, x, y| {
+        input(host, ScrollSource::Touch, phase, x, y);
+    };
+    touch(&mut host, TouchPhase::Started, 0., 0.);
+    touch(&mut host, TouchPhase::Moved, 0., -180.);
+    touch(&mut host, TouchPhase::Ended, 0., 0.);
+    assert_eq!(
+        host.named_text("image-position").as_deref(),
+        Some("Image 1 of 3")
+    );
+
+    touch(&mut host, TouchPhase::Started, 0., 0.);
+    touch(&mut host, TouchPhase::Moved, -210., 0.);
+    touch(&mut host, TouchPhase::Cancelled, 0., 0.);
+    assert_eq!(
+        host.named_text("image-position").as_deref(),
+        Some("Image 1 of 3")
+    );
+
+    touch(&mut host, TouchPhase::Started, 0., 0.);
+    touch(&mut host, TouchPhase::Moved, -210., 0.);
+    assert_eq!(
+        host.named_text("image-position").as_deref(),
+        Some("Image 1 of 3")
+    );
+    touch(&mut host, TouchPhase::Ended, 0., 0.);
+    assert_eq!(
+        host.named_text("image-position").as_deref(),
+        Some("Image 2 of 3")
+    );
+    touch(&mut host, TouchPhase::Moved, -210., 0.);
+    touch(&mut host, TouchPhase::Ended, 0., 0.);
+    assert_eq!(
+        host.named_text("image-position").as_deref(),
+        Some("Image 2 of 3")
+    );
+    let trackpad = |host: &mut HeadlessDesktop, phase, x| {
+        input(host, ScrollSource::Pointer, phase, x, 0.);
+    };
+    trackpad(&mut host, TouchPhase::Started, 0.);
+    trackpad(&mut host, TouchPhase::Moved, 210.);
+    trackpad(&mut host, TouchPhase::Ended, 0.);
+    assert_eq!(
+        host.named_text("image-position").as_deref(),
+        Some("Image 1 of 3")
+    );
+}
+
 struct FixtureState(Mutex<CarouselState>);
 
 fn carousel() -> Carousel {

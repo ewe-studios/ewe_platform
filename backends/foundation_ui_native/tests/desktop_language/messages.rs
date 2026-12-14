@@ -176,3 +176,51 @@ async fn message_scroller_preserves_the_reading_key_during_streaming() {
     assert_eq!(find(chat, "answer").unwrap().text(), Some("Good morning"));
     assert_eq!(chat.children()[1].name(), Some("question"));
 }
+
+// WHY: Loading older conversation rows must not shift the visible reading position.
+// WHAT: Scroll a simulated desktop viewport, prepend a row, then compare the same named bounds.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn message_viewport_preserves_a_named_row_offset_after_prepending() {
+    use foundation_ui_native::{
+        desktop::{px, size, HeadlessDesktop},
+        EventInput,
+    };
+    use foundation_ui_wire::OwnedFrame;
+
+    let mut messages = MessageScroller::new(
+        "conversation",
+        (0..20).map(|i| (format!("message-{i}"), format!("Message {i}"))),
+    );
+    let before = messages.render();
+    let (_, view, limits) = mount(html! { <Stack height="90">{before}</Stack> }).await;
+    assert!(messages.prepend("earlier", "Previous message"));
+    let after = messages.render();
+    let (core, _, _) = mount(html! { <Stack height="90">{after}</Stack> }).await;
+    let bytes = core
+        .trigger(
+            "host:desktop_content_fixture".into(),
+            EventInput::receiving_view(),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    let frame = OwnedFrame::new(bytes, &limits).expect("New desktop view");
+    let mut desktop = HeadlessDesktop::open(view, size(px(320.), px(120.)));
+    desktop.scroll_to_offset("conversation", px(-78.));
+    let before = desktop
+        .named_bounds("message-5")
+        .expect("Visible named row");
+    assert!(before.top() >= px(0.) && before.bottom() <= px(90.));
+
+    desktop
+        .apply_frame(&frame, &limits)
+        .expect("Replace conversation view");
+    assert_eq!(
+        desktop
+            .named_bounds("message-5")
+            .expect("Retained row")
+            .top(),
+        before.top()
+    );
+}

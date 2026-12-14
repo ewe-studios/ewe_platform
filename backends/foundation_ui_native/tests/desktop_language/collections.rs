@@ -141,6 +141,7 @@ async fn virtual_list_renders_only_the_current_window_and_keeps_the_key() {
     list.first_page();
     let rendered = list.render(&keys, |key| key.to_owned().into());
     let (_, top, _) = mount(html! { <Stack>{rendered}</Stack> }).await;
+    assert_eq!(find(top.root(), "people").unwrap().kind(), NodeKind::SCROLL);
     assert_eq!(find(top.root(), "people").unwrap().children().len(), 3);
     assert!(find(top.root(), "person-50").is_none());
     assert!(list.reveal(&keys, "person-50"));

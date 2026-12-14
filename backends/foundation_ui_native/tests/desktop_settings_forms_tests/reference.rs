@@ -3,7 +3,10 @@
 use std::{
     future::{ready, Future},
     num::NonZeroU32,
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
 };
 
 use foundation_core::valtron::valtron_test;
@@ -14,12 +17,15 @@ use foundation_ui::{
     },
     gpui::Kbd,
     shared::{
-        slider::{SliderKey, SliderRange, SliderSelection},
+        slider::{SliderKey, SliderRange, SliderScale, SliderSelection},
         speech::{SpeechAttempt, SpeechError, SpeechRecognizer, SpeechState},
         ui_base::SwitchState,
     },
 };
-use foundation_ui_native::{desktop::DesktopView, EventInput, NativeCore, NativePlatform};
+use foundation_ui_native::{
+    desktop::{DesktopControlKey, DesktopPickerFocus, DesktopView},
+    EventInput, NativeCore, NativePlatform,
+};
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction},
     html,
@@ -58,6 +64,9 @@ impl RenderPlatform for Reference {
             .expect("Load the committed value");
         if !event.event_name.is_empty() {
             *state.lock().unwrap() = event.input_value.clone();
+            ctx.get::<AtomicUsize>()
+                .unwrap()
+                .fetch_add(1, Ordering::Relaxed);
         }
         let selected = state.lock().unwrap().clone();
         let control = match probe.key {
@@ -137,13 +146,25 @@ impl RenderPlatform for Reference {
                 )
                 .render(SliderSelection::new(range, lower, upper).unwrap(), true)
             }
-            "Slider" | "SliderLocked" => Slider::new(
-                "control",
-                "Volume",
-                SliderRange::new(0, 100, NonZeroU32::new(5).unwrap()).unwrap(),
-                REFERENCE,
-            )
-            .render(selected.parse().unwrap_or_default(), probe.key == "Slider"),
+            "Slider" | "SliderLocked" | "SliderLog" => {
+                let (min, max, scale) = if probe.key == "SliderLog" {
+                    (1, 1000, SliderScale::Logarithmic)
+                } else {
+                    (0, 100, SliderScale::Linear)
+                };
+                Slider::new(
+                    "control",
+                    "Volume",
+                    SliderRange::new(min, max, NonZeroU32::new(5).unwrap()).unwrap(),
+                    REFERENCE,
+                )
+                .with_scale(scale)
+                .unwrap()
+                .render(
+                    selected.parse().unwrap_or_default(),
+                    probe.key != "SliderLocked",
+                )
+            }
             "Rating" | "RatingLocked" => Rating::new(
                 "control",
                 "Rating",
@@ -174,6 +195,41 @@ impl RenderPlatform for Reference {
             "TextareaSubmit" => Textarea::new("control", "Message")
                 .with_submit(REFERENCE)
                 .render(selected, true),
+            "ToolbarKeys" => {
+                let save = Button::new("save", "Save", REFERENCE).render(true);
+                let locked = Button::new("undo", "Undo", REFERENCE).render(false);
+                let redo = Button::new("redo", "Redo", REFERENCE).render(true);
+                let query = TextInput::new("query", "Search").render("");
+                let mut toolbar = Html::view_element(
+                    "Toolbar",
+                    vec![
+                        ("id".into(), "control".into()),
+                        ("a11y_label".into(), "Commands".into()),
+                        ("axis".into(), "horizontal".into()),
+                    ],
+                    false,
+                );
+                toolbar.children = vec![save, locked, redo, query];
+                toolbar
+            }
+            "RadioKeys" => {
+                use foundation_ui::components::{Radio, RadioGroup};
+                RadioGroup::new("control", "Delivery")
+                    .with_option(
+                        Radio::new("standard", "Standard", "standard", REFERENCE),
+                        true,
+                    )
+                    .with_option(Radio::new("pickup", "Pickup", "pickup", REFERENCE), false)
+                    .with_option(Radio::new("express", "Express", "express", REFERENCE), true)
+                    .render(
+                        if selected == "express" {
+                            "express"
+                        } else {
+                            "standard"
+                        },
+                        false,
+                    )
+            }
             "Toolbar" => {
                 let toolbar = Toolbar::new("control", "Editing commands")
                     .with_command(
@@ -207,11 +263,18 @@ impl RenderPlatform for Reference {
 }
 
 async fn mount(probe: Probe) -> (Arc<NativeCore>, DesktopView) {
+    let (core, view, _) = mount_counted(probe).await;
+    (core, view)
+}
+
+async fn mount_counted(probe: Probe) -> (Arc<NativeCore>, DesktopView, Arc<AtomicUsize>) {
     let ctx = foundation_core::env::host();
     ctx.store(ViewIds::default());
     ctx.store(probe);
     ctx.store(Mutex::new(probe.value.unwrap_or_default().to_owned()));
     ctx.store(Mutex::new(PickerDraft::default()));
+    ctx.store(AtomicUsize::new(0));
+    let action_count = ctx.get::<AtomicUsize>().unwrap();
     let mut registry = ActionRegistry::new();
     registry.register(Reference).unwrap();
     let core = NativeCore::builder(NativePlatform::Desktop, ctx, registry).build();
@@ -227,7 +290,7 @@ async fn mount(probe: Probe) -> (Arc<NativeCore>, DesktopView) {
         probe.key,
         probe.role
     );
-    (core, view)
+    (core, view, action_count)
 }
 
 #[valtron_test]
@@ -687,7 +750,7 @@ async fn desktop_speech_denies_permission_cancels_and_accepts_one_final_result()
 async fn desktop_slider_range_keeps_distinct_named_action_targets_and_order() {
     let (_, view) = mount(Probe {
         key: "RangeSlider",
-        role: "STACK",
+        role: "RANGE_SLIDER",
         value: None,
     })
     .await;
@@ -720,7 +783,7 @@ async fn desktop_slider_range_keeps_distinct_named_action_targets_and_order() {
     );
     let (_, coincident) = mount(Probe {
         key: "RangeSliderAtEnd",
-        role: "STACK",
+        role: "RANGE_SLIDER",
         value: None,
     })
     .await;
@@ -738,4 +801,282 @@ async fn desktop_slider_range_keeps_distinct_named_action_targets_and_order() {
         .unwrap();
     assert_eq!(lower.slider_action(next).unwrap().1.value, "9");
     assert!(upper.slider_action(9).is_none());
+}
+
+#[valtron_test]
+async fn desktop_picker_down_opens_escape_closes_and_focus_returns_by_name() {
+    let (core, closed) = mount(Probe {
+        key: "Combobox",
+        role: "COMBOBOX",
+        value: None,
+    })
+    .await;
+    let trigger = &closed.root().children()[0].children()[0];
+    let mut focus = DesktopPickerFocus::default();
+    assert_eq!(focus.update(&closed, Some(trigger.id())), None);
+    let (action, event) = closed
+        .picker_key_action(trigger.id(), DesktopControlKey::Down)
+        .unwrap();
+    assert_eq!(event.value, "open");
+    let open = DesktopView::from_event(&core, action.into(), event)
+        .await
+        .unwrap();
+    let query = &open.root().children()[0].children()[1];
+    assert_eq!(focus.update(&open, Some(trigger.id())), Some(query.id()));
+    assert!(open
+        .picker_key_action(open.root().id(), DesktopControlKey::Escape)
+        .is_none());
+    let (action, event) = open
+        .picker_key_action(query.id(), DesktopControlKey::Escape)
+        .unwrap();
+    assert_eq!(event.value, "close");
+    let closed = DesktopView::from_event(&core, action.into(), event)
+        .await
+        .unwrap();
+    let picker = &closed.root().children()[0];
+    assert!(!picker.is_expanded());
+    assert_eq!(picker.value(), None);
+    assert_eq!(
+        focus.update(&closed, Some(query.id())),
+        Some(picker.children()[0].id())
+    );
+}
+
+#[valtron_test]
+async fn desktop_toolbar_keys_skip_disabled_commands_and_keep_search_editable() {
+    let (_, view) = mount(Probe {
+        key: "ToolbarKeys",
+        role: "TOOLBAR",
+        value: None,
+    })
+    .await;
+    let toolbar = &view.root().children()[0];
+    let [save, locked, redo, query] = toolbar.children() else {
+        panic!("Expected four toolbar children")
+    };
+    assert_eq!(
+        view.toolbar_key_target(save.id(), DesktopControlKey::Right),
+        Some(redo.id())
+    );
+    assert_eq!(
+        view.toolbar_key_target(redo.id(), DesktopControlKey::Left),
+        Some(save.id())
+    );
+    assert_eq!(
+        view.toolbar_key_target(query.id(), DesktopControlKey::Left),
+        None
+    );
+    assert_eq!(
+        view.toolbar_key_target(locked.id(), DesktopControlKey::Right),
+        None
+    );
+}
+
+#[valtron_test]
+async fn desktop_radio_group_arrow_selects_the_next_enabled_named_option() {
+    let (_, view) = mount(Probe {
+        key: "RadioKeys",
+        role: "STACK",
+        value: None,
+    })
+    .await;
+    let [first, locked, last] = view.root().children()[0].children() else {
+        panic!("Expected three radio choices")
+    };
+    assert_eq!(view.radio_group_tab_stop(first.id()), Some(true));
+    assert_eq!(view.radio_group_tab_stop(last.id()), Some(false));
+    let target = view
+        .radio_group_key_target(first.id(), DesktopControlKey::Right)
+        .unwrap();
+    assert_eq!(target.id(), last.id());
+    assert_eq!(target.tap_action().unwrap().1.value, "express");
+    assert_eq!(
+        view.radio_group_key_target(last.id(), DesktopControlKey::Right)
+            .unwrap()
+            .id(),
+        first.id()
+    );
+    assert!(locked.tap_action().is_none());
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn headless_picker_and_toolbar_route_real_keys_and_focus() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+    let (picker_core, picker_view, picker_actions) = mount_counted(Probe {
+        key: "Combobox",
+        role: "COMBOBOX",
+        value: None,
+    })
+    .await;
+    let (_, toolbar_view) = mount(Probe {
+        key: "ToolbarKeys",
+        role: "TOOLBAR",
+        value: None,
+    })
+    .await;
+    let (radio_core, radio_view, radio_actions) = mount_counted(Probe {
+        key: "RadioKeys",
+        role: "STACK",
+        value: None,
+    })
+    .await;
+    let viewport = size(px(460.0), px(280.0));
+
+    let mut picker = HeadlessDesktop::open_with_core(picker_view, Some(picker_core), viewport);
+    assert!(picker.focus_named("control-trigger"));
+    picker.press_key("down");
+    picker.redraw();
+    assert_eq!(picker.focused_name().as_deref(), Some("control-query"));
+    picker.press_key("escape");
+    picker.redraw();
+    assert_eq!(picker.focused_name().as_deref(), Some("control-trigger"));
+    assert_eq!(picker_actions.load(Ordering::Relaxed), 2);
+
+    let mut toolbar = HeadlessDesktop::open(toolbar_view, viewport);
+    assert!(toolbar.focus_named("save"));
+    toolbar.press_key("right");
+    assert_eq!(toolbar.focused_name().as_deref(), Some("redo"));
+    toolbar.press_key("left");
+    assert_eq!(toolbar.focused_name().as_deref(), Some("save"));
+    assert!(toolbar.focus_named("query"));
+    toolbar.press_key("left");
+    assert_eq!(toolbar.focused_name().as_deref(), Some("query"));
+
+    let mut radio = HeadlessDesktop::open_with_core(radio_view, Some(radio_core), viewport);
+    assert!(radio.focus_named("standard"));
+    radio.press_key("right");
+    radio.redraw();
+    assert_eq!(radio.focused_name().as_deref(), Some("express"));
+    assert_eq!(radio_actions.load(Ordering::Relaxed), 1);
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn headless_slider_drag_releases_once_and_reports_logarithmic_value() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+    let (core, view, actions) = mount_counted(Probe {
+        key: "SliderLog",
+        role: "SLIDER",
+        value: Some("1"),
+    })
+    .await;
+    let mut slider = HeadlessDesktop::open_with_core(view, Some(core), size(px(480.0), px(140.0)));
+    let bounds = slider
+        .named_bounds("control")
+        .expect("Measure the slider track");
+    let position = |fraction: f32| {
+        gpui::point(
+            bounds.left() + bounds.size.width * fraction,
+            bounds.center().y,
+        )
+    };
+    slider.pointer_press(position(0.2));
+    slider.pointer_drag(position(0.5));
+    assert_eq!(actions.load(Ordering::Relaxed), 0);
+    slider.pointer_release(position(0.67));
+    slider.redraw();
+    assert_eq!(actions.load(Ordering::Relaxed), 1);
+    assert_eq!(slider.named_value("control").as_deref(), Some("101"));
+    slider.pointer_release(position(0.8));
+    assert_eq!(actions.load(Ordering::Relaxed), 1);
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn headless_shared_range_exposes_two_named_accessible_thumb_values() {
+    use foundation_ui_native::desktop::HeadlessDesktop;
+    let (_, view) = mount(Probe {
+        key: "RangeSlider",
+        role: "RANGE_SLIDER",
+        value: None,
+    })
+    .await;
+    let tree: serde_json::Value =
+        serde_json::from_str(&HeadlessDesktop::accessibility_tree(view).unwrap()).unwrap();
+    let nodes = tree["nodes"]
+        .as_object()
+        .expect("Read the accessibility tree");
+    for (label, value, min, max) in [
+        ("Minimum volume", 20, 0, 65),
+        ("Maximum volume", 65, 20, 100),
+    ] {
+        let node = nodes
+            .values()
+            .map(|node| &node["aria"])
+            .find(|node| node["label"] == label)
+            .unwrap_or_else(|| panic!("Missing {label}: {tree}"));
+        assert_eq!(node["role"], "Slider");
+        assert_eq!(node["numeric_value"], f64::from(value));
+        assert_eq!(node["min_numeric_value"], f64::from(min));
+        assert_eq!(node["max_numeric_value"], f64::from(max));
+    }
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn headless_checkbox_keeps_mixed_role_value_and_named_press() {
+    use foundation_ui::shared::ui_base::CheckState;
+    use foundation_ui_native::desktop::HeadlessDesktop;
+    let ctx = foundation_core::env::host();
+    ctx.store(ViewIds::default());
+    ctx.store(Mutex::new(CheckState::Indeterminate));
+    ctx.store(Mutex::new(10_u64));
+    let mut actions = ActionRegistry::new();
+    actions.register(super::Controls).unwrap();
+    let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+    let view = DesktopView::from_action(&core, super::CONTROLS.into())
+        .await
+        .unwrap();
+    let tree: serde_json::Value = serde_json::from_str(
+        &HeadlessDesktop::accessibility_tree_with_core(view, Some(core)).unwrap(),
+    )
+    .unwrap();
+    let nodes = tree["nodes"].as_object().unwrap();
+    let mixed = nodes
+        .values()
+        .map(|node| &node["aria"])
+        .find(|node| node["label"] == "All files")
+        .unwrap_or_else(|| panic!("Missing mixed Checkbox: {tree}"));
+    assert_eq!(mixed["role"], "CheckBox");
+    assert!(mixed["on_action"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|action| action == "Click"));
+    if cfg!(target_os = "macos") {
+        assert_eq!(mixed["numeric_value"], 2.0);
+        assert!(mixed["toggled"].is_null());
+    } else {
+        assert_eq!(mixed["toggled"], "Mixed");
+    }
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn headless_picker_restores_focus_when_an_external_frame_closes_it() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+    use foundation_ui_wire::OwnedFrame;
+
+    let (core, closed) = mount(Probe {
+        key: "Combobox",
+        role: "COMBOBOX",
+        value: None,
+    })
+    .await;
+    let trigger = &closed.root().children()[0].children()[0];
+    let (action, event) = trigger.tap_action().unwrap();
+    let open = DesktopView::from_event(&core, action.into(), event)
+        .await
+        .unwrap();
+    let trigger = &open.root().children()[0].children()[0];
+    let (action, event) = trigger.tap_action().unwrap();
+    let bytes = core.trigger(action.into(), event).await.unwrap().unwrap();
+    let limits = foundation_ui_wire::WireLimits::default();
+    let closed = OwnedFrame::new(bytes, &limits).unwrap();
+
+    let mut desktop = HeadlessDesktop::open(open, size(px(460.0), px(280.0)));
+    assert!(desktop.focus_named("control-query"));
+    desktop.apply_frame(&closed, &limits).unwrap();
+    assert_eq!(desktop.focused_name().as_deref(), Some("control-trigger"));
 }

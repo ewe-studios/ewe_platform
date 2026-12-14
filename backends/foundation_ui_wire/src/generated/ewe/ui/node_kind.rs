@@ -18,13 +18,13 @@ pub const ENUM_MIN_NODE_KIND: u16 = 0;
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
-pub const ENUM_MAX_NODE_KIND: u16 = 35;
+pub const ENUM_MAX_NODE_KIND: u16 = 36;
 #[deprecated(
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_NODE_KIND: [NodeKind; 36] = [
+pub const ENUM_VALUES_NODE_KIND: [NodeKind; 37] = [
     NodeKind::UNKNOWN,
     NodeKind::STACK,
     NodeKind::TEXT,
@@ -61,6 +61,7 @@ pub const ENUM_VALUES_NODE_KIND: [NodeKind; 36] = [
     NodeKind::SELECT,
     NodeKind::COMBOBOX,
     NodeKind::COMMAND,
+    NodeKind::RANGE_SLIDER,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -104,9 +105,10 @@ impl NodeKind {
     pub const SELECT: Self = Self(33);
     pub const COMBOBOX: Self = Self(34);
     pub const COMMAND: Self = Self(35);
+    pub const RANGE_SLIDER: Self = Self(36);
 
     pub const ENUM_MIN: u16 = 0;
-    pub const ENUM_MAX: u16 = 35;
+    pub const ENUM_MAX: u16 = 36;
     pub const ENUM_VALUES: &'static [Self] = &[
         Self::UNKNOWN,
         Self::STACK,
@@ -144,6 +146,7 @@ impl NodeKind {
         Self::SELECT,
         Self::COMBOBOX,
         Self::COMMAND,
+        Self::RANGE_SLIDER,
     ];
     /// Returns the variant's name or "" if unknown.
     pub fn variant_name(self) -> Option<&'static str> {
@@ -184,6 +187,7 @@ impl NodeKind {
             Self::SELECT => Some("SELECT"),
             Self::COMBOBOX => Some("COMBOBOX"),
             Self::COMMAND => Some("COMMAND"),
+            Self::RANGE_SLIDER => Some("RANGE_SLIDER"),
             _ => None,
         }
     }

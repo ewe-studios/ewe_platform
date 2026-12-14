@@ -1,5 +1,8 @@
 //! Calculate component state without dependencies on signals or host controls.
 
+/// Marks a group whose enabled radio options share one keyboard tab stop.
+pub const RADIO_GROUP_CLASS: &str = "ewe-radio-group";
+
 use alloc::{string::String, vec::Vec};
 
 /// The switch value and its availability in the application.
@@ -87,4 +90,30 @@ pub fn range_percent(value: f64, min: f64, max: f64) -> f64 {
         return 0.0;
     }
     (((value - min) / (max - min)) * 100.0).clamp(0.0, 100.0)
+}
+
+/// Append a batch of decimal code digits, including fullwidth digits.
+/// The result contains only ASCII digits and never exceeds the configured width.
+#[must_use]
+pub fn append_code_digits(
+    current: &str,
+    input: &str,
+    width: core::num::NonZeroUsize,
+) -> Option<String> {
+    if input.is_empty() || !current.bytes().all(|digit| digit.is_ascii_digit()) {
+        return None;
+    }
+    let mut code = String::from(current);
+    for digit in input.chars() {
+        if code.len() >= width.get() {
+            return None;
+        }
+        let digit = match digit {
+            '0'..='9' => digit,
+            '０'..='９' => char::from_u32(digit as u32 - '０' as u32 + '0' as u32)?,
+            _ => return None,
+        };
+        code.push(digit);
+    }
+    Some(code)
 }

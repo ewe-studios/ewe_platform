@@ -34,7 +34,7 @@ foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", de
 derive_more = { version = "2", default-features = false, features = ["display", "error"] }
 percent-encoding = { version = "2.3", default-features = false, features = ["alloc"] }
 # `f64::fract`/`round` are std-only; libm provides identical no_std versions.
-libm = "0.2"
+libm.workspace = true
 itoa = "1.0"
 ryu = "1.0"
 fancy-regex = { version = "0.20", optional = true }

@@ -2,33 +2,34 @@
 
 The first headless macOS baseline runs all 29 reference keys. Ten keys pass, and 19 require implementation.
 Six Forms keys and three menu keys move to their own registered desktop suites.
-The final Settings and Forms suite runs 16 tests for the 20 keys in this check. All pass, with zero ignored.
+On macOS, the desktop integration suite passes 25 tests for these 20 keys. It has zero ignored tests.
 
 | Reference key | Verified headless behavior |
 | --- | --- |
 | Button | Save exposes its named action. Locked Cancel has no action. |
-| Checkbox | Mixed, checked, and unchecked values pass through the native core. |
-| Combobox | A query filters the list. A disabled match has no selection action. |
+| Checkbox | Mixed, checked, and unchecked values pass through the native core. The simulated host exposes the checkbox role. |
+| Combobox | A query filters the list. A disabled match has no selection action. Down opens. Escape and an external close restore trigger focus. |
 | Command | The trigger opens and closes. A named command dispatches its value. |
 | Form | Submit updates the named email value and keeps the other field. |
 | Input | The named field keeps its value and submit action. |
 | InputGroup | The locked field keeps its draft. Its field and addon actions stay inactive. |
 | Kbd | The named hint keeps the literal plus key and the host modifier. |
 | NumberInput | A named step reaches the upper bound. Another increase has no action. |
-| Radio | Express becomes selected. The current and locked options have no selection action. |
+| Radio | Right selects Express and moves focus past locked Pickup. The selected option remains the tab stop. |
 | Rating | One new rating replaces the previous value. A locked rating keeps its value. |
 | Select | A named choice sets the trigger value and closes the list. A locked trigger stays inactive. |
 | Settings | Reset returns the named setting to its initial value. |
-| Slider | The linear range snaps a requested value. A locked slider and its upper bound suppress changes. |
+| Slider | A logarithmic drag commits one value. The range exposes two named accessible thumbs on one track. |
 | Speech | Permission denial, cancellation, and stale results are checked with an injected recognizer. A final result commits once. |
 | Stepper | The named step stays selected across layout axes. A locked step has no action. |
 | Switch | The named action requests the inverse of its committed value. |
 | Textarea | The draft keeps newlines. Enter follows the configured edit or submit rule. |
 | Toggle | The action reports pressed and released values in sequence. |
-| Toolbar | The named command dispatches its value. A locked item has no action. |
+| Toolbar | Arrow keys move focus past a locked command. A search field keeps its editing keys. |
 
-All 99 wire integration tests pass. The generated bindings pass the drift check.
-Vocabulary version 16 appends the desktop control kinds and properties. The mobile native capability stays at version 15.
+All 101 wire integration tests pass. The generated bindings pass the drift check.
+Vocabulary version 17 adds a range slider node and a scale property. Version 16 uses a stack for the endpoints.
+The mobile native capability stays at version 15.
 
 The macOS Checkbox renderer supplies numeric value 2 when its state is mixed.
 Live macOS accessibility verification remains open. [Issue #2344](https://github.com/ewe-studios/ewe_platform/issues/2344)
@@ -38,10 +39,8 @@ The locked InputGroup test covers the desktop frame and inactive actions. [Issue
 
 ## Remaining host behavior
 
-Live assistive roles and speech remain open. The Speech test uses a controlled recognizer without a microphone.
-Picker Escape and focus restoration, Radio group focus movement, and Toolbar arrow navigation remain open.
-The Slider renderer previews pointer movement and submits one distinct value on release.
-A range has two named endpoints on separate native tracks. The headless checks enforce their order.
-Live pointer verification, a shared two-thumb track, and nonlinear scales remain open.
+Live assistive technology and speech remain open. The Speech test uses a controlled recognizer without a microphone.
+The simulated desktop checks use the host dispatcher and accessibility tree. Physical input remains unverified.
+Vertical tracks and application-defined paired mappings remain outside this slider check.
 
 [Check steps](check.md) · [Findings](learnings.md) · [Slider follow-up](slider-follow-up.md)

@@ -38,5 +38,6 @@ export enum NodeKind {
   SLIDER = 32,
   SELECT = 33,
   COMBOBOX = 34,
-  COMMAND = 35
+  COMMAND = 35,
+  RANGE_SLIDER = 36
 }

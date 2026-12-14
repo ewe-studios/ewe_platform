@@ -80,3 +80,13 @@ fn native_mobile_caps_do_not_advertise_the_desktop_radio_kind() {
         NodeKind::ENUM_MAX
     );
 }
+
+#[test]
+fn range_slider_and_non_linear_scale_extend_version_sixteen() {
+    let previous = vocab_version(16).unwrap();
+    assert_eq!(previous.max_node_kind, NodeKind::COMMAND.0);
+    assert_eq!(previous.max_prop_id, PropId::EXPANDED.0);
+    let current = vocab_version(VOCABULARY_VERSION).unwrap();
+    assert_eq!(current.max_node_kind, NodeKind::RANGE_SLIDER.0);
+    assert_eq!(current.max_prop_id, PropId::SLIDER_SCALE.0);
+}

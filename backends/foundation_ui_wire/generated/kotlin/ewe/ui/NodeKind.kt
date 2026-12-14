@@ -41,5 +41,6 @@ class NodeKind private constructor() {
         const val SELECT: UShort = 33u
         const val COMBOBOX: UShort = 34u
         const val COMMAND: UShort = 35u
+        const val RANGE_SLIDER: UShort = 36u
     }
 }

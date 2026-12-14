@@ -34,7 +34,7 @@ mod forms;
 pub use forms::{InputGroup, NumberInput, NumberInputRange, Textarea};
 
 mod choices;
-pub use choices::{Radio, Rating, Step, Stepper, Toggle, Toolbar};
+pub use choices::{Radio, RadioGroup, Rating, Step, Stepper, Toggle, Toolbar};
 
 pub mod collections;
 pub mod messages;

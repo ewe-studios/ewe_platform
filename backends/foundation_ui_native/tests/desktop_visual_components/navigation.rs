@@ -19,6 +19,43 @@ use foundation_ui_wire::{Axis, NodeKind, OwnedFrame, WireLimits};
 
 use super::{mount, named, OpenInbox};
 
+// WHY: Keyboard focus needs to stay visible as a user traverses a long form.
+// WHAT: Real Tab events and the desktop layout keep each field in the viewport in both directions.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn reveal_tab_focus_keeps_each_focused_field_inside_the_headless_viewport() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+
+    let (_, view) = mount(reveal_fixture()).await;
+    let mut host = HeadlessDesktop::open(view, size(px(320.0), px(120.0)));
+
+    assert_eq!(host.focused_name().as_deref(), Some("field-1"));
+    assert!(host.focus_row_is_visible("field-1"));
+    assert!(
+        !host.focus_row_is_visible("field-14"),
+        "the last field starts below the viewport"
+    );
+    for index in 2..=14 {
+        host.press_key("tab");
+        let field = format!("field-{index}");
+        assert_eq!(host.focused_name().as_deref(), Some(field.as_str()));
+        assert!(
+            host.focus_row_is_visible(&field),
+            "{field} is below the viewport"
+        );
+    }
+    assert!(!host.focus_row_is_visible("field-1"));
+    for index in (1..14).rev() {
+        host.press_key("shift-tab");
+        let field = format!("field-{index}");
+        assert_eq!(host.focused_name().as_deref(), Some(field.as_str()));
+        assert!(
+            host.focus_row_is_visible(&field),
+            "{field} is above the viewport"
+        );
+    }
+}
+
 pub(super) struct SelectTab;
 pub(super) struct OpenDocuments;
 

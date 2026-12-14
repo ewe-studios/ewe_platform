@@ -254,3 +254,50 @@ async fn tooltip_removes_its_hint_with_the_trigger() {
         .tap_action()
         .is_some());
 }
+
+// WHY: A popup must follow its named trigger and disappear when the trigger leaves the view.
+// WHAT: Resolve the same trigger as the desktop renderer after a sibling reorder and removal.
+#[valtron_test]
+async fn desktop_popup_resolves_the_named_trigger_and_drops_an_orphan() {
+    let mut popover = Popover::new("format-options", "Formatting options").with_anchor("format");
+    assert!(popover.open());
+    let panel = popover.render(html! { <Text>Format text</Text> }).unwrap();
+    let opener = Button::new("format", "Format", RESET).render(true);
+    let before = html! { <Stack>{panel.clone()}{opener}<Text>Other content</Text></Stack> };
+    let (_, view, _) = mount(before).await;
+    let trigger = find(view.root(), "format").unwrap();
+    let attached = view.anchored_popups(trigger.id());
+    assert_eq!(attached.len(), 1);
+    assert_eq!(attached[0].name(), Some("format-options"));
+
+    let unrelated = Button::new("other", "Other command", RESET).render(true);
+    let (_, orphan, _) = mount(html! { <Stack>{unrelated}{panel}</Stack> }).await;
+    let trigger = find(orphan.root(), "other").unwrap();
+    assert!(orphan.anchored_popups(trigger.id()).is_empty());
+}
+
+// WHY: Supporting content near a viewport edge must remain adjacent to its trigger and visible.
+// WHAT: Observe both laid-out rectangles in a simulated window.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn desktop_popup_flips_above_a_trigger_near_the_bottom_edge() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+
+    let mut popover = Popover::new("popup", "Formatting options").with_anchor("format");
+    popover.open();
+    let panel = popover
+        .render(html! { <Stack height="64"><Text>Format text</Text></Stack> })
+        .unwrap();
+    let trigger = Button::new("format", "Format", RESET).render(true);
+    let (_, view, _) = mount(html! {
+        <Stack><Stack height="110" />{trigger}{panel}</Stack>
+    })
+    .await;
+    let desktop = HeadlessDesktop::open(view, size(px(280.), px(160.)));
+    let opener = desktop.named_bounds("format").expect("Trigger bounds");
+    let popup = desktop.named_bounds("popup").expect("Popup bounds");
+    assert!(popup.top() >= px(0.));
+    assert!(popup.bottom() <= opener.top());
+    assert!(popup.left() >= px(0.));
+    assert!(popup.right() <= px(280.));
+}

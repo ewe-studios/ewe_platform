@@ -4,6 +4,8 @@ use alloc::{borrow::Cow, format, string::ToString, vec, vec::Vec};
 
 use foundation_ui_traits::{Html, HtmlText};
 
+use crate::shared::ui_base::RADIO_GROUP_CLASS;
+
 use super::Button;
 
 /// One radio option with a stable application value.
@@ -236,6 +238,7 @@ fn choice_group(name: &Cow<'static, str>, label: &HtmlText, vertical: bool) -> H
         vec![
             ("id".into(), name.clone().into()),
             ("a11y_label".into(), label.clone()),
+            ("class".into(), RADIO_GROUP_CLASS.into()),
             (
                 "axis".into(),
                 if vertical { "vertical" } else { "horizontal" }.into(),
@@ -289,5 +292,49 @@ impl Toolbar {
                 .map(|(button, enabled)| button.render(*enabled)),
         );
         toolbar
+    }
+}
+
+/// A controlled group of named radio options with one shared tab stop.
+#[derive(Clone, Debug)]
+pub struct RadioGroup {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    options: Vec<(Radio, bool)>,
+}
+
+impl RadioGroup {
+    /// Set the accessible group name and its named identity.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            options: Vec::new(),
+        }
+    }
+
+    /// Append an option. Its enabled state controls selection and navigation.
+    #[must_use]
+    pub fn with_option(mut self, option: Radio, enabled: bool) -> Self {
+        self.options.push((option, enabled));
+        self
+    }
+
+    /// Render the active value and the chosen layout axis.
+    #[must_use]
+    pub fn render(&self, selected: &str, vertical: bool) -> Html {
+        let mut group = choice_group(&self.name, &self.label, vertical);
+        let selected = self
+            .options
+            .iter()
+            .position(|(option, _)| option.value.as_ref() == selected);
+        group.children.extend(
+            self.options
+                .iter()
+                .enumerate()
+                .map(|(index, (option, enabled))| option.render(selected == Some(index), *enabled)),
+        );
+        group
     }
 }

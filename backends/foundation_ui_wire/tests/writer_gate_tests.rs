@@ -1,14 +1,15 @@
 use foundation_ui_wire::{
+    read_frame,
+    writer::{
+        gate, write_messages, ClientCaps, FilterReason, FilteredMessage, FilteredPart, FrameHeader,
+        WriteError, WriteReport, WriterConfig,
+    },
     BehaviourId, BindActionT, CreateNodeT, EventId, HtmlMorphT, MessageT, MobileBehaviourT,
     MobileOperation, MobileOperationT, MountSurface, NativeCommandId, NativeCommandT, NodeKind,
     Operation, OperationT, Platform, PropId, PropValueT, ReplaceSubtreeT, ScriptNodeT, SetPropT,
     SetTextT, TextValueT, UiBehaviourT, UiOperationT, UnbindActionT, WebAddClassT, WebAddListenerT,
     WebBehaviourId, WebBehaviourT, WebElementT, WebOperation, WebOperationT, WebPropertyT,
-    WebRemoveAttributeT, WebRemoveListenerT, WebSetAttributeT, WebStyleT, WireLimits, read_frame,
-    writer::{
-        ClientCaps, FilterReason, FilteredMessage, FilteredPart, FrameHeader, WriteError,
-        WriteReport, WriterConfig, gate, write_messages,
-    },
+    WebRemoveAttributeT, WebRemoveListenerT, WebSetAttributeT, WebStyleT, WireLimits,
 };
 
 use MobileOperationT as Mobile;
@@ -752,4 +753,25 @@ fn reserved_presentation_property_is_rejected_for_each_client() {
             })
         ));
     }
+}
+
+#[test]
+fn version_sixteen_keeps_range_endpoints_in_a_stack() {
+    let node = |id, kind| {
+        message(table!(OperationT {
+            ui: Ui::CreateNode(Box::new(table!(CreateNodeT {
+                node_id: id,
+                kind: kind
+            })))
+        }))
+    };
+    let range = node(10, NodeKind::RANGE_SLIDER);
+    let endpoint = node(11, NodeKind::SLIDER);
+    let caps = ClientCaps {
+        vocabulary_version: 16,
+        ..ClientCaps::native_current(Platform::Desktop)
+    };
+    let (actual, report) = write(vec![range, endpoint.clone()], &caps);
+    assert_eq!(actual, [node(10, NodeKind::STACK), endpoint]);
+    assert_eq!(report.replaced_kinds, [0]);
 }

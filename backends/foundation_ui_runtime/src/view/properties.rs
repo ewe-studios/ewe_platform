@@ -25,6 +25,7 @@ pub fn core_kind(tag: &str) -> Option<NodeKind> {
         "Select" => NodeKind::SELECT,
         "Combobox" => NodeKind::COMBOBOX,
         "Command" => NodeKind::COMMAND,
+        "RangeSlider" => NodeKind::RANGE_SLIDER,
         "List" => NodeKind::LIST,
         "Scroll" => NodeKind::SCROLL,
         "Spacer" => NodeKind::SPACER,

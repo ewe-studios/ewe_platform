@@ -218,3 +218,64 @@ async fn questionnaire_keeps_other_answers_during_external_error_correction() {
     let (_, corrected, _) = mount(html! { <Stack>{rendered}</Stack> }).await;
     assert!(find(corrected.root(), "profile-reason-error").is_none());
 }
+
+// WHY: A verification field must keep partial codes local and submit each completed entry once.
+// WHAT: Exercise the desktop entry policy and dispatch its bound action only at completion.
+#[valtron_test]
+async fn desktop_otp_submits_the_final_digit_or_paste_without_enter() {
+    let otp = OtpInput::new(
+        "code",
+        "Sign-in code",
+        NonZeroUsize::new(6).unwrap(),
+        ACTION,
+    );
+    let rendered = otp.render();
+    let (core, view, _) = mount(html! { <Stack>{rendered}</Stack> }).await;
+    let field = find(view.root(), "code").unwrap();
+    let (partial, completion) = field
+        .append_otp_digits("", "00９")
+        .expect("Accept partial digits");
+    assert_eq!(partial, "009");
+    assert!(completion.is_none());
+    assert!(field.append_otp_digits(&partial, "4x").is_none());
+    assert!(field.append_otp_digits(&partial, "4128").is_none());
+    let (complete, completion) = field
+        .append_otp_digits(&partial, "412")
+        .expect("Accept final paste");
+    let (action, event) = completion.expect("Submit on the last digit");
+    assert_eq!(event.event_name, "submit");
+    assert_eq!(event.value, "009412");
+    assert_eq!(field.display_value(Some(&complete)), "••••••");
+    assert!(field.append_otp_digits(&complete, "1").is_none());
+    assert!(core
+        .trigger(action.to_owned(), event)
+        .await
+        .unwrap()
+        .is_some());
+}
+
+// WHY: A user must not need Enter after typing the final digit.
+// WHAT: Send keys through the simulated desktop platform and inspect the application event.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn desktop_otp_submits_through_headless_key_events() {
+    use super::content::{clipboard_records, COPY};
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+
+    let otp = OtpInput::new("code", "Sign-in code", NonZeroUsize::new(6).unwrap(), COPY);
+    let input = otp.render();
+    let (core, view, _) = mount(html! {
+        <Stack>{input}<Text id="fixture-feedback">Waiting for code</Text></Stack>
+    })
+    .await;
+    let mut desktop =
+        HeadlessDesktop::open_with_core(view, Some(core.clone()), size(px(320.), px(160.)));
+    assert_eq!(desktop.focused_name().as_deref(), Some("code"));
+    for key in ["0", "0", "9", "4", "1", "enter"] {
+        desktop.press_key(key);
+    }
+    assert!(clipboard_records(&core).is_empty());
+    desktop.press_key("2");
+    desktop.press_key("enter");
+    assert_eq!(clipboard_records(&core), ["009412"]);
+}

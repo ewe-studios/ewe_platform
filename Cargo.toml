@@ -186,6 +186,7 @@ web-sys = "=0.3.107"
 js-sys = "=0.3.107"
 clap = { version = "4.6", features = ["derive", "string"] }
 libc = "0.2"
+libm = "0.2.16"
 tempfile = "3.27"
 windows-sys = "0.61"
 foundation_tasks = { path = "backends/foundation_tasks", version = "0.1.2" }

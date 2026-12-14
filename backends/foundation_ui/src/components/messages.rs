@@ -6,7 +6,7 @@ use core::ops::Range;
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
-    collections::{named, text},
+    collections::{named, scroll_rows, text},
     Button, Textarea,
 };
 use crate::shared::attachment::{AttachmentAttempt, AttachmentRetry, AttachmentStatus};
@@ -494,15 +494,14 @@ impl MessageScroller {
     /// Render one ordered row per message key inside a desktop scroll region.
     #[must_use]
     pub fn render(&self) -> Html {
-        let mut group = named("Scroll", self.name.clone(), None);
-        group
-            .children
-            .extend(self.messages.iter().map(|(key, content)| {
+        scroll_rows(
+            self.name.clone(),
+            self.messages.iter().map(|(key, content)| {
                 let mut node = text(content.clone().into());
                 node.attributes.push(("id".into(), key.clone().into()));
                 node
-            }));
-        group
+            }),
+        )
     }
 
     fn contains(&self, key: &str) -> bool {

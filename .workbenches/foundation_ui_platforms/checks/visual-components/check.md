@@ -25,10 +25,11 @@ Run the desktop contract through the native decoder and action registry.
 
 ```sh
 cargo test --locked --offline --profile uat -p foundation_ui_native \
-  --features desktop --test desktop_visual_components
+  --features desktop-headless-tests --test desktop_visual_components
 ```
 
-The desktop contract uses no visible window. It checks named controls and actual action replies.
+The desktop check uses the GPUI simulated platform for input and viewport measurements.
+It checks named controls and actual action replies without a visible window.
 
 See the [Visual information feature](../../stories/06-understand/features/01-outcome.md).
 

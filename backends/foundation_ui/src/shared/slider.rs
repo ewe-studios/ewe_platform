@@ -1,4 +1,4 @@
-//! Values and steps for a linear slider.
+//! Numeric bounds, track mapping and slider input policy.
 
 use core::num::NonZeroU32;
 
@@ -106,6 +106,7 @@ impl SliderRange {
 #[derive(Clone, Copy, Debug)]
 pub struct SliderDrag {
     range: SliderRange,
+    scale: SliderScale,
     current: u32,
     preview: Option<u32>,
 }
@@ -114,10 +115,22 @@ impl SliderDrag {
     /// Begin a gesture at a relative track position.
     #[must_use]
     pub fn begin(range: SliderRange, current: u32, fraction: f64) -> Self {
+        Self::begin_scaled(range, SliderScale::Linear, current, fraction)
+    }
+
+    /// Begin a gesture on a specified track mapping.
+    #[must_use]
+    pub fn begin_scaled(
+        range: SliderRange,
+        scale: SliderScale,
+        current: u32,
+        fraction: f64,
+    ) -> Self {
         Self {
             range,
+            scale,
             current: range.snap(current),
-            preview: Some(range.at_fraction(fraction)),
+            preview: Some(scale.at_fraction(range, fraction)),
         }
     }
 
@@ -130,7 +143,7 @@ impl SliderDrag {
     /// Update the active preview without committing an action.
     pub fn move_to(&mut self, fraction: f64) -> Option<u32> {
         self.preview?;
-        let value = self.range.at_fraction(fraction);
+        let value = self.scale.at_fraction(self.range, fraction);
         self.preview = Some(value);
         Some(value)
     }
@@ -138,7 +151,7 @@ impl SliderDrag {
     /// Close the gesture and return one distinct final value.
     pub fn release(&mut self, fraction: f64) -> Option<u32> {
         self.preview.take()?;
-        let value = self.range.at_fraction(fraction);
+        let value = self.scale.at_fraction(self.range, fraction);
         (value != self.current).then_some(value)
     }
 
@@ -192,6 +205,141 @@ impl SliderSelection {
         Self {
             upper: range.snap(value).max(self.lower),
             ..self
+        }
+    }
+}
+
+/// The mapping from the track position to the slider value.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum SliderScale {
+    /// Equal value changes cover equal distances.
+    #[default]
+    Linear,
+    /// Equal value changes cover equal distances in reverse.
+    Reversed,
+    /// Equal value ratios cover equal distances.
+    Logarithmic,
+    /// Equal value ratios cover equal distances in reverse.
+    ReversedLogarithmic,
+}
+
+impl SliderScale {
+    /// Logarithmic scales require a strictly positive minimum.
+    #[must_use]
+    pub fn is_valid(self, range: SliderRange) -> bool {
+        !self.is_logarithmic() || range.min() > 0
+    }
+
+    /// Whether the highest value is at the start of the track.
+    #[must_use]
+    pub fn is_reversed(self) -> bool {
+        matches!(self, Self::Reversed | Self::ReversedLogarithmic)
+    }
+
+    fn is_logarithmic(self) -> bool {
+        matches!(self, Self::Logarithmic | Self::ReversedLogarithmic)
+    }
+
+    /// Find the snapped value at a normalized track position.
+    #[must_use]
+    pub fn at_fraction(self, range: SliderRange, fraction: f64) -> u32 {
+        if !fraction.is_finite() || !self.is_valid(range) {
+            return range.min();
+        }
+        let fraction = fraction.clamp(0.0, 1.0);
+        let fraction = if self.is_reversed() {
+            1.0 - fraction
+        } else {
+            fraction
+        };
+        if !self.is_logarithmic() {
+            return range.at_fraction(fraction);
+        }
+        let min = f64::from(range.min());
+        let ratio = f64::from(range.max()) / min;
+        range.snap((min * libm::pow(ratio, fraction) + 0.5) as u32)
+    }
+
+    /// Find the normalized track position for a value on the shared scale.
+    #[must_use]
+    pub fn position(self, range: SliderRange, value: u32) -> f64 {
+        if !self.is_valid(range) || range.min() == range.max() {
+            return 0.0;
+        }
+        let value = f64::from(value.clamp(range.min(), range.max()));
+        let min = f64::from(range.min());
+        let max = f64::from(range.max());
+        let fraction = if self.is_logarithmic() {
+            libm::log(value / min) / libm::log(max / min)
+        } else {
+            (value - min) / (max - min)
+        };
+        if self.is_reversed() {
+            1.0 - fraction
+        } else {
+            fraction
+        }
+    }
+
+    /// The scale name used by the typed desktop frame.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Linear => "linear",
+            Self::Reversed => "reversed",
+            Self::Logarithmic => "logarithmic",
+            Self::ReversedLogarithmic => "reversed-logarithmic",
+        }
+    }
+
+    /// Read a scale name from a frame property.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "linear" => Some(Self::Linear),
+            "reversed" => Some(Self::Reversed),
+            "logarithmic" => Some(Self::Logarithmic),
+            "reversed-logarithmic" => Some(Self::ReversedLogarithmic),
+            _ => None,
+        }
+    }
+}
+
+/// One of the two independently named endpoints on the shared track.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SliderThumb {
+    /// The lower bound of the selection.
+    Lower,
+    /// The upper bound of the selection.
+    Upper,
+}
+
+impl SliderSelection {
+    /// Choose the endpoint nearest a pointer position on the common track.
+    #[must_use]
+    pub fn nearest_thumb(
+        self,
+        range: SliderRange,
+        scale: SliderScale,
+        fraction: f64,
+    ) -> SliderThumb {
+        let lower = scale.position(range, self.lower);
+        let upper = scale.position(range, self.upper);
+        if self.lower == self.upper {
+            let toward_low = if scale.is_reversed() {
+                fraction >= lower
+            } else {
+                fraction <= lower
+            };
+            if toward_low {
+                SliderThumb::Lower
+            } else {
+                SliderThumb::Upper
+            }
+        } else if (fraction - lower).abs() <= (fraction - upper).abs() {
+            SliderThumb::Lower
+        } else {
+            SliderThumb::Upper
         }
     }
 }

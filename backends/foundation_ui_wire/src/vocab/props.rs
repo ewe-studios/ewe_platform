@@ -75,7 +75,8 @@ pub fn prop_kind(prop: PropId) -> Option<PropKind> {
         | PropId::UTILITY_CLASSES
         | PropId::RANGE_MIN
         | PropId::RANGE_MAX
-        | PropId::RANGE_STEP => PropKind::Text,
+        | PropId::RANGE_STEP
+        | PropId::SLIDER_SCALE => PropKind::Text,
         PropId::AXIS => PropKind::Axis,
         _ => return None,
     };

@@ -163,6 +163,12 @@ const EXPECTED_WEB_MAPPINGS: &[WebMapping] = &[
         "ewe-command",
         &[("role", "group")],
     ),
+    (
+        NodeKind::RANGE_SLIDER,
+        "div",
+        "ewe-range-slider",
+        &[("role", "group")],
+    ),
 ];
 
 #[test]

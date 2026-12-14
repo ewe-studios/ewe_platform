@@ -151,6 +151,7 @@ impl AlertDialog {
 
 #[derive(Clone, Debug)]
 struct Popup {
+    anchor: Option<Cow<'static, str>>,
     name: Cow<'static, str>,
     label: HtmlText,
     open: bool,
@@ -159,6 +160,7 @@ struct Popup {
 impl Popup {
     fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
         Self {
+            anchor: None,
             name: name.into(),
             label: label.into(),
             open: false,
@@ -175,11 +177,18 @@ impl Popup {
         self.open.then(|| {
             let mut view = with_class(
                 named(kind, self.name.clone(), Some(self.label.clone())),
-                classes,
+                popup_class(classes, self.anchor.as_deref()),
             );
             view.children.push(content);
             view
         })
+    }
+}
+
+fn popup_class(classes: &str, anchor: Option<&str>) -> HtmlText {
+    match anchor {
+        Some(anchor) => format!("{classes} popup-anchor-{anchor}").into(),
+        None => String::from(classes).into(),
     }
 }
 
@@ -200,6 +209,13 @@ impl HoverCard {
             in_trigger: false,
             in_content: false,
         }
+    }
+
+    /// Attach this surface to a named trigger on hosts that support anchored overlays.
+    #[must_use]
+    pub fn with_anchor(mut self, trigger: impl Into<Cow<'static, str>>) -> Self {
+        self.surface.anchor = Some(trigger.into());
+        self
     }
 
     /// Open the card from its trigger or an explicit action.
@@ -300,6 +316,13 @@ impl Popover {
     #[must_use]
     pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
         Self(Popup::new(name, label))
+    }
+
+    /// Attach this surface to a named trigger on hosts that support anchored overlays.
+    #[must_use]
+    pub fn with_anchor(mut self, trigger: impl Into<Cow<'static, str>>) -> Self {
+        self.0.anchor = Some(trigger.into());
+        self
     }
 
     /// Show this popover.
@@ -625,16 +648,33 @@ impl Tooltip {
     pub fn render(&self, trigger: Option<Html>) -> Html {
         let mut group = Html::view_element("Stack", Vec::new(), false);
         if let Some(trigger) = trigger {
-            group.children.push(trigger);
             if self.visible {
-                group.children.push(status(
+                let name = trigger.attributes.iter().find_map(|(attribute, value)| {
+                    (attribute.name() == Some("id")).then_some(value.as_ref())
+                });
+                let mut hint = status(
                     self.name.clone(),
                     self.label.clone(),
                     "tooltip",
                     self.label.clone(),
-                ));
+                );
+                if let Some(name) = name {
+                    let classes = popup_class("tooltip", Some(name));
+                    if let Some((_, current)) = hint
+                        .attributes
+                        .iter_mut()
+                        .find(|(attribute, _)| attribute.name() == Some("class"))
+                    {
+                        *current = classes;
+                    }
+                }
+                group.children.push(trigger);
+                group.children.push(hint);
+            } else {
+                group.children.push(trigger);
             }
         }
+
         group
     }
 }

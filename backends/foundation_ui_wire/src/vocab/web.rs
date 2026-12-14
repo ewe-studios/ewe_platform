@@ -225,6 +225,12 @@ pub static WEB_KINDS: &[WebKind] = &[
         class: "ewe-command",
         attrs: &[("role", "group")],
     },
+    WebKind {
+        kind: NodeKind::RANGE_SLIDER,
+        tag: "div",
+        class: "ewe-range-slider",
+        attrs: &[("role", "group")],
+    },
 ];
 
 pub static WEB_EVENTS: &[(EventId, &str)] = &[

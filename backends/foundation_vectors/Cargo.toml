@@ -12,7 +12,7 @@ keywords = ["vectors", "embeddings", "search", "ewe-platform"]
 [dependencies]
 serde = { workspace = true }
 serde_json = { version = "1", optional = true }
-libm = "0.2"
+libm.workspace = true
 async-trait = "0.1"
 petgraph = { version = "0.8", optional = true }
 foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["std"], optional = true }

@@ -8,7 +8,11 @@ use super::DesktopError;
 use crate::EventInput;
 use foundation_ui::{
     gpui::NativeMenuCommand,
-    shared::{slider::SliderRange, tabs::REVEAL_TAB_FOCUS_CLASS, ui_base::CheckState},
+    shared::{
+        slider::{SliderRange, SliderScale},
+        tabs::REVEAL_TAB_FOCUS_CLASS,
+        ui_base::CheckState,
+    },
 };
 use foundation_ui_runtime::action::ActionRef;
 use foundation_ui_wire::{
@@ -88,6 +92,7 @@ pub struct DesktopNode {
     slider_min: Option<u32>,
     slider_max: Option<u32>,
     slider_step: Option<NonZeroU32>,
+    slider_scale: SliderScale,
     expanded: bool,
     tab_selected: Option<bool>,
     value: Option<String>,
@@ -135,6 +140,37 @@ fn focus_reveal_target<'a>(
 }
 
 impl DesktopView {
+    /// Return visible popups attached to the named desktop control with this handle.
+    #[must_use]
+    pub fn anchored_popups(&self, anchor: u32) -> Vec<&DesktopNode> {
+        let Some(anchor) = visible_node(self.root(), anchor).and_then(DesktopNode::name) else {
+            return Vec::new();
+        };
+        self.popup_index()
+            .get(anchor)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| visible_node(self.root(), *id))
+            .collect()
+    }
+
+    pub(super) fn popup_index(&self) -> BTreeMap<String, Vec<u32>> {
+        fn collect(node: &DesktopNode, index: &mut BTreeMap<String, Vec<u32>>) {
+            if node.is_hidden() {
+                return;
+            }
+            if let Some(anchor) = node.popup_anchor() {
+                index.entry(anchor.to_owned()).or_default().push(node.id());
+            }
+            for child in node.children() {
+                collect(child, index);
+            }
+        }
+        let mut index = BTreeMap::new();
+        collect(self.root(), &mut index);
+        index
+    }
+
     /// Decode one full-view message into renderable desktop nodes.
     ///
     /// # Errors
@@ -504,6 +540,18 @@ fn matches_selector(node: &DesktopNode, selector: &Selector) -> bool {
     }
 }
 
+fn visible_node(node: &DesktopNode, id: u32) -> Option<&DesktopNode> {
+    if node.is_hidden() {
+        return None;
+    }
+    if node.id() == id {
+        return Some(node);
+    }
+    node.children()
+        .iter()
+        .find_map(|child| visible_node(child, id))
+}
+
 fn find_path(root: &DesktopNode, selector: &Selector) -> Option<Vec<usize>> {
     fn visit(root: &DesktopNode, selector: &Selector, path: &mut Vec<usize>) -> bool {
         if matches_selector(root, selector) {
@@ -593,6 +641,7 @@ fn register_node(
                 slider_min: None,
                 slider_max: None,
                 slider_step: None,
+                slider_scale: SliderScale::default(),
                 expanded: false,
                 tab_selected: None,
                 value: None,
@@ -631,6 +680,7 @@ fn apply(
                     | NodeKind::SELECT
                     | NodeKind::COMBOBOX
                     | NodeKind::COMMAND
+                    | NodeKind::RANGE_SLIDER
                     | NodeKind::TEXT_INPUT
                     | NodeKind::SEARCH_INPUT
                     | NodeKind::SUBMIT_BUTTON
@@ -728,6 +778,7 @@ fn is_container(kind: NodeKind) -> bool {
             | NodeKind::SELECT
             | NodeKind::COMBOBOX
             | NodeKind::COMMAND
+            | NodeKind::RANGE_SLIDER
     )
 }
 
@@ -813,7 +864,7 @@ fn set_property(
             node.tab_selected = Some(value.v);
         }
         (PropId::RANGE_MIN | PropId::RANGE_MAX | PropId::RANGE_STEP, PropValueT::Text(value))
-            if node.kind == NodeKind::SLIDER =>
+            if matches!(node.kind, NodeKind::SLIDER | NodeKind::RANGE_SLIDER) =>
         {
             let number = value
                 .v
@@ -830,6 +881,15 @@ fn set_property(
                     )
                 }
             }
+        }
+        (PropId::SLIDER_SCALE, PropValueT::Text(value))
+            if matches!(node.kind, NodeKind::SLIDER | NodeKind::RANGE_SLIDER) =>
+        {
+            node.slider_scale = value
+                .v
+                .as_deref()
+                .and_then(SliderScale::from_name)
+                .ok_or_else(|| malformed("Unknown slider scale"))?;
         }
         (PropId::EXPANDED, PropValueT::Bool(value))
             if matches!(
@@ -1005,6 +1065,13 @@ impl DesktopNode {
         self.height.as_ref()
     }
 
+    pub(super) fn popup_anchor(&self) -> Option<&str> {
+        self.classes()
+            .split_ascii_whitespace()
+            .find_map(|class| class.strip_prefix("popup-anchor-"))
+            .filter(|anchor| !anchor.is_empty() && self.name() != Some(*anchor))
+    }
+
     /// The named theme utilities of this element.
     #[must_use]
     pub fn classes(&self) -> &str {
@@ -1033,6 +1100,20 @@ impl DesktopNode {
                 "live-region-assertive" => Some(accesskit::Live::Assertive),
                 _ => None,
             })
+    }
+
+    pub(super) fn preserves_viewport(&self) -> bool {
+        self.kind() == NodeKind::SCROLL
+            && self
+                .classes()
+                .split_ascii_whitespace()
+                .any(|class| class == foundation_ui::shared::rows::PRESERVE_VIEWPORT_CLASS)
+    }
+
+    pub(super) fn viewport_rows(&self) -> impl Iterator<Item = &Self> {
+        self.children()
+            .iter()
+            .filter(|child| !child.is_hidden() && child.popup_anchor().is_none())
     }
 
     pub(super) fn tracks_focus_reveal(&self) -> bool {
@@ -1133,6 +1214,12 @@ impl DesktopNode {
         SliderRange::including_fixed(self.slider_min?, self.slider_max?, self.slider_step?)
     }
 
+    /// The scale used to map the slider value to the track.
+    #[must_use]
+    pub fn slider_scale(&self) -> SliderScale {
+        self.slider_scale
+    }
+
     /// Read the current slider value after range and step validation.
     #[must_use]
     pub fn slider_value(&self) -> Option<u32> {
@@ -1200,6 +1287,37 @@ impl DesktopNode {
     #[must_use]
     pub fn is_expanded(&self) -> bool {
         self.expanded
+    }
+
+    /// Return the configured code length of a masked verification field.
+    #[must_use]
+    pub fn otp_length(&self) -> Option<std::num::NonZeroUsize> {
+        self.is_masked_input()
+            .then(|| {
+                self.classes()
+                    .split_ascii_whitespace()
+                    .find_map(|class| class.strip_prefix("otp-length-")?.parse().ok())
+            })
+            .flatten()
+    }
+
+    /// Accept local digit entry and return the bound submit event only on completion.
+    /// Partial digits stay in the caller's local field state.
+    #[must_use]
+    pub fn append_otp_digits(
+        &self,
+        current: &str,
+        input: &str,
+    ) -> Option<(String, Option<(&str, EventInput)>)> {
+        let width = self.otp_length()?;
+        let action = self.submit_action()?;
+        let code = foundation_ui::shared::ui_base::append_code_digits(current, input, width)?;
+        let completion = (code.len() == width.get()).then(|| {
+            let mut event = self.text_input_event("submit");
+            event.value = code.clone();
+            (action, event)
+        });
+        Some((code, completion))
     }
 
     /// Report whether the field must hide its current text from paint and accessibility.

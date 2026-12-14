@@ -179,10 +179,12 @@ impl OperationGate<'_> {
     fn replace_kind(&self, operation: &mut UiOperationT) -> bool {
         if let UiOperationT::CreateNode(node) = operation {
             if node.kind.0 > self.version.max_node_kind {
-                node.kind = if node.kind == NodeKind::SEARCH_INPUT {
-                    NodeKind::TEXT_INPUT
-                } else {
-                    NodeKind::UNKNOWN
+                node.kind = match node.kind {
+                    NodeKind::SEARCH_INPUT => NodeKind::TEXT_INPUT,
+                    NodeKind::RANGE_SLIDER if self.version.max_node_kind >= NodeKind::SLIDER.0 => {
+                        NodeKind::STACK
+                    }
+                    _ => NodeKind::UNKNOWN,
                 };
                 return true;
             }

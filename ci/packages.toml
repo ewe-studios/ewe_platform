@@ -359,9 +359,9 @@ clippy-runs = ["", "install,scripts"]
 runs = ["", "app", "tasks", "android-device-host,tasks"]
 desktop-tests = [
   # These frame and action tests do not open a window.
-  { target = "desktop_language", features = ["desktop"] },
-  { target = "desktop_visual_components", features = ["desktop"] },
-  { target = "integration", features = ["desktop"] },
+  { target = "desktop_language", features = ["desktop-headless-tests"] },
+  { target = "desktop_visual_components", features = ["desktop-headless-tests"] },
+  { target = "integration", features = ["desktop-headless-tests"] },
   { target = "hello_spec", features = ["hello-desktop-only"] },
   { target = "greeting_spec", features = ["greeting-desktop-only"] },
   { target = "inspection_spec", features = ["window-inspection-tests", "hello-desktop-only"] },

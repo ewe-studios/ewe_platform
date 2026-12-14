@@ -25,3 +25,18 @@ A cancelled speech attempt releases its identity. A later result can only commit
 The maximum can be between two step points. Subtraction from that maximum can skip a valid point.
 Find the previous grid point from the lower bound. For a step of three, ten moves down to nine.
 Keep pointer previews separate from the accepted value. Release submits one changed value.
+
+## Keep the numeric value independent of the track position
+
+A logarithmic track changes the distance between values. It does not change the step in value units.
+Measure one track for both endpoints. Select the closer enabled thumb before drag and keep that thumb until release.
+
+## Keep focus within the active control
+
+The picker uses the trigger action to open or close. It does not make a local copy of application state.
+Radio groups skip disabled options and keep one tab stop. The toolbar uses its own axis and reading direction.
+The old focus belongs to the old frame. Capture it before a pushed frame removes a focused picker item.
+
+## Preserve ranges on older desktop clients
+
+Version 16 supports each slider endpoint. Use a stack to keep the children when it receives a version 17 range.

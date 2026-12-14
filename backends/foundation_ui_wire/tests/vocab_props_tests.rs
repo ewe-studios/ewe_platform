@@ -29,6 +29,7 @@ const PROPS: &[(PropId, PropKind)] = &[
     (PropId::RANGE_MAX, PropKind::Text),
     (PropId::RANGE_STEP, PropKind::Text),
     (PropId::EXPANDED, PropKind::Bool),
+    (PropId::SLIDER_SCALE, PropKind::Text),
 ];
 
 #[test]

@@ -18,13 +18,13 @@ pub const ENUM_MIN_PROP_ID: u16 = 0;
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
-pub const ENUM_MAX_PROP_ID: u16 = 26;
+pub const ENUM_MAX_PROP_ID: u16 = 27;
 #[deprecated(
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_PROP_ID: [PropId; 27] = [
+pub const ENUM_VALUES_PROP_ID: [PropId; 28] = [
     PropId::UNKNOWN,
     PropId::PADDING,
     PropId::SPACING,
@@ -52,6 +52,7 @@ pub const ENUM_VALUES_PROP_ID: [PropId; 27] = [
     PropId::RANGE_MAX,
     PropId::RANGE_STEP,
     PropId::EXPANDED,
+    PropId::SLIDER_SCALE,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -86,9 +87,10 @@ impl PropId {
     pub const RANGE_MAX: Self = Self(24);
     pub const RANGE_STEP: Self = Self(25);
     pub const EXPANDED: Self = Self(26);
+    pub const SLIDER_SCALE: Self = Self(27);
 
     pub const ENUM_MIN: u16 = 0;
-    pub const ENUM_MAX: u16 = 26;
+    pub const ENUM_MAX: u16 = 27;
     pub const ENUM_VALUES: &'static [Self] = &[
         Self::UNKNOWN,
         Self::PADDING,
@@ -117,6 +119,7 @@ impl PropId {
         Self::RANGE_MAX,
         Self::RANGE_STEP,
         Self::EXPANDED,
+        Self::SLIDER_SCALE,
     ];
     /// Returns the variant's name or "" if unknown.
     pub fn variant_name(self) -> Option<&'static str> {
@@ -148,6 +151,7 @@ impl PropId {
             Self::RANGE_MAX => Some("RANGE_MAX"),
             Self::RANGE_STEP => Some("RANGE_STEP"),
             Self::EXPANDED => Some("EXPANDED"),
+            Self::SLIDER_SCALE => Some("SLIDER_SCALE"),
             _ => None,
         }
     }

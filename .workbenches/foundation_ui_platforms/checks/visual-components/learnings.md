@@ -12,7 +12,11 @@ A named page uses the shared Tab control. An optional state marker carries signe
 The desktop host can activate named buttons with the pointer, Enter, or Space.
 The desktop arrow-key path resolves the same named command as the adjacent navigation button.
 The axis and reading direction select the command. Editing controls retain their own arrow keys.
-The headless cases exercise the action policy and check its replies. Physical key and swipe checks remain open.
+The simulated desktop sends a touch swipe and a precise trackpad swipe through the event dispatcher.
+The carousel calls the same named navigation action when the swipe crosses the midpoint and ends.
+The carousel discards cancelled and cross-axis input. It ignores continuation after completion.
+The Linux Wayland adapter currently sends only movement phases for continuous pointer input.
+Physical desktop input checks remain open.
 
 The desktop system menu stores a named command from the Foundation menu definition.
 Before dispatch, the host compares the command reference and value with the current enabled control.
@@ -21,6 +25,14 @@ The mounted view supplies the current action state at dispatch.
 The desktop host sets the live priority on the existing accessibility node during element assembly.
 A polite region has the status role. An assertive region has the alert role.
 Both regions request announcement of the complete update. Regular text keeps its existing role and priority.
+
+The native focus order alone cannot verify that a field moves into the viewport.
+The GPUI simulated platform sends the normal key bindings and measures the rendered scroll rows.
+The first viewport check fails when the last field starts inside the scroll area.
+The desktop surface establishes a bounded flex column. The scroll area can then shrink to the viewport.
+The headless feature enables the upstream test platform only for the desktop test targets.
+The locked dependency graph resolves on macOS, Linux, and Windows.
+The upstream test graph requires separate `pollster` and `convert_case` versions.
 
 [Desktop direction input issue #2349](https://github.com/ewe-studios/ewe_platform/issues/2349)
 [Picture caption issue #2352](https://github.com/ewe-studios/ewe_platform/issues/2352)

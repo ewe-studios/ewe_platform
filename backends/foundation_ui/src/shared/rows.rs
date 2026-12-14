@@ -2,6 +2,9 @@
 
 use core::num::NonZeroUsize;
 
+/// Keep the current named row at its viewport position across desktop frame updates.
+pub const PRESERVE_VIEWPORT_CLASS: &str = "preserve-viewport";
+
 /// Selection and presentation state for one collection.
 #[derive(Clone, Copy, Debug)]
 pub struct Rows<K> {

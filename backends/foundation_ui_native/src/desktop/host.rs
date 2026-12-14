@@ -15,19 +15,28 @@ mod control;
 #[cfg(feature = "desktop-test-control")]
 pub use control::{DesktopControl, DesktopReplyHold};
 
+#[cfg(feature = "desktop-headless-tests")]
+mod headless;
+#[cfg(feature = "desktop-headless-tests")]
+pub use headless::HeadlessDesktop;
+
+mod carousel_input;
+mod popup;
 mod push;
+mod slider;
+mod viewport;
 
 use super::{
     stream::stream_error, style, verify_reply_frame, view::set_live_region_accessibility,
-    DesktopCarouselKey, DesktopDirection, DesktopError, DesktopModalFocus, DesktopNode,
-    DesktopStreams, DesktopUpdate, DesktopView,
+    DesktopCarouselKey, DesktopControlKey, DesktopDirection, DesktopError, DesktopModalFocus,
+    DesktopNode, DesktopPickerFocus, DesktopStreams, DesktopUpdate, DesktopView,
 };
 use crate::{EventInput, HostTransport, NativeCore, NativePlatform};
 use foundation_core::valtron::Pipe;
 use foundation_resources::BundledLaunchAssets;
 pub use foundation_theme::GeneratedTheme;
 use foundation_theme::NativeStyleValues;
-use foundation_ui::shared::slider::{SliderDrag, SliderKey};
+use foundation_ui::shared::slider::SliderDrag;
 use foundation_ui::{
     gpui::{tab_button, NativeMenuCommand, SwitchView},
     shared::ui_base::{CheckState, SwitchState},
@@ -390,10 +399,7 @@ where
     application
         .with_quit_mode(QuitMode::LastWindowClosed)
         .run(move |cx| {
-            cx.bind_keys([
-                KeyBinding::new("tab", FocusNext, None),
-                KeyBinding::new("shift-tab", FocusPrevious, None),
-            ]);
+            bind_focus_keys(cx);
             cx.spawn(async move |cx| {
                 let image = cx.update(|cx| launch.image.to_image_data(cx.svg_renderer()));
                 let splash = match image {
@@ -521,29 +527,11 @@ impl Content {
         let mut regions = BTreeMap::new();
         for (name, region) in self.remote {
             let mounted = Rc::new(Cell::new(true));
-            let surface = cx.new(|_| Surface {
-                view: region.view,
-                core: Some(region.core),
-                regions: BTreeMap::new(),
-                mounted: Some(Rc::clone(&mounted)),
-                utilities: Rc::clone(&utilities),
-                image_paths: None,
-                inputs: BTreeMap::new(),
-                focus: BTreeMap::new(),
-                button_focus: BTreeMap::new(),
-                modal_focus: DesktopModalFocus::default(),
-                modal_handle: None,
-                focus_origin: None,
-                scroll_handles: BTreeMap::new(),
-                slider_drag: None,
-                focused_once: false,
-                local_pushes: None,
-                #[cfg(feature = "desktop-test-control")]
-                reply_gate: None,
-                pending: false,
-                error: None,
-                streams: None,
-                stream_tasks: BTreeMap::new(),
+            let surface = cx.new(|_| {
+                let mut surface =
+                    Surface::new(region.view, Some(region.core), Rc::clone(&utilities));
+                surface.mounted = Some(Rc::clone(&mounted));
+                surface
             });
             regions.insert(
                 name,
@@ -554,29 +542,12 @@ impl Content {
                 },
             );
         }
-        cx.new(|_| Surface {
-            view: self.view,
-            core: self.core,
-            regions,
-            mounted: None,
-            utilities,
-            image_paths,
-            inputs: BTreeMap::new(),
-            focus: BTreeMap::new(),
-            button_focus: BTreeMap::new(),
-            modal_focus: DesktopModalFocus::default(),
-            modal_handle: None,
-            focus_origin: None,
-            scroll_handles: BTreeMap::new(),
-            slider_drag: None,
-            focused_once: false,
-            local_pushes: None,
-            #[cfg(feature = "desktop-test-control")]
-            reply_gate: None,
-            pending: false,
-            error: None,
-            streams: self.streams,
-            stream_tasks: BTreeMap::new(),
+        cx.new(|_| {
+            let mut surface = Surface::new(self.view, self.core, utilities);
+            surface.regions = regions;
+            surface.image_paths = image_paths;
+            surface.streams = self.streams;
+            surface
         })
     }
 }
@@ -591,6 +562,9 @@ struct View {
 
 struct Surface {
     view: DesktopView,
+    popups: BTreeMap<String, Vec<u32>>,
+    #[cfg(feature = "desktop-headless-tests")]
+    measured_bounds: headless::MeasuredBounds,
     core: Option<Arc<NativeCore>>,
     regions: BTreeMap<String, MountedRegion>,
     mounted: Option<Rc<Cell<bool>>>,
@@ -600,9 +574,13 @@ struct Surface {
     focus: BTreeMap<u32, gpui::FocusHandle>,
     button_focus: BTreeMap<ButtonFocusKey, gpui::FocusHandle>,
     modal_focus: DesktopModalFocus,
+    picker_focus: DesktopPickerFocus,
     modal_handle: Option<gpui::FocusHandle>,
     focus_origin: Option<u32>,
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
+    viewport_anchors: Vec<viewport::Anchor>,
+    viewport_restore: BTreeMap<u32, viewport::Restore>,
+    carousel_swipe: Option<carousel_input::Swipe>,
     slider_drag: Option<(ButtonFocusKey, SliderDrag)>,
     focused_once: bool,
     local_pushes: Option<push::MountedPushes>,
@@ -620,6 +598,44 @@ struct MountedStream {
 }
 
 impl Surface {
+    fn new(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        utilities: Rc<NativeStyleValues>,
+    ) -> Self {
+        Self {
+            popups: view.popup_index(),
+            #[cfg(feature = "desktop-headless-tests")]
+            measured_bounds: Rc::default(),
+            view,
+            core,
+            regions: BTreeMap::new(),
+            mounted: None,
+            utilities,
+            image_paths: None,
+            inputs: BTreeMap::new(),
+            focus: BTreeMap::new(),
+            button_focus: BTreeMap::new(),
+            modal_focus: DesktopModalFocus::default(),
+            picker_focus: DesktopPickerFocus::default(),
+            modal_handle: None,
+            focus_origin: None,
+            scroll_handles: BTreeMap::new(),
+            viewport_anchors: Vec::new(),
+            viewport_restore: BTreeMap::new(),
+            carousel_swipe: None,
+            slider_drag: None,
+            focused_once: false,
+            local_pushes: None,
+            #[cfg(feature = "desktop-test-control")]
+            reply_gate: None,
+            pending: false,
+            error: None,
+            streams: None,
+            stream_tasks: BTreeMap::new(),
+        }
+    }
+
     fn is_mounted(&self) -> bool {
         self.mounted.as_ref().is_none_or(|mounted| mounted.get())
     }
@@ -711,9 +727,6 @@ impl Surface {
             self.step_modal_focus(backwards, window, cx);
             return;
         }
-        if self.scroll_handles.is_empty() {
-            return;
-        }
         if backwards {
             window.focus_prev(cx);
         } else {
@@ -729,6 +742,36 @@ impl Surface {
             }
         }
         cx.stop_propagation();
+    }
+
+    fn route_control_key(
+        &mut self,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some((focused, key)) = self
+            .focused_node(window)
+            .zip(DesktopControlKey::from_key(key))
+        else {
+            return false;
+        };
+        if let Some((action, event)) = self.view.picker_key_action(focused, key) {
+            self.activate(action.to_owned(), event, window, cx);
+            return true;
+        }
+        if let Some(target) = self.view.radio_group_key_target(focused, key) {
+            self.focus_node(target.id(), window, cx);
+            if let Some((action, event)) = target.tap_action() {
+                self.activate(action.to_owned(), event, window, cx);
+            }
+            return true;
+        }
+        if let Some(target) = self.view.toolbar_key_target(focused, key) {
+            self.focus_node(target, window, cx);
+            return true;
+        }
+        false
     }
 
     fn cancel_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -790,6 +833,11 @@ impl Surface {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if find_node_id(self.view.root(), event.node_id)
+            .is_some_and(|node| node.otp_length().is_some())
+        {
+            return;
+        }
         let Some(reference) = submit else {
             return;
         };
@@ -813,10 +861,30 @@ impl Surface {
         cx: &Context<Self>,
     ) -> Result<(), DesktopError> {
         let replaces_surface = mount.is_none() && update.has_full_view();
+        let focused_radio = replaces_surface
+            .then(|| self.focused_node(window))
+            .flatten()
+            .filter(|&id| self.view.radio_group_tab_stop(id).is_some())
+            .and_then(|id| find_node_id(self.view.root(), id))
+            .filter(|node| node.name().is_some())
+            .map(ButtonFocusKey::from);
+        let captured = self
+            .viewport_anchors
+            .is_empty()
+            .then(|| viewport::capture(self.view.root(), &self.scroll_handles));
+        let picker_origin = self
+            .focused_node(window)
+            .filter(|&id| self.view.owns_picker_focus(id));
         self.view.apply(update, mount)?;
+        self.focus_origin = self.focus_origin.or(picker_origin);
+        if let Some(captured) = captured {
+            self.viewport_anchors = captured;
+        }
+        self.popups = self.view.popup_index();
         if replaces_surface {
             self.regions.clear();
-            self.button_focus.clear();
+            self.button_focus
+                .retain(|key, _| Some(key) == focused_radio.as_ref());
         } else {
             self.regions.retain(|name, region| {
                 self.view
@@ -916,6 +984,13 @@ impl Surface {
     }
 }
 
+fn bind_focus_keys(cx: &mut gpui::App) {
+    cx.bind_keys([
+        KeyBinding::new("tab", FocusNext, None),
+        KeyBinding::new("shift-tab", FocusPrevious, None),
+    ]);
+}
+
 impl Render for View {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
@@ -950,6 +1025,10 @@ impl Render for View {
 
 impl Render for Surface {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(feature = "desktop-headless-tests")]
+        self.measured_bounds.borrow_mut().clear();
+        self.viewport_restore =
+            viewport::resolve(self.view.root(), std::mem::take(&mut self.viewport_anchors));
         let mut scrolls = BTreeSet::new();
         collect_scroll_ids(self.view.root(), &mut scrolls);
         self.scroll_handles.retain(|id, _| scrolls.contains(id));
@@ -976,12 +1055,22 @@ impl Render for Surface {
             .take()
             .or_else(|| self.focused_node(window));
         let modal_target = self.modal_focus.update(&self.view, focused);
+        let picker_target = self.picker_focus.update(&self.view, focused);
         if self.modal_focus.current().is_some() {
             self.modal_handle.get_or_insert_with(|| cx.focus_handle());
         } else {
             self.modal_handle = None;
         }
-        if let Some(target) = modal_target {
+        let focus_target = modal_target.or_else(|| {
+            picker_target.filter(|target| {
+                self.modal_focus.current().is_none_or(|modal| {
+                    find_node_id(self.view.root(), modal)
+                        .and_then(|modal| find_node_id(modal, *target))
+                        .is_some()
+                })
+            })
+        });
+        if let Some(target) = focus_target {
             self.focus_node(target, window, cx);
             self.focused_once = true;
         } else if !self.focused_once && self.modal_focus.current().is_none() {
@@ -1003,6 +1092,8 @@ impl Render for Surface {
             .id("foundation-desktop-surface")
             .relative()
             .size_full()
+            .flex()
+            .flex_col()
             .on_action(cx.listener(|surface, _: &FocusNext, window, cx| {
                 surface.step_focus(false, window, cx);
             }))
@@ -1012,6 +1103,12 @@ impl Render for Surface {
             .on_key_down(
                 cx.listener(|surface, key: &gpui::KeyDownEvent, window, cx| {
                     if key.is_held {
+                        return;
+                    }
+                    if !key.keystroke.modifiers.modified()
+                        && surface.route_control_key(&key.keystroke.key, window, cx)
+                    {
+                        cx.stop_propagation();
                         return;
                     }
                     if key.keystroke.key == "escape" {
@@ -1170,6 +1267,57 @@ fn element(
     inherited_direction: DesktopDirection,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
+    if node.popup_anchor().is_some() {
+        return None;
+    }
+    let trigger = element_content(node, surface, viewport, inherited_direction, cx)?;
+    #[cfg(feature = "desktop-headless-tests")]
+    let trigger = headless::measure(surface, node, trigger);
+    let Some(popup_ids) = node.name().and_then(|name| surface.popups.get(name)) else {
+        return Some(trigger);
+    };
+    if surface.modal_focus.current().is_some_and(|id| {
+        find_node_id(surface.view.root(), id)
+            .is_some_and(|modal| find_node_id(modal, node.id()).is_none())
+    }) {
+        return Some(trigger);
+    }
+    let direction = node.direction().unwrap_or(inherited_direction);
+    let popups = popup_ids
+        .iter()
+        .filter_map(|id| {
+            let popup = find_node_id(surface.view.root(), *id)?;
+            let content = element_content(popup, surface, viewport, direction, cx)?;
+            let bg = if viewport.dark {
+                gpui::rgb(0x242431)
+            } else {
+                gpui::rgb(0xFFFFFF)
+            };
+            let overlay = div()
+                .id(("foundation-popup", popup.id() as usize))
+                .occlude()
+                .bg(bg)
+                .rounded_md()
+                .border_1()
+                .border_color(gpui::rgb(0x776985))
+                .p_2()
+                .child(content)
+                .into_any_element();
+            #[cfg(feature = "desktop-headless-tests")]
+            let overlay = headless::measure(surface, popup, overlay);
+            Some(overlay)
+        })
+        .collect();
+    Some(popup::attach(trigger, popups, direction))
+}
+
+fn element_content(
+    node: &DesktopNode,
+    surface: &Surface,
+    viewport: style::Viewport,
+    inherited_direction: DesktopDirection,
+    cx: &Context<Surface>,
+) -> Option<AnyElement> {
     if node.is_hidden() {
         return None;
     }
@@ -1226,8 +1374,8 @@ fn element(
     if node.kind() == NodeKind::RADIO {
         return Some(render_radio(view, node, surface, viewport, cx));
     }
-    if node.kind() == NodeKind::SLIDER {
-        return Some(render_slider(view, node, surface, viewport, cx));
+    if matches!(node.kind(), NodeKind::SLIDER | NodeKind::RANGE_SLIDER) {
+        return Some(slider::render(view, node, surface, viewport, cx));
     }
     if node.kind() == NodeKind::TOGGLE_BUTTON {
         return Some(render_toggle(view, node, surface, viewport, cx));
@@ -1288,6 +1436,7 @@ fn element(
         if !node.is_enabled() {
             return Some(field.opacity(0.6).into_any_element());
         }
+        let otp_input = node.otp_length().is_some();
         let newline_on_enter = node.inserts_newline_on_enter();
         let change = node.change_action().map(str::to_owned);
         let submit = node.submit_action().map(str::to_owned);
@@ -1313,6 +1462,52 @@ fn element(
                         return;
                     }
                     let name = key.keystroke.key.as_str();
+                    if otp_input {
+                        if name == "enter" || name == "backspace" || name == "space" {
+                            cx.stop_propagation();
+                            if name == "backspace" && !view.pending {
+                                let mut value = view.input_value(id);
+                                if value.pop().is_some() {
+                                    view.edit_input(&change_event, value, None, window, cx);
+                                }
+                            }
+                            return;
+                        }
+                        let modifiers = key.keystroke.modifiers;
+                        let paste = name == "v" && (modifiers.platform || modifiers.control);
+                        let input = if paste {
+                            cx.read_from_clipboard().and_then(|item| item.text())
+                        } else if modifiers.platform || modifiers.control {
+                            None
+                        } else {
+                            key.keystroke
+                                .key_char
+                                .clone()
+                                .or_else(|| (name.chars().count() == 1).then(|| name.to_owned()))
+                        };
+                        if paste || input.is_some() {
+                            cx.stop_propagation();
+                        }
+                        if let Some(input) = input.filter(|_| !view.pending) {
+                            let current = view.input_value(id);
+                            let edit = find_node_id(view.view.root(), id)
+                                .and_then(|node| node.append_otp_digits(&current, &input))
+                                .map(|(value, completion)| {
+                                    (
+                                        value,
+                                        completion
+                                            .map(|(action, event)| (action.to_owned(), event)),
+                                    )
+                                });
+                            if let Some((value, completion)) = edit {
+                                view.edit_input(&change_event, value, None, window, cx);
+                                if let Some((action, event)) = completion {
+                                    view.activate(action, event, window, cx);
+                                }
+                            }
+                        }
+                        return;
+                    }
                     match name {
                         "enter" if newline_on_enter => {
                             let mut value = view.input_value(id);
@@ -1487,7 +1682,9 @@ fn element(
     if let Some(label) = node.label() {
         let role = match node.kind() {
             NodeKind::TOOLBAR => Role::Toolbar,
-            NodeKind::SELECT | NodeKind::COMBOBOX => Role::ComboBox,
+            NodeKind::SELECT => Role::ComboBox,
+            NodeKind::COMBOBOX => Role::EditableComboBox,
+            _ if super::keyboard::is_radio_group(node) => Role::RadioGroup,
             _ => Role::Group,
         };
         view = view.role(role).aria_label(label.to_owned());
@@ -1514,7 +1711,16 @@ fn element(
             .flex_1()
             .min_h_0()
             .overflow_y_scroll();
-        let scroll = if node.tracks_focus_reveal() {
+        let scroll = if node.preserves_viewport() {
+            scroll.children(node.viewport_rows().map(|child| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_none()
+                    .w_full()
+                    .children(element(child, surface, viewport, direction, cx))
+            }))
+        } else if node.tracks_focus_reveal() {
             scroll.children(
                 children.map(|child| div().flex().flex_col().flex_none().w_full().child(child)),
             )
@@ -1528,11 +1734,13 @@ fn element(
                 .children(children);
             scroll.child(content)
         };
-        let scroll = if let Some(handle) = surface.scroll_handles.get(&node.id()) {
-            scroll.track_scroll(handle)
-        } else {
-            scroll
-        };
+        if let Some(handle) = surface.scroll_handles.get(&node.id()) {
+            let scroll = scroll.track_scroll(handle).into_any_element();
+            if let Some(restore) = surface.viewport_restore.get(&node.id()) {
+                return Some(viewport::restore(scroll, handle.clone(), *restore));
+            }
+            return Some(scroll);
+        }
         return Some(scroll.into_any_element());
     }
     let view = view.flex();
@@ -1547,6 +1755,7 @@ fn element(
         },
     };
     let view = style::layout(view, node, &surface.utilities, viewport);
+    let view = carousel_input::attach(view, node, cx);
     if let Some(region) = node.name().and_then(|name| surface.regions.get(name)) {
         return Some(view.child(region.surface.clone()).into_any_element());
     }
@@ -1682,206 +1891,6 @@ fn render_checkbox(
     bind_checked_control(control, node, action, surface, cx)
 }
 
-fn render_slider(
-    view: Stateful<Div>,
-    node: &DesktopNode,
-    surface: &Surface,
-    viewport: style::Viewport,
-    cx: &Context<Surface>,
-) -> AnyElement {
-    let Some((range, value)) = node.slider_range().zip(node.slider_value()) else {
-        return render_error("Invalid slider range or value").into_any_element();
-    };
-    let bounds = Rc::new(Cell::new(None));
-    let painted = Rc::clone(&bounds);
-    let measure = gpui::canvas(
-        move |bounds, _, _| painted.set(Some(bounds)),
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .size_full();
-    let key = ButtonFocusKey::from(node);
-    let preview = surface
-        .slider_drag
-        .as_ref()
-        .filter(|(target, _)| *target == key)
-        .and_then(|(_, drag)| drag.preview())
-        .unwrap_or(value);
-    let fraction =
-        (preview.saturating_sub(range.min())) as f32 / (range.max() - range.min()).max(1) as f32;
-    let track = div()
-        .relative()
-        .h_2()
-        .w_full()
-        .rounded_full()
-        .bg(gpui::rgb(0x8190A8))
-        .child(
-            div()
-                .h_full()
-                .w(relative(fraction))
-                .rounded_full()
-                .bg(gpui::rgb(0x2457C5)),
-        );
-    let mut slider = style::apply(
-        view.relative().flex().items_center().w_full().h_7(),
-        node,
-        &surface.utilities,
-        viewport,
-    )
-    .role(Role::Slider)
-    .aria_label(node.label().unwrap_or_default().to_owned())
-    .aria_numeric_value(f64::from(value))
-    .aria_min_numeric_value(f64::from(range.min()))
-    .aria_max_numeric_value(f64::from(range.max()))
-    .aria_numeric_value_step(f64::from(range.step().get()))
-    .aria_disabled(!node.is_enabled())
-    .child(track)
-    .child(measure);
-    let Some(handle) = surface.button_focus.get(&ButtonFocusKey::from(node)) else {
-        return slider.into_any_element();
-    };
-    let start_bounds = Rc::clone(&bounds);
-    let move_bounds = Rc::clone(&bounds);
-    let release_bounds = Rc::clone(&bounds);
-    let start_key = ButtonFocusKey::from(node);
-    let move_key = ButtonFocusKey::from(node);
-    let handle = handle.clone();
-    let release_node = node.clone();
-    let release_outside = node.clone();
-    let key_node = node.clone();
-    slider = slider
-        .focusable()
-        .track_focus(&handle)
-        .cursor_pointer()
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            cx.listener(move |surface, event: &gpui::MouseDownEvent, window, cx| {
-                if surface.pending {
-                    return;
-                }
-                if let Some(fraction) = slider_fraction(start_bounds.get(), event.position) {
-                    surface.slider_drag =
-                        Some((start_key.clone(), SliderDrag::begin(range, value, fraction)));
-                    window.focus(&handle, cx);
-                    cx.notify();
-                }
-            }),
-        )
-        .on_mouse_move(
-            cx.listener(move |surface, event: &gpui::MouseMoveEvent, _, cx| {
-                if let Some((target, drag)) = surface.slider_drag.as_mut() {
-                    if *target == move_key && event.dragging() {
-                        if let Some(fraction) = slider_fraction(move_bounds.get(), event.position) {
-                            let previous = drag.preview();
-                            if drag.move_to(fraction) != previous {
-                                cx.notify();
-                            }
-                        }
-                    }
-                }
-            }),
-        )
-        .on_mouse_up(
-            gpui::MouseButton::Left,
-            cx.listener(move |surface, event: &gpui::MouseUpEvent, window, cx| {
-                release_slider_drag(
-                    surface,
-                    &release_node,
-                    slider_fraction(release_bounds.get(), event.position),
-                    window,
-                    cx,
-                );
-            }),
-        )
-        .on_mouse_up_out(
-            gpui::MouseButton::Left,
-            cx.listener(move |surface, event: &gpui::MouseUpEvent, window, cx| {
-                release_slider_drag(
-                    surface,
-                    &release_outside,
-                    slider_fraction(bounds.get(), event.position),
-                    window,
-                    cx,
-                );
-            }),
-        )
-        .on_key_down(
-            cx.listener(move |surface, event: &gpui::KeyDownEvent, window, cx| {
-                let key = match event.keystroke.key.as_str() {
-                    "left" | "down" => SliderKey::Decrease,
-                    "right" | "up" => SliderKey::Increase,
-                    "home" => SliderKey::Home,
-                    "end" => SliderKey::End,
-                    _ => return,
-                };
-                if let Some(requested) = range.key_value(value, key) {
-                    dispatch_slider(surface, &key_node, requested, window, cx);
-                }
-                cx.stop_propagation();
-            }),
-        );
-    for (action, increase) in [
-        (AccessibleAction::Increment, true),
-        (AccessibleAction::Decrement, false),
-    ] {
-        let node = node.clone();
-        let surface = cx.entity().downgrade();
-        slider = slider.on_a11y_action(action, move |_, window, cx| {
-            if let Some(surface) = surface.upgrade() {
-                surface.update(cx, |surface, cx| {
-                    dispatch_slider(surface, &node, range.advance(value, increase), window, cx);
-                });
-            }
-        });
-    }
-    slider.into_any_element()
-}
-
-fn slider_fraction(
-    bounds: Option<Bounds<gpui::Pixels>>,
-    position: gpui::Point<gpui::Pixels>,
-) -> Option<f64> {
-    let bounds = bounds?;
-    let width: f32 = bounds.size.width.into();
-    let offset: f32 = (position.x - bounds.origin.x).into();
-    (width > 0.0).then(|| f64::from(offset / width))
-}
-
-fn release_slider_drag(
-    surface: &mut Surface,
-    node: &DesktopNode,
-    fraction: Option<f64>,
-    window: &mut Window,
-    cx: &mut Context<Surface>,
-) {
-    let key = ButtonFocusKey::from(node);
-    if surface
-        .slider_drag
-        .as_ref()
-        .is_none_or(|(target, _)| *target != key)
-    {
-        return;
-    }
-    if let Some((_, mut drag)) = surface.slider_drag.take() {
-        if let Some(requested) = fraction.and_then(|fraction| drag.release(fraction)) {
-            dispatch_slider(surface, node, requested, window, cx);
-        }
-        cx.notify();
-    }
-}
-
-fn dispatch_slider(
-    surface: &mut Surface,
-    node: &DesktopNode,
-    requested: u32,
-    window: &mut Window,
-    cx: &mut Context<Surface>,
-) {
-    if let Some((action, event)) = node.slider_action(requested) {
-        surface.activate(action.to_owned(), event, window, cx);
-    }
-}
-
 fn render_toggle(
     view: Stateful<Div>,
     node: &DesktopNode,
@@ -1998,7 +2007,8 @@ fn bind_checked_control(
     cx: &Context<Surface>,
 ) -> AnyElement {
     if let Some(handle) = surface.button_focus.get(&ButtonFocusKey::from(node)) {
-        control = control.track_focus(handle);
+        let tab_stop = surface.view.radio_group_tab_stop(node.id()).unwrap_or(true);
+        control = control.track_focus(&handle.clone().tab_stop(tab_stop));
     }
     if let Some((reference, event)) = action.filter(|_| surface.core.is_some()) {
         let click_reference = reference.to_owned();
@@ -2060,6 +2070,7 @@ fn collect_scroll_ids(node: &DesktopNode, out: &mut BTreeSet<u32>) {
         return;
     }
     if node.tracks_focus_reveal()
+        || node.preserves_viewport()
         || (cfg!(feature = "desktop-test-control") && node.kind() == NodeKind::SCROLL)
     {
         out.insert(node.id());

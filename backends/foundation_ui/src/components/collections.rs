@@ -336,9 +336,13 @@ impl<'a> Scrollbar<'a> {
     /// Render content in the host's named scroll region.
     #[must_use]
     pub fn render(self, content: Html) -> Html {
-        let mut scroll = named("Scroll", String::from(self.name), None);
-        scroll.children.push(content);
-        scroll
+        self.render_rows([content])
+    }
+
+    /// Render named rows in the host viewport and keep their position across updates.
+    #[must_use]
+    pub fn render_rows(self, rows: impl IntoIterator<Item = Html>) -> Html {
+        scroll_rows(String::from(self.name), rows)
     }
 }
 
@@ -515,16 +519,15 @@ impl VirtualList {
         true
     }
 
-    /// Render only the current group and let the caller supply its labels.
+    /// Render the bounded rows in a viewport that preserves their named position.
     #[must_use]
     pub fn render(&self, keys: &[String], label: impl Fn(&str) -> HtmlText) -> Html {
-        let mut list = named("List", self.name.clone(), None);
-        list.children.extend(
+        scroll_rows(
+            self.name.clone(),
             self.visible(keys)
                 .iter()
                 .map(|key| row(key, label(key), &self.action, self.selected.as_deref())),
-        );
-        list
+        )
     }
 
     fn visible<'a>(&self, keys: &'a [String]) -> &'a [String] {
@@ -558,4 +561,14 @@ pub(super) fn text(label: HtmlText) -> Html {
     child.text = Some(label);
     element.children.push(child);
     element
+}
+
+pub(super) fn scroll_rows(name: impl Into<HtmlText>, rows: impl IntoIterator<Item = Html>) -> Html {
+    let mut viewport = named("Scroll", name, None);
+    viewport.attributes.push((
+        "class".into(),
+        crate::shared::rows::PRESERVE_VIEWPORT_CLASS.into(),
+    ));
+    viewport.children.extend(rows);
+    viewport
 }

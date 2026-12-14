@@ -1,17 +1,18 @@
-//! A named slider with inclusive linear bounds.
+//! A named slider with inclusive bounds and a configurable track scale.
 
 use alloc::{borrow::Cow, format, string::ToString, vec};
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use crate::shared::slider::{SliderRange, SliderSelection};
+use crate::shared::slider::{SliderRange, SliderScale, SliderSelection};
 
-/// A controlled linear slider. Its action receives a snapped value.
+/// A controlled slider. Its action receives a snapped value.
 #[derive(Clone, Debug)]
 pub struct Slider {
     name: Cow<'static, str>,
     label: HtmlText,
     range: SliderRange,
+    scale: SliderScale,
     action: Cow<'static, str>,
 }
 
@@ -28,8 +29,17 @@ impl Slider {
             name: name.into(),
             label: label.into(),
             range,
+            scale: SliderScale::Linear,
             action: action.into(),
         }
+    }
+
+    /// Set the track scale. A logarithmic scale requires a positive minimum.
+    #[must_use]
+    pub fn with_scale(mut self, scale: SliderScale) -> Option<Self> {
+        scale.is_valid(self.range).then_some(())?;
+        self.scale = scale;
+        Some(self)
     }
 
     /// Show the committed value and permit changes when enabled.
@@ -44,6 +54,7 @@ impl Slider {
                 "range_step".into(),
                 self.range.step().get().to_string().into(),
             ),
+            ("slider_scale".into(), self.scale.name().into()),
             ("value".into(), self.range.snap(value).to_string().into()),
             (
                 "enabled".into(),
@@ -87,6 +98,14 @@ impl RangeSlider {
         }
     }
 
+    /// Set the scale shared by both endpoints.
+    #[must_use]
+    pub fn with_scale(mut self, scale: SliderScale) -> Option<Self> {
+        self.lower = self.lower.with_scale(scale)?;
+        self.upper = self.upper.with_scale(scale)?;
+        Some(self)
+    }
+
     /// Render both values. A coincident endpoint remains readable at its bound.
     #[must_use]
     pub fn render(&self, selection: SliderSelection, enabled: bool) -> Html {
@@ -99,10 +118,21 @@ impl RangeSlider {
         upper.range = SliderRange::including_fixed(low_value, self.range.max(), self.range.step())
             .unwrap_or(self.range);
         let mut group = Html::view_element(
-            "Stack",
+            "RangeSlider",
             vec![
                 ("id".into(), self.name.clone().into()),
                 ("a11y_label".into(), self.label.clone()),
+                ("range_min".into(), self.range.min().to_string().into()),
+                ("range_max".into(), self.range.max().to_string().into()),
+                (
+                    "range_step".into(),
+                    self.range.step().get().to_string().into(),
+                ),
+                ("slider_scale".into(), self.lower.scale.name().into()),
+                (
+                    "enabled".into(),
+                    if enabled { "true" } else { "false" }.into(),
+                ),
             ],
             false,
         );

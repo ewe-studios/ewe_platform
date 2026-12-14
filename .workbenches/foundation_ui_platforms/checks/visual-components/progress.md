@@ -24,11 +24,17 @@ The arrow-key follow-up first fails because the desktop action policy is absent.
 The macOS desktop suite passes all 32 cases after the policy and host routing are present.
 The new cases verify command dispatch, vertical order, Arabic reading direction, and text entry.
 
+The GPUI simulated platform checks the rendered viewport at 320 by 120 pixels.
+The last field starts below the viewport. Tab and Shift+Tab reveal all 14 fields in order.
+The first swipe run shows that a finished gesture leaves the carousel on its first image.
+The final macOS run passes all 34 checks. The swipe check dispatches the actual named actions.
+It checks a forward touch swipe, a reverse trackpad swipe, and cancellation and continuation.
+
 | Control | Headless behavior | Remaining acceptance |
 | --- | --- | --- |
 | Avatar | Use initials and keep an overflow count when a portrait is unavailable. | Observe the asset loader when an existing portrait fails. |
 | Badge | Cap the count, omit zero, preserve the dot and icon, and dispatch the attached command once. | Check indicator placement when visual work resumes. |
-| Carousel | Dispatch named actions forward and back through a known unavailable picture. Resolve arrows by axis and reading direction. | Verify physical key events and swipe behavior. |
+| Carousel | Dispatch named actions through a known unavailable picture. Resolve arrows by axis and reading direction. Move once after a completed swipe. | Verify physical inputs and complete the Linux pointer adapter. |
 | Chart | Dispatch a value update. Check signed bar positions, two radar series, and readable data. | Add the other chart families and interactive guides. |
 | DescriptionList | Keep named pairs in order with their spans and separator. | Compare the different layouts on a desktop surface. |
 | Icon | Replace the bound asset and preserve the Search command name and action. | Add inline vector data to the native asset path. |
@@ -52,7 +58,7 @@ The new cases verify command dispatch, vertical order, Arabic reading direction,
 | StatusBar | Preserve logical start, center, and end slots. | Measure slot placement with different end content. |
 | Tabs | Dispatch the overflow selection and exclude the disabled Profile action. | Check keyboard focus and restore it after the panel returns. |
 | Welcome | Mount a single named introduction scroll region. | Add and verify selectable desktop text. |
-| RevealTabFocus | Resolve the visible scroll rows for all 14 fields in both orders. | Dispatch headless keys and observe the viewport. |
+| RevealTabFocus | Dispatch Tab and Shift+Tab through all 14 named fields. Measure each focused field inside the viewport. | Check physical input when window verification resumes. |
 | Menu | Open without dispatch and close after one named action. | Check keyboard shortcuts, context entry, and focus return. |
 | NativeMenu | Project checked and disabled system items and route the enabled command through the desktop binding. | Observe selection through the operating system menu. |
 | DropdownButton | Separate primary activation from the format trigger and block both when locked. | Check anchor placement when visual work resumes. |
