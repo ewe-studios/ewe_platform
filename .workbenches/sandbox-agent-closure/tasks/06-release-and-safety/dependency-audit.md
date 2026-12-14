@@ -148,3 +148,36 @@ A separate Cargo project uses exact registry versions and no source overrides.
 It verifies all three old tokens and signs and verifies three new tokens on macOS.
 Its lock selects only `crypto-bigint` 0.7.12.
 The auth build passes for WebAssembly. All 84 native key and signed-secret tests pass.
+
+### Dependent registry releases
+
+Use the current integration source that includes Cloudflare generated packages 0.2.
+The published Cloudflare deployment 0.3.0 matches its release source at a5e522c0f.
+Keep the later integration changes to deployment planning and execution.
+
+Publish `foundation_connectrpc_auth` 0.0.3 and `foundation_deployment_cloudflare` 0.4.0.
+Both read the published `foundation_auth` 0.0.20 dependency.
+The ConnectRPC crate exposes authentication configuration and error types.
+The Cloudflare crate exposes the authentication secret type.
+The new release numbers let existing registry consumers keep their previous type identities.
+
+Before publication, test the local packages and run the registry dry runs.
+Use the packaged sources in a separate consumer to verify the shared public types.
+Repeat the check with the exact registry versions after publication.
+Resolve the sandbox dependency graph for both Linux operator targets.
+Require one `foundation_auth` version and the patched `crypto-bigint` series.
+Record the source commit and archive checksum for each package.
+
+The pre-publication consumer uses both staged packages and registry authentication 0.0.20.
+It passes the registry auth verifier configuration into the ConnectRPC authenticator.
+It also checks that the Cloudflare constructor receives the registry auth credential type.
+The test passes on macOS.
+Both Linux operator dependency trees select the same authentication and curve package versions.
+
+Cargo assembles the sandbox archive with the two staged dependencies.
+Its registry lock selects only authentication 0.0.20, `jwt-simple` 0.15.3, and `crypto-bigint` 0.7.12.
+The staged package step makes no registry changes.
+
+The native suites pass 30 ConnectRPC tests and four Cloudflare deployment tests.
+The source includes the merged Cloudflare deployment changes.
+The generated Cloudflare manifests match the merged source without new versions.

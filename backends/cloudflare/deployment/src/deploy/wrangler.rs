@@ -411,7 +411,10 @@ fn render_wrangler_toml(plan: &DeploymentPlan, build_command: Option<&str>) -> S
     for container in &plan.containers {
         let image = match &container.image {
             ContainerImage::Dockerfile(path) => path.to_string_lossy().into_owned(),
-            ContainerImage::Registry { tag, .. } | ContainerImage::LocalImage(tag) => tag.clone(),
+            ContainerImage::Registry { tag, digest } => {
+                super::plan::registry_reference(tag, digest.as_deref())
+            }
+            ContainerImage::LocalImage(tag) => tag.clone(),
         };
         let _ = write!(
             toml,

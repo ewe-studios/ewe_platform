@@ -1830,3 +1830,6 @@ The all-target workspace tree verifies that the keychain update removes the old 
 
 A signing dependency changes the public key-pair types.
 Separate token fixtures verify that the existing encodings still work.
+
+ConnectRPC and Cloudflare expose authentication dependency types in their public interfaces.
+The next release of each crate uses the new authentication type identity.

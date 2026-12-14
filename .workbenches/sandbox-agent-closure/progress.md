@@ -454,3 +454,6 @@ The workspace and linked operator locks remove `crypto-bigint` 0.5.5.
 
 Authentication 0.0.20 is published.
 The downloaded archive matches its source commit and the independent registry consumer passes.
+
+The staged ConnectRPC 0.0.3 and Cloudflare deployment 0.4.0 pass the public type check.
+Their native suites pass. The sandbox package resolves one patched authentication tree.

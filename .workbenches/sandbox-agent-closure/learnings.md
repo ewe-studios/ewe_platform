@@ -396,3 +396,6 @@ Moving the keychain dependency removes its path to the old curve family.
 
 The three old token fixtures verify with the new signing dependency.
 Cargo treats a change from 0.0.19 to 0.0.20 as a breaking release.
+
+The Cloudflare 0.3.0 package source matches the release commit.
+The follow-up keeps the later merged deployment behavior and uses the existing generated package releases.

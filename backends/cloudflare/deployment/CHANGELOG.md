@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
+### Changed
+
+- Use the public credential type from `foundation_auth` 0.0.20.
+
 ## [0.2.5](https://github.com/ewe-studios/ewe_platform/compare/foundation_deployment_cloudflare-v0.2.4...foundation_deployment_cloudflare-v0.2.5) - 2026-12-02
 
 ### Other

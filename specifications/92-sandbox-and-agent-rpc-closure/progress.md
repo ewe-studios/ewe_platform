@@ -2724,3 +2724,6 @@ Both product locks contain only the patched `crypto-bigint` series.
 
 The published authentication archive and the independent registry consumer pass verification.
 The workbench records the source commit and archive checksum.
+
+The dependent package sources pass their native tests and the separate shared-type consumer.
+The sandbox archive resolves one patched authentication dependency.
