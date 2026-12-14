@@ -604,3 +604,14 @@ The release-tool fixture checks draft state across stage, signature failure, upl
 The signing-script fixture checks the signature envelope and resume behavior with test keys.
 These checks prove the release state machine without a live signing key or public release.
 The manual sandbox-only rehearsal uses a temporary test key only in its isolated job.
+
+## Install from the assembled staged catalog
+
+The sandbox-only workflow can assemble a version 3 catalog without private registry inputs.
+The catalog includes four guests and four kernels. It does not include the version 6 preset inventory.
+Place the catalog, checksum, guests, and kernels in one staged directory for local installation.
+On Apple Silicon, the signed operator installs the aarch64 guest and libkrun kernel from that directory.
+The installed operator then passes doctor and boots Alpine 3.22.8.
+Hosted run [49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158), job `151910553191`, also installs the signed package and boots with both drivers.
+The hosted job runs the guide Sandboxfile and prints its expected greeting.
+Neither result proves the version 6 producer because private registry inputs are absent.

@@ -33,14 +33,19 @@ The current sandbox release step stages package assets before it signs the manif
 The publish command verifies the local signature and uploaded package digests before it promotes a draft.
 Local release fixtures cover invalid signatures, failed uploads, retries, and idempotent promotion.
 No real key service or public release was used in this review.
-Issue [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) stays open pending master and draft verification.
+Issue [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) is closed after master and draft verification.
 
 The #2076 producer now builds the Worker image without registry credentials.
 A separate tag-only job pushes it through the owner-reviewed `sandbox-image-push` environment.
 The environment has reviewer `influx6` and allows only `agent_sandbox-v*` tags.
 The offline release-tool fixture passes 1 of 1. It creates seven preset entries and validates a version 6 catalog with fixture inputs.
-Manual run [49248867751](https://github.com/ewe-studios/ewe_platform/actions/runs/49248867751) passes package builds, both Linux preset builds, and boot proof.
-It uses `sandbox_only=true`, so it skips private preset inputs and version 6 catalog generation.
+Current-source manual run [49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158) passes all four package jobs, both Linux native preset jobs, and version 3 catalog assembly.
+It uses `sandbox_only=true`, so private version 6 preset inputs and the Worker image push skip.
+The catalog digest is `b53767bc375accc10b1987bd6ef32368a455790c2013f3b63d9185385ff95986`.
+The installed cache stores this catalog at `config/ewe_sandbox/cache/verified-release/sandbox-release-catalog.json`.
+The local Apple Silicon install verifies the staged aarch64 guest and libkrun kernel. Doctor passes and Alpine 3.22.8 boots and prints `ready`.
+Hosted installed-artifact boot job `151910553191` passes both driver installs and guest boots. It also runs the guide Sandboxfile and prints the expected greeting.
+The Worker archive checksum passes at `4e7e8567483a2fab49864f82cd8188918c2a4b8e117eeec858e7ed5501f9372f`; version 3 does not record it as a preset digest.
 The credential helper now checks login at the fixed registry root. This proves authentication only. It does not prove the granted permission or provider expiry.
 The Cloudflare API documents only account, host, username, and password in its credential response. The owner requests push permission and a 90-day lifetime. The helper applies a local deadline.
 An anonymous `GET https://registry.cloudflare.com/v2/` returned the expected Basic challenge. Synthetic checker tests pass 18 of 18. No live credential or authenticated request was used for these tests.
@@ -48,7 +53,8 @@ Two earlier owner-approved issuance attempts were not confirmed stored. Their pe
 One staging image push succeeded from the local Kiri build. The destination is `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker:staging-2321-570a25b7c9de-20261214`, with registry digest `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
 The temporary login is stored in the protected environment. Its local deadline is 14 March 2027. No secret value is recorded.
 This was a staging upload only. No stable release tag, hosted release, or Worker deployment ran.
-The hosted stable-tag producer and catalog still need owner verification and one successful run.
+The hosted stable-tag producer and version 6 catalog still need eligible registry inputs and a successful run.
+The current run has no version 6 catalog, no stable tag, and no public release.
 The exact `570a25b7c` source has a verified local `linux/amd64` Worker image. Its non-production tag is `ewe-agent-rpc-worker:staging-2321-570a25b7c9de-20261214`.
 The guest verifier and image startup check passed. The BuildKit image digest is `sha256:c02e0b2ac2a3a422f466a05862c776540e6d07b9cb9cd57d7764f67818644b07`.
 Tower completed the one approved staging push recorded above. No deployment was run.

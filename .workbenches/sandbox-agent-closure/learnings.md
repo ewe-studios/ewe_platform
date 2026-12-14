@@ -27,11 +27,11 @@ The publish command checks the local signature and remote asset digests before i
 The release fixtures cover a failed signature, a failed upload, a retry, and repeated publication.
 They do not prove access to the real signing key or a public release.
 
-The catalog workflow does not produce its own preset input bundle.
-It downloads that bundle from the run named by `SANDBOX_PRESET_RUN`.
-Stable tags also need pinned Docker and Worker image values.
-The workflow builds a Worker archive, but it does not build the version 6 preset input artifact.
-Keep #2076 open until one source revision produces and verifies every preset input.
+The release workflow has producer jobs for native disks and the Worker image.
+The version 6 preset bundle also needs the approved private registry inputs.
+The current sandbox-only run builds both native disk architectures but skips private version 6 inputs.
+Its version 3 catalog and local guest boot do not satisfy the version 6 catalog gate.
+Keep #2076 open until one source revision produces and verifies every version 6 preset input.
 
 ## Cloudflare image push gate on 14 December 2026
 
@@ -42,9 +42,10 @@ A separate tag-only job receives a temporary login after owner review.
 The new GitHub environment must use a tag policy, not a branch policy.
 Readback first showed a branch policy, so I replaced it with a tag policy.
 The final readback shows `agent_sandbox-v*`, required owner review, and no admin bypass.
-The environment has no secret and no live push has run.
-The push job records the digest from Docker's push output.
-Keep #2076 open until the helper fixtures and hosted release verify the catalog.
+One owner-approved local staging upload later succeeded. It used the short-lived push-only registry credential and recorded the registry digest in the progress record.
+No hosted image push or Worker deployment ran.
+The manual current-source release run skips the private version 6 preset inputs.
+Keep #2076 open until the stable-tag producer and catalog pass with the approved registry inputs.
 
 ## Nested Cargo workspace lockfiles
 
