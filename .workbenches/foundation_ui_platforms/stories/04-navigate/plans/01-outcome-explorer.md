@@ -91,3 +91,55 @@ Verify the accessible name, role, value, focus, change count and announcements a
 Check large text, light and dark appearance, both reading directions, and state after reset and return.
 Use the [capture checklist](../../../design/component-explorer.md#capture-checklist) and the [release rules](../../../RELEASE.md).
 Report failed, blocked and unsupported results separately. Publish coverage counts only from verified results.
+
+## Desktop acceptance tests first
+
+The owner sets this order on 15 December 2026. It replaces the earlier delivery order.
+The approved designs and the [84 reference entries](../../../source-map.md#explorer-reference-update) stay in scope.
+An acceptance test checks the result that a person expects from a public control.
+A headless test runs without a visible application window.
+
+### Phase 1. Test and implement each desktop control
+
+1. Read the reference demonstration and its catalog row. List the applicable variants, states, inputs and expected results.
+2. Write a headless acceptance test in the crate tests directory. Use the public control and named actions.
+3. Run the test before implementation. Verify that the missing behavior causes the failure.
+4. For existing behavior, confirm that the test detects an incorrect result. Keep working code intact.
+5. Implement the public control and any required desktop support. Run the acceptance test and related regression tests.
+6. Record the command, initial result, final result, platform, test path and remaining gaps for each reference entry.
+7. Review and deliver each verified change. Repeat for the next entry.
+
+Check observable state, action count, disabled behavior, focus, keyboard input and accessibility data where applicable.
+Check content order and accessible descriptions for static content. A markup check alone cannot prove interaction.
+Test local and server actions where applicable. Record missing desktop support as a gap.
+Use the same checks on macOS, Linux and Windows. Keep separate results for each platform.
+Keep visual checks, screenshots, Explorer launches, new stories and mobile work on hold during this phase.
+
+### Example
+
+```gherkin
+Feature: Choose an available delivery option
+  Scenario: A locked option preserves the selection
+    Given I select Express
+    And Pickup is unavailable
+    When I try to select Pickup
+    Then Express remains the only selected option
+    And the group reports no additional change
+```
+
+### Phase 2. Write the stories
+
+Start after all reference entries pass the applicable desktop acceptance tests.
+Build the individual demonstrations from the tested controls. Complete the 28 cases in eight groups.
+Preserve the existing names, direct links and initial states. Test search, filters, navigation and return behavior.
+
+### Phase 3. Review and stabilize the desktop Explorer
+
+Use one review window. Compare every panel and story with the approved designs and reference behavior.
+Check visual states, text sizes, themes, layout direction and scroll boundaries. Verify interactions on each desktop platform.
+Add a regression test for each defect where possible. Fix each defect and repeat the affected checks.
+
+### Phase 4. Improve and adapt
+
+Review improvements after desktop stabilization. Use Material Design for Android and the Apple Human Interface Guidelines for iOS.
+Keep the same user outcomes. Adapt layout, navigation and input to each platform.
