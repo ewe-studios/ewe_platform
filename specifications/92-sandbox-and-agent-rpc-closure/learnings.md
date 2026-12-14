@@ -1856,3 +1856,10 @@ The test-state guard retains files that exist on failure.
 The Google Cloud provider first saves ownership after provisioning.
 If this save and direct rollback both fail, the guard has no durable record to retain.
 [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) tracks the provider fix.
+
+## Google Cloud teardown after removing the legacy command
+
+The selector runs the typed provider test after exact test selection.
+It no longer submits the former billing setup and key-version listing commands.
+Replay skips a version when the service confirms destruction is pending.
+The tests use fake responses. They require no cloud project.

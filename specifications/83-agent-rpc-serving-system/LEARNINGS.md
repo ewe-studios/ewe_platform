@@ -1671,3 +1671,9 @@ A retry cannot use a fresh random identity as an operation key.
 The simulator uses an independent Cargo workspace and lockfile.
 The isolated workspace preserves the single-threaded engine for the fixed-seed test.
 The test runs each seed twice and compares the trace.
+
+## Enrollment protocol compatibility
+
+Legacy clients keep mutual Transport Layer Security certificate enrollment.
+The current host accepts enrolled client keys for access-secret refresh and refuses replay.
+A certificate-only service has no enrolled client key with which to verify a refresh signature.
