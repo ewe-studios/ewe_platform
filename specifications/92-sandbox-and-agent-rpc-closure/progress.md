@@ -2715,3 +2715,6 @@ The dependency upgrade needs review because the public signing-key variants expo
 
 The direct P-256 update passes the macOS build check and both Linux operator tree checks.
 The JSON Web Token (JWT) signing-key dependency remains on 0.12.
+
+The keychain dependency update passes the four macOS provisioning tests.
+The older curve family remains only through the JWT signing-key dependency in both audited graphs.

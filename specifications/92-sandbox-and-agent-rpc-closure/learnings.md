@@ -1824,3 +1824,6 @@ The workspace also needs changes in the proxy and keychain.
 
 The older JWT dependency requires all three elliptic curve packages.
 Its features cannot disable the old curve dependency.
+
+The passphrase fixture from `age` 0.12.1 verifies decryption with `age` 0.13.0.
+The all-target workspace tree verifies that the keychain update removes the old curve dependency.

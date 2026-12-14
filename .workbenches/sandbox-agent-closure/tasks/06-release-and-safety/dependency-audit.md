@@ -97,3 +97,19 @@ Accepting key types from a later series requires a public interface decision.
 
 The macOS check for `foundation_auth` and `foundation_proxy` passes with the `uat` profile.
 Locked dependency tree checks pass for both Linux operator targets.
+The macOS key parsing, key store, and signed-secret suites pass all 84 tests.
+The proxy certificate provisioning suite passes all five tests.
+
+### Keychain encryption dependency update
+
+The keychain now uses `age` 0.13.0 and resolves `hpke` 0.15.3.
+Both select the P-256 0.14 curve family.
+Locked workspace metadata passes with all features.
+The all-target workspace dependency tree shows `jwt-simple` as the sole path to `crypto-bigint` 0.5.5.
+
+The macOS provisioning suite passes all four tests.
+The legacy test decrypts the passphrase fixture from `age` 0.12.1 and checks the plaintext digest.
+The provisioning suite also verifies current key encryption and retrieval.
+The test run disables debug information and incremental builds to fit the build volume.
+
+The workspace and linked operator still require a decision on the public signing-key types before the advisory can close.

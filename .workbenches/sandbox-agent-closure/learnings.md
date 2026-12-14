@@ -390,3 +390,6 @@ The curve dependency requires 0.5. A compatible update to `jwt-simple` 0.12.17 k
 
 The authentication and proxy crates use P-256 types internally.
 The project can update these edges without changing the public signing-key types.
+
+The keychain API can decrypt the existing passphrase format with `age` 0.13.0.
+Moving the keychain dependency removes its path to the old curve family.
