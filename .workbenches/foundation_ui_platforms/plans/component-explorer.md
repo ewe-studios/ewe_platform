@@ -7,7 +7,7 @@ See the [screen layouts](../design/component-explorer.md) and [host release cond
 The owner approves this plan and its screen layouts on 14 December 2026.
 
 That approval covers the original workflow screens. The owner agrees to keep eight stories and add 84 individual demonstrations.
-The [expanded plan](../stories/04-navigate/plans/01-outcome-explorer.md) and [revised layouts](../design/component-explorer.md#two-catalog-sections) await implementation approval.
+The owner also approves the [expanded plan](../stories/04-navigate/plans/01-outcome-explorer.md), [revised layouts](../design/component-explorer.md#two-catalog-sections) and implementation on 14 December 2026.
 The [panel list](../source-map.md#explorer-reference-update) defines the new scope. Existing story checks remain in force.
 
 ## Terms

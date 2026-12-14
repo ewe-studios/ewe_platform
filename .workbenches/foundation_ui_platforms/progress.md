@@ -395,5 +395,6 @@ See the [image evidence](stories/06-understand/evidence.md), [dialog evidence](s
 ## Explorer demonstration plan
 
 The owner agrees to keep eight stories and add 84 demonstrations.
-The [plan](stories/04-navigate/plans/01-outcome-explorer.md) and revised layouts await implementation approval.
+On 14 December 2026 the owner answers “yes” to approval of the [plan](stories/04-navigate/plans/01-outcome-explorer.md) and implementation.
+Commit `84d89d418` contains the reviewed plan and layouts. Work starts with navigation and Checkbox.
 The proposal preserves 28 workflow cases. No new panel has a verification result from this review.

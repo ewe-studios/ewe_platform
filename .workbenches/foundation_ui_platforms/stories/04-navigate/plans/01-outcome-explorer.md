@@ -1,6 +1,6 @@
 # Browse individual components and complete stories
 
-The owner agrees to the scope. This proposed extension needs approval before implementation.
+The owner approves this plan, the revised layouts and implementation on 14 December 2026.
 It extends the [Explorer plan](../../../plans/component-explorer.md) and uses the [navigation feature](../features/01-outcome.md).
 Review the [screen layouts](../../../design/component-explorer.md#two-catalog-sections) and [complete panel list](../../../source-map.md#explorer-reference-update).
 
