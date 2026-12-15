@@ -2,6 +2,10 @@
 
 Workbench: sandbox-agent-closure
 
+**Worktree** `foundation-diskimage`
+
+**Checkout path** `.worktrees/foundation-diskimage`
+
 ## Assignment
 
 Implement #2474 bounded Worker R2 reads and ranges. Test cancellation and wrapper behavior.

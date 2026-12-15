@@ -2,6 +2,13 @@
 
 Workbench: sandbox-agent-closure
 
+**Worktree** `ewe_platform`
+
+**Checkout path** `.`
+
+Keep the shared records in `.agentbench/sandbox-agent-closure/` at the root of this checkout.
+Record each worker’s worktree name and relative path when you assign or move the worker.
+
 ## Assignment
 
 Coordinate sandbox-agent-closure.
@@ -13,3 +20,7 @@ Adopt this conversation for sandbox and agent service closure. The owner approve
 ## 2 · active
 
 All three workers confirm their identities. This session adds the missing goal and release summary. Stories 02 and 03 lack local story records. Stories 01 through 04 lack local plans. Use specification 100 for Story 04 features and plans. Publish on docs/sandbox-agent-closure-session. Preserve checkout branches. Candidate 9766640de passes the all-target check. The storage worker tests the generic crate next.
+
+## 3 · active
+
+The main worktree is ewe_platform. Each worker record now shows the checkout name and path. The storage worker uses fix/2465-sandbox-storage. The identity worker delivers changes on fix/2462-personal-plane-identity.
