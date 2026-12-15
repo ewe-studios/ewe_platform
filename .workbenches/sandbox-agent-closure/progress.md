@@ -858,3 +858,6 @@ Dark Tower passes the [Firecracker boot and both recovery tests](../../specifica
 
 The [Linux regression run](../../specifications/77-foundation-platform-sandbox/progress.md#recovery-regression-checks-on-16-december-2026) passes with three focused reruns.
 Windows links the operator test target with the compiler cache enabled.
+
+The [Linux installer](../../specifications/77-foundation-platform-sandbox/progress.md#linux-installer-on-16-december-2026) passes 40 isolated tests on Dark Tower.
+The current production tag predates this change.

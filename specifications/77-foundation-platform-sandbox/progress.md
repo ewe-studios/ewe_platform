@@ -2643,3 +2643,9 @@ Two listeners need independent cache paths. The guest check passes after the in-
 The [blocking call check](https://github.com/ewe-studios/ewe_platform/issues/2555) stays in place.
 Windows compiles and links the operator test target at bbc420010. The compiler cache reports 346 requests and no errors.
 This build does not run the Windows tests.
+
+## Linux installer on 16 December 2026
+
+All 40 isolated installer tests pass on Dark Tower.
+The [staged installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) records the root permission check.
+The host permissions stay unchanged. The signed release still needs a separate installation check.

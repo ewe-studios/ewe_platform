@@ -242,7 +242,9 @@ On Dark Tower Linux AMD64, the offline installer verifies the archive with the p
 The operator installs the Firecracker runtime and both AMD64 guest images from the staged version 3 catalog.
 The cached catalog matches the staged file byte for byte.
 
-The privileged installer on Dark Tower requires mode 0755 for all existing ancestors. This host uses mode 0555 for the root directory.
-The host permissions stay unchanged. [Issue #2532](https://github.com/ewe-studios/ewe_platform/issues/2532) tracks this restriction.
+The preview privileged installer rejected the root-owned mode 0555 filesystem root on Dark Tower.
+The [installer fix](https://github.com/ewe-studios/ewe_platform/issues/2532) accepts this mode for the Linux filesystem root ancestor.
+Controlled installation directories and all other ancestors still require root ownership and mode 0755.
+The 40 isolated installer checks pass on Dark Tower Linux AMD64. The verification keeps host permissions unchanged.
 A separate diagnostic starts a jailed guest with a verified copy of the operator. It reports kernel `6.1.155` and Alpine `3.22.8`.
 The signed privileged installation and installed version 6 agent preset checks remain open.

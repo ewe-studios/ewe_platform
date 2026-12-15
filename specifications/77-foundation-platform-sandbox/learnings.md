@@ -3486,3 +3486,6 @@ Use the host's artifact store. Give both recovery processes the same set of priv
 
 The guest lifecycle check looks for the text of a blocking read call.
 Name the in-memory operation for the event it returns. Keep the check for file reads.
+
+Dark Tower uses mode 0555 for its root directory. Only a root-owned Linux filesystem root ancestor can use this mode.
+The controlled prefix and all other ancestors still require mode 0755 and root ownership.

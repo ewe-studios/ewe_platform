@@ -223,8 +223,10 @@ def resolve_target(override):
 
 
 def check_protected_prefix(directory, protected):
-    """Reject an unsafe privileged prefix. A protected prefix is root owned,
-    mode 0755, has no group or other write, and has no symbolic link."""
+    """Require root-owned mode 0755 directories with no symbolic links.
+
+    A Linux filesystem root ancestor can also have mode 0555.
+    """
     if not protected:
         if directory.is_symlink():
             fail(f"Unsafe package directory {directory}: a symbolic link")
@@ -239,8 +241,10 @@ def check_protected_prefix(directory, protected):
         if not path.exists():
             continue
         info = path.lstat()
-        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0
-                or (info.st_mode & 0o7777) != 0o755):
+        mode = stat.S_IMODE(info.st_mode)
+        readonly_root = (path != directory and path == Path("/")
+                         and platform.system() == "Linux" and mode == 0o555)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or (mode != 0o755 and not readonly_root):
             fail(f"Unsafe privileged package directory {path}")
 
 
