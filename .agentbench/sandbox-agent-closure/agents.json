@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 17,
+  "revision": 18,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -67,8 +67,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Adopt published authentication dependencies for #2317 and verify the operator and Worker dependency trees.",
-      "status": "active",
-      "revision": 1,
+      "status": "waiting",
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [
