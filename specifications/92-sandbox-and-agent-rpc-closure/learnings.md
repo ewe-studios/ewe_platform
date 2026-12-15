@@ -1956,3 +1956,8 @@ The Arch Linux build needs version 2.44 of the GNU C Library.
 The Ubuntu 24.04 image supplies version 2.39.
 Build with the pinned Ubuntu image and run the model check inside the target container before upload.
 An explicit empty array in the client test reports any unexpected database calls.
+
+## Provider test checks
+
+The live provider test needs the model trait in scope even when the test does not run.
+The Mac build uses a command-specific compiler cache version. This lets the native build find the installed compiler wrapper.

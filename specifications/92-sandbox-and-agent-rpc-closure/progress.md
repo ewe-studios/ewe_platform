@@ -2892,3 +2892,10 @@ The private image does not replace the release catalog.
 
 The Mac passes the strict Clippy test check for [issue 2530](https://github.com/ewe-studios/ewe_platform/issues/2530).
 The test expects zero database calls when the client cannot start.
+
+## Provider test compilation on 16 December 2026
+
+The Mac checks the provider test with the `external-service-tests` feature. Clippy finishes with warnings.
+The test imports the model trait that supplies the generation method.
+This check covers [issue 2531](https://github.com/ewe-studios/ewe_platform/issues/2531) without a live model request.
+The aggregate lock check passes all 46 declared manifests. No lock changes result from the check.

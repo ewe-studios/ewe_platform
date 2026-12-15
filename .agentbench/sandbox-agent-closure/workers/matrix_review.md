@@ -13,3 +13,9 @@ Verify the current aggregate plan, hosted matrix and dependency status for speci
 Local plan passes. Correct two current test source failures. Hosted runs wait for a runner.
 
 Evidence: The plan selects 162 Linux, 161 macOS and 134 Windows packages. Issue 2317 closes after authentication and signing tests.
+
+## 2 · active
+
+Both test compilation fixes pass on Mac. Check the Windows image fixture separately.
+
+Evidence: The local plan and all 46 locks pass. Clippy passes for issues 2530 and 2531.
