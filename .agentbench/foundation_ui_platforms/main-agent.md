@@ -1,5 +1,7 @@
 # main-agent
 
+Worktree: .worktrees/foundation_ui
+
 Workbench: foundation_ui_platforms
 
 ## Assignment
@@ -50,3 +52,11 @@ Use `/Volumes/MacSSD/worktrees/foundation_ui/cache` for Cargo and the matching t
 The managed compiler cache remains active. The active reference application keeps its existing files.
 The coordinator keeps the unrelated document deletions and test ordering in local stash `b350f30ec`.
 The branch and pull request stay the same. Only the coordinator commits and pushes.
+
+## 3 · active
+
+This session retains the Foundation UI workbench. All eight assignments use .worktrees/foundation_ui.
+The local branch is foundation_ui. Push to origin/feature/ui-coverage-controls for pull request 2476.
+Only the coordinator commits and pushes. The eight workers wait for the isolated desktop baseline.
+The 112 cases still need execution. Check the Linux dependencies before starting the baseline.
+The version 2.11.0 scheduler checks the deadline each minute. It uses intervals of five, ten and fifteen minutes.

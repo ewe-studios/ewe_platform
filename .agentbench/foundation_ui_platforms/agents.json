@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 19,
+  "revision": 29,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -15,13 +15,21 @@
       "resume_required": true,
       "pending": false,
       "history": [],
-      "worktree": null,
+      "worktree": ".worktrees/foundation_ui",
       "worktree_owned": false,
-      "branch": "feature/ui-coverage-controls",
+      "branch": "foundation_ui",
       "agent_id": "01a2793a-d24c-75a3-8cdf-2cb501c8037a",
       "resume_id": null,
       "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
-      "harness": "codex"
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
     },
     "alert": {
       "name": "alert",
@@ -34,13 +42,21 @@
       "resume_required": true,
       "pending": false,
       "history": [],
-      "worktree": null,
+      "worktree": ".worktrees/foundation_ui",
       "worktree_owned": false,
-      "branch": "feature/ui-coverage-controls",
+      "branch": "foundation_ui",
       "agent_id": "01a2797e-34cf-7682-b075-8d52f18d1bd5",
       "resume_id": null,
       "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
-      "harness": "codex"
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
     },
     "pagination": {
       "name": "pagination",
@@ -53,13 +69,21 @@
       "resume_required": true,
       "pending": false,
       "history": [],
-      "worktree": null,
+      "worktree": ".worktrees/foundation_ui",
       "worktree_owned": false,
-      "branch": "feature/ui-coverage-controls",
+      "branch": "foundation_ui",
       "agent_id": "01a2797e-2db5-7013-bbd1-51c688448fdd",
       "resume_id": null,
       "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
-      "harness": "codex"
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
     },
     "tooltip": {
       "name": "tooltip",
@@ -72,13 +96,21 @@
       "resume_required": true,
       "pending": false,
       "history": [],
-      "worktree": null,
+      "worktree": ".worktrees/foundation_ui",
       "worktree_owned": false,
-      "branch": "feature/ui-coverage-controls",
+      "branch": "foundation_ui",
       "agent_id": "01a2797e-2ff1-7ad2-958c-315359483a46",
       "resume_id": null,
       "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
-      "harness": "codex"
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
     },
     "tag": {
       "name": "tag",
@@ -91,13 +123,21 @@
       "resume_required": true,
       "pending": false,
       "history": [],
-      "worktree": null,
+      "worktree": ".worktrees/foundation_ui",
       "worktree_owned": false,
-      "branch": "feature/ui-coverage-controls",
+      "branch": "foundation_ui",
       "agent_id": "01a2797e-2cba-78c1-9182-c28e6cf7dc43",
       "resume_id": null,
       "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
-      "harness": "codex"
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
     },
     "select": {
       "name": "select",
@@ -110,13 +150,21 @@
       "resume_required": true,
       "pending": false,
       "history": [],
-      "worktree": null,
+      "worktree": ".worktrees/foundation_ui",
       "worktree_owned": false,
-      "branch": "feature/ui-coverage-controls",
+      "branch": "foundation_ui",
       "agent_id": "/root/slider",
       "resume_id": null,
       "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
-      "harness": "codex"
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
     },
     "rating": {
       "name": "rating",
@@ -129,13 +177,21 @@
       "resume_required": true,
       "pending": false,
       "history": [],
-      "worktree": null,
+      "worktree": ".worktrees/foundation_ui",
       "worktree_owned": false,
-      "branch": "feature/ui-coverage-controls",
+      "branch": "foundation_ui",
       "agent_id": "/root/number_input",
       "resume_id": null,
       "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
-      "harness": "codex"
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
     },
     "runner": {
       "name": "runner",
@@ -148,13 +204,21 @@
       "resume_required": true,
       "pending": false,
       "history": [],
-      "worktree": null,
+      "worktree": ".worktrees/foundation_ui",
       "worktree_owned": false,
-      "branch": "feature/ui-coverage-controls",
+      "branch": "foundation_ui",
       "agent_id": "01a27490-4f96-7ce1-826c-d74ae72bb2c5",
       "resume_id": null,
       "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
-      "harness": "codex"
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
     }
   },
   "main_agent": {
@@ -164,16 +228,37 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 2,
+    "revision": 3,
     "resume_required": true,
     "pending": false,
     "history": [],
-    "worktree": null,
+    "worktree": ".worktrees/foundation_ui",
     "worktree_owned": false,
-    "branch": "feature/ui-coverage-controls",
+    "branch": "foundation_ui",
     "agent_id": null,
     "resume_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
     "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
-    "harness": "codex"
+    "harness": "codex",
+    "worktree_history": [],
+    "worktree_path": ".worktrees/foundation_ui",
+    "worktree_name": "foundation_ui"
+  },
+  "coordination": {
+    "schedule": {
+      "strategy": "repeating_backoff",
+      "intervals_minutes": [
+        5,
+        10,
+        15
+      ],
+      "reset_on_worker_start": true,
+      "reset_on_resume": true,
+      "cancel_when_complete": true
+    },
+    "sequence": 1,
+    "last_event": 0,
+    "reviewed_through": 0,
+    "remaining_work": "blocked",
+    "events": []
   }
 }
