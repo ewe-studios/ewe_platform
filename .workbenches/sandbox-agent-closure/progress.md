@@ -10,6 +10,8 @@ Both locked WebAssembly checks pass on Apple Silicon.
 Master `b22af4aa4` still needs the published authentication upgrades for [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317).
 Both Linux operator graphs retain the affected cryptography package.
 The [dependency audit](tasks/06-release-and-safety/dependency-audit.md#master-and-worker-verification-on-15-december-2026) records the remaining conditions for [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
+Issue [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) is closed.
+The master operator archive and independent Sandbox 0.0.10 registry consumer build with WireGuard 0.0.12 and NetIO 0.0.21.
 
 ### Task 01 private libkrun follow-up
 
@@ -107,7 +109,7 @@ At this readback, the protected environment had reviewer `influx6`, tag policy `
 No further credential request or staging upload is authorized in this follow-up.
 WireGuard 0.0.12 is now published. Its registry checksum matches the reviewed archive.
 Pin integration `2e7137776` passes the offline `foundation_sandbox` operator CLI check.
-The final independent registry-backed consumer check remains pending under #2320.
+The independent registry-backed consumer passes during the Task 06 review above.
 Run [49248867751](https://github.com/ewe-studios/ewe_platform/actions/runs/49248867751) succeeds for the package matrix, both Linux preset builds, and boot proof.
 It uses `sandbox_only=true`, so it skips registry inputs and version 6 catalog assembly.
 

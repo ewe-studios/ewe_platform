@@ -8,6 +8,11 @@ The package index and master can select different authentication versions.
 Record the source revision and dependency versions for every [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317) audit.
 Verify the integrated source before using a release audit to close an issue.
 
+A package lock can list dependencies from optional features.
+The operator command selects WireGuard 0.0.12 in the normalized Sandbox archive.
+The same lock lists WireGuard 0.0.11 through optional Deployment Platform support.
+Check the enabled operator features before attributing a package to that command.
+
 ## Task 01 private runtime inventory
 
 The runtime descriptor must be included in the signed checksum manifest.

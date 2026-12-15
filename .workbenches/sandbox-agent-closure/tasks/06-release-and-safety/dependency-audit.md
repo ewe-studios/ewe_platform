@@ -169,13 +169,16 @@ That issue tracks an evaluation of `smoltcp` 0.14.0 with `heapless` 0.9.4.
 
 Cargo 1.98.0 resolves the normalized master archives for Tasks 0.2.0, WireGuard 0.0.12, ConnectRPC 0.0.20, Authentication 0.0.19, Deployment Platform 0.2.0, and Cloudflare Deployment 0.3.0.
 The archive manifests show the dependency changes for [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) and [#2290](https://github.com/ewe-studios/ewe_platform/issues/2290).
+The Tasks 0.2.0 archive passes full package verification with Core 0.0.28 and Native APIs 0.0.19.
 ConnectRPC resolves WireGuard 0.0.12 in its test dependencies.
+The ConnectRPC overlay test passes on Apple Silicon.
 The archive of Authentication omits the two path-only cloud provider test dependencies.
 The Deployment Platform archive omits the path-only Sandbox test dependency.
 The [Amazon Web Services](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566518) and [Google Cloud](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566464) key management tests pass at `b22af4aa4`.
 
 For [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310), a fresh consumer with a Tasks 0.1.1 caret requirement selects Tasks 0.1.1 and Context 0.0.5.
 The registry lists Tasks 0.1.2 as withdrawn.
+The old consumer compiles a call to `TaskRunner::new` with its direct Context dependency on Apple Silicon.
 The new consumer resolves Tasks 0.2.0 and Context 0.0.6.
 
 For [#2309](https://github.com/ewe-studios/ewe_platform/issues/2309), the old default-feature consumer resolves Cloudflare Deployment 0.2.4, Zones and Access 0.1.3, and NetIO 0.0.17.
@@ -183,8 +186,14 @@ The registry lists the incompatible Zones 0.1.4 as withdrawn.
 The current default-feature consumer resolves Cloudflare Deployment 0.3.0, Zones and Access 0.2.0, and NetIO 0.0.21.
 
 For [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320), the operator feature tree from the master archive selects WireGuard 0.0.12.
+The WireGuard data-plane test passes on Apple Silicon.
+The locked Sandbox package dry run passes on Apple Silicon with `operator-cli` and default features disabled.
+Cargo verifies the normalized archive and stops before upload.
 The normalized lock also lists WireGuard 0.0.11 through the optional Deployment Platform package.
 The published Sandbox 0.0.10 archive matches its registry checksum `4b689160a1305f3765fa4bfd103fbc373937951ff0c12ff08e729a5b9681b194`.
 Both the fresh registry lock and the independent consumer seeded from the master archive select WireGuard 0.0.12 and NetIO 0.0.21.
+The independent registry consumer builds with `operator-cli` on Apple Silicon.
+The build uses the seeded lock and the exact registry Sandbox version.
+Issue [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) is closed.
 The published and master archives have identical WireGuard host-client files.
 The main operator command files differ.
