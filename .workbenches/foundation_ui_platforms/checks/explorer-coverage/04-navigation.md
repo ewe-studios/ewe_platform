@@ -333,7 +333,21 @@ Catalog outcome. Choose a feed → one feed panel becomes active. Re-select a fe
 
 Catalog outcome. Select a nested item → breadcrumb updates. Collapse and reopen → the same route stays active.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+**Desktop behavior, 15 December 2026.** All eight [Sidebar tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs) pass on macOS in local and signed server modes.
+The shared runner records seven passes in `reference-followup-sidebar-popover-focused.log`.
+The project check passes after the fix in `reference-followup-datatable-expanded-verification.log`.
+See the [test results](../desktop-sidebar-review/progress.md) and [findings](../desktop-sidebar-review/learnings.md).
+
+- The disclosure control expands a group independently of selection until the user enables click to open.
+- Context commands preserve the current route.
+- Dynamic children and the notification switch keep independent states.
+- The selected nested route survives collapse, preview and return.
+- The active route stays reachable across placement and mode changes at both tested widths.
+- Platform routes respond to selection. Locked controls reject activation.
+- The workspace shows its summary and lets the user select a company.
+- The project prompt rejects an empty name. Create adds one named route. Reset removes it.
+
+Keep the [finish rule](README.md#finish-rule) open for light and dark captures at both widths.
 
 Directly composed examples and controls.
 
@@ -351,8 +365,14 @@ Directly composed examples and controls.
 - [ ] **Nested switch.** Operate this item and verify the local route, value, or created entry. [sidebar_story.rs:550](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550)
 - [ ] **New project.** Operate this item and verify the local route, value, or created entry. [sidebar_story.rs:550](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550)
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-  - 13 candidate sites. [sidebar_story.rs:95](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L95)
+- [x] **Panel-level source audit.** The [heading and options](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L75-L147) use the active group and six settings.
+- [x] The [cards and activity list](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L149-L251) each contain three records.
+- [x] The [generated routes](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L265-L404) include four groups, fourteen children and three project rows. Quantum and Travel are disabled.
+- [x] The [company menu](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L492-L544) lists three companies. The expanded header and footer contain text.
+- [x] The [first parent and first children](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550-L600) expose context actions. The first children share one switch value.
+- [x] The [project group](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L605-L660) adds two optional children. The bell and settings symbols have no separate actions.
+- [x] The [breadcrumb](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L674-L710) has Home and parent actions. Fixed mode omits the collapse control.
+- [ ] Compare the header, footer, badge, context link, icons and active heading at both widths. Verify the About link destination separately.
 
 - [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
 
