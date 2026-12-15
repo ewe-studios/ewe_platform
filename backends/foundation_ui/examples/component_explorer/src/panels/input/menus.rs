@@ -136,9 +136,7 @@ fn search<const SERVER: bool>(name: &'static str, state: &State, ctx: &Ctx, acti
         };
         let up = step(previous, foundation_i18n::text!(ctx, "Previous match"));
         let down = step(next, foundation_i18n::text!(ctx, "Next match"));
-        items.push(
-            foundation_ui_runtime::html! {<Stack axis="horizontal" spacing="4">{up}{down}</Stack>},
-        );
+        items.extend([up, down]);
         popup::<SERVER>(name, ctx, action, items)
     } else {
         None

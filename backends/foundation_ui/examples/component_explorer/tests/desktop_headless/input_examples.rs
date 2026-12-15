@@ -304,3 +304,82 @@ async fn list_keys_highlight_a_match_and_submit_unrestricted_text() {
         );
     }
 }
+
+// Both pointer targets must stay inside the popup at each desktop width.
+// Check all edges, then click near the two outer edges and verify the highlighted match.
+#[valtron_test]
+async fn suggestion_actions_fit_inside_the_popup_and_accept_pointer_input() {
+    use foundation_ui_native::desktop::{px, size};
+    use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+    let mut failures = Vec::new();
+    for server in [false, true] {
+        for (width, height) in [(640., 760.), (1320., 1000.)] {
+            let mut app = explorer(server).await;
+            app.resize(size(px(width), px(height)));
+            assert!(app.enter_named("catalog-components"));
+            assert!(app.enter_named("Input"));
+            let viewport = app.named_bounds("panel-detail-scroll").unwrap();
+            let list = app.named_bounds("input-list").unwrap();
+            app.scroll_event(ScrollEvent {
+                position: point(viewport.right() - px(4.), viewport.center().y),
+                delta: ScrollDelta::Pixels(point(px(0.), viewport.center().y - list.center().y)),
+                modifiers: Modifiers::default(),
+                touch_phase: TouchPhase::Moved,
+                source: ScrollSource::Pointer,
+            });
+            app.redraw();
+            let list = app.named_bounds("input-list").unwrap();
+            assert!(
+                list.top() >= viewport.top() && list.bottom() <= viewport.bottom(),
+                "Scroll the input into view"
+            );
+            assert!(app.focus_named("input-list"));
+            for key in ["g", "p", "u", "down"] {
+                app.press_key(key);
+            }
+            assert_eq!(app.selected_flag("input-list-match-0"), Some(true));
+            let popup = app
+                .named_bounds("input-popup")
+                .expect("Open the suggestion popup");
+            let mut contained = true;
+            for id in ["input-list-previous", "input-list-next"] {
+                let target = app.named_bounds(id).expect("Measure the match action");
+                if target.left() < popup.left()
+                    || target.right() > popup.right()
+                    || target.top() < popup.top()
+                    || target.bottom() > popup.bottom()
+                    || target.size.height < px(44.)
+                    || target.size.width < px(44.)
+                {
+                    failures.push(format!("{width} server={server} {id}: {target:?} outside {popup:?} or below the action size"));
+                    contained = false;
+                }
+            }
+            if !contained {
+                continue;
+            }
+            for (id, expected) in [
+                ("input-list-next", "input-list-match-1"),
+                ("input-list-previous", "input-list-match-0"),
+            ] {
+                let target = app.named_bounds(id).unwrap();
+                let x = if id == "input-list-next" {
+                    target.right() - px(6.)
+                } else {
+                    target.left() + px(6.)
+                };
+                let pointer = point(x, target.center().y);
+                app.pointer_press(pointer);
+                app.pointer_release(pointer);
+                app.redraw();
+                assert_eq!(
+                    app.selected_flag(expected),
+                    Some(true),
+                    "{id} at {width}, server={server}"
+                );
+                assert_eq!(app.draft_value("input-list").as_deref(), Some("gpu"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

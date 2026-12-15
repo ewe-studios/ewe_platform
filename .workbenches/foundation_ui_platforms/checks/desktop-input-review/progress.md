@@ -67,3 +67,17 @@ The current suggestion list filters local sample values.
 The shared verification on 15 December 2026 passes 27 selected desktop checks and three selected integration checks.
 This includes all fifteen Input desktop checks and all three Input integration checks.
 The desktop filter excludes 109 other checks. The integration filter excludes 43 other checks. Neither run ignores a selected test.
+
+### Suggestion popup containment, issue 2467
+
+The [popup check](check.md#suggestion-popup-targets) reproduces the defect in both delivery modes at both widths.
+At 640 points the popup ends at 243 and Next match ends at 332.
+At 1320 points the popup ends at 543 and Next match ends at 632.
+The action extends 89 points outside the popup in all four cases.
+Previous match and Next match now use consecutive rows in the existing popup.
+
+The shared macOS run passes all eight `input_examples::` checks with no ignored checks. The filter excludes 129 other checks.
+The two actions stay inside the popup at both desktop widths in Local and signed Server modes.
+Both targets meet the 44-point minimum in each direction.
+The pointer test moves the highlight to the second suggestion and back. The draft remains `gpu`.
+The new light and dark captures still need review at both widths.

@@ -37,3 +37,8 @@ Inspect the separate label in the painted accessibility tree. Preserve the actua
 The renderer now exposes the same live public value that the user sees.
 The separate label check detects a stale display even when the named text query returns the expected value.
 A range around an inline reference also controls keyboard movement. Shift+Left can now select a full image label for copying.
+
+The Input detail scrolls with a wheel event. The direct scroll helper requires a tracked handle that this view does not expose.
+The original row needs more space than the 188-point content column.
+Adding both buttons to the existing vertical stack lets each label use the available width.
+Measure the popup border and pointer targets separately. An arrow key can activate an action outside that border.

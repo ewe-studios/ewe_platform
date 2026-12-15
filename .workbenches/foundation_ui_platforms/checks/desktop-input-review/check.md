@@ -65,3 +65,18 @@ Run the same desktop command with `input_examples::` as its filter.
 | Token keyboard input | Press Shift+Left. Copy, delete and undo. | The clipboard contains the full image label. Undo restores the text and the reference identifier. |
 | List keyboard input | Press Down twice, then Up and Enter. Submit unmatched text after reset. | The selected row changes. Enter accepts the match. Unmatched text submits without changing the message. |
 | Free text | Type plain text in the variable field and press Enter. | The example reports the submitted text without modifying the message. |
+
+## Suggestion popup targets
+
+[Issue 2467](https://github.com/ewe-studios/ewe_platform/issues/2467) tracks the Next match button outside the popup border.
+Use `input_examples::suggestion_actions_fit_inside_the_popup_and_accept_pointer_input` as the desktop test filter.
+
+1. Open the Input detail in Local and signed Server modes at 640 by 760 and 1320 by 1000 points.
+2. Scroll to Search suggestions with the wheel.
+3. Type `gpu` and press Down. Verify that the first match is highlighted.
+4. Compare all four edges of Previous match and Next match with the popup edges.
+5. Check that each action has at least 44 points of height and width.
+6. Click six points inside the right edge of Next match. Check that the second match is highlighted.
+7. Click six points inside the left edge of Previous match. Check that the first match is highlighted.
+8. Check that the field still contains `gpu` after each click.
+9. Review the popup border in light and dark captures at both widths.
