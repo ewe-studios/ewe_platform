@@ -27,4 +27,5 @@ cargo test --locked --profile uat -p foundation_sandbox --no-default-features \
 
 The check expects a request deadline error, an independent exit result, and a saved result from the original command.
 The fixture stops the guest service and removes its files when the check ends.
+Both background command checks pass on Dark Tower Linux.
 See the [regression test](../../tests/slave/exec.rs).

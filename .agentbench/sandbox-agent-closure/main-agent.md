@@ -150,3 +150,7 @@ Linux passes 715 tests with no failures. Mac passes 23 operator and 14 smaller b
 ## 35 · active
 
 The controlled guest deadline test passes on Linux. The saved file remains available after timeout. Issue 2525 covers replay. Native enrollment migration, release checks and Worker verification continue.
+
+## 36 · active
+
+The caller cancellation check passes on macOS. Issue 2527 tracks the missing service operation. Continue migration, local checks and release verification.

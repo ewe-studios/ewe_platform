@@ -2590,3 +2590,9 @@ A request deadline ends the caller wait after the guest accepts the command.
 A separate command finishes while the original command waits. A new owner request reads the file from the original command.
 [Issue #2525](https://github.com/ewe-studios/ewe_platform/issues/2525) tracks replay of the original output and exit event.
 See the [background command guide](../../backends/foundation_sandbox/docs/guides/how-to-check-background-command-deadlines.md).
+
+## Image build cancellation on 16 December 2026
+
+The macOS test passes when the caller closes the image build stream.
+The guest stops. The test confirms removal of the work disk and retention of the base image.
+[Issue 2527](https://github.com/ewe-studios/ewe_platform/issues/2527) tracks the service case in Task 04.

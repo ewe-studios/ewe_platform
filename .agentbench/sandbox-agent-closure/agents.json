@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 217,
+  "revision": 219,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1039,8 +1039,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify both approved image build ownership policies under caller disconnect for specification 77.",
-      "status": "active",
-      "revision": 0,
+      "status": "blocked",
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1053,7 +1053,8 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "Issue #2527 tracks the missing service operation. Task 04 stays open."
     },
     "matrix_review": {
       "name": "matrix_review",
@@ -1112,9 +1113,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 72,
-    "last_event": 38,
-    "reviewed_through": 38,
+    "sequence": 73,
+    "last_event": 39,
+    "reviewed_through": 39,
     "remaining_work": "ready",
     "events": []
   },
@@ -1125,7 +1126,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 35,
+    "revision": 36,
     "resume_required": true,
     "pending": false,
     "history": [

@@ -3453,3 +3453,9 @@ The older version 0.0.9 baseline reported nested support.
 A dropped stream does not establish that the caller receives a deadline error.
 The new check waits for acceptance, observes the deadline error and then releases the guest command.
 The file read verifies a saved result. Replay of the original stream requires separate service support.
+
+## Image build ownership on 16 December 2026
+
+The local caller owns the image build stream.
+The service has no operation that accepts ownership of a build.
+The caller test cannot verify continued service work after a disconnect.

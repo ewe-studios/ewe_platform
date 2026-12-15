@@ -780,3 +780,9 @@ The [upgrade guide](../../backends/foundation_sandbox/docs/guides/how-to-migrate
 The [verification record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-migration-verification-on-16-december-2026) covers Linux, Windows and macOS.
 The operator rejects different saved enrollment and registry identities before binding.
 The owner still needs to select the trust policy for those installations.
+
+## Task 04 on 16 December 2026
+
+The caller cancellation check passes on macOS.
+[Issue 2527](https://github.com/ewe-studios/ewe_platform/issues/2527) tracks the missing service operation.
+Both background command checks pass on Dark Tower Linux.
