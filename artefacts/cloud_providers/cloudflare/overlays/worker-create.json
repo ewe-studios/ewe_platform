@@ -1,0 +1,26 @@
+{
+  "description": "Create a Worker by name. The provider assigns the immutable identifier and timestamps.",
+  "source": "https://developers.cloudflare.com/terraform/additional-configurations/link-workers/ shows the name-only creation request. The pinned createWorker operation returns conflict 10040 for an occupied name.",
+  "patch": {
+    "paths": {
+      "/accounts/{account_id}/workers/workers": {
+        "post": {
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": null,
+                  "type": "object",
+                  "required": ["name"],
+                  "properties": {
+                    "name": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -151,7 +151,9 @@ See the [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-ru
 Build the Worker with `worker-build --release --no-opt`.
 Set `EWE_WRANGLER_BIN` to the JavaScript entry file of your pinned Wrangler installation.
 Run `node test/access-workload.mjs` on the build machine.
-The test creates two local Workers and signs fixture assertions for separate applications.
+The test checks token and Access bindings before it opens storage.
+It rejects an incomplete identity and a fingerprint from a different Worker.
+It then signs test assertions for two local applications.
 Both Workers stage the same workload name. Cross-project activation and forged authority fail.
 The fixture closes both local Workers when it exits.
 

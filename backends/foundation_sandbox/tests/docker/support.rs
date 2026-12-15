@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 #[cfg(feature = "images")]
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use foundation_core::extensions::result_ext::BoxedError;
@@ -24,9 +24,13 @@ use foundation_deployment_docker::generated::json::{
 };
 use foundation_deployment_docker::generated::shared::IDResponse;
 use foundation_deployment_docker::generated::wait::ContainerWaitResponse;
+#[cfg(feature = "images")]
+use foundation_netio::shared::client::body_reader::AsyncSendSafeBody;
 use foundation_netio::shared::http::SendSafeBody;
 use foundation_sandbox::native::docker::api::DockerApi;
 use foundation_sandbox::shared::BoxFuture;
+#[cfg(feature = "images")]
+use futures::task::AtomicWaker;
 use serde_json::{Value, json};
 
 /// One call that the fake Engine received.
@@ -157,6 +161,12 @@ pub enum ExportBody {
     /// A body that stays pending until the image-import test cancels it.
     #[cfg(feature = "images")]
     Stalled(Arc<AtomicUsize>),
+    /// Send one chunk and wait for the test to permit end of input.
+    #[cfg(feature = "images")]
+    Gated {
+        bytes: Vec<u8>,
+        gate: Arc<ExportGate>,
+    },
 }
 
 impl Default for ExportBody {
@@ -800,6 +810,19 @@ fn export_body(export: &ExportBody) -> ByteBody {
         ExportBody::Stalled(polls) => ByteBody::new(ByteStream::new(SendSafeBody::Stream(Some(
             Box::new(StalledIterator(Arc::clone(polls))),
         )))),
+        #[cfg(feature = "images")]
+        ExportBody::Gated { bytes, gate } => {
+            let body = SendSafeBody::Stream(Some(Box::new(GatedExport {
+                bytes: Some(bytes.clone()),
+                gate: Arc::clone(gate),
+            })));
+            let gate = Arc::clone(gate);
+            let body = AsyncSendSafeBody::from(body).with_read_wake(Arc::new(move |waker| {
+                gate.waker.register(waker);
+                true
+            }));
+            ByteBody::new(ByteStream::new(body))
+        }
     }
 }
 
@@ -812,6 +835,51 @@ impl Iterator for StalledIterator {
 
     fn next(&mut self) -> Option<Self::Item> {
         self.0.fetch_add(1, Ordering::Relaxed);
+        Some(Err(Box::new(std::io::Error::from(
+            std::io::ErrorKind::WouldBlock,
+        ))))
+    }
+}
+
+/// Controls when a Docker export can return the end of the body.
+#[cfg(feature = "images")]
+#[derive(Debug, Default)]
+pub struct ExportGate {
+    waiting: AtomicBool,
+    finished: AtomicBool,
+    waker: AtomicWaker,
+}
+
+#[cfg(feature = "images")]
+impl ExportGate {
+    pub fn waiting(&self) -> bool {
+        self.waiting.load(Ordering::Acquire)
+    }
+
+    pub fn finish(&self) {
+        self.finished.store(true, Ordering::Release);
+        self.waker.wake();
+    }
+}
+
+#[cfg(feature = "images")]
+struct GatedExport {
+    bytes: Option<Vec<u8>>,
+    gate: Arc<ExportGate>,
+}
+
+#[cfg(feature = "images")]
+impl Iterator for GatedExport {
+    type Item = Result<Data, BoxedError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if let Some(bytes) = self.bytes.take() {
+            return Some(Ok(Data::Bytes(bytes)));
+        }
+        self.gate.waiting.store(true, Ordering::Release);
+        if self.gate.finished.load(Ordering::Acquire) {
+            return None;
+        }
         Some(Err(Box::new(std::io::Error::from(
             std::io::ErrorKind::WouldBlock,
         ))))

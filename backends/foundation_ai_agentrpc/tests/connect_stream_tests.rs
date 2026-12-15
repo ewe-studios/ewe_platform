@@ -17,7 +17,7 @@
 //! below with an ungated producer.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use foundation_ai::agentic::testing::{mock_text, zero_usage, MockModelProvider};
@@ -32,9 +32,9 @@ use foundation_ai_agentrpc::proto::v1::{ChatRequest, CreateInstanceRequest};
 use foundation_ai_agentrpc::{AgentRpcServer, ModelHandle};
 use foundation_ai_agentrpc::{Device, ModelKind};
 use foundation_connectrpc::{
-    ClientOptions, Code, H1Transport, H2Transport, Request, RpcCtx, Transport,
+    CancelSignal, ClientOptions, Code, H1Transport, H2Transport, Request, RpcCtx, Transport,
 };
-use foundation_core::valtron::{valtron_test, Stream, WakeableStream};
+use foundation_core::valtron::{valtron_test, Stream, WakeCallback, WakeResult, WakeableStream};
 use foundation_netio::http::NativeHttpClient;
 
 const TOKENS: [&str; 5] = ["alpha ", "bravo ", "charlie ", "delta ", "echo"];
@@ -44,11 +44,27 @@ const GATE_TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Default)]
 struct Gate {
     seen: AtomicUsize,
+    generations: AtomicUsize,
+    generation_dropped: CancelSignal,
+    parked: Option<ParkedGate>,
+    delay: Option<(Duration, CancelSignal)>,
+}
+
+#[derive(Default)]
+struct ParkedGate {
+    registered: CancelSignal,
+    wake: Mutex<Option<WakeCallback>>,
 }
 
 impl Gate {
     fn client_saw_one(&self) {
         self.seen.fetch_add(1, Ordering::SeqCst);
+        if let Some(parked) = &self.parked {
+            let wake = parked.wake.lock().expect("gate wake lock").take();
+            if let Some(wake) = wake {
+                wake();
+            }
+        }
     }
 
     fn client_has_seen(&self, n: usize) -> bool {
@@ -99,6 +115,7 @@ impl Model for GatedModel {
     ) -> GenerationResult<ModelStreamBox> {
         Ok(Box::new(GatedStream {
             gate: Arc::clone(&self.gate),
+            first_generation: self.gate.generations.fetch_add(1, Ordering::SeqCst) == 0,
             next: 0,
             started: false,
             done: false,
@@ -109,13 +126,39 @@ impl Model for GatedModel {
 
 struct GatedStream {
     gate: Arc<Gate>,
+    first_generation: bool,
     next: usize,
     started: bool,
     done: bool,
     waiting_since: Option<Instant>,
 }
 
-impl WakeableStream for GatedStream {}
+impl WakeableStream for GatedStream {
+    fn wake(&mut self, wake: WakeCallback) -> WakeResult {
+        let Some(parked) = &self.gate.parked else {
+            return WakeResult::NotSupported;
+        };
+        {
+            let mut stored = parked.wake.lock().expect("gate wake lock");
+            if self.gate.client_has_seen(self.next) {
+                drop(stored);
+                wake();
+                return WakeResult::Successful;
+            }
+            *stored = Some(wake);
+        }
+        parked.registered.cancel();
+        WakeResult::Successful
+    }
+}
+
+impl Drop for GatedStream {
+    fn drop(&mut self) {
+        if self.first_generation && self.next == 1 && !self.done {
+            self.gate.generation_dropped.cancel();
+        }
+    }
+}
 
 impl Iterator for GatedStream {
     type Item = Stream<Messages, ModelState>;
@@ -133,6 +176,9 @@ impl Iterator for GatedStream {
             return Some(Stream::Pending(ModelState::Finished));
         }
         if self.next > 0 && !self.gate.client_has_seen(self.next) {
+            if self.gate.parked.is_some() {
+                return Some(Stream::Wait);
+            }
             let since = *self.waiting_since.get_or_insert_with(Instant::now);
             if since.elapsed() > GATE_TIMEOUT {
                 self.done = true;
@@ -141,7 +187,13 @@ impl Iterator for GatedStream {
                     self.next
                 ))));
             }
-            // Not yet: ask to be polled again shortly, without blocking a worker.
+            // Ask to be polled again without blocking a worker.
+            if let Some((duration, began)) =
+                self.gate.delay.as_ref().filter(|_| self.first_generation)
+            {
+                began.cancel();
+                return Some(Stream::Delayed(*duration));
+            }
             return Some(Stream::Delayed(Duration::from_millis(2)));
         }
         self.waiting_since = None;
@@ -241,6 +293,180 @@ async fn chat_stream_delivers_each_token_before_the_next_is_produced() {
     assert!(done.message_count > 0);
 
     server.graceful_shutdown().expect("clean shutdown");
+}
+
+#[valtron_test(threads = 12)]
+async fn chat_stream_disconnect_stops_the_active_generation() {
+    assert_disconnect_stops_generation(Gate::default()).await;
+}
+
+#[valtron_test(threads = 12)]
+async fn chat_stream_disconnect_wakes_and_stops_a_parked_generation() {
+    assert_disconnect_stops_generation(Gate {
+        parked: Some(ParkedGate::default()),
+        ..Gate::default()
+    })
+    .await;
+}
+
+async fn assert_disconnect_stops_generation(gate: Gate) {
+    let gate = Arc::new(gate);
+    let host_ctx = foundation_context::Ctx::host();
+    let server = gated_server(host_ctx.clone(), &gate)
+        .serve("127.0.0.1:0")
+        .expect("serves");
+    let client = h2_client(&server.base_url());
+    client
+        .create_instance(
+            ctx(),
+            Request::new(CreateInstanceRequest {
+                name: "alpha".into(),
+                ..Default::default()
+            }),
+        )
+        .await
+        .expect("create");
+
+    let mut stream = client
+        .chat_stream(
+            ctx(),
+            Request::new(ChatRequest {
+                instance: "alpha".into(),
+                prompt: "start a generation".into(),
+                ..Default::default()
+            }),
+        )
+        .await
+        .expect("open stream");
+    let first = stream
+        .receive()
+        .await
+        .expect("receive")
+        .expect("first token");
+    assert!(matches!(first.event, Some(Event::Text(text)) if text == TOKENS[0]));
+    if let Some(parked) = &gate.parked {
+        assert!(
+            wait_for_signal(&parked.registered, &host_ctx).await,
+            "the model must register a wake before the disconnect"
+        );
+    }
+    assert!(!gate.generation_dropped.is_canceled());
+
+    // Keep the next token blocked and disconnect the response.
+    drop(stream);
+    let stopped = wait_for_signal(&gate.generation_dropped, &host_ctx).await;
+    if !stopped {
+        for _ in TOKENS {
+            gate.client_saw_one();
+        }
+    }
+    assert!(
+        stopped,
+        "the disconnect must release the unfinished model stream"
+    );
+
+    server.graceful_shutdown().expect("clean shutdown");
+}
+
+#[valtron_test(threads = 12)]
+async fn a_reconnected_turn_does_not_inherit_the_prior_turns_abort() {
+    use foundation_ai_agentrpc::proto::v1::agent_service::AgentService;
+    use futures::StreamExt;
+
+    let delayed = CancelSignal::new();
+    let gate = Arc::new(Gate {
+        delay: Some((GATE_TIMEOUT, delayed.clone())),
+        ..Gate::default()
+    });
+    let host_ctx = foundation_context::Ctx::host();
+    let server = gated_server(host_ctx.clone(), &gate);
+    let service = server.service();
+    service
+        .create_instance(
+            ctx(),
+            Request::new(CreateInstanceRequest {
+                name: "alpha".into(),
+                ..Default::default()
+            }),
+        )
+        .await
+        .expect("create");
+
+    let request = |prompt: &str| {
+        Request::new(ChatRequest {
+            instance: "alpha".into(),
+            prompt: prompt.into(),
+            ..Default::default()
+        })
+    };
+    let mut first = service
+        .chat_stream(ctx(), request("start a generation"))
+        .await
+        .expect("first stream");
+    let event = first.next().await.expect("first token").expect("event");
+    assert!(matches!(event.event, Some(Event::Text(text)) if text == TOKENS[0]));
+    assert!(wait_for_signal(&delayed, &host_ctx).await);
+
+    drop(first);
+    let mut second = service
+        .chat_stream(ctx(), request("start another generation"))
+        .await
+        .expect("second stream");
+    let event = second
+        .next()
+        .await
+        .expect("second turn's first event")
+        .expect("event");
+    assert!(
+        matches!(event.event, Some(Event::Text(ref text)) if text == TOKENS[0]),
+        "the second turn must generate text: {:?}",
+        event.event,
+    );
+    let stopped = wait_for_signal(&gate.generation_dropped, &host_ctx).await;
+    for _ in TOKENS {
+        gate.client_saw_one();
+    }
+    assert!(
+        stopped,
+        "the first generation must stop before its delay ends"
+    );
+
+    let mut done = false;
+    while let Some(event) = second.next().await {
+        match event.expect("second turn event").event {
+            Some(Event::Done(_)) => done = true,
+            Some(Event::Failed(failure)) => panic!("second turn failed: {}", failure.message),
+            _ => {}
+        }
+    }
+    assert!(done, "the second turn must complete");
+}
+
+fn gated_server(ctx: foundation_context::Ctx, gate: &Arc<Gate>) -> AgentRpcServer {
+    AgentRpcServer::builder()
+        .with_ctx(ctx)
+        .with_model(ModelHandle::from_model(
+            "gated",
+            ModelKind::Candle,
+            Device::Cpu,
+            GatedModel {
+                gate: Arc::clone(gate),
+            },
+        ))
+        .insecure_plaintext()
+        .build()
+        .expect("server builds")
+}
+
+async fn wait_for_signal(signal: &CancelSignal, ctx: &foundation_context::Ctx) -> bool {
+    use futures::future::{select, Either};
+
+    let deadline = ctx.clock().now() + GATE_TIMEOUT / 2;
+    let timeout = ctx.timer().sleep_until(ctx.clone(), deadline);
+    matches!(
+        select(Box::pin(signal.cancelled()), timeout).await,
+        Either::Left(_)
+    )
 }
 
 /// Connect streaming over HTTP/1.1: every event arrives, then `Done`.

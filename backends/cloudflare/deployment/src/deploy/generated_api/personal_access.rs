@@ -19,8 +19,9 @@ use crate::generated::access::{
     AccessWorkerDestination,
 };
 use crate::generated::workers::{
-    worker_script_post_subdomain_request, WorkerScriptPostSubdomainArgs,
-    WorkerScriptPostSubdomainRequest,
+    create_worker_request, delete_worker_request, get_worker_request,
+    worker_script_post_subdomain_request, CreateWorkerArgs, CreateWorkerRequest, DeleteWorkerArgs,
+    GetWorkerArgs, WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
 };
 
 use super::GeneratedCloudflareApi;
@@ -36,7 +37,135 @@ pub struct PersonalAccessApplication {
     pub audience: String,
 }
 
+/// A successful create operation. Only its caller can release this new reservation.
+pub struct PersonalWorkerReservation<'a> {
+    api: &'a GeneratedCloudflareApi,
+    id: String,
+}
+
+impl PersonalWorkerReservation<'_> {
+    /// The immutable Worker identifier returned by Cloudflare.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// Release this reservation after a failed write or upload. Keep any deployment.
+    ///
+    /// # Errors
+    /// Returns an error if the Worker changed or the provider refuses cleanup.
+    pub async fn release_if_empty(self) -> Result<(), DeployError> {
+        if self.api.personal_worker_deployed(&self.id).await? {
+            return Ok(());
+        }
+        let response = delete_worker_request(
+            self.api.http.clone(),
+            &DeleteWorkerArgs {
+                account_id: self.api.account_id.clone(),
+                worker_id: self.id,
+            },
+            &self.api.base_url,
+            Some(self.api.auth()),
+        )
+        .await
+        .map_err(|error| super::stage_error("release empty personal Worker", &error))?;
+        if !response.body.success || !response.body.errors.is_empty() {
+            return Err(identity_error(
+                "the provider did not release the empty Worker",
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn valid_worker_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
+
 impl GeneratedCloudflareApi {
+    /// Claim this account's Worker name before publishing images or scripts.
+    ///
+    /// # Errors
+    /// An occupied name fails even if another client created it for the same owner.
+    pub async fn reserve_personal_worker(
+        &self,
+    ) -> Result<PersonalWorkerReservation<'_>, DeployError> {
+        let response = create_worker_request(
+            self.http.clone(),
+            &CreateWorkerArgs {
+                account_id: self.account_id.clone(),
+                body: CreateWorkerRequest {
+                    name: self.worker_name.clone(),
+                },
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|error| match error {
+            super::ApiError::HttpStatus { code: 409, .. } => {
+                identity_error("the personal Worker name is already occupied")
+            }
+            other => super::stage_error("reserve personal Worker", &other),
+        })?;
+        let worker = response.body.result;
+        if !response.body.success
+            || !response.body.errors.is_empty()
+            || worker.name != self.worker_name
+            || !valid_worker_id(&worker.id)
+            || worker.deployed_on.is_some()
+        {
+            return Err(identity_error(
+                "the new Worker does not match the reservation",
+            ));
+        }
+        Ok(PersonalWorkerReservation {
+            api: self,
+            id: worker.id,
+        })
+    }
+
+    /// Check the immutable identifier before resuming a personal deployment.
+    ///
+    /// # Errors
+    /// Missing and renamed Workers cannot authorize a new upload.
+    pub async fn personal_worker_deployed(&self, id: &str) -> Result<bool, DeployError> {
+        if !valid_worker_id(id) {
+            return Err(identity_error("invalid personal Worker identifier"));
+        }
+        let response = get_worker_request(
+            self.http.clone(),
+            &GetWorkerArgs {
+                account_id: self.account_id.clone(),
+                worker_id: id.to_owned(),
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|error| super::stage_error("verify personal Worker", &error))?;
+        let worker = response.body.result;
+        if !response.body.success
+            || !response.body.errors.is_empty()
+            || worker.id != id
+            || worker.name != self.worker_name
+        {
+            return Err(identity_error("the personal Worker identity changed"));
+        }
+        Ok(worker.deployed_on.is_some())
+    }
+
+    /// Require this immutable identifier when staging a personal Worker.
+    #[must_use]
+    pub fn with_personal_worker(&self, id: String) -> Self {
+        let mut bound = self.clone();
+        bound.personal_worker = Some(id);
+        bound
+    }
+
     /// Stage the reserved Worker without giving it an active Access audience.
     ///
     /// The caller must durably reserve the Worker name before this operation.
@@ -51,6 +180,9 @@ impl GeneratedCloudflareApi {
         bundle: &PreparedWorkerBundle,
     ) -> Result<String, DeployError> {
         validate(plan)?;
+        let Some(expected) = self.personal_worker.as_deref() else {
+            return Err(identity_error("reserve the personal Worker before staging"));
+        };
         let mut bootstrap = plan.clone();
         bootstrap.secrets.clear();
         bootstrap.routes.clear();
@@ -64,10 +196,11 @@ impl GeneratedCloudflareApi {
                 "the reserved personal Worker is already present",
             ));
         }
+        if self.worker_tag(&plan.worker.name).await?.as_deref() != Some(expected) {
+            return Err(identity_error("the staged Worker identity changed"));
+        }
         self.set_personal_url(&plan.worker.name, false).await?;
-        self.worker_tag(&plan.worker.name)
-            .await?
-            .ok_or_else(|| identity_error("the staged Worker has no immutable tag"))
+        Ok(expected.to_owned())
     }
 
     /// Prepare a project plan for the saved Access application.

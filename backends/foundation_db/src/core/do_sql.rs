@@ -35,7 +35,8 @@ use crate::core::errors::{StorageError, StorageResult};
 ))]
 use crate::core::storage_provider::RateLimiterStore;
 use crate::core::storage_provider::{
-    AsyncListStream, AsyncQueryStream, BlobStore, DataValue, KeyValueStore, QueryStore, SqlRow,
+    AsyncListStream, AsyncQueryStream, BlobListStream, BlobStore, DataValue, KeyValueStore,
+    QueryStore, SqlRow,
 };
 
 /// One SQL engine that a [`DoSqlStore`] runs its statements on.
@@ -337,6 +338,50 @@ impl BlobStore for DoSqlStore {
 
     async fn blob_exists(&self, key: &str) -> StorageResult<bool> {
         self.kv_exists(key).await
+    }
+
+    async fn list_blobs_after(
+        &self,
+        prefix: &str,
+        start_after: Option<&str>,
+        limit: Option<usize>,
+    ) -> StorageResult<BlobListStream> {
+        // Seek to the next key on each poll. A literal prefix occupies one range
+        // in the primary index. Stop at its first nonmatching key.
+        let state = (
+            self.clone(),
+            prefix.to_owned(),
+            start_after.map(str::to_owned),
+            limit.unwrap_or(usize::MAX),
+        );
+        Ok(Box::pin(futures_lite::stream::try_unfold(
+            state,
+            |(store, prefix, cursor, remaining)| async move {
+                if remaining == 0 {
+                    return Ok(None);
+                }
+                let (operator, bound) = match cursor {
+                    Some(key) if key >= prefix => (">", key),
+                    _ => (">=", prefix.clone()),
+                };
+                let sql = format!(
+                    "SELECT key FROM {} WHERE key {operator} ? ORDER BY key LIMIT 1",
+                    store.kv_table()
+                );
+                let rows = store.sql.query(&sql, &[DataValue::Text(bound)]).await?;
+                let Some(row) = rows.first() else {
+                    return Ok(None);
+                };
+                let key = row.get_by_name::<String>("key")?;
+                if !key.starts_with(&prefix) {
+                    return Ok(None);
+                }
+                Ok(Some((
+                    key.clone(),
+                    (store, prefix, Some(key), remaining - 1),
+                )))
+            },
+        )))
     }
 }
 

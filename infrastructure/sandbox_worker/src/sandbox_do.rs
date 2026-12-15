@@ -43,6 +43,7 @@ impl worker::DurableObject for AlternateSandboxDo {
     fn new(state: worker::State, env: worker::Env) -> Self {
         Self {
             sandbox: SandboxObject::new(state, env, ctx(), limits())
+                .with_object_binding(crate::classes::ALTERNATE_BINDING)
                 .with_image_binding(crate::classes::ALTERNATE_IMAGE),
         }
     }

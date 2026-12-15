@@ -1,5 +1,12 @@
 # LEARNINGS — Agent RPC
 
+## Local Worker cleanup
+
+A process number can select a proxy from an earlier run.
+The regression for #2329 reproduced that match with a saved proxy row.
+Match the complete run identifier, including the random suffix, before removing a guest or proxy.
+Use that same identifier in each temporary image tag.
+
 ## Model secret reference parser
 
 The native service and Worker use the same model configuration type.
@@ -1690,3 +1697,24 @@ The test runs each seed twice and compares the trace.
 Legacy clients keep mutual Transport Layer Security certificate enrollment.
 The current host accepts enrolled client keys for access-secret refresh and refuses replay.
 A certificate-only service has no enrolled client key with which to verify a refresh signature.
+
+## Model generation after a caller disconnects
+
+A response drop requests a session abort and releases the wire stream.
+The agent loop runs in a separate task. Before the fix, it checked abort before generation and during tools.
+It could continue to poll the active model after the response stream closed.
+A model that waited for input could also park the loop without an abort wake source.
+
+The local registry uses caller-owned generation. Task 04 also asks for a continuation policy.
+Continuation needs service-owned execution and a contract for retrieving results after reconnect.
+The local registry gives its response sole ownership of the turn stream.
+
+The personal agent service uses the same verified control-plane key as the sandbox.
+The principal and session identifiers still select records within that plane.
+See [Task 07](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md).
+See [issue #2501](https://github.com/ewe-studios/ewe_platform/issues/2501).
+
+A reconnect started a second loop while the first model waited on a timer.
+The second loop consumed the shared abort. It returned an empty result.
+Each turn now has its own abort signal. Model waits can end on that signal or their original readiness condition.
+See [issue #2504](https://github.com/ewe-studios/ewe_platform/issues/2504).

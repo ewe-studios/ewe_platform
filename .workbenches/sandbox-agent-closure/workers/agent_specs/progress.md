@@ -1,11 +1,20 @@
 # agent_specs progress
 
+Use `.worktrees/sandbox-workstream` on `integration/sandbox-agent-closure` for [#2492](https://github.com/ewe-studios/ewe_platform/pull/2492).
+
+## Direct and project deployment verification on 15 December 2026
+
+The [personal deployment checks](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462) pass on Apple Silicon macOS.
+The first run passed 38 of 39 tests. The corrected request reader fixture passes the focused test and the full 39-test run.
+The demo checks the derived Worker name offline. Its cleanup accepts only a test plane with the expected random suffix.
+Live acceptance, simultaneous creation and separate bearer values remain open under #2462.
+
 13 December 2026 · 88 issues · 30 open · 58 closed · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
-Use `fix-personal-grants`. Integrate the current receipts through pull request 2177.
+The following evidence predates the shared checkout.
 The tables use original issue titles from GitHub.
 
-## Current work
+## Earlier work
 
 Apple Silicon installs signed firmware from an operator-only fixture.
 Repeat installation reuses the generation and Alpine boots.

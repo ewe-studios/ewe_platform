@@ -21,12 +21,8 @@ fn binding(env: &Env, name: &str) -> worker::Result<String> {
 }
 
 fn host(env: &Env) -> worker::Result<PersonalHostKey> {
-    PersonalHostKey::new(
-        &binding(env, "EWE_SANDBOX_ACCOUNT_ID")?,
-        &binding(env, "EWE_SANDBOX_OWNER_EMAIL")?,
-        &binding(env, "EWE_SANDBOX_HOST_NAME")?,
-    )
-    .map_err(|_| worker::Error::RustError("invalid personal host bindings".into()))
+    super::personal_host_binding(env)?
+        .ok_or_else(|| worker::Error::RustError("missing personal host bindings".into()))
 }
 
 fn object_name(env: &Env) -> worker::Result<String> {

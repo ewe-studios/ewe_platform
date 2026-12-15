@@ -131,8 +131,9 @@ Get `agent-rpc-worker.tar.gz` and its checksum from `sandbox-worker-archive` in 
 The catalog job checks the commit and tag. It rebuilds all seven preset entries and compares both manifests.
 A manual package run without `sandbox-preset-inputs` cannot verify the complete version 6 catalog.
 
-On 15 December 2026, five macOS handoff tests pass with simulated build commands.
-They cover separate Worker delivery, missing inputs, stale source records, manifest changes and Docker digest selection.
+On 15 December 2026, eight macOS handoff tests pass with simulated build commands and agent replies.
+They cover separate Worker delivery, missing inputs, stale source records, and manifest changes.
+They verify Docker digest selection and reject an index whose image digests differ from the producer digests.
 The protected upload and installation still need verification on the release runners.
 
 A stable Sandbox tag needs these repository settings:
@@ -181,6 +182,28 @@ The workflow keeps the Worker code archive separate from the container image.
 
 The draft release stays private until an owner approves publication.
 Do not install or publish an asset from a draft release.
+
+### Verify the installed agent preset
+
+On an AMD64 Linux execution host, use the installed preview operator and the complete staged version 6 catalog.
+Keep the verified Firecracker preset disk and the guest and kernel archives beside the catalog.
+From the source revision that produced the release, run these commands with the same operator home:
+
+```sh
+ewe_sandbox install --driver firecracker \
+  --release-catalog /srv/sandbox-release/sandbox-release-catalog.json
+ewe_sandbox run --driver firecracker --image ewe/agent-rpc:0.0.5 --read-only -- \
+  /bin/bash -c "$(cat ci/check_sandbox_preset_agent.sh)" release-agent-probe \
+  /usr/local/bin/ai_agentrpc 7443
+```
+
+Use the exact agent image name from the catalog if its version differs.
+The guest sends a capabilities request to the packaged agent on guest loopback.
+It prints `Installed agent returned release-probe-model.` and stops the service and guest.
+The command uses a simulated model credential. It does not contact a provider.
+The release workflow also checks the same request in each source container before it exports the preset disk.
+On Apple Silicon with macOS 27.2.1, the request passes against a native agent executable.
+The installed Firecracker guest check needs a full same-revision release candidate on Linux.
 
 ### Install the signed preview package
 

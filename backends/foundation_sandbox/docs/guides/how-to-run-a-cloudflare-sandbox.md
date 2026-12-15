@@ -50,6 +50,7 @@ From the repository root, set `EWE_WRANGLER_BIN` to Wrangler's entry file and `E
 Set `EWE_CLASS_FIXTURE_BASE` to the local image tag. Set up [the Kiri client](../../../../docs/build-storage.md#local-mac-containers).
 Run `node infrastructure/sandbox_worker/test/container-classes.mjs`. The check uses two different manifests and reads each reply through the same Worker.
 After the check, Kiri must show zero containers and image tags for this fixture run.
+The fixture adds a random suffix to each process number. A repeated process number cannot select an earlier run.
 The fixture removes only its own request proxies. It preserves the shared proxy image.
 Run the [cleanup regression](../../../../infrastructure/sandbox_worker/test/container-class-cleanup.test.mjs) with Node.js to check both Workerd name formats without containers.
 
@@ -110,6 +111,20 @@ A current Worker returns its verified account, owner, and plane to the client. U
 Use a preview build that includes the current identity format on both the client and Worker.
 
 See [Cloudflare Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/).
+
+### Reopen a personal deployment
+
+On the client machine, open a new terminal after registration.
+Run `ewe_sandbox list --host personal` again.
+The same alias selects the saved account, owner email and control plane.
+Check that the list shows the same sandbox identifiers if the workloads remain active.
+The sandbox and agent services reopen separate records and files for that plane.
+An identity mismatch stops the operation. Do not edit the stored identity.
+This check creates no new resources.
+
+The local Worker tests on macOS verify storage after restart and reject a different identity.
+They do not verify live Cloudflare access.
+See the [storage results](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#worker-storage-verification).
 
 ### Update an existing container
 

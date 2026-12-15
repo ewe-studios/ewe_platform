@@ -11,6 +11,9 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use futures::FutureExt as _;
 
 use foundation_deployment_docker::generated::json::ImageConfig;
 use foundation_sandbox::native::images::ImageStore;
@@ -18,11 +21,11 @@ use foundation_sandbox::native::images::import::{
     ImageImporter, ImageSource, ImportEvent, ImportOptions, ImportProgress,
     config_to_manifest as manifest_from_config, export_unpack_options, image_key,
 };
+#[cfg(feature = "cli")]
+use foundation_sandbox::shared::control::SandboxProvider;
 use foundation_sandbox::shared::control::testing::{
     FakeProcessSpawner, ScriptedSlave, SimDriver, in_memory_connector,
 };
-#[cfg(feature = "cli")]
-use foundation_sandbox::shared::control::SandboxProvider;
 use foundation_sandbox::shared::control::{MemoryRecordStore, SandboxManager};
 use foundation_sandbox::shared::driver::SandboxDriver;
 use foundation_sandbox::shared::error::SandboxError;
@@ -32,7 +35,7 @@ use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
 use serde_json::json;
 
-use crate::docker::support::{Call, ExportBody, Failure, FakeDockerApi, Op};
+use crate::docker::support::{Call, ExportBody, ExportGate, Failure, FakeDockerApi, Op};
 
 /// The image that the fake daemon has.
 const IMAGE: &str = "python:3.12-slim";
@@ -49,6 +52,8 @@ struct Harness {
     directory: super::support::TempDir,
     /// The image store.
     store: ImageStore,
+    /// The importer context.
+    import_ctx: foundation_context::Ctx,
     #[cfg(feature = "cli")]
     ctx: foundation_context::Ctx,
 }
@@ -156,6 +161,7 @@ impl Harness {
             driver,
             directory,
             store,
+            import_ctx: ctx,
             #[cfg(feature = "cli")]
             ctx: command_ctx,
         }
@@ -609,6 +615,123 @@ fn import_cancels_while_docker_body_is_stalled() {
             .next()
             .is_none()
     );
+}
+
+/// See the [image import guide](../../docs/guides/how-to-import-a-sandbox-image.md#observe-an-import).
+#[test]
+fn import_disconnect_discards_incomplete_docker_input() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new(324);
+    let work = harness.directory.path().join("cache/images/work");
+    let gate = gate_export(&harness, archive_bytes()[..512].to_vec());
+    let stream = harness
+        .importer
+        .import_with_progress(ImageSource::Docker(IMAGE.to_owned()), Harness::options());
+    wait_for_import("the export waits after the first chunk", || gate.waiting());
+    let spool = std::fs::read_dir(&work)
+        .expect("the work directory")
+        .next()
+        .expect("the spool directory exists")
+        .expect("the spool directory entry")
+        .path()
+        .join("layer.tar");
+    assert_eq!(
+        std::fs::metadata(spool).expect("the partial spool").len(),
+        512
+    );
+
+    drop(stream);
+    wait_for_import("the temporary container and spool are removed", || {
+        import_cleaned_up(&harness, &work)
+    });
+    assert!(
+        crate::pool::block_on(harness.store.list())
+            .expect("the image store lists")
+            .is_empty()
+    );
+    assert_eq!(harness.export_calls(), 1);
+}
+
+/// See the [image import guide](../../docs/guides/how-to-import-a-sandbox-image.md#observe-an-import).
+#[test]
+fn import_disconnect_keeps_complete_docker_input() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new(325);
+    let work = harness.directory.path().join("cache/images/work");
+    let gate = gate_export(&harness, archive_bytes());
+    let options = ImportOptions {
+        size_mib: 1,
+        ..Harness::options()
+    };
+    let tag = ImageRef::Tag(options.tag.clone().expect("the import tag"));
+    let mut stream = harness
+        .importer
+        .import_with_progress(ImageSource::Docker(IMAGE.to_owned()), options);
+    wait_for_import("the export is ready to deliver its end", || gate.waiting());
+
+    // Hold output reservation until the observer drops the stream.
+    let rng = harness.import_ctx.rng();
+    let build_gate = rng.lock().expect("the output reservation lock");
+    gate.finish();
+    wait_for_import("the importer receives complete input", || {
+        match stream.next().now_or_never() {
+            Some(Some(ImportEvent::Progress(ImportProgress::InputComplete))) => true,
+            Some(Some(ImportEvent::Done(result))) => panic!("the import ended early: {result:?}"),
+            Some(None) => panic!("the import closed early"),
+            _ => false,
+        }
+    });
+    let missing = crate::pool::block_on(harness.store.resolve(&tag))
+        .expect_err("the image is unpublished when the observer disconnects");
+    assert!(matches!(
+        missing.current_context(),
+        SandboxError::NotFound { .. }
+    ));
+    drop(stream);
+    drop(build_gate);
+
+    wait_for_import("the temporary container and spool are removed", || {
+        import_cleaned_up(&harness, &work)
+    });
+    crate::pool::block_on(harness.store.verify(&tag))
+        .expect("the service publishes a verified image after disconnect");
+    let (path, _) =
+        crate::pool::block_on(harness.store.resolve(&tag)).expect("the published tag resolves");
+    let disk = ext4_view::Ext4::load_from_path(path).expect("the published disk opens");
+    assert_eq!(
+        disk.read("/etc/import-marker").expect("the imported entry"),
+        b"sandbox image import fixture\n"
+    );
+    assert_eq!(harness.export_calls(), 1);
+}
+
+fn gate_export(harness: &Harness, bytes: Vec<u8>) -> Arc<ExportGate> {
+    harness.docker.add_image(IMAGE);
+    let gate = Arc::new(ExportGate::default());
+    harness.docker.set_export(ExportBody::Gated {
+        bytes,
+        gate: Arc::clone(&gate),
+    });
+    gate
+}
+
+fn wait_for_import(description: &str, mut condition: impl FnMut() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !condition() {
+        assert!(Instant::now() < deadline, "{description}");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+fn import_cleaned_up(harness: &Harness, work: &std::path::Path) -> bool {
+    harness
+        .docker
+        .count(|call| matches!(call, Call::Remove(_, true)))
+        == 1
+        && std::fs::read_dir(work)
+            .expect("the work directory")
+            .next()
+            .is_none()
 }
 
 // ── the fault table (section 6.2) ──────────────────────────────────────────

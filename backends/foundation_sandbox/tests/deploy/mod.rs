@@ -8,10 +8,10 @@ use foundation_deployment_cloudflare::deploy::{CloudflareDeployHost, ContainerIm
 use foundation_sandbox::native::deploy::{
     cloudflare, CloudflareDeployment, CloudflareDeploymentError,
 };
-use foundation_sandbox::shared::{limits::SandboxLimits, Secret};
+use foundation_sandbox::shared::{limits::SandboxLimits, personal_host::PersonalHostKey, Secret};
 
 #[test]
-fn invalid_worker_name_fails_before_the_deployer_needs_an_api() {
+fn invalid_personal_token_fails_before_the_deployer_needs_an_api() {
     let _pool = foundation_core::valtron::initialize_pool(69, Some(2));
 
     let ctx = Ctx::host();
@@ -21,12 +21,14 @@ fn invalid_worker_name_fails_before_the_deployer_needs_an_api() {
             CloudflareDeployHost::new(),
             foundation_netio::HttpClientBuilder::new().build(),
             CloudflareDeployment {
-                name: "../other-worker".to_string(),
+                identity: PersonalHostKey::new(&"a".repeat(32), "owner@example.test", "dev")
+                    .unwrap(),
                 worker_main: PathBuf::from("index.js"),
                 image: ContainerImage::LocalImage("guest:latest".to_string()),
-                sandbox_token: Secret::new("test-secret-value"),
+                sandbox_token: Secret::new("test-secret-value invalid"),
                 program_runtime: None,
             },
+            "https://unused.example.test",
             SandboxLimits::default(),
         )
         .await
@@ -45,10 +47,61 @@ fn cloudflare_help_names_inputs_and_keeps_credentials_out_of_arguments() {
         .expect("CLI help runs");
     assert!(output.status.success());
     let help = String::from_utf8(output.stdout).expect("CLI help is text");
-    for option in ["--name", "--worker-main", "--guest-image", "--token-file"] {
+    for option in [
+        "--name",
+        "--email",
+        "--account-id",
+        "--worker-main",
+        "--guest-image",
+        "--token-file",
+    ] {
         assert!(help.contains(option), "help omits {option}");
     }
     assert!(!help.contains("--api-token"));
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn direct_cloudflare_create_rejects_an_incomplete_identity_before_reading_credentials() {
+    let command = |identity_args: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"))
+            .args([
+                "deploy",
+                "cloudflare",
+                "--name",
+                "dev",
+                "--worker-main",
+                "missing.js",
+                "--guest-image",
+                "guest:latest",
+                "--token-file",
+                "missing-token",
+            ])
+            .args(identity_args)
+            .env("CLOUDFLARE_ACCOUNT_ID", "a".repeat(32))
+            .env_remove("CLOUDFLARE_API_TOKEN")
+            .output()
+            .expect("CLI runs")
+    };
+
+    let missing_email = command(&[]);
+    assert!(!missing_email.status.success());
+    let missing_email = String::from_utf8_lossy(&missing_email.stderr);
+    assert!(missing_email.contains("--email"), "{missing_email}");
+
+    let invalid_account = command(&[
+        "--email",
+        "owner@example.test",
+        "--account-id",
+        "invalid-account",
+    ]);
+    assert!(!invalid_account.status.success());
+    let invalid_account = String::from_utf8_lossy(&invalid_account.stderr);
+    assert!(
+        invalid_account.contains("32-digit hexadecimal"),
+        "{invalid_account}"
+    );
+    assert!(!invalid_account.contains("CLOUDFLARE_API_TOKEN"));
 }
 
 #[test]

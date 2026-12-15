@@ -125,3 +125,21 @@ The exact locked `uat` Clippy command now passes locally with `cli`, `--all-targ
 Package rustfmt check and `git diff --check` pass.
 The assigned Cargo home uses the managed MacSSD compiler wrapper and disables `uat` incremental compilation.
 The scoped fix is on `fix/2454-platform-cli-audit`; hosted verification and integration remain pending.
+
+## Issue #2474 Worker R2 bounded reads
+
+`R2WasmStorage` now reads Worker R2 bodies as streams. It checks each chunk and total body size before copying.
+It validates range order and JavaScript-safe offsets. It cancels the reader after early drop or read failure.
+The stream and range methods work through `StorageProvider` when it uses the wrapper from `9766640de`.
+
+The locked WebAssembly checks pass for `foundation_db` and its Worker integration tests.
+The local Workerd suite passes 13 of 13 tests on macOS with Homebrew `wasm-ld`.
+The suite covers chunk limits, body limits, stalled-read cancellation, exact ranges, wrapper delegation, and multipart readback.
+The 20 mebibyte test configures a matching read limit.
+The test command used the assigned Cargo home and a command-scoped linker override.
+The wrapper overlay was restored after the run. The pre-existing import-order change remains unchanged.
+The bounded-read changes and these records are committed as `efa5ed78f` on `fix/2474-worker-r2-bounded-reads`.
+
+The assigned Cargo home matches the managed MacSSD configuration byte for byte.
+Its configuration uses the assigned compiler wrapper and disables incremental `uat` builds.
+The assigned worktree target link resolves to its MacSSD target directory.

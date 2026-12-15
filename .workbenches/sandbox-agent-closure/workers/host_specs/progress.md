@@ -1,5 +1,7 @@
 # host_specs progress
 
+Use `.worktrees/sandbox-workstream` on `integration/sandbox-agent-closure` for [#2492](https://github.com/ewe-studios/ewe_platform/pull/2492).
+
 14 December 2026 · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
 
 ## PR 2438 Audit repair on 15 December 2026
@@ -12,7 +14,7 @@ Audit run [49457246470](https://github.com/ewe-studios/ewe_platform/actions/runs
 
 Audit job [152272531161](https://github.com/ewe-studios/ewe_platform/actions/runs/49461136394/job/152272531161) first fails the `libkrun`-only feature profile. Clippy reports `unnecessary_wraps` for `private_firmware` because that profile excludes its error path. Issue [#2456](https://github.com/ewe-studios/ewe_platform/issues/2456) tracks this finding. The fix gates the fallible helper to `control` plus a runtime feature. Strict Clippy passes for `libkrun` alone and for `control,libkrun,libkrun-runner,testing`. The hosted rerun must confirm the full feature powerset.
 
-Use `closure-integration` on `fix/2291-consolidated-follow-up` from master `673cf2719`.
+The following evidence predates the shared checkout.
 Pull request [#2291](https://github.com/ewe-studios/ewe_platform/pull/2291) is merged.
 The current draft is [#2321](https://github.com/ewe-studios/ewe_platform/pull/2321).
 Preserve local fixtures when fetching or switching branches.

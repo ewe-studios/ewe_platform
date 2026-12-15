@@ -131,7 +131,9 @@ async fn exercise_staging(
     let RootFs::Ext4Image(disk) = spec.rootfs else {
         panic!("use the verified native guest disk");
     };
-    assert!(disk.starts_with(native));
+    // The native filesystem resolves the macOS temporary directory link.
+    let cache = native.canonicalize().expect("resolve the native cache");
+    assert!(disk.starts_with(cache));
     assert_eq!(
         sha256_hex(&std::fs::read(&disk).unwrap()),
         members.disk.sha256

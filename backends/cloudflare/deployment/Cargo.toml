@@ -15,7 +15,7 @@ workspace = true
 # printing it (`Secret` of spec 86).
 [target.'cfg(not(target_family = "wasm"))'.dependencies.foundation_auth]
 path = "../../foundation_auth"
-version = "0.0.19"
+version = "0.0.20"
 default-features = false
 
 # Native only: used by `dns_ops.rs` and `types.rs`.
@@ -123,7 +123,7 @@ foundation_cloudflare_types = { path = "../types", version = "0.1.5", optional =
 # `workers` feature so crates that only use the REST API don't pull wasm deps.
 [target.'cfg(target_family = "wasm")'.dependencies]
 foundation_cloudflare_access = { path = "../access", version = "0.2.0", optional = true }
-foundation_auth = { path = "../../foundation_auth", version = "0.0.19", default-features = false, optional = true }
+foundation_auth = { path = "../../foundation_auth", version = "0.0.20", default-features = false, optional = true }
 foundation_netio = { path = "../../foundation_netio", version = "0.0.21", default-features = false, features = ["wasm-fetch"], optional = true }
 
 worker = { version = "0.8.3", features = ["d1"], optional = true }
@@ -377,7 +377,7 @@ workspace = true
 [package]
 description = "Cloudflare API v4 client — DNS records, zones, certificates"
 name = "foundation_deployment_cloudflare"
-version = "0.3.0"
+version = "0.4.0"
 
 [package.authors]
 workspace = true

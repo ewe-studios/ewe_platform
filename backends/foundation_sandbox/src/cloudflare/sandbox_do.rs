@@ -4,9 +4,13 @@ use std::io;
 use std::str::FromStr;
 use std::sync::Arc;
 
+use crate::shared::cloudflare::storage::{
+    WorkerBinding, WorkerDeploymentManager, WorkerDeploymentStore,
+};
 use foundation_connectrpc::{CancelSignal, ConnectResult, Request, Response, RpcCtx};
 use foundation_context::env::EntropySourceExt;
 use foundation_context::Ctx;
+use foundation_storage::{DeploymentStore, DeploymentStoreProvider};
 use futures::lock::Mutex;
 use futures::StreamExt as _;
 use worker::wasm_bindgen::{closure::Closure, JsCast as _};
@@ -82,6 +86,8 @@ impl Drop for RequestAbort {
 pub struct SandboxObject {
     env: worker::Env,
     image_binding: Option<&'static str>,
+    object_binding: &'static str,
+    deployment: Mutex<Option<Arc<WorkerDeploymentStore>>>,
     control: Mutex<Option<Arc<DoControlPlane>>>,
     workload: Mutex<Option<Arc<WorkloadSlot>>>,
     workload_limits: CloudflareWorkloadLimits,
@@ -98,12 +104,21 @@ impl SandboxObject {
             state,
             env,
             image_binding: None,
+            object_binding: super::SANDBOX_BINDING,
             ctx,
             limits,
+            deployment: Mutex::new(None),
             control: Mutex::new(None),
             workload: Mutex::new(None),
             workload_limits: CloudflareWorkloadLimits::default(),
         }
+    }
+
+    /// Use the namespace that owns this sandbox class.
+    #[must_use]
+    pub fn with_object_binding(mut self, binding: &'static str) -> Self {
+        self.object_binding = binding;
+        self
     }
 
     /// Read the class image from this environment binding.
@@ -131,6 +146,7 @@ impl SandboxObject {
     /// # Errors
     /// Returns an error when the Worker cannot read or write the request.
     pub async fn fetch(&self, mut request: worker::Request) -> worker::Result<worker::Response> {
+        let binding = super::verified_worker_binding(&self.env)?;
         let header = request.headers().get(SANDBOX_ID_HEADER)?;
         let id = match header.as_deref().map(SandboxId::from_str) {
             Some(Ok(id)) => id,
@@ -146,6 +162,12 @@ impl SandboxObject {
                 );
             }
         };
+        if binding.is_some() {
+            let namespace = self.env.durable_object(self.object_binding)?;
+            if namespace.id_from_name(id.as_str())?.to_string() != self.state.id().to_string() {
+                return self.error_response(&request, &[], SandboxError::Unauthorized);
+            }
+        }
         let path = request.path();
         if personal_access(&self.env) {
             let slot = self.workload_slot().await?;
@@ -301,6 +323,7 @@ impl SandboxObject {
     /// # Errors
     /// Returns an error when the object cannot open the control plane.
     pub async fn alarm(&self) -> worker::Result<worker::Response> {
+        super::verified_worker_binding(&self.env)?;
         let slot = self.workload_slot().await?;
         let _activation = slot.lock_activation().await;
         let worker = slot
@@ -548,19 +571,61 @@ impl SandboxObject {
         worker_response(response)
     }
 
+    // Worker state and environment come from the same object constructor.
+    // Only this boundary can connect the verified identity to the object ports.
+    async fn deployment(
+        &self,
+        binding: &WorkerBinding,
+    ) -> SandboxResult<Arc<WorkerDeploymentStore>> {
+        let mut cell = self.deployment.lock().await;
+        if let Some(pair) = cell.as_ref() {
+            if pair.key() != binding.key() {
+                return Err(SandboxError::Unauthorized.into());
+            }
+            return Ok(Arc::clone(pair));
+        }
+        let raw = self
+            .state
+            .as_raw()
+            .storage()
+            .map_err(super::js_error("cloudflare storage"))?;
+        let manager = WorkerDeploymentManager::from_object(
+            self.ctx.clone(),
+            binding.clone(),
+            Arc::new(WorkerStorage::with_tag(
+                self.state.storage(),
+                self.state.id().to_string(),
+            )),
+            Arc::new(WorkerSandboxIndex::new(self.env.clone())),
+            Arc::new(WorkerAlarm::new(raw)),
+        );
+        let pair = Arc::new(manager.open(binding.key().clone()).await?);
+        *cell = Some(Arc::clone(&pair));
+        Ok(pair)
+    }
+
     async fn workload_slot(&self) -> worker::Result<Arc<WorkloadSlot>> {
         let mut slot = self.workload.lock().await;
         if let Some(slot) = slot.as_ref() {
             return Ok(Arc::clone(slot));
         }
-        let storage = self.state.as_raw().storage().map_err(|error| {
-            worker::Error::RustError(format!("cannot open workload storage: {error:?}"))
-        })?;
-        let initialized = Arc::new(WorkloadSlot::new(
-            Arc::new(WorkerStorage::new(self.state.storage())),
-            Arc::new(WorkerAlarm::new(storage)),
-            self.workload_limits.clone(),
-        ));
+        let initialized = Arc::new(match super::verified_worker_binding(&self.env)? {
+            Some(binding) => self
+                .deployment(&binding)
+                .await
+                .map_err(worker_error_from_sandbox)?
+                .workload_slot(self.workload_limits.clone()),
+            None => {
+                let storage = self.state.as_raw().storage().map_err(|error| {
+                    worker::Error::RustError(format!("cannot open workload storage: {error:?}"))
+                })?;
+                WorkloadSlot::new(
+                    Arc::new(WorkerStorage::new(self.state.storage())),
+                    Arc::new(WorkerAlarm::new(storage)),
+                    self.workload_limits.clone(),
+                )
+            }
+        });
         *slot = Some(Arc::clone(&initialized));
         Ok(initialized)
     }
@@ -583,7 +648,6 @@ impl SandboxObject {
         if let Some(control) = cell.as_ref() {
             return Ok(Some(Arc::clone(control)));
         }
-        let index: Arc<dyn SandboxIndex> = Arc::new(WorkerSandboxIndex::new(self.env.clone()));
         let name = id
             .as_ref()
             .map_or_else(|| "sandbox".to_string(), ToString::to_string);
@@ -611,9 +675,30 @@ impl SandboxObject {
                 })?;
             config = config.with_stream_max_duration(std::time::Duration::from_secs(seconds));
         }
-        config.guest_service = self.guest_service().await?;
-        let host = CloudflareHost::from_state(&self.state, index, config)?;
-        let opened = DoControlPlane::open(self.ctx.clone(), host, id, self.limits.clone()).await?;
+        let binding =
+            super::verified_worker_binding(&self.env).map_err(|_| SandboxError::Unauthorized)?;
+        let opened = match binding {
+            Some(binding) => {
+                let pair = self.deployment(&binding).await?;
+                config.guest_service = self.guest_service().await?;
+                let host = CloudflareHost::from_deployment(&self.state, config, &pair)?;
+                DoControlPlane::open_personal(
+                    self.ctx.clone(),
+                    host,
+                    id,
+                    self.limits.clone(),
+                    &binding,
+                    pair,
+                )
+                .await?
+            }
+            None => {
+                config.guest_service = self.guest_service().await?;
+                let index = Arc::new(WorkerSandboxIndex::new(self.env.clone()));
+                let host = CloudflareHost::from_state(&self.state, index, config)?;
+                DoControlPlane::open(self.ctx.clone(), host, id, self.limits.clone()).await?
+            }
+        };
         let Some(control) = opened else {
             return Ok(None);
         };

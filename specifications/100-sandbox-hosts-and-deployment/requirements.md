@@ -84,8 +84,12 @@ Each host type's deployment manager coordinates its paired repository and VFS.
 That manager chooses whether files are staged first or streamed directly.
 It owns operation order, recovery, and cleanup for its host type.
 The generic pairing contract defines no universal deployment workflow.
-Sandbox and AgentRPC can use this contract. Each service defines its own verified keys, repositories, and orchestration.
-The shared contract does not imply shared data. AgentRPC's precise key remains open.
+On a personal Cloudflare plane, Sandbox and the agent service use the same verified control-plane key.
+The account identifier, normalized owner email and plane name select the storage scope, in that order.
+Each service keeps its own repository and virtual filesystem.
+Deployment names, sandbox identifiers, agent instances and session identifiers select data inside that scope.
+A restart reopens the existing records. It does not create a new identity.
+Other hosts retain their existing identity rules.
 
 ```mermaid
 flowchart LR

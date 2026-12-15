@@ -145,6 +145,9 @@ pub async fn handle_authenticated(mut request: Request, env: Env) -> worker::Res
     console_error_panic_hook::set_once();
     let _ = ctx();
 
+    if foundation_sandbox::cloudflare::personal_host_binding(&env).is_err() {
+        return Response::error("invalid Worker identity", 503);
+    }
     let token = match env.secret(SANDBOX_TOKEN_SECRET) {
         Ok(token) => Secret::new(token.to_string()),
         Err(error) => {
@@ -406,12 +409,8 @@ fn connect_error_response(
 fn personal_host_key(
     env: &Env,
 ) -> worker::Result<foundation_sandbox::shared::personal_host::PersonalHostKey> {
-    foundation_sandbox::shared::personal_host::PersonalHostKey::new(
-        &env.var("EWE_SANDBOX_ACCOUNT_ID")?.to_string(),
-        &env.var("EWE_SANDBOX_OWNER_EMAIL")?.to_string(),
-        &env.var("EWE_SANDBOX_HOST_NAME")?.to_string(),
-    )
-    .map_err(|_| worker::Error::RustError("invalid personal host bindings".into()))
+    foundation_sandbox::cloudflare::personal_host_binding(env)?
+        .ok_or_else(|| worker::Error::RustError("missing personal host bindings".into()))
 }
 
 fn probe_response(env: &Env) -> worker::Result<Response> {
@@ -447,11 +446,7 @@ fn probe_response(env: &Env) -> worker::Result<Response> {
         .map(|value| value.to_string().parse())
         .transpose()
         .map_err(|error: SandboxError| worker::Error::RustError(error.to_string()))?;
-    let personal_host = if env.var("EWE_SANDBOX_OWNER_EMAIL").is_ok() {
-        Some(personal_host_key(env)?)
-    } else {
-        None
-    };
+    let personal_host = foundation_sandbox::cloudflare::personal_host_binding(env)?;
     Response::from_json(&ProbeResponse {
         reports: vec![report],
         host_identity,

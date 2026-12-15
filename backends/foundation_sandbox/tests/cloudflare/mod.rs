@@ -11,6 +11,7 @@ mod host_storage;
 mod lifetime;
 mod probe;
 mod routing;
+mod storage;
 mod stream_cost;
 #[cfg(all(target_os = "linux", feature = "slave"))]
 mod stream_cost_linux;
