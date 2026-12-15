@@ -68,6 +68,10 @@ tracing.workspace = true
 tracing-test.workspace = true
 
 [[test]]
+name = "units"
+path = "tests/units/mod.rs"
+
+[[test]]
 name = "ui_base"
 path = "tests/shared/mod.rs"
 

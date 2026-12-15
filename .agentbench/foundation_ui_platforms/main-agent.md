@@ -160,3 +160,7 @@ Pull request 2476 has merged. Preserve the newer Foundation history when updatin
 ## 28 · active
 
 The two pull requests have no conflicts. The Agentbench branch matches master. Deliver remaining test corrections together on a follow-up branch because 2476 has merged.
+
+## 29 · active
+
+Pull requests 2476 and 2496 have merged. Pull request 2512 carries the test corrections. Input passes on Mac. Check the Badge registrations on the simulated desktop.

@@ -439,3 +439,8 @@ Check the search text and the button center before clicking. A matching name alo
 Signed Server shows the draft `pear` with Apple and Pear after rapid typing.
 When the driver observes each edit, Apple disappears at `pe`. All four comparison cases pass.
 The default timeout message alone cannot establish that the window closes.
+
+## Separate field rendering from formatting rules
+
+The field integration check reads the decimal variant and precision from the rendered classes.
+The unit tests pass raw values directly to the formatter. They cover valid drafts and rejected inputs.

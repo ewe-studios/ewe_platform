@@ -551,3 +551,8 @@ The plan includes Linux, macOS and Windows. Hosted execution remains open under 
 [Pull request 2496](https://github.com/ewe-studios/ewe_platform/pull/2496) has the same tree as master at `54707d037`.
 [Issue 2510](https://github.com/ewe-studios/ewe_platform/issues/2510) tracks the remaining test separation.
 The [signed Select comparison](checks/desktop-select-review/signed.md) reproduces stale results on Linux.
+
+[Pull request 2496](https://github.com/ewe-studios/ewe_platform/pull/2496) merged at `53da58b0d`.
+[Pull request 2512](https://github.com/ewe-studios/ewe_platform/pull/2512) carries the remaining test corrections.
+The [Input split](checks/explorer-test-migration/input.md) preserves 18 examples.
+Two unit tests and three integration tests pass on Mac. Three wrong expectations fail at the intended assertions.

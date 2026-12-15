@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 155,
+  "revision": 157,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1136,9 +1136,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Separate Input decimal and pattern unit checks from the rendered format integration test. Preserve all examples and validate failure behavior.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1225,7 +1225,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 28,
+    "revision": 29,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1260,9 +1260,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 64,
-    "last_event": 28,
-    "reviewed_through": 28,
+    "sequence": 65,
+    "last_event": 29,
+    "reviewed_through": 29,
     "remaining_work": "ready",
     "events": []
   }
