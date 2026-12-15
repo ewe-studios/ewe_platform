@@ -31,6 +31,7 @@ mod image;
 mod layout_input;
 mod overlay_input;
 mod popup;
+mod progress;
 mod push;
 mod rich_label;
 mod route_history;
@@ -1405,6 +1406,7 @@ impl Surface {
         let picker_origin = focused.filter(|&id| self.view.owns_picker_focus(id));
         let previous_form_focus = form_input::requested_focus(self.view.root());
         let loading = popup::loading(self);
+        let previous_progress = progress::pending(self);
         self.view.apply(update, mount)?;
         if let Some(target) = form_input::requested_focus(self.view.root())
             .into_iter()
@@ -1428,6 +1430,7 @@ impl Surface {
         self.popups = self.view.popup_index();
         self.overlay_input.retain_anchors(&self.popups);
         popup::schedule_load(self, loading, window, cx);
+        progress::schedule(self, previous_progress, window, cx);
         self.color_preview = self
             .color_preview
             .take()

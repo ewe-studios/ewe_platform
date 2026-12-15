@@ -392,24 +392,24 @@ Each group remains open for visual and accessibility checks.
 
 Catalog outcome. Start upload progress and compare the linear and radial values. Check that a cancellation changes the named status.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+[Desktop results](../desktop-progress-review/progress.md) · [Source settings and differences](../desktop-progress-review/learnings.md)
 
-- [ ] **Upload** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [progress_story.rs:150](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L150-L192)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `rounded(cx.theme().radius_lg)`. [progress_story.rs:159](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L159)
-    - `loading(self.loading)`. [progress_story.rs:177](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L177)
-- [ ] **Circular** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [progress_story.rs:195](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L195-L240)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `rounded(cx.theme().radius_lg)`. [progress_story.rs:205](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L205)
-    - `with_size(self.size)`. [progress_story.rs:209](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L209)
-    - `loading(self.loading)`. [progress_story.rs:211](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L211)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
-    - option-or-generator (1) [progress_story.rs:213](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L213)
-
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-  - 2 candidate sites. [progress_story.rs:119](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L119)
-
-- [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
+- [ ] **Upload**. [Upload source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L150-L194)
+  - [ ] Read the file name, transfer amount and estimate. Compare each percentage with Circular.
+  - [ ] Click Loading. Keep the upload percentage and show “Calculating…”. Change the percentage and exit loading.
+  - [ ] Compare the rounded border, bar geometry and repeating motion.
+- [ ] **Circular**. [Circular source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L195-L239)
+  - [ ] Read Analyzing project and the scanning description.
+  - [ ] Hide the percentage during loading. Show “Preparing analysis…”. Restore the current percentage after loading.
+  - [ ] Select XSmall, Small, Medium and Large. Check the selected option and fixed 80 pixel width.
+  - [ ] Compare the muted background, percentage placement and loading motion.
+- [ ] **Toolbar and catalog**. [Initial state, playback and options](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L44-L149)
+  - [ ] Start at 25 percent and Medium. Select 0, 25, 75 and 100 percent and check each selection.
+  - [ ] Play from zero. Check two percent after 15 milliseconds and completion after 50 steps.
+  - [ ] Start at 60 percent. Cancel both indicators. Check cancellation and reset with a pending step.
+  - [ ] Change the preview and detail in Local and signed Server modes. Check the value after Back.
+  - [ ] Check focus, accessible names, roles, announcements and menu behavior.
+  - [ ] Compare both widths and themes under the [finish rule](README.md#finish-rule).
 
 ### Sheet
 

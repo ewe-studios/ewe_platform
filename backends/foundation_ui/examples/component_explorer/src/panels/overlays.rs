@@ -31,8 +31,7 @@ pub(super) struct State {
     notice_one: bool,
     notice_two: bool,
     popover: popover_examples::Examples,
-    progress_started: bool,
-    progress_cancelled: bool,
+    progress: Upload,
     sheet_open: bool,
     shimmer_running: bool,
     reduced_motion: bool,
@@ -73,15 +72,7 @@ impl Family for Samples {
                 state.notice_two = false;
             }
             ("Popover", "reset") => state.popover = popover_examples::Examples::default(),
-            ("Progress", "start") => {
-                state.progress_started = true;
-                state.progress_cancelled = false;
-            }
-            ("Progress", "cancel") => state.progress_cancelled = true,
-            ("Progress", "reset") => {
-                state.progress_started = false;
-                state.progress_cancelled = false;
-            }
+            ("Progress", command) => state.progress.change(command)?,
             ("Sheet", "open-end") => state.sheet_open = true,
             ("Sheet", "close" | "reset") => state.sheet_open = false,
             ("Shimmer", "replay") if !state.reduced_motion => state.shimmer_running = true,
@@ -769,20 +760,178 @@ mod popover_examples {
         }
     }
 }
-fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let label = foundation_i18n::text!(ctx, "Sample upload");
-    let mut linear = Progress::new("progress-linear", label.clone());
-    let mut radial = Progress::new("progress-radial", label.clone());
-    for display in [&mut linear, &mut radial] {
-        if state.progress_started {
-            display.update(60, 100);
-        }
-        if state.progress_cancelled {
-            display.cancel();
+#[derive(Debug)]
+struct Upload {
+    value: Option<u8>,
+    size: &'static str,
+    loading: bool,
+    playing: bool,
+    cancelled: bool,
+}
+
+impl Default for Upload {
+    fn default() -> Self {
+        Self {
+            value: Some(25),
+            size: "medium",
+            loading: false,
+            playing: false,
+            cancelled: false,
         }
     }
-    let linear = linear.render(ProgressFormat::Linear);
-    let radial = radial.render(ProgressFormat::Radial);
+}
+
+impl Upload {
+    fn change(&mut self, command: &str) -> Result<(), ErrorTrace<ActionError>> {
+        match command {
+            "reset" => {
+                *self = Self {
+                    value: None,
+                    ..Self::default()
+                }
+            }
+            "cancel" => {
+                self.cancelled = true;
+                self.value = None;
+                self.playing = false;
+                self.loading = false;
+            }
+            "loading" => {
+                self.loading = !self.loading;
+                self.cancelled = false;
+                self.value.get_or_insert(25);
+            }
+            "xsmall" => self.size = "xsmall",
+            "small" => self.size = "small",
+            "medium" => self.size = "medium",
+            "large" => self.size = "large",
+            "step" if self.playing => {
+                let next = (self.value.unwrap_or_default() + 2).min(100);
+                self.value = Some(next);
+                self.playing = next < 100;
+            }
+            _ => {
+                let percent = match command {
+                    "start" => 60,
+                    "play" | "value-0" => 0,
+                    "value-25" => 25,
+                    "value-75" => 75,
+                    "value-100" => 100,
+                    _ => return Err(input_error("Choose a progress command")),
+                };
+                self.value = Some(percent);
+                self.playing = command == "play";
+                self.cancelled = false;
+                if command == "start" {
+                    self.loading = false;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn display(&self, name: &'static str, label: HtmlText, format: ProgressFormat) -> Html {
+        let mut progress = Progress::new(name, label);
+        if self.cancelled {
+            progress.cancel();
+        } else if let Some(value) = self.value.filter(|_| !self.loading) {
+            progress = progress.with_value(u64::from(value), 100);
+        }
+        progress.render(format)
+    }
+}
+
+fn progress_track(percent: u8, circular: bool) -> Html {
+    use foundation_ui_wire::drawing::{Drawing, DrawingCommand, DrawingFit, DrawingMark};
+    let mark = |name: &str, color, value: u8| {
+        let fraction = f32::from(value) / 100.;
+        let commands = if circular {
+            (0_u8..=64)
+                .map(|step| {
+                    let angle = std::f32::consts::TAU * fraction * f32::from(step) / 64.
+                        - std::f32::consts::FRAC_PI_2;
+                    let point = [0.5 + 0.46 * angle.cos(), 0.5 + 0.46 * angle.sin()];
+                    if step == 0 {
+                        DrawingCommand::Move(point)
+                    } else {
+                        DrawingCommand::Line(point)
+                    }
+                })
+                .collect()
+        } else {
+            vec![
+                DrawingCommand::Move([0., 0.5]),
+                DrawingCommand::Line([fraction, 0.5]),
+            ]
+        };
+        DrawingMark {
+            name: name.into(),
+            color,
+            stroke_width: if circular { 0.0625 } else { 1. },
+            commands,
+        }
+    };
+    let mut marks = vec![mark("track", 0xA5B3_C4FF, 100)];
+    if percent > 0 {
+        marks.push(mark("fill", 0x426E_CEFF, percent));
+    }
+    let drawing = Drawing {
+        fit: DrawingFit::Stretch,
+        marks,
+    };
+    let (name, width, height) = if circular {
+        // The story applies size_20 after the toolbar size.
+        ("progress-ring", "80", "80")
+    } else {
+        ("progress-bar", "100%", "8")
+    };
+    Html::view_element(
+        "DrawingSurface",
+        vec![
+            ("id".into(), name.into()),
+            ("class".into(), "icon".into()),
+            ("width".into(), width.into()),
+            ("height".into(), height.into()),
+            ("drawing".into(), drawing.to_attribute().into()),
+        ],
+        false,
+    )
+}
+
+fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+    let upload = &state.progress;
+    let option = |command: &str, label: &str, selected| {
+        sample_actions::button::<SERVER, Samples>("Progress", command, label.to_owned())
+            .with_selected(selected)
+            .render(true)
+    };
+    let presets = [0, 25, 75, 100]
+        .into_iter()
+        .map(|value| {
+            option(
+                &format!("value-{value}"),
+                &format!("{value}%"),
+                upload.value == Some(value),
+            )
+        })
+        .collect::<Vec<_>>();
+    let sizes = ["XSmall", "Small", "Medium", "Large"]
+        .into_iter()
+        .map(|label| {
+            let key = label.to_ascii_lowercase();
+            option(&key, label, upload.size == key)
+        })
+        .collect::<Vec<_>>();
+    let loading = option("loading", "Loading", upload.loading);
+    let play = control::<SERVER>("Progress", "play", foundation_i18n::text!(ctx, "Play"));
+    let step = upload.playing.then(|| {
+        let advance = sample_actions::button::<SERVER, Samples>("Progress", "step", "Advance 2%")
+            .with_utility_classes("progress-step")
+            .render(true);
+        foundation_ui_runtime::html! {
+            <Stack id="progress-clock" class="progress-interval-ms-15">{advance}</Stack>
+        }
+    });
     let start = control::<SERVER>(
         "Progress",
         "start",
@@ -793,7 +942,70 @@ fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         "cancel",
         foundation_i18n::text!(ctx, "Cancel upload"),
     );
-    foundation_ui_runtime::html! { <Stack>{linear}{radial}{start}{stop}</Stack> }
+    let label = foundation_i18n::text!(ctx, "Sample upload");
+    let linear = upload.display(
+        "progress-linear",
+        if upload.loading {
+            foundation_i18n::text!(ctx, "Calculating…").into()
+        } else {
+            label.clone().into()
+        },
+        ProgressFormat::Linear,
+    );
+    let radial = upload.display(
+        "progress-radial",
+        if upload.loading {
+            foundation_i18n::text!(ctx, "Preparing analysis…").into()
+        } else {
+            label.into()
+        },
+        ProgressFormat::Radial,
+    );
+    let measured = upload.value.filter(|_| !upload.loading);
+    let estimate = measured.map(|_| {
+        foundation_ui_runtime::html! {
+            <Text id="progress-estimate">{"About 1 min left"}</Text>
+        }
+    });
+    let description = measured.map(|_| {
+        foundation_ui_runtime::html! {
+            <Text id="progress-description">{"Scanning components and dependencies."}</Text>
+        }
+    });
+    let retained = upload.loading.then(|| {
+        let value = format!("{}%", upload.value.unwrap_or_default());
+        foundation_ui_runtime::html! {<Text id="progress-upload-value">{value}</Text>}
+    });
+    let bar = if upload.loading {
+        let mut sweep = Shimmer::new("progress-sweep", "");
+        sweep.replay();
+        sweep.render()
+    } else {
+        progress_track(measured.unwrap_or_default(), false)
+    };
+    let ring = if upload.loading {
+        Spinner::new("progress-spinner", "Analyzing project").render()
+    } else {
+        progress_track(measured.unwrap_or_default(), true)
+    };
+    foundation_ui_runtime::html! {
+        <Stack spacing="8">
+            <Stack axis="horizontal" class="explorer-wrapping-row" spacing="4">{presets}{loading}{play}{step}</Stack>
+            <Stack axis="horizontal" class="explorer-wrapping-row" spacing="4">{sizes}</Stack>
+            <Text>{"Upload"}</Text>
+            <Stack class="static-table-bordered" spacing="4">
+                <Stack axis="horizontal" spacing="8"><Text id="progress-upload">{"Uploading design-assets.zip"}</Text>{retained}{linear}</Stack>
+                {bar}
+                <Stack axis="horizontal" spacing="8"><Text id="progress-transfer">{"24.8 MB of 96 MB"}</Text>{estimate}</Stack>
+            </Stack>
+            <Text>{"Circular"}</Text>
+            <Stack class="static-table-bordered" axis="horizontal" align="center" spacing="8">
+                {ring}
+                <Stack spacing="4"><Text id="progress-analysis">{"Analyzing project"}</Text>{radial}{description}</Stack>
+            </Stack>
+            <Stack axis="horizontal" class="explorer-wrapping-row" spacing="4">{start}{stop}</Stack>
+        </Stack>
+    }
 }
 
 fn sheet<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {

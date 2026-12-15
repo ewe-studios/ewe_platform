@@ -20,6 +20,7 @@ mod message_samples;
 mod number_input_review;
 mod owned_outcomes;
 mod popover_review;
+mod progress_review;
 mod radio_review;
 mod sample_outcomes;
 mod sample_routes;
