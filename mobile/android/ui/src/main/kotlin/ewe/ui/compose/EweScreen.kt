@@ -36,6 +36,8 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.intl.LocaleList
@@ -257,7 +259,10 @@ private fun RenderContent(
     val label = record.props[PropId.A11Y_LABEL]?.label
     if (record.kind != NodeKind.TOGGLE) {
         if (name != null) m = m.testTag(name).semantics { testTagsAsResourceId = true }
-        if (label != null && record.kind != NodeKind.DRAWING_SURFACE) {
+        // A duplicate plain description hides the language span on the spoken button text.
+        val localizedTextNamesButton = record.kind == NodeKind.BUTTON && record.children.isEmpty() &&
+            LocalRenderLanguage.current != null && !label.isNullOrEmpty() && label == record.text
+        if (label != null && record.kind != NodeKind.DRAWING_SURFACE && !localizedTextNamesButton) {
             m = m.semantics { contentDescription = label }
         }
     }
@@ -486,8 +491,15 @@ private fun RenderContent(
 
 @Composable
 internal fun StyledLabel(record: NodeRecord, appearance: NodeAppearance, enabled: Boolean) {
+    val language = LocalRenderLanguage.current
+    val text = record.text.orEmpty()
+    // Android reads the language from a span on the text, independent of the font style.
+    val spokenText = remember(text, language) {
+        if (language == null || text.isEmpty()) AnnotatedString(text)
+        else AnnotatedString(text, SpanStyle(localeList = LocaleList(language)))
+    }
     Text(
-        record.text.orEmpty(),
+        spokenText,
         color = if (enabled) appearance.foreground ?: Color.Unspecified else Color.Unspecified,
         style = appearance.font ?: LocalTextStyle.current,
         fontSize = appearance.fontSize?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,

@@ -391,3 +391,31 @@ The final standard build passes all 17 headless Chromium checks on macOS.
 It verifies the caption stays visible after the failed image load in Local and Server modes.
 [Browser shutdown issue #2272](https://github.com/ewe-studios/ewe_platform/issues/2272)
 See the [image evidence](stories/06-understand/evidence.md), [dialog evidence](stories/07-interrupt/evidence.md) and [attachment evidence](stories/08-edit/evidence.md).
+
+## Story 01 desktop overlap verification
+
+The Windows replay passes six of eight overlap cases. The two Server files-first cases time out.
+The test supervisor now handles the control requests outside the desktop client.
+Dark Tower passes all eight cases on X11 and Wayland. Both ordinary modes pass on each display.
+Both X11 modes produce the French spoken name. The revised Windows check remains open.
+See [desktop evidence](stories/01-read-in-my-language/desktop-evidence.md#windows-fixture-requests).
+
+## Story 01 speech on both Linux displays
+
+Local and Server modes pass the focused-command check with Orca on X11 and Wayland.
+The [four recordings](stories/01-read-in-my-language/desktop-evidence.md#linux-speech-while-the-command-keeps-focus) contain audio when the focused File command changes to Fichier.
+The private profile selects French. Automatic per-control voice selection remains open.
+
+## Story 01 speech in Chromium
+
+Both [Chromium language tests](stories/01-read-in-my-language/desktop-evidence.md#chromium-speech-while-the-command-keeps-focus) pass with Orca active on Dark Tower.
+Local and Server keep keyboard focus while File changes to Fichier.
+The private profile uses English for File and French for Fichier. The audio service completes both French utterances.
+
+## Story 01 package replay prerequisites
+
+The [first package run](https://github.com/ewe-studios/ewe_platform/actions/runs/49240990035) stops before Windows testing.
+The [browser lockfile](https://github.com/ewe-studios/ewe_platform/issues/2318) now tracks the four workspace versions.
+The [linked manifest](https://github.com/ewe-studios/ewe_platform/issues/2319) keeps one local patch for the signed timestamp reader.
+The Mac prepares the pinned Firecracker source. All 46 nested lockfiles pass the repository check.
+Windows still needs a new run for both files-first cases.

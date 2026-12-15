@@ -170,7 +170,7 @@ It still checks the stream's identity before it applies a frame.
 
 The worktree logs use `tower-overlap-reviewed-{x11,wayland}.log`, `tower-overlap-final-malformed.log`, and `tower-overlap-final-overflow.log`.
 The recorded SHA-256 hashes match for all 14 desktop, application, and fixture source files used on Dark Tower.
-Hosted Windows verifies the earlier registered checks. Live overlap still needs the corresponding hosted replay.
+The hosted overlap results below supersede this earlier run.
 
 
 ### Hosted overlap replay
@@ -204,7 +204,100 @@ The system default voice stays active in the first test. The installed Orca code
 A second test selects French (`fr-FR`) in the private Orca profile. Speech Dispatcher reports that voice for both utterances.
 The worktree keeps `orca.log`, `orca-fr.log`, the two `browser-*-french-voice.wav` recordings and screenshots.
 See `.gallery-acceptance.local/explorer-speech/`.
-This evidence covers Chromium. Native desktop speech requires a separate test.
-The assigned Dark Tower host does not accept the test connection.
-The isolated Linux desktop build stops under high Mac load before it can launch.
-See `native-build-network.log` in the speech evidence directory.
+
+### Windows fixture requests
+
+The [Windows replay](https://github.com/ewe-studios/ewe_platform/actions/runs/49233658867/job/151472220504) checks revision `61c01fc86`.
+Both ordinary modes, four Local overlap cases and two Server language-first cases pass.
+Both Server files-first cases time out at the `language-held` request.
+The fixture reports the held language reply 57 and 69 milliseconds after the respective timeouts.
+
+The supervisor now sends each control request to the Rust fixture.
+The desktop process sends its own language action and receives the live file stream.
+The supervisor confirms the exact request name only after a successful response.
+The original single-process reproduction remains available without the supervisor.
+
+Dark Tower passes all eight overlap cases on X11 and all eight on Wayland with the supervisor.
+Each display also passes both ordinary modes. Strict Clippy passes for the desktop acceptance target.
+See `.gallery-acceptance.local/explorer-desktop/{x11-ci,wayland-pass,probes-lint}.log` in the accessibility checkout.
+Windows still requires a replay with the supervisor. [Issue #2312](https://github.com/ewe-studios/ewe_platform/issues/2312)
+
+### Native desktop speech
+
+The saved Story 01 application runs on an isolated X11 display on Dark Tower.
+The first Local test uses the screen reader default voice.
+The next test uses a French locale and a private audio device.
+In both Local and Server modes, the user selects French and focuses the command.
+Orca reports the exact command `Fichier` and role `bouton`.
+Speech Dispatcher selects `French (France)` and language `fr-fr`.
+Both recordings contain audio. This test checks a configured French voice.
+Automatic per-control voice selection remains open. [Issue #2267](https://github.com/ewe-studios/ewe_platform/issues/2267)
+
+The accessibility checkout stores the recordings under `.gallery-acceptance.local/explorer-speech/`.
+See `local-private.xf1Hy62c` and `server-private.9TYnFhVQ` for `orca.log`, `speech-receipt`, `french.wav` and `french.png`.
+
+### Linux speech while the command keeps focus
+
+Dark Tower runs the focused-command case on both private displays.
+The test gives File focus before the file update and the French language action.
+It checks the same focus handle after both updates. Enter then opens the menu once.
+Orca announces File, then Fichier. Speech Dispatcher selects French (France) and sends Fichier to the synthesizer.
+
+The speech run uses a temporary copy of the desktop acceptance test.
+It waits four seconds before and after the French action so that the screen reader can finish.
+The application code and assertions stay the same.
+The regular test runs separately without these pauses.
+The temporary patch is `.gallery-acceptance.local/explorer-desktop/pace-only.diff` in the accessibility checkout.
+
+| Display | Mode | Fichier in the Orca log | Nonzero samples | Recording folder |
+| --- | --- | --- | ---: | --- |
+| X11 | Local | 16:10:46.651787 | 40,786 | `local-x11-direct.zBK1MtPw` |
+| X11 | Server | 16:11:28.413801 | 40,786 | `server-x11-direct.gNQCZoex` |
+| Wayland | Local | 16:08:33.876450 | 40,778 | `local-wayland-direct.S6JugYzk` |
+| Wayland | Server | 16:09:40.227203 | 40,778 | `server-wayland-direct.Em45HNmA` |
+
+All times use Hong Kong time on 14 December 2026.
+Each folder under `.gallery-acceptance.local/explorer-speech/` contains `orca.log`, `speech-logs/speech-dispatcher.log`, `explorer.log`, and the recording.
+The two-second `fichier.wav` segment starts at the first French command announcement in `french.wav`.
+The sample count checks for silence. The two speech logs identify the utterance and language.
+The private audio service needs forced cleanup after recording. That service runs outside the application.
+
+### Chromium speech while the command keeps focus
+
+Dark Tower runs Chromium 152.0.7977.82, Orca 50.2, Speech Dispatcher 0.12.1 and eSpeak NG 1.52.0.
+Both Rust language tests pass on 14 December 2026. Times use Hong Kong time.
+
+| Mode | File in English | Fichier in French | Nonzero samples | Recording folder |
+| --- | --- | --- | ---: | --- |
+| Local | 16:22:38.112142 | 16:22:54.071421 | 40,806 | `local-browser-direct.kFHh8EoB` |
+| Server | 16:23:45.401549 | 16:24:01.384861 | 40,748 | `server-browser-direct.sFGWcpcO` |
+
+Use the following procedure to repeat the checks.
+
+1. Build the [Local web application](../../../../backends/foundation_ui/examples/component_explorer/README.md) with `ewe_ui build --target web`.
+2. Start a private X11 display with Xvfb, Openbox and a separate message bus through `dbus-run-session`.
+3. Use new home, runtime and configuration directories. Set `TMPDIR` to the short private runtime path for Chromium sockets.
+4. Create a private PipeWire sink named `ewe_story01`. Record its monitor with `parec`.
+5. Start private Speech Dispatcher with `AudioOutputMethod "pipewire"` and `LogLevel 5`.
+6. Set `LANG=fr_FR.UTF-8`, `LC_ALL=fr_FR.UTF-8`, `NO_AT_BRIDGE=0` and `GSETTINGS_BACKEND=keyfile` in that session.
+7. Run `gsettings set org.gnome.Orca.Document:/org/gnome/orca/default/document/ say-all-on-load false`. Start Orca with `--debug --debug-file orca.log`.
+8. Use a fresh Chromium profile with `translate.enabled=false` and `intl.accept_languages=fr-FR,fr,en,en-US`.
+9. Add `--force-renderer-accessibility`, `--disable-features=Translate` and `--password-store=basic` to the test browser arguments. Use no personal profile or credentials.
+10. In the temporary test copy, pause for 16 seconds before Tab, before the French action and after the focus assertion.
+11. Run the two Rust tests below. Use a fresh private session for each test.
+12. Confirm the File button keeps focus through the file update and the change to Fichier. Check that the menu opens once.
+13. Match both Orca utterances to their languages. Check that the output module receives Fichier and reports audio between start and end.
+14. Check two seconds of recorded audio from the French utterance. Stop the private services and discard the temporary test edits.
+
+```sh
+export PRIMAL_TEST_HEADFUL=1
+cargo test --locked --profile uat -p component_explorer --test acceptance \
+  browser::language_cases_use_the_installed_web_application -- --exact --ignored --test-threads=1
+cargo test --locked --profile uat -p component_explorer --test acceptance \
+  browser::language_cases_use_the_explorer_document_and_actions -- --exact --ignored --test-threads=1
+```
+
+The Rust test uses Tab to focus File. It dispatches the French action without moving keyboard focus.
+The recording covers this profile. Continuous page narration can suppress focus events.
+The extra pauses apply only to the speech check. The application and ordinary test deadlines stay unchanged.
+The accessibility checkout retains `.gallery-acceptance.local/explorer-desktop/browser-pace.diff` and the two recording folders under `.gallery-acceptance.local/explorer-speech/`.
