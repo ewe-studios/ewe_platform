@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "revision": 10,
+  "workbench": "sandbox-agent-closure",
+  "status": "active",
+  "agents": {
+    "storage_owner": {
+      "name": "storage_owner",
+      "record": "workers/storage_owner.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Integrate the native sandbox store adapter with the verified identity. Test persistent isolation and restart behavior.",
+      "status": "active",
+      "revision": 2,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/closure-integration",
+      "worktree_owned": false,
+      "branch": "fix/2465-sandbox-storage",
+      "agent_id": "01a27939-38e0-7a73-bf04-3eb8660947f9",
+      "resume_id": null,
+      "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
+      "harness": "codex"
+    },
+    "agent_specs": {
+      "name": "agent_specs",
+      "record": "workers/agent_specs.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement #2462 on fix/2462-personal-plane-identity in the isolated source snapshot. Keep the existing checkout branch and edits intact.",
+      "status": "active",
+      "revision": 3,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/fix-personal-grants",
+      "worktree_owned": false,
+      "branch": "fix/931-typed-model-secret-ref",
+      "agent_id": "01a26f59-5ec6-74e1-a070-743721b95aef",
+      "resume_id": null,
+      "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
+      "harness": "codex"
+    },
+    "tower_checks": {
+      "name": "tower_checks",
+      "record": "workers/tower_checks.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement #2474 bounded Worker R2 reads and ranges. Test cancellation and wrapper behavior.",
+      "status": "active",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation-diskimage",
+      "worktree_owned": false,
+      "branch": "fix/2474-worker-r2-bounded-reads",
+      "agent_id": "01a26f57-5e61-7713-b57b-3305927f8f99",
+      "resume_id": null,
+      "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
+      "harness": "codex"
+    }
+  },
+  "coordination": {
+    "schedule": {
+      "strategy": "repeating_backoff",
+      "intervals_minutes": [
+        5,
+        10,
+        15
+      ],
+      "reset_on_worker_start": true,
+      "reset_on_resume": true,
+      "cancel_when_complete": true
+    },
+    "sequence": 3,
+    "last_event": 0,
+    "reviewed_through": 0,
+    "remaining_work": "ready",
+    "events": []
+  },
+  "main_agent": {
+    "name": "main-agent",
+    "record": "main-agent.md",
+    "parent": null,
+    "role": "main-agent",
+    "assignment": "Coordinate sandbox-agent-closure.",
+    "status": "active",
+    "revision": 3,
+    "resume_required": true,
+    "pending": false,
+    "history": [],
+    "worktree": null,
+    "worktree_owned": false,
+    "branch": "master",
+    "agent_id": null,
+    "resume_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
+    "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
+    "harness": "codex"
+  }
+}
