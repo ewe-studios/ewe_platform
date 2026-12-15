@@ -805,20 +805,100 @@ fr = "Certains jours sont indisponibles chaque semaine."
 ja = "毎週選択できない曜日があります。"
 ar = "بعض أيام الأسبوع غير متاحة كل أسبوع."
 
-["February 2028"]
-fr = "Février 2028"
-ja = "2028年2月"
-ar = "فبراير 2028"
+["January"]
+fr = "Janvier"
+ja = "1月"
+ar = "يناير"
 
-["March 2028"]
-fr = "Mars 2028"
-ja = "2028年3月"
-ar = "مارس 2028"
+["February"]
+fr = "Février"
+ja = "2月"
+ar = "فبراير"
 
-["April 2028"]
-fr = "Avril 2028"
-ja = "2028年4月"
-ar = "أبريل 2028"
+["March"]
+fr = "Mars"
+ja = "3月"
+ar = "مارس"
+
+["April"]
+fr = "Avril"
+ja = "4月"
+ar = "أبريل"
+
+["May"]
+fr = "Mai"
+ja = "5月"
+ar = "مايو"
+
+["June"]
+fr = "Juin"
+ja = "6月"
+ar = "يونيو"
+
+["July"]
+fr = "Juillet"
+ja = "7月"
+ar = "يوليو"
+
+["August"]
+fr = "Août"
+ja = "8月"
+ar = "أغسطس"
+
+["September"]
+fr = "Septembre"
+ja = "9月"
+ar = "سبتمبر"
+
+["October"]
+fr = "Octobre"
+ja = "10月"
+ar = "أكتوبر"
+
+["November"]
+fr = "Novembre"
+ja = "11月"
+ar = "نوفمبر"
+
+["December"]
+fr = "Décembre"
+ja = "12月"
+ar = "ديسمبر"
+
+["{month} {year}"]
+fr = "{month} {year}"
+ja = "{year}年{month}"
+ar = "{month} {year}"
+
+["Previous month"]
+fr = "Mois précédent"
+ja = "前の月"
+ar = "الشهر السابق"
+
+["Next month"]
+fr = "Mois suivant"
+ja = "次の月"
+ar = "الشهر التالي"
+
+["Previous years"]
+fr = "Années précédentes"
+ja = "前の年の一覧"
+ar = "السنوات السابقة"
+
+["Next years"]
+fr = "Années suivantes"
+ja = "次の年の一覧"
+ar = "السنوات التالية"
+
+["Choose a month"]
+fr = "Choisir un mois"
+ja = "月を選択"
+ar = "اختر شهرًا"
+
+["Choose a year"]
+fr = "Choisir une année"
+ja = "年を選択"
+ar = "اختر سنة"
 
 ["{month}, day {number}"]
 fr = "{month}, jour {number}"

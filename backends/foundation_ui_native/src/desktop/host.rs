@@ -1210,7 +1210,8 @@ impl Surface {
         let previous_form_focus = form_input::requested_focus(self.view.root());
         self.view.apply(update, mount)?;
         if let Some(target) = form_input::requested_focus(self.view.root())
-            .filter(|target| Some(*target) != previous_form_focus)
+            .into_iter()
+            .find(|target| !previous_form_focus.contains(target))
         {
             self.requested_form_focus = Some(target);
         }
