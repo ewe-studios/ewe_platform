@@ -1,5 +1,22 @@
 # Progress
 
+## Personal deployment checks for #2462
+
+Direct creation now requires the owner email. A command can override the configured account.
+Both personal token paths check the complete personal identity before listing guests.
+Project provisioning resolves the retained Worker secrets after the account and receipt checks.
+It resolves all required values before staging the upload or changing a provider resource.
+
+The [deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) covers the direct command and alias registration.
+On Apple Silicon macOS, all 39 deployment tests pass in 21.90 seconds with the authentication changes from `5e810cc12`.
+The wrong owner produces zero list requests. The correct identity produces one.
+The demonstration script passes syntax and offline name checks. No live resources were created.
+The earlier occupied-name check cannot prevent simultaneous creation. Keep #2462 open for that race and live acceptance.
+
+```sh
+mise exec -- cargo test --locked -j 2 --profile uat -p foundation_sandbox --no-default-features --features "testing operator-cli" --test mod deploy:: -- --test-threads=1
+```
+
 ## Worker reader dependency checks
 
 The integrated Worker reader for #2474 uses the existing `web-sys` package.

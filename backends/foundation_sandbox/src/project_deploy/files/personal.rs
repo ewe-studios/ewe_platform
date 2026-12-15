@@ -11,7 +11,7 @@ use foundation_deployment_cloudflare::deploy::wrangler::{
 };
 use foundation_deployment_cloudflare::deploy::{
     validate, Binding, ContainerImage, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
-    SecretSource, SecretStore,
+    SecretStore,
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
@@ -27,7 +27,7 @@ use crate::project_deploy::{
     storage::{DeploymentManager, DeploymentStore, DeploymentStoreProvider},
     DeploymentKey, RegistryError,
 };
-use crate::shared::{ids::SandboxId, limits::SandboxLimits};
+use crate::shared::{ids::SandboxId, limits::SandboxLimits, Secret};
 
 const RECEIPT_FILE: &str = "personal.toml";
 
@@ -91,7 +91,7 @@ fn record_directory(owner: &PersonalHostKey) -> String {
 }
 
 impl FileRegistry<NativeFs> {
-    /// Provision or update one reserved personal Worker and return its Access endpoint.
+    /// Provision or update one reserved personal Worker and return its endpoint and optional token.
     ///
     /// The caller authenticates and registers this endpoint after the provider check.
     ///
@@ -105,7 +105,7 @@ impl FileRegistry<NativeFs> {
         &self,
         ctx: &Ctx,
         request: PersonalWorkerRequest<'_>,
-    ) -> Result<String, PersonalWorkerError> {
+    ) -> Result<(String, Option<Secret>), PersonalWorkerError> {
         let PersonalWorkerRequest {
             key,
             host: owner,
@@ -126,18 +126,6 @@ impl FileRegistry<NativeFs> {
             ));
         }
         validate_personal_inputs(with_cf_access, owner.owner(), team, &plan)?;
-        let control_token = if with_cf_access {
-            None
-        } else {
-            Some(
-                secrets
-                    .get("SANDBOX_TOKEN", &SecretSource::WorkerSecret)
-                    .await
-                    .map_err(|_| {
-                        invalid("the project must supply SANDBOX_TOKEN without --with-cf-access")
-                    })?,
-            )
-        };
         let digest = owner.digest();
         let worker_name = format!("ewe-ph-{}", &digest[..56]);
         plan.worker.name.clone_from(&worker_name);
@@ -202,6 +190,19 @@ impl FileRegistry<NativeFs> {
                 observed.as_deref(),
             )
             .await?;
+
+        let mut control_token = None;
+        for reference in &plan.secrets {
+            let value = secrets.get(&reference.name, &reference.source).await?;
+            if reference.name == "SANDBOX_TOKEN" {
+                control_token = Some(value);
+            }
+        }
+        if !with_cf_access && control_token.is_none() {
+            return Err(invalid(
+                "the project must supply SANDBOX_TOKEN without --with-cf-access",
+            ));
+        }
 
         let stage_name = format!(".worker-upload-{}", SandboxId::generate(ctx));
         let stage = paired
@@ -271,7 +272,7 @@ impl FileRegistry<NativeFs> {
             host.api
                 .enable_personal_worker(&record.worker_name, &access)
                 .await?;
-        } else if let Some(token) = control_token {
+        } else if let Some(token) = &control_token {
             if record.worker_tag.is_none() {
                 let tag = host
                     .api
@@ -284,12 +285,12 @@ impl FileRegistry<NativeFs> {
                     .write_file(&directory, RECEIPT_FILE, &record)
                     .await?;
             }
-            if !crate::native::deploy::verify_control_plane(
+            if !crate::native::deploy::verify_personal_control_plane(
                 ctx,
                 verify_http,
-                &record.worker_name,
+                owner,
                 &outcome.worker_url,
-                token,
+                token.clone(),
                 (*limits).clone(),
             )
             .await
@@ -300,7 +301,7 @@ impl FileRegistry<NativeFs> {
             }
         }
         drop(stage);
-        Ok(outcome.worker_url)
+        Ok((outcome.worker_url, control_token))
     }
     async fn access_for_worker(
         &self,

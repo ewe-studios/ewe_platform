@@ -22,6 +22,7 @@ use crate::host_client::{HostIdentity, HOST_IDENTITY_BINDING};
 use crate::shared::control::{SandboxProvider, SandboxRpcClient};
 use crate::shared::error::SandboxError;
 use crate::shared::limits::SandboxLimits;
+use crate::shared::personal_host::PersonalHostKey;
 use crate::shared::Secret;
 use foundation_netio::{DynNetClient, HttpClientBuilder};
 
@@ -36,8 +37,8 @@ pub(crate) fn deployment_http_client(limits: &SandboxLimits) -> DynNetClient {
 /// Source files and credentials for one Cloudflare sandbox service.
 #[derive(Debug, Clone)]
 pub struct CloudflareDeployment {
-    /// Name of the Worker and its container application.
-    pub name: String,
+    /// Immutable account, owner, and plane of the new deployment.
+    pub identity: PersonalHostKey,
     /// JavaScript entry of the packaged Worker.
     pub worker_main: PathBuf,
     /// Source of the guest image.
@@ -94,36 +95,38 @@ pub async fn cloudflare(
     host: CloudflareDeployHost,
     http: DynNetClient,
     request: CloudflareDeployment,
+    expected_url: &str,
     limits: SandboxLimits,
 ) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
-    let first = request.name.as_bytes().first().copied();
-    let last = request.name.as_bytes().last().copied();
-    if request.name.len() > 63
-        || !first.is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-        || !last.is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-        || !request
-            .name
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-    {
-        return Err(CloudflareDeploymentError::Input("use a valid Worker name"));
-    }
+    let worker = personal_worker_name(&request.identity);
     if !valid_token(&request.sandbox_token) {
         return Err(CloudflareDeploymentError::Input(
             "the sandbox token must contain visible ASCII characters",
         ));
     }
     let mut plan = DeploymentPlan::sandbox_worker();
-    plan.worker.name.clone_from(&request.name);
+    plan.worker.name.clone_from(&worker);
     plan.worker.main = request.worker_main;
     plan.bindings.push(Binding::PlainText {
         name: "SANDBOX_CONTROL_ONLY".to_string(),
         value: "1".to_string(),
     });
-    if let Some(identity) = ctx.get::<HostIdentity>() {
+    let identity = worker_host_identity(request.identity.account(), &worker);
+    for (name, value) in [
+        (HOST_IDENTITY_BINDING, identity.to_string()),
+        (
+            "EWE_SANDBOX_ACCOUNT_ID",
+            request.identity.account().to_owned(),
+        ),
+        (
+            "EWE_SANDBOX_OWNER_EMAIL",
+            request.identity.owner().to_owned(),
+        ),
+        ("EWE_SANDBOX_HOST_NAME", request.identity.name().to_owned()),
+    ] {
         plan.bindings.push(Binding::PlainText {
-            name: HOST_IDENTITY_BINDING.to_string(),
-            value: identity.to_string(),
+            name: name.to_owned(),
+            value,
         });
     }
     if let Some(runtime) = request.program_runtime {
@@ -141,7 +144,7 @@ pub async fn cloudflare(
         .ok_or(CloudflareDeploymentError::Input(
             "the sandbox deployment plan has no container",
         ))?;
-    container.name.clone_from(&request.name);
+    container.name.clone_from(&worker);
     container.image = request.image;
 
     let deploy_ctx = ctx.fork();
@@ -150,19 +153,20 @@ pub async fn cloudflare(
         .deploy(deploy_ctx, plan)
         .await
         .map_err(|source| CloudflareDeploymentError::Deploy {
-            worker: request.name.clone(),
+            worker: worker.clone(),
             source,
         })?;
 
-    if verify_control_plane(
-        ctx,
-        http,
-        &request.name,
-        &outcome.worker_url,
-        request.sandbox_token,
-        limits,
-    )
-    .await
+    if outcome.worker_url == expected_url
+        && verify_personal_control_plane(
+            ctx,
+            http,
+            &request.identity,
+            expected_url,
+            request.sandbox_token,
+            limits,
+        )
+        .await
     {
         Ok(outcome)
     } else {
@@ -170,17 +174,19 @@ pub async fn cloudflare(
     }
 }
 
-pub(crate) async fn verify_control_plane(
+/// Verify the address and reported identity of one personal bearer control plane.
+pub async fn verify_personal_control_plane(
     ctx: &Ctx,
     http: DynNetClient,
-    worker: &str,
+    key: &PersonalHostKey,
     address: &str,
     token: Secret,
     limits: SandboxLimits,
 ) -> bool {
+    let worker = personal_worker_name(key);
     let account = address
         .strip_prefix("https://")
-        .and_then(|host| host.strip_prefix(worker))
+        .and_then(|host| host.strip_prefix(&worker))
         .and_then(|host| host.strip_prefix('.'))
         .and_then(|host| host.strip_suffix(".workers.dev"));
     if !account.is_some_and(|value| {
@@ -191,7 +197,8 @@ pub(crate) async fn verify_control_plane(
     }) {
         return false;
     }
-    verify_control_plane_address(ctx, http, address, token, limits).await
+    let identity = worker_host_identity(key.account(), &worker);
+    verify_control_plane_probe(ctx, http, address, token, limits, Some((key, &identity))).await
 }
 
 pub(crate) async fn verify_control_plane_address(
@@ -201,14 +208,37 @@ pub(crate) async fn verify_control_plane_address(
     token: Secret,
     limits: SandboxLimits,
 ) -> bool {
+    verify_control_plane_probe(ctx, http, address, token, limits, None).await
+}
+
+async fn verify_control_plane_probe(
+    ctx: &Ctx,
+    http: DynNetClient,
+    address: &str,
+    token: Secret,
+    limits: SandboxLimits,
+    expected: Option<(&PersonalHostKey, &HostIdentity)>,
+) -> bool {
     let deadline = ctx.clock().now() + limits.boot_timeout;
     let retry = limits.start_retry_backoff;
     let transport = Arc::new(H1Transport::new(http));
     let client =
         SandboxRpcClient::with_authority(ctx.clone(), transport, limits, address).with_token(token);
     loop {
-        match client.list().await {
-            Ok(_) => return true,
+        let result = async {
+            if let Some((key, identity)) = expected {
+                let probe = client.probe_info().await?;
+                if probe.personal_host.as_ref() != Some(key)
+                    || probe.host_identity.as_ref() != Some(identity)
+                {
+                    return Ok(false);
+                }
+            }
+            client.list().await.map(|_| true)
+        }
+        .await;
+        match result {
+            Ok(verified) => return verified,
             Err(error) if matches!(error.current_context(), SandboxError::Unauthorized) => {
                 return false;
             }
@@ -221,6 +251,10 @@ pub(crate) async fn verify_control_plane_address(
 pub(crate) fn valid_token(token: &Secret) -> bool {
     let value = token.expose();
     !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_graphic())
+}
+
+pub(crate) fn personal_worker_name(key: &PersonalHostKey) -> String {
+    format!("ewe-ph-{}", &key.digest()[..56])
 }
 
 pub(crate) fn worker_host_identity(account: &str, worker: &str) -> HostIdentity {

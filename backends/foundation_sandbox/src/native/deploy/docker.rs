@@ -19,7 +19,7 @@ use foundation_deployment_docker::generated::auth::AuthConfig;
 use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 
 use super::{
-    cloudflare, valid_token, worker_host_identity, CloudflareDeployment, CloudflareDeploymentError,
+    cloudflare, personal_worker_name, valid_token, CloudflareDeployment, CloudflareDeploymentError,
 };
 use crate::native::driver_files::{files, path_exists};
 use crate::shared::{limits::SandboxLimits, Secret};
@@ -88,16 +88,33 @@ pub async fn cloudflare_with_docker(
             "the Worker entry module is absent",
         ));
     }
-    let publish_context = ctx.fork();
-    publish_context.store(worker_host_identity(&account.id, &request.name));
-    let prepared =
-        cloudflare_project_host(engine, http.clone(), account, &request.name, image).await?;
-    let name = request.name.clone();
+    if request.identity.account() != account.id {
+        return Err(CloudflareDeploymentError::Input(
+            "the selected account differs from the personal identity",
+        ));
+    }
+    let name = personal_worker_name(&request.identity);
+    let prepared = cloudflare_project_host(engine, http.clone(), account, &name, image).await?;
+    if prepared
+        .api
+        .worker_tag(&name)
+        .await
+        .map_err(|source| CloudflareDeploymentError::Deploy {
+            worker: name.clone(),
+            source,
+        })?
+        .is_some()
+    {
+        return Err(CloudflareDeploymentError::Input(
+            "a Worker already occupies the personal deployment name",
+        ));
+    }
     let outcome = cloudflare(
-        &publish_context,
+        ctx,
         prepared.deployment.clone(),
         http,
         request,
+        &prepared.worker_url,
         limits.clone(),
     )
     .await?;

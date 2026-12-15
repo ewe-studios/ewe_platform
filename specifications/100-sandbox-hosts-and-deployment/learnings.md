@@ -1,5 +1,13 @@
 # Design evidence
 
+## Personal deployment readiness
+
+The first readiness test dropped the request body reader while the client sent its request.
+The corrected fixture retains that reader until the exchange finishes.
+Check the personal key and host identifier before listing guests. A matching address alone cannot prove ownership.
+Resolve the complete secret set after checking the receipt. The provider otherwise pushes images before it notices a missing secret.
+An occupied-name check and a later upload are separate operations. A concurrent creator can claim the name between them.
+
 ## Independent Worker lockfiles
 
 A new optional dependency affects each nested package that enables its feature.
