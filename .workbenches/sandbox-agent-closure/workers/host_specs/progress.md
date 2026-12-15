@@ -2,6 +2,13 @@
 
 14 December 2026 · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
 
+## PR 2438 Audit repair on 15 December 2026
+
+Run [49446927823](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927823) passes the sandbox end-to-end suite. The named published-service recovery test passes. The downloaded Firecracker demo job passes guest DNS, certificate validation, and HTTPS for both guests.
+Audit run [49446927960](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927960) fails the platform, proxy, sandbox, and sandbox Worker package checks. Issues #1574, #2439, #2440, #2442, #2443, and #2448 track the findings.
+Commit `5f1d30e93` fixes the large deployment futures, redundant TLS closures, Worker index variant size, Firecracker test lints, and missing test module gate. Commit `56de90f79` removes the unused stalled Docker export fixture.
+Focused local strict Clippy checks pass for all affected profiles. Formatting and whitespace checks pass. The changes still need hosted Audit verification. Keep the issues open until that check passes.
+
 Use `closure-integration` on `fix/2291-consolidated-follow-up` from master `673cf2719`.
 Pull request [#2291](https://github.com/ewe-studios/ewe_platform/pull/2291) is merged.
 The current draft is [#2321](https://github.com/ewe-studios/ewe_platform/pull/2321).

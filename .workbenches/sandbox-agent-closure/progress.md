@@ -180,6 +180,12 @@ Keep #1581 and #2132 open until exact master verification.
 Issue #1588 is closed after the exact master installer profile passes.
 The current Plan blocker remains the unrelated Component Explorer lockfile under #2318.
 
+### PR 2438 lint repair on 15 December 2026
+
+Sandbox run [49446927823](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927823) passes. Its published-service recovery test passes, and the downloaded Firecracker demo passes DNS, certificate, and HTTPS checks for both guests.
+Audit run [49446927960](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927960) fails strict checks in deployment platform, proxy, sandbox, and sandbox Worker packages. Issues [#1574](https://github.com/ewe-studios/ewe_platform/issues/1574), [#2439](https://github.com/ewe-studios/ewe_platform/issues/2439), [#2440](https://github.com/ewe-studios/ewe_platform/issues/2440), [#2442](https://github.com/ewe-studios/ewe_platform/issues/2442), [#2443](https://github.com/ewe-studios/ewe_platform/issues/2443), and [#2448](https://github.com/ewe-studios/ewe_platform/issues/2448) track the blockers.
+Commits `5f1d30e93` and `56de90f79` fix the reported future size, closure, Worker enum, Firecracker test, feature-gate, and unused fixture findings. Focused local strict checks pass for the affected profiles. The fixes still need hosted verification. Keep all six issues open until the updated Audit run passes.
+
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
 The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) passes its plan and hosted boot.
 The owner approved the automated #2076 version 6 preset producer in [Task 06](tasks/06-release-and-safety/task.md#automated-preset-production-for-issue-2076). `host_specs` owns production. `tower_checks` verifies the packages. Earlier, the macOS Arm64 0.0.10 package passed `ci/package_sandbox.sh` at `9d8169ee1`. Its first archive had SHA-256 `51fd658fe708311c11247b8380194376233a27000083e11b1e37ea078b9b9967`.
