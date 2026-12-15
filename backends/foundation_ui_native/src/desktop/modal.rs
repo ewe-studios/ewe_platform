@@ -55,9 +55,19 @@ impl DesktopModalFocus {
     /// The given node is the focused opener or current desktop focus.
     /// Return the node to focus when a modal opens, closes, or removes its focused control.
     pub fn update(&mut self, view: &DesktopView, focused: Option<u32>) -> Option<u32> {
+        self.update_with_controls(view, focused, |_| false)
+    }
+
+    /// Include controls that the host gives keyboard focus without an application action.
+    pub(super) fn update_with_controls(
+        &mut self,
+        view: &DesktopView,
+        focused: Option<u32>,
+        has_handle: impl Fn(&DesktopNode) -> bool,
+    ) -> Option<u32> {
         let mut next = Vec::new();
         let mut targets = Vec::new();
-        collect(view.root(), &mut next, &mut targets, None);
+        collect(view.root(), &mut next, &mut targets, None, &has_handle);
         let common = self
             .active
             .iter()
@@ -136,6 +146,7 @@ fn collect(
     scopes: &mut Vec<FocusScope>,
     targets: &mut Vec<FocusTarget>,
     mut scope: Option<usize>,
+    has_handle: &impl Fn(&DesktopNode) -> bool,
 ) {
     if node.is_hidden() {
         return;
@@ -149,21 +160,20 @@ fn collect(
             entries: Vec::new(),
             opener: None,
         });
-    } else if accepts_focus(node) {
+    } else if node.is_enabled() && (accepts_focus(node) || has_handle(node)) {
         targets.push(FocusTarget::of(node));
         if let Some(index) = scope {
             scopes[index].entries.push(node.id());
         }
     }
     for child in node.children() {
-        collect(child, scopes, targets, scope);
+        collect(child, scopes, targets, scope, has_handle);
     }
 }
 
 fn accepts_focus(node: &DesktopNode) -> bool {
-    node.is_enabled()
-        && (node.is_text_field()
-            || node.kind() == NodeKind::SUBMIT_BUTTON
-            || node.tap_action().is_some()
-            || node.change_action().is_some())
+    node.is_text_field()
+        || node.kind() == NodeKind::SUBMIT_BUTTON
+        || node.tap_action().is_some()
+        || node.change_action().is_some()
 }

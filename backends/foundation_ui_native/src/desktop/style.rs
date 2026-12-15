@@ -153,6 +153,7 @@ pub(super) fn apply<E: Styled>(
                 "flex-wrap" if value == "wrap" => element.flex_wrap(),
                 "fill-height" if value == "true" => element.h_full(),
                 "text-align" if value == "center" => element.text_center(),
+                "text-align" if value == "right" => element.text_right(),
                 "width-share" if viewport.width >= MEDIUM_WIDTH => match value.parse::<f32>() {
                     Ok(share) if share.is_finite() && share > 0.0 => {
                         element.flex_basis(px(0.0)).flex_grow(share)
@@ -193,6 +194,7 @@ pub(super) fn apply<E: Styled>(
                         "margin-bottom" => element.mb(size),
                         "gap" => element.gap(size),
                         "border-width" => element.border(size),
+                        "border-bottom-width" => element.border_b(size),
                         "top-rule-width" => element.border_t(size),
                         "border-radius" => element.rounded(size),
                         "font-size" | "font-size-narrow" => element.text_size(size),

@@ -15,6 +15,7 @@ use foundation_ui_traits::{
     Html, HtmlText,
 };
 
+use super::charts::{variants, BarFill, BarOrigin, RadarStyle};
 use super::Picture;
 use crate::shared::{avatar::avatar_initials, plot::LinearScale};
 
@@ -632,12 +633,15 @@ impl BarValue {
     }
 }
 
-/// A named horizontal bar chart with visible and accessible values.
+/// A named bar chart with visible and accessible values.
 #[derive(Clone, Debug)]
 pub struct BarChart {
     name: Cow<'static, str>,
     summary_name: Cow<'static, str>,
     summary: HtmlText,
+    origin: BarOrigin,
+    fill: BarFill,
+    rounded: bool,
 }
 
 impl BarChart {
@@ -652,7 +656,19 @@ impl BarChart {
             name: name.into(),
             summary_name: summary_name.into(),
             summary: summary.into(),
+            origin: BarOrigin::Left,
+            fill: BarFill::Solid,
+            rounded: false,
         }
+    }
+
+    /// Set the origin, color transition and corner shape of each bar.
+    #[must_use]
+    pub fn with_style(mut self, origin: BarOrigin, fill: BarFill, rounded: bool) -> Self {
+        self.origin = origin;
+        self.fill = fill;
+        self.rounded = rounded;
+        self
     }
 
     /// Render signed bars around zero and preserve their readable values.
@@ -678,7 +694,7 @@ impl BarChart {
         }
         root.children.push(summary);
         if let Some(scale) = LinearScale::new(minimum as f64, maximum as f64) {
-            let marks = bar_marks(values, scale);
+            let marks = bar_marks(self, values, scale);
             root.children
                 .push(drawing_surface(&self.name, DrawingFit::Stretch, marks));
         }
@@ -712,33 +728,37 @@ impl BarChart {
     }
 }
 
-fn bar_marks(values: &[BarValue], scale: LinearScale) -> Vec<DrawingMark> {
+fn bar_marks(chart: &BarChart, values: &[BarValue], scale: LinearScale) -> Vec<DrawingMark> {
     let zero = scale.fraction(0.0).unwrap_or(0.0) as f32;
     let count = values.len() as f32;
-    values
-        .iter()
-        .enumerate()
-        .filter_map(|(index, bar)| {
-            if bar.value == 0 {
-                return None;
-            }
-            let end = scale.fraction(bar.value as f64)? as f32;
-            let row = index as f32;
-            let top = (row + 0.2) / count;
-            let bottom = (row + 0.8) / count;
-            let color = if bar.value < 0 {
+    let mut marks = Vec::new();
+    for (index, bar) in values.iter().enumerate() {
+        if bar.value == 0 {
+            continue;
+        }
+        let Some(end) = scale.fraction(bar.value as f64) else {
+            continue;
+        };
+        let row = index as f32;
+        variants::BarGeometry {
+            start: [zero, (row + 0.2) / count],
+            end: [end as f32, (row + 0.8) / count],
+            color: if bar.value < 0 {
                 0xBC493AFF
             } else {
                 0x3574B9FF
-            };
-            Some(polygon(
-                bar.name.to_string(),
-                color,
-                0.0,
-                &[[zero, top], [end, top], [end, bottom], [zero, bottom]],
-            ))
-        })
-        .collect()
+            },
+            index,
+        }
+        .paint(
+            bar.name.to_string(),
+            chart.origin,
+            chart.fill,
+            chart.rounded,
+            &mut marks,
+        );
+    }
+    marks
 }
 
 pub(super) fn polygon(
@@ -875,6 +895,7 @@ impl RadarSeries {
 pub struct RadarChart {
     name: Cow<'static, str>,
     axes: Vec<RadarAxis>,
+    style: RadarStyle,
 }
 
 impl RadarChart {
@@ -884,7 +905,15 @@ impl RadarChart {
         Self {
             name: name.into(),
             axes,
+            style: RadarStyle::Outline,
         }
+    }
+
+    /// Choose the fill and point style of each series.
+    #[must_use]
+    pub fn with_style(mut self, style: RadarStyle) -> Self {
+        self.style = style;
+        self
     }
 
     /// Find the series vertices in chart coordinates and clamp each value to its axis.
@@ -927,10 +956,23 @@ impl RadarChart {
             let colors = [0x3574B9FF, 0xBC493AFF, 0x2C7956FF, 0x8A58A9FF];
             let color = colors[index % colors.len()];
             if points.len() >= 3 {
+                if self.style == RadarStyle::Filled {
+                    marks.push(polygon(
+                        format!("{}-fill", series.name),
+                        color & 0xffffff50,
+                        0.,
+                        &points,
+                    ));
+                }
                 marks.push(polygon(series.name.to_string(), color, 0.015, &points));
             }
             marks.extend(points.into_iter().zip(&self.axes).map(|(point, axis)| {
-                datum_mark(format!("{}-{}", series.name, axis.name), color, point)
+                let name = format!("{}-{}", series.name, axis.name);
+                match self.style {
+                    RadarStyle::Dots => variants::dot(name, color, point),
+                    RadarStyle::LinesOnly => datum_mark(name, 0, point),
+                    _ => datum_mark(name, color, point),
+                }
             }));
         }
         root.children

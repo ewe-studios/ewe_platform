@@ -41,6 +41,7 @@ struct Edit {
 pub(super) struct Draft {
     text: String,
     selection: Selection,
+    tokens: Vec<Range<usize>>,
     undo: Vec<Edit>,
     redo: Vec<Edit>,
 }
@@ -88,7 +89,15 @@ impl Draft {
         };
     }
 
-    pub(super) fn key(&mut self, current: &str, event: &KeyDownEvent, cx: &mut App) -> KeyResult {
+    pub(super) fn key(
+        &mut self,
+        current: &str,
+        classes: &str,
+        event: &KeyDownEvent,
+        cx: &mut App,
+    ) -> KeyResult {
+        self.tokens =
+            foundation_ui::shared::input_format::atomic_ranges(classes, current).collect();
         self.sync(current);
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
@@ -202,6 +211,9 @@ impl Draft {
     }
 
     fn previous_character(&self, from: usize) -> usize {
+        if let Some(token) = self.tokens.iter().find(|token| token.end == from) {
+            return token.start;
+        }
         self.text[..from]
             .char_indices()
             .next_back()
@@ -209,6 +221,9 @@ impl Draft {
     }
 
     fn next_character(&self, from: usize) -> usize {
+        if let Some(token) = self.tokens.iter().find(|token| token.start == from) {
+            return token.end;
+        }
         self.text[from..]
             .chars()
             .next()

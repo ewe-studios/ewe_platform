@@ -19,7 +19,9 @@ use super::visuals::{datum_mark, drawing_surface, polygon, set_text};
 use crate::shared::plot::LinearScale;
 
 mod sankey;
+pub(super) mod variants;
 pub use sankey::{SankeyChart, SankeyLink, SankeyNode};
+pub use variants::{BarFill, BarOrigin, RadarStyle};
 
 const COLORS: &[u32] = &[0x3574B9FF, 0xBC493AFF, 0x2C7956FF, 0x8A58A9FF];
 
@@ -77,6 +79,10 @@ pub enum LineShape {
 pub struct CartesianChart {
     header: Header,
     categories: Vec<ChartCategory>,
+    smooth: bool,
+    dots: bool,
+    gradient: bool,
+    extent: f32,
 }
 
 impl CartesianChart {
@@ -90,7 +96,42 @@ impl CartesianChart {
         Self {
             header: Header::new(name, title),
             categories,
+            smooth: false,
+            dots: false,
+            gradient: false,
+            extent: 1.,
         }
+    }
+
+    /// Smooth the joins on lines and areas. Stepped lines keep their right angles.
+    #[must_use]
+    pub fn with_smoothing(mut self) -> Self {
+        self.smooth = true;
+        self
+    }
+
+    /// Draw large circular data points.
+    #[must_use]
+    pub fn with_dots(mut self) -> Self {
+        self.dots = true;
+        self
+    }
+
+    /// Fade each area towards its baseline.
+    #[must_use]
+    pub fn with_gradient(mut self) -> Self {
+        self.gradient = true;
+        self
+    }
+
+    /// Reserve space for categories that have no data yet.
+    #[must_use]
+    pub fn with_extent(mut self, fraction: f32) -> Option<Self> {
+        if !(0.0..=1.).contains(&fraction) || fraction == 0. {
+            return None;
+        }
+        self.extent = fraction;
+        Some(self)
     }
 
     /// Draw lines for two or more categories. Return no view for invalid series.
@@ -116,12 +157,17 @@ impl CartesianChart {
                     .enumerate()
                     .map(|(category, &value)| {
                         [
-                            axis_point(category, self.categories.len()),
+                            axis_point(category, self.categories.len(), self.extent),
                             position(scale, value),
                         ]
                     })
                     .collect();
                 samples.extend(self.datum_marks(series, &points, color(index)));
+                let points = if self.smooth && shape == LineShape::Straight {
+                    variants::smooth(&points)
+                } else {
+                    points
+                };
                 let first = points[0];
                 let mut previous = first;
                 let mut commands = vec![DrawingCommand::Move(first)];
@@ -163,19 +209,45 @@ impl CartesianChart {
                 let tops: Vec<_> = band
                     .iter()
                     .enumerate()
-                    .map(|(category, pair)| [axis_point(category, count), position(scale, pair[1])])
+                    .map(|(category, pair)| {
+                        [
+                            axis_point(category, count, self.extent),
+                            position(scale, pair[1]),
+                        ]
+                    })
                     .collect();
                 samples.extend(self.datum_marks(series, &tops, color(index)));
-                let baseline = band.iter().enumerate().rev().map(|(category, pair)| {
-                    [axis_point(category, count), position(scale, pair[0])]
-                });
-                let points = tops.into_iter().chain(baseline).collect::<Vec<_>>();
-                polygon(
+                let baseline = band
+                    .iter()
+                    .enumerate()
+                    .map(|(category, pair)| {
+                        [
+                            axis_point(category, count, self.extent),
+                            position(scale, pair[0]),
+                        ]
+                    })
+                    .collect::<Vec<_>>();
+                let (tops, baseline) = if self.smooth {
+                    (variants::smooth(&tops), variants::smooth(&baseline))
+                } else {
+                    (tops, baseline)
+                };
+                let points = tops
+                    .iter()
+                    .chain(baseline.iter().rev())
+                    .copied()
+                    .collect::<Vec<_>>();
+                let mut area = polygon(
                     series.category.name.to_string(),
                     color(index) & 0xffffffb0,
-                    0.0,
+                    0.,
                     &points,
-                )
+                );
+                if self.gradient {
+                    samples.extend(variants::area_gradient(&area, &tops, &baseline));
+                    area.color &= 0xffffff00;
+                }
+                area
             })
             .collect();
         marks.extend(samples);
@@ -237,7 +309,8 @@ impl CartesianChart {
             .iter()
             .zip(points)
             .map(|(category, &point)| {
-                datum_mark(
+                let point_mark = if self.dots { variants::dot } else { datum_mark };
+                point_mark(
                     format!("{}-{}", series.category.name, category.name),
                     color,
                     point,
@@ -312,6 +385,8 @@ impl PieSlice {
 pub struct PieChart {
     header: Header,
     inner_radius: f64,
+    pad: f64,
+    leaders: bool,
 }
 
 impl PieChart {
@@ -321,6 +396,8 @@ impl PieChart {
         Self {
             header: Header::new(name, title),
             inner_radius: 0.0,
+            pad: 0.,
+            leaders: false,
         }
     }
 
@@ -332,6 +409,23 @@ impl PieChart {
         }
         self.inner_radius = ratio;
         Some(self)
+    }
+
+    /// Separate adjacent sectors by an angle in radians.
+    #[must_use]
+    pub fn with_pad_angle(mut self, angle: f64) -> Option<Self> {
+        if !(0.0..TAU).contains(&angle) {
+            return None;
+        }
+        self.pad = angle;
+        Some(self)
+    }
+
+    /// Connect each sector to an external label position.
+    #[must_use]
+    pub fn with_leaders(mut self) -> Self {
+        self.leaders = true;
+        self
     }
 
     /// Draw sectors by weight. Return no view when the data has no positive total.
@@ -353,7 +447,18 @@ impl PieChart {
             readings.push(Reading::value(&slice.category, slice.value));
             let end = start + TAU * (slice.value / max) / total;
             if end > start {
-                let outer = 0.45;
+                let inset = (self.pad * 0.5).min((end - start) * 0.45);
+                let (start, end) = (start + inset, end - inset);
+                let outer = if self.leaders { 0.35 } else { 0.45 };
+                if self.leaders {
+                    let middle = (start + end) * 0.5;
+                    marks.push(stroke(
+                        format!("{}-leader", slice.category.name),
+                        color(index),
+                        arc_point(middle, outer),
+                        arc_point(middle, 0.49),
+                    ));
+                }
                 let mut commands = vec![DrawingCommand::Move(arc_point(start, outer))];
                 arc_commands(&mut commands, start, end, outer);
                 if self.inner_radius > 0.0 {
@@ -448,13 +553,32 @@ impl Candle {
 
 /// A chart with one candlestick for each named period.
 #[derive(Clone, Debug)]
-pub struct CandlestickChart(Header);
+pub struct CandlestickChart {
+    header: Header,
+    width: f32,
+    margin: f32,
+}
 
 impl CandlestickChart {
     /// Set the chart identifier and readable title.
     #[must_use]
     pub fn new(name: impl Into<Cow<'static, str>>, title: impl Into<HtmlText>) -> Self {
-        Self(Header::new(name, title))
+        Self {
+            header: Header::new(name, title),
+            width: 0.56,
+            margin: 0.,
+        }
+    }
+
+    /// Set the relative body width and the outer margin as fractions of the available space.
+    #[must_use]
+    pub fn with_spacing(mut self, width: f32, margin: f32) -> Option<Self> {
+        if !(0.0..=1.).contains(&width) || width == 0. || !(0.0..0.5).contains(&margin) {
+            return None;
+        }
+        self.width = width;
+        self.margin = margin;
+        Some(self)
     }
 
     /// Draw the opening range, closing range and high-to-low wick for each period.
@@ -468,8 +592,9 @@ impl CandlestickChart {
         let mut marks = Vec::new();
         let mut readings = Vec::new();
         for (index, candle) in candles.iter().enumerate() {
-            let x = (index as f32 + 0.5) / count;
-            let half_width = 0.28 / count;
+            let interval = (1. - 2. * self.margin) / count;
+            let x = self.margin + (index as f32 + 0.5) * interval;
+            let half_width = self.width * 0.5 * interval;
             let name = candle.category.name.as_ref();
             let color = if candle.close >= candle.open {
                 0x2C7956FF
@@ -515,7 +640,7 @@ impl CandlestickChart {
                 ],
             });
         }
-        self.0.render(DrawingFit::Stretch, marks, readings)
+        self.header.render(DrawingFit::Stretch, marks, readings)
     }
 }
 
@@ -528,9 +653,9 @@ fn stroke(name: String, color: u32, start: [f32; 2], end: [f32; 2]) -> DrawingMa
     }
 }
 
-fn axis_point(index: usize, count: usize) -> f32 {
+fn axis_point(index: usize, count: usize, extent: f32) -> f32 {
     let position = index as f32 / (count - 1) as f32;
-    0.04 + position * 0.92
+    0.04 + position * 0.92 * extent
 }
 
 fn y_scale(values: impl Iterator<Item = f64>) -> Option<LinearScale> {

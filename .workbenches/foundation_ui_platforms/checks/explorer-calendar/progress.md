@@ -53,7 +53,7 @@ The Explorer verification uses a simulated desktop. It adds no visible window.
 
 The reference control also has previous and next month navigation and separate month and year selection views.
 The current examples test the fixed calendar view described in the task brief.
-Review those controls against the [reference navigation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/time/calendar.rs#L731-L830) in the panel-level audit.
+Review those controls against the [reference navigation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/calendar.rs#L731-L839) in the panel-level audit.
 
 ## Inline layout
 
@@ -84,3 +84,42 @@ The capture opens no native window.
 - [Initial view](../../design/explorer-review/foundation/1320x1000-light/components/Calendar.png)
 - [Three months and disabled dates](../../design/explorer-review/foundation/1320x1000-light/components/Calendar-scrolled.png)
 - [Final travel example](../../design/explorer-review/foundation/1320x1000-light/components/Calendar-end.png)
+
+
+## Month navigation and preview follow-up
+
+Started on 15 December 2026 from master revision `be398a401`.
+The new desktop checks exercise the travel card and month arrows in Local and signed Server modes.
+
+- Choose March 3 in the card and confirm it in detail.
+- Choose March 5 in the travel detail and confirm that it appears on return to the card.
+- Select February 29 in Single month. Browse to January and back. Confirm that February 29 remains selected.
+
+The navigation reference uses one arrow pair for the three-month view.
+The single-month views also have month and year selectors.
+The [approved continuation brief](../../stories/04-navigate/plans/01-outcome-explorer.md#continue-the-reference-examples-after-the-desktop-corrections) records the scope.
+The first combined build stopped during storage maintenance.
+The managed cache build after maintenance completed on macOS on 15 December.
+The 16-case Calendar, Button and Input baseline had 2 passes and 14 failures.
+
+All four Calendar tests reproduced their intended gaps:
+
+| Check | First failure |
+| --- | --- |
+| Selected date after browsing | The keyboard cannot activate `calendar-single-previous`. |
+| Month and year pickers | The keyboard cannot open `calendar-single-month`. |
+| Independent month navigation | The keyboard cannot activate `calendar-multiple-next`. |
+| Travel date in the returned card | The card has no selected March 5 after the user selects it in detail. |
+
+The full baseline log is `calendar-button-input-managed-red-retry.log` in the assigned test evidence.
+The current source adds named navigation and updates the travel card from the selected date.
+The managed combined run checks the changes. The new rows stay open until the tests and captures pass.
+
+The first combined verification passed ten Calendar cases.
+The picker case selected January but lost focus because the Back control kept an earlier focus marker.
+The next run passed all 11 Calendar tests in both modes.
+It checks selection of leap day, return focus after month and year selection, and the 2029 day count.
+
+The passing run is `reference-followup-managed-verification.log` in the assigned test evidence.
+It also verifies independent dates, both scroll axes, narrow pointer input, and the existing panel outcome.
+Wide and narrow rendered evidence for the new controls remains pending.

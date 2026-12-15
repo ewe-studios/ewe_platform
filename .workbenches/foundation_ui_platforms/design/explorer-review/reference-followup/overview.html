@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explorer desktop reference follow-up</title>
+<style>
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: auto; max-width: 92rem; padding: 1.5rem; }
+nav { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1.2rem; }
+label, input { display: block; }
+input { margin-block: .45rem 1rem; padding: .5rem; width: min(25rem, 90%); font: inherit; }
+article { border-top: 1px solid #8992a5; padding-block: .5rem 1rem; }
+.images { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+figure { margin: 0; }
+img { width: 100%; height: auto; border-radius: .3rem; }
+figcaption { font-size: .9rem; margin-block: .45rem .8rem; }
+</style>
+<main>
+<h1>Explorer desktop reference follow-up</h1>
+<p>Compare the GPUI Kit reference with the latest Foundation examples in a wide and narrow viewport.</p>
+<nav><a href="#light">Light</a><a href="#dark">Dark</a><a href="README.md">All captured states</a><a href="../overview.html">Previous comparison</a></nav>
+<label for="panel-filter">Find a panel</label>
+<input type="search" id="panel-filter" placeholder="Calendar, Button, or Input" autocomplete="off">
+<p id="no-results" hidden>No matching panel.</p>
+<section id="light"><h2>Light</h2>
+<article data-panel="calendar"><h3>Calendar</h3><div class="images">
+<figure><a href="../reference/light/11-calendar.jpg"><img loading="lazy" src="../reference/light/11-calendar.jpg" alt="GPUI Kit Calendar"></a><figcaption>GPUI Kit Calendar</figcaption></figure>
+<figure><a href="1320x1000-light/components/Calendar.png"><img loading="lazy" src="1320x1000-light/components/Calendar.png" alt="Foundation Calendar (wide)"></a><figcaption>Foundation Calendar (wide)</figcaption></figure>
+<figure><a href="640x760-light/components/Calendar.png"><img loading="lazy" src="640x760-light/components/Calendar.png" alt="Foundation Calendar (narrow)"></a><figcaption>Foundation Calendar (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="button"><h3>Button</h3><div class="images">
+<figure><a href="../reference/light/10-button.jpg"><img loading="lazy" src="../reference/light/10-button.jpg" alt="GPUI Kit Button"></a><figcaption>GPUI Kit Button</figcaption></figure>
+<figure><a href="button/1320x1000-light/01-intro.png"><img loading="lazy" src="button/1320x1000-light/01-intro.png" alt="Foundation Button (wide)"></a><figcaption>Foundation Button (wide)</figcaption></figure>
+<figure><a href="button/640x760-light/01-intro.png"><img loading="lazy" src="button/640x760-light/01-intro.png" alt="Foundation Button (narrow)"></a><figcaption>Foundation Button (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="input"><h3>Input</h3><div class="images">
+<figure><a href="../reference/light/36-input-visual-only.jpg"><img loading="lazy" src="../reference/light/36-input-visual-only.jpg" alt="GPUI Kit Input (visual only)"></a><figcaption>GPUI Kit Input (visual only)</figcaption></figure>
+<figure><a href="1320x1000-light/components/Input.png"><img loading="lazy" src="1320x1000-light/components/Input.png" alt="Foundation Input (wide)"></a><figcaption>Foundation Input (wide)</figcaption></figure>
+<figure><a href="640x760-light/components/Input.png"><img loading="lazy" src="640x760-light/components/Input.png" alt="Foundation Input (narrow)"></a><figcaption>Foundation Input (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="checkbox"><h3>Checkbox</h3><div class="images">
+<figure><a href="../reference/light/14-checkbox.jpg"><img loading="lazy" src="../reference/light/14-checkbox.jpg" alt="GPUI Kit Checkbox"></a><figcaption>GPUI Kit Checkbox</figcaption></figure>
+<figure><a href="1320x1000-light/components/Checkbox-project.png"><img loading="lazy" src="1320x1000-light/components/Checkbox-project.png" alt="Foundation Checkbox (wide)"></a><figcaption>Foundation Checkbox (wide)</figcaption></figure>
+<figure><a href="640x760-light/components/Checkbox.png"><img loading="lazy" src="640x760-light/components/Checkbox.png" alt="Foundation Checkbox (narrow)"></a><figcaption>Foundation Checkbox (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="tabs"><h3>Tabs</h3><div class="images">
+<figure><a href="../reference/light/75-tabs.jpg"><img loading="lazy" src="../reference/light/75-tabs.jpg" alt="GPUI Kit Tabs"></a><figcaption>GPUI Kit Tabs</figcaption></figure>
+<figure><a href="1320x1000-light/components/Tabs.png"><img loading="lazy" src="1320x1000-light/components/Tabs.png" alt="Foundation Tabs (wide)"></a><figcaption>Foundation Tabs (wide)</figcaption></figure>
+<figure><a href="640x760-light/components/Tabs.png"><img loading="lazy" src="640x760-light/components/Tabs.png" alt="Foundation Tabs (narrow)"></a><figcaption>Foundation Tabs (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="tree"><h3>Tree</h3><div class="images">
+<figure><a href="../reference/light/83-tree.jpg"><img loading="lazy" src="../reference/light/83-tree.jpg" alt="GPUI Kit Tree"></a><figcaption>GPUI Kit Tree</figcaption></figure>
+<figure><a href="1320x1000-light/components/Tree.png"><img loading="lazy" src="1320x1000-light/components/Tree.png" alt="Foundation Tree (wide)"></a><figcaption>Foundation Tree (wide)</figcaption></figure>
+<figure><a href="640x760-light/components/Tree.png"><img loading="lazy" src="640x760-light/components/Tree.png" alt="Foundation Tree (narrow)"></a><figcaption>Foundation Tree (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="dialog"><h3>Dialog</h3><div class="images">
+<figure><a href="../reference/light/23-dialog.jpg"><img loading="lazy" src="../reference/light/23-dialog.jpg" alt="GPUI Kit Dialog"></a><figcaption>GPUI Kit Dialog</figcaption></figure>
+<figure><a href="1320x1000-light/components/Dialog.png"><img loading="lazy" src="1320x1000-light/components/Dialog.png" alt="Foundation Dialog (wide)"></a><figcaption>Foundation Dialog (wide)</figcaption></figure>
+<figure><a href="640x760-light/components/Dialog.png"><img loading="lazy" src="640x760-light/components/Dialog.png" alt="Foundation Dialog (narrow)"></a><figcaption>Foundation Dialog (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="chart"><h3>Chart</h3><div class="images">
+<figure><a href="../reference/light/13-chart.jpg"><img loading="lazy" src="../reference/light/13-chart.jpg" alt="GPUI Kit Chart"></a><figcaption>GPUI Kit Chart</figcaption></figure>
+<figure><a href="1320x1000-light/components/Chart.png"><img loading="lazy" src="1320x1000-light/components/Chart.png" alt="Foundation Chart (wide)"></a><figcaption>Foundation Chart (wide)</figcaption></figure>
+<figure><a href="640x760-light/components/Chart.png"><img loading="lazy" src="640x760-light/components/Chart.png" alt="Foundation Chart (narrow)"></a><figcaption>Foundation Chart (narrow)</figcaption></figure>
+</div></article>
+</section>
+<section id="dark"><h2>Dark</h2>
+<article data-panel="calendar"><h3>Calendar</h3><div class="images">
+<figure><a href="../reference/dark/11-calendar.jpg"><img loading="lazy" src="../reference/dark/11-calendar.jpg" alt="GPUI Kit Calendar"></a><figcaption>GPUI Kit Calendar</figcaption></figure>
+<figure><a href="1320x1000-dark/components/Calendar.png"><img loading="lazy" src="1320x1000-dark/components/Calendar.png" alt="Foundation Calendar (wide)"></a><figcaption>Foundation Calendar (wide)</figcaption></figure>
+<figure><a href="640x760-dark/components/Calendar.png"><img loading="lazy" src="640x760-dark/components/Calendar.png" alt="Foundation Calendar (narrow)"></a><figcaption>Foundation Calendar (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="button"><h3>Button</h3><div class="images">
+<figure><a href="../reference/dark/10-button.jpg"><img loading="lazy" src="../reference/dark/10-button.jpg" alt="GPUI Kit Button"></a><figcaption>GPUI Kit Button</figcaption></figure>
+<figure><a href="button/1320x1000-dark/01-intro.png"><img loading="lazy" src="button/1320x1000-dark/01-intro.png" alt="Foundation Button (wide)"></a><figcaption>Foundation Button (wide)</figcaption></figure>
+<figure><a href="button/640x760-dark/01-intro.png"><img loading="lazy" src="button/640x760-dark/01-intro.png" alt="Foundation Button (narrow)"></a><figcaption>Foundation Button (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="input"><h3>Input</h3><div class="images">
+<p>No GPUI Kit dark capture currently available for Input.</p>
+<figure><a href="1320x1000-dark/components/Input.png"><img loading="lazy" src="1320x1000-dark/components/Input.png" alt="Foundation Input (wide)"></a><figcaption>Foundation Input (wide)</figcaption></figure>
+<figure><a href="640x760-dark/components/Input.png"><img loading="lazy" src="640x760-dark/components/Input.png" alt="Foundation Input (narrow)"></a><figcaption>Foundation Input (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="checkbox"><h3>Checkbox</h3><div class="images">
+<figure><a href="../reference/dark/14-checkbox.jpg"><img loading="lazy" src="../reference/dark/14-checkbox.jpg" alt="GPUI Kit Checkbox"></a><figcaption>GPUI Kit Checkbox</figcaption></figure>
+<figure><a href="1320x1000-dark/components/Checkbox-project.png"><img loading="lazy" src="1320x1000-dark/components/Checkbox-project.png" alt="Foundation Checkbox (wide)"></a><figcaption>Foundation Checkbox (wide)</figcaption></figure>
+<figure><a href="640x760-dark/components/Checkbox.png"><img loading="lazy" src="640x760-dark/components/Checkbox.png" alt="Foundation Checkbox (narrow)"></a><figcaption>Foundation Checkbox (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="tabs"><h3>Tabs</h3><div class="images">
+<p>No GPUI Kit dark capture currently available for Tabs.</p>
+<figure><a href="1320x1000-dark/components/Tabs.png"><img loading="lazy" src="1320x1000-dark/components/Tabs.png" alt="Foundation Tabs (wide)"></a><figcaption>Foundation Tabs (wide)</figcaption></figure>
+<figure><a href="640x760-dark/components/Tabs.png"><img loading="lazy" src="640x760-dark/components/Tabs.png" alt="Foundation Tabs (narrow)"></a><figcaption>Foundation Tabs (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="tree"><h3>Tree</h3><div class="images">
+<p>No GPUI Kit dark capture currently available for Tree.</p>
+<figure><a href="1320x1000-dark/components/Tree.png"><img loading="lazy" src="1320x1000-dark/components/Tree.png" alt="Foundation Tree (wide)"></a><figcaption>Foundation Tree (wide)</figcaption></figure>
+<figure><a href="640x760-dark/components/Tree.png"><img loading="lazy" src="640x760-dark/components/Tree.png" alt="Foundation Tree (narrow)"></a><figcaption>Foundation Tree (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="dialog"><h3>Dialog</h3><div class="images">
+<figure><a href="../reference/dark/23-dialog.jpg"><img loading="lazy" src="../reference/dark/23-dialog.jpg" alt="GPUI Kit Dialog"></a><figcaption>GPUI Kit Dialog</figcaption></figure>
+<figure><a href="1320x1000-dark/components/Dialog.png"><img loading="lazy" src="1320x1000-dark/components/Dialog.png" alt="Foundation Dialog (wide)"></a><figcaption>Foundation Dialog (wide)</figcaption></figure>
+<figure><a href="640x760-dark/components/Dialog.png"><img loading="lazy" src="640x760-dark/components/Dialog.png" alt="Foundation Dialog (narrow)"></a><figcaption>Foundation Dialog (narrow)</figcaption></figure>
+</div></article>
+<article data-panel="chart"><h3>Chart</h3><div class="images">
+<figure><a href="../reference/dark/13-chart.jpg"><img loading="lazy" src="../reference/dark/13-chart.jpg" alt="GPUI Kit Chart"></a><figcaption>GPUI Kit Chart</figcaption></figure>
+<figure><a href="1320x1000-dark/components/Chart.png"><img loading="lazy" src="1320x1000-dark/components/Chart.png" alt="Foundation Chart (wide)"></a><figcaption>Foundation Chart (wide)</figcaption></figure>
+<figure><a href="640x760-dark/components/Chart.png"><img loading="lazy" src="640x760-dark/components/Chart.png" alt="Foundation Chart (narrow)"></a><figcaption>Foundation Chart (narrow)</figcaption></figure>
+</div></article>
+</section>
+</main>
+<script>
+const filter = document.getElementById('panel-filter');
+const panels = Array.from(document.querySelectorAll('[data-panel]'));
+filter.addEventListener('input', () => {
+  const term = filter.value.trim().toLowerCase();
+  for (const panel of panels) panel.hidden = !panel.dataset.panel.includes(term);
+  document.getElementById('no-results').hidden = panels.some(panel => !panel.hidden);
+});
+</script>
+</html>

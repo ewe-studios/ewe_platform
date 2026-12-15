@@ -245,4 +245,35 @@ Use the [wide](../../../design/explorer-review/foundation/1320x1000-light/) and 
 3. Check the changed layouts at both widths and in both themes without opening a Foundation window.
 4. Record the tests and captures with the corresponding issues. Keep unrelated variant gaps open.
 
+### Continue the reference examples after the desktop corrections
+
+Use the [Calendar checklist](../../../checks/explorer-coverage/03-forms.md#calendar) and [Button checklist](../../../checks/explorer-coverage/02-settings.md#button).
+Keep the [Calendar layout](../../../design/explorer-review/baseline/reference/02-calendar.jpg).
+Follow the Button examples [at the top](../../../design/explorer-review/baseline/reference/03-button.jpg) and [after scrolling](../../../design/explorer-review/baseline/reference/04-button-scrolled.jpg).
+
+1. Verify that users can browse months without losing the selected day.
+2. Check month and year selection in single-month examples. Keep the three-month row together.
+3. Check the travel selection after returning to the gallery. Preserve the independent date picker.
+4. Verify the ten Button variants and nine outline choices. Check each action and each disabled state.
+5. Follow the remaining Button section checks. Keep the existing save workflow reachable.
+6. Use both delivery modes. Compare both widths and themes without opening the Foundation application on screen.
+7. Record the results against the individual checklist entries. Do not count a route as a complete panel.
+
 The [desktop correction record](../../../checks/desktop-review-corrections/progress.md) links the passing tests and captures.
+
+### Extend desktop coverage in parallel
+
+Use the existing [detail design](../../../design/explorer-review/README.md) and the [Chart reference](../../../design/explorer-review/baseline/reference/06-chart.jpg).
+Compare each panel with its current captures below.
+
+| Checklist | Required behavior | Current captures |
+| --- | --- | --- |
+| [Checkbox](../../../checks/explorer-coverage/02-settings.md#checkbox) | Check mixed selection, labels and disabled controls. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/Checkbox.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/Checkbox.png) |
+| [Tabs](../../../checks/explorer-coverage/04-navigation.md#tabs) | Check eight styles and examples, overflow, disabled tabs and focus. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/Tabs.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/Tabs.png) |
+| [Tree](../../../checks/explorer-coverage/05-collections.md#tree) | Check folder expansion, file selection, context actions and collapse. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/Tree.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/Tree.png) |
+| [Chart](../../../checks/explorer-coverage/06-visuals.md#chart) | Check eight groups, bar signs, radar series and summary updates. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/Chart.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/Chart.png) |
+| [Dialog](../../../checks/explorer-coverage/07-dialogs.md#dialog) | Check nine examples, scrolling, draft retention and focus after dismissal. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/Dialog.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/Dialog.png) |
+
+1. Write a failing acceptance test for each missing behavior before changing its implementation.
+2. Use public controls. Test pointer, keyboard and accessible states in local and signed server modes.
+3. Verify both widths and themes without opening a window. Record evidence for each checklist item.
