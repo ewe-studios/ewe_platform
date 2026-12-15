@@ -2491,3 +2491,17 @@ GitHub closes [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580).
 
 The [downloaded demo job](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566462/job/152206505352) still fails guest Domain Name System (DNS) resolution.
 [#2428](https://github.com/ewe-studios/ewe_platform/issues/2428) tracks that failure.
+
+## Registry base fixture on current master
+
+Issue [#2459](https://github.com/ewe-studios/ewe_platform/issues/2459) reproduces on master `be398a401` because the fixture labels plain text as a tar archive.
+The fix uses the shared tar helper and a 64 mebibyte image size.
+The pushed branch is `fix/2459-sandboxfile-oci-tar` at `c1c9e5a501adb9c9741c2602958ea51d251203f4`.
+The patch hash is `6f6357aaa1b6a357405dcee05475afe57af3aa921562ee45413bb72873bb0e96`.
+The recorded Apple Silicon run passes both image profiles, with eight selected tests per profile.
+The recorded Linux x86-64 check passes on the same patch and local test registry.
+I applied the scoped patch to current master `cb2efad8a60dfca1b17aa95ee3bb08a0b42cd3cd` and ran the `build_from_oci` test.
+It passes 1/1 with `images,docker,testing,slave` and 1/1 with `cli` added.
+Current-master logs remain in the assigned worktree at `.tmp/task2437-evidence`.
+Keep #2459 open until the fix lands on master and the master receipt is complete.
+The [registry-image guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#build-from-a-registry-image) describes the user flow.

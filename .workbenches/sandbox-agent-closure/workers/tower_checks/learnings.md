@@ -56,7 +56,7 @@ Its `dns_proxy()` method ignored the saved address and returned no proxy.
 
 Detect DNS proxy use from both configured DNS servers and explicit UDP forwards to guest port 53.
 Store the same address in the published identity and return it from the handle after recovery.
-Test both configuration forms before and after recovery. The downloaded demo on PR #2438 now resolves `example.com`, validates the public certificate, and receives the expected HTTPS response in both guests. Keep #2428 open until the same check passes on master.
+Test both configuration forms before and after recovery. The downloaded demo on PR #2438 now resolves `example.com`, validates the public certificate, and receives the expected HTTPS response in both guests. Master run 49477456051 passes that check for both guests, so #2428 is closed.
 The Mac CLI-feature library check passes. A Linux test-module cross-check cannot compile `ring` because the configured cross-GCC binary is absent; use the hosted Linux runner for this check.
 
 ## Issue #2454 deployment platform CLI audit
@@ -66,3 +66,15 @@ Most were direct formatting and reference suggestions.
 The remaining findings included lossy byte-size casts, PID sign casts, and command handlers that exceeded the line limit.
 Use integer byte scaling and helper functions to keep behavior predictable without lint suppressions.
 The assigned Cargo home already contains the managed compiler wrapper; direct `sccache --show-stats` needs the repository socket variables to inspect its service.
+
+## Master lock checks and the Sandboxfile fixture
+
+Cargo Audit returns status 1 because each Cloudflare lock still contains `crypto-bigint` 0.5.5.
+That finding is RUSTSEC-2026-0387 and belongs to #2317.
+The three advisories in #2437 do not appear in either lock audit after the `serde_json` update.
+
+The OCI manifest declared a tar layer, but the fixture supplied plain text.
+The importer correctly rejected the layer before it published an image.
+Use the shared tar helper and a disk large enough for image metadata.
+The current-master Apple Silicon test passes with and without the CLI feature.
+The Linux receipt for the same patch is recorded in Spec 77 progress.

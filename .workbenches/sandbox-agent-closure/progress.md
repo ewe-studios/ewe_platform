@@ -656,3 +656,12 @@ The Windows operator passes authenticated remote install check, signed enrollmen
 The native disk image suite passes 14 acceptance tests at master `b22af4aa4`, including the fractional timestamp before the Unix epoch.
 See the [Windows guide and evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification).
 The public current-package and physical-client checks remain open. The owner defers the offsite WireGuard repeat.
+
+## Task 06 Cloudflare lock verification
+
+On master `cb2efad8a60dfca1b17aa95ee3bb08a0b42cd3cd`, both Cloudflare locks select `serde_json` 1.0.157.
+Locked WebAssembly checks pass for the Worker and Cloudflare demo.
+Cargo Audit 0.22.2 checks both locks against RustSec database revision `e38d1f9528843c0beafa140dfd9f646e74728dec`.
+The reports contain none of RUSTSEC-2026-0649, RUSTSEC-2026-0650, or RUSTSEC-2026-0659.
+Each audit still reports RUSTSEC-2026-0387 for `crypto-bigint` 0.5.5, tracked by #2317.
+Issue [#2437](https://github.com/ewe-studios/ewe_platform/issues/2437) is closed.

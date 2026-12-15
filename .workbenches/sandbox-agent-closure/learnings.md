@@ -491,3 +491,7 @@ The fourth hosted attempt passes the named recovery test at source `dc27cde5182d
 The guest now confirms each expected reply before the helper announces readiness.
 The host retries empty or failed probes only during startup.
 An unexpected non-empty identity remains fatal. The hosted log confirms both guests reattach after operator exit.
+
+Both Cloudflare locks clear the three targeted `serde_json` advisories on master.
+Cargo Audit can still exit with status 1 because the graph retains an unrelated vulnerability.
+Record the remaining package and issue separately from the completed dependency update.

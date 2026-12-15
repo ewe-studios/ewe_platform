@@ -153,3 +153,16 @@ The workspace still reports 17 Hickory findings through Deno [#139](https://gith
 The libSQL graph still reports one `h2`, two `rustls`, and five `rustls-webpki` findings.
 The two [workspace](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793265) and [linked operator](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793081) Dependabot runs fail.
 The linked operator also retains nine `heapless` warnings tracked under [#2365](https://github.com/ewe-studios/ewe_platform/issues/2365).
+
+## #2437 current-master verification on 15 December 2026
+
+Current master is `cb2efad8a60dfca1b17aa95ee3bb08a0b42cd3cd`.
+Both Worker and demo locks select `serde_json` 1.0.157.
+The locked Worker WebAssembly check and the locked demo WebAssembly check pass for `wasm32-unknown-unknown`.
+Cargo Audit 0.22.2 reads RustSec database revision `e38d1f9528843c0beafa140dfd9f646e74728dec`.
+The Worker audit log hash is `1d0cf32d83c4b319cf6624c49cfcc42c7ffd516a560dfaa3e0fe84ce5b8b3715`.
+The demo audit log hash is `a3359b7c58334d63b611b00c0aafd377bf3dc5eba9b5562ff5dc74bc0a8730dd`.
+Neither report contains RUSTSEC-2026-0649, RUSTSEC-2026-0650, or RUSTSEC-2026-0659.
+Each report still contains RUSTSEC-2026-0387 for `crypto-bigint` 0.5.5.
+Issue [#2437](https://github.com/ewe-studios/ewe_platform/issues/2437) is closed.
+The audit output and WebAssembly check logs remain in `.tmp/task2437-evidence`.
