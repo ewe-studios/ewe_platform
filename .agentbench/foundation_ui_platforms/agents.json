@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 35,
+  "revision": 47,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -287,6 +287,93 @@
       "worktree_history": [],
       "worktree_path": ".worktrees/foundation_ui",
       "worktree_name": "foundation_ui"
+    },
+    "desktop_baseline": {
+      "name": "desktop_baseline",
+      "record": "workers/desktop_baseline.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run the 112 isolated desktop control cases on Dark Tower in both delivery modes. Report results and failures.",
+      "status": "paused",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/desktop_baseline",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "scenario_review": {
+      "name": "scenario_review",
+      "record": "workers/scenario_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Review all 56 new desktop scenarios against the agreed acceptance test rules. Report evidence without edits.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/scenario_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "driver_review": {
+      "name": "driver_review",
+      "record": "workers/driver_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Review the desktop protocol drivers, fixtures and host registrations without edits.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/driver_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -296,7 +383,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 5,
+    "revision": 8,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -331,10 +418,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 5,
-    "last_event": 1,
-    "reviewed_through": 1,
-    "remaining_work": "ready",
+    "sequence": 10,
+    "last_event": 3,
+    "reviewed_through": 3,
+    "remaining_work": "blocked",
     "events": []
   }
 }

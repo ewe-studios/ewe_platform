@@ -68,3 +68,15 @@ Resume in codex. Check previous assignments before replacing workers.
 ## 5 · active
 
 The session resumes in .worktrees/foundation_ui. The merge includes master at 0e838f164. The .agents checkout matches 250e323. All 19 tool checksums match. The runner confirms the isolated display tools on Dark Tower. Run 56 cases in each delivery mode next. Seven component workers wait for results.
+
+## 6 · active
+
+The supplied reminder expires before this check. The active timer remains registered. The desktop_baseline worker prepares an isolated test copy of dd36f065d on Dark Tower. Seven control assignments wait for results.
+
+## 7 · active
+
+The owner identifies test writing as the issue before the pause. The previous coordinator session is 01a27479-0a8b-7ce3-a418-0385dcbe795b. Check new cases against the agreed 15 December rules. The desktop worker stops before any case runs. Existing tests remain unchanged.
+
+## 8 · active
+
+Two reviewers check 56 scenarios and the desktop drivers. Issues #2493, #2494 and #2495 track the findings. The first decision concerns complete Select results and independent expectations. Discuss this with the owner before changes. Seven control assignments wait. No desktop case runs.
