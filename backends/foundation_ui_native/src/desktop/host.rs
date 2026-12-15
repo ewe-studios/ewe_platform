@@ -684,7 +684,7 @@ struct Surface {
     #[cfg(feature = "desktop-headless-tests")]
     measured_bounds: headless::MeasuredBounds,
     #[cfg(feature = "desktop-headless-tests")]
-    checkbox_disabled: std::cell::RefCell<BTreeMap<String, bool>>,
+    checked_control_disabled: std::cell::RefCell<BTreeMap<String, bool>>,
     external_links: ExternalLinks,
     open_link: Option<LinkOpener>,
     #[cfg(feature = "desktop-headless-tests")]
@@ -751,7 +751,7 @@ impl Surface {
             #[cfg(feature = "desktop-headless-tests")]
             measured_bounds: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
-            checkbox_disabled: std::cell::RefCell::default(),
+            checked_control_disabled: std::cell::RefCell::default(),
             external_links: BTreeMap::new(),
             open_link: None,
             #[cfg(feature = "desktop-headless-tests")]
@@ -1554,7 +1554,7 @@ impl Render for Surface {
         #[cfg(feature = "desktop-headless-tests")]
         self.measured_bounds.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
-        self.checkbox_disabled.borrow_mut().clear();
+        self.checked_control_disabled.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.painted_plots.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
@@ -3112,7 +3112,21 @@ fn render_switch(
         },
         dark: viewport.dark,
     };
-    let control = style::apply(presentation.render(), node, &surface.utilities, viewport);
+    let control = style::apply(
+        presentation.render_with_classes(node.classes()),
+        node,
+        &surface.utilities,
+        viewport,
+    );
+    #[cfg(feature = "desktop-headless-tests")]
+    if let Some(name) = node.name() {
+        let mut accessible = accesskit::Node::new(Role::Switch);
+        gpui::Element::write_a11y_info(&control, &mut accessible);
+        surface
+            .checked_control_disabled
+            .borrow_mut()
+            .insert(name.to_owned(), accessible.is_disabled());
+    }
     bind_checked_control(control, node, node.switch_action(), surface, cx)
 }
 
@@ -3234,7 +3248,7 @@ fn render_checkbox(
         let mut accessible = accesskit::Node::new(Role::CheckBox);
         gpui::Element::write_a11y_info(&control, &mut accessible);
         surface
-            .checkbox_disabled
+            .checked_control_disabled
             .borrow_mut()
             .insert(name.to_owned(), accessible.is_disabled());
     }

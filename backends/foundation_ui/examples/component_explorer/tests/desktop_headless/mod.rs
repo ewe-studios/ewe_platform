@@ -19,6 +19,7 @@ mod sample_outcomes;
 mod sample_routes;
 mod settings_forms;
 mod sidebar_review;
+mod switch_review;
 mod tabs_review;
 mod tree_review;
 

@@ -2,7 +2,7 @@
 
 mod switch;
 
-pub use switch::Switch;
+pub use switch::{Switch, SwitchColor, SwitchSize};
 
 mod checkbox;
 pub use checkbox::{Checkbox, CheckboxSize};

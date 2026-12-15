@@ -777,45 +777,65 @@ Catalog outcome. Adjust the logarithmic sample through several steps. The displa
 
 Catalog outcome. Turn Product updates on and observe one named change. Try a locked switch and observe zero actions.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+[Desktop results](../desktop-switch-review/progress.md) · [Source settings and differences](../desktop-switch-review/learnings.md)
 
-- [ ] **Default** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [switch_story.rs:76](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L76-L143)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+The shared [size controls](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L580-L613) change each track.
+Leave each group open for visual and spoken checks.
+
+- [ ] **Default**. Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [switch_story.rs:76](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L76-L143)
+  - [x] Turn Product updates on from the off state in Story 02. The reference starts on.
+  - [x] Turn Security alerts on separately.
+  - [ ] Check the descriptions below both controls.
+  - [x] **Source settings.** The expressions below set the initial values, size and appearance.
     - `rounded(theme.radius_lg)`. [switch_story.rs:85](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L85)
     - `with_size(self.size)` (2 sites). [switch_story.rs:106](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L106)
     - `checked(self.switch1)`. [switch_story.rs:107](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L107)
     - `checked(self.switch2)`. [switch_story.rs:136](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L136)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [switch_story.rs:108](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L108)
-- [ ] **Long labels** (Needs audit). Reach the target through the relevant input. Check the visible range, active item, focus, and retained position. [switch_story.rs:146](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L146-L174)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+  - [x] **Desktop action.** Click and Space each change only the target once through `on_click` [switch_story.rs:108](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L108)
+- [ ] **Long labels**. Reach the target through the relevant input. Check the visible range, active item, focus, and retained position. [switch_story.rs:146](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L146-L174)
+  - [x] Turn automatic transcription on. Press Space to turn it off without moving the row.
+  - [x] Keep automatic downloads on and locked. Measure its track at every size.
+  - [x] **Source settings.** The expressions below set the initial values, size and appearance.
     - `rounded(theme.radius_lg)`. [switch_story.rs:153](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L153)
     - `with_size(self.size)` (2 sites). [switch_story.rs:157](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L157)
     - `checked(self.long_label_checked)`. [switch_story.rs:159](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L159)
     - `checked(true)`. [switch_story.rs:171](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L171)
     - `disabled(true)`. [switch_story.rs:172](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L172)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
+  - [x] **Label mapping.** These names identify separate switches.
     - `Automatically transcribe downloaded episodes` [switch_story.rs:158](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L158) · `Automatically download new episodes` [switch_story.rs:170](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L170)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_change` [switch_story.rs:160](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L160)
-- [ ] **Disabled** (Needs audit). Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [switch_story.rs:177](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L177-L193)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+  - [x] **Desktop action.** Click and Space each change only the target once through `on_change` [switch_story.rs:160](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L160)
+- [ ] **Disabled**. Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [switch_story.rs:177](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L177-L193)
+  - [x] Keep the switch without visible text on. Expose the name “Locked preference”.
+  - [x] Keep Airplane mode on and locked.
+  - [x] Keep Locked product updates and the weekly summary off.
+  - [x] **Source settings.** The expressions below set the initial values, size and appearance.
     - `with_size(self.size)` (2 sites). [switch_story.rs:182](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L182)
     - `checked(self.switch3)`. [switch_story.rs:183](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L183)
     - `disabled(true)` (2 sites). [switch_story.rs:184](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L184)
     - `checked(true)`. [switch_story.rs:191](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L191)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
+  - [x] **Label mapping.** These names identify separate switches.
     - `Airplane mode` [switch_story.rs:190](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L190)
-- [ ] **Color** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [switch_story.rs:196](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L196-L227)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Color**. Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [switch_story.rs:196](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L196-L227)
+  - [x] Turn Success off and back on.
+  - [x] Turn Destructive on and compare the active track with Success.
+  - [x] Keep Disabled on. The source selects the success color.
+  - [x] **Source settings.** The expressions below set the initial values, size and appearance.
     - `with_size(self.size)` (3 sites). [switch_story.rs:200](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L200)
     - `checked(self.switch4)`. [switch_story.rs:201](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L201)
     - `checked(self.switch5)`. [switch_story.rs:212](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L212)
     - `checked(true)`. [switch_story.rs:223](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L223)
     - `disabled(true)`. [switch_story.rs:226](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L226)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
+  - [x] **Label mapping.** These names identify separate switches.
     - `Success` [switch_story.rs:202](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L202) · `Destructive` [switch_story.rs:213](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L213) · `Disabled` [switch_story.rs:224](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L224)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [switch_story.rs:204](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L204)
+  - [x] **Desktop action.** Click and Space each change only the target once through `on_click` [switch_story.rs:204](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L204)
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
+- [x] **Panel options.** The [reference state](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L43-L54) supplies the initial values. The [track dimensions](../desktop-switch-review/learnings.md) come from the public reference control.
+  - [x] Choose XSmall and Small separately. Both tracks measure 28 × 16 pixels.
+  - [x] Choose Medium for 36 × 20 pixels and Large for 44 × 24 pixels.
+  - [x] Keep the current values and accepted count when the size changes.
+  - [x] Turn Product updates on in the preview. Check the detail, Back, focus and restored selection.
+  - [x] Reset values, count and size.
+  - [ ] Check spoken announcements and both themes at both widths.
 
 - [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
 
