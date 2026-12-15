@@ -17,7 +17,7 @@ use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{full_view_with_mount, template_types::Html, RenderPlatform},
+    view::{full_view_with_mount, template_types::Html, typed_action_reference, RenderPlatform},
 };
 
 use crate::{
@@ -25,6 +25,7 @@ use crate::{
     document::{self, input_error, CaseState, Document},
 };
 
+const DRAFT: &str = "message-draft";
 const ATTACHMENT: &str = "message-attachment-slot";
 const STATUS: &str = "message-attachment-status";
 const RETRIES: &str = "message-retries";
@@ -144,10 +145,20 @@ fn attachment<const SERVER: bool>(state: &Document, message: Message) -> Html {
     foundation_ui_runtime::html! { <Stack id={ATTACHMENT}>{visible}{completion}</Stack> }
 }
 
-fn screen<const SERVER: bool>(state: &Document, message: Message, ctx: &Ctx) -> Html {
+fn screen<const SERVER: bool>(state: &Document, message: Message, draft: &str, ctx: &Ctx) -> Html {
     let title = message.case.title(ctx);
     let label = foundation_i18n::text!(ctx, "Message draft");
-    let mut draft = TextInput::new("message-draft", label).render("");
+    let input = TextInput::new(DRAFT, label).with_submit(if SERVER {
+        typed_action_reference::<ServerRefresh, String>()
+    } else {
+        typed_action_reference::<LocalRefresh, String>()
+    });
+    let input = if SERVER {
+        input.with_action_state()
+    } else {
+        input
+    };
+    let mut draft = input.render(draft.to_owned());
     draft
         .attributes
         .push(("class".into(), "explorer-detail-field".into()));
@@ -157,11 +168,12 @@ fn screen<const SERVER: bool>(state: &Document, message: Message, ctx: &Ctx) -> 
         <Stack id="message-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
             <NavigationTitle class="explorer-story-screen-title">Message</NavigationTitle>
             <Scroll>
-                <Stack class="explorer-detail-flow" align="start" spacing="14">
+                <Stack id="message-form" class="explorer-detail-flow" align="start" spacing="14">
                     <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
                     <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
                     <Text>Message draft</Text>
                     {draft}
+                    <SubmitButton id="refresh-message" class="explorer-detail-primary">Refresh message</SubmitButton>
                     {status}
                     {attachment}
                 </Stack>
@@ -181,18 +193,25 @@ fn open<const SERVER: bool>(
 ) -> ActionResult {
     let next = Message::new(case);
     let previous = std::mem::replace(&mut state.case, CaseState::Message(next));
-    let render = document::render_context(ctx, state);
-    let view = screen::<SERVER>(state, next, render.inner());
-    match full_view_with_mount(&render, ctx.receiver(), &view, None::<&()>) {
-        Ok(mount) => {
-            state.mount = mount;
-            Ok(())
-        }
-        Err(error) => {
-            state.case = previous;
-            Err(error)
-        }
+    if let Err(error) = replace_view::<SERVER>(ctx, state, next, "") {
+        state.case = previous;
+        return Err(error);
     }
+    Ok(())
+}
+
+fn replace_view<const SERVER: bool>(
+    ctx: &Context,
+    state: &mut Document,
+    message: Message,
+    draft: &str,
+) -> ActionResult {
+    let render = document::render_context(ctx, state);
+    let view = screen::<SERVER>(state, message, draft, render.inner());
+    let signed = SERVER.then(|| state.action_value(message.case.name));
+    let mount = full_view_with_mount(&render, ctx.receiver(), &view, signed.as_ref())?;
+    state.mount = mount;
+    Ok(())
 }
 
 pub(super) struct Open<const SERVER: bool>;
@@ -276,11 +295,60 @@ impl<const SERVER: bool> RenderPlatform for Change<SERVER> {
     }
 }
 
+fn refresh<const SERVER: bool, T>(
+    ctx: &Context,
+    event: &Interaction<T>,
+    token: &str,
+) -> ActionResult {
+    if event.event_name != "submit" {
+        return Err(input_error("Use the message draft submit action"));
+    }
+    document::with_state::<SERVER, _>(ctx, token, |state, case| {
+        state.check_event(DRAFT, event)?;
+        let CaseState::Message(message) = state.case else {
+            return Err(inactive());
+        };
+        if SERVER && message.case.name != case {
+            return Err(inactive());
+        }
+        replace_view::<SERVER>(ctx, state, message, &event.input_value)
+    })?
+}
+
+struct LocalRefresh;
+struct ServerRefresh;
+
+#[foundation_ui_runtime::view_defaults(name = "refresh_message")]
+impl RenderPlatform for LocalRefresh {
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        refresh::<false, _>(ctx, &event, "")
+    }
+}
+
+impl RenderPlatform for ServerRefresh {
+    type State = String;
+    type Input = String;
+    const NAME: &'static str = "refresh_message";
+
+    fn origin() -> Option<Origin> {
+        Some(Origin::Server)
+    }
+
+    async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
+        refresh::<true, _>(ctx, &event, &event.state)
+    }
+}
+
 pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
     actions.register(Open::<SERVER>)?;
-    actions.register(Change::<SERVER>)
+    actions.register(Change::<SERVER>)?;
+    if SERVER {
+        actions.register(ServerRefresh)
+    } else {
+        actions.register(LocalRefresh)
+    }
 }
 
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
