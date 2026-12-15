@@ -864,3 +864,6 @@ The current production tag predates this change.
 
 The [native key service test](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#native-google-cloud-test-selection-on-16-december-2026) passes offline selection checks.
 The live verification remains open. No billed resource starts during this check.
+
+The [key service recovery checks](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#key-service-cleanup-recovery-on-16-december-2026) pass.
+The selected cleanup command never starts a new deployment. The native provider still needs live verification.

@@ -2941,3 +2941,16 @@ The [native provider test](features/03-gcp-kms-grpc/feature.md#native-live-provi
 One offline test passes. The default run ignores the live test.
 Running the ignored test without the explicit selector reports a skip before it reads credentials.
 [Issue 2362](https://github.com/ewe-studios/ewe_platform/issues/2362) needs a billed run and verification of both key versions.
+
+## Dependency audit on 16 December 2026
+
+The five audited lock files in the pull request match master.
+The [workspace update](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793265) and [operator update](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793081) still lack a successful replacement run.
+The successful update for a separate package does not cover these changes. [Issue 447](https://github.com/ewe-studios/ewe_platform/issues/447) stays open.
+
+## Key service cleanup recovery on 16 December 2026
+
+The [recovery command](features/13-live-kms-tests/feature.md#retry-cleanup-after-the-test-exits) reopens the original private state for one provider.
+Seven selector checks pass on macOS and Dark Tower Linux. All seven lifecycle tests pass on macOS.
+The test reopens a retained record and keeps it after a simulated failure. The successful retry removes the state.
+The five native transport tests pass on macOS. These tests use no billed resources.

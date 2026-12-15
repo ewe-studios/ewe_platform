@@ -1989,3 +1989,10 @@ Prepare the Worker before the test starts. Keep the runtime readiness deadline u
 
 The existing live workflow exercises the web service backend. The native client needs an independent selector and certificate bundle.
 A skipped test can exit successfully. Record the two owned key version states before accepting a live result.
+
+## Recovery from retained key service state
+
+The file store keeps a lock next to the resource directory.
+The first replay check rejects this valid layout before it reaches the fake provider.
+Check the lock type, owner, length and permissions. Reject unknown entries.
+Remove the lock only after the provider confirms that the original record is absent.
