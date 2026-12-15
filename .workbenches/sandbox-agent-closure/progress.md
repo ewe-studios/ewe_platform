@@ -772,3 +772,11 @@ Master revision `c62768359` passes all 15 focused release tests on Apple Silicon
 The [producer digest checks](https://github.com/ewe-studios/ewe_platform/blob/c62768359/ci/test_sandbox_preset_handoff.py#L70-L126) close #2500.
 The hosted release still needs the signed version 6 catalog and matching guest files.
 The named workload check still needs two approved Cloudflare Access users.
+
+## Native upgrade on 16 December 2026
+
+[Pull request #2518](https://github.com/ewe-studios/ewe_platform/pull/2518) replaces path-only native sandbox storage.
+The [upgrade guide](../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) covers existing hosts and new installations.
+The [verification record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-migration-verification-on-16-december-2026) covers Linux, Windows and macOS.
+The operator rejects different saved enrollment and registry identities before binding.
+The owner still needs to select the trust policy for those installations.

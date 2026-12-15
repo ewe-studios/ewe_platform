@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 207,
+  "revision": 209,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -974,8 +974,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own Task 07 through production integration and verification. Check the native control plane, agent file use, transfer limits, restart, isolation and cleanup. Preserve existing identities and data. Report each uncovered service path.",
-      "status": "active",
-      "revision": 0,
+      "status": "blocked",
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -988,7 +988,8 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "Pull request #2518, specification 100 progress and the native migration guide."
     },
     "native_upgrade": {
       "name": "native_upgrade",
@@ -1025,10 +1026,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 70,
-    "last_event": 36,
-    "reviewed_through": 36,
-    "remaining_work": "ready",
+    "sequence": 71,
+    "last_event": 37,
+    "reviewed_through": 37,
+    "remaining_work": "blocked",
     "events": []
   },
   "main_agent": {
@@ -1038,7 +1039,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 33,
+    "revision": 34,
     "resume_required": true,
     "pending": false,
     "history": [

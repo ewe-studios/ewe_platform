@@ -142,3 +142,7 @@ Verified the staged private runtime installation, repair and second boot on macO
 ## 33 · active
 
 The Mac operator passes all 23 focused checks. All Windows migration cases pass. Repeat the Windows listener test and the broad Linux suite. Preserve existing trust when enrollment identities differ.
+
+## 34 · active
+
+Linux passes 715 tests with no failures. Mac passes 23 operator and 14 smaller build checks. Windows passes 15 checks before the listener follow-up. Await the enrollment identity decision. Signed release inputs and approved hosted sign-ins remain unavailable.

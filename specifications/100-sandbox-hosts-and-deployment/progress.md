@@ -2644,3 +2644,14 @@ The server releases the listener before it reports completion.
 Dark Tower Linux passes five consecutive WireGuard checks with this change on top of `6b71efcbd`.
 The tests retain the original direct connection refusal check.
 Four isolated runs on the earlier master do not reproduce the timing issue.
+
+### Native migration verification on 16 December 2026
+
+Dark Tower Linux passes 715 tests on the source at `b996a2848`. No test fails.
+One staged package test stays ignored. The run excludes 44 live and end-to-end cases.
+The listener test also passes five isolated runs.
+The Mac passes 23 operator checks and 14 checks with the smaller command build.
+Dark Tower Windows passes all 15 checks on the migration source at `6b71efcbd` before the separate listener fix.
+One connection times out on the first run. The isolated retry and full rerun pass.
+[Issue #2521](https://github.com/ewe-studios/ewe_platform/issues/2521) tracks the timeout.
+The compiler cache reports hits and no cache errors on Linux and Windows.
