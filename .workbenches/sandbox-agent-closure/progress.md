@@ -2,6 +2,25 @@
 
 ## Current delivery on 15 December 2026
 
+### Task 06 preset catalog for #2076
+
+The release workflow stages four disk archives and their checksums separately from the Worker archive.
+It uses both Docker build digests and checks the source revision and release tag.
+The catalog job rebuilds the seven preset entries and compares them with the producer manifest.
+On macOS, 12 focused Python tests, Bash syntax and Actionlint pass.
+The handoff tests simulate the build commands.
+
+[Run 49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158) uses `b9b978b8c`.
+It lacks `sandbox-preset-inputs`. No release run matches the reviewed master revision `4b5cd5176`.
+Keep [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) open.
+One revision must supply the following files and evidence.
+
+- Firecracker and libkrun disks and kernels for x86_64 and aarch64, with checksums.
+- Both Docker platform digests, the combined Docker digest and the Cloudflare image digest.
+- The Worker archive and checksum, source record, native manifest and seven preset entries.
+- The verified version 6 catalog, signatures, packages and [installation checks](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md).
+- A clean installation with the cached catalog, guest startup and an agent reply.
+
 ### Task 06 sandbox dependency review
 
 The Worker and Cloudflare demo locks select `serde_json` 1.0.157 for [#2437](https://github.com/ewe-studios/ewe_platform/issues/2437).
@@ -657,3 +676,14 @@ The Windows operator passes authenticated remote install check, signed enrollmen
 The native disk image suite passes 14 acceptance tests at master `b22af4aa4`, including the fractional timestamp before the Unix epoch.
 See the [Windows guide and evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification).
 The public current-package and physical-client checks remain open. The owner defers the offsite WireGuard repeat.
+
+## Registry base and Linux guest verification
+
+The #2459 fixture now serves a tar archive that matches its declared media type.
+Both Apple Silicon image profiles pass the Sandboxfile test and seven registry tests per profile.
+The focused Linux AMD64 Sandboxfile test also passes.
+See the [registry verification record](../../specifications/77-foundation-platform-sandbox/progress.md#registry-base-fixture-verification).
+
+The [hosted Firecracker run](https://github.com/ewe-studios/ewe_platform/actions/runs/49477456051) passes on master `1b5ba1e85`.
+It includes 469 sandbox tests, both operator-restart checks, and guest name resolution in the downloaded demo.
+The seven named Linux lint checks on the same revision support the closure of [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581).
