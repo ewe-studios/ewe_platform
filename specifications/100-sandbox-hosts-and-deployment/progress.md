@@ -2661,3 +2661,12 @@ The compiler cache reports hits and no cache errors on Linux and Windows.
 The native control feature now uses the file registry. Three nested locks add the existing `toml` dependency to the sandbox package.
 The Worker, sandbox demo, agent example and linked Firecracker manifests pass offline locked metadata checks.
 No package versions change.
+
+## Local Worker checks on 16 December 2026
+
+The [two-project guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) assigns one registry to each client.
+The macOS self-test checks four simulated formats, interrupted cleanup, a failed final list and duplicate directories.
+The local Worker accepts the signed owner and rejects the wrong owner and invalid bindings.
+The Worker build passes with the lock changes for [issue 2526](https://github.com/ewe-studios/ewe_platform/issues/2526).
+The live check still needs both local client registrations.
+The failed list regression covers [issue 2528](https://github.com/ewe-studios/ewe_platform/issues/2528).

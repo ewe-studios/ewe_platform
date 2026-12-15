@@ -1763,3 +1763,9 @@ An older enrollment can have its own trusted identity. Replacing that identity c
 The background task owns the listener while it sends the completion signal.
 A waiting task can resume before the background task releases the listener.
 Release the listener first so a successful wait also confirms that the listener is closed.
+
+## Separate client registries on 16 December 2026
+
+A host name alone cannot select the client registry during cleanup.
+Each stop and list operation needs the same registry as its deployment.
+A failed list command can yield empty output. Check its exit status before accepting an empty list.

@@ -2860,3 +2860,11 @@ On Apple Silicon with macOS 27.2.1, the request passes against the native Agent 
 All 15 focused Python tests pass, including rejection of a wrong model and an unsuccessful reply.
 Workflow and shell syntax checks pass. The same-revision version 6 catalog and preset disk are absent locally.
 Keep [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) open until the Linux release candidate passes the full installation and guest check.
+
+## Candidate check on 16 December 2026
+
+All 36 draft files match [build 49214751101](https://github.com/ewe-studios/ewe_platform/actions/runs/49214751101) at revision `a69e6e61e`.
+The two additional files contain the version 3 catalog and its checksum.
+The staging command rejects the set before signing because it requires version 6.
+[Build 49610334179](https://github.com/ewe-studios/ewe_platform/actions/runs/49610334179) requests new packages at revision `4ccd0f2fd`.
+This manual check leaves the draft unchanged. [Issue 2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open.

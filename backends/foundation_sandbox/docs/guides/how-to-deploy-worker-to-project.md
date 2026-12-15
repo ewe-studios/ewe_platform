@@ -113,7 +113,10 @@ Make an `a` and `b` directory under a private fixture root.
 In each, add the `python`, `js`, `js-wasm`, and `rust` source directories.
 Each service responds at `/`. Set each `expected.txt` to its exact response.
 Use different response text in the two projects for every format.
-Set `EWE_NAMED_HOST_A`, `EWE_NAMED_HOST_B`, and `EWE_NAMED_WORKLOAD_FIXTURES` in the verification shell.
+Set `EWE_NAMED_HOST_A` and `EWE_NAMED_HOST_B` to the two saved host names.
+Set `EWE_NAMED_REGISTRY_A` and `EWE_NAMED_REGISTRY_B` to their separate client registry directories.
+Set `EWE_NAMED_WORKLOAD_FIXTURES` to the fixture root.
+The check selects the matching registry for each request, including cleanup.
 
 ```sh
 bash backends/foundation_sandbox/examples/cf-sandbox-demo/test/named-workload-formats.sh
@@ -123,3 +126,6 @@ The check deploys each format with the same name on both hosts.
 It confirms that the second host still responds after the first workload stops.
 Expect four success lines and empty workload lists after the check.
 Inspect both provider scopes and staging roots for remnants. Then remove the disposable projects.
+
+The [credential-free harness check](../../examples/cf-sandbox-demo/test/named-workload-registries.sh)
+runs in the local Worker check. It verifies registry selection and cleanup after an interrupted run.

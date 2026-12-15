@@ -23,3 +23,9 @@ Evidence: Hosted acceptance requires two approved Access sign-ins in the existin
 ## 3 · active
 
 The owner confirms earlier sign-ins. Verify supported client registrations and the current account before the two-project check. Keep live checks separate from automated verification.
+
+## 4 · active
+
+The local Worker and four-format registry checks pass. Keep real client sign-ins local.
+
+Evidence: The check verifies separate registries, interrupted cleanup, failed final queries and duplicate directory rejection.

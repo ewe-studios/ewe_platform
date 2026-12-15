@@ -786,3 +786,10 @@ The owner still needs to select the trust policy for those installations.
 The caller cancellation check passes on macOS.
 [Issue 2527](https://github.com/ewe-studios/ewe_platform/issues/2527) tracks the missing service operation.
 Both background command checks pass on Dark Tower Linux.
+
+## Task 06 on 16 December 2026
+
+The owner selects a separate Docker Hub repository under `ewestudios`.
+Use `docker.io/ewestudios/agent-rpc-preset` for the private preset images.
+Leave the existing build image unchanged.
+The [candidate check](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#candidate-check-on-16-december-2026) records the catalog mismatch.

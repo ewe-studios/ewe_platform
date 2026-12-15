@@ -1936,3 +1936,9 @@ Check the response status and body. A model name in a response header cannot sat
 
 The index tests check that each image digest matches its producer.
 The tests use local data. A full installation check still needs a signed catalog and matching guest files.
+
+## Candidate inputs on 16 December 2026
+
+The old draft source takes external preset inputs. Its build has no preset disks or image records.
+The manual package workflow skips the protected Cloudflare upload and the combined preset catalog.
+A valid signing session cannot supply those files. All inputs must match one revision.

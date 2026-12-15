@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 219,
+  "revision": 220,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -435,7 +435,7 @@
       "role": "worker",
       "assignment": "Verify named Cloudflare workloads and Access for issues 1784 and 2167 using the existing checks and proof records.",
       "status": "active",
-      "revision": 3,
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [
