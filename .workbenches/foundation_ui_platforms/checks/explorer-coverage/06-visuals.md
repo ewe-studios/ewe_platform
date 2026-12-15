@@ -52,27 +52,22 @@ Catalog outcome. Remove the image and see JL. Enable ellipsis on the over-limit 
 
 Catalog outcome. Compare counts 3 and 103. Verify the second caps and the dot has no visible number.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+[Seven desktop checks pass on macOS](../desktop-badge-review/progress.md) in Local and signed Server modes.
+The [source audit](../desktop-badge-review/learnings.md) lists the size settings and remaining differences. Visual review stays open.
 
-- [ ] **Icon** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [badge_story.rs:64](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L64-L77)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Icon** Compare the bell and inbox. Read 3 and 103 while the second shows 99+. [badge_story.rs:64](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L64-L77)
     - `with_size(self.size)` (4 sites). [badge_story.rs:68](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L68)
-- [ ] **Count** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [badge_story.rs:80](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L80-L95)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Count** Compare the same counts on two avatars. [badge_story.rs:80](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L80-L95)
     - `with_size(self.size)` (4 sites). [badge_story.rs:83](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L83)
-- [ ] **Badge icon** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [badge_story.rs:98](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L98-L121)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Badge icon** Check the cyan check and yellow star on separate avatars. [badge_story.rs:98](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L98-L121)
     - `with_size(self.size)` (4 sites). [badge_story.rs:102](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L102)
     - `icon(IconName::Check)`. [badge_story.rs:103](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L103)
     - `icon(IconName::Star)`. [badge_story.rs:114](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L114)
-- [ ] **Dot** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [badge_story.rs:124](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L124-L130)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Dot** Keep a numberless dot visible when the unread count changes. [badge_story.rs:124](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L124-L130)
     - `with_size(self.size)` (2 sites). [badge_story.rs:125](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L125)
-- [ ] **Color** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [badge_story.rs:133](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L133-L157)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Color** Compare a blue count of 3 with a green dot. [badge_story.rs:133](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L133-L157)
     - `with_size(self.size)` (4 sites). [badge_story.rs:137](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L137)
-- [ ] **Nested** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [badge_story.rs:160](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L160-L218)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Nested** Check 212, 2, 3 and a dot above the check, star, asterisk and sun. [badge_story.rs:160](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L160-L218)
     - `with_size(self.size)` (12 sites). [badge_story.rs:163](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L163)
     - `large()` (3 sites). [badge_story.rs:163](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L163)
     - `icon(IconName::Check)`. [badge_story.rs:166](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L166)
@@ -80,9 +75,10 @@ Catalog outcome. Compare counts 3 and 103. Verify the second caps and the dot ha
     - `icon(IconName::Asterisk)`. [badge_story.rs:199](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L199)
     - `icon(IconName::Sun)`. [badge_story.rs:210](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L210)
     - `small()`. [badge_story.rs:213](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L213)
-
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-
+- [x] Check XSmall, Small, Medium and Large. Start at Medium.
+- [x] Clear the unread count. Keep the dot and Inbox available.
+- [x] Use Enter and the pointer. Reset the count and check focus after Back.
+- [ ] Compare local initials and size buttons with the reference portraits and menu.
 - [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
 
 ### Carousel

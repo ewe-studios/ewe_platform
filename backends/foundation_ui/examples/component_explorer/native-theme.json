@@ -949,6 +949,18 @@
     "font-weight": ["700", "700"],
     "border-radius": ["9", "9"]
   },
+  "badge-size-options": {"flex-wrap": ["wrap", "wrap"]},
+  "badge-avatar-xs": {"width": ["32", "32"], "height": ["32", "32"]},
+  "badge-avatar-sm": {"width": ["36", "36"], "height": ["36", "36"]},
+  "badge-avatar-md": {"width": ["44", "44"], "height": ["44", "44"]},
+  "badge-avatar-lg": {"width": ["52", "52"], "height": ["52", "52"]},
+  "badge-symbol-sm": {"width": ["8", "8"], "height": ["8", "8"]},
+  "badge-symbol-md": {"width": ["12", "12"], "height": ["12", "12"]},
+  "badge-symbol-lg": {"width": ["18", "18"], "height": ["18", "18"]},
+  "badge-host-xs": {"width": ["24", "24"], "height": ["24", "24"]},
+  "badge-host-sm": {"width": ["28", "28"], "height": ["28", "28"]},
+  "badge-host-md": {"width": ["32", "32"], "height": ["32", "32"]},
+  "badge-host-lg": {"width": ["40", "40"], "height": ["40", "40"]},
   "avatar": {
     "width": ["52", "52"],
     "height": ["52", "52"],
