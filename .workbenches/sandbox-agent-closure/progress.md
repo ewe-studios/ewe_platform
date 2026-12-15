@@ -861,3 +861,6 @@ Windows links the operator test target with the compiler cache enabled.
 
 The [Linux installer](../../specifications/77-foundation-platform-sandbox/progress.md#linux-installer-on-16-december-2026) passes 40 isolated tests on Dark Tower.
 The current production tag predates this change.
+
+The [native key service test](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#native-google-cloud-test-selection-on-16-december-2026) passes offline selection checks.
+The live verification remains open. No billed resource starts during this check.

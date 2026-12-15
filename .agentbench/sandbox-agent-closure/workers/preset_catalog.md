@@ -47,3 +47,9 @@ Check the latest hosted release and run the approved local preset checks for iss
 Keep issue #2076 open. The latest hosted run skips private version 6 inputs. The draft lacks preset and signing assets. The approved release must supply all preset inputs and the signed catalog from one source revision. Then verify installation, catalog cache, guest startup and agent reply.
 
 Evidence: All 12 focused Python tests pass on macOS arm64 at integration revision 2af85dafb. Run 49345326158 uses b9b978b8c and lacks sandbox-preset-inputs. Draft 0.0.10 targets a69e6e61e and has 36 assets without a preset catalog or manifest signature. No newer Release binaries run appears.
+
+## 10 · waiting
+
+The new production run supersedes the earlier draft.
+
+Evidence: Run 49664915875 must produce the version 6 inputs before catalog verification.

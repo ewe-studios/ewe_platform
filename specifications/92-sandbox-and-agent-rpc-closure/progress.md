@@ -2934,3 +2934,10 @@ The check covers conditional writes, repeated writes, exact ranges, missing obje
 The durable storage check builds the locked Worker before measuring readiness.
 The local Worker test passes in 24.46 seconds after this step. The shell syntax check passes.
 [Issue 2548](https://github.com/ewe-studios/ewe_platform/issues/2548) records the initial timeout.
+
+## Native Google Cloud test selection on 16 December 2026
+
+The [native provider test](features/03-gcp-kms-grpc/feature.md#native-live-provider-check) builds on Apple Silicon.
+One offline test passes. The default run ignores the live test.
+Running the ignored test without the explicit selector reports a skip before it reads credentials.
+[Issue 2362](https://github.com/ewe-studios/ewe_platform/issues/2362) needs a billed run and verification of both key versions.

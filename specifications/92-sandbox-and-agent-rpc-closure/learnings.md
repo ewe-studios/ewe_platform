@@ -1984,3 +1984,8 @@ Limit the stream to the requested length. Report a short range separately from a
 
 The original timeout also measured the first optimized compilation.
 Prepare the Worker before the test starts. Keep the runtime readiness deadline unchanged.
+
+## Native cloud test selection
+
+The existing live workflow exercises the web service backend. The native client needs an independent selector and certificate bundle.
+A skipped test can exit successfully. Record the two owned key version states before accepting a live result.

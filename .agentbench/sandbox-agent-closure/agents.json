@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 247,
+  "revision": 252,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -144,8 +144,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Check the latest hosted release and run the approved local preset checks for issue 2076. Keep publication separate.",
-      "status": "blocked",
-      "revision": 9,
+      "status": "waiting",
+      "revision": 10,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -188,8 +188,7 @@
       },
       "worktree_history": [],
       "worktree_path": ".worktrees/sandbox-workstream",
-      "worktree_name": "sandbox-workstream",
-      "blocker": "All 12 focused Python tests pass on macOS arm64 at integration revision 2af85dafb. Run 49345326158 uses b9b978b8c and lacks sandbox-preset-inputs. Draft 0.0.10 targets a69e6e61e and has 36 assets without a preset catalog or manifest signature. No newer Release binaries run appears."
+      "worktree_name": "sandbox-workstream"
     },
     "docs_merge": {
       "name": "docs_merge",
@@ -812,8 +811,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Run the Linux release and agent guest proof on Dark Tower using the integrated source and matching signed inputs.",
-      "status": "blocked",
-      "revision": 1,
+      "status": "waiting",
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -833,8 +832,7 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex",
-      "blocker": "EweStore/workspace-tests/foundation-diskimage.erRYisad/preset-v6/tower-release-1cb37713d.LutVwC2L/{focused-complete.log,container-probe-adfff17030d0.log,compat-preview-probe.log}. Existing image sha256:adfff17030d087325b35bb6f8a93d2c21872330fbcb125e2806a1d6a09fa63f6. Docker used no network or pulls and removed the test container."
+      "harness": "codex"
     },
     "tower_usage": {
       "name": "tower_usage",
@@ -951,8 +949,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own specification 77 closure. Verify each remaining requirement on master. Start approved local installation and runtime checks. Record evidence and external dependencies.",
-      "status": "active",
-      "revision": 3,
+      "status": "verifying",
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1061,8 +1059,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify the current aggregate plan, hosted matrix and dependency status for specification 92 features 11, 12 and 15.",
-      "status": "active",
-      "revision": 5,
+      "status": "verifying",
+      "revision": 6,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1083,8 +1081,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify the draft source, catalog and release files. Sign matching files with the existing trusted release key. Keep the release in draft.",
-      "status": "active",
-      "revision": 4,
+      "status": "waiting",
+      "revision": 5,
       "resume_required": true,
       "pending": false,
       "history": [],

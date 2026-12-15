@@ -37,3 +37,9 @@ Evidence: Hosted jobs remain queued. The local results appear in specification 9
 The rehearsal passes. The owner authorizes production at master revision 4ccd0f2fd. Resolve hosted failures separately.
 
 Evidence: Release run 49664915875 follows the signed tag. Pull request 2518 has six failed checks.
+
+## 6 · verifying
+
+Hosted checks remain queued. Review scoped lint corrections.
+
+Evidence: Linux passes 258 checks together and three focused reruns. Windows links the target with 346 compiler cache requests.

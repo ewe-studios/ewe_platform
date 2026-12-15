@@ -31,3 +31,9 @@ Evidence: Specification 92 records the index and both image digests. The protect
 The rehearsal passes. The owner authorizes production at master revision 4ccd0f2fd. Resolve hosted failures separately.
 
 Evidence: Release run 49664915875 follows the signed tag. Pull request 2518 has six failed checks.
+
+## 5 · waiting
+
+Wait for all packages and the protected image upload.
+
+Evidence: The signed tag selects 4ccd0f2fd. Run 49664915875 passes the plan and Linux Arm64 package.
