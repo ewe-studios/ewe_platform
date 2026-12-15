@@ -2,10 +2,10 @@
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
 It now has 162 linked rows.
-Of these, 121 rows remain pending and 41 completed rows stay for traceability.
-Of the pending rows, 73 are mixed user outcome and integration evidence.
+Of these, 113 rows remain pending and 49 completed rows stay for traceability.
+Of the pending rows, 67 are mixed user outcome and integration evidence.
 The completed rows cover two Chart style checks, invalid DataTable export, Button detail, and EditorDiff detail.
-They also cover seven NumberInput checks, seven Date Picker checks, eleven Tree checks, and eleven Calendar checks.
+They also cover seven NumberInput checks, seven Date Picker checks, eleven Tree checks, eleven Calendar checks, and eight Popover checks.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
@@ -33,6 +33,7 @@ The desktop target discovered 1,213 tests after the NumberInput migration.
 The desktop target discovered 1,333 tests after the Date Picker migration.
 The desktop target discovered 1,454 tests after the Tree migration.
 The desktop target discovers 1,562 tests after the Calendar migration.
+The desktop target discovers 1,711 tests after the Popover migration.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -279,16 +280,19 @@ The separate `settings_forms` quantity check stays active.
 
 ## popover_review
 
+The eight original checks retire after the replacements pass in both simulated modes.
+The [Popover migration record](popover.md) maps their actions and measurements.
+
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`default_opens_once_and_returns_focus_after_escape_and_click`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L53) | [85](../../stories/85-popover/STORY.md) | Both | **A** Default opens once and returns focus after escape and click. **I** bounds or layout |
-| [`form_preserves_the_draft_across_cancel_and_submit`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L73) | [85](../../stories/85-popover/STORY.md) | Both | **A** Form preserves the draft across cancel and submit |
-| [`searchable_list_scrolls_and_closes_on_confirm_or_cancel`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L92) | [85](../../stories/85-popover/STORY.md) | Both | **A** Searchable list scrolls and closes on confirm or cancel. **I** bounds or layout, host effect or error data |
-| [`only_secondary_click_or_context_key_opens_the_dismiss_action`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L126) | [85](../../stories/85-popover/STORY.md) | Both | **A** Only secondary click or context key opens the dismiss action. **I** bounds or layout |
-| [`custom_style_changes_the_background_and_radius`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L165) | [85](../../stories/85-popover/STORY.md) | Both | **A** Custom style changes the background and radius. **I** paint or image data |
-| [`async_submenu_replaces_loading_with_three_distinct_actions`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L185) | [85](../../stories/85-popover/STORY.md) | Both | **A** Async submenu replaces loading with three distinct actions. **I** bounds or layout |
-| [`boundary_clamps_only_the_bounded_pane_at_both_widths`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L225) | [85](../../stories/85-popover/STORY.md) | Both | **A** Boundary clamps only the bounded pane |
-| [`arrow_and_eight_anchors_follow_the_trigger_edges`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L259) | [85](../../stories/85-popover/STORY.md) | Both | **A** Arrow and eight anchors follow the trigger edges. **I** bounds or layout |
+| [`default_opens_once_and_returns_focus_after_escape_and_click`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L53) | [85](../../stories/85-popover/STORY.md) | Both | **A** Default opens once and returns focus after escape and click. **I** bounds or layout |
+| [`form_preserves_the_draft_across_cancel_and_submit`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L73) | [85](../../stories/85-popover/STORY.md) | Both | **A** Form preserves the draft across cancel and submit |
+| [`searchable_list_scrolls_and_closes_on_confirm_or_cancel`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L92) | [85](../../stories/85-popover/STORY.md) | Both | **A** Searchable list scrolls and closes on confirm or cancel. **I** bounds or layout, host effect or error data |
+| [`only_secondary_click_or_context_key_opens_the_dismiss_action`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L126) | [85](../../stories/85-popover/STORY.md) | Both | **A** Only secondary click or context key opens the dismiss action. **I** bounds or layout |
+| [`custom_style_changes_the_background_and_radius`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L165) | [85](../../stories/85-popover/STORY.md) | Both | **A** Custom style changes the background and radius. **I** paint or image data |
+| [`async_submenu_replaces_loading_with_three_distinct_actions`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L185) | [85](../../stories/85-popover/STORY.md) | Both | **A** Async submenu replaces loading with three distinct actions. **I** bounds or layout |
+| [`boundary_clamps_only_the_bounded_pane_at_both_widths`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L225) | [85](../../stories/85-popover/STORY.md) | Both | **A** Boundary clamps only the bounded pane |
+| [`arrow_and_eight_anchors_follow_the_trigger_edges`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L259) | [85](../../stories/85-popover/STORY.md) | Both | **A** Arrow and eight anchors follow the trigger edges. **I** bounds or layout |
 
 ## Progress
 

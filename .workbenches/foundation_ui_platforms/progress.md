@@ -687,3 +687,11 @@ All 130 tests pass together on Mac. The replacements detect 128 incorrect observ
 All 119 replacements pass after removal of the originals. The desktop runner lists 1,562 tests.
 The inventory has 121 original tests left. Of these, 73 combine user outcomes and integration checks.
 The [weekday evidence correction](https://github.com/ewe-studios/ewe_platform/issues/2535) changes only the source link in Story 37.
+
+## Popover focus and placement
+
+The [Popover migration](checks/explorer-test-migration/popover.md) replaces eight original tests with 152 acceptance cases and five renderer checks.
+All 165 tests pass together on Mac. The replacements detect 162 incorrect observations.
+All eight boundary registrations pass with their shared setup and detect wrong focus.
+All 157 replacements pass after removal of the originals. The desktop runner lists 1,711 tests.
+The inventory has 113 original tests left, including 67 mixed cases.

@@ -109,6 +109,14 @@ Each scenario runs at 1320 and 640 pixels in both Local and in-process Server mo
 
 [Date Picker scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/date_picker/spec.rs
 
+## Simulated desktop Popover cases
+
+The [Popover scenarios] check default opening, form drafts, list selection, context dismissal and asynchronous menus.
+They also check focus restoration at two widths and for all eight anchors.
+Each mode runs 76 scenarios. The [Popover migration record](popover.md) maps them to the original checks.
+
+[Popover scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/popover/spec.rs
+
 ## Shared desktop control cases
 
 The [shared control target] uses one specification per row.

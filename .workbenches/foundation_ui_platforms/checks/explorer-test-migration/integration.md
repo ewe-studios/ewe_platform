@@ -40,6 +40,7 @@ A platform value or a desktop decoder gives platform-specific frame evidence.
 | [panel Rating] | Simulated desktop renderer, Local and in-process Server | 12 Rating. Keep both fifth-star controls inside the panel at 1320 and 640 pixels. | The [Rating acceptance cases](rating-navigation.md) check pointer and keyboard input. |
 | [panel Pagination] | Simulated desktop renderer, Local and in-process Server | 14 Pagination. Keep enabled and locked Next inside the panel at 1320 and 640 pixels. | The [Pagination acceptance cases](pagination-navigation.md) check pointer and keyboard input. |
 | [panel Overlays] | Local native frames | 75 Alert removes the warning. 76 Alert Dialog dismisses after confirmation flow. 84 Notification deduplicates the first notice and shows the second. 85 Popover and 87 Sheet open and close. | Alert removal and modal visibility overlap live cases. Notice identity and named surface changes are complementary. |
+| [Popover renderer] | Simulated desktop renderer, Local and in-process Server | 85 Popover. Check divider width, list viewport bounds, paint, window clipping and anchor placement. | The [Popover migration record](popover.md) maps the measurements to the original checks. |
 | [panel Messages] | Local native frames | 77 Attachment ignores late completion after removal. 78 Bubble marks a reaction. 80 Diff advances and disables navigation with unchanged text. 83 Message Scroller completes the sample reply. | Attachment race overlaps browser acceptance. The reaction property, diff classes and streamed text stay here. |
 
 ## Foundation shared and component tests
@@ -95,6 +96,7 @@ The desktop Select case reads the complete visible results, native selection and
 [panel Rating]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/rating_simulated_desktop.rs
 [panel Pagination]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/pagination_simulated_desktop.rs
 [panel Overlays]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/overlays.rs
+[Popover renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/popover_simulated_desktop.rs
 [panel Messages]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/messages.rs
 [Foundation test targets]: ../../../../backends/foundation_ui/Cargo.toml
 [shared state]: ../../../../backends/foundation_ui/tests/shared/mod.rs

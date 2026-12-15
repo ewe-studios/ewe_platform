@@ -546,3 +546,9 @@ The renderer checks the accessible roles after the same commands.
 An unchanged date alone cannot prove that a disabled day emits no change event.
 The migrated tests preserve their original dates. The specific 4 March example and the event count need separate evidence.
 The Calendar weekday link now uses the revision that contains the original test at the recorded line.
+
+## Share boundary behavior between window sizes
+
+The same Escape action returns focus to the trigger at both widths.
+The desktop fixtures select the window size. The shared example defines the actions and expected focus once.
+The exact position of the bounded and free panes remains a renderer check.

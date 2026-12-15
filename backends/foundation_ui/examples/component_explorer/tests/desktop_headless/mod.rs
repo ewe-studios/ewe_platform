@@ -59,7 +59,10 @@ mod owned_outcomes;
 mod pagination_integration;
 #[path = "../acceptance/controls/pagination/navigation/mod.rs"]
 mod pagination_navigation;
-mod popover_review;
+#[path = "../acceptance/controls/popover/mod.rs"]
+mod popover;
+#[path = "../integration/panels/popover_simulated_desktop.rs"]
+mod popover_integration;
 #[path = "../acceptance/controls/progress/mod.rs"]
 mod progress;
 #[path = "../integration/panels/progress_simulated_desktop.rs"]
@@ -98,6 +101,8 @@ mod simulated_image;
 mod simulated_number_input;
 #[path = "../infra/simulated_pagination.rs"]
 mod simulated_pagination;
+#[path = "../infra/simulated_popover.rs"]
+mod simulated_popover;
 #[path = "../infra/simulated_progress.rs"]
 mod simulated_progress;
 #[path = "../infra/simulated_radio.rs"]

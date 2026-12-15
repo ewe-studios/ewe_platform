@@ -308,3 +308,11 @@ Sidebar passes static checks. Continue Calendar and Popover before Sidebar runti
 ## 65 · active
 
 Calendar preserves the original cases and historical evidence. The inventory has 121 tests left. Continue with Popover and Sidebar.
+
+## 66 · active
+
+Dialog passes static review. Keep the 47 cases per mode and four integration tests for runtime verification after Sidebar.
+
+## 67 · active
+
+Popover passes after retirement. Continue with Sidebar and Dialog. The inventory has 113 original tests left.
