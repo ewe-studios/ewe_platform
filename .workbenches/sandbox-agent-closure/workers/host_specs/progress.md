@@ -6,8 +6,8 @@
 
 Run [49446927823](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927823) passes the sandbox end-to-end suite. The named published-service recovery test passes. The downloaded Firecracker demo job passes guest DNS, certificate validation, and HTTPS for both guests.
 Audit run [49446927960](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927960) fails the platform, proxy, sandbox, and sandbox Worker package checks. Issues #1574, #2439, #2440, #2442, #2443, and #2448 track the findings.
-Commit `5f1d30e93` fixes the large deployment futures, redundant TLS closures, Worker index variant size, Firecracker test lints, and missing test module gate. Commit `56de90f79` removes the unused stalled Docker export fixture.
-Focused local strict Clippy checks pass for all affected profiles. Formatting and whitespace checks pass. The changes still need hosted Audit verification. Keep the issues open until that check passes.
+Commit `5f1d30e93` fixes the large deployment futures, redundant TLS closures, Worker index variant size, Firecracker test lints, and missing test module gate. Commit `56de90f79` removed the stalled Docker export fixture, but the image import test still uses it.
+Run `49457246490` failed its CLI argument check because the fixture was missing. The local follow-up gates the fixture behind `images`. Docker-only strict Clippy passes. The exact CLI tests pass 31/31. The stalled-body cancellation test passes 1/1. The Linux-only `artifacts::kernelfile` test did not run on macOS. The new hosted checks must verify that case and the full E2E workflow.
 
 Use `closure-integration` on `fix/2291-consolidated-follow-up` from master `673cf2719`.
 Pull request [#2291](https://github.com/ewe-studios/ewe_platform/pull/2291) is merged.

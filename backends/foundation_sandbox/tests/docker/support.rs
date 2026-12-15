@@ -5,6 +5,8 @@
 //! section 7).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+#[cfg(feature = "images")]
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use foundation_core::extensions::result_ext::BoxedError;
@@ -152,6 +154,9 @@ pub enum ExportBody {
         /// The bytes in each chunk.
         size: usize,
     },
+    /// A body that stays pending until the image-import test cancels it.
+    #[cfg(feature = "images")]
+    Stalled(Arc<AtomicUsize>),
 }
 
 impl Default for ExportBody {
@@ -791,6 +796,25 @@ fn export_body(export: &ExportBody) -> ByteBody {
                 size: *size,
             })),
         ))),
+        #[cfg(feature = "images")]
+        ExportBody::Stalled(polls) => ByteBody::new(ByteStream::new(SendSafeBody::Stream(Some(
+            Box::new(StalledIterator(Arc::clone(polls))),
+        )))),
+    }
+}
+
+#[cfg(feature = "images")]
+struct StalledIterator(Arc<AtomicUsize>);
+
+#[cfg(feature = "images")]
+impl Iterator for StalledIterator {
+    type Item = Result<Data, BoxedError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.0.fetch_add(1, Ordering::Relaxed);
+        Some(Err(Box::new(std::io::Error::from(
+            std::io::ErrorKind::WouldBlock,
+        ))))
     }
 }
 
