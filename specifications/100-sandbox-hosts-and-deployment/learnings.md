@@ -1791,3 +1791,9 @@ Windows rejects the Unix permission operation before the first read.
 Check the staging result before measuring the largest chunk. This reports the cause of a failed upload.
 Native stores now set owner access when they create the directory.
 The staging task keeps responsibility for cleanup when a caller cancels the request.
+
+## Test discovery on 16 December 2026
+
+Cargo also compiles a top-level test source as an independent target.
+The shared test pool only exists inside the registered target.
+Moving the source into a module directory preserves the tests and removes the extra target.

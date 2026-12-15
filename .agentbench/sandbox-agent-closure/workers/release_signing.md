@@ -25,3 +25,9 @@ Evidence: Docker Hub confirms the exact digest in the specification 92 progress 
 The private multi-platform image is verified. Production signing requires the matching version 6 catalog. Keep the draft unchanged.
 
 Evidence: Specification 92 records the index and both image digests. The protected upload runs only on release tag push.
+
+## 4 · active
+
+The rehearsal passes. The owner authorizes production at master revision 4ccd0f2fd. Resolve hosted failures separately.
+
+Evidence: Release run 49664915875 follows the signed tag. Pull request 2518 has six failed checks.

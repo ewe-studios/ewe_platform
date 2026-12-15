@@ -825,3 +825,12 @@ The [verification record](../../specifications/100-sandbox-hosts-and-deployment/
 Both Linux builds pass the model check.
 The [verified image index](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#private-multi-platform-image-on-16-december-2026) contains both tested images.
 The protected Cloudflare upload and production release signature remain open.
+
+## Production tag and storage merge on 16 December 2026
+
+The owner authorizes production release `agent_sandbox-v0.0.10` from `4ccd0f2fd`.
+The [rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49611141049) passes all package jobs, both native preset jobs and installed guest boot.
+The [production run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875) uses the signed tag.
+The older draft stays private under a separate name. All 36 files retain their original digests.
+The later [storage merge](https://github.com/ewe-studios/ewe_platform/pull/2518) uses `f12ea9fc9`.
+The production tag excludes that merge.

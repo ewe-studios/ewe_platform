@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 235,
+  "revision": 238,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -951,8 +951,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own specification 77 closure. Verify each remaining requirement on master. Start approved local installation and runtime checks. Record evidence and external dependencies.",
-      "status": "blocked",
-      "revision": 2,
+      "status": "active",
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -965,8 +965,7 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex",
-      "blocker": "Issue 2532 tracks the privileged installation check. Issue 2076 still needs the complete version 6 catalog."
+      "harness": "codex"
     },
     "storage_closure": {
       "name": "storage_closure",
@@ -1063,7 +1062,29 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify the current aggregate plan, hosted matrix and dependency status for specification 92 features 11, 12 and 15.",
-      "status": "blocked",
+      "status": "active",
+      "revision": 5,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "release_signing": {
+      "name": "release_signing",
+      "record": "workers/release_signing.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify the draft source, catalog and release files. Sign matching files with the existing trusted release key. Keep the release in draft.",
+      "status": "active",
       "revision": 4,
       "resume_required": true,
       "pending": false,
@@ -1077,31 +1098,7 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex",
-      "blocker": "Hosted jobs remain queued. The local results appear in specification 92."
-    },
-    "release_signing": {
-      "name": "release_signing",
-      "record": "workers/release_signing.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Verify the draft source, catalog and release files. Sign matching files with the existing trusted release key. Keep the release in draft.",
-      "status": "blocked",
-      "revision": 3,
-      "resume_required": true,
-      "pending": false,
-      "history": [],
-      "worktree": ".worktrees/sandbox-workstream",
-      "worktree_owned": false,
-      "agent_id": null,
-      "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/sandbox-workstream",
-      "worktree_name": "sandbox-workstream",
-      "branch": "sandbox-workstream",
-      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex",
-      "blocker": "Specification 92 records the index and both image digests. The protected upload runs only on release tag push."
+      "harness": "codex"
     }
   },
   "coordination": {

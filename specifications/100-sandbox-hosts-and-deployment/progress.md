@@ -2695,3 +2695,10 @@ Windows passes both upload tests and both directory access tests. The child file
 Linux passes three sandbox checks and the directory check. The Mac passes all 43 native filesystem checks.
 [Issue 2534](https://github.com/ewe-studios/ewe_platform/issues/2534) tracks the original Windows failure.
 The Mac also passes four workload checks for paired transfer, rejection, corruption and separate filesystems.
+
+## Test discovery on 16 December 2026
+
+[Pull request 2518](https://github.com/ewe-studios/ewe_platform/pull/2518) merges native migration into master at `f12ea9fc9`.
+The [provider tests](../../backends/foundation_sandbox/tests/native_storage/mod.rs) now compile as part of the shared test target.
+All eight pass on Dark Tower Linux with the hosted feature set and automatic target discovery.
+[Issue 2539](https://github.com/ewe-studios/ewe_platform/issues/2539) records the duplicate target.

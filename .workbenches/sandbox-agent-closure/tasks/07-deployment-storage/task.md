@@ -234,7 +234,7 @@ Keep the personal Cloudflare store and encrypted agent archives separate.
 
 Use the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) to confirm existing storage.
 The test host uses separate registry, state and cache directories.
-The [provider checks](../../../../backends/foundation_sandbox/tests/native_storage.rs) exercise the saved identity and both directory bindings.
+The [provider checks](../../../../backends/foundation_sandbox/tests/native_storage/mod.rs) exercise the saved identity and both directory bindings.
 The [command checks](../../../../backends/foundation_sandbox/tests/cli/storage.rs) exercise the operator interface.
 Reject foreign or stale approvals before changing the binding.
 Check a second startup against the same registry. Verify that previous files and records survive.

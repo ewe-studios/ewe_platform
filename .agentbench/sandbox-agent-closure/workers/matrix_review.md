@@ -31,3 +31,9 @@ Evidence: Issue 2533 passes on Windows. Issue 2534 blocks staging before the fir
 Local plan and all 46 locks pass. The two test target corrections and Windows image fix pass.
 
 Evidence: Hosted jobs remain queued. The local results appear in specification 92.
+
+## 5 · active
+
+The rehearsal passes. The owner authorizes production at master revision 4ccd0f2fd. Resolve hosted failures separately.
+
+Evidence: Release run 49664915875 follows the signed tag. Pull request 2518 has six failed checks.
