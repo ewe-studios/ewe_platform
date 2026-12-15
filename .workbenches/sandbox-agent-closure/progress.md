@@ -14,6 +14,8 @@ Issue [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) is closed
 The master operator archive and independent Sandbox 0.0.10 registry consumer build with WireGuard 0.0.12 and NetIO 0.0.21.
 Issue [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) is closed after both caller archives pass verification.
 Issue [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310) is closed after both registry consumers pass the Context type check.
+Issue [#2290](https://github.com/ewe-studios/ewe_platform/issues/2290) still needs full Authentication and Deployment Platform archive checks.
+Issue [#2309](https://github.com/ewe-studios/ewe_platform/issues/2309) still needs both Cloudflare transport consumer builds.
 
 ### Task 01 private libkrun follow-up
 

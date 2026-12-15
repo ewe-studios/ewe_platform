@@ -173,6 +173,7 @@ The Tasks 0.2.0 archive passes full package verification with Core 0.0.28 and Na
 The WireGuard 0.0.12 archive passes full package verification with Native APIs 0.0.19 and NetIO 0.0.21.
 Issue [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) is closed.
 ConnectRPC resolves WireGuard 0.0.12 in its test dependencies.
+The ConnectRPC 0.0.20 archive passes full package verification.
 The ConnectRPC overlay test passes on Apple Silicon.
 The archive of Authentication omits the two path-only cloud provider test dependencies.
 The Deployment Platform archive omits the path-only Sandbox test dependency.
