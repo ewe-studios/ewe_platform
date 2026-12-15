@@ -23,6 +23,7 @@ mod radio_review;
 mod sample_outcomes;
 mod sample_routes;
 mod settings_forms;
+mod slider_review;
 mod sidebar_review;
 mod switch_review;
 mod tabs_review;

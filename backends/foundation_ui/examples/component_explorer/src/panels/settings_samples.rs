@@ -1,5 +1,7 @@
 //! Demonstrate named choice, menu, and formatting controls.
 
+mod sliders;
+
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroU32};
 
 use foundation_context::Ctx;
@@ -7,12 +9,9 @@ use foundation_ui::{
     components::{
         menus::{DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
         ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, RadioSize,
-        Slider, Switch, Toggle, Toolbar,
+        Switch, Toggle, Toolbar,
     },
-    shared::{
-        slider::{SliderRange, SliderScale},
-        ui_base::SwitchState,
-    },
+    shared::ui_base::SwitchState,
 };
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
@@ -53,7 +52,7 @@ pub(super) struct State {
     picker: BTreeMap<&'static str, Picker>,
     menu: BTreeMap<&'static str, MenuSample>,
     radio: RadioSample,
-    slider: Option<u32>,
+    slider: sliders::Examples,
     auto_update: bool,
     week: bool,
     bold: bool,
@@ -136,7 +135,12 @@ impl Family for Commands {
                     .ok_or_else(|| input_error("Choose a radio size"))?;
                 state.radio.size = *size;
             }
-            ("Slider", "reset") => state.slider = None,
+            ("Slider", "reset") => state.slider = sliders::Examples::default(),
+            ("Slider", "options") => state.slider.options = !state.slider.options,
+            ("Slider", "disabled") if state.slider.options => {
+                state.slider.disabled = !state.slider.disabled;
+                state.slider.options = false;
+            }
             ("Toggle", "reset") => {
                 state.week = false;
                 state.bold = false;
@@ -363,15 +367,7 @@ fn render<const SERVER: bool>(
             };
             foundation_ui_runtime::html! { <Stack>{switch}<Text id="settings-auto-update-status">{status}</Text>{reset}</Stack> }
         }
-        "Slider" => {
-            let range = SliderRange::new(1, 1000, NonZeroU32::new(1).unwrap()).unwrap();
-            let value = state.slider.unwrap_or(10);
-            let slider = Slider::new("slider-logarithmic", "Logarithmic slider", range, action)
-                .with_scale(SliderScale::Logarithmic)
-                .unwrap()
-                .render(value, true);
-            foundation_ui_runtime::html! { <Stack>{slider}<Text id="slider-current">{value.to_string()}</Text></Stack> }
-        }
+        "Slider" => state.slider.render::<SERVER>(site, _ctx),
         "Toggle" => {
             let day = Toggle::new("toggle-day", "Day", action.clone()).render(!state.week, true);
             let week = Toggle::new("toggle-week", "Week", action.clone()).render(state.week, true);
@@ -552,7 +548,12 @@ fn change<const SERVER: bool, T>(
             })
             .ok_or_else(|| input_error("Change the named settings control"))?;
         let site = Site::for_panel(document, key)?;
-        let expected_event = if key == "Radio" { "tap" } else { "change" };
+        let expected_event =
+            if key == "Radio" || (key == "Slider" && site.owns(document, "slider-copy", event)) {
+                "tap"
+            } else {
+                "change"
+            };
         if event.event_name != expected_event {
             return Err(input_error("Use the named settings control"));
         }
@@ -581,14 +582,10 @@ fn change<const SERVER: bool, T>(
             }
             "Settings" => state.auto_update = checked()?,
             "Slider" => {
-                state.slider = Some(
-                    event
-                        .input_value
-                        .parse::<u32>()
-                        .ok()
-                        .filter(|value| (1..=1000).contains(value))
-                        .ok_or_else(|| input_error("Choose a slider value from 1 to 1000"))?,
-                );
+                let names = field
+                    .and_then(|id| state.slider.update(id, &event.input_value))
+                    .ok_or_else(|| input_error("Choose an enabled slider value"))?;
+                return site.refresh::<SERVER>(ctx, document, key, names);
             }
             "Toggle" => match field {
                 Some("toggle-bold") => state.bold = checked()?,
@@ -614,7 +611,7 @@ fn fields(key: &str) -> &'static [&'static str] {
             "radio-lifetime",
         ],
         "Settings" => &["settings-auto-update", "settings-auto-update-status"],
-        "Slider" => &["slider-logarithmic", "slider-current"],
+        "Slider" => sliders::FIELDS,
         "Toggle" => &[
             "toggle-day",
             "toggle-week",

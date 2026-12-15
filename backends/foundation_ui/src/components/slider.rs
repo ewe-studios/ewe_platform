@@ -13,6 +13,8 @@ pub struct Slider {
     label: HtmlText,
     range: SliderRange,
     scale: SliderScale,
+    vertical: bool,
+    value_text: Option<HtmlText>,
     action: Cow<'static, str>,
 }
 
@@ -30,6 +32,8 @@ impl Slider {
             label: label.into(),
             range,
             scale: SliderScale::Linear,
+            vertical: false,
+            value_text: None,
             action: action.into(),
         }
     }
@@ -40,6 +44,20 @@ impl Slider {
         scale.is_valid(self.range).then_some(())?;
         self.scale = scale;
         Some(self)
+    }
+
+    /// Place the minimum at the bottom of the track.
+    #[must_use]
+    pub fn vertical(mut self) -> Self {
+        self.vertical = true;
+        self
+    }
+
+    /// Give assistive technology the displayed value and units.
+    #[must_use]
+    pub fn with_value_text(mut self, value: impl Into<HtmlText>) -> Self {
+        self.value_text = Some(value.into());
+        self
     }
 
     /// Show the committed value and permit changes when enabled.
@@ -64,7 +82,16 @@ impl Slider {
         if enabled {
             props.push(("ewe:on:change".into(), self.action.clone().into()));
         }
-        Html::view_element("Slider", props, false)
+        if self.vertical {
+            props.push(("class".into(), "slider-vertical".into()));
+        }
+        let mut slider = Html::view_element("Slider", props, false);
+        if let Some(value) = &self.value_text {
+            let mut text = Html::new();
+            text.text = Some(value.clone());
+            slider.children.push(text);
+        }
+        slider
     }
 }
 

@@ -732,7 +732,11 @@ Directly composed examples and controls.
 
 Catalog outcome. Adjust the logarithmic sample through several steps. The displayed value follows its mapping and stays within its bounds.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+**Desktop behavior review, 15 December 2026.** See the [test record](../desktop-slider-review/progress.md) and [mapping details](../desktop-slider-review/learnings.md).
+The [pinned setup](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/slider_story.rs#L87-L270) supplies the bounds, steps and initial values.
+The [toolbar](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/slider_story.rs#L286-L304) controls all eleven tracks.
+The price range has two separate thumbs.
+Keep the appearance and assistive checks open until their evidence exists.
 
 - [ ] **Default** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [slider_story.rs:306](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/slider_story.rs#L306-L335)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
