@@ -1457,7 +1457,11 @@ impl Render for Surface {
                 .or_insert_with(|| cx.focus_handle().tab_stop(true));
         }
         let focused = self.focus_origin.take().or(focused);
-        let modal_target = self.modal_focus.update(&self.view, focused);
+        let modal_target = self
+            .modal_focus
+            .update_with_controls(&self.view, focused, |node| {
+                self.button_focus.contains_key(&ButtonFocusKey::from(node))
+            });
         let picker_target = self.picker_focus.update(&self.view, focused);
         let tab_target = self.tabs_focus.take_target(self.view.root());
         let responsive_tab = focused.and_then(|focused| {

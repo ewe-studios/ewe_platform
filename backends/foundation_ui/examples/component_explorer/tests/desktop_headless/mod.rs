@@ -4,6 +4,7 @@ mod collection_viewports;
 mod desktop_review_details;
 mod desktop_review_layout;
 mod detail_shell;
+mod dialog_review;
 mod message_samples;
 mod owned_outcomes;
 mod sample_outcomes;

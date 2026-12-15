@@ -622,6 +622,22 @@
     "border-color": ["#DEE5F1", "#505A72"],
     "border-radius": ["20", "20"]
   },
+  "explorer-dialog-compact": {
+    "width": ["400", "400"],
+    "max-width": ["94%", "94%"],
+    "padding": ["16", "16"],
+    "background": ["#FFFFFF", "#23293B"],
+    "border-color": ["#DEE5F1", "#505A72"],
+    "border-radius": ["20", "20"]
+  },
+  "explorer-dialog-padded": {
+    "width": ["480", "480"],
+    "max-width": ["94%", "94%"],
+    "padding": ["40", "40"],
+    "background": ["#FFFFFF", "#23293B"],
+    "border-color": ["#DEE5F1", "#505A72"],
+    "border-radius": ["20", "20"]
+  },
   "explorer-share-body": {
     "fill-width": ["true", "true"]
   },
