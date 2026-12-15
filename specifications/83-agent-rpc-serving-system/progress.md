@@ -697,7 +697,8 @@ The local Worker bundle from the same revision passes both container class runs 
 One run adds a List call after the client disconnects. List returns one record for the accepted sandbox in the creating state.
 Both retries return that same sandbox.
 Explicit cancellation cleans the pending sandbox and preserves the independent sandbox.
-Both runs leave zero containers and image tags for their test identifiers.
+A third run checks the caller-owned path. Closing its response during preparation stops its container.
+All three passing runs leave zero containers and image tags for their test identifiers.
 The proxy removal guard can still miss names that include a Workerd hash. [#2329](https://github.com/ewe-studios/ewe_platform/issues/2329)
 See [the local user guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
 
