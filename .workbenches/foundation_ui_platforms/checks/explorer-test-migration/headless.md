@@ -346,14 +346,10 @@ The four former Progress tests move to [Progress test migration](progress-contro
 | [`stepper_groups_keep_independent_choices_across_orientation_and_disabled_input`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/stepper_review.rs#L62) | [13](../../stories/13-stepper/STORY.md) | Both | **A** Stepper groups keep independent choices across orientation and disabled input. **I** bounds or layout |
 | [`stepper_sizes_keep_the_current_step_at_both_widths`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/stepper_review.rs#L120) | [13](../../stories/13-stepper/STORY.md) | Both | **A** Stepper sizes keep the current step |
 
-## switch_review
+## Switch
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`each_setting_changes_once_and_keeps_keyboard_focus`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L75) | [10](../../stories/10-switch/STORY.md) | Both | **A** Each setting changes once and keeps keyboard focus. **I** bounds or layout, rendered accessibility attributes |
-| [`locked_on_and_off_switches_ignore_pointer_and_keyboard`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L118) | [10](../../stories/10-switch/STORY.md) | Both | **A** Locked on and off switches ignore pointer and keyboard. **I** rendered accessibility attributes |
-| [`size_changes_keep_long_tracks_and_semantic_colors`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L164) | [10](../../stories/10-switch/STORY.md) | Both | **A** Size changes keep long tracks and semantic colors. **I** paint or image data |
-| [`preview_changes_reach_detail_and_reset_restores_defaults`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L208) | [10](../../stories/10-switch/STORY.md) | Both | **A** Preview changes reach detail and reset restores defaults |
+The [Switch migration record](switch.md) maps the four former tests to the shared scenarios and separate renderer checks.
+The desktop target registers Local and in-process Server cases independently.
 
 ## tabs_review
 

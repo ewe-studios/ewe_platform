@@ -571,3 +571,6 @@ Progress and Switch verification continues on Mac.
 [Pull request 2516](https://github.com/ewe-studios/ewe_platform/pull/2516) carries the next test corrections.
 The [Progress checks](checks/explorer-test-migration/progress-control.md) pass all 41 cases and reject all 41 controlled errors on Mac.
 Six workers now separate Stepper, Toggle, Radio, Checkbox, Slider and Tabs.
+
+The [Switch checks](checks/explorer-test-migration/switch.md) pass all 65 cases on Mac. They reject 65 controlled errors.
+Avatar, Progress and Switch together cover 64 shared scenarios in two delivery modes and seven renderer checks.

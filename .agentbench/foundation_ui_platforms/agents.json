@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 183,
+  "revision": 186,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1281,9 +1281,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Separate Switch acceptance and integration evidence including locked controls, focus, counts, size and color. Preserve all four test groups.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1488,10 +1488,17 @@
       "revision": 0,
       "resume_required": true,
       "pending": false,
-      "history": [],
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
       "worktree": ".worktrees/foundation_ui",
       "worktree_owned": false,
-      "agent_id": null,
+      "agent_id": "/root/suite_integration",
       "resume_id": null,
       "worktree_history": [],
       "worktree_path": ".worktrees/foundation_ui",
@@ -1508,7 +1515,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 33,
+    "revision": 34,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1543,9 +1550,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 77,
-    "last_event": 32,
-    "reviewed_through": 32,
+    "sequence": 79,
+    "last_event": 33,
+    "reviewed_through": 33,
     "remaining_work": "ready",
     "events": []
   }

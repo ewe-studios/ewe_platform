@@ -180,3 +180,7 @@ Avatar passes on Mac and rejects wrong observations. Progress and Switch continu
 ## 33 · active
 
 Progress passes and detects all controlled errors. The owner requests more parallel work. Six workers take Stepper, Toggle, Radio, Checkbox, Slider and Tabs in this checkout. Switch verification continues.
+
+## 34 · active
+
+Avatar, Progress and Switch pass 135 Mac checks. Each case rejects an incorrect observation. Six more component suites are in progress. Run their combined build when every test file parses.

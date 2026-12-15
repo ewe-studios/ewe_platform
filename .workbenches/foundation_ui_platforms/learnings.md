@@ -455,3 +455,8 @@ Local and in-process Server each use a fresh fixture.
 
 Avatar restores a portrait after the user returns to the gallery and reopens the panel.
 Check the initials after reopening. Press Enter once. Verify the restored image and the control that keeps focus.
+
+## Keep state changes observable across fresh scenarios
+
+Switch cases reproduce earlier changes during setup. They check the next accepted change against the cumulative count.
+A disabled choice must retain its value and the count after pointer or keyboard input.

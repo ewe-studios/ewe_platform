@@ -43,7 +43,10 @@ mod simulated_badge;
 #[path = "../infra/simulated_progress.rs"]
 mod simulated_progress;
 mod stepper_review;
-mod switch_review;
+#[path = "../acceptance/controls/switch/mod.rs"]
+mod switch;
+#[path = "../integration/panels/switch_simulated_desktop.rs"]
+mod switch_integration;
 mod tabs_review;
 mod toggle_review;
 mod tree_review;
