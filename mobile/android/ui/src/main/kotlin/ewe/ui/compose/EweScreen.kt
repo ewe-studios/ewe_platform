@@ -1,6 +1,9 @@
 package ewe.ui.compose
 
 import android.animation.ValueAnimator
+import android.os.Build
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -34,6 +37,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.state.ToggleableState
@@ -194,6 +198,36 @@ internal class CommandFocus {
 private val LocalCommandFocus = staticCompositionLocalOf<CommandFocus> { error("Missing screen focus") }
 private val LocalRenderLanguage = compositionLocalOf<String?> { null }
 
+private class SpokenCommand(var language: String?, var label: String?)
+
+// Android tracks screen reader focus separately from keyboard focus.
+private fun View.hasSpokenFocus(name: String): Boolean {
+    val node = accessibilityNodeProvider?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY) ?: return false
+    try {
+        return node.isAccessibilityFocused && node.viewIdResourceName == name
+    } finally {
+        // Android stops pooling these nodes in Android 13.
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) node.recycle()
+    }
+}
+
+@Composable
+private fun Modifier.commandSpeech(name: String, language: String?, label: String?): Modifier {
+    val view = LocalView.current
+    val previous = remember(name) { SpokenCommand(language, label) }
+    // Read the focused node before Compose applies the translated command.
+    val announce = remember(name, language, label) {
+        language != null && previous.language != null && language != previous.language &&
+            !label.isNullOrEmpty() && label != previous.label && view.hasSpokenFocus(name)
+    }
+    SideEffect {
+        previous.language = language
+        previous.label = label
+    }
+    return if (announce) semantics { liveRegion = LiveRegionMode.Polite } else this
+}
+
 @Composable
 private fun Modifier.commandFocus(record: NodeRecord, name: String?, enabled: Boolean): Modifier {
     val owner = LocalCommandFocus.current
@@ -209,7 +243,9 @@ private fun Modifier.commandFocus(record: NodeRecord, name: String?, enabled: Bo
             if (!input.requestInputMode(InputMode.Keyboard) || !requester.requestFocus()) owner.forget(name)
         }
     }
-    return focusRequester(requester).onFocusChanged { if (it.isFocused) owner.remember(name, language) }
+    return commandSpeech(name, language, record.props[PropId.A11Y_LABEL]?.label ?: record.text)
+        .focusRequester(requester)
+        .onFocusChanged { if (it.isFocused) owner.remember(name, language) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)

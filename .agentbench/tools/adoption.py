@@ -38,7 +38,7 @@ def _read_thread(binary: str, target: str, root: Path) -> dict:
                     raise AdoptionError("The product did not return a thread summary.")
                 return {}
 
-            client = dict(name="letsagent", title="letsagent", version="2.10.0")
+            client = dict(name="letsagent", title="letsagent", version="2.11.0")
             if not request(dict(id=1, method="initialize", params=dict(clientInfo=client))):
                 return {}
             request(dict(method="initialized", params={}))
@@ -48,6 +48,18 @@ def _read_thread(binary: str, target: str, root: Path) -> dict:
             timeout.cancel()
             if app.poll() is None:
                 app.kill()
+
+
+def _same_checkout(root: Path, directory: str) -> bool:
+    location = Path(directory)
+    if not location.is_absolute() or not location.is_dir():
+        return False
+    location = location.resolve()
+    if location == root:
+        return True
+    if root not in location.parents:
+        return False
+    return Path(registry.git(location, "rev-parse", "--show-toplevel")).resolve() == root
 
 
 def _handoff(root: Path, args: argparse.Namespace) -> dict:
@@ -62,7 +74,7 @@ def _handoff(root: Path, args: argparse.Namespace) -> dict:
             try:
                 thread = _read_thread(binary, target, root)
                 cwd = thread.get("cwd") if isinstance(thread, dict) else None
-                if (isinstance(cwd, str) and Path(cwd).is_absolute() and Path(cwd).resolve() == root
+                if (isinstance(cwd, str) and _same_checkout(root, cwd)
                         and thread.get("id") == target):
                     result = subprocess.run([binary, "queue", "--thread", target, "--message", message],
                                             cwd=root, capture_output=True, timeout=15)
@@ -89,10 +101,7 @@ def _workers(root: Path, args: argparse.Namespace) -> list[dict]:
         if (name.casefold() in {n.casefold() for n in known} or worker["agent_id"] in identifiers
                 or worker.get("parent", registry.MAIN) not in known):
             raise AdoptionError("Supply unique workers in supervisor order.")
-        if worker.get("worktree"):
-            path = registry.path(root, worker["worktree"])
-            if not path.is_dir() or Path(registry.git(path, "rev-parse", "--show-toplevel")).resolve() != path:
-                raise AdoptionError("Verify each worker checkout before adoption.")
+        registry.resolve_worktree(root, worker.get("worktree", "."), worker.get("branch"))
         known.add(name)
         identifiers.add(worker["agent_id"])
         workers.append(worker)
@@ -152,7 +161,7 @@ def adopt(root: Path, args: argparse.Namespace) -> dict:
         raise AdoptionError(f"Cannot verify {variable}. Open the project and run {reopen} {target or '<session-id>'}.")
     project = os.getenv("CLAUDE_PROJECT_DIR") if args.harness == "claude" else None
     if (Path(registry.git(Path.cwd(), "rev-parse", "--show-toplevel")).resolve() != root
-            or (project and Path(project).resolve() != root)):
+            or (project and not _same_checkout(root, project))):
         raise AdoptionError("Open the target conversation in the requested Git checkout.")
     args.session = target
     registry.preflight(root, args)

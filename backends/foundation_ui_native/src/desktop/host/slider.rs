@@ -64,29 +64,32 @@ pub(super) fn render(
         reason = "The normalized scale fraction is painted at GPUI pixel precision"
     )]
     let end = scale.position(range, last) as f32;
-    let track = div()
-        .relative()
-        .w_full()
-        .h_2()
-        .rounded_full()
-        .bg(rgb(0x0081_90A8))
-        .child(
-            div()
-                .absolute()
-                .left(relative(start.min(end)))
-                .w(relative((end - start).abs()))
+    let vertical = is_vertical(node);
+    let fill = div().absolute().rounded_full().bg(rgb(0x0024_57C5));
+    let track = div().relative().rounded_full().bg(rgb(0x0081_90A8));
+    let frame = view.relative().flex().items_center();
+    let extent = relative((end - start).abs());
+    let origin = relative(start.min(end));
+    let (frame, track) = if vertical {
+        (
+            frame.w_7().h_32().justify_center(),
+            track
+                .w_2()
                 .h_full()
-                .rounded_full()
-                .bg(rgb(0x0024_57C5)),
-        );
-    let frame = style::apply(
-        view.relative().flex().items_center().w_full().h_7(),
-        node,
-        &surface.utilities,
-        viewport,
-    )
-    .child(track)
-    .child(measure);
+                .child(fill.bottom(origin).h(extent).w_full()),
+        )
+    } else {
+        (
+            frame.w_full().h_7(),
+            track
+                .w_full()
+                .h_2()
+                .child(fill.left(origin).w(extent).h_full()),
+        )
+    };
+    let frame = style::apply(frame, node, &surface.utilities, viewport)
+        .child(track)
+        .child(measure);
     let frame = if grouped {
         frame
             .role(Role::Group)
@@ -119,7 +122,19 @@ pub(super) fn render(
                     }),
             )
     } else {
-        bind_thumb(frame, node, last, scale, surface, cx)
+        let handle = div()
+            .absolute()
+            .size_4()
+            .rounded_full()
+            .border_1()
+            .border_color(rgb(0x0024_57C5))
+            .bg(white());
+        let handle = if vertical {
+            handle.bottom(relative(end)).mb(px(-8.))
+        } else {
+            handle.left(relative(end)).ml(px(-8.))
+        };
+        bind_thumb(frame.child(handle), node, last, scale, surface, cx)
     };
     let targets: Rc<[DesktopNode]> = thumbs.into_iter().cloned().collect();
     bind_pointer(frame, targets, bounds, range, scale, cx).into_any_element()
@@ -156,6 +171,9 @@ fn bind_thumb(
         .aria_max_numeric_value(f64::from(range.max()))
         .aria_numeric_value_step(f64::from(range.step().get()))
         .aria_disabled(!node.is_enabled());
+    if let Some(text) = node.text().filter(|_| value == preview) {
+        thumb = thumb.aria_value(text.to_owned());
+    }
     let Some(handle) = surface.button_focus.get(&ButtonFocusKey::from(node)) else {
         return thumb;
     };
@@ -203,6 +221,7 @@ fn bind_pointer(
     scale: SliderScale,
     cx: &Context<Surface>,
 ) -> Stateful<Div> {
+    let vertical = targets.first().is_some_and(is_vertical);
     let start_targets = Rc::clone(&targets);
     let move_targets = Rc::clone(&targets);
     let release_targets = Rc::clone(&targets);
@@ -217,7 +236,8 @@ fn bind_pointer(
                 if surface.pending {
                     return;
                 }
-                let Some(fraction) = fraction_at(start_bounds.get(), event.position) else {
+                let Some(fraction) = fraction_at(start_bounds.get(), event.position, vertical)
+                else {
                     return;
                 };
                 let Some(target) = nearest(&start_targets, range, scale, fraction) else {
@@ -239,7 +259,8 @@ fn bind_pointer(
         .on_mouse_move(cx.listener(move |surface, event: &MouseMoveEvent, _, cx| {
             if let Some((key, drag)) = surface.slider_drag.as_mut() {
                 if event.dragging() && active_thumb(&move_targets, key).is_some() {
-                    if let Some(fraction) = fraction_at(move_bounds.get(), event.position) {
+                    if let Some(fraction) = fraction_at(move_bounds.get(), event.position, vertical)
+                    {
                         let before = drag.preview();
                         if drag.move_to(fraction) != before {
                             cx.notify();
@@ -254,7 +275,7 @@ fn bind_pointer(
                 release(
                     surface,
                     &release_targets,
-                    fraction_at(release_bounds.get(), event.position),
+                    fraction_at(release_bounds.get(), event.position, vertical),
                     window,
                     cx,
                 );
@@ -266,7 +287,7 @@ fn bind_pointer(
                 release(
                     surface,
                     &targets,
-                    fraction_at(bounds.get(), event.position),
+                    fraction_at(bounds.get(), event.position, vertical),
                     window,
                     cx,
                 );
@@ -306,8 +327,23 @@ fn active_thumb<'a>(nodes: &'a [DesktopNode], key: &ButtonFocusKey) -> Option<&'
         .find(|node| ButtonFocusKey::from(*node) == *key)
 }
 
-fn fraction_at(bounds: Option<Bounds<Pixels>>, position: Point<Pixels>) -> Option<f64> {
+fn is_vertical(node: &DesktopNode) -> bool {
+    node.classes()
+        .split_ascii_whitespace()
+        .any(|class| class == "slider-vertical")
+}
+
+fn fraction_at(
+    bounds: Option<Bounds<Pixels>>,
+    position: Point<Pixels>,
+    vertical: bool,
+) -> Option<f64> {
     let bounds = bounds?;
+    if vertical {
+        let height: f32 = bounds.size.height.into();
+        let offset: f32 = (bounds.bottom() - position.y).into();
+        return (height > 0.0).then(|| f64::from(offset / height));
+    }
     let width: f32 = bounds.size.width.into();
     let offset: f32 = (position.x - bounds.origin.x).into();
     (width > 0.0).then(|| f64::from(offset / width))

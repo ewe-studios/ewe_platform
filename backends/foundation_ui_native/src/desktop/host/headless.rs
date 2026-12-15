@@ -141,6 +141,7 @@ impl HeadlessDesktop {
         );
         host.0.update(|surface, _, _| {
             surface.external_links = launch.external_links.clone();
+            surface.exports = launch.exports.clone();
         });
         if launch.reduce_motion {
             host.set_reduce_motion(true);
@@ -200,8 +201,14 @@ impl HeadlessDesktop {
     /// Read the disabled flag from the accessibility node of a rendered checkbox.
     #[must_use]
     pub fn checkbox_accessibility_disabled(&self, name: &str) -> Option<bool> {
+        self.checked_control_accessibility_disabled(name)
+    }
+
+    /// Read the disabled flag from a rendered checkbox or switch accessibility node.
+    #[must_use]
+    pub fn checked_control_accessibility_disabled(&self, name: &str) -> Option<bool> {
         self.0
-            .read(|surface, _| surface.checkbox_disabled.borrow().get(name).copied())
+            .read(|surface, _| surface.checked_control_disabled.borrow().get(name).copied())
     }
 
     /// Read the text painted in place of a named image that cannot load.

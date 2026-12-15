@@ -19,6 +19,7 @@ mod message;
 mod order;
 mod panels;
 mod settings;
+pub mod table_export;
 mod visuals;
 mod workspace;
 

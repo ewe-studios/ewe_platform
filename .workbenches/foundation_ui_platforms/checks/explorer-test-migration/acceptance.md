@@ -1,0 +1,100 @@
+# Explorer acceptance inventory
+
+This inventory records assertions visible in the source.
+It gives migration locations and preserves coverage for each host and delivery mode.
+Run evidence belongs to the case record.
+
+[Package targets]: ../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml
+[Acceptance module]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/mod.rs
+[Shared control target]: ../../../../backends/foundation_ui/examples/component_explorer/tests/controls_spec.rs
+[Apple mobile target]: ../../../../backends/foundation_ui/examples/component_explorer/ios/component_explorer.xcodeproj/project.pbxproj
+[Continuous integration (CI) registration]: ../../../../ci/packages.toml
+
+The [package targets] register the [acceptance module], the dedicated desktop runner, and the [shared control target].
+The [CI registration] enables the dedicated and shared desktop targets with the desktop acceptance feature.
+The acceptance module gates Android and overlap cases separately.
+The [Apple mobile target] registers the Swift cases.
+
+## Language and native desktop
+
+| Source and registrations | Host and delivery | User outcome and numbered story | Separate evidence |
+| --- | --- | --- | --- |
+| [browser.rs], language cases | Chromium, Local and Server | 01 Read in my language. Focused File survives language and list changes. Missing terms fall back. Japanese count order and private names survive. | Browser focus and language direction. Catalog return restores the named story. Server also checks document isolation and focus loss when a command becomes disabled. |
+| [android.rs], seven named cases in each mode | Dedicated Android emulator, Local and Server | 01. Focused command, missing command, updated list, concurrent list, photo order, private name and missing counter. | Native focus, menu activation and Arabic bounds. The registration test compares case names with the source table. |
+| [LanguageUITests.swift], language and keyboard cases | Apple mobile, Local and Server | 01. The same seven language outcomes and keyboard use of the translated command. | Verify platform focus and input on Apple mobile. |
+| [LanguageUITests.swift], VoiceOver and held reply cases | Apple mobile, Local and Server | 01 and 42 Speech. VoiceOver reads the French command. A held reply announces the focused command only. | Accessibility identifiers, speech observations and reply gating belong to the Apple test boundary. |
+| [desktop.rs], local and server | Native desktop, Local and Server | 01. Preserve the command, translated labels, private names, counter order and fallback. Keep focus through list and language changes. | Native accessible text and same-window position check 58 Layout Direction. Enter activates the command once. |
+| [desktop.rs], stories-scroll, and [catalog.rs], stories scroll | Native desktop Local; Chromium Server | 74 Scroll. Reach the final Message story and return to the Stories catalog. | Desktop and browser scrolling are separate host observations of the same outcome. |
+| [desktop components] | Native desktop, Local and Server | 10 Switch and 26 Settings. Change product updates and keep disabled settings from accepting changes. | Native focus, action availability and accepted count. Browser also reads checked state through page attributes. |
+| [desktop forms] | Native desktop, Local and Server | 28 Input, 31 Number Input, 35 Form. Reject invalid order quantities and keep entered values. Corrected submission succeeds. | Native keyboard focus, draft values and accepted count. The browser separately checks request counts and field identity. |
+| [desktop overlap], [desktop runner], [browser overlap], [browser Local overlap] | Native desktop and Chromium, Local and Server fixtures as applicable | 01. Preserve both translated command and refreshed list when replies arrive in either order. Desktop Server runs French and Arabic. | Reply order, held probe release, and local delivery failure checks belong to integration. Keep both browser delivery fixtures and the desktop transport boundary. |
+| [native overlap tests], [native overlap fixture], [local overlap preparation], [browser focus fixture] | Fixture services and drivers | Support 01. The probe service confirms held calls return before the action and progress with two blocked reads. | Integration and setup. Serving the fixture and preparing a browser build do not establish acceptance. |
+| [desktop review] | Guarded macOS, Local or Server endpoint | Captures catalog and story surfaces for visual review. | Visual evidence. The review records capture inputs and outputs separately from shared scenario assertions. |
+
+The seven language cases share outcomes across Chromium, Android, Apple mobile and native desktop.
+Their host registrations provide complementary evidence for accessibility, input and layout.
+Keep the held reply cases for explicit concurrent delivery. The sequential concurrent-list example does not establish both reply orders.
+
+## Browser workflow cases
+
+All cases use Chromium. Shared workflow registrations use Local and Server unless the table says Server only.
+Page identity, request counts and rendering measurements are separate from the user outcome.
+
+| Source | User outcomes and story | Separate evidence or mapping gap |
+| --- | --- | --- |
+| [catalog.rs], catalog and checkbox workflow | 07 Checkbox and 26 Settings. Change selection, visit settings, return to Checkbox, and use the restored example. | Catalog search, empty results, locale and focus persist. Catalog navigation spans 73 Navigation Stack. |
+| [catalog.rs], footer hit target, Server only | 49 Link and 73 Navigation Stack. Open Gallery detail from the footer at wide and phone widths. | One pointer target and footer hit testing are browser integration assertions. |
+| [collection.rs], long, empty and insert | 60 Virtual List, 92 Empty. Keep Row 50 selected after scrolling and after insertion. Select Row 51. Explain an empty list. | Rendered row count and selected-row attributes complement the visible selection. |
+| [interrupt.rs], interrupted task cases | 79 Dialog, 51 Live Region and 86 Progress. Stop or finish the task once and return to the draft. | Focus return, draft identity and status reporting have separate assertions. No numbered record names the complete task workflow. |
+| [message.rs], retry, remove and held retry | 77 Attachment, 82 Message and 83 Message Scroller. Retry succeeds once. Removal clears the attachment. A pending retry cannot restore a removed attachment. | Draft value remains editable across view replacement. Draft identity checks distinguish replacement from a local patch. Held reply gating belongs to integration. |
+| [order.rs], order validation | 31 Number Input and 35 Form. Reject bad quantities, preserve both draft values, and accept a corrected order once. | Request count in Server delivery and stable field identity are integration evidence. |
+| [settings.rs], product updates and translated settings | 10 Switch and 26 Settings. Change selection and accepted count. Reset restores defaults. Locked settings reject changes. 01 covers translated labels. | The repeated setting workflow overlaps desktop components and catalog return. Stable identity, disabled attributes and Server dispatch counts are complementary. |
+| [visuals.rs], next, descriptions and recovery | 101 Carousel and 104 Image. Move through images, read the current description and recover from an unavailable image. | Browser load and decode state, image metadata and capture are separate checks. |
+| [workspace.rs], return, overflow and narrow | 69 Tabs and 22 Popup Menu. Return to the saved notes, select an overflow tab once and keep the current selection when the narrow layout moves it into overflow. | Retained draft identity and narrow layout are complementary checks. |
+
+## Shared desktop control cases
+
+The [shared control target] uses one specification per row.
+Each specification has Local and signed Server desktop registrations.
+The linked source lists the complete case names. Keep the registered outcomes while migrating overlapping desktop checks.
+
+| Source | Numbered story | Observations and related evidence |
+| --- | --- | --- |
+| [Alert] | 75 Alert | Dismiss once, reject a repeated dismissal, preserve other banners, restore a banner, keep notice text, read severities and compare sizes. Readable labels and native size checks are distinct. |
+| [Keyboard Hint] | 18 Kbd | Preserve punctuation, Escape, modifier names, literal labels and outline hints. The preview shows three distinct shortcuts. Hint text does not establish that a shortcut executes. |
+| [Pagination] | 14 Pagination | Update the large result set once, keep disabled Page Four, return to the preceding page, and advance the compact example. |
+| [Rating] | 12 Rating | Reflect the new rating in green, reject changing the locked rating, lower a rating, change green independently, and keep values when stars resize. |
+| [Select] | 15 Select | Search, confirm, reopen to read selection, reject locked activation, clear, preserve groups, compare width, keep title and summary, read empty state, select region, resize and reset. See the [Select review](../desktop-select-review/check.md) for individual cases and open product gaps. |
+| [Tag] | 106 Tag | Read the same labels across variants, preserve the custom label, check shape and color examples, and keep Danger across sizes. Text and appearance are separate observations. |
+| [Tooltip] | 91 Tooltip | Removing the button offers Restore. Restoring the button brings back Remove Me. Hover delay, placement and spoken description need separate evidence. |
+
+[browser.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/browser.rs
+[android.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/android.rs
+[LanguageUITests.swift]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/ios/LanguageUITests.swift
+[desktop.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/desktop.rs
+[desktop components]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/desktop/components.rs
+[desktop forms]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/desktop/forms.rs
+[desktop overlap]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/desktop/overlap.rs
+[desktop runner]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/desktop/runner.rs
+[desktop review]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/desktop/review.rs
+[browser overlap]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/overlap.rs
+[browser Local overlap]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/local_overlap.rs
+[native overlap tests]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/native_server_overlap.rs
+[native overlap fixture]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/fixtures/native_server_overlap.rs
+[local overlap preparation]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/fixtures/prepare_local_overlap.py
+[browser focus fixture]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/focus_fixture.rs
+[catalog.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/catalog.rs
+[collection.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/collection.rs
+[interrupt.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/interrupt.rs
+[message.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/message.rs
+[order.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/order.rs
+[settings.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/settings.rs
+[visuals.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/visuals.rs
+[workspace.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workspace.rs
+[Alert]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs
+[Keyboard Hint]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/kbd/spec.rs
+[Pagination]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/spec.rs
+[Rating]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/rating/spec.rs
+[Select]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/select/spec.rs
+[Tag]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tag/spec.rs
+[Tooltip]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tooltip/spec.rs

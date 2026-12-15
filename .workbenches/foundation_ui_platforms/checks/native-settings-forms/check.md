@@ -30,4 +30,4 @@ Set `RUNNER_TEMP` to a short private path for the Wayland socket.
 Both runs must print the Settings and Forms receipts for Local and Server modes.
 Each process must exit with status zero.
 
-[Settings evidence](../../stories/02-choose/evidence.md) · [Forms evidence](../../stories/03-enter/evidence.md)
+[Settings evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/evidence.md) · [Forms evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/evidence.md)

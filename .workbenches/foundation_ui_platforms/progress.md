@@ -1,5 +1,69 @@
 # Progress
 
+## Desktop observations
+
+The native inspection interface returns all visible matches by name prefix and role.
+A desktop test can read the selected state, disabled state and client bounds.
+Six inspection tests pass on macOS. Linux opens Alert and Button in both modes with the updated driver.
+The Windows observer still needs native execution. The route checks do not establish component behavior.
+
+## Implementation approval on 15 December 2026
+
+The owner approves the component plans at `6f5ccc749`. The agreed order starts with existing test corrections.
+The first assignments cover the desktop route, collection observations, Select, Alert, Tag and isolated job registration.
+Check the 354 feature documents against the lock before delivery. Keep the product changes behind the test review.
+
+## Kit visual standard
+
+Use only the [Kit reference set](design/explorer-review/reference/) for expected component appearance.
+The workbench removes 632 Foundation Explorer screenshots. The 138 current Kit images retain their original contents.
+Each component has a visual check and a file list with checksums.
+On macOS, the [visual check](checks/visual-reference/check.md) and [story check](checks/story-coverage/check.md) report zero problems.
+The checks cover 84 dedicated panels and 26 shared examples. Eight stories have no matching image.
+App Menu Bar, Speech Indicator, Speech Waveform, Window Border, Navigation Stack, History, Touch Selection and Inspector need visual evidence.
+File validity does not establish visual agreement with a running product.
+
+## Story verification on 15 December 2026
+
+Five writers complete 118 new component stories. Story 01 keeps its text, features and plans.
+Three links in its supporting index now point to the replacement stories.
+The new records contain 354 feature documents, 497 written scenarios, 354 proposed plans and 118 story checks.
+The [coverage check](checks/story-coverage/check.md) passes on the Mac with Python 3.
+Run `python3 -B checks/story-coverage/check.py` from this workbench.
+The check covers 82 Base modules, 87 Component modules, 45 showcase examples and 84 gallery registrations.
+The Component count includes inline actions. Shared examples do not require a separate gallery registration.
+The local document links resolve. Source coverage does not establish host behavior.
+The earlier desktop observation failure remains open.
+
+## One story per component
+
+Story 01 keeps the original internationalization requirements.
+The owner requests a separate numbered story for each component. Five writers share the same checkout.
+The three features cover Base behavior, the styled component and the gallery example.
+Use the [assignment plan](tasks/01-component-stories/task.md) and the [source map](source-map.md).
+The owner approves implementation after this writing phase.
+The [test plan](plans/component-explorer.md#correct-existing-tests-first) keeps existing test corrections ahead of product changes.
+The inventory includes five Cargo targets and the Apple mobile test target.
+The owner requests one shared specification across surfaces. The revised plan classifies each assertion before migration.
+The read-only review counts 217 headless test declarations. No test files move during planning.
+The first Linux run stops at the isolated display check. It gives no component result.
+The retry uses the required marker. A concurrent check shares the accessibility service and invalidates the full results.
+Two clean Linux runs use separate runtime directories and displays. Each runs one Alert example.
+Local and signed Server both stop at `panel-description` after the route press. Neither reaches the Alert action.
+[Issue 2498](https://github.com/ewe-studios/ewe_platform/issues/2498) tracks this blocker.
+Dark Tower keeps the logs in `~/EweStore/foundation_ui/desktop-baseline-20ca03c41.94wuy8/`.
+
+## 15 December 2026 — New desktop acceptance tests
+
+Use the [specification-by-example writing rules](WORKBENCH.md#skills) for all new desktop acceptance tests.
+The correction plan above replaces the earlier instruction to defer existing tests.
+The [Select example](checks/explorer-coverage/02-settings.md#select) requires a visible choice and a separate locked case.
+
+The macOS runner lists 112 tests across seven controls in `controls-spec-native-list-observer.log`.
+Each mode lists 56 tests. Local runs actions on the computer. Signed Server sends signed requests to a service.
+The list includes 28 Alert, 18 [keyboard hint](checks/desktop-kbd-review/progress.md), 8 Pagination, 10 Rating, 28 Select, 16 Tag and 4 Tooltip tests.
+The runner did not execute these tests. The next check runs them on an isolated desktop.
+
 ## 13 December 2026
 
 The owner approves a new worktree, workbench and implementation.
@@ -27,7 +91,7 @@ The compiled output keeps sorted keys. Restoring the inputs restores the origina
 The source map check passes for eight stories, 28 scenarios, 83 Kit panels and 45 Base examples.
 Automatic template extraction needs the shared classifier and a matching consumer proof.
 
-[Change a setting](stories/02-choose/STORY.md) has [Rust cases](../../backends/foundation_ui_native/tests/acceptance/choose/desktop.rs) for an enabled switch and a locked switch.
+[Change a setting](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/STORY.md) has [Rust cases](../../backends/foundation_ui_native/tests/acceptance/choose/desktop.rs) for an enabled switch and a locked switch.
 The cases check the Foundation frame, the change action and the named update on macOS.
 The Android core and Swift renderer tests check disabled and duplicate change requests.
 [Headless Chrome](checks/chrome-switch/check.md) checks Tab, Space, touch, focus, accessible state and the locked switch.
@@ -343,14 +407,14 @@ The standard WebAssembly build completes. All five headless Chromium tests pass 
 The browser checks cover Local and Server delivery, pointer and Space input, reset, French labels, and two independent tabs.
 Both Switch checks pass in the combined run. An earlier Local Switch check finished its assertions before Chromium returned status 2.
 The pinned Kit source check passes for eight stories, 28 scenarios, and 62 documents.
-[Settings evidence](stories/02-choose/evidence.md)
+[Settings evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/evidence.md)
 
 ## Correct a quantity in Component Explorer
 
 The form cases use the shared `TextInput` and whole-number parser.
 They update the named feedback and keep the draft fields mounted.
 The desktop-enabled Rust integration suite passes 18 checks. The two form cases pass headless Chromium in Local and Server modes.
-[Form evidence](stories/03-enter/evidence.md)
+[Form evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/evidence.md)
 
 ## Keep a workspace selected
 
@@ -358,7 +422,7 @@ Component Explorer has return, overflow and narrow workspace cases.
 The selected key stays independent of the printed order. The note field keeps its identity during a tab change.
 Eight Base tests and 20 desktop-enabled integration tests pass. The standard browser build includes the Explorer stylesheet.
 Both Chromium modes pass in the combined run. Earlier runs finished their assertions before Chromium returned status 2 on close.
-[Workspace evidence](stories/04-navigate/evidence.md)
+[Workspace evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/evidence.md)
 
 ## Keep a selected row while its page changes
 
@@ -366,7 +430,7 @@ Component Explorer has long, empty, and insertion collection cases.
 A named subtree replacement clears disposed row handles and keeps the other controls mounted.
 Ten Base tests, 19 Explorer Rust integration tests and the focused runtime replacement test pass on macOS.
 Headless Chromium passes the three collection cases in each delivery mode.
-[Collection evidence](stories/05-inspect/evidence.md)
+[Collection evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/evidence.md)
 
 ## Browse charts, keep a draft, and recover an attachment
 
@@ -390,7 +454,7 @@ An earlier combined run reaches the scenario assertions in all 17 checks. Six ch
 The final standard build passes all 17 headless Chromium checks on macOS.
 It verifies the caption stays visible after the failed image load in Local and Server modes.
 [Browser shutdown issue #2272](https://github.com/ewe-studios/ewe_platform/issues/2272)
-See the [image evidence](stories/06-understand/evidence.md), [dialog evidence](stories/07-interrupt/evidence.md) and [attachment evidence](stories/08-edit/evidence.md).
+See the [image evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/06-understand/evidence.md), [dialog evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/evidence.md) and [attachment evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/08-edit/evidence.md).
 
 ## Story 01 desktop overlap verification
 
@@ -439,7 +503,7 @@ The legacy export example passes its Rust documentation test.
 ## Explorer demonstration plan
 
 The owner agrees to keep eight stories and add 84 demonstrations.
-On 14 December 2026 the owner answers “yes” to approval of the [plan](stories/04-navigate/plans/01-outcome-explorer.md) and implementation.
+On 14 December 2026 the owner answers “yes” to approval of the [plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) and implementation.
 Commit `84d89d418` contains the reviewed plan and layouts. Work starts with navigation and Checkbox.
 The proposal preserves 28 workflow cases. No new panel has a verification result from this review.
 
@@ -462,3 +526,21 @@ Native adaptive layout, focus, scroll, and remaining platform checks are open.
 The [coverage checklist](checks/explorer-coverage/README.md) tracks all 84 panel keys and 28 workflow routes.
 It maps 385 reference sections, 15 directly composed panels, and 38 Chart cards.
 The first checks cover the verified Calendar and Button differences. Each row remains open until it has matching behavior and visual evidence.
+
+## 15 December 2026 — Correct Explorer tests
+
+The owner approves the [component plan](plans/component-explorer.md). The lock check covers 354 feature documents.
+The [catalog check](checks/desktop-navigation/check.md) passes four Linux route and preview tests.
+Three of fourteen representative acceptance cases pass. Both Local Select cases pass in a separate run.
+[Signed Select](https://github.com/ewe-studios/ewe_platform/issues/2508) still times out after navigation.
+[Rating, Pagination and Tooltip](https://github.com/ewe-studios/ewe_platform/issues/2509) need example changes.
+The test review precedes product changes.
+
+The [independent inventory review](checks/explorer-test-migration/review.md) confirms [217 simulated desktop cases](checks/explorer-test-migration/headless.md).
+It identifies mixed assertions and grouped host cases. The [acceptance](checks/explorer-test-migration/acceptance.md) and [integration](checks/explorer-test-migration/integration.md) records identify their current owners.
+The Mac compile check passes for [Select](checks/desktop-select-review/check.md), [Alert and Tag](checks/desktop-alert-tag-review/check.md).
+Eleven controlled comparisons pass. Live examples remain incomplete.
+
+The desktop jobs now include `controls_spec`. Each job runs one test thread.
+The Linux runner marks the isolated display after setup. Shell fixtures and 24 planner tests pass.
+The plan includes Linux, macOS and Windows. Hosted execution remains open under [issue 2493](https://github.com/ewe-studios/ewe_platform/issues/2493).

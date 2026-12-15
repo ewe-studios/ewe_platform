@@ -62,16 +62,36 @@ The Mac reports high load. This run stops before Server mode.
 See `first-live.log` and `missing-counter-timeout.png`.
 
 The final driver gives every mode and case a separate result.
-All 14 live results still need a complete replay with this driver.
+An early replay starts while Android is still starting system services.
+The emulator reports 12 stalled processes or operations. The system warning covers the application.
+The operator stops the run. One live check passes. The remaining 13 fail or lose the device.
+See `final-live.log` and `system-load.log`.
+
+A fresh boot reports two stalled services before Explorer starts.
+The operator waits for the launcher to settle, then checks three consecutive accessibility reports.
+The default parallel runner completes all 14 live cases and the registration check in 305.47 seconds.
+The time limits stay unchanged. No new system warning occurs during the tests.
+See `clean-live.log`, `boot-earlier.log` and `postrun-warning.log`.
+
+| Case | Local | Server |
+| --- | --- | --- |
+| Keep command focus, switch direction and open once | Pass | Pass |
+| Keep the original command when its translation is missing | Pass | Pass |
+| Keep the translation after a file update | Pass | Pass |
+| Keep the updated list after the language change | Pass | Pass |
+| Show the Japanese counter and selected picture | Pass | Pass |
+| Keep the private name with braces | Pass | Pass |
+| Keep the original counter when its translation is missing | Pass | Pass |
+
 The ordered refresh case checks the ordinary application.
 Separate earlier checks verify [Local overlap](../android-local-mounted.md) and [Server overlap](../android-server-mounted.md).
 
 ## Speech evidence
 
-The rebuilt Server application exposes Fichier with the French language tag `fr`.
-The separate device probe reads the installed application. See `live-span-server.log`.
+Both rebuilt applications expose Fichier with the French language tag `fr`.
+The separate device probe reads the installed applications. See `live-span-local.log` and `live-span-server.log`.
 The English-primary emulator still selects the English voice for the seven-character command in the default profile.
 The TalkBack speech display shows Fichier. The language of the speech engine remains a separate result.
-See `speech-server-tab2.log` and `french/speech-server-tab2.png`.
+See `speech-local-tab2.log`, `speech-local-tab2.png`, `speech-server-tab2.log` and `french/speech-server-tab2.png`.
 The [earlier French-primary test](../progress.md#android-speech) uses the French voice in both modes.
 The operator restores the original English language and speech settings after the checks.

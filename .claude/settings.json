@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -B \"$(git rev-parse --show-toplevel)/.agentbench/tools/letsagent.py\" hook --harness claude"
+            "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness claude"
           }
         ]
       }
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -B \"$(git rev-parse --show-toplevel)/.agentbench/tools/letsagent.py\" hook --harness claude"
+            "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness claude"
           }
         ]
       }
@@ -37,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -B \"$(git rev-parse --show-toplevel)/.agentbench/tools/letsagent.py\" hook --harness claude"
+            "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness claude"
           }
         ]
       }
@@ -47,7 +47,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -B \"$(git rev-parse --show-toplevel)/.agentbench/tools/letsagent.py\" hook --harness claude"
+            "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness claude"
           }
         ]
       }
@@ -57,7 +57,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -B \"$(git rev-parse --show-toplevel)/.agentbench/tools/letsagent.py\" hook --harness claude"
+            "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness claude"
           }
         ]
       }
@@ -67,7 +67,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -B \"$(git rev-parse --show-toplevel)/.agentbench/tools/letsagent.py\" hook --harness claude"
+            "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness claude"
           }
         ]
       }
@@ -77,7 +77,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -B \"$(git rev-parse --show-toplevel)/.agentbench/tools/letsagent.py\" hook --harness claude"
+            "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness claude"
           }
         ]
       }
@@ -87,7 +87,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -B \"$(git rev-parse --show-toplevel)/.agentbench/tools/letsagent.py\" hook --harness claude"
+            "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness claude"
           }
         ]
       }
@@ -97,7 +97,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -B \"$(git rev-parse --show-toplevel)/.agentbench/tools/letsagent.py\" hook --harness claude"
+            "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness claude"
           }
         ]
       }

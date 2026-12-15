@@ -43,3 +43,11 @@ The test thread stops the application after success or a failed assertion.
 It then releases the loopback server.
 The executor can report an already-ready signal during device input.
 [Issue 613](https://github.com/ewe-studios/ewe_platform/issues/613) records this warning.
+
+## Emulator readiness
+
+The Android boot flag can appear while startup services still block input.
+During one replay, Android reports a frozen system interface before Explorer starts.
+Wait for the launcher to keep focus across three consecutive accessibility reports.
+Check the Android event log for new system warnings before and after the test.
+The next complete replay passes with the original time limits.

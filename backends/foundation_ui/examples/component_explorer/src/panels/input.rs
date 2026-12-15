@@ -1,6 +1,7 @@
 //! Submit a controlled text draft through the public `TextInput`.
 
 mod content;
+mod layout;
 mod menus;
 mod tokens;
 
@@ -44,6 +45,7 @@ const SUBMISSIONS: &str = "input-submission-count";
 
 #[derive(Debug, Default)]
 pub(super) struct State {
+    size: layout::Size,
     menus: menus::State,
     tokens: tokens::State,
     draft: String,
@@ -285,7 +287,7 @@ pub(super) fn render<const SERVER: bool>(
     let appearances = desktop.then(|| appearances(ctx));
     let formats = desktop.then(|| formats::<SERVER>(state, ctx, &action));
     let states = desktop.then(|| states::<SERVER>(state, ctx, &action));
-    foundation_ui_runtime::html! {
+    let body = foundation_ui_runtime::html! {
         <Stack id="input-sample" align="start" spacing="12">
             <Text>{label}</Text>{input}
             <Text id={STATUS}>{status}</Text>
@@ -297,6 +299,11 @@ pub(super) fn render<const SERVER: bool>(
             {focus}
             {formats}{states}{appearances}{content}{tokens}{menus}{reset}
         </Stack>
+    };
+    if desktop {
+        layout::wrap::<SERVER>(body, state.size, ctx, &action)
+    } else {
+        body
     }
 }
 
@@ -307,6 +314,9 @@ fn submit<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Input")?;
+        if let Some(result) = layout::apply::<SERVER, _>(site, ctx, document, event) {
+            return result;
+        }
         if let Some(result) = menus::apply::<SERVER, _>(site, ctx, document, event) {
             return result;
         }

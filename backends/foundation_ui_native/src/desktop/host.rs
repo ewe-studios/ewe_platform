@@ -31,6 +31,7 @@ mod image;
 mod layout_input;
 mod overlay_input;
 mod popup;
+mod progress;
 mod push;
 mod rich_label;
 mod route_history;
@@ -85,6 +86,7 @@ pub struct LaunchAssets {
     image_paths: Option<ImagePathLookup>,
     server_image_paths: Option<ImagePathLookup>,
     external_links: ExternalLinks,
+    exports: Exports,
     system_menus: Option<Vec<gpui::Menu>>,
     reduce_motion: bool,
     route_history_capacity: NonZeroUsize,
@@ -94,6 +96,9 @@ pub struct LaunchAssets {
 }
 
 type ExternalLinks = BTreeMap<&'static str, (&'static str, &'static str)>;
+type ExportFuture = std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send>>;
+type ExportHandler = Arc<dyn Fn(String) -> ExportFuture + Send + Sync>;
+type Exports = BTreeMap<&'static str, ExportHandler>;
 type LinkOpener = Rc<dyn Fn(&str, &gpui::App)>;
 type ImagePathLookup = Rc<dyn Fn(&str) -> Option<Arc<Path>>>;
 
@@ -112,6 +117,7 @@ impl LaunchAssets {
             image_paths: None,
             server_image_paths: None,
             external_links: BTreeMap::new(),
+            exports: BTreeMap::new(),
             system_menus: None,
             reduce_motion: false,
             route_history_capacity: route_history::DEFAULT_CAPACITY,
@@ -131,6 +137,22 @@ impl LaunchAssets {
         address: &'static str,
     ) -> Self {
         self.external_links.insert(name, (key, address));
+        self
+    }
+
+    /// Register a local export for a named control. The host starts it after a successful tap update.
+    /// The callback checks the value and writes the data on a background worker.
+    #[must_use]
+    pub fn with_export<F>(
+        mut self,
+        name: &'static str,
+        handler: impl Fn(String) -> F + Send + Sync + 'static,
+    ) -> Self
+    where
+        F: std::future::Future<Output = Result<(), String>> + Send + 'static,
+    {
+        self.exports
+            .insert(name, Arc::new(move |value| Box::pin(handler(value))));
         self
     }
 
@@ -568,6 +590,7 @@ where
                             );
                             surface.update(cx, |surface, cx| {
                                 surface.external_links = launch.external_links.clone();
+                                surface.exports = launch.exports.clone();
                                 surface.open_link =
                                     Some(Rc::new(|address, app| app.open_url(address)));
                                 surface.local_pushes = local_core.and_then(|core| {
@@ -684,8 +707,9 @@ struct Surface {
     #[cfg(feature = "desktop-headless-tests")]
     measured_bounds: headless::MeasuredBounds,
     #[cfg(feature = "desktop-headless-tests")]
-    checkbox_disabled: std::cell::RefCell<BTreeMap<String, bool>>,
+    checked_control_disabled: std::cell::RefCell<BTreeMap<String, bool>>,
     external_links: ExternalLinks,
+    exports: Exports,
     open_link: Option<LinkOpener>,
     #[cfg(feature = "desktop-headless-tests")]
     painted_plots: drawing::PaintedPlots,
@@ -751,8 +775,9 @@ impl Surface {
             #[cfg(feature = "desktop-headless-tests")]
             measured_bounds: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
-            checkbox_disabled: std::cell::RefCell::default(),
+            checked_control_disabled: std::cell::RefCell::default(),
             external_links: BTreeMap::new(),
+            exports: BTreeMap::new(),
             open_link: None,
             #[cfg(feature = "desktop-headless-tests")]
             painted_plots: Rc::default(),
@@ -859,6 +884,20 @@ impl Surface {
                 self.overlay_input.wait_for_close(anchor, pane);
             }
         }
+        let export = (event.event_name == "tap" && !self.exports.is_empty())
+            .then(|| find_node_id(self.view.root(), event.node_id))
+            .flatten()
+            .filter(|node| {
+                node.is_enabled()
+                    && !node.is_hidden()
+                    && super::keyboard::has_class(node, "local-export")
+                    && node
+                        .tap_action()
+                        .is_some_and(|(action, _)| action == reference)
+                    && node.value() == Some(event.value.as_str())
+            })
+            .and_then(|node| self.exports.get(node.name()?))
+            .map(|handler| (handler.clone(), event.value.clone()));
         let link = self.link_address(&reference, &event);
         let clipboard_value = (event.event_name == "tap")
             .then(|| find_node_id(self.view.root(), event.node_id))
@@ -898,6 +937,20 @@ impl Surface {
                     Ok(()) => {
                         if origin.is_some() {
                             surface.focus_origin = origin;
+                        }
+                        if let Some((handler, value)) = export {
+                            let task = cx.background_executor().spawn(handler(value));
+                            cx.spawn_in(window, async move |surface, cx| {
+                                if let Err(message) = task.await {
+                                    let _closed = surface.update_in(cx, |surface, _, cx| {
+                                        if surface.is_mounted() {
+                                            surface.error = Some(message);
+                                            cx.notify();
+                                        }
+                                    });
+                                }
+                            })
+                            .detach();
                         }
                         if let (Some(address), Some(open)) = (link, &surface.open_link) {
                             open(address, cx);
@@ -1352,10 +1405,17 @@ impl Surface {
             .then(|| viewport::capture(self.view.root(), &self.scroll_handles));
         let picker_origin = focused.filter(|&id| self.view.owns_picker_focus(id));
         let previous_form_focus = form_input::requested_focus(self.view.root());
+        let loading = popup::loading(self);
+        let previous_progress = progress::pending(self);
         self.view.apply(update, mount)?;
         if let Some(target) = form_input::requested_focus(self.view.root())
             .into_iter()
-            .find(|target| !previous_form_focus.contains(target))
+            .filter(|target| !previous_form_focus.contains(target))
+            .min_by_key(|target| {
+                // An open popup can request focus before the enclosing page does.
+                !find_node_id(self.view.root(), *target)
+                    .is_some_and(|node| super::keyboard::has_class(node, "popup-initial-focus"))
+            })
         {
             self.requested_form_focus = Some(target);
         }
@@ -1369,6 +1429,8 @@ impl Surface {
             .extend(self.route_history.restore(self.view.root(), routes_before));
         self.popups = self.view.popup_index();
         self.overlay_input.retain_anchors(&self.popups);
+        popup::schedule_load(self, loading, window, cx);
+        progress::schedule(self, previous_progress, window, cx);
         self.color_preview = self
             .color_preview
             .take()
@@ -1554,7 +1616,7 @@ impl Render for Surface {
         #[cfg(feature = "desktop-headless-tests")]
         self.measured_bounds.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
-        self.checkbox_disabled.borrow_mut().clear();
+        self.checked_control_disabled.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.painted_plots.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
@@ -1985,10 +2047,19 @@ fn element(
                 .border_color(gpui::rgb(0x0077_6985))
                 .p_2()
                 .child(content);
+            let overlay = if super::keyboard::has_class(popup, "popup-primary") {
+                overlay
+                    .bg(gpui::rgb(0x003B_53D1))
+                    .text_color(gpui::white())
+                    .rounded(gpui::rems(0.1875))
+                    .shadow_2xl()
+            } else {
+                overlay
+            };
             let overlay = overlay_input::pane(overlay, popup, cx).into_any_element();
             #[cfg(feature = "desktop-headless-tests")]
             let overlay = headless::measure(surface, popup, overlay);
-            Some(overlay)
+            Some(popup::Placement::new(popup, overlay))
         })
         .collect();
     Some(popup::attach(trigger, popups, direction))
@@ -2079,7 +2150,7 @@ fn element_content(
         view = view.bg(gpui::rgb(color));
     }
     if node.kind() == NodeKind::RADIO {
-        return Some(render_radio(view, node, surface, viewport, cx));
+        return Some(render_radio(view, node, surface, viewport, direction, cx));
     }
     if let Some(axis) = layout_input::splitter_axis(node) {
         return Some(layout_input::splitter(view, node, axis, surface, cx));
@@ -2975,6 +3046,24 @@ fn element_content(
             scroll.child(content)
         };
         if let Some(handle) = surface.scroll_handles.get(&node.id()) {
+            let scroll = if virtual_viewport.is_some() {
+                let rows = handle.clone();
+                scroll
+                    .restrict_scroll_to_axis()
+                    .on_scroll(move |event, window, cx| {
+                        // The native scroll listener applies the delta before this callback.
+                        // Only pass the wheel to the parent when the rows cannot move.
+                        let dy = event.delta.pixel_delta(window.line_height()).y;
+                        let lower = -rows.max_offset().y;
+                        let after = rows.offset().y;
+                        let before = after - dy;
+                        if before.clamp(lower, px(0.)) != after.clamp(lower, px(0.)) {
+                            cx.stop_propagation();
+                        }
+                    })
+            } else {
+                scroll
+            };
             let scroll = scroll.track_scroll(handle).into_any_element();
             let scroll = if let Some(bars) = bars {
                 scrollbar::attach(scroll, bars, handle.clone(), node, surface, cx)
@@ -3023,6 +3112,13 @@ fn element_content(
         view
     };
     let view = style::layout(view, node, &surface.utilities, viewport);
+    let view = if super::keyboard::has_class(node, "popup-boundary") {
+        view.overflow_hidden()
+    } else if super::keyboard::has_class(node, "popup-tip") {
+        popup::arrow(view, node)
+    } else {
+        view
+    };
     let view = carousel_input::attach(view, node, cx);
     if let Some(region) = node.name().and_then(|name| surface.regions.get(name)) {
         return Some(view.child(region.surface.clone()).into_any_element());
@@ -3112,7 +3208,21 @@ fn render_switch(
         },
         dark: viewport.dark,
     };
-    let control = style::apply(presentation.render(), node, &surface.utilities, viewport);
+    let control = style::apply(
+        presentation.render_with_classes(node.classes()),
+        node,
+        &surface.utilities,
+        viewport,
+    );
+    #[cfg(feature = "desktop-headless-tests")]
+    if let Some(name) = node.name() {
+        let mut accessible = accesskit::Node::new(Role::Switch);
+        gpui::Element::write_a11y_info(&control, &mut accessible);
+        surface
+            .checked_control_disabled
+            .borrow_mut()
+            .insert(name.to_owned(), accessible.is_disabled());
+    }
     bind_checked_control(control, node, node.switch_action(), surface, cx)
 }
 
@@ -3234,7 +3344,7 @@ fn render_checkbox(
         let mut accessible = accesskit::Node::new(Role::CheckBox);
         gpui::Element::write_a11y_info(&control, &mut accessible);
         surface
-            .checkbox_disabled
+            .checked_control_disabled
             .borrow_mut()
             .insert(name.to_owned(), accessible.is_disabled());
     }
@@ -3307,6 +3417,7 @@ fn render_radio(
     node: &DesktopNode,
     surface: &Surface,
     viewport: style::Viewport,
+    direction: DesktopDirection,
     cx: &Context<Surface>,
 ) -> AnyElement {
     let selected = node.is_checked();
@@ -3315,9 +3426,22 @@ fn render_radio(
     } else {
         gpui::black()
     };
-    let dot = div().size_3().rounded_full().bg(outline);
+    let has = |class| super::keyboard::has_class(node, class);
+    let (diameter, font) = if has("radio-size-xsmall") {
+        (12., Some(12.))
+    } else if has("radio-size-small") {
+        (14., Some(14.))
+    } else if has("radio-size-medium") {
+        (16., Some(14.))
+    } else if has("radio-size-large") {
+        (18., Some(16.))
+    } else {
+        (20., None)
+    };
+    let dot = div().size(px(diameter * 0.6)).rounded_full().bg(outline);
     let indicator = div()
-        .size_5()
+        .size(px(diameter))
+        .flex_none()
         .flex()
         .items_center()
         .justify_center()
@@ -3339,8 +3463,37 @@ fn render_radio(
         Toggled::False
     })
     .aria_disabled(!node.is_enabled())
-    .child(indicator)
-    .children(node.label().map(str::to_owned));
+    .child(indicator);
+    if let Some(font) = font {
+        radio = radio.text_size(px(font));
+    }
+    if let [details] = node.children() {
+        if let Some(description) = details.text() {
+            radio = radio.aria_description(description.to_owned());
+        }
+        let lines = div()
+            .flex()
+            .flex_col()
+            .children(node.label().map(str::to_owned))
+            .child(
+                div()
+                    .text_xs()
+                    .opacity(0.75)
+                    .children(element(details, surface, viewport, direction, cx)),
+            );
+        radio = radio.child(lines);
+    } else {
+        radio = radio.children(node.label().map(str::to_owned));
+    }
+    #[cfg(feature = "desktop-headless-tests")]
+    if let Some(name) = node.name() {
+        let mut accessible = accesskit::Node::new(Role::RadioButton);
+        gpui::Element::write_a11y_info(&radio, &mut accessible);
+        surface
+            .checked_control_disabled
+            .borrow_mut()
+            .insert(name.to_owned(), accessible.is_disabled());
+    }
     let action = node.tap_action();
     if node.is_enabled() {
         radio = radio.focusable().tab_stop(true);

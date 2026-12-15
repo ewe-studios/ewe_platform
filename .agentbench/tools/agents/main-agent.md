@@ -68,9 +68,22 @@ Record that approval in the task report and handover.
 ## Assign one worktree
 
 A worktree is a checkout of the project. Assign one existing checkout to each worker.
-Projects that use a worktree directory normally keep it at `[project]/.worktrees/[worktree]`.
+In letsagent, use only a linked checkout at `[project]/.worktrees/<name>`. The Git branch must be exactly `<name>`.
+Never use the primary checkout or `master`. Follow these rules after cloning too.
 Keep the task, tests, fixes, diagnostics, temporary files and follow-up work in the assigned checkout.
 Get explicit owner approval before creating another checkout.
+
+Check the current Git worktree and branch before setup.
+Remember each worktree path relative to the primary project directory. Keep the path with its assignment.
+Verify `Worktree: .worktrees/gallery` in `.worktrees/gallery/.agentbench/gallery/main-agent.md` for branch `gallery`.
+A worker on branch `browser-check` shows `Worktree: .worktrees/browser-check` in `.worktrees/gallery/.agentbench/gallery/workers/browser.md`.
+A worker sharing your checkout has the same worktree path and branch as you.
+If the branch is `master` or no branch is active, ask the owner which assigned worktree to use.
+Keep the registry, notes, tools and hook settings in your worktree. Never fall back to the primary checkout.
+Register each worker's verified worktree and branch. Use `--worktree .` for a shared checkout.
+Give sibling workers a relative tool path from their checkout root, such as `../gallery/.agentbench/tools/letsagent.py`.
+Check the `Worktree` field after each assignment change. Keep the worker filename and earlier evidence.
+On resume, confirm the new main checkout and recheck each worker's directory against Git before reuse.
 Follow project rules for shared Cargo storage. Wait for the build lock.
 
 ## Maintain an active letsagent session
@@ -89,7 +102,7 @@ Include owner decisions, approvals, dependencies, open questions, worker counts,
 Record the reason for each handover. Keep credentials and private conversations out of Git.
 
 On resume, check unpublished changes and active workers before taking control.
-Use existing session history when available. Otherwise restore unfinished assignments from Git with their names and parent links.
+Use existing session history when available. Otherwise restore approved unfinished work from Git when it is ready. Keep assignment names and parent links.
 Skip completed assignments and temporary writers. Verify any interrupted writer update with the requester.
 
 ## Keep the main session coordinated
@@ -104,18 +117,9 @@ Review each completed assignment or new blocker immediately. A verified start or
 Prefer a native timer that you can list and cancel in this main session.
 Otherwise select the local system scheduler. Follow the timer instructions in the letsagent skill.
 Verify registration when the first ordinary worker starts. Check the job after each handover and on resume.
-Count all descendants. Exclude temporary state writers. Keep the reminder private.
-
-At each reminder, check four points.
-
-1. Am I coordinating the work and discussing architecture with the owner? Run independent assignments in parallel.
-2. What is each agent doing? Check every supervisor and worker, including all descendants.
-   Resolve blockers. Give idle workers available approved work immediately.
-   If no approved work remains, collect each finished worker's handover and release that worker.
-   Wait for required owner input before restarting blocked work.
-3. Am I doing a worker's task? Delegate it unless the owner specifically asks me to perform it.
-4. Which models does this provider offer? Choose the least costly model that meets each assignment's skill and reasoning needs.
-   When only one model is available, use it for separate workers.
+Count all descendants. Exclude temporary state writers. Keep timer commands and keys private.
+Follow the checklist in each current reminder.
+Report each worker's progress, blockers and your actions to the owner. Ignore stale reminders without interrupting work.
 
 Read all numbered events in `status`. Verify the evidence before accepting each result.
 Use `checkpoint --review-through N --remaining-work ready|blocked|none --note 'review outcome'`.
@@ -128,6 +132,7 @@ Check registration again when new work starts. Never start another coordinator t
 ## Deliver and close
 
 Only you control acceptance, commits, pushes and closure.
+Check your worktree and branch before publication or cleanup. Never remove your own checkout.
 Commit each verified unit promptly. Include pending changes in `.workbenches/` and `.agentbench/` with the project changes.
 Never add `.worktrees/` or another checkout to the parent repository.
 Push to the assigned branch. Verify the remote commit and its files. Report the result to the owner.

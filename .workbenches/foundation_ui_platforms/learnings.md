@@ -1,5 +1,53 @@
 # Findings
 
+## Window bounds
+
+The Linux accessibility root can omit its dimensions. The window manager supplies client dimensions.
+Use one coordinate system for the target and the window. A positive rectangle alone can describe an offscreen element.
+
+## Desktop route verification
+
+A search field can display the final text while the gallery keeps the old list.
+The native driver needs evidence that the requested card enters the visible window before activation.
+Waiting for each edit helps diagnose the route. It cannot prove that rapid typing works.
+[Issue 2505](https://github.com/ewe-studios/ewe_platform/issues/2505) records the rapid typing failure.
+[Issue 2506](https://github.com/ewe-studios/ewe_platform/issues/2506) records missing examples separately.
+
+## Expected appearance
+
+A valid image link can point to the product under test. The original story check only verifies the path.
+The visual check requires a Kit path, the correct panel and a matching checksum.
+Keep product observations separate from the expected appearance. Mark missing evidence explicitly.
+
+## Story ownership
+
+A source module can provide several controls. A gallery example can use several controls.
+Group each control by its outcome. Keep all three features with that control.
+The Kit revision adds RevealTabFocus to the gallery and reveal_tab_focus to Base.
+
+## Component ownership
+
+The current forms module contains several controls. NumberInput already uses TextInput and two Button instances.
+Count public components separately from source files and demonstration panels.
+
+## Test evidence
+
+The Button check combines disabled behavior with desktop paint checks.
+The input check combines a formatting rule with field property decoding.
+Classify assertions separately. A simulated host can exercise the same user outcome as a phone.
+
+A search check can miss an extra choice when the driver only requests known results.
+Read the complete visible list before checking its contents.
+A display setting alone does not isolate keyboard input. Run one case at a time on an isolated display.
+A setup failure gives no evidence about component behavior.
+Separate displays can share an accessibility service. Give each session a private runtime directory.
+
+## Index
+
+| Identifier | Topic | Unit | Date |
+| --- | --- | --- | --- |
+| [L1](#l1) | Visible selection and locked state | Story 02, Select | 15 December 2026 |
+
 ## 13 December 2026
 
 A source module can export a control, several parts, state, and events.
@@ -374,3 +422,14 @@ Use `/catalog/frame` for the interactive native catalog. The published Android p
 A registered detail and a passing outcome test verify only the exercised behavior.
 A reference section can contain several examples. Dynamic rows can also share one behavior.
 The [coverage checklist](checks/explorer-coverage/README.md) links reference settings and source labels to the audit of each distinct result.
+
+## L1
+
+Checking the stored fruit alone → a wrong label or an open locked picker can pass unnoticed.
+Check both [visible outcomes](checks/explorer-coverage/02-settings.md#select) through the [domain language](WORKBENCH.md#skills).
+
+## Check the target position before desktop input
+
+The native tree includes offscreen cards. The Alert button center was 8,449 pixels down in a 935-pixel window.
+Check the search text and the button center before clicking. A matching name alone does not prove reachability.
+[Rapid typing](https://github.com/ewe-studios/ewe_platform/issues/2505) can still leave the draft and results out of sync.

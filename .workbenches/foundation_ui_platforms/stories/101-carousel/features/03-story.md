@@ -1,0 +1,74 @@
+# Feature: Carousel — Story
+
+## Context
+
+This example tracks the ordered items and current position. Kit registers `CarouselStory` for this panel. Compare basic, custom, multiple-item and vertical controls. Test wrapping separately. Use Go to first and Go to last in Controlled.
+
+## Scenarios
+
+```gherkin
+Feature: Move through a collection
+
+  Rule: Opposite moves restore the original item away from the bounds
+
+    Scenario: B4 — I press Right on the first item
+      Given the Basic example starts on the first item
+      When I press Right on the first item
+      Then the second item and its caption appear together
+
+    Scenario: B5 — I choose Previous on the second item
+      Given the second item is current
+      When I choose Previous on the second item
+      Then the first item returns
+```
+
+## Verbs (actions)
+
+| Behaviour | Trigger | Effect |
+| --- | --- | --- |
+| B4 | I press Right on the first item | the second item and its caption appear together |
+| B5 | I choose Previous on the second item | the first item returns |
+
+## Scope
+
+The gallery owns the example data and navigation. The component supplies the visible result.
+
+## Laws
+
+L1. Opposite moves restore the original item away from the bounds.
+
+## Invariants
+
+I1. One bounded move changes the position by at most one.
+I2. Repeating an observation leaves the ordered items and current position unchanged.
+
+## Verification
+
+Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
+Check every stated result. A reviewer compares the observations with the [source index](../research/01-source.md).
+The [coverage check](../checks/01-coverage/check.md) verifies the records only.
+
+### Named acceptance checks
+
+[Explorer sections](../../../checks/explorer-coverage/06-visuals.md#carousel) · [Reference images](../research/01-source.md#reference-images)
+
+Record the actual observation and capture for each row in Local and signed Server modes.
+Compare preview and detail. Report any missing example separately.
+The observations below define expectations. They do not report product results.
+
+| Named check | Expected observation | Source |
+| --- | --- | --- |
+| 01 Basic | Press Right and then Left. One full-width slide advances and the first slide returns. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/carousel_story.rs#L162-L190) |
+| 02 Custom controls | Use Forward and Back. The original slide returns after two moves. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/carousel_story.rs#L193-L224) |
+| 03 Multiple items | Read the first row. Three of five items fit together with gaps between them. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/carousel_story.rs#L227-L252) |
+| 04 Vertical | Use Down and Up. The next slide appears below and the first returns. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/carousel_story.rs#L255-L278) |
+| 05 Looping | Choose Next on the last slide. The first slide appears. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/carousel_story.rs#L281-L300) |
+| 06 Controlled | Use Go to last and Go to first. The reported position follows each selection. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/carousel_story.rs#L303-L351) |
+
+## Code layout
+
+See the [proposed plan](../plans/03-story.md) for the test and production boundaries.
+
+## Implementation
+
+Implementation requires owner approval. [Return to the story](../STORY.md).

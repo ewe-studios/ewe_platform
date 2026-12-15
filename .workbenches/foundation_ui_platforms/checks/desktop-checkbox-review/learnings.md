@@ -2,8 +2,8 @@
 
 ## 15 December 2026
 
-The [setting story](../../stories/02-choose/STORY.md) requires a locked setting to keep its value.
-The [navigation plan](../../stories/04-navigate/plans/01-outcome-explorer.md#acceptance-examples) also requires independent state after a Settings visit.
+The [setting story](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/STORY.md) requires a locked setting to keep its value.
+The [navigation plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#acceptance-examples) also requires independent state after a Settings visit.
 The [nine checks](progress.md#results) verify the desktop behavior for [issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435).
 
 ## Reference choices

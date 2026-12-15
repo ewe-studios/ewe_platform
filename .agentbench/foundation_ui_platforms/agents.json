@@ -1,0 +1,1211 @@
+{
+  "version": 1,
+  "revision": 147,
+  "workbench": "foundation_ui_platforms",
+  "status": "active",
+  "agents": {
+    "kbd": {
+      "name": "kbd",
+      "record": "workers/kbd.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify Kbd with the shared desktop driver in both delivery modes. Use only the current foundation_ui checkout. Leave commits and pushes to the coordinator.",
+      "status": "waiting",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
+          "harness": "codex",
+          "agent_id": "01a2793a-d24c-75a3-8cdf-2cb501c8037a",
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "branch": "foundation_ui",
+      "agent_id": null,
+      "resume_id": null,
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
+    },
+    "alert": {
+      "name": "alert",
+      "record": "workers/alert.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify Alert with the shared desktop driver in both delivery modes. Use only the current foundation_ui checkout. Leave commits and pushes to the coordinator.",
+      "status": "waiting",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
+          "harness": "codex",
+          "agent_id": "01a2797e-34cf-7682-b075-8d52f18d1bd5",
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "branch": "foundation_ui",
+      "agent_id": null,
+      "resume_id": null,
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
+    },
+    "pagination": {
+      "name": "pagination",
+      "record": "workers/pagination.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify Pagination with the shared desktop driver in both delivery modes. Use only the current foundation_ui checkout. Leave commits and pushes to the coordinator.",
+      "status": "waiting",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
+          "harness": "codex",
+          "agent_id": "01a2797e-2db5-7013-bbd1-51c688448fdd",
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "branch": "foundation_ui",
+      "agent_id": null,
+      "resume_id": null,
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
+    },
+    "tooltip": {
+      "name": "tooltip",
+      "record": "workers/tooltip.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify Tooltip with the shared desktop driver in both delivery modes. Use only the current foundation_ui checkout. Leave commits and pushes to the coordinator.",
+      "status": "waiting",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
+          "harness": "codex",
+          "agent_id": "01a2797e-2ff1-7ad2-958c-315359483a46",
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "branch": "foundation_ui",
+      "agent_id": null,
+      "resume_id": null,
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
+    },
+    "tag": {
+      "name": "tag",
+      "record": "workers/tag.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify Tag with the shared desktop driver in both delivery modes. Use only the current foundation_ui checkout. Leave commits and pushes to the coordinator.",
+      "status": "waiting",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
+          "harness": "codex",
+          "agent_id": "01a2797e-2cba-78c1-9182-c28e6cf7dc43",
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "branch": "foundation_ui",
+      "agent_id": null,
+      "resume_id": null,
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
+    },
+    "select": {
+      "name": "select",
+      "record": "workers/select.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify Select with the shared desktop driver in both delivery modes. Use only the current foundation_ui checkout. Leave commits and pushes to the coordinator.",
+      "status": "waiting",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
+          "harness": "codex",
+          "agent_id": "/root/slider",
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "branch": "foundation_ui",
+      "agent_id": null,
+      "resume_id": null,
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
+    },
+    "rating": {
+      "name": "rating",
+      "record": "workers/rating.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify Rating with the shared desktop driver in both delivery modes. Use only the current foundation_ui checkout. Leave commits and pushes to the coordinator.",
+      "status": "waiting",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
+          "harness": "codex",
+          "agent_id": "/root/number_input",
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "branch": "foundation_ui",
+      "agent_id": null,
+      "resume_id": null,
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
+    },
+    "runner": {
+      "name": "runner",
+      "record": "workers/runner.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify the merge tools on the Mac. Check Dark Tower for the isolated desktop baseline. Leave product files unchanged.",
+      "status": "completed",
+      "revision": 4,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
+          "harness": "codex",
+          "agent_id": "01a27490-4f96-7ce1-826c-d74ae72bb2c5",
+          "resume_id": null
+        },
+        {
+          "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
+          "harness": "codex",
+          "agent_id": "/root/tower_cache",
+          "resume_id": null
+        },
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "branch": "foundation_ui",
+      "agent_id": "/root/runner",
+      "resume_id": null,
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": null,
+        "branch": "feature/ui-coverage-controls",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui"
+    },
+    "desktop_baseline": {
+      "name": "desktop_baseline",
+      "record": "workers/desktop_baseline.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run the unchanged desktop cases serially on Dark Tower for diagnostic evidence only. Keep acceptance decisions open.",
+      "status": "blocked",
+      "revision": 4,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/desktop_baseline",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex",
+      "blocker": "Both clean Linux checks time out at panel-description after the Alert route opens. Neither reaches the component action. Concurrent displays shared the accessibility service during the earlier run. Discard those counts. Keep the isolated logs in desktop-baseline-20ca03c41.94wuy8."
+    },
+    "scenario_review": {
+      "name": "scenario_review",
+      "record": "workers/scenario_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Review all 56 new desktop scenarios against the agreed acceptance test rules. Report evidence without edits.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/scenario_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "driver_review": {
+      "name": "driver_review",
+      "record": "workers/driver_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Review the desktop protocol drivers, fixtures and host registrations without edits.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/driver_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "existing_inventory": {
+      "name": "existing_inventory",
+      "record": "workers/existing_inventory.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inventory all existing Explorer tests and classify acceptance coverage before correction.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/existing_inventory",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "evidence_plan": {
+      "name": "evidence_plan",
+      "record": "workers/evidence_plan.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Check the existing evidence and reference assets for all seven controls before correction.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/evidence_plan",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "bench_check": {
+      "name": "bench_check",
+      "record": "workers/bench_check.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Check the proposed agentbench extraction against master and run isolated tool verification.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/bench_check",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "headless_audit": {
+      "name": "headless_audit",
+      "record": "workers/headless_audit.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Read the desktop_headless tests and report actual checks, examples, limitations and overlap.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/headless_audit",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "test_boundaries": {
+      "name": "test_boundaries",
+      "record": "workers/test_boundaries.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Classify concrete Explorer checks by outcome and identify reusable host boundaries.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/test_boundaries",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "component_map": {
+      "name": "component_map",
+      "record": "workers/component_map.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Check existing component module and composition boundaries before restructuring the story plan.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/component_map",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "base_stories": {
+      "name": "base_stories",
+      "record": "workers/base_stories.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write Base stories and feature records from the Kit source.",
+      "status": "paused",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/base_stories",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "component_stories": {
+      "name": "component_stories",
+      "record": "workers/component_stories.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write themed Component stories and feature records from the Kit source.",
+      "status": "paused",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/component_stories",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "gallery_stories": {
+      "name": "gallery_stories",
+      "record": "workers/gallery_stories.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write acceptance stories for every Kit gallery and story registration.",
+      "status": "paused",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/gallery_stories",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "feedback": {
+      "name": "feedback",
+      "record": "workers/feedback.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write feedback component stories, features, plans and checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a2a-1800-7ba3-a2a4-7d5a830332fb",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "media": {
+      "name": "media",
+      "record": "workers/media.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write media component stories, features, plans and checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a2a-3d83-70c2-8da9-870d599e9196",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "controls": {
+      "name": "controls",
+      "record": "workers/controls.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write controls component stories, features, plans and checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/controls",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "forms": {
+      "name": "forms",
+      "record": "workers/forms.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write forms component stories, features, plans and checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/forms",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "layout": {
+      "name": "layout",
+      "record": "workers/layout.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write layout component stories, features, plans and checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/layout",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "mapping_check": {
+      "name": "mapping_check",
+      "record": "workers/mapping_check.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Independently verify the three feature groups and source coverage.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a2b-3b43-7653-839d-14c23444df42",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "reference_audit": {
+      "name": "reference_audit",
+      "record": "workers/reference_audit.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify screenshot origins and count upstream and Foundation links in component stories.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/reference_audit",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "reference_links": {
+      "name": "reference_links",
+      "record": "workers/reference_links.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Correct upstream screenshot links in the numbered component records.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/reference_links",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "capture_cleanup": {
+      "name": "capture_cleanup",
+      "record": "workers/capture_cleanup.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Remove Foundation Explorer captures and repair the design records while preserving Kit images.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/capture_cleanup",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "visual_checks": {
+      "name": "visual_checks",
+      "record": "workers/visual_checks.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Create per-story reference checks against the pinned Kit captures.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/visual_checks",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "desktop_observer": {
+      "name": "desktop_observer",
+      "record": "workers/desktop_observer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Resolve issue 2498 in the shared desktop test driver and verify both delivery modes on Dark Tower.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/desktop_observer",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "select_tests": {
+      "name": "select_tests",
+      "record": "workers/select_tests.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Correct Select acceptance evidence for issue 2494 and identify any required shared observer changes.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/select_tests",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "alert_tag_tests": {
+      "name": "alert_tag_tests",
+      "record": "workers/alert_tag_tests.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Correct Alert and Tag acceptance evidence for issue 2495 without changing the product.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/alert_tag_tests",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "collection_observer": {
+      "name": "collection_observer",
+      "record": "workers/collection_observer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Collect complete desktop test observations across native hosts.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a3d-7432-7880-b96e-208223d1f4cf",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "desktop_jobs": {
+      "name": "desktop_jobs",
+      "record": "workers/desktop_jobs.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Register isolated desktop tests for issue 2493.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a3d-acca-7c41-b0ea-6d149197b6a3",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "inventory_review": {
+      "name": "inventory_review",
+      "record": "workers/inventory_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Independently compare the Explorer test inventory and Foundation host coverage to current test registrations. Report exact gaps before component work.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/inventory_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "signed_select": {
+      "name": "signed_select",
+      "record": "workers/signed_select.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Investigate issue 2508 on Dark Tower. Compare signed Server input with Local and identify the first failed observation. No product changes.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/signed_select",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "input_split": {
+      "name": "input_split",
+      "record": "workers/input_split.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate Input decimal and pattern unit checks from the rendered format integration test. Preserve all examples and validate failure behavior.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/input_split",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    }
+  },
+  "main_agent": {
+    "name": "main-agent",
+    "record": "main-agent.md",
+    "parent": null,
+    "role": "main-agent",
+    "assignment": "Coordinate foundation_ui_platforms.",
+    "status": "active",
+    "revision": 26,
+    "resume_required": true,
+    "pending": false,
+    "history": [
+      {
+        "session_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b",
+        "harness": "codex",
+        "agent_id": null,
+        "resume_id": "01a27479-0a8b-7ce3-a418-0385dcbe795b"
+      }
+    ],
+    "worktree": ".worktrees/foundation_ui",
+    "worktree_owned": false,
+    "branch": "foundation_ui",
+    "agent_id": null,
+    "resume_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+    "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+    "harness": "codex",
+    "worktree_history": [],
+    "worktree_path": ".worktrees/foundation_ui",
+    "worktree_name": "foundation_ui",
+    "session_ended": false
+  },
+  "coordination": {
+    "schedule": {
+      "strategy": "repeating_backoff",
+      "intervals_minutes": [
+        5,
+        10,
+        15
+      ],
+      "reset_on_worker_start": true,
+      "reset_on_resume": true,
+      "cancel_when_complete": true
+    },
+    "sequence": 60,
+    "last_event": 26,
+    "reviewed_through": 26,
+    "remaining_work": "ready",
+    "events": []
+  }
+}

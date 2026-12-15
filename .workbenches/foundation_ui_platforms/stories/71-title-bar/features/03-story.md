@@ -1,0 +1,47 @@
+# TitleBar — Story
+
+## Context
+
+Follow a visible example from the component explorer.
+
+The Kit gallery has no dedicated TitleBar registration. Use the [gallery shell](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/title_bar.rs).
+
+## Verbs (actions)
+
+- Drag the empty title-bar space.
+
+## Scope
+
+Use the controls and examples named below in the component explorer or the linked shared example.
+
+## Laws
+
+- The window moves and its title stays visible.
+
+## Invariants
+
+- Starting a window move preserves the title.
+
+## Scenarios
+
+```gherkin
+Rule: The window moves and its title stays visible
+
+  Scenario: The window moves and its title stays visible
+    Given The Kit gallery shell displays a draggable title bar
+    When I drag the empty title-bar space
+    Then The window moves and its title stays visible
+```
+
+```gherkin
+Rule: The window begins its close operation once
+
+  Scenario: The window begins its close operation once
+    Given The desktop gallery shell has a native close control
+    When I activate Close once
+    Then The window begins its close operation once
+```
+
+## Verification
+
+Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

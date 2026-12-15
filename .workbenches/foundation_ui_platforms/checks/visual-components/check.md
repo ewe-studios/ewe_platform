@@ -41,6 +41,6 @@ cargo test --locked --offline --profile uat -p foundation_ui_wire --test integra
 The chart check measures marks after native paint. It compares each mark with its named values.
 The wire check rejects invalid coordinates and frames that exceed the configured size.
 
-See the [Visual information feature](../../stories/06-understand/features/01-outcome.md).
+See the [Visual information feature](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/06-understand/features/01-outcome.md).
 
 [Results](progress.md) · [Findings](learnings.md)

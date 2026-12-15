@@ -788,6 +788,11 @@ fr = "Message"
 ja = "メッセージ"
 ar = "الرسالة"
 
+["Refresh message"]
+fr = "Actualiser le message"
+ja = "メッセージを更新する"
+ar = "تحديث الرسالة"
+
 ["Retry an attachment"]
 fr = "Réessayer d’ajouter une pièce jointe"
 ja = "添付を再試行する"

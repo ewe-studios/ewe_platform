@@ -1,0 +1,57 @@
+# Feature: Welcome — Base
+
+## Context
+
+This example tracks the introduction and selection. Observe the result without a window or theme.
+
+## Scenarios
+
+```gherkin
+Feature: Read the introduction
+
+  Rule: One introduction serves repeated requests
+
+    Scenario: B1 — I open Welcome again
+      Given the introduction is open
+      When I open Welcome again
+      Then one introduction stays open
+
+    Scenario: B2 — I return to the same panel
+      Given one Introduction panel is already open
+      When I return to the same panel
+      Then no duplicate page appears
+```
+
+## Verbs (actions)
+
+| Behaviour | Trigger | Effect |
+| --- | --- | --- |
+| B1 | I open Welcome again | one introduction stays open |
+| B2 | I return to the same panel | no duplicate page appears |
+
+## Scope
+
+The headless behavior owns the result without drawing it. The caller owns the source values.
+
+## Laws
+
+L1. One introduction serves repeated requests.
+
+## Invariants
+
+I1. One introduction serves repeated requests.
+I2. Repeating an observation leaves the introduction and selection unchanged.
+
+## Verification
+
+Run each scenario with independent data. Compare the returned values and the original input after each action.
+Check every stated result. A reviewer compares the observations with the [source index](../research/01-source.md).
+The [coverage check](../checks/01-coverage/check.md) verifies the records only.
+
+## Code layout
+
+See the [proposed plan](../plans/01-base.md) for the test and production boundaries.
+
+## Implementation
+
+Implementation requires owner approval. [Return to the story](../STORY.md).

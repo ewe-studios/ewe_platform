@@ -9,6 +9,7 @@ import shutil
 import subprocess
 
 import registry
+import routing
 
 
 def git(root: Path, *args: str) -> str:
@@ -81,7 +82,9 @@ def check_index(root: Path) -> None:
 
 def publish(root: Path, args: argparse.Namespace) -> dict:
     """Commit the reviewed scope. Retry the existing push when the scope is clean."""
-    current = branch(root)
+    current = registry.load(root, args.workbench)["main_agent"]["branch"]
+    if current != root.name or current == "master":
+        raise ValueError("Publish only the pinned worktree branch.")
     for name in args.files:
         check_path(root, name)
     check_index(root)
@@ -90,6 +93,7 @@ def publish(root: Path, args: argparse.Namespace) -> dict:
         git(root, "add", "-A", "--", *names)
         check_index(root)
         git(root, "diff", "--cached", "--check", "--", *names)
+        routing.verify(root, registry.load(root, args.workbench))
         git(root, "commit", "--only", "-m", args.message, "--", *names)
         recorded = git(root, "diff-tree", "--root", "-r", "--name-only", "-z",
                        "--no-renames", "--no-commit-id", "HEAD")
@@ -97,7 +101,9 @@ def publish(root: Path, args: argparse.Namespace) -> dict:
             raise ValueError("Review the unexpected local commit contents before pushing.")
     if changed_files(root, args.files):
         raise ValueError("Files changed during publication. Review and retry.")
-    git(root, "push", "origin", f"HEAD:refs/heads/{current}")
+    routing.verify(root, registry.load(root, args.workbench))
+    commit = git(root, "rev-parse", f"refs/heads/{current}")
+    git(root, "push", "origin", f"{commit}:refs/heads/{current}")
     return {**verify_head(root), "files": names}
 
 
@@ -126,26 +132,33 @@ def owned_worktrees(root: Path, data: dict) -> list[Path]:
     """Require the registered checkout, matching branch and a clean remote copy."""
     listing = git(root, "worktree", "list", "--porcelain", "-z")
     registered = {Path(row[9:]).resolve() for row in listing.split("\0") if row.startswith("worktree ")}
-    shared = set()
+    shared = routing.protected(root, data["workbench"])
+    project = root.parent.parent
+    # Older published workbenches can have assignments without a local session route.
     for record in (root / ".agentbench").glob("*/agents.json"):
         if record.parent.name == data["workbench"]:
             continue
         other = registry.load(root, record.parent.name)
-        if other["status"] not in {"stopped", "destroyed"}:
+        if other["status"] not in registry.CLOSED:
             for agent in [other["main_agent"], *other["agents"].values()]:
                 if agent.get("worktree"):
-                    shared.add((root / agent["worktree"]).resolve())
+                    shared.add((project / agent["worktree"]).resolve())
+    for worker in data["agents"].values():
+        if worker.get("worktree") and not worker.get("worktree_owned"):
+            shared.add((project / worker["worktree"]).resolve())
     owned = set()
     for worker in data["agents"].values():
         if not worker.get("worktree_owned"):
             continue
-        path = root / worker["worktree"]
-        if path.parent != root / ".worktrees" or path.resolve() != path:
+        path = project / worker["worktree"]
+        if path.parent != root.parent or path.resolve() != path or path == root:
             raise ValueError(f"Keep worktree outside the private directory: {path}")
         if path in shared:
             raise ValueError(f"Keep a worktree in use by another workbench: {path}")
         if not path.exists():
             continue
+        if registry.worker_checkout(root, worker) != path:
+            raise ValueError("Verify the worker checkout before removal.")
         if (path not in registered or branch(path) != worker.get("branch")
                 or git(path, "status", "--porcelain", "--ignored", "--untracked-files=all")):
             raise ValueError(f"Check ownership and local files before removal: {path}")
@@ -165,6 +178,7 @@ def cleanup(root: Path, args: argparse.Namespace, data: dict) -> dict:
     folders = private_dirs(root, args)
     trees = owned_worktrees(root, data)
     if args.apply:
+        routing.verify(root, data)
         for tree in trees:
             git(root, "worktree", "remove", "--", str(tree))
         for folder in folders:
@@ -179,6 +193,7 @@ def dispatch(root: Path, args: argparse.Namespace) -> dict:
         data = registry.load(root, args.workbench)
         if not args.session or args.session != data["main_agent"]["session_id"]:
             raise ValueError("Only the main session can publish or clean up.")
+        routing.verify(root, data)
         check_records(root)
         if args.action != "commit":
             git(root, "cat-file", "-e", f"HEAD:.agentbench/{args.workbench}/agents.json")

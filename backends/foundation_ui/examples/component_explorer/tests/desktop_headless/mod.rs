@@ -1,9 +1,12 @@
 //! Verify public Explorer routes through the simulated desktop host.
 
+mod avatar_review;
+mod badge_review;
 mod button_variants;
 mod chart_review;
 mod checkbox_review;
 mod collection_viewports;
+mod datatable_review;
 mod datepicker_review;
 mod desktop_review_details;
 mod desktop_review_layout;
@@ -12,12 +15,22 @@ mod dialog_review;
 mod image_review;
 mod input_examples;
 mod input_review;
+mod input_sizes;
 mod message_samples;
+mod number_input_review;
 mod owned_outcomes;
+mod popover_review;
+mod progress_review;
+mod radio_review;
 mod sample_outcomes;
 mod sample_routes;
 mod settings_forms;
+mod slider_review;
+mod sidebar_review;
+mod stepper_review;
+mod switch_review;
 mod tabs_review;
+mod toggle_review;
 mod tree_review;
 
 use std::sync::Arc;

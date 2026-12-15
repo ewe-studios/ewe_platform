@@ -63,8 +63,8 @@ fn bind_context(
         MouseButton::Right,
         cx.listener(move |surface, _: &MouseDownEvent, window, cx| {
             let root = surface.view.root();
-            let command =
-                super::collection_input::tree_context(root, id).or_else(|| tab_context(root, id));
+            let command = super::collection_input::tree_context(root, id)
+                .or_else(|| button_context(root, id));
             if let Some((action, event)) = command {
                 let action = action.to_owned();
                 surface.focus_node(id, window, cx);
@@ -73,7 +73,8 @@ fn bind_context(
             }
         }),
     );
-    if !has_class(node, "tab-editable") {
+    let editable = has_class(node, "tab-editable");
+    if !editable && !has_class(node, "context-trigger") {
         return view;
     }
     view.on_key_down(cx.listener(move |surface, key: &KeyDownEvent, window, cx| {
@@ -83,7 +84,7 @@ fn bind_context(
         }
         let command = match stroke.key.as_str() {
             "f10" if stroke.modifiers.shift => "context",
-            "left" | "right" if stroke.modifiers.alt => {
+            "left" | "right" if editable && stroke.modifiers.alt => {
                 if (stroke.key == "right") != rtl {
                     "next"
                 } else {
@@ -93,7 +94,7 @@ fn bind_context(
             _ => return,
         };
         if let Some((action, mut event)) = find_node_id(surface.view.root(), id)
-            .filter(|node| has_class(node, "tab-editable"))
+            .filter(|node| has_context(node))
             .and_then(DesktopNode::tap_action)
         {
             event.value = format!("{command}:{}", event.value);
@@ -103,9 +104,13 @@ fn bind_context(
     }))
 }
 
-fn tab_context(root: &DesktopNode, id: u32) -> Option<(&str, crate::EventInput)> {
-    let tab = find_node_id(root, id).filter(|node| has_class(node, "tab-editable"))?;
-    let (action, mut event) = tab.tap_action()?;
+fn has_context(node: &DesktopNode) -> bool {
+    has_class(node, "tab-editable") || has_class(node, "context-trigger")
+}
+
+fn button_context(root: &DesktopNode, id: u32) -> Option<(&str, crate::EventInput)> {
+    let button = find_node_id(root, id).filter(|node| has_context(node))?;
+    let (action, mut event) = button.tap_action()?;
     event.value = format!("context:{}", event.value);
     Some((action, event))
 }
@@ -202,7 +207,7 @@ pub(super) fn bind_drag_and_drop(
     if !node.is_enabled() || surface.core.is_none() {
         return view;
     }
-    if has_class(node, "tree-item") || has_class(node, "tab-editable") {
+    if has_class(node, "tree-item") || has_context(node) {
         let root = surface.view.root();
         let rtl = super::match_node_direction(root, node.id(), super::DesktopDirection::default())
             .is_some_and(|(_, direction)| direction == super::DesktopDirection::RightToLeft);
@@ -210,6 +215,27 @@ pub(super) fn bind_drag_and_drop(
         if has_class(node, "tab-editable") {
             return bind_tab_move(view, node, tab_parent(root, node), rtl, cx);
         }
+    }
+    if has_class(node, "data-table-record") {
+        let id = node.id();
+        view = view.on_key_down(
+            cx.listener(move |surface, event: &KeyDownEvent, window, cx| {
+                let key = &event.keystroke;
+                if key.modifiers.number_of_modifiers() != 0
+                    || !matches!(key.key.as_str(), "up" | "down")
+                {
+                    return;
+                }
+                if let Some((action, mut input)) = find_node_id(surface.view.root(), id)
+                    .filter(|row| row.is_enabled() && has_class(row, "data-table-record"))
+                    .and_then(DesktopNode::tap_action)
+                {
+                    input.value = format!("{}:{}", key.key, input.value);
+                    surface.activate(action.to_owned(), input, window, cx);
+                    cx.stop_propagation();
+                }
+            }),
+        );
     }
     for (kind, handle, target) in [
         (DragKind::Dock, DOCK_PANEL_DRAG_CLASS, DOCK_SPLIT_DROP_CLASS),

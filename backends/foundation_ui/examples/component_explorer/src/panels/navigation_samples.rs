@@ -7,6 +7,7 @@ use foundation_errstacks::ErrorTrace;
 use foundation_ui::{
     components::{
         dock::{DockEdge, DockGroup, DockLayout},
+        menus::{Menu, MenuCommand, MenuEntry},
         navigation::{
             Accordion, AccordionItem, Breadcrumb, BreadcrumbItem, Collapsible, DockRegion,
             GridCell, GridLayout, GridTile, GroupBox, NavigationTab, Resizable, RevealTabFocus,
@@ -58,9 +59,7 @@ pub(super) struct State {
     separator_result: &'static str,
     shell_feed: &'static str,
     shell_changes: usize,
-    sidebar_route: &'static str,
-    sidebar_collapsed: bool,
-    sidebar_offcanvas: bool,
+    sidebar: SidebarState,
     status_start: bool,
     status_end: bool,
     welcome_open: bool,
@@ -88,9 +87,7 @@ impl Default for State {
             separator_result: "Choose an action",
             shell_feed: "activity",
             shell_changes: 0,
-            sidebar_route: "home",
-            sidebar_collapsed: false,
-            sidebar_offcanvas: false,
+            sidebar: SidebarState::default(),
             status_start: true,
             status_end: true,
             welcome_open: false,
@@ -200,16 +197,7 @@ impl Family for Navigation {
                 state.shell_feed = "activity";
                 state.shell_changes = 0;
             }
-            ("Sidebar", "home" | "notes") => {
-                state.sidebar_route = if command == "home" { "home" } else { "notes" }
-            }
-            ("Sidebar", "toggle") => state.sidebar_collapsed = !state.sidebar_collapsed,
-            ("Sidebar", "mode") => state.sidebar_offcanvas = !state.sidebar_offcanvas,
-            ("Sidebar", "reset") => {
-                state.sidebar_route = "home";
-                state.sidebar_collapsed = false;
-                state.sidebar_offcanvas = false;
-            }
+            ("Sidebar", command) => state.sidebar.change(command)?,
             ("StatusBar", "start") => state.status_start = !state.status_start,
             ("StatusBar", "end") => state.status_end = !state.status_end,
             ("StatusBar", "reset") => {
@@ -579,61 +567,499 @@ fn shell<const SERVER: bool>(state: &State) -> Html {
     foundation_ui_runtime::html! { <Stack>{workspace}<Text id="shell-changes">{changes}</Text></Stack> }
 }
 
-fn sidebar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
-    let mode = if state.sidebar_offcanvas {
-        SidebarMode::Offcanvas
-    } else {
-        SidebarMode::Compact
+const COMPANIES: &[(&str, &str)] = &[
+    ("twitter", "Twitter Inc."),
+    ("meta", "Meta Platforms"),
+    ("google", "Google Inc."),
+];
+
+struct Branch {
+    key: &'static str,
+    title: &'static str,
+    children: &'static [(&'static str, &'static str)],
+}
+
+const PLATFORM: &[Branch] = &[
+    Branch {
+        key: "playground",
+        title: "Playground",
+        children: &[
+            ("history", "History"),
+            ("starred", "Starred"),
+            ("playground-settings", "Settings"),
+        ],
+    },
+    Branch {
+        key: "models",
+        title: "Models",
+        children: &[
+            ("genesis", "Genesis"),
+            ("explorer", "Explorer"),
+            ("quantum", "Quantum"),
+        ],
+    },
+    Branch {
+        key: "documentation",
+        title: "Documentation",
+        children: &[
+            ("introduction", "Introduction"),
+            ("get-started", "Get Started"),
+            ("tutorial", "Tutorial"),
+            ("changelog", "Changelog"),
+        ],
+    },
+    Branch {
+        key: "settings",
+        title: "Settings",
+        children: &[
+            ("general", "General"),
+            ("team", "Team"),
+            ("billing", "Billing"),
+            ("limits", "Limits"),
+        ],
+    },
+];
+
+const DESIGN: Branch = Branch {
+    key: "design",
+    title: "Design Engineering",
+    children: &[("child-a", "Child A"), ("child-b", "Child B")],
+};
+const RESEARCH: Branch = Branch {
+    key: "research",
+    title: "Research project",
+    children: &[("notes", "Research notes")],
+};
+
+#[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The example has independent controls"
+)]
+struct SidebarState {
+    route: String,
+    mode: SidebarMode,
+    collapsed: bool,
+    right: bool,
+    click_open: bool,
+    dynamic: bool,
+    notifications: bool,
+    company: &'static str,
+    companies_open: bool,
+    projects: Vec<String>,
+    draft: Option<String>,
+    open: std::collections::BTreeSet<&'static str>,
+    context: Option<&'static str>,
+}
+
+impl Default for SidebarState {
+    fn default() -> Self {
+        Self {
+            route: "home".into(),
+            mode: SidebarMode::Compact,
+            collapsed: false,
+            right: false,
+            click_open: false,
+            dynamic: false,
+            notifications: false,
+            company: "Company Name",
+            companies_open: false,
+            projects: Vec::new(),
+            draft: None,
+            open: ["playground", "research"].into(),
+            context: None,
+        }
+    }
+}
+
+impl SidebarState {
+    fn branch(key: &str) -> Option<&'static Branch> {
+        PLATFORM.iter().chain([&DESIGN, &RESEARCH]).find(|branch| {
+            branch.key == key || branch.children.iter().any(|&(child, _)| child == key)
+        })
+    }
+
+    fn title(&self, key: &str) -> Option<&str> {
+        match key {
+            "home" => Some("Home"),
+            "sales" => Some("Sales and Marketing"),
+            "travel" => Some("Travel"),
+            _ => {
+                if let Some(branch) = Self::branch(key) {
+                    if branch.key == key {
+                        return Some(branch.title);
+                    }
+                    return branch
+                        .children
+                        .iter()
+                        .find(|(child, _)| *child == key)
+                        .map(|(_, title)| *title);
+                }
+                let index = key.strip_prefix("created-")?.parse::<usize>().ok()?;
+                self.projects.get(index).map(String::as_str)
+            }
+        }
+    }
+
+    fn change(&mut self, command: &str) -> Result<(), ErrorTrace<ActionError>> {
+        self.context = None;
+        match command {
+            "reset" => *self = Self::default(),
+            "toggle" if self.mode != SidebarMode::Fixed => self.collapsed = !self.collapsed,
+            "mode" => self.mode = SidebarMode::Offcanvas,
+            "icon" => self.mode = SidebarMode::Compact,
+            "fixed" => {
+                self.mode = SidebarMode::Fixed;
+                self.collapsed = false;
+            }
+            "right" => self.right = !self.right,
+            "click-open" => self.click_open = !self.click_open,
+            "dynamic" => {
+                self.dynamic = !self.dynamic;
+                if self.dynamic {
+                    self.open.insert("design");
+                } else {
+                    self.open.remove("design");
+                    if matches!(self.route.as_str(), "child-a" | "child-b") {
+                        self.route = "design".into();
+                    }
+                }
+            }
+            "company" => self.companies_open = !self.companies_open,
+            "new-project" => self.draft = Some(String::new()),
+            "cancel" => self.draft = None,
+            "create" => {
+                let name = self
+                    .draft
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty())
+                    .ok_or_else(|| input_error("Enter a project name"))?;
+                self.route = format!("created-{}", self.projects.len());
+                self.projects.push(name.to_owned());
+                self.draft = None;
+            }
+            "dismiss" => {}
+            "root" => self.route = "home".into(),
+            "parent" => {
+                self.route = Self::branch(&self.route)
+                    .ok_or_else(|| input_error("Select a nested route"))?
+                    .key
+                    .into()
+            }
+            _ => {
+                if let Some((_, title)) = COMPANIES.iter().find(|(id, _)| *id == command) {
+                    self.company = title;
+                    self.companies_open = false;
+                } else if let Some(key) = command.strip_prefix("expand-") {
+                    let branch =
+                        Self::branch(key).ok_or_else(|| input_error("Choose a sidebar group"))?;
+                    if !self.open.remove(branch.key) {
+                        self.open.insert(branch.key);
+                    }
+                } else if self.title(command).is_some() && !matches!(command, "quantum" | "travel")
+                {
+                    if let Some(branch) = Self::branch(command) {
+                        if self.click_open || command != branch.key {
+                            self.open.insert(branch.key);
+                        }
+                    }
+                    self.route = command.to_owned();
+                } else {
+                    return Err(input_error("Choose an available sidebar route"));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+fn sidebar_activity() -> Html {
+    let cards = [
+        ("projects", "Active projects", "12", "+2 this week"),
+        ("members", "Team members", "28", "4 online"),
+        ("completed", "Tasks completed", "84%", "+6% this month"),
+    ]
+    .into_iter()
+    .map(|(key, title, value, detail)| {
+        let name = format!("sidebar-summary-{key}");
+        foundation_ui_runtime::html! {
+            <Stack class="explorer-group-filled" spacing="4">
+                <Text>{title}</Text><Text id={name}>{value}</Text><Text>{detail}</Text>
+            </Stack>
+        }
+    })
+    .collect::<Vec<_>>();
+    let rows = [
+        ("review", "Design review completed", "12 minutes ago"),
+        ("brief", "Project brief updated", "1 hour ago"),
+        ("joined", "Maya joined the workspace", "3 hours ago"),
+    ]
+    .into_iter()
+    .map(|(key, title, time)| {
+        let name = format!("sidebar-summary-{key}");
+        foundation_ui_runtime::html! {
+            <Stack spacing="4"><Text id={name}>{title}</Text><Text>{time}</Text></Stack>
+        }
+    })
+    .collect::<Vec<_>>();
+    foundation_ui_runtime::html! {
+        <Stack id="sidebar-content" spacing="12">
+            {cards}<Text>Recent activity</Text><Text>Today</Text>{rows}
+        </Stack>
+    }
+}
+
+fn sidebar_company<const SERVER: bool>(state: &SidebarState) -> Html {
+    let entries = COMPANIES
+        .iter()
+        .map(|&(key, label)| {
+            let command = MenuCommand::new(
+                sample_actions::name("Sidebar", key),
+                label,
+                sample_actions::action::<SERVER, Navigation>(),
+                sample_actions::value("Sidebar", key),
+            )
+            .with_checked(state.company == label);
+            MenuEntry::Command(if SERVER {
+                command.with_action_state()
+            } else {
+                command
+            })
+        })
+        .collect();
+    let trigger = button::<SERVER>("Sidebar", "company", state.company);
+    let company =
+        Menu::new("sidebar-companies", "Company", trigger, entries).render(state.companies_open);
+    foundation_ui_runtime::html! { <Stack id="sidebar-header">{company}<Text>Enterprise</Text></Stack> }
+}
+
+fn sidebar_project<const SERVER: bool>(state: &SidebarState) -> Html {
+    let Some(draft) = &state.draft else {
+        return b::<SERVER>("Sidebar", "new-project", "New project");
     };
+    let input = TextInput::new("sidebar-project-name", "Project name")
+        .with_change(gesture_action::<SERVER>());
+    let field = if SERVER {
+        input.with_action_state()
+    } else {
+        input
+    }
+    .render(draft.clone());
+    let create = button::<SERVER>("Sidebar", "create", "Create").render(!draft.trim().is_empty());
+    let cancel = b::<SERVER>("Sidebar", "cancel", "Cancel");
+    foundation_ui_runtime::html! {
+        <Stack spacing="4"><Text>Project name</Text>{field}{create}{cancel}</Stack>
+    }
+}
+fn sidebar_path<const SERVER: bool>(state: &SidebarState) -> Html {
+    let mut path = Vec::new();
+    if state.route != "home" {
+        path.push(BreadcrumbItem::Route(
+            button::<SERVER>("Sidebar", "root", "Home"),
+            true,
+        ));
+    }
+    if let Some(branch) =
+        SidebarState::branch(&state.route).filter(|branch| branch.key != state.route)
+    {
+        path.push(BreadcrumbItem::Route(
+            button::<SERVER>("Sidebar", "parent", branch.title),
+            true,
+        ));
+    }
+    let label = state.title(&state.route).expect("Selected sidebar route");
+    path.push(BreadcrumbItem::Location(
+        "sidebar-current".into(),
+        label.to_owned().into(),
+    ));
+    Breadcrumb::new("sidebar-path", false).render(&path)
+}
+
+fn context_route<const SERVER: bool>(state: &SidebarState, key: &str, label: &'static str) -> Html {
+    let button = Button::new(
+        sample_actions::name("Sidebar", key),
+        label,
+        gesture_action::<SERVER>(),
+    )
+    .with_value(key.to_owned())
+    .with_utility_classes("context-trigger")
+    .with_selected(state.route == key);
+    let button = if SERVER {
+        button.with_action_state()
+    } else {
+        button
+    };
+    button.render(true)
+}
+
+fn sidebar_branch<const SERVER: bool>(state: &SidebarState, branch: &Branch) -> SidebarEntry {
+    let key = branch.key;
+    let compact = state.collapsed && state.mode == SidebarMode::Compact;
+    let open = state.open.contains(key);
+    if key == "design" && !state.dynamic {
+        return sidebar_route::<SERVER>(key, branch.title);
+    }
+    let mut entries = Vec::new();
+    if compact {
+        entries.push(sidebar_route::<SERVER>(key, branch.title));
+    }
+    let parent = if key == "playground" {
+        context_route::<SERVER>(state, key, branch.title)
+    } else {
+        button::<SERVER>("Sidebar", key, branch.title)
+            .with_selected(state.route == key)
+            .render(true)
+    };
+    let label = if open {
+        format!("Hide {}", branch.title)
+    } else {
+        format!("Show {}", branch.title)
+    };
+    let caret = button::<SERVER>("Sidebar", &format!("expand-{key}"), label)
+        .with_utility_classes("disclosure-trigger")
+        .with_selected(open)
+        .render(true);
+    let mut first = None;
+    let mut switch = None;
+    if open {
+        for (index, &(child, title)) in branch.children.iter().enumerate() {
+            if !compact && index == 0 && key != "design" {
+                first = Some(context_route::<SERVER>(state, child, title));
+                let (name, label) = match key {
+                    "playground" => ("sidebar-notifications", "Notifications"),
+                    "models" => ("sidebar-models-notifications", "Model notifications"),
+                    "documentation" => (
+                        "sidebar-documentation-notifications",
+                        "Documentation notifications",
+                    ),
+                    _ => ("sidebar-settings-notifications", "Settings notifications"),
+                };
+                switch = Some(toggle::<SERVER>(name, label, state.notifications));
+            } else {
+                entries.push(sidebar_route::<SERVER>(child, title));
+            }
+        }
+    }
+    let header =
+        foundation_ui_runtime::html! { <Stack spacing="4">{parent}{caret}{first}{switch}</Stack> };
+    let group = SidebarGroup::new(format!("sidebar-group-{key}"), branch.title, entries)
+        .with_header(header);
+    let group = if let Some(item) = state
+        .context
+        .filter(|item| *item == key || branch.children[0].0 == *item)
+    {
+        let caption = if item == "playground" {
+            "About"
+        } else {
+            "This is a label"
+        };
+        let dismiss = b::<SERVER>("Sidebar", "dismiss", "Dismiss");
+        group.with_footer(foundation_ui_runtime::html! {
+            <Stack><Text id="sidebar-context-item">{caption}</Text>{dismiss}</Stack>
+        })
+    } else {
+        group
+    };
+    SidebarEntry::Group(group)
+}
+
+fn sidebar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+    let state = &state.sidebar;
     let sidebar = Sidebar::new(
         "sidebar-sample",
-        mode,
+        state.mode,
         button::<SERVER>(
             "Sidebar",
             "toggle",
             foundation_i18n::text!(ctx, "Toggle sidebar"),
         ),
     );
-    let groups = [
-        SidebarEntry::Route(tab::<SERVER>("Sidebar", "home", "Home")),
-        SidebarEntry::Group(SidebarGroup::new(
-            "sidebar-projects",
-            "Projects",
-            vec![SidebarEntry::Group(SidebarGroup::new(
-                "sidebar-project",
-                "Research project",
-                vec![SidebarEntry::Route(tab::<SERVER>(
-                    "Sidebar",
-                    "notes",
-                    "Research notes",
-                ))],
-            ))],
-        )),
-    ];
-    let sidebar = sidebar.render_grouped(
-        state.sidebar_collapsed,
-        &sample_actions::value("Sidebar", state.sidebar_route),
-        &groups,
-        Some(foundation_ui_runtime::html! { <Text id="sidebar-header">Workspace</Text> }),
-        Some(foundation_ui_runtime::html! { <Text id="sidebar-footer">Workspace settings</Text> }),
+    let mut entries = vec![sidebar_route::<SERVER>("home", "Home")];
+    let research = SidebarGroup::new(
+        "sidebar-project",
+        "Research project",
+        vec![sidebar_route::<SERVER>("notes", "Research notes")],
     );
-    let current = if state.sidebar_route == "notes" {
-        "Research notes"
-    } else {
-        "Home"
-    };
-    let breadcrumb = Breadcrumb::new("sidebar-path", false).render(&[BreadcrumbItem::Location(
-        "sidebar-current".into(),
-        current.into(),
-    )]);
-    let change = detail.then(|| {
-        b::<SERVER>(
-            "Sidebar",
-            "mode",
-            foundation_i18n::text!(ctx, "Toggle offcanvas"),
-        )
+    entries.push(SidebarEntry::Group(SidebarGroup::new(
+        "sidebar-projects",
+        "Projects",
+        vec![SidebarEntry::Group(research)],
+    )));
+    if detail {
+        entries.extend(
+            PLATFORM
+                .iter()
+                .map(|branch| sidebar_branch::<SERVER>(state, branch)),
+        );
+        entries.push(sidebar_branch::<SERVER>(state, &DESIGN));
+        entries.push(sidebar_route::<SERVER>("sales", "Sales and Marketing"));
+        entries.push(sidebar_route::<SERVER>("travel", "Travel"));
+        for (index, label) in state.projects.iter().enumerate() {
+            entries.push(sidebar_route::<SERVER>(&format!("created-{index}"), label));
+        }
+    } else if !matches!(state.route.as_str(), "home" | "notes") {
+        entries.push(sidebar_route::<SERVER>(
+            &state.route,
+            state.title(&state.route).expect("Selected sidebar route"),
+        ));
+    }
+    let header = detail.then(|| sidebar_company::<SERVER>(state));
+    let footer = detail.then(|| {
+        let prompt = sidebar_project::<SERVER>(state);
+        foundation_ui_runtime::html! { <Stack id="sidebar-footer" spacing="8">{prompt}<Text>Jason Lee</Text></Stack> }
     });
-    foundation_ui_runtime::html! { <Stack spacing="8">{breadcrumb}{sidebar}{change}</Stack> }
+    let rail = sidebar.render_grouped(
+        state.collapsed,
+        &sample_actions::value("Sidebar", &state.route),
+        &entries,
+        header,
+        footer,
+    );
+    let path = sidebar_path::<SERVER>(state);
+    if !detail {
+        return foundation_ui_runtime::html! { <Stack spacing="8">{path}{rail}</Stack> };
+    }
+    let options = [
+        ("icon", "Icon mode", state.mode == SidebarMode::Compact),
+        (
+            "mode",
+            "Offcanvas mode",
+            state.mode == SidebarMode::Offcanvas,
+        ),
+        ("fixed", "Fixed mode", state.mode == SidebarMode::Fixed),
+        ("right", "Right side", state.right),
+        ("click-open", "Click to open", state.click_open),
+        ("dynamic", "Dynamic children", state.dynamic),
+    ]
+    .into_iter()
+    .map(|(key, label, selected)| {
+        button::<SERVER>("Sidebar", key, label)
+            .with_selected(selected)
+            .render(true)
+    })
+    .collect::<Vec<_>>();
+    let width = if state.collapsed { "64" } else { "240" };
+    let rail = foundation_ui_runtime::html! { <Stack width={width}>{rail}</Stack> };
+    let content = sidebar_activity();
+    let (left, right) = if state.right {
+        (content, rail)
+    } else {
+        (rail, content)
+    };
+    foundation_ui_runtime::html! {
+        <Stack spacing="8">
+            <Stack axis="horizontal" class="explorer-wrapping-row" spacing="6">{options}</Stack>
+            {path}
+            <Stack axis="horizontal" align="start" spacing="12">{left}{right}</Stack>
+        </Stack>
+    }
+}
+
+fn sidebar_route<const SERVER: bool>(key: &str, label: &str) -> SidebarEntry {
+    SidebarEntry::Route(
+        tab::<SERVER>("Sidebar", key, label.to_owned())
+            .with_enabled(!matches!(key, "quantum" | "travel")),
+    )
 }
 
 fn status_bar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
@@ -729,7 +1155,60 @@ fn apply_gesture<const SERVER: bool, S>(
     event: &Interaction<S>,
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |doc, _| {
+        if let Ok(site) = Site::for_panel(doc, "Sidebar") {
+            if event.event_name == "change" && site.owns(doc, "sidebar-project-name", event) {
+                let draft = doc
+                    .panel_state
+                    .navigation
+                    .sidebar
+                    .draft
+                    .as_mut()
+                    .ok_or_else(|| input_error("Open the project prompt"))?;
+                let was_empty = draft.trim().is_empty();
+                draft.clone_from(&event.input_value);
+                if was_empty == draft.trim().is_empty() {
+                    return Ok(());
+                }
+                // A disabled button has no action. Replace it when the name becomes valid or empty.
+                return crate::catalog::replace_sample_target::<SERVER>(
+                    ctx,
+                    doc,
+                    "Sidebar",
+                    site,
+                    "sidebar-create",
+                );
+            }
+            if event.event_name == "tap" {
+                let (context, key) = event
+                    .input_value
+                    .strip_prefix("context:")
+                    .map_or((false, event.input_value.as_str()), |key| (true, key));
+                if let Some(route) = [
+                    "playground",
+                    "history",
+                    "genesis",
+                    "introduction",
+                    "general",
+                ]
+                .into_iter()
+                .find(|&route| {
+                    route == key && site.owns(doc, &sample_actions::name("Sidebar", route), event)
+                }) {
+                    let sidebar = &mut doc.panel_state.navigation.sidebar;
+                    if context {
+                        sidebar.context = Some(route);
+                    } else {
+                        sidebar.change(route)?;
+                    }
+                    return site.replace::<SERVER>(ctx, doc, "Sidebar");
+                }
+            }
+        }
         let candidates = [
+            ("Sidebar", "sidebar-notifications"),
+            ("Sidebar", "sidebar-models-notifications"),
+            ("Sidebar", "sidebar-documentation-notifications"),
+            ("Sidebar", "sidebar-settings-notifications"),
             ("Accordion", "accordion-notices"),
             ("Dock", "dock-split-target"),
             ("Dock", "dock-explorer"),
@@ -747,6 +1226,15 @@ fn apply_gesture<const SERVER: bool, S>(
         if let Some((site, key, source)) = owned {
             let state = &mut doc.panel_state.navigation;
             match (source, event.event_name.as_str()) {
+                (
+                    "sidebar-notifications"
+                    | "sidebar-models-notifications"
+                    | "sidebar-documentation-notifications"
+                    | "sidebar-settings-notifications",
+                    "change",
+                ) => {
+                    state.sidebar.notifications = checked_input(&event.input_value)?;
+                }
                 ("accordion-notices", "change") => {
                     state.accordion_notices = checked_input(&event.input_value)?;
                 }
