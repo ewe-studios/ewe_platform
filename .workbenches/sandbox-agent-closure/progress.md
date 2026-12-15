@@ -772,3 +772,56 @@ Master revision `c62768359` passes all 15 focused release tests on Apple Silicon
 The [producer digest checks](https://github.com/ewe-studios/ewe_platform/blob/c62768359/ci/test_sandbox_preset_handoff.py#L70-L126) close #2500.
 The hosted release still needs the signed version 6 catalog and matching guest files.
 The named workload check still needs two approved Cloudflare Access users.
+
+## Native upgrade on 16 December 2026
+
+[Pull request #2518](https://github.com/ewe-studios/ewe_platform/pull/2518) replaces path-only native sandbox storage.
+The [upgrade guide](../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) covers existing hosts and new installations.
+The [verification record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-migration-verification-on-16-december-2026) covers Linux, Windows and macOS.
+
+## Task 04 on 16 December 2026
+
+The caller cancellation check passes on macOS.
+[Issue 2527](https://github.com/ewe-studios/ewe_platform/issues/2527) tracks the missing service operation.
+Both background command checks pass on Dark Tower Linux.
+
+## Task 06 on 16 December 2026
+
+The owner selects a separate Docker Hub repository under `ewestudios`.
+Use `docker.io/ewestudios/agent-rpc-preset` for the private preset images.
+Leave the existing build image unchanged.
+The [candidate check](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#candidate-check-on-16-december-2026) records the catalog mismatch.
+
+## Local Worker verification on 16 December 2026
+
+The Mac prepares JavaScript, JavaScript with WebAssembly, and Rust with the installed Worker tools.
+The local Kiri guest runs two different Python programs. Each owner receives the expected reply.
+The Worker denies anonymous, foreign and cross-project calls. Both owners stop their own workloads.
+The test removes its temporary image. The hosted two-project run remains open.
+
+The [release checks](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#dependency-and-build-checks-on-16-december-2026) cover the private destination and package selection.
+
+## Native migration for all enrolled hosts
+
+The owner approves migration for all enrolled hosts.
+The registry identity selects storage. The managed listener keeps the trusted enrollment identity.
+[Verification](../../specifications/100-sandbox-hosts-and-deployment/progress.md#enrolled-host-verification) covers all three host systems.
+[Issue 2529](https://github.com/ewe-studios/ewe_platform/issues/2529) tracks the separate transfer limit check.
+
+## Task 07 transfer verification
+
+The paired transfer checks pass on Linux and macOS. Both stores preserve earlier data after rejection.
+The personal agent service has no persistent file command. The provider tests cover its paired filesystem.
+The separate encrypted archive remains unchanged.
+
+## Windows storage verification
+
+The native store creates the private workload directory with owner-only access.
+Dark Tower Windows passes the two upload checks and both directory access checks.
+The [verification record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#private-workload-staging-on-16-december-2026) covers issue 2534.
+
+## Private Docker Hub upload
+
+Both Linux builds pass the model check.
+The [verified image index](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#private-multi-platform-image-on-16-december-2026) contains both tested images.
+The protected Cloudflare upload and production release signature remain open.

@@ -221,3 +221,27 @@ Preserve current keys, storage paths and restart policy.
 Check the transfer bound and cleanup through paired stores with a project larger than the configured limit.
 Record each service path and its evidence before closure. A provider test alone cannot establish production use.
 The standard Workerd runner also passes all 15 read and storage checks after a rebuild.
+
+## Native host migration
+
+The owner approves the [native host migration](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md#native-host-migration-on-16-december-2026).
+Replace all native sandbox manager paths that select state and cache independently.
+Test the upgrade with existing data. Require one explicit confirmation before binding existing directories.
+Keep the personal Cloudflare store and encrypted agent archives separate.
+[Issue #2517](https://github.com/ewe-studios/ewe_platform/issues/2517) tracks the path-only storage defect.
+
+### Native upgrade checks
+
+Use the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) to confirm existing storage.
+The test host uses separate registry, state and cache directories.
+The [provider checks](../../../../backends/foundation_sandbox/tests/native_storage.rs) exercise the saved identity and both directory bindings.
+The [command checks](../../../../backends/foundation_sandbox/tests/cli/storage.rs) exercise the operator interface.
+Reject foreign or stale approvals before changing the binding.
+Check a second startup against the same registry. Verify that previous files and records survive.
+Exercise the same provider through native image selection and workload recovery.
+
+### Migrate all enrolled native hosts
+
+The owner approves the [enrollment migration](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md#preserve-enrolled-clients-during-native-migration).
+Verify the registry-only, enrollment-only, matching and distinct identity cases.
+Keep the existing authenticated client working after the upgrade.

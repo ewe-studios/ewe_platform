@@ -302,6 +302,109 @@ fn background_command_survives_disconnect() {
     wait_until(|| marker.is_file(), Duration::from_secs(5));
 }
 
+/// See the [background command guide](../../docs/guides/how-to-check-background-command-deadlines.md).
+#[test]
+fn background_command_keeps_its_execution_budget_after_request_deadline() {
+    use std::os::unix::fs::PermissionsExt;
+
+    use foundation_connectrpc::shared::transport::Transport;
+    use foundation_connectrpc::{ClientOptions, Code, H1Transport, Request, RpcCtx};
+    use foundation_netio::HttpClientBuilder;
+    use foundation_sandbox::shared::rpc::SlaveServiceClient;
+
+    use super::support::{block_on, plain_prepare, Caller};
+
+    let dir = TempDir::new("background-deadline");
+    let slave = SlaveProcess::start("background-deadline", None, 4);
+    slave.prepare(&plain_prepare(dir.path().to_str().expect("work directory")));
+    assert_eq!(
+        std::fs::metadata(slave.socket_path())
+            .expect("the owner socket exists")
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+
+    let transport: Arc<dyn Transport> = Arc::new(H1Transport::new(
+        HttpClientBuilder::new()
+            .unix_socket(slave.socket_path())
+            .read_timeout(Duration::from_secs(10))
+            .build(),
+    ));
+    let client = SlaveServiceClient::new(
+        transport,
+        "http://slave.local",
+        ClientOptions::new().with_codec("json"),
+    )
+    .expect("build the deadline client");
+
+    let request_budget = Duration::from_secs(2);
+    let execution_budget = Duration::from_secs(20);
+    let mut request = exec_request(
+        &hex(84),
+        &[
+            "/bin/sh",
+            "-ec",
+            "while [ ! -f release ]; do sleep 0.05; done; \
+             printf 'completed\\n' > result.tmp; mv result.tmp result",
+        ],
+    );
+    request.background = true;
+    request.timeout_ms = Some(
+        execution_budget
+            .as_millis()
+            .try_into()
+            .expect("test budget"),
+    );
+
+    let deadline_call = block_on(async move {
+        let mut stream = client
+            .exec(
+                RpcCtx::background().with_deadline(request_budget),
+                Request::new(request),
+            )
+            .await
+            .expect("the owner opens the invocation");
+        let started = stream
+            .receive()
+            .await
+            .expect("receive acceptance")
+            .expect("started event");
+        assert!(
+            started_pid(&[started]) > 0,
+            "the slave accepted the command"
+        );
+        stream
+            .receive()
+            .await
+            .expect_err("the request expires while the command waits")
+    });
+    assert_eq!(
+        deadline_call.current_context().code(),
+        Code::DeadlineExceeded
+    );
+    assert!(
+        !dir.join("result").exists(),
+        "the test still holds the command"
+    );
+
+    let owner = Caller::connect(slave.socket_path());
+    let events = drain(
+        owner
+            .exec(exec_request(&hex(85), &["/bin/sh", "-c", "exit 7"]))
+            .expect("the owner starts a separate command"),
+    );
+    assert_eq!(exit_of(&events), (Some(7), None));
+    std::fs::write(dir.join("release"), []).expect("release the background command");
+    wait_until(|| dir.join("result").is_file(), Duration::from_secs(5));
+    let chunks = owner
+        .file_read("result")
+        .expect("the owner reads the saved result");
+    let actual: Vec<u8> = chunks.into_iter().flat_map(|chunk| chunk.data).collect();
+    assert_eq!(actual, b"completed\n");
+}
+
 /// An explicit cancellation uses the selected invocation in this guest.
 #[test]
 fn background_cancellation_keeps_the_other_command_running() {

@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use foundation_connectrpc::ConnectResult;
 use foundation_context::Ctx;
+use foundation_core::valtron::{from_future, send};
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, SyncFs, VfsFileSystem};
 use futures::{channel::oneshot, Stream};
 
@@ -124,25 +125,21 @@ async fn start_stage<F: AsyncVfsFileSystem + 'static>(
     fs: Arc<F>,
     directory: String,
 ) -> SandboxResult<StagedWorkload<F>> {
-    let (send, done) = oneshot::channel();
-    foundation_core::valtron::run_background_job(move || {
-        let vfs = SyncFs::from_arc(Arc::clone(&fs));
-        let result = vfs
-            .mkdir(&directory)
-            .map_err(|error| io("create workload directory", &error))
-            .and_then(|()| {
-                let stage = StagedWorkload {
-                    fs,
-                    directory,
-                    retained: false,
-                    base: None,
-                };
-                vfs.chmod(&stage.directory, 0o700)
-                    .map_err(|error| io("make workload directory private", &error))?;
-                Ok(stage)
+    let (completed, done) = oneshot::channel();
+    // Complete creation even if the request drops the result receiver.
+    send(from_future(async move {
+        let result = fs
+            .mkdir_private_async(directory.clone())
+            .await
+            .map_err(|error| io("create private workload directory", &error))
+            .map(|()| StagedWorkload {
+                fs,
+                directory,
+                retained: false,
+                base: None,
             });
-        let _ = send.send(result);
-    })
+        let _ = completed.send(result);
+    }))
     .map_err(|error| io("start workload staging", &error))?;
     done.await
         .map_err(|error| io("wait for workload staging", &error))?

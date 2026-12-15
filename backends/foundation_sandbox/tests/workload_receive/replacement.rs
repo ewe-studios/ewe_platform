@@ -27,6 +27,7 @@ fn configure(ctx: &Ctx, root: &Path) {
         config: Arc::new(HostConfig {
             state_dir: root.join("state"),
             cache_dir: root.join("cache"),
+            registry_dir: root.join("registry"),
             slave_path: None,
             firecracker_path: None,
             firecracker_net_path: None,
@@ -73,6 +74,7 @@ fn selected_guest_follows_restart_policy_and_explicit_stop() {
     configure(&ctx, fixture.root());
     let cache = fixture.root().join("cache");
     crate::pool::block_on(async move {
+        crate::native_storage::bind_fixture(&ctx).await;
         let limits = SandboxLimits::default();
         let open =
             || NativeWorkloads::open(&cache, ArtifactLimits::default()).expect("workload store");

@@ -1926,6 +1926,7 @@ dependencies = [
  "serde-wasm-bindgen",
  "serde_json",
  "sha2 0.10.9",
+ "toml",
  "tracing",
  "tracing-subscriber",
  "url",

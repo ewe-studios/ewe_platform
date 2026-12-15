@@ -7,3 +7,15 @@ Workbench: sandbox-agent-closure
 ## Assignment
 
 Own specification 77 closure. Verify each remaining requirement on master. Start approved local installation and runtime checks. Record evidence and external dependencies.
+
+## 1 · blocked
+
+Apple Silicon passes staged installation, repeat installation, boot after relocation, missing firmware detection, repair and a second boot. Windows package capabilities and both processor tests pass. The staging check uses a different catalog from the pending release. Hosted image checks and release attachment remain open.
+
+Evidence: .tmp/spec77-private-runtime-20261216 and specification 77 progress
+
+## 2 · blocked
+
+Preview installation passes. A separate guest boot is diagnostic only.
+
+Evidence: Issue 2532 tracks the privileged installation check. Issue 2076 still needs the complete version 6 catalog.

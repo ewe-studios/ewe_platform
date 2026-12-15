@@ -77,6 +77,10 @@ pub mod libkrun;
 #[cfg(feature = "control")]
 pub mod record;
 
+/// Bind native sandbox records and files to the configured host.
+#[cfg(feature = "control")]
+pub mod storage;
+
 /// The tar reader and applier of an image unpack (feature 12). It is portable
 /// Unix code, so a test applies a tar to a temporary directory without root.
 #[cfg(unix)]

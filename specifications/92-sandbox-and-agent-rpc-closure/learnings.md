@@ -1936,3 +1936,40 @@ Check the response status and body. A model name in a response header cannot sat
 
 The index tests check that each image digest matches its producer.
 The tests use local data. A full installation check still needs a signed catalog and matching guest files.
+
+## Candidate inputs on 16 December 2026
+
+The old draft source takes external preset inputs. Its build has no preset disks or image records.
+The manual package workflow skips the protected Cloudflare upload and the combined preset catalog.
+A valid signing session cannot supply those files. All inputs must match one revision.
+
+## Docker Hub staging on 16 December 2026
+
+The existing build image uses a public repository.
+The preset needs a separate private repository. Verify its visibility before setting the release destination.
+Manual runs can push each native image when the destination exists.
+The protected release step combines both image references.
+
+## Runtime compatibility on 16 December 2026
+
+The Arch Linux build needs version 2.44 of the GNU C Library.
+The Ubuntu 24.04 image supplies version 2.39.
+Build with the pinned Ubuntu image and run the model check inside the target container before upload.
+An explicit empty array in the client test reports any unexpected database calls.
+
+## Provider test checks
+
+The live provider test needs the model trait in scope even when the test does not run.
+The Mac build uses a command-specific compiler cache version. This lets the native build find the installed compiler wrapper.
+
+## Image manifest checks
+
+The container image digest includes each line ending.
+The Windows checkout added a carriage return before each line feed.
+The test now uses the same bytes on all systems.
+
+## Native image verification
+
+The native Arm64 builder in Kiri uses a Linux compiler cache wrapper.
+The Mac wrapper cannot run inside that container. A command-specific setting preserves the shared host configuration.
+Check each child digest in the remote image index after upload.

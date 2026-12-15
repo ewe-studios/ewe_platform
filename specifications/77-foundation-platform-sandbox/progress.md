@@ -2536,12 +2536,70 @@ The final completion fixture uses a one mebibyte disk and passes alongside the e
 
 ## Remaining verification and release outcomes
 
-The latest hosted Firecracker check supersedes the earlier pending service-recovery entries.
-Keep the other outcomes below open until their listed evidence exists.
+The hosted Firecracker check supersedes the earlier pending service recovery entries.
+The [master recovery job](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566462/job/152195444757) passes the two-guest restart check.
 
-| Area | Remaining outcome |
+| Area | Current evidence and remaining outcome |
 | --- | --- |
-| Feature 07, Cloudflare control plane | Record master verification of the virtual processor limit for issue #2364. |
-| Feature 17, Cloudflare Sandbox product | Record the local product check for issue #1526. Verify public port forwarding for issue #954. |
-| Cloudflare class selection | Repeat the two-class local Worker proof on the hosted provider for issue #952. |
-| Feature 24, named host slaves | Attach the verified examples to the owner-approved release tag. |
+| Feature 07, Cloudflare control plane | Master contains the [#2364 fix](https://github.com/ewe-studios/ewe_platform/commit/b22af4aa4e412f4ad192b508faf9920f9029457f). Both processor limit tests pass on Apple Silicon macOS in 0.44 seconds. The driver and its tests match master `c62768359`. |
+| Feature 17, Cloudflare Sandbox product | [#1526](https://github.com/ewe-studios/ewe_platform/issues/1526) closes with [hosted isolation evidence](https://github.com/ewe-studios/ewe_platform/commit/d4a1d57726a06c4aeb2813180081627c03022887). The local product test still skips the second container. |
+| Feature 17, public port forwarding | [#954](https://github.com/ewe-studios/ewe_platform/issues/954) remains open. The private readiness and owner access checks do not verify the public port route. |
+| Cloudflare class selection | [#952](https://github.com/ewe-studios/ewe_platform/issues/952) remains open for hosted verification of the two-class Worker. |
+| Cloudflare product limits | The stock Worker lacks a terminal provider ([#953](https://github.com/ewe-studios/ewe_platform/issues/953)). Runtime state snapshots ([#955](https://github.com/ewe-studios/ewe_platform/issues/955)), outbound allow lists ([#956](https://github.com/ewe-studios/ewe_platform/issues/956)), and bucket mounts ([#957](https://github.com/ewe-studios/ewe_platform/issues/957)) remain open. |
+| Feature 24, named host slaves | [The draft](https://github.com/ewe-studios/ewe_platform/releases/tag/untagged-5ce0b8d570399eed8803) contains the examples archive and its checksum. Publication waits for the owner. |
+| Task 01, private runtime release | The staged Windows capability and macOS install, repair, and boot checks pass. The ordinary macOS install cannot fetch the draft catalog checksum. [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) tracks the release catalog. |
+
+### Staged Windows operator on 16 December 2026
+
+The Windows Server 2022 guest on Dark Tower runs the version 0.0.10 operator.
+The package comes from [release run 49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158).
+The archive SHA-256 digest is `ce9aace43d3d1ebcffa2c5e4286964dc65e54b76d1db9c2bc908d36fe4adf053`.
+The executable matches the package inventory.
+
+- `--version` prints 0.0.10.
+- Default install and explicit libkrun install request a configured execution host.
+- Default doctor reports unavailable Docker without `DOCKER_HOST` and exits 1.
+- Explicit libkrun doctor reports the Linux and macOS requirement.
+- The checks leave the private profile empty. The guest returns to its stopped state.
+
+### Focused image and Docker checks on 16 December 2026
+
+The existing Apple Silicon operator test binary passes three checks in 0.61 seconds.
+The image policy check covers a changed disk and the three approved verification modes.
+The two Docker checks cover saved state, current inspection, and a daemon failure.
+See [Task 02](../../.workbenches/sandbox-agent-closure/tasks/02-image-verification/task.md) and [Task 03](../../.workbenches/sandbox-agent-closure/tasks/03-operator-and-runtime/task.md).
+
+### Staged macOS private runtime on 16 December 2026
+
+The local signed Apple Silicon package has version 0.0.10.
+Its SHA-256 digest is `51fd658fe708311c11247b8380194376233a27000083e11b1e37ea078b9b9967`.
+The package and the downloaded workflow package have different operator and firmware digests.
+The local package uses the version 3 catalog and checked Arm64 archives from [release run 49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158).
+Install succeeds and a second install reuses the private runtime generation.
+After the extracted package moves, the standalone operator reports static libkrun ready.
+The Alpine guest prints `ready`. Doctor names the exact path after the private firmware moves.
+The staged install restores the firmware in a new private generation.
+Doctor passes again, and the Alpine guest prints `ready` after repair.
+The operator processes use a private home with no loader search variables.
+The test removes its private home and retains logs in `.tmp/spec77-private-runtime-20261216`.
+
+## Background command deadline on 16 December 2026
+
+Dark Tower Linux passes both background command checks in 3.51 seconds.
+A request deadline ends the caller wait after the guest accepts the command.
+A separate command finishes while the original command waits. A new owner request reads the file from the original command.
+[Issue #2525](https://github.com/ewe-studios/ewe_platform/issues/2525) tracks replay of the original output and exit event.
+See the [background command guide](../../backends/foundation_sandbox/docs/guides/how-to-check-background-command-deadlines.md).
+
+## Image build cancellation on 16 December 2026
+
+The macOS test passes when the caller closes the image build stream.
+The guest stops. The test confirms removal of the work disk and retention of the base image.
+[Issue 2527](https://github.com/ewe-studios/ewe_platform/issues/2527) tracks the service case in Task 04.
+
+## Signed preview verification on 16 December 2026
+
+The [installation record](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#version-0010-preview-verification) covers all 38 files from `a69e6e61e`.
+The preview uses a disposable key. Linux installs the operator, Firecracker runtime and both x86-64 guest images.
+The privileged installer stops at the root directory permissions. [Issue 2532](https://github.com/ewe-studios/ewe_platform/issues/2532) tracks this check.
+A separate guest boot succeeds with a temporary copy. The check removes its temporary files and control group.

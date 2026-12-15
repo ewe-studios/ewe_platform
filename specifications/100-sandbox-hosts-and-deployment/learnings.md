@@ -1743,3 +1743,51 @@ The local fixtures check that a wrong binding fails and that the correct binding
 A stalled source checks cancellation. A stalled consumer checks whether the reader requests too much data.
 The test subtracts consumed bytes from emitted bytes after each source request.
 The peak counts outstanding payload bytes. It excludes memory that the runtime uses for other purposes.
+
+## Paired native transfer on 16 December 2026
+
+The test reads the staged file length before the source sends each chunk.
+The difference between bytes sent and bytes written never exceeds one chunk.
+The measurement covers the staging interface. It does not measure the memory of the whole process.
+
+## Native directory validation on 16 December 2026
+
+Use absolute paths to select host directories. Use relative paths inside an already scoped filesystem.
+Passing the host path again adds the same directory twice and prevents workload recovery.
+The registry records the identity and both canonical directories before the manager writes the directory bindings.
+A pending record permits recovery for that exact pair. A complete record requires both directory bindings.
+An older enrollment can have its own trusted identity. Replacing that identity can break existing client registrations.
+
+### Native listener lifetime
+
+The background task owns the listener while it sends the completion signal.
+A waiting task can resume before the background task releases the listener.
+Release the listener first so a successful wait also confirms that the listener is closed.
+
+## Separate client registries on 16 December 2026
+
+A host name alone cannot select the client registry during cleanup.
+Each stop and list operation needs the same registry as its deployment.
+A failed list command can yield empty output. Check its exit status before accepting an empty list.
+
+## Enrollment and native storage
+
+The enrollment identity lets existing managed clients recognize the host.
+The registry identity selects the state and cache directories.
+Replacing either identity can disconnect clients or select the wrong data.
+Confirm both identities before binding different values. Verify the saved values again on restart.
+
+## Transfer limits and service coverage
+
+The chunk size controls how much data the receiver handles at once.
+The archive size limit determines whether the receiver can start the transfer.
+The personal agent service opens both stores and uses the repository.
+The service has no persistent file command. Provider tests exercise the filesystem.
+Encrypted history continues to use the separate archive service.
+
+## Private staging on Windows
+
+Windows rejects the Unix permission operation before the first read.
+Check the staging result before measuring the largest chunk. This reports the cause of a failed upload.
+Native stores now set owner access when they create the directory.
+The staging task keeps responsibility for cleanup when a caller cancels the request.

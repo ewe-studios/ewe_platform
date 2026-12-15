@@ -92,6 +92,18 @@ impl NativeWorkloads {
         self
     }
 
+    pub(crate) fn cache_root(&self) -> &Path {
+        self.fs.root()
+    }
+
+    fn verify_cache(&self, ctx: &Ctx) -> SandboxResult<()> {
+        let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
+        if self.cache_root() != pair.cache_files().root() {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        Ok(())
+    }
+
     pub(crate) fn attach_reservations(&self, ctx: &Ctx) {
         drop(ctx.insert(Arc::clone(&self.reservations)));
     }
@@ -136,6 +148,7 @@ impl NativeWorkloads {
         manager: &crate::shared::control::SandboxManager,
         limits: &SandboxLimits,
     ) -> SandboxResult<()> {
+        self.verify_cache(ctx)?;
         self.attach_reservations(ctx);
         if manager.workload_recovery_policy() != crate::shared::control::DropPolicy::Detach {
             return Ok(());
@@ -241,6 +254,7 @@ impl NativeWorkloads {
         guest_arch: GuestArch,
         requirements: &WorkloadRequirements,
     ) -> SandboxResult<WorkloadPreflight> {
+        self.verify_cache(ctx)?;
         workload_firecracker_launch(ctx, requirements)?;
         super::preset::check(ctx, requirements).await?;
         let selection = if matches!(requirements.kind, WorkloadKind::Guest { .. }) {
@@ -646,16 +660,10 @@ pub(crate) async fn remember_selected_stop(
 }
 
 async fn selections(ctx: &Ctx) -> SandboxResult<Selections> {
-    let host = crate::shared::host::SandboxHost::from_ctx(ctx)?;
-    let files = ctx
-        .get::<NativeFs>()
-        .ok_or(SandboxError::HostNotConfigured)?;
+    let store = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
+    let files = store.state_files();
     let directory = files
-        .open_owned_directory_async(
-            host.config.state_dir.join("workload-authority"),
-            true,
-            0o077,
-        )
+        .open_owned_directory_async("workload-authority", true, 0o077)
         .await
         .map_err(|error| io("open guest generation storage", &error))?
         .ok_or(SandboxError::HostNotConfigured)?;

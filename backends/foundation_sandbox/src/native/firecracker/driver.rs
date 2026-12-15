@@ -20,15 +20,15 @@ use std::time::Duration;
 use foundation_compact::Instant;
 use foundation_context::Ctx;
 use foundation_core::valtron::{
-    execute, from_future, send, task, Stream as ValtronStream, TaskStatus,
+    Stream as ValtronStream, TaskStatus, execute, from_future, send, task,
 };
-use futures::future::{select, Either};
+use futures::future::{Either, select};
 
 use super::linked::{self, LinkedRuntime, MONITOR_CHANNEL, MONITOR_ROLE};
 #[cfg(feature = "cli")]
 use super::published;
 use crate::native::artifacts::{
-    firecracker_default_root, firecracker_default_root_with_progress, ArtifactStore,
+    ArtifactStore, firecracker_default_root, firecracker_default_root_with_progress,
 };
 use crate::native::driver_files::{
     check_linked_kvm, file_error, files, kvm_is_openable, path_exists, remove_run_dir_logged, tail,
@@ -42,22 +42,22 @@ use crate::native::firecracker::generated::machine_config::MachineConfiguration;
 use crate::native::firecracker::generated::network_interfaces::NetworkInterface;
 use crate::native::firecracker::generated::vsock::Vsock;
 use crate::native::firecracker_network::{
-    GuestNetworkConfig, NetworkLogShutdown, NetworkRuntime, FRAME_DESCRIPTOR,
+    FRAME_DESCRIPTOR, GuestNetworkConfig, NetworkLogShutdown, NetworkRuntime,
 };
+use crate::shared::BoxFuture;
 use crate::shared::driver::{
     Capabilities, CreateProgress, HostCheck, HostReport, LaunchStream, SandboxDriver,
     SlaveEndpoint, StoredRecord, Substrate, SubstrateExit, SubstrateHandle,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{ChildProcess, ProcessSpec, SandboxHost};
-use crate::shared::ids::{check_socket_path, DriverId, SandboxId};
+use crate::shared::ids::{DriverId, SandboxId, check_socket_path};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
     FsType, GuestArch, KernelSource, NetworkMode, RootFs, RootMode, RootSetup, RootSource,
     SandboxSpec,
 };
-use crate::shared::BoxFuture;
-use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
+use foundation_nativeapis::native::vfs::{NativeFs, native_fs::NativeFileLock};
 use foundation_nativeapis::shared::vfs::{
     AsyncVfsDirectory as _, AsyncVfsFileSystem as _, VfsError, VfsFileType,
 };
@@ -452,10 +452,8 @@ impl SandboxDriver for FirecrackerDriver {
     ) -> BoxFuture<'_, SandboxResult<()>> {
         Box::pin(async move {
             // Resolve the default before the manager starts the VM boot deadline.
-            let host = SandboxHost::from_ctx(&ctx)?;
             let files = files(&ctx)?;
-            let store = ArtifactStore::new(ctx, host.config.cache_dir.clone())
-                .with_limits(host.config.artifact_limits.clone());
+            let store = ArtifactStore::for_host(ctx).await?;
             resolve_kernel(&store, &files, kernel.as_ref()).await?;
             Ok(())
         })
@@ -474,9 +472,7 @@ impl SandboxDriver for FirecrackerDriver {
             use crate::native::artifacts::{manifest, prepare_firecracker_artifact};
             use crate::shared::driver::CreateArtifact;
 
-            let host = SandboxHost::from_ctx(&ctx)?;
-            let store = ArtifactStore::new(ctx, host.config.cache_dir.clone())
-                .with_limits(host.config.artifact_limits.clone());
+            let store = ArtifactStore::for_host(ctx).await?;
             prepare_firecracker_artifact(
                 &store,
                 manifest::firecracker_kernel(GuestArch::host()).spec(),
@@ -1143,7 +1139,7 @@ async fn spawn(
             {
                 Ok(process) => Some(process),
                 Err(error) => {
-                    return fail(guard, api_factory, error.current_context().clone(), &ctx).await
+                    return fail(guard, api_factory, error.current_context().clone(), &ctx).await;
                 }
             }
         } else {
@@ -1717,7 +1713,7 @@ async fn prepare_plan(
         "agent_sandbox guest",
     )
     .await?;
-    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::for_host(ctx.clone()).await?;
     let (kernel, kernel_checksum) = resolve_kernel(&store, &files, spec.kernel.as_ref()).await?;
     let kernel = child_path(&files, kernel).await?;
     let initramfs = child_path(&files, store.slave_initramfs(&slave).await?).await?;

@@ -4,6 +4,7 @@
 //! `agent_sandbox slave` program; they need Linux and the `slave` feature.
 
 mod entry;
+mod storage;
 
 use clap::Parser as _;
 
@@ -49,18 +50,19 @@ fn image_build_exports_under_relative_and_absolute_contexts() {
     let config = HostConfig {
         state_dir: working.join("state"),
         cache_dir: working.join("cache"),
+        registry_dir: working.join("registry"),
         driver_order: Vec::new(),
         ..HostConfig::default()
     };
-    let host = SandboxHost::native(config);
-    ctx.store(host.clone());
+    ctx.store(SandboxHost::native(config));
 
     let base_path = working.join("base.ext4");
     let mut base = vec![0_u8; 2048];
     base[1080] = 0x53;
     base[1081] = 0xef;
     std::fs::write(&base_path, base).expect("the base image is written");
-    let store = ImageStore::new(ctx.clone(), host);
+    let store =
+        crate::pool::block_on(ImageStore::open(ctx.clone())).expect("open the paired image cache");
     crate::pool::block_on(store.commit(
         base_path,
         ImageManifest::new(String::new(), GuestArch::host(), String::new(), 0),
@@ -572,6 +574,7 @@ fn cli_image_command_exit_codes() {
     let config = HostConfig {
         cache_dir: directory.join("cache"),
         state_dir: directory.join("state"),
+        registry_dir: directory.join("registry"),
         ..HostConfig::default()
     };
     ctx.store(

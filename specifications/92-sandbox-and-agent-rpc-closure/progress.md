@@ -2860,3 +2860,63 @@ On Apple Silicon with macOS 27.2.1, the request passes against the native Agent 
 All 15 focused Python tests pass, including rejection of a wrong model and an unsuccessful reply.
 Workflow and shell syntax checks pass. The same-revision version 6 catalog and preset disk are absent locally.
 Keep [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) open until the Linux release candidate passes the full installation and guest check.
+
+## Candidate check on 16 December 2026
+
+All 36 draft files match [build 49214751101](https://github.com/ewe-studios/ewe_platform/actions/runs/49214751101) at revision `a69e6e61e`.
+The two additional files contain the version 3 catalog and its checksum.
+The staging command rejects the set before signing because it requires version 6.
+[Build 49610334179](https://github.com/ewe-studios/ewe_platform/actions/runs/49610334179) requests new packages at revision `4ccd0f2fd`.
+This manual check leaves the draft unchanged. [Issue 2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open.
+
+## Dependency and build checks on 16 December 2026
+
+Both the workspace and the linked Firecracker lock use only `crypto-bigint` 0.7.12.
+The Mac verifies tokens from earlier signing keys and current tokens from the same keys.
+All nine release signing tests pass. These results close [issue 2317](https://github.com/ewe-studios/ewe_platform/issues/2317).
+[Issue 447](https://github.com/ewe-studios/ewe_platform/issues/447) remains open for the wider dependency review.
+
+The local plan selects 162 Linux packages, 161 macOS packages and 134 Windows packages.
+These counts describe planned jobs. They do not report test results.
+The owner approves a separate private Docker Hub repository.
+The [replacement build](https://github.com/ewe-studios/ewe_platform/actions/runs/49611141049) supersedes the cancelled build at the same revision.
+It selects `docker.io/ewestudios/agent-rpc-preset` after a private repository check.
+
+## Private Linux image on 16 December 2026
+
+The Dark Tower build uses revision `4ccd0f2fd640090bdf74ce93046aa4f9230b53d5` and Ubuntu 24.04.
+The startup check returns the expected model. Docker Hub confirms the Linux x86-64 manifest.
+The tag is `docker.io/ewestudios/agent-rpc-preset:preset-4ccd0f2fd640-local-og2cncgo-x86_64`.
+The digest is `sha256:0439355a246884e71a9927223551d4252657c2f52310457152bfcc63c10f6de2`.
+The private image does not replace the release catalog.
+
+The Mac passes the strict Clippy test check for [issue 2530](https://github.com/ewe-studios/ewe_platform/issues/2530).
+The test expects zero database calls when the client cannot start.
+
+## Provider test compilation on 16 December 2026
+
+The Mac checks the provider test with the `external-service-tests` feature. Clippy finishes with warnings.
+The test imports the model trait that supplies the generation method.
+This check covers [issue 2531](https://github.com/ewe-studios/ewe_platform/issues/2531) without a live model request.
+The aggregate lock check passes all 46 declared manifests. No lock changes result from the check.
+
+## Windows image check on 16 December 2026
+
+Git preserves the original line endings for two image manifests.
+The pinned class test passes on Windows with automatic line conversion enabled.
+Both digest checks remain unchanged. [Issue 2533](https://github.com/ewe-studios/ewe_platform/issues/2533) records the failure.
+
+## Private multi-platform image on 16 December 2026
+
+The Linux x86-64 and Arm64 builds use the same master revision `4ccd0f2fd640090bdf74ce93046aa4f9230b53d5`.
+Both images pass the Ubuntu 24.04 startup and model checks.
+Docker Hub confirms exactly two platforms for `docker.io/ewestudios/agent-rpc-preset:preset-4ccd0f2fd640-local-og2cncgo`.
+
+| Image | Digest |
+| --- | --- |
+| Index | `sha256:43589ac650cb7ea4b4e915e141228a36cb57595a874dad3a4ac4bef655cbb463` |
+| Linux x86-64 | `sha256:0439355a246884e71a9927223551d4252657c2f52310457152bfcc63c10f6de2` |
+| Linux Arm64 | `sha256:b0ed3df5d32aa33d1febc19eaeefd3f944635a72726ba970c4a978d987df6869` |
+
+The private image remains separate from the draft at `a69e6e61e`.
+The release still needs the version 6 catalog and the protected Cloudflare upload from one release run.

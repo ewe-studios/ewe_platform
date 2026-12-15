@@ -1,0 +1,27 @@
+# release_signing
+
+Worktree: .worktrees/sandbox-workstream
+
+Workbench: sandbox-agent-closure
+
+## Assignment
+
+Verify the draft source, catalog and release files. Sign matching files with the existing trusted release key. Keep the release in draft.
+
+## 1 · active
+
+The owner approves a new private Docker Hub destination. Verify each image before upload.
+
+Evidence: Run 49611141049 selects the new private repository. The draft catalog lacks version 6.
+
+## 2 · active
+
+The private Linux x86-64 image passes the Ubuntu startup test. Check Arm64 separately.
+
+Evidence: Docker Hub confirms the exact digest in the specification 92 progress record. The protected catalog still needs both registry references.
+
+## 3 · blocked
+
+The private multi-platform image is verified. Production signing requires the matching version 6 catalog. Keep the draft unchanged.
+
+Evidence: Specification 92 records the index and both image digests. The protected upload runs only on release tag push.

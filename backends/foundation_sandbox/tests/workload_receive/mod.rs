@@ -154,6 +154,174 @@ async fn assert_clean(ctx: &Ctx, host: &impl AsyncVfsFileSystem, expected: &[&st
     panic!("the host retains the upload staging directory");
 }
 
+/// Transfer a verified bundle from one store to another and measure unstaged bytes.
+pub(super) async fn check_bounded_paired_upload<F: AsyncVfsFileSystem + 'static>(
+    ctx: &Ctx,
+    client: &F,
+    host: Arc<F>,
+) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use foundation_nativeapis::shared::vfs::{AsyncVfsFile, OpenMode};
+
+    const CHUNK_BYTES: usize = 32 * 1024;
+    const SOURCE: &str = "/client.tar.gz";
+    let arch = GuestArch::host();
+    let (mut disk, kernel) = image(arch);
+    // A repeatable nonzero pattern keeps the compressed upload larger than the bound.
+    let mut sample = 0x1234_5678_u32;
+    for _ in 0..(512 * 1024) {
+        sample ^= sample << 13;
+        sample ^= sample >> 17;
+        sample ^= sample << 5;
+        disk.extend_from_slice(&sample.to_le_bytes());
+    }
+    let (begin, bytes) = make_bundle(arch, &disk, &kernel, member(&kernel));
+    let disk_bytes = disk.len() as u64;
+    drop(disk);
+    assert!(begin.length > 32 * CHUNK_BYTES as u64);
+    let source = client.create_async(SOURCE.into(), 0o600).await.unwrap();
+    assert_eq!(
+        source.write_at_async(bytes, 0).await.unwrap() as u64,
+        begin.length
+    );
+    assert_clean(ctx, host.as_ref(), &[".binding"]).await;
+
+    let limits = SandboxLimits::default().with_chunk_bytes(CHUNK_BYTES);
+    for (length, complete) in [(begin.length, true), (begin.length / 2, false)] {
+        let peak = AtomicU64::new(0);
+        let source_file = client
+            .open_async(SOURCE.into(), OpenMode::Read)
+            .await
+            .unwrap();
+        let source = &source_file;
+        let peak_bytes = &peak;
+        let receiver = host.as_ref();
+        let input =
+            futures::stream::unfold((0_u64, None::<String>), move |(sent, archive)| async move {
+                let archive = match archive {
+                    Some(archive) => archive,
+                    None => {
+                        let root = receiver.open_directory_async("/".into()).await.unwrap();
+                        let stage = root
+                            .list_async()
+                            .await
+                            .unwrap()
+                            .into_iter()
+                            .find(|entry| entry.name.starts_with("upload-"))
+                            .expect("the receiver opens a private staging directory");
+                        format!("/{}/archive.tar.gz", stage.name)
+                    }
+                };
+                let staged = receiver.stat_async(archive.clone()).await.unwrap().size;
+                assert_eq!(
+                    staged, sent,
+                    "the receiver writes each chunk before polling again"
+                );
+                if sent == length {
+                    return None;
+                }
+                let next_size = (length - sent).min(CHUNK_BYTES as u64) as usize;
+                let bytes = source.read_at_async(next_size, sent).await.unwrap();
+                assert_eq!(bytes.len(), next_size);
+                let end = sent + bytes.len() as u64;
+                peak_bytes.fetch_max(end - staged, Ordering::Relaxed);
+                Some((Ok(WorkloadUpload::Chunk(bytes)), (end, Some(archive))))
+            });
+        let staged = stage_workload(
+            ctx,
+            Arc::clone(&host),
+            &begin,
+            Box::pin(input),
+            &limits,
+            &ArtifactLimits::default(),
+        )
+        .await;
+        if complete {
+            let stage = staged.expect("the complete large upload is verified");
+            let (disk, _) = stage.guest_files();
+            assert_eq!(host.stat_async(disk).await.unwrap().size, disk_bytes);
+            assert_eq!(
+                host.stat_async(stage.archive()).await.unwrap().size,
+                begin.length
+            );
+            drop(stage);
+        } else {
+            let Err(error) = staged else {
+                panic!("the incomplete large upload must fail");
+            };
+            assert!(matches!(
+                error.current_context(),
+                SandboxError::InvalidSpec { .. }
+            ));
+            assert!(error.to_string().contains("before its declared length"));
+        }
+        assert_eq!(peak.load(Ordering::Relaxed), CHUNK_BYTES as u64);
+        assert_clean(ctx, host.as_ref(), &[".binding"]).await;
+    }
+    client.remove_async(SOURCE.into()).await.unwrap();
+    assert_clean(ctx, client, &[".binding"]).await;
+}
+
+pub(super) async fn reject_over_limit_paired_upload<F: AsyncVfsFileSystem + 'static>(
+    ctx: &Ctx,
+    client: &F,
+    host: Arc<F>,
+) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use foundation_nativeapis::shared::vfs::{AsyncVfsFile, OpenMode};
+
+    const SOURCE: &str = "/client.tar.gz";
+    let arch = GuestArch::host();
+    let (disk, kernel) = image(arch);
+    let (begin, bytes) = make_bundle(arch, &disk, &kernel, member(&kernel));
+    client.write_file_async(SOURCE.into(), bytes).await.unwrap();
+    assert_eq!(
+        client.stat_async(SOURCE.into()).await.unwrap().size,
+        begin.length
+    );
+
+    let source = client
+        .open_async(SOURCE.into(), OpenMode::Read)
+        .await
+        .unwrap();
+    let body_polled = AtomicBool::new(false);
+    let input = futures::stream::once(async {
+        body_polled.store(true, Ordering::Relaxed);
+        let bytes = source
+            .read_at_async(begin.length as usize, 0)
+            .await
+            .unwrap();
+        Ok(WorkloadUpload::Chunk(bytes))
+    });
+    let limits = ArtifactLimits::default().with_max_download_bytes(begin.length - 1);
+    let error = stage_workload(
+        ctx,
+        Arc::clone(&host),
+        &begin,
+        Box::pin(input),
+        &SandboxLimits::default(),
+        &limits,
+    )
+    .await
+    .err()
+    .expect("reject an archive larger than the configured limit");
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::InvalidSpec { .. }
+    ));
+    assert!(error
+        .to_string()
+        .contains("archive length is outside the configured limit"));
+    assert!(!body_polled.load(Ordering::Relaxed));
+    assert_clean(ctx, host.as_ref(), &[".binding", "retained"]).await;
+
+    drop(source);
+    client.remove_async(SOURCE.into()).await.unwrap();
+    assert_clean(ctx, client, &[".binding", "retained"]).await;
+}
+
 #[test]
 fn workload_receive_verifies_separate_virtual_filesystems() {
     let ctx = context();

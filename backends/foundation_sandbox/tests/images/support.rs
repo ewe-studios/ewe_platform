@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_sandbox::native::images::ImageStore;
+use foundation_sandbox::shared::BoxFuture;
 use foundation_sandbox::shared::control::testing::{FakeProcessSpawner, SimDriver};
 use foundation_sandbox::shared::control::{MemoryRecordStore, RecordStore, SandboxManager};
 use foundation_sandbox::shared::driver::{SandboxDriver, SlaveEndpoint};
@@ -19,7 +20,6 @@ use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::images::{ImageManifest, ImageResolver};
 use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits, SandboxLimits};
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
-use foundation_sandbox::shared::BoxFuture;
 
 pub use crate::image_directory::TempDir;
 
@@ -50,6 +50,7 @@ pub fn host(dir: &TempDir, limits: ImageLimits) -> SandboxHost {
         config: Arc::new(HostConfig {
             state_dir: dir.path().join("state"),
             cache_dir: dir.path().join("cache"),
+            registry_dir: dir.path().join("registry"),
             slave_path: None,
             firecracker_path: None,
             firecracker_net_path: None,

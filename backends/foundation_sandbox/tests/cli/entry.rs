@@ -91,7 +91,17 @@ fn doctor_accepts_driver_selection_and_preserves_driver_order() {
 #[cfg(not(all(target_os = "linux", feature = "firecracker")))]
 #[test]
 fn doctor_reports_firecracker_unavailable_and_still_checks_libkrun() {
-    let firecracker = invoke(UNIFIED, &["doctor", "--driver=firecracker"]);
+    let root = tempfile::tempdir().expect("create doctor fixture");
+    let diagnose = |driver| {
+        Command::new(UNIFIED)
+            .args(["doctor", driver])
+            .env("EWE_SANDBOX_CACHE_DIR", root.path().join("cache"))
+            .env("EWE_SANDBOX_STATE_DIR", root.path().join("state"))
+            .env("EWE_SANDBOX_REGISTRY_DIR", root.path().join("registry"))
+            .output()
+            .expect("run the doctor command")
+    };
+    let firecracker = diagnose("--driver=firecracker");
     assert_eq!(firecracker.status.code(), Some(1), "{firecracker:?}");
     let report = String::from_utf8_lossy(&firecracker.stdout);
     assert!(report.contains("firecracker: not usable"), "{report}");
@@ -101,7 +111,7 @@ fn doctor_reports_firecracker_unavailable_and_still_checks_libkrun() {
     );
     assert!(!report.contains("libkrun:"), "{report}");
 
-    let all = invoke(UNIFIED, &["doctor", "--driver=all"]);
+    let all = diagnose("--driver=all");
     let report = String::from_utf8_lossy(&all.stdout);
     assert!(report.contains("firecracker: not usable"), "{report}");
     assert!(report.contains("libkrun:"), "{report}");
@@ -123,7 +133,9 @@ fn unified_image_list_runs_with_native_context() {
     let directory = std::env::temp_dir().join(format!("ewe-cli-image-list-{}", std::process::id()));
     let output = Command::new(UNIFIED)
         .args(["image", "list"])
-        .env("EWE_SANDBOX_CACHE_DIR", &directory)
+        .env("EWE_SANDBOX_CACHE_DIR", directory.join("cache"))
+        .env("EWE_SANDBOX_STATE_DIR", directory.join("state"))
+        .env("EWE_SANDBOX_REGISTRY_DIR", directory.join("registry"))
         .output()
         .expect("the sandbox executable starts");
     if directory.exists() {
@@ -149,7 +161,21 @@ fn image_verify_rejects_corruption_with_manual_policy() {
 
     let cache = crate::image_directory::TempDir::new("image-verify");
     let key = "0123456789abcdef0123456789abcdef";
-    let image = cache.path().join("images/store").join(key);
+    let command = || {
+        let mut command = Command::new(UNIFIED);
+        command
+            .env("EWE_SANDBOX_CACHE_DIR", cache.path().join("cache"))
+            .env("EWE_SANDBOX_STATE_DIR", cache.path().join("state"))
+            .env("EWE_SANDBOX_REGISTRY_DIR", cache.path().join("registry"))
+            .env("EWE_SANDBOX_IMAGE_VERIFICATION", "manual");
+        command
+    };
+    let bound = command()
+        .args(["image", "list"])
+        .output()
+        .expect("bind fresh roots");
+    assert!(bound.status.success(), "{bound:?}");
+    let image = cache.path().join("cache/images/store").join(key);
     std::fs::create_dir_all(&image).expect("image directory");
     let disk = image.join("rootfs.ext4");
     std::fs::write(&disk, b"good").expect("valid image");
@@ -165,10 +191,8 @@ fn image_verify_rejects_corruption_with_manual_policy() {
     )
     .expect("write manifest");
     let verify = || {
-        Command::new(UNIFIED)
+        command()
             .args(["image", "verify", key])
-            .env("EWE_SANDBOX_CACHE_DIR", cache.path())
-            .env("EWE_SANDBOX_IMAGE_VERIFICATION", "manual")
             .output()
             .expect("the sandbox executable starts")
     };

@@ -5,7 +5,7 @@ use std::{path::Path, sync::Arc};
 use foundation_context::Ctx;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFileSystem, SyncFs};
 use foundation_sandbox_release::preset::{
-    resolve_preset, PresetEntry, PresetReference, PresetResolutionError, PresetTarget,
+    PresetEntry, PresetReference, PresetResolutionError, PresetTarget, resolve_preset,
 };
 
 use crate::host_client::NamedHostError;
@@ -82,7 +82,7 @@ pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
             Err(error) => {
                 return Err(io_failure(format!(
                     "cannot resolve preset {selector}: {error:?}"
-                )))
+                )));
             }
         }
     }
@@ -105,10 +105,10 @@ pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
 
 #[cfg(all(unix, feature = "installer-runtime", feature = "images"))]
 async fn catalog(ctx: &Ctx) -> Result<foundation_sandbox_release::Catalog, NamedHostError> {
-    let host = crate::shared::host::SandboxHost::from_ctx(ctx)?;
     let embedded = crate::native::artifacts::release::embedded_catalog();
     Ok(
-        crate::native::artifacts::ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone())
+        crate::native::artifacts::ArtifactStore::for_host(ctx.clone())
+            .await?
             .release_catalog(
                 option_env!("FOUNDATION_SANDBOX_RELEASE_TAG"),
                 embedded.as_deref(),
