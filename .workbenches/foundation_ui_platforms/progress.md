@@ -672,3 +672,10 @@ All 134 tests pass together on Mac. All 124 shared cases reject an incorrect obs
 The three renderer checks detect incorrect results in each delivery mode.
 All 127 replacements and the separate settings form case pass after removal of the originals.
 The desktop runner lists 1,333 tests. The inventory has 143 original tests left, including 91 mixed cases.
+
+## Tree commands and selection
+
+The [Tree checks](checks/explorer-test-migration/tree.md) cover selection, menu commands, keyboard input and the return to the gallery.
+All 143 tests pass together on Mac. The tests detect 128 incorrect shared observations and 12 incorrect renderer observations.
+All 132 replacements and the separate collection viewport check pass after removal of the 11 originals.
+The desktop runner lists 1,454 tests. The inventory has 132 original tests left, including 81 mixed cases.

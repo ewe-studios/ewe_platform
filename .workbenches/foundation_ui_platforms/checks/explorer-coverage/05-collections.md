@@ -279,12 +279,13 @@ Catalog outcome. Inspect Status → it spans two columns. Change table style →
 
 Catalog outcome. Open a folder, select a file and invoke its menu → actions refer to that file. Collapse the folder → the file leaves the visible list.
 
-**Desktop behavior verified.** Eleven [headless checks](../desktop-tree-review/progress.md) pass on macOS in Local and signed Server modes.
-The [tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs) check the detail and preview, folder and file targets, keyboard focus, pointer input and accessible roles.
+**Historical desktop verification.** Eleven [headless checks](../desktop-tree-review/progress.md) pass on macOS in Local and signed Server modes.
+The [tests](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs) check the detail and preview, folder and file targets, keyboard focus, pointer input and accessible roles.
 The sample reports the chosen command and target. It leaves files and the clipboard unchanged.
 The [source audit](../desktop-tree-review/learnings.md#pinned-reference-audit) covers the panel and its helpers.
 [Final verification](../desktop-tree-review/progress.md#final-shared-verification) covers arrow navigation, command counts, focus return and Back.
 Screen reader checks, visual comparisons and fixture differences remain open.
+The [shared scenario migration](../explorer-test-migration/tree.md) records the current executable checks and their verification status.
 
 - [ ] **File tree** (Visual checks pending). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tree_story.rs:253](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L253-L336)
   - [x] **Source-setting audit.** The [row and frame notes](../desktop-tree-review/learnings.md#row-and-frame) identify the rounded surfaces and secondary path.

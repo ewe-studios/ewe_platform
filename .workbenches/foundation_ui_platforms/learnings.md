@@ -534,3 +534,9 @@ This preserves the original click position even if the focus attempt changes the
 The first endpoint changes the draft. The committed value stays unchanged until confirmation.
 The DatePicker scenarios check the draft, the availability of Confirm and the result after Escape separately.
 The renderer checks the accessible selection for the dates in the open calendar.
+
+## Check the Tree menu after each command
+
+A menu can open correctly the first time and keep state from an earlier command when it opens again.
+The shared setup checks the target and the closed Copy submenu after each reopen.
+The renderer checks the accessible roles after the same commands.

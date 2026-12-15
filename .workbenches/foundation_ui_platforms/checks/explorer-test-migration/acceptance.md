@@ -67,6 +67,13 @@ Each mode registers six Rating cases and three Pagination cases.
 [Rating navigation]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/rating/navigation/mod.rs
 [Pagination navigation]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/navigation/mod.rs
 
+## Simulated desktop Tree cases
+
+The [Tree scenarios] check file selection, folder disclosure, menu navigation, command results, and return to the gallery.
+Each mode runs 63 cases. The [Tree migration record](tree.md) maps the cases to the original checks.
+
+[Tree scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs
+
 ## Simulated desktop detail cases
 
 Each scenario runs at 1320 and 640 pixels in both Local and in-process Server modes.

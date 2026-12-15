@@ -2,9 +2,10 @@
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
 It now has 162 linked rows.
-Of these, 143 rows remain pending and nineteen completed rows stay for traceability.
-Of the pending rows, 91 are mixed user outcome and integration evidence.
-The completed rows cover two Chart style checks, invalid DataTable export, Button detail, EditorDiff detail, seven NumberInput checks, and seven Date Picker checks.
+Of these, 132 rows remain pending and 30 completed rows stay for traceability.
+Of the pending rows, 81 are mixed user outcome and integration evidence.
+The completed rows cover two Chart style checks, invalid DataTable export, Button detail, and EditorDiff detail.
+They also cover seven NumberInput checks, seven Date Picker checks, and eleven Tree checks.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
@@ -29,7 +30,8 @@ The desktop target discovered 1,024 tests after the Rating and Pagination migrat
 The desktop target discovered 1,072 tests after the Image migration.
 The desktop target discovered 1,120 tests after the Button and EditorDiff detail migrations.
 The desktop target discovered 1,213 tests after the NumberInput migration.
-The desktop target discovers 1,333 tests after the Date Picker migration.
+The desktop target discovered 1,333 tests after the Date Picker migration.
+The desktop target discovers 1,454 tests after the Tree migration.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -408,18 +410,20 @@ The [Toggle migration record](toggle.md) maps the original tests.
 The desktop headless runner discovers Local and in-process Server scenarios separately.
 It runs the simulated desktop integration tests in a separate module.
 
-## tree_review
+## Retired Tree review
 
-| Test | Story | Mode | Assertion groups |
+The [Tree migration record](tree.md) maps the eleven retired tests to the shared and renderer checks.
+
+| Test | Story | Mode | Replacement evidence |
 | --- | --- | --- | --- |
-| [`file_tree_commands_target_the_selected_file_and_dismiss_in_both_modes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L29) | [70](../../stories/70-tree/STORY.md) | Both | **A** File tree commands target the selected file and dismiss. **I** bounds or layout, rendered accessibility attributes |
-| [`file_tree_preview_keeps_selection_and_discards_closed_menus`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L91) | [70](../../stories/70-tree/STORY.md) | Both | **A** File tree preview keeps selection and discards closed menus. **I** bounds or layout, rendered accessibility attributes |
-| [`folder_context_follows_focus_and_escape_returns_to_the_folder`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L134) | [70](../../stories/70-tree/STORY.md) | Both | **A** Folder context follows focus and escape returns to the folder. **I** bounds or layout |
-| [`secondary_click_targets_the_invoked_row_instead_of_the_previous_selection`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L162) | [70](../../stories/70-tree/STORY.md) | Both | **A** Secondary click targets the invoked row instead of the previous selection. **I** bounds or layout, paint or image data |
-| [`folder_menu_excludes_open_and_separates_delete`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L211) | [70](../../stories/70-tree/STORY.md) | Both | **A** Folder menu excludes open and separates delete. **I** bounds or layout, rendered accessibility attributes |
-| [`folder_row_toggles_on_click_and_space_selects_before_enter_rename`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L236) | [70](../../stories/70-tree/STORY.md) | Both | **A** Folder row toggles on click and space selects before enter rename. **I** bounds or layout |
-| [`file_tree_appearance_tracks_focus_depth_and_selected_path`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L284) | [70](../../stories/70-tree/STORY.md) | Both | **A** File tree appearance tracks focus depth and selected path. **I** bounds or layout, paint or image data |
-| [`select_item_replays_root_choices_and_skips_an_empty_tree`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L355) | [70](../../stories/70-tree/STORY.md) | Both | **A** Select item replays root choices and skips an empty tree |
-| [`tree_copy_arrows_accept_or_cancel_and_return_focus`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L369) | [70](../../stories/70-tree/STORY.md) | Both | **A** Tree copy arrows accept or cancel and return focus. **I** bounds or layout |
-| [`tree_commands_count_each_accepted_activation_once`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L415) | [70](../../stories/70-tree/STORY.md) | Both | **A** Tree commands count each accepted activation once. **I** bounds or layout |
-| [`tree_back_closes_transient_menus_and_keeps_selection`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L453) | [70](../../stories/70-tree/STORY.md) | Both | **A** Tree back closes transient menus and keeps selection. **I** bounds or layout |
+| [`file_tree_commands_target_the_selected_file_and_dismiss_in_both_modes`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L29) | [70](../../stories/70-tree/STORY.md) | Both | **A** File tree commands target the selected file and dismiss. **I** bounds or layout, rendered accessibility attributes |
+| [`file_tree_preview_keeps_selection_and_discards_closed_menus`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L91) | [70](../../stories/70-tree/STORY.md) | Both | **A** File tree preview keeps selection and discards closed menus. **I** bounds or layout, rendered accessibility attributes |
+| [`folder_context_follows_focus_and_escape_returns_to_the_folder`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L134) | [70](../../stories/70-tree/STORY.md) | Both | **A** Folder context follows focus and escape returns to the folder. **I** bounds or layout |
+| [`secondary_click_targets_the_invoked_row_instead_of_the_previous_selection`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L162) | [70](../../stories/70-tree/STORY.md) | Both | **A** Secondary click targets the invoked row instead of the previous selection. **I** bounds or layout, paint or image data |
+| [`folder_menu_excludes_open_and_separates_delete`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L211) | [70](../../stories/70-tree/STORY.md) | Both | **A** Folder menu excludes open and separates delete. **I** bounds or layout, rendered accessibility attributes |
+| [`folder_row_toggles_on_click_and_space_selects_before_enter_rename`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L236) | [70](../../stories/70-tree/STORY.md) | Both | **A** Folder row toggles on click and space selects before enter rename. **I** bounds or layout |
+| [`file_tree_appearance_tracks_focus_depth_and_selected_path`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L284) | [70](../../stories/70-tree/STORY.md) | Both | **A** File tree appearance tracks focus depth and selected path. **I** bounds or layout, paint or image data |
+| [`select_item_replays_root_choices_and_skips_an_empty_tree`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L355) | [70](../../stories/70-tree/STORY.md) | Both | **A** Select item replays root choices and skips an empty tree |
+| [`tree_copy_arrows_accept_or_cancel_and_return_focus`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L369) | [70](../../stories/70-tree/STORY.md) | Both | **A** Tree copy arrows accept or cancel and return focus. **I** bounds or layout |
+| [`tree_commands_count_each_accepted_activation_once`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L415) | [70](../../stories/70-tree/STORY.md) | Both | **A** Tree commands count each accepted activation once. **I** bounds or layout |
+| [`tree_back_closes_transient_menus_and_keeps_selection`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L453) | [70](../../stories/70-tree/STORY.md) | Both | **A** Tree back closes transient menus and keeps selection. **I** bounds or layout |

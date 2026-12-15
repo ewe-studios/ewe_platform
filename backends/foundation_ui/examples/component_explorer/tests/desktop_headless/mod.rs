@@ -106,6 +106,8 @@ mod simulated_stepper;
 mod simulated_tabs;
 #[path = "../infra/simulated_toggle.rs"]
 mod simulated_toggle;
+#[path = "../infra/simulated_tree.rs"]
+mod simulated_tree;
 #[path = "../acceptance/controls/slider/mod.rs"]
 mod slider;
 #[path = "../integration/panels/slider_simulated_desktop.rs"]
@@ -128,7 +130,10 @@ mod tabs_integration;
 mod toggle;
 #[path = "../integration/panels/toggle_simulated_desktop.rs"]
 mod toggle_integration;
-mod tree_review;
+#[path = "../acceptance/controls/tree/mod.rs"]
+mod tree;
+#[path = "../integration/panels/tree_simulated_desktop.rs"]
+mod tree_integration;
 
 use std::sync::Arc;
 

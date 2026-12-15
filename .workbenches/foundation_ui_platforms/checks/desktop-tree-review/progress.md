@@ -7,17 +7,17 @@ The initial shared run uses macOS and the working changes on `be398a401`.
 A headless check runs the desktop application without a visible window.
 Local mode runs commands on the device. Signed Server mode sends commands to the host with signed state.
 
-The first three [tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs) fail before the change.
+The first three [tests](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs) fail before the change.
 The selected path, preview Actions button and folder menu are missing.
 The fourth test uses the shared secondary click support after it becomes available.
 All four tests pass in both modes in the shared verification run.
 
 | Check | Observed result |
 | --- | --- |
-| [File commands](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L29) | Pointer input expands Documents and selects Project brief.pdf. Shift-F10 opens its menu. Open, Rename and Delete show the file name. Copy offers Name and Path. Each choice closes the menu. Reset clears the result. |
-| [Preview](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L91) | Arrow keys move focus. Enter selects the file. Closing Copy and its parent records no command. Collapse removes the file from the visible and accessible rows. Reopening the folder in detail restores selection. |
-| [Folder focus](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L134) | Shift-F10 targets the focused folder while the file has selection. Escape restores folder focus. Rename identifies Documents. |
-| [Secondary click](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L162) | The first version selects the invoked row on right-click. Copy Path shows `Documents/Project brief.pdf` for the file and `Documents` for the folder. |
+| [File commands](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L29) | Pointer input expands Documents and selects Project brief.pdf. Shift-F10 opens its menu. Open, Rename and Delete show the file name. Copy offers Name and Path. Each choice closes the menu. Reset clears the result. |
+| [Preview](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L91) | Arrow keys move focus. Enter selects the file. Closing Copy and its parent records no command. Collapse removes the file from the visible and accessible rows. Reopening the folder in detail restores selection. |
+| [Folder focus](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L134) | Shift-F10 targets the focused folder while the file has selection. Escape restores folder focus. Rename identifies Documents. |
+| [Secondary click](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L162) | The first version selects the invoked row on right-click. Copy Path shows `Documents/Project brief.pdf` for the file and `Documents` for the folder. |
 
 The sample shows command choices. It does not open, rename or delete real files or change the clipboard.
 The checks inspect the accessible tree item and menu item roles and names.
@@ -36,11 +36,11 @@ Five Tree checks fail before the next change.
 
 | Check | First failure |
 | --- | --- |
-| [Separate context target](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L162) | Right-click replaces the original selection. |
-| [Folder menu](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L211) | Open appears on a folder. |
-| [Row input](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L236) | A click on the folder label does not expand the folder. |
-| [Appearance](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L284) | Keyboard and pointer instructions are missing. |
-| [Root selection](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L320) | The toolbar lacks Select Item. |
+| [Separate context target](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L162) | Right-click replaces the original selection. |
+| [Folder menu](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L211) | Open appears on a folder. |
+| [Row input](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L236) | A click on the folder label does not expand the folder. |
+| [Appearance](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L284) | Keyboard and pointer instructions are missing. |
+| [Root selection](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L320) | The toolbar lacks Select Item. |
 
 The public Tree now offers optional file rows with icons. It reports the selected index in visible order.
 The desktop host separates Space selection from Enter on a selected entry.
@@ -68,9 +68,9 @@ The next combined run, `reference-followup-tabs-tree-input-final.log`, passes al
 The next baseline, `reference-followup-tree-input-second-baseline.log`, shows three failures in the original Local flow.
 These checks also run in signed Server mode after the Local checks pass.
 
-- [Keyboard navigation](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L369) leaves focus on the file when the menu opens.
-- [Command count](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L415) cannot find an initial count.
-- [Back](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L453) carries the open menu into the gallery.
+- [Keyboard navigation](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L369) leaves focus on the file when the menu opens.
+- [Command count](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L415) cannot find an initial count.
+- [Back](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L453) carries the open menu into the gallery.
 
 ### Final shared verification
 
@@ -92,3 +92,10 @@ Compare wide and narrow captures in light and dark modes. No Tree capture accomp
 Verify screen reader announcements before closing the coverage rows.
 The local fixture does not reproduce recursive directory loading or ignored files.
 No live file operation or clipboard change occurs.
+
+## Shared File tree scenarios
+
+[Issue 2510](https://github.com/ewe-studios/ewe_platform/issues/2510) moves the historical observations into
+[shared File tree scenarios and desktop integration checks](../explorer-test-migration/tree.md).
+The migration record maps the eleven historical checks and gives the controlled wrong observations.
+The macOS Cargo run and controlled wrong observations remain pending here.

@@ -292,3 +292,11 @@ Calendar static coverage maps all eleven cases. Verify the replacements after Da
 ## 61 · active
 
 DatePicker passes all replacement checks. The 143 remaining original tests include 91 mixed cases. Continue with Tree and Calendar.
+
+## 62 · active
+
+The Popover mapping preserves the historical checks. Verify the cases after Tree and Calendar.
+
+## 63 · active
+
+The Tree suite and collection viewport check pass after retirement. Continue Calendar and Popover. There are 132 original tests left.
