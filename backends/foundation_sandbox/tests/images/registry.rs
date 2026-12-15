@@ -32,7 +32,7 @@ use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
 use foundation_sandbox::shared::spec::GuestArch;
 use serde_json::{Value, json};
 
-use super::registry_server::{tar_with, BlobBody, FakeRegistry};
+use super::registry_server::{BlobBody, FakeRegistry, tar_with};
 use super::support::TempDir;
 
 /// The media type of an uncompressed layer.
@@ -183,6 +183,7 @@ impl Harness {
         let config = HostConfig {
             state_dir: directory.path().join("state"),
             cache_dir: directory.path().join("cache"),
+            registry_dir: directory.path().join("registry"),
             slave_path: Some(slave_path),
             firecracker_path: None,
             firecracker_net_path: None,

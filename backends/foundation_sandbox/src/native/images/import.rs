@@ -763,8 +763,7 @@ impl ImageImporter {
             ImageSource::Alpine(version) => {
                 check_alpine_version(&version)?;
                 let arch = GuestArch::host();
-                let artifacts =
-                    ArtifactStore::new(self.ctx.clone(), self.host.config.cache_dir.clone());
+                let artifacts = ArtifactStore::new(self.ctx.clone(), self.store.cache_dir().into());
                 let path = artifacts.alpine_rootfs_archive(arch).await?;
                 let hash = hash_output(files(&self.ctx)?.as_ref(), &path).await?.0;
                 let identity = format!("alpine:{hash}");
@@ -856,7 +855,7 @@ impl ImageImporter {
         let client = RegistryClient::new(
             self.ctx.clone(),
             files(&self.ctx)?,
-            self.host.config.cache_dir.clone(),
+            self.store.cache_dir().into(),
             self.registry.clone(),
         );
         let resolved = client.resolve_manifest(&reference).await?;

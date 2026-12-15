@@ -261,6 +261,21 @@ The [native listener test](../../tests/serve/workload_staging.rs) sends an uploa
 It checks the staged digests and verifies that native files appear during activation.
 It also checks cleanup after an interrupted upload and a failed driver launch.
 
+The [paired native staging test](../../tests/project_deploy/storage.rs)
+uses separate client and host storage directories for one verified identity.
+It uploads a compressed bundle larger than one mebibyte in 32-kibibyte chunks.
+The receiver writes each chunk before it requests the next one.
+The test checks cleanup after a complete upload and an interrupted upload.
+It passes on Apple Silicon macOS and on Dark Tower Linux.
+
+The paired storage rejection check uses a valid archive larger than the configured host limit.
+The host rejects the archive before it reads the body or creates a staging directory.
+Both stores retain their saved deployment records and files after reopening.
+The Windows checks on Dark Tower also verify owner-only access to the staging directory and its child files.
+A second creation request leaves the existing directory unchanged.
+Both paired transfer checks pass on Windows, including the 32-kilobyte chunk limit.
+The rejection check passes on Apple Silicon macOS and Dark Tower Linux.
+
 A physical Firecracker check on Dark Tower used independent client and host
 directories and a Linux release disk and kernel. It reported Linux 6.1.155
 and Alpine 3.22.8. The client used managed Transport Layer Security (TLS) and a saved host name.

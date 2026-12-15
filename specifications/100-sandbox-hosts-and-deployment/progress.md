@@ -2617,3 +2617,81 @@ All 15 local Workerd tests pass on Apple Silicon for [#2474](https://github.com/
 Direct and wrapped reads keep at most two chunks outstanding. Both report a source error once and stop.
 The local run uses the current Worker template with the WebAssembly test output.
 [Issue #2514](https://github.com/ewe-studios/ewe_platform/issues/2514) tracks the stale path in the cached test runner.
+
+## Paired native transfer verification on 16 December 2026
+
+All seven paired storage checks pass on Apple Silicon macOS and Dark Tower Linux.
+The receiver stages more than one mebibyte from the client store under a 32-kibibyte chunk limit.
+The test checks cleanup after successful and interrupted transfers.
+See the [remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).
+
+## Native host migration on 16 December 2026
+
+The native manager checks the registry identity, state directory and cache directory together.
+New hosts bind empty directories. Existing hosts use the [upgrade command](../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md).
+The operator rejects a different saved enrollment identity before it publishes any binding.
+The operator keeps the credentials and data in place. Migration of hosts with different enrollment identities remains open.
+
+The Apple Silicon operator passes 23 checks for storage, records, commands, enrollment, cancellation, staging and restart.
+All 12 image and release checks pass on the same Mac.
+The smaller native command build passes all four migration checks.
+The Linux guest build still compiles without the host operator.
+
+### Native listener shutdown
+
+[Issue #2520](https://github.com/ewe-studios/ewe_platform/issues/2520) tracks a race between the completion signal and listener shutdown.
+The server releases the listener before it reports completion.
+Dark Tower Linux passes five consecutive WireGuard checks with this change on top of `6b71efcbd`.
+The tests retain the original direct connection refusal check.
+Four isolated runs on the earlier master do not reproduce the timing issue.
+
+### Native migration verification on 16 December 2026
+
+Dark Tower Linux passes 715 tests on the source at `b996a2848`. No test fails.
+One staged package test stays ignored. The run excludes 44 live and end-to-end cases.
+The listener test also passes five isolated runs.
+The Mac passes 23 operator checks and 14 checks with the smaller command build.
+Dark Tower Windows passes all 15 checks on the migration source at `6b71efcbd` before the separate listener fix.
+One connection times out on the first run. The isolated retry and full rerun pass.
+[Issue #2521](https://github.com/ewe-studios/ewe_platform/issues/2521) tracks the timeout.
+The compiler cache reports hits and no cache errors on Linux and Windows.
+
+## Native control build dependencies on 16 December 2026
+
+The native control feature now uses the file registry. Three nested locks add the existing `toml` dependency to the sandbox package.
+The Worker, sandbox demo, agent example and linked Firecracker manifests pass offline locked metadata checks.
+No package versions change.
+
+## Local Worker checks on 16 December 2026
+
+The [two-project guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) assigns one registry to each client.
+The macOS self-test checks four simulated formats, interrupted cleanup, a failed final list and duplicate directories.
+The local Worker accepts the signed owner and rejects the wrong owner and invalid bindings.
+The Worker build passes with the lock changes for [issue 2526](https://github.com/ewe-studios/ewe_platform/issues/2526).
+The live check still needs both local client registrations.
+The failed list regression covers [issue 2528](https://github.com/ewe-studios/ewe_platform/issues/2528).
+
+## Enrolled host verification
+
+The [migration guide](../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) covers existing installations with one or two identities.
+The upgrade keeps both identities when they differ. It uses a saved enrollment identity alone only after confirmation.
+The Mac passes 13 reduced checks and 16 operator checks. Dark Tower Linux passes 15 checks. Dark Tower Windows passes 13.
+A client certificate from before the upgrade still works on macOS and Linux.
+The ordinary listener returns the registry identity on both systems.
+The tests also verify recovery after an interrupted upgrade and rejection of stale approvals.
+
+## Paired transfer checks on 16 December 2026
+
+The [transfer checks](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) pass on macOS and Linux.
+The host streams a large permitted archive in bounded chunks and removes interrupted staging files.
+It rejects an oversized archive before reading the body. Both stores reopen with their original records and files.
+These checks cover [issue 2529](https://github.com/ewe-studios/ewe_platform/issues/2529).
+
+## Private workload staging on 16 December 2026
+
+The [workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) records the Windows transfer checks.
+The operator creates a private staging directory before it reads the first chunk.
+Windows passes both upload tests and both directory access tests. The child files inherit owner-only access.
+Linux passes three sandbox checks and the directory check. The Mac passes all 43 native filesystem checks.
+[Issue 2534](https://github.com/ewe-studios/ewe_platform/issues/2534) tracks the original Windows failure.
+The Mac also passes four workload checks for paired transfer, rejection, corruption and separate filesystems.

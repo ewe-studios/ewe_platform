@@ -626,7 +626,16 @@ impl NativeFs {
                         .create(&directory)
                         .map_err(io_err)?;
                 }
-                #[cfg(not(unix))]
+                #[cfg(windows)]
+                {
+                    if mode == 0o700 {
+                        super::windows_private_file::create_directory(&directory)
+                            .map_err(io_err)?;
+                    } else {
+                        std::fs::create_dir(&directory).map_err(io_err)?;
+                    }
+                }
+                #[cfg(not(any(unix, windows)))]
                 {
                     let _ = mode;
                     std::fs::create_dir(&directory).map_err(io_err)?;
@@ -2151,6 +2160,33 @@ impl AsyncVfsFileSystem for NativeFs {
             return Err(ErrorTrace::new(VfsError::AlreadyExists { path }));
         }
         std::fs::create_dir(&fs_path).map_err(io_err)
+    }
+
+    async fn mkdir_private_async(&self, path: String) -> VfsResult<()> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let directory = root.resolve_entry(&path)?;
+                #[cfg(unix)]
+                let result = {
+                    use std::os::unix::fs::DirBuilderExt as _;
+                    std::fs::DirBuilder::new().mode(0o700).create(&directory)
+                };
+                #[cfg(windows)]
+                let result = super::windows_private_file::create_directory(&directory);
+                #[cfg(not(any(unix, windows)))]
+                let result = {
+                    let _ = directory;
+                    Err(std::io::ErrorKind::Unsupported.into())
+                };
+                match result {
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                        Err(VfsError::AlreadyExists { path }.into())
+                    }
+                    result => result.map_err(io_err),
+                }
+            })
+            .await
     }
 
     async fn read_file_async(&self, path: String) -> VfsResult<Vec<u8>> {

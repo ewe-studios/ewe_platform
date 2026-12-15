@@ -2,13 +2,14 @@
 
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::OpenMode;
 use serde::{Deserialize, Serialize};
 
 use crate::native::publication::{
-    file_error, hash_output, publication_lease, write_output, FilePublication,
+    FilePublication, file_error, hash_output, publication_lease, write_output,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 #[cfg(unix)]
@@ -18,7 +19,7 @@ pub use crate::shared::release_catalog::KernelDriver;
 use crate::shared::release_name::ReleaseKernelName;
 use crate::shared::spec::GuestArch;
 
-use super::{fetch, invalid, ArtifactStore};
+use super::{ArtifactStore, fetch, invalid};
 
 const PROFILE_REVISION: &str = "7db02adc28eaeb5f54a0d4a8c312e7e9954070b6";
 const PROFILE_SHA: &str = "391d8d498f89e56b391be5ea4a7501ebc44e6d094331ecaabdefed1da6b28a96";
@@ -549,9 +550,18 @@ impl ArtifactStore {
         driver: KernelDriver,
         arch: GuestArch,
     ) -> SandboxResult<Option<(PathBuf, KernelRecord)>> {
+        let verified = self.verified_cache_files().await?;
+        let files = match &verified {
+            Some(cache) => Arc::new(cache.clone()),
+            None => self.native_files()?,
+        };
         let profile = KernelProfile::for_target(driver, arch);
         let release = ReleaseKernelName::parse(name);
-        let cache = self.root.join("kernel-build");
+        let cache = if verified.is_some() {
+            PathBuf::from("kernel-build")
+        } else {
+            self.root.join("kernel-build")
+        };
         let tag = if let Some(release) = release {
             release_target_tag(&cache, release, profile)
         } else if valid_tag(name) {
@@ -562,7 +572,6 @@ impl ArtifactStore {
                 "use a plain local tag or a versioned release kernel name",
             ));
         };
-        let files = self.native_files()?;
         if !super::artifact_path_exists(&files, &tag).await? {
             return Ok(None);
         }
@@ -590,6 +599,10 @@ impl ArtifactStore {
         }
         let kernel = entry.join(profile.artifact());
         verify_digest(&record.kernel_sha256, &digest(&files, &kernel).await?)?;
+        let kernel = match verified {
+            Some(cache) => cache.root().join(kernel),
+            None => kernel,
+        };
         Ok(Some((kernel, record)))
     }
 
@@ -702,6 +715,7 @@ impl ArtifactStore {
         if options.jobs == 0 {
             return Err(invalid("kernel build", "use at least one job"));
         }
+        self.verified_cache_files().await?;
         let cache = self.root.join("kernel-build");
         let stage = self.temp_beside(&cache.join("build"))?;
         let files = self.native_files()?;

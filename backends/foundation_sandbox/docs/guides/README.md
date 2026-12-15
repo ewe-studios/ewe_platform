@@ -22,7 +22,9 @@ downloads, driver requirements, and supported platforms are in the
 
 | Guide | Verification |
 | --- | --- |
+| [Check a background command after a request deadline](how-to-check-background-command-deadlines.md) | The Linux guest regression checks a short request deadline, independent execution, and owner retrieval of a saved result. |
 | [Run local sandboxes](how-to-run-local-sandboxes.md) | A fresh Linux home ran a named Docker create, execute, and stop. [Native host tests](../../tests/native_host/) and [named lifecycle tests](../../tests/named_slaves/) cover local driver and routing behavior. |
+| [Bind existing native sandbox storage](how-to-migrate-native-storage.md) | The CLI tests on Apple Silicon macOS display resolved paths, reject mismatched confirmation, and reopen preserved files. |
 | [Import and verify a sandbox image](how-to-import-a-sandbox-image.md) | Apple Silicon libkrun and Dark Tower Firecracker guest proofs pass. The CLI test checks build exports for relative and absolute contexts. The guide covers import, observer disconnects, list, and run with a local Docker image. Windows output comparison remains pending. |
 | [Create a named host slave](how-to-create-a-named-host-slave.md) | A hosted Linux run created, executed in, and stopped an owned host process. Duplicate names, a failed launch with no stale reservation, and cleanup passed. [Named slave tests](../../tests/named_slaves/) cover these cases. |
 | [Boot a disk built from archive layers](how-to-boot-a-composed-disk.md) | The preview builds an unmounted disk and checks a fixture file after a real guest boot. |

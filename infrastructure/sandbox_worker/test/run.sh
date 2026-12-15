@@ -90,9 +90,14 @@ e2e_cloudflare::e2e_cloudflare_no_internet"
     echo "self-test ok"
 }
 
+registry_check="${REPO_ROOT}/backends/foundation_sandbox/examples/cf-sandbox-demo/test/named-workload-registries.sh"
 if [ "${SELF_TEST}" = "1" ]; then
     self_test
+    bash "$registry_check"
     exit 0
+fi
+if [ -z "${DEPLOYED_URL}" ]; then
+    bash "$registry_check"
 fi
 
 missing=""

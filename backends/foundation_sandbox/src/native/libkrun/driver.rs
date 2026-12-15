@@ -18,29 +18,29 @@ use std::time::Duration;
 
 use foundation_compact::Instant;
 use foundation_context::Ctx;
-use foundation_core::valtron::{execute, task, TaskStatus};
-use futures::future::{select, Either};
+use foundation_core::valtron::{TaskStatus, execute, task};
+use futures::future::{Either, select};
 
 use crate::native::driver_files::{
     file_error, files, path_exists, remove_run_dir_logged, tail, writable_root_lock, write_run_file,
 };
+use crate::shared::BoxFuture;
 use crate::shared::driver::{
     Capabilities, CreateProgress, HostCheck, HostReport, LaunchStream, SandboxDriver,
     SlaveEndpoint, StoredRecord, Substrate, SubstrateExit, SubstrateHandle,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{ChildProcess, ProcessExit, ProcessSpec, SandboxHost};
-use crate::shared::ids::{check_socket_path, DriverId, SandboxId};
+use crate::shared::ids::{DriverId, SandboxId, check_socket_path};
 use crate::shared::krun_config::{
-    KrunDisk, KrunMount, KrunProbe, KrunRunnerConfig, KRUN_LOG_LEVEL_WARN,
+    KRUN_LOG_LEVEL_WARN, KrunDisk, KrunMount, KrunProbe, KrunRunnerConfig,
 };
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
     FsType, GuestArch, GuestMount, NetworkMode, RootFs, RootMode, RootSetup, RootSource,
     SandboxSpec,
 };
-use crate::shared::BoxFuture;
-use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
+use foundation_nativeapis::native::vfs::{NativeFs, native_fs::NativeFileLock};
 
 /// The vsock port that the slave listens on.
 pub const SLAVE_VSOCK_PORT: u32 = 1024;
@@ -360,10 +360,7 @@ impl SandboxDriver for LibkrunDriver {
     #[cfg(feature = "artifacts")]
     fn default_root(&self, ctx: Ctx) -> BoxFuture<'_, SandboxResult<RootFs>> {
         Box::pin(async move {
-            let host = SandboxHost::from_ctx(&ctx)?;
-            let store =
-                crate::native::artifacts::ArtifactStore::new(ctx, host.config.cache_dir.clone())
-                    .with_limits(host.config.artifact_limits.clone());
+            let store = crate::native::artifacts::ArtifactStore::for_host(ctx).await?;
             store
                 .alpine_rootfs_dir(GuestArch::host())
                 .await
@@ -379,8 +376,7 @@ impl SandboxDriver for LibkrunDriver {
         use crate::shared::spec::KernelSource;
         Box::pin(async move {
             if matches!(kernel, Some(KernelSource::Path(_) | KernelSource::Named(_))) {
-                let host = SandboxHost::from_ctx(&ctx)?;
-                resolve_kernel(&ctx, &host, kernel.as_ref()).await?;
+                resolve_kernel(&ctx, kernel.as_ref()).await?;
             }
             Ok(())
         })
@@ -631,7 +627,6 @@ async fn resolve_root(
 
 async fn resolve_kernel(
     ctx: &Ctx,
-    host: &SandboxHost,
     source: Option<&crate::shared::spec::KernelSource>,
 ) -> SandboxResult<Option<PathBuf>> {
     use crate::shared::spec::{GuestArch, KernelSource};
@@ -639,7 +634,7 @@ async fn resolve_kernel(
     let files = files(ctx)?;
     let path = match source {
         Some(KernelSource::Path(path)) => path.clone(),
-        Some(KernelSource::Named(name)) => named_kernel(ctx, host, name).await?,
+        Some(KernelSource::Named(name)) => named_kernel(ctx, name).await?,
         None | Some(KernelSource::Default) => return Ok(None),
     };
     let header = files
@@ -671,11 +666,11 @@ async fn resolve_kernel(
 }
 
 #[cfg(feature = "artifacts")]
-async fn named_kernel(ctx: &Ctx, host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
-    use crate::native::artifacts::{kernelfile::KernelDriver, ArtifactStore};
+async fn named_kernel(ctx: &Ctx, name: &str) -> SandboxResult<PathBuf> {
+    use crate::native::artifacts::{ArtifactStore, kernelfile::KernelDriver};
     use crate::shared::spec::GuestArch;
 
-    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::for_host(ctx.clone()).await?;
     store
         .named_kernel(name, KernelDriver::Libkrun, GuestArch::host())
         .await?
@@ -689,7 +684,7 @@ async fn named_kernel(ctx: &Ctx, host: &SandboxHost, name: &str) -> SandboxResul
 }
 
 #[cfg(not(feature = "artifacts"))]
-async fn named_kernel(_ctx: &Ctx, _host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
+async fn named_kernel(_ctx: &Ctx, name: &str) -> SandboxResult<PathBuf> {
     std::future::ready(Err(SandboxError::InvalidSpec {
         field: "kernel".to_string(),
         reason: format!("this build cannot resolve the named kernel {name}; give a file path"),
@@ -707,7 +702,7 @@ async fn prepare_plan(
 ) -> SandboxResult<KrunPlan> {
     let host = SandboxHost::from_ctx(ctx)?;
     let files = files(ctx)?;
-    let kernel = resolve_kernel(ctx, &host, spec.kernel.as_ref()).await?;
+    let kernel = resolve_kernel(ctx, spec.kernel.as_ref()).await?;
     let (user_root, disks, root, lock) = resolve_root(&files, spec).await?;
     let runner = resolve_program(
         &files,
@@ -743,12 +738,11 @@ async fn prepare_plan(
             feature = "control",
             any(feature = "libkrun-runner", feature = "installer-runtime")
         ))]
-        let firmware_path = private_firmware(ctx, &host).map_err(|reason| {
-            SandboxError::InvalidSpec {
+        let firmware_path =
+            private_firmware(ctx, &host).map_err(|reason| SandboxError::InvalidSpec {
                 field: "libkrun firmware".to_string(),
                 reason,
-            }
-        })?;
+            })?;
         #[cfg(not(all(
             feature = "control",
             any(feature = "libkrun-runner", feature = "installer-runtime")

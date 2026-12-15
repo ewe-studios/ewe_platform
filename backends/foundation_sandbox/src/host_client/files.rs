@@ -62,6 +62,44 @@ fn registry_error(error: &RegistryError) -> NamedHostError {
 }
 
 impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileHostRegistry<F> {
+    /// Read the existing local identity without creating a replacement.
+    ///
+    /// # Errors
+    /// Returns an error if the registry cannot read the saved identity.
+    pub async fn existing_local_identity(&self) -> Result<Option<HostIdentity>, NamedHostError> {
+        self.0
+            .read_file::<LocalRecord>(format!("{DIRECTORY}/{LOCAL_IDENTITY}"))
+            .await
+            .map(|record| record.map(|record| record.identity))
+            .map_err(|error| registry_error(&error))
+    }
+
+    /// Publish the confirmed identity of an enrollment-only native installation.
+    #[cfg(feature = "control")]
+    pub(crate) async fn bind_migrated_identity(
+        &self,
+        identity: &HostIdentity,
+    ) -> Result<(), NamedHostError> {
+        let _guard = self.lock().await?;
+        if let Some(existing) = self.existing_local_identity().await? {
+            return if &existing == identity {
+                Ok(())
+            } else {
+                Err(NamedHostError::RegistryFailure)
+            };
+        }
+        self.0
+            .write_file(
+                DIRECTORY,
+                LOCAL_IDENTITY,
+                &LocalRecord {
+                    identity: identity.clone(),
+                },
+            )
+            .await
+            .map_err(|error| registry_error(&error))
+    }
+
     /// Read or create the stable identity of this machine's control plane.
     /// # Errors
     /// Returns an error when the registry or the entropy source fails.
@@ -83,6 +121,17 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileHostRegistry<F> {
             .map_err(|error| registry_error(&error))?
         {
             return Ok(record.identity);
+        }
+        // The saved binding requires its original identity.
+        let binding = format!("{DIRECTORY}/{}", crate::native::storage::ANCHOR);
+        if self
+            .0
+            .read_file::<toml::Value>(binding)
+            .await
+            .map_err(|error| registry_error(&error))?
+            .is_some()
+        {
+            return Err(NamedHostError::RegistryFailure);
         }
         let mut fingerprint = [0; 32];
         ctx.get::<foundation_context::env::Env>()

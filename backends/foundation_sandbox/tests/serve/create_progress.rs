@@ -282,12 +282,15 @@ fn check_workload_activation(work: Work) {
     );
     std::fs::create_dir_all(&root.0).unwrap();
     let config = HostConfig {
-        state_dir: root.0.clone(),
+        state_dir: root.0.join("state"),
+        cache_dir: root.0.join("cache"),
+        registry_dir: root.0.join("registry"),
         ..HostConfig::default()
     };
     ctx.store(SandboxHost::native(config));
     ctx.store(native_host_file_system().unwrap());
-    ctx.store(NativeWorkloads::open(&root.0, ArtifactLimits::default()).unwrap());
+    crate::pool::block_on(crate::native_storage::bind_fixture(&ctx));
+    ctx.store(NativeWorkloads::open(&root.0.join("cache"), ArtifactLimits::default()).unwrap());
     let driver = SimDriver::new(DriverId::Firecracker);
     let slave = Arc::new(ScriptedSlave::new());
     slave.with_shutdown_exit(driver.substrate());

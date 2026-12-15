@@ -93,7 +93,7 @@ async fn client_construction_failure_leaves_no_reservation() {
         .await
         .expect_err("client setup failed");
     assert!(matches!(error.current_context(), AgentRpcError::Config(_)));
-    assert!(db.calls().is_empty());
+    assert_eq!(db.calls(), [] as [String; 0]);
 }
 
 #[valtron_test]

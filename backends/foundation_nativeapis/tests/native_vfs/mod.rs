@@ -1031,6 +1031,96 @@ async fn trusted_native_write_uses_the_original_path_bytes() {
     );
 }
 
+#[cfg(unix)]
+#[valtron_test]
+async fn private_native_directory_is_exclusive_with_owner_only_mode() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    use foundation_nativeapis::shared::vfs::VfsError;
+
+    let root = TempDir::new("private-directory");
+    let files = NativeFs::new(root.path()).expect("open the test filesystem");
+    files.mkdir_private_async("/workload".into()).await.unwrap();
+    let directory = root.path().join("workload");
+    assert_eq!(
+        fs::metadata(&directory).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    let child = directory.join("old");
+    fs::write(&child, b"keep").unwrap();
+    let error = files
+        .mkdir_private_async("/workload".into())
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        error.current_context(),
+        VfsError::AlreadyExists { .. }
+    ));
+    assert_eq!(fs::read(child).unwrap(), b"keep");
+}
+
+#[cfg(windows)]
+#[valtron_test]
+async fn private_windows_staging_directory_protects_children_and_keeps_existing_entries() {
+    use foundation_nativeapis::shared::vfs::VfsError;
+
+    let root = TempDir::new("private-windows-directory");
+    let files = NativeFs::new(root.path()).expect("open the test filesystem");
+    let stage = files
+        .create_staging_directory_async("guarded".into(), 0o700)
+        .await
+        .expect("create an owner-only guarded stage");
+    files
+        .mkdir_private_async("/guarded/workload".into())
+        .await
+        .expect("create an owner-only workload directory");
+    let workload = root.path().join("guarded/workload");
+    let child = workload.join("child");
+    fs::write(&child, b"staged bytes").expect("create a child with inherited permissions");
+    let error = files
+        .mkdir_private_async("/guarded/workload".into())
+        .await
+        .expect_err("the same path already exists");
+    assert!(matches!(
+        error.current_context(),
+        VfsError::AlreadyExists { .. }
+    ));
+    assert_eq!(fs::read(&child).unwrap(), b"staged bytes");
+
+    let acl = std::process::Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            r#"
+$ErrorActionPreference = 'Stop'
+foreach ($path in @($env:STAGING_TEST_GUARD, $env:STAGING_TEST_DIRECTORY, $env:STAGING_TEST_CHILD)) {
+    $acl = Get-Acl -LiteralPath $path
+    $rules = $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
+    if ($rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne 'S-1-3-4' -or
+        $rules[0].AccessControlType -ne 'Allow') { throw "Expected one owner rights entry at $path" }
+    if ($path -eq $env:STAGING_TEST_CHILD) {
+        if (-not $rules[0].IsInherited) { throw "Expected inherited entry at $path" }
+    } elseif (-not $acl.AreAccessRulesProtected -or $rules[0].IsInherited) {
+        throw "Expected protected access at $path"
+    }
+}
+"#,
+        ])
+        .env("STAGING_TEST_GUARD", root.path().join("guarded"))
+        .env("STAGING_TEST_DIRECTORY", &workload)
+        .env("STAGING_TEST_CHILD", &child)
+        .output()
+        .expect("read Windows access rules");
+    assert!(
+        acl.status.success(),
+        "{}",
+        String::from_utf8_lossy(&acl.stderr)
+    );
+    drop(stage);
+    assert!(!root.path().join("guarded").exists());
+}
+
 #[cfg(windows)]
 #[valtron_test]
 async fn private_windows_file_reopens_and_rejects_inherited_acl() {

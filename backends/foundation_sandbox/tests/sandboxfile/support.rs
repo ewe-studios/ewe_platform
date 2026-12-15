@@ -4,20 +4,20 @@
 //! scripted slave. The image store reads real files, and no sandbox runs.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use foundation_context::Ctx;
+use foundation_sandbox::native::images::ImageStore;
+use foundation_sandbox::native::images::build::BuildOptions;
 use foundation_sandbox::native::images::build::executor::{
     BuildEvent, BuildProgress, ImageBuilder,
 };
-use foundation_sandbox::native::images::build::BuildOptions;
 use foundation_sandbox::native::images::import::ImageImporter;
 use foundation_sandbox::native::images::registry::RegistryOptions;
 use foundation_sandbox::native::images::sandboxfile::Sandboxfile;
-use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::control::testing::{
-    in_memory_connector, FakeProcessSpawner, ScriptedSlave, SimDriver,
+    FakeProcessSpawner, ScriptedSlave, SimDriver, in_memory_connector,
 };
 use foundation_sandbox::shared::control::{
     ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider,
@@ -174,6 +174,7 @@ impl Harness {
         let config = HostConfig {
             state_dir: directory.join("state"),
             cache_dir: cache.clone(),
+            registry_dir: directory.join("registry"),
             slave_path: Some(PathBuf::from("/bin/agent_sandbox")),
             firecracker_path: None,
             firecracker_net_path: None,

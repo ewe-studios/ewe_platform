@@ -568,6 +568,7 @@ pub fn start_bound(
     let (complete, done) = futures::channel::oneshot::channel();
     foundation_core::valtron::run_background_job(move || {
         serve_bound(ctx, control, &bound, auth, &limits);
+        drop(bound);
         let _ = complete.send(());
     })
     .map_err(|error| ServeError::Start(error.to_string()))?;

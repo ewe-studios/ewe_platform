@@ -166,6 +166,28 @@ impl MemoryFs {
             ctx,
         }
     }
+
+    fn create_directory(&self, path: &str, mode: u32) -> VfsResult<()> {
+        let path = normalize_path(path)?;
+        let mut inner = self.inner.write().unwrap();
+        if inner.nodes.contains_key(&path) {
+            return Err(ErrorTrace::new(VfsError::AlreadyExists {
+                path: path.clone(),
+            }));
+        }
+        if let Some(parent) = parent_path(&path) {
+            if !inner.nodes.contains_key(&parent) {
+                return Err(ErrorTrace::new(VfsError::NotFound { path: parent }));
+            }
+        }
+        let ino = inner.alloc_inode();
+        let version = inner.next_version();
+        let mut metadata = VfsMetadata::new_directory(ino, mode, &self.ctx);
+        metadata.version = version;
+        inner.ino_to_path.insert(ino, path.clone());
+        inner.nodes.insert(path, MemoryNode::Directory { metadata });
+        Ok(())
+    }
 }
 
 pub struct MemoryFile {
@@ -839,25 +861,7 @@ impl VfsFileSystem for MemoryFs {
     }
 
     fn mkdir(&self, path: &str) -> VfsResult<()> {
-        let path = normalize_path(path)?;
-        let mut inner = self.inner.write().unwrap();
-        if inner.nodes.contains_key(&path) {
-            return Err(ErrorTrace::new(VfsError::AlreadyExists {
-                path: path.clone(),
-            }));
-        }
-        if let Some(parent) = parent_path(&path) {
-            if !inner.nodes.contains_key(&parent) {
-                return Err(ErrorTrace::new(VfsError::NotFound { path: parent }));
-            }
-        }
-        let ino = inner.alloc_inode();
-        let version = inner.next_version();
-        let mut metadata = VfsMetadata::new_directory(ino, DEFAULT_DIR_PERMS, &self.ctx);
-        metadata.version = version;
-        inner.ino_to_path.insert(ino, path.clone());
-        inner.nodes.insert(path, MemoryNode::Directory { metadata });
-        Ok(())
+        self.create_directory(path, DEFAULT_DIR_PERMS)
     }
 
     fn read_file(&self, path: &str) -> VfsResult<Vec<u8>> {
@@ -1222,5 +1226,9 @@ impl AsyncVfsFileSystem for MemoryFs {
 
     async fn mkdir_async(&self, path: String) -> VfsResult<()> {
         VfsFileSystem::mkdir(self, &path)
+    }
+
+    async fn mkdir_private_async(&self, path: String) -> VfsResult<()> {
+        self.create_directory(&path, 0o700)
     }
 }

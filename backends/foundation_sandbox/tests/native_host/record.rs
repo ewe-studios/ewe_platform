@@ -1,8 +1,6 @@
 //! The record store on disk (feature 10, section 6.6).
 
-use foundation_context::Ctx;
 use foundation_core::valtron::block_on_future_scoped;
-use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::record::FileRecordStore;
 use foundation_sandbox::shared::control::{RecordStore, SandboxState};
 use foundation_sandbox::shared::driver::StoredRecord;
@@ -24,14 +22,10 @@ fn record(id: &str, created_unix_ms: u64) -> StoredRecord {
 }
 
 /// A store under a fresh directory.
-fn store(tag: &str) -> (FileRecordStore, std::path::PathBuf) {
+fn store(tag: &str) -> (std::sync::Arc<FileRecordStore>, std::path::PathBuf) {
     let directory = super::temp_dir(tag);
-    let store = block_on_future_scoped(FileRecordStore::new(
-        &Ctx::host(),
-        &NativeFs::for_host(&directory).unwrap(),
-        &directory,
-    ))
-    .expect("the record store");
+    let ctx = foundation_core::env::host();
+    let store = crate::pool::block_on(crate::native_storage::record_fixture(&ctx, &directory));
     (store, directory)
 }
 

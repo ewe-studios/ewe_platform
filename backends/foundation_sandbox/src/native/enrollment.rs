@@ -26,7 +26,8 @@ use foundation_nativeapis::shared::vfs::{VfsError, VfsFileType};
 use foundation_netio::native::ssl::rustls::ServerConfig;
 use serde::{Deserialize, Serialize};
 
-use crate::host_client::{FileHostRegistry, HostIdentity};
+use crate::host_client::HostIdentity;
+use crate::native::storage::NativeDeploymentStore;
 use crate::project_deploy::RegistryFiles;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::Secret;
@@ -46,6 +47,8 @@ pub enum EnrollmentError {
     Client,
     /// Host identity, key material or trust storage is unavailable.
     Storage,
+    /// The saved enrollment identity differs from the configured native host.
+    IdentityMismatch,
 }
 
 impl std::fmt::Display for EnrollmentError {
@@ -55,6 +58,9 @@ impl std::fmt::Display for EnrollmentError {
             Self::Invite => "the enrollment secret is invalid, expired, revoked or spent",
             Self::Client => "the enrollment client details are invalid",
             Self::Storage => "the managed identity or trust storage is unavailable",
+            Self::IdentityMismatch => {
+                "the saved enrollment identity differs from the configured native host"
+            }
         })
     }
 }
@@ -550,24 +556,33 @@ impl ManagedIdentity {
             .trim_end_matches(']')
             .to_owned();
         let filesystem = ctx.get::<NativeFs>().ok_or(EnrollmentError::Storage)?;
-        let files = filesystem
-            .open_owned_directory_async(state_dir.to_path_buf(), true, 0o022)
+        let paired = NativeDeploymentStore::from_ctx(ctx).map_err(storage)?;
+        let state = filesystem
+            .open_owned_directory_async(state_dir.to_path_buf(), false, 0o022)
             .await
             .map_err(storage)?
             .ok_or(EnrollmentError::Storage)?;
+        let files = paired.state_files().clone();
+        if state.root() != files.root() {
+            return Err(EnrollmentError::Storage);
+        }
+        let identity = paired.managed_identity().clone();
         let trust_files = files
             .open_owned_directory_async(DIRECTORY, true, 0o022)
             .await
             .map_err(storage)?
             .ok_or(EnrollmentError::Storage)?;
         let trust_dir = trust_files.root().to_path_buf();
-        let identity = FileHostRegistry::new(ctx, files.clone())
-            .local_identity(ctx)
-            .await
-            .map_err(storage)?;
-        let mut new_root = ctx
-            .get::<super::local_tls::LocalTlsRoot>()
-            .filter(|root| root.root().join("state") == state_dir);
+        let mut new_root = ctx.get::<super::local_tls::LocalTlsRoot>();
+        if let Some(root) = &new_root {
+            let shared_state = filesystem
+                .open_owned_directory_async(root.root().join("state"), false, 0o022)
+                .await
+                .map_err(storage)?;
+            if shared_state.is_none_or(|candidate| candidate.root() != files.root()) {
+                new_root = None;
+            }
+        }
         if new_root.is_some() {
             match trust_files
                 .symlink_metadata_async(format!("/{RECORD}"))
@@ -708,7 +723,9 @@ impl SandboxEnrollment for EnrollmentServer {
                 EnrollmentError::Client | EnrollmentError::Endpoint => {
                     ConnectError::invalid_argument(error.to_string())
                 }
-                EnrollmentError::Storage => ConnectError::unavailable(error.to_string()),
+                EnrollmentError::Storage | EnrollmentError::IdentityMismatch => {
+                    ConnectError::unavailable(error.to_string())
+                }
             })?;
         Ok(Response::new(reply))
     }

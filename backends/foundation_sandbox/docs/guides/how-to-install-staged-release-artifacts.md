@@ -233,3 +233,16 @@ cargo run --locked --profile uat -p foundation_ci -- attach-binaries \
 ```
 
 The version command test passes on Apple Silicon. It runs the installed operator entry point without starting the sandbox service.
+
+### Version 0.0.10 preview verification
+
+On Apple Silicon, the release signing script signs and verifies all 38 preview files from source `a69e6e61e`.
+It uses a disposable key. The production public key rejects the preview signature.
+On Dark Tower Linux AMD64, the offline installer verifies the archive with the preview key and reports `agent_sandbox 0.0.10`.
+The operator installs the Firecracker runtime and both AMD64 guest images from the staged version 3 catalog.
+The cached catalog matches the staged file byte for byte.
+
+The privileged installer on Dark Tower requires mode 0755 for all existing ancestors. This host uses mode 0555 for the root directory.
+The host permissions stay unchanged. [Issue #2532](https://github.com/ewe-studios/ewe_platform/issues/2532) tracks this restriction.
+A separate diagnostic starts a jailed guest with a verified copy of the operator. It reports kernel `6.1.155` and Alpine `3.22.8`.
+The signed privileged installation and installed version 6 agent preset checks remain open.

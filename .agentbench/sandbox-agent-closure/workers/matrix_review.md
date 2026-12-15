@@ -1,0 +1,33 @@
+# matrix_review
+
+Worktree: .worktrees/sandbox-workstream
+
+Workbench: sandbox-agent-closure
+
+## Assignment
+
+Verify the current aggregate plan, hosted matrix and dependency status for specification 92 features 11, 12 and 15.
+
+## 1 · active
+
+Local plan passes. Correct two current test source failures. Hosted runs wait for a runner.
+
+Evidence: The plan selects 162 Linux, 161 macOS and 134 Windows packages. Issue 2317 closes after authentication and signing tests.
+
+## 2 · active
+
+Both test compilation fixes pass on Mac. Check the Windows image fixture separately.
+
+Evidence: The local plan and all 46 locks pass. Clippy passes for issues 2530 and 2531.
+
+## 3 · active
+
+Windows verifies both image digests with automatic line conversion enabled.
+
+Evidence: Issue 2533 passes on Windows. Issue 2534 blocks staging before the first chunk.
+
+## 4 · blocked
+
+Local plan and all 46 locks pass. The two test target corrections and Windows image fix pass.
+
+Evidence: Hosted jobs remain queued. The local results appear in specification 92.

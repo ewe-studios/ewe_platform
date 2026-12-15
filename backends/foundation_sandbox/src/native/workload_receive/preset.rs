@@ -3,8 +3,8 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use foundation_context::Ctx;
-use foundation_sandbox_release::preset::{resolve_preset, PresetArtifacts, PresetReference};
 use foundation_sandbox_release::KernelDriver;
+use foundation_sandbox_release::preset::{PresetArtifacts, PresetReference, resolve_preset};
 
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{WorkloadKind, WorkloadRequirements};
@@ -47,9 +47,9 @@ impl WorkloadStartupSecrets {
     #[must_use]
     pub fn new(
         resolve: impl Fn(SlaveName, PresetStartup, String) -> BoxFuture<'static, SandboxResult<Secret>>
-            + Send
-            + Sync
-            + 'static,
+        + Send
+        + Sync
+        + 'static,
     ) -> Self {
         Self(Arc::new(resolve))
     }
@@ -96,9 +96,9 @@ pub(super) async fn check(ctx: &Ctx, request: &WorkloadRequirements) -> SandboxR
 
 #[cfg(all(unix, feature = "installer-runtime", feature = "images"))]
 async fn installed_catalog(ctx: &Ctx) -> SandboxResult<foundation_sandbox_release::Catalog> {
-    let host = crate::shared::host::SandboxHost::from_ctx(ctx)?;
     let embedded = crate::native::artifacts::release::embedded_catalog();
-    crate::native::artifacts::ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone())
+    crate::native::artifacts::ArtifactStore::for_host(ctx.clone())
+        .await?
         .release_catalog(
             option_env!("FOUNDATION_SANDBOX_RELEASE_TAG"),
             embedded.as_deref(),

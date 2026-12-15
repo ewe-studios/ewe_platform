@@ -46,6 +46,7 @@ fn native_listener_stages_in_injected_memory_and_materializes_only_for_the_drive
         ctx.store(SandboxHost::native(HostConfig {
             state_dir: root.0.clone(),
             cache_dir: native.clone(),
+            registry_dir: root.0.join("registry"),
             ..HostConfig::default()
         }));
         ctx.store(native_host_file_system().unwrap());
@@ -82,6 +83,7 @@ fn native_listener_stages_in_injected_memory_and_materializes_only_for_the_drive
             limits.clone(),
         )
         .unwrap();
+        crate::pool::block_on(crate::native_storage::bind_fixture(&ctx));
         let done = start_bound(ctx.clone(), manager, bound, None, limits).unwrap();
         crate::pool::block_on(async {
             exercise_staging(&ctx, &client, &driver, &memory, &native).await;
@@ -115,7 +117,7 @@ async fn exercise_staging(
     let receipt = client.workload_stage(upload, None).await.unwrap();
     let staged = entry_names(memory).await;
     assert_eq!(staged.len(), 1);
-    assert_eq!(native.read_dir().unwrap().count(), 0);
+    assert_eq!(native_staging_count(native), 0);
     assert_eq!(driver.launch_calls(), 0);
     let prefix = &staged[0];
     for (name, expected) in [("guest.ext4", &members.disk), ("vmlinux", &members.kernel)] {
@@ -184,6 +186,15 @@ async fn activation(
     Err(SandboxError::StreamLost.into())
 }
 
+fn native_staging_count(native: &Path) -> usize {
+    native
+        .read_dir()
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .filter(|name| name != ".native-storage-cache.toml" && name != ".native-storage.lock")
+        .count()
+}
+
 async fn entry_names(memory: &MemoryFs) -> Vec<String> {
     memory
         .open_directory_async("/".to_owned())
@@ -201,9 +212,7 @@ async fn wait_for_cleanup(ctx: &Ctx, memory: &MemoryFs, native: &Path, native_co
     let clock = ctx.clock();
     let until = clock.now() + Duration::from_secs(2);
     loop {
-        if entry_names(memory).await.is_empty()
-            && native.read_dir().unwrap().count() == native_count
-        {
+        if entry_names(memory).await.is_empty() && native_staging_count(native) == native_count {
             return;
         }
         assert!(

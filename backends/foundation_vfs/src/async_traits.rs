@@ -173,6 +173,17 @@ pub trait AsyncVfsFileSystem: Send + Sync {
     async fn create_async(&self, path: String, mode: u32) -> VfsResult<Self::File>;
     async fn mkdir_async(&self, path: String) -> VfsResult<()>;
 
+    /// Creates a directory for owner-only access. Fails if the path already exists.
+    /// Native implementations can apply the policy at creation.
+    async fn mkdir_private_async(&self, path: String) -> VfsResult<()> {
+        self.mkdir_async(path.clone()).await?;
+        if let Err(error) = self.chmod_async(path.clone(), 0o700).await {
+            self.remove_async(path).await?;
+            return Err(error);
+        }
+        Ok(())
+    }
+
     /// Returns the inode number of `path`. The default reads it from `stat_async`.
     async fn inode_async(&self, path: String) -> VfsResult<u64> {
         Ok(self.stat_async(path).await?.inode)

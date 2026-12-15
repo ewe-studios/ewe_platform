@@ -134,3 +134,35 @@ Linux passes two import and five agent storage tests at 786ecc19f with 710 cache
 ## 31 · active
 
 Verified all 147 merged paths and the 15 local Worker tests. Task 07 now measures peak outstanding bytes and terminal source errors through both readers. Master verification continues for five local fixes.
+
+## 32 · active
+
+Verified the staged private runtime installation, repair and second boot on macOS. Windows returns to its stopped state. Hosted release and Cloudflare checks remain open. The owner approves native storage migration. Provider and command work continue.
+
+## 33 · active
+
+The Mac operator passes all 23 focused checks. All Windows migration cases pass. Repeat the Windows listener test and the broad Linux suite. Preserve existing trust when enrollment identities differ.
+
+## 34 · active
+
+Linux passes 715 tests with no failures. Mac passes 23 operator and 14 smaller build checks. Windows passes 15 checks before the listener follow-up. Await the enrollment identity decision. Signed release inputs and approved hosted sign-ins remain unavailable.
+
+## 35 · active
+
+The controlled guest deadline test passes on Linux. The saved file remains available after timeout. Issue 2525 covers replay. Native enrollment migration, release checks and Worker verification continue.
+
+## 36 · active
+
+The caller cancellation check passes on macOS. Issue 2527 tracks the missing service operation. Continue migration, local checks and release verification.
+
+## 37 · active
+
+The isolated preview installation passes. Issue 2532 prevents full installation proof. Continue private image verification and Windows testing.
+
+## 38 · active
+
+Native storage and paired transfer checks pass on all three systems. Local checks pass. Hosted jobs and live profiles remain separate. Continue private image verification.
+
+## 39 · active
+
+Both Linux images pass the startup probe. Docker Hub confirms the private index. The protected release needs matching inputs and owner publication authority. Hosted checks wait for runners. Local Access registrations remain unavailable.
