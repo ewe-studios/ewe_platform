@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
 # Mise sources this file to load the opt-in. Its tasks also run it as a command.
 
+source "$(dirname "${BASH_SOURCE[0]}")/sccache-storage.sh"
+
 ewe_sccache_volume_mounted() {
-  [[ $(uname -s) == Darwin ]] && mount | grep -F ' on /Volumes/MacSSD (' >/dev/null
+  local root
+  root=$(ewe_storage_root)
+  if [[ $root == /Volumes/MacSSD && $(uname -s) == Darwin ]]; then
+    mount | grep -F ' on /Volumes/MacSSD (' >/dev/null
+  else
+    [[ -d $root && ! -L $root ]]
+  fi
 }
 
 ewe_sccache_service_env() {
-  export SCCACHE_DIR=/Volumes/MacSSD/rust/cache/sccache
+  local root
+  root=$(ewe_storage_root)
+  export SCCACHE_DIR="$root/rust/cache/sccache"
   export SCCACHE_SERVER_UDS="$SCCACHE_DIR/ewe-platform.sock"
   export SCCACHE_CACHE_SIZE="${EWE_SCCACHE_CACHE_SIZE:-20G}"
   # Use the local cache only, even if the shell has another backend configured.
@@ -24,7 +34,7 @@ ewe_sccache_owned_marker() {
 }
 
 ewe_sccache_activate() {
-  local project expected_home target
+  local project root expected_home target
   project=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P) || return
   if [[ ${EWE_SCCACHE_ACTIVE:-} == "$project" && ${RUSTC_WRAPPER:-} == sccache &&
         ( -n ${CI:-}${GITHUB_ACTIONS:-}${EWE_SCCACHE_BYPASS:-} || ! -f "$project/target/.ewe-sccache" ) ]]; then
@@ -39,11 +49,12 @@ ewe_sccache_activate() {
   [[ $(git rev-parse --show-toplevel 2>/dev/null) == "$project" ]] || return 0
   [[ ${CARGO_INCREMENTAL:-} != 1 && ${CARGO_BUILD_INCREMENTAL:-} != 1 ]] || return 0
   ewe_sccache_volume_mounted || return 0
-  target=/Volumes/MacSSD/worktrees/${project##*/}/target
-  expected_home=/Volumes/MacSSD/worktrees/${project##*/}/cache
+  root=$(ewe_storage_root)
+  target="$root/worktrees/${project##*/}/target"
+  expected_home="$root/worktrees/${project##*/}/cache"
   [[ $(readlink "$project/target") == "$target" && -d "$expected_home" ]] || return 0
   [[ -z ${CARGO_HOME:-} || $CARGO_HOME == "$expected_home" ]] || return 0
-  [[ -d /Volumes/MacSSD/rust/cache/sccache && ! -L /Volumes/MacSSD/rust/cache/sccache ]] || return 0
+  [[ -d "$root/rust/cache/sccache" && ! -L "$root/rust/cache/sccache" ]] || return 0
   ewe_sccache_service_env
   export CARGO_HOME="$expected_home"
   export EWE_SCCACHE_PREVIOUS_UAT_INCREMENTAL="${CARGO_PROFILE_UAT_INCREMENTAL:-true}"
@@ -63,9 +74,9 @@ fail() {
 }
 
 project=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-source "$project/scripts/sccache-storage.sh"
-home=/Volumes/MacSSD/worktrees/${project##*/}/cache
-install=/Volumes/MacSSD/rust/cache/ewe-platform-sccache
+root=$(ewe_storage_root)
+home="$root/worktrees/${project##*/}/cache"
+install="$root/rust/cache/ewe-platform-sccache"
 if [[ ${1:-} == bypass ]]; then
   shift
   if [[ ${EWE_SCCACHE_ACTIVE:-} == "$project" && ${RUSTC_WRAPPER:-} == sccache ]] ||
@@ -75,9 +86,9 @@ if [[ ${1:-} == bypass ]]; then
   exec cargo "$@"
 fi
 
-ewe_sccache_volume_mounted || fail 'Mount /Volumes/MacSSD on macOS before using the shared compiler cache.'
-[[ -z ${CI:-}${GITHUB_ACTIONS:-} ]] || fail 'The shared MacSSD compiler cache is for local builds.'
-target=/Volumes/MacSSD/worktrees/${project##*/}/target
+ewe_sccache_volume_mounted || fail 'Make the compiler cache storage available first. Mount MacSSD on macOS or set EWE_STORAGE_ROOT.'
+[[ -z ${CI:-}${GITHUB_ACTIONS:-} ]] || fail 'The shared compiler cache is for local builds.'
+target="$root/worktrees/${project##*/}/target"
 marker="$project/target/.ewe-sccache"
 ewe_sccache_service_env
 
@@ -94,11 +105,11 @@ case "${1:-}" in
     [[ ${CARGO_INCREMENTAL:-} != 1 && ${CARGO_BUILD_INCREMENTAL:-} != 1 ]] ||
       fail 'Use the profile settings instead of forcing Cargo incremental compilation.'
     tool=$(mise which sccache) || fail 'Install the pinned tool with mise install sccache.'
-    expected_home=/Volumes/MacSSD/worktrees/${project##*/}/cache
+    expected_home="$home"
     [[ -z ${CARGO_HOME:-} || $CARGO_HOME == "$expected_home" ]] || fail "Use this worktree's Cargo home first."
     storage_home=$(bash "$project/scripts/build-storage.sh" setup)
     [[ $storage_home == "$expected_home" && $(readlink "$project/target") == "$target" ]] ||
-      fail 'The worktree must use its assigned MacSSD Cargo storage.'
+      fail 'The worktree must use its assigned Cargo storage.'
     [[ ! -L $SCCACHE_DIR ]] || fail "Expected a cache directory at $SCCACHE_DIR."
     if [[ -e $marker || -L $marker ]]; then
       ewe_sccache_owned_marker "$marker" || fail "Refusing to replace $marker."
@@ -107,16 +118,16 @@ case "${1:-}" in
     free_warn_gib=${EWE_SCCACHE_WARN_FREE_GIB:-20}
     [[ $free_warn_gib =~ ^(0|[1-9][0-9]{0,5})$ ]] ||
       fail 'EWE_SCCACHE_WARN_FREE_GIB must be a whole number from 0 to 999999.'
-    free_kib=$(df -Pk /Volumes/MacSSD | awk 'NR == 2 { print $4 }')
-    [[ $free_kib =~ ^[0-9]+$ ]] || fail 'Cannot measure space on MacSSD.'
+    free_kib=$(df -Pk "$root" | awk 'NR == 2 { print $4 }')
+    [[ $free_kib =~ ^[0-9]+$ ]] || fail 'Cannot measure free space on the cache storage.'
     if (( free_kib < free_warn_gib * 1024 * 1024 )); then
-      printf 'Warning: MacSSD has less than %s GiB available. The cache limit does not reserve disk space.\n' "$free_warn_gib" >&2
+      printf 'Warning: the cache storage has less than %s GiB available. The cache limit does not reserve disk space.\n' "$free_warn_gib" >&2
     fi
     [[ ! -L $SCCACHE_SERVER_UDS && ( ! -e $SCCACHE_SERVER_UDS || -S $SCCACHE_SERVER_UDS ) ]] ||
       fail "Expected a socket at $SCCACHE_SERVER_UDS."
     if ! ewe_sccache_running; then
       lock="$SCCACHE_DIR/setup.lock"
-      shlock -p "$$" -f "$lock" || fail 'Another setup is starting the shared cache. Run setup again after it exits.'
+      ewe_sccache_lock "$lock" "$$" || fail 'Another setup is starting the shared cache. Run setup again after it exits.'
       trap 'rm "$lock"' EXIT
       if ! ewe_sccache_running; then
         "$tool" --start-server
@@ -128,7 +139,7 @@ case "${1:-}" in
       [[ ! -L $install ]] || fail "Expected a directory at $install."
       (umask 077; mkdir -p "$install")
       install_lock="$install/setup.lock"
-      shlock -p "$$" -f "$install_lock" || fail 'Another shared cache installation is running.'
+      ewe_sccache_lock "$install_lock" "$$" || fail 'Another shared cache installation is running.'
       trap 'rm -f "$install_lock"; if [[ -n ${lock:-} ]]; then rm -f "$lock"; fi' EXIT
       for file in repository binary size rustc-wrapper; do
         [[ ! -L "$install/$file" ]] || fail "Refusing to replace $install/$file."

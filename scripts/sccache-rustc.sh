@@ -1,5 +1,5 @@
 #!/bin/bash
-# Cargo runs this copy from MacSSD. It also accepts ordinary uncached rustc calls.
+# Cargo runs this copy from the shared storage. It also accepts ordinary uncached rustc calls.
 if [[ -z ${CARGO_HOME:-} || -z ${CARGO_MANIFEST_DIR:-} ||
       -n ${CI:-}${GITHUB_ACTIONS:-}${EWE_SCCACHE_BYPASS:-}${RUSTC_WORKSPACE_WRAPPER:-}${CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER:-} ||
       ${CARGO_INCREMENTAL:-} == 1 || ${CARGO_BUILD_INCREMENTAL:-} == 1 ]]; then

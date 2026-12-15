@@ -1,15 +1,17 @@
-# Use the local Rust compiler cache on MacSSD
+# Use the local Rust compiler cache
 
 Cargo normally builds each worktree in its own target directory.
 The sccache service can return a matching compiler result even when the requesting target has no copy.
 This can save compiler work. Each target still needs its own files.
 
 The repository pins sccache 0.18.0 in [Mise](../../mise.toml).
-Automatic setup applies to this Git repository on the local Mac. Other repositories keep their own settings.
+Automatic setup applies to this Git repository on the local machine. Other repositories keep their own settings.
+The storage root is `/Volumes/MacSSD` on macOS and `~/.worktrees` on Linux.
+Set `EWE_STORAGE_ROOT` to override it.
 
 ## Setup
 
-Use a checkout that contains the cache commands. Mount MacSSD before starting.
+Use a checkout that contains the cache commands. Mount MacSSD before starting on macOS.
 Run the [Cargo storage setup](../../docs/build-storage.md#set-up-a-worktree) or load the repository's `.envrc` with direnv.
 
 ```sh
@@ -20,6 +22,7 @@ mise run sccache:setup-all
 mise run sccache:stats
 ```
 
+On Linux, replace `/Volumes/MacSSD` with the value of `EWE_STORAGE_ROOT`.
 Skip installation if the pinned version already exists.
 The dry run lists the Cargo homes that setup can change.
 Wait for active builds in deferred homes to finish. Then run the same command again.
@@ -27,7 +30,7 @@ The installation checks the worktree path and repository ownership records for e
 It preserves existing user configuration and local opt-outs. Review any skipped homes before assuming that all builds use the cache.
 
 **Existing worktrees.** Each eligible Cargo home receives a managed `config.toml`.
-The file selects a shared compiler wrapper on MacSSD and disables incremental compilation for user acceptance testing (`uat`).
+The file selects a shared compiler wrapper on the storage root and disables incremental compilation for user acceptance testing (`uat`).
 Even a branch without the new Mise tasks can use this configuration through its assigned Cargo home.
 
 **New worktrees.** Use a revision with the updated [storage helper](../../scripts/build-storage.sh).
@@ -49,7 +52,7 @@ printf '%s\n' "$CARGO_HOME"
 cat "$CARGO_HOME/config.toml"
 ```
 
-Expect a wrapper path under `/Volumes/MacSSD/rust/cache/ewe-platform-sccache` and `incremental = false` under `[profile.uat]`.
+Expect a wrapper path under `<storage root>/rust/cache/ewe-platform-sccache` and `incremental = false` under `[profile.uat]`.
 Cargo reads this file directly. An empty `RUSTC_WRAPPER` display alone cannot tell you whether the configuration exists.
 
 Keep your usual package, features and test filters. Choose plain Cargo or Mise.
@@ -113,6 +116,8 @@ Keep each assigned Cargo home. Expect some duplicate compilations across homes.
 
 ## Storage and concurrency
 
+The paths below use the storage root. Replace `/Volumes/MacSSD` with the value of `EWE_STORAGE_ROOT`.
+
 | Data | Location |
 | --- | --- |
 | Shared compiler result cache | `/Volumes/MacSSD/rust/cache/sccache` |
@@ -122,11 +127,11 @@ Keep each assigned Cargo home. Expect some duplicate compilations across homes.
 | Worktree Cargo home and package locks | `/Volumes/MacSSD/worktrees/<name>/cache` |
 | Shared registry and Git data | `/Volumes/MacSSD/rust/cache/{registry,git}` |
 
-The service uses a Unix domain socket, a local communication endpoint on the Mac.
+The service uses a Unix domain socket, a local communication endpoint.
 Enabled worktrees use one service for the shared directory.
 Wait for normal Cargo lock contention within a worktree.
 Use the assigned target link. Leave `CARGO_TARGET_DIR` and `CARGO_BUILD_TARGET_DIR` unset.
-The integration runs only on macOS with MacSSD mounted.
+The integration runs on the local machine. Mount MacSSD first on macOS.
 It uses the local disk backend. Hosted continuous integration (CI) retains its own environment.
 A caller-supplied `RUSTC_WRAPPER` or `RUSTC_WORKSPACE_WRAPPER` takes precedence.
 
@@ -134,7 +139,7 @@ A caller-supplied `RUSTC_WRAPPER` or `RUSTC_WORKSPACE_WRAPPER` takes precedence.
 flowchart LR
     A[Worktree A Cargo] --> S[Local sccache service]
     B[Worktree B Cargo] --> S
-    S --> C[Shared compiler results on MacSSD]
+    S --> C[Shared compiler results]
     A --> TA[Worktree A target]
     B --> TB[Worktree B target]
 ```
@@ -142,7 +147,7 @@ flowchart LR
 Worktrees share compiler results and keep build outputs in separate targets.
 
 The default cache limit is `20G`. It applies to cached compiler results.
-Setup warns when available MacSSD space falls below 20 gibibytes (GiB).
+Setup warns when available storage space falls below 20 gibibytes (GiB).
 Set `EWE_SCCACHE_WARN_FREE_GIB` before setup to choose a different warning threshold.
 The limit reserves no space and applies only to cache entries.
 To select a different limit, set `EWE_SCCACHE_CACHE_SIZE` before the service starts.
@@ -153,6 +158,8 @@ df -h /Volumes/MacSSD
 du -sh /Volumes/MacSSD/rust/cache/sccache target/
 mise run sccache:stats
 ```
+
+On Linux, replace `/Volumes/MacSSD` with the value of `EWE_STORAGE_ROOT`.
 
 Run `du` when the disk is idle if a measurement can delay builds.
 See [sccache 0.18.0 local storage](https://github.com/mozilla/sccache/blob/v0.18.0/docs/Local.md) and [configuration](https://github.com/mozilla/sccache/blob/v0.18.0/docs/Configuration.md).
@@ -207,14 +214,16 @@ EWE_SCCACHE_CACHE_SIZE=10G mise run sccache:setup-all
 mise run sccache:stats
 ```
 
+On Linux, replace `/Volumes/MacSSD` with the value of `EWE_STORAGE_ROOT`.
+
 | Symptom | Check |
 | --- | --- |
 | Another worktree is starting the service | Wait for its setup command to finish. Then run setup again. |
-| Setup cannot use the storage path | Mount MacSSD and check the worktree target link. Run the normal storage setup if the link is missing. |
+| Setup cannot use the storage path | Mount MacSSD or set `EWE_STORAGE_ROOT`. Then check the worktree target link. Run the normal storage setup if the link is missing. |
 | Cache counters stay the same | Check the Cargo home and confirm that Cargo called the compiler. Run the fixture check for a direct result. |
 | Misses increase after changing source or flags | Check the compiler and profile. Different inputs can require a new result. |
 | Integration skips a command with forced incremental compilation | Remove the explicit `CARGO_INCREMENTAL=1` or `CARGO_BUILD_INCREMENTAL=1` override. |
-| Free space falls while cache size remains low | Measure the worktree target and other MacSSD usage separately. Deleting compiler cache entries does not reclaim target space. |
+| Free space falls while cache size remains low | Measure the worktree target and other storage usage separately. Deleting compiler cache entries does not reclaim target space. |
 
 ## Glossary
 
