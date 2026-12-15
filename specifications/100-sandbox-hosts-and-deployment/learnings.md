@@ -1,5 +1,14 @@
 # Design evidence
 
+## Cloudflare owner key decision (2026-12-15)
+
+The owner identity must include the provider account because owner and plane names can repeat across accounts.
+Its canonical fields are account identifier, normalized owner email, then control-plane name.
+Use a new versioned, length-prefixed encoding. Keep the old encoding only for verified migration.
+The configured account is the default, and a command override must not change the environment.
+Access is optional and does not define ownership. A saved host alias selects a registered identity.
+Creation requires owner email in either authentication mode. Existing-plane registration reads its authenticated owner binding.
+
 The existing demo exports a guest disk and checksum. [Guest build guide](../../examples/sandbox-agent-demo/README.md)
 
 The separate Python example runs ordinary web services. [Python service](../../examples/firecracker-sandbox-demo/server.py)
@@ -1240,6 +1249,12 @@ The provider returns the Access audience after the Worker exists.
 The initial Worker version therefore needs a closed authentication gate before the final version can serve.
 The Worker verifies the assertion independently of the opaque native OAuth access token.
 The initial policy address stays with Access. It is absent from the Worker configuration.
+The permanent owner identity includes the Cloudflare account identifier, normalized owner email, and control-plane name, in that order.
+The key uses a versioned, length-prefixed encoding. A local host alias is only a selector.
+Owner email is required when creation makes a personal plane in either token or Access mode. Access stays optional.
+Existing-host registration reads its authenticated owner binding. Later commands use the saved alias and do not ask for owner email again.
+The configured `CLOUDFLARE_ACCOUNT_ID` is the default. A command-only `--account-id` override does not change the environment.
+Verify account access and required operations before mutation. Legacy keys require verified account, owner, and provider identity before migration.
 
 ### Keep provider budgets in the shared native setup
 

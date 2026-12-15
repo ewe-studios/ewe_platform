@@ -1,5 +1,13 @@
 # Progress
 
+## Cloudflare owner identity specification update (2026-12-15)
+
+The owner approved an account-first identity for personal Cloudflare control planes.
+Feature 05 now defines a versioned, length-prefixed key with account, normalized owner email, and plane name.
+The configured account is the default. A command-only account override does not change the environment.
+Access remains optional. Owner email is required only when creation makes a personal plane.
+Runtime implementation and acceptance remain pending under issue #2462.
+
 ## Approval and assignment
 
 The owner approves implementation of all seven features on December 9, 2026.
@@ -1985,7 +1993,9 @@ The owner approved the target-namespaced preset feature and answered its open qu
 The catalog uses five keys: firecracker, libkrun, docker, cloudflareworker and cloudflarecontainer.
 Versions 4 and 5 are rejected. Version 6 always requires the agent preset.
 Version 6 also requires libkrun presets for both architectures. The external producer must supply them.
-The Access identity key is `(control plane, email)`.
+The Cloudflare owner identity is the versioned, length-prefixed tuple `(account identifier, normalized owner email, control-plane name)`.
+Access is optional. Creating a personal control plane requires owner email in both token and Access modes.
+Registration reads the existing plane's authenticated owner binding. Later commands use the saved host alias without asking for owner email again.
 Access is opt-in with `--with-cf-access`. No `--no-cloudflare-access` flag exists.
 A libkrun-only install stages the libkrun preset images.
 A container preset needs no `program` recipe.

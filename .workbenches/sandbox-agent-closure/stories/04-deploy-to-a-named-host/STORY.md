@@ -46,4 +46,19 @@ The migration fixture reads the saved state and streams a reply after migration.
 Install the operator, register a control plane, select a driver, deploy an artifact, and reach the service.
 If two known hosts own the same sandbox name, select the host before executing a command.
 
+## Cloudflare owner identity
+
+When I create a Cloudflare control plane, I provide its owner email in token or Access mode.
+Access is optional. If I select it, creation verifies that the signed-in email matches the owner email.
+The identity key uses the versioned, length-prefixed fields `(Cloudflare account identifier, normalized owner email, control-plane name)` in that order.
+The account defaults to `CLOUDFLARE_ACCOUNT_ID`. I can override it with `--account-id` for this command only.
+Creation verifies that my credentials can access the selected account and perform the requested operations.
+The account can hold my `dev` and `prod` planes, each with separate state and credentials.
+Another owner can also have a `dev` plane in that account.
+I can also own `dev` in another account without sharing state or credentials.
+When another client registers an existing plane, it reads the owner binding from that plane.
+Later commands use the saved local host alias. They do not ask for the owner email again.
+An invitation lets another person use a grant. It does not change the control-plane owner.
+Old keys migrate only after the account, owner, and provider identity are verified.
+
 [Goal](GOAL.md) · [Features and acceptance](../../../../specifications/100-sandbox-hosts-and-deployment/requirements.md)

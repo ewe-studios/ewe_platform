@@ -62,6 +62,29 @@ Keep credentials in the credential store. Registry records hold credential refer
 Store the sandbox identifier with its name and host identity. Host adapters publish supported workloads, artifact formats, architectures, and drivers.
 Reuse the existing deployment provider and project plans for infrastructure changes.
 
+### Cloudflare personal control-plane identity
+
+Identify a plane with the versioned, length-prefixed tuple `(Cloudflare account identifier, normalized owner email, control-plane name)`, in that order.
+Each plane has one immutable owner. One owner can have several planes, and different owners can use the same plane name.
+The same owner and plane name in different accounts are separate identities. Keep separate state and credentials for every tuple.
+Never use a plane name, local alias, or two-field legacy key as the identity key.
+
+Require `--email` when creating a personal control plane, in both token and Access modes.
+This includes direct Cloudflare provisioning and project apply when they create the plane.
+Keep Access optional. Token mode records immutable owner metadata and uses a plane-specific token.
+Use `CLOUDFLARE_ACCOUNT_ID` by default. Optional `--account-id` overrides it for that command only.
+Verify selected credentials can access the account and perform required operations. Fail on missing or ambiguous account, denial, plan conflict, or mismatch.
+When creation selects Access, require the authenticated subject to match the normalized owner email.
+Before saving credentials or marking the plane ready, verify the owner, plane, expected host, issuer, application audience, and resource.
+
+Registration of an existing plane authenticates to the selected endpoint and reads its owner binding.
+Later operations use a saved client-local host alias and the complete account-owner-plane tuple.
+They do not ask for owner email again. Reject ambiguous aliases and mismatched pairs before transmission.
+The server rejects direct replay at another plane. Never change the owner through a flag, grantee email, or signed-in user.
+Keep invitation identity separate from ownership. Keep Cloudflare provider management credentials out of the plane.
+Legacy records without a verified owner fail closed until a verified recovery binds them.
+Keep the old encoding only for verified migration. Verify account, owner, and provider identity before mapping a record.
+
 ## Example session
 
 Any supported client can run these proposed commands after installation and enrollment.
@@ -95,6 +118,14 @@ Restart the client and move the Mac to an outside network. Reach both existing s
 Repeat the service request using a built guest disk and explicit kernel.
 Record the actual host, driver, architecture, artifact digest, and returned response.
 Check name collisions and incompatible workloads before sending commands or artifact bytes.
+
+Verify that one owner can create separate `dev` and `prod` planes in one account.
+Verify that another owner can create a separate plane named `dev` in that account.
+Verify that the same owner and plane name stay separate across two accounts.
+Verify that later registration and deployment use saved host aliases without repeating owner email.
+Reject wrong account-owner-plane tuples in token and Access modes. Reject direct replay at the wrong plane.
+Verify configured-account defaulting and the command-only `--account-id` override without changing the environment.
+Verify that invitations do not change the owner and legacy records without an owner fail closed.
 
 ## Decisions to record during delivery
 
