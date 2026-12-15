@@ -8,8 +8,8 @@ use foundation_ui_http::http::ShutdownSignal;
 use foundation_ui_native::{
     desktop::{
         run_action, run_remote_action, run_remote_action_with_streams, DesktopControl,
-        DesktopError, DesktopStreams, GeneratedTheme, HttpActionTransport, LaunchAssets,
-        TitlebarOptions, WindowOptions,
+        DesktopError, DesktopReplyHold, DesktopStreams, GeneratedTheme, HttpActionTransport,
+        LaunchAssets, TitlebarOptions, WindowOptions,
     },
     infrastructure::testing::desktop::{
         CurrentApplicationInspector, ElementRole, ElementSelector, WindowObservation, WindowRequest,
@@ -18,31 +18,49 @@ use foundation_ui_native::{
 };
 use foundation_ui_wire::WireLimits;
 
+#[path = "desktop/components.rs"]
+mod components;
+#[path = "desktop/forms.rs"]
+mod forms;
 #[path = "fixtures/native_server_overlap.rs"]
 mod native_server_overlap;
 #[path = "desktop/overlap.rs"]
 mod overlap;
+#[cfg(target_os = "macos")]
+#[path = "desktop/review.rs"]
+mod review;
 #[path = "desktop/runner.rs"]
 mod runner;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const INITIAL_VIEW: &str = "component_catalog";
 
-#[foundation_core::valtron::valtron(seed = 0)]
+fn desktop_acceptance_threads() -> usize {
+    if std::env::var_os("EWE_EXPLORER_DESKTOP_SERVER_ORDER").is_some() {
+        native_server_overlap::overlap_executor_threads()
+    } else {
+        foundation_core::valtron::multi::get_allocatable_thread_count()
+    }
+}
+
+#[foundation_core::valtron::valtron(seed = 0, threads = desktop_acceptance_threads())]
 fn main() -> TestResult {
     match std::env::var("EWE_EXPLORER_DESKTOP_MODE").as_deref() {
-        Ok("local") => run_window("local"),
-        Ok("server") => run_window("server"),
+        Ok("local") => run_window("local", false),
+        Ok("stories-scroll") => run_window("local", true),
+        #[cfg(target_os = "macos")]
+        Ok("review") => review::run(),
+        Ok("server") => run_window("server", false),
         Ok("all") => runner::run(),
         Ok("server-fixture") => overlap::serve_fixture(),
         Err(std::env::VarError::NotPresent) if runner::dedicated_runner() => runner::run(),
         _ => Err(
-            "Set EWE_EXPLORER_DESKTOP_MODE to local, server, or all on an isolated display".into(),
+            "Set EWE_EXPLORER_DESKTOP_MODE to local, server, stories-scroll, or all on an isolated display".into(),
         ),
     }
 }
 
-fn run_window(mode: &'static str) -> TestResult {
+fn run_window(mode: &'static str, stories_scroll: bool) -> TestResult {
     if cfg!(target_os = "macos") && std::env::var("EWE_EXPLORER_MAC_PANEL").as_deref() != Ok("1") {
         return Err("Set EWE_EXPLORER_MAC_PANEL=1 only for an approved, guarded panel test".into());
     }
@@ -87,18 +105,23 @@ fn run_window(mode: &'static str) -> TestResult {
         "Component explorer",
     )
     .with_test_scenario(move |control| async move {
-        let result = scenario(
-            control,
-            scenario_ctx,
-            scenario_core,
-            scenario_probe,
-            push_failure,
-        )
-        .await;
+        let result = if stories_scroll {
+            stories_scroll_scenario(control, &scenario_ctx).await
+        } else {
+            scenario(
+                control,
+                scenario_ctx,
+                scenario_core,
+                scenario_probe,
+                push_failure,
+            )
+            .await
+        };
         match &result {
+            Ok(()) if stories_scroll => println!("{}", runner::STORIES_SCROLL_RECEIPT),
             Ok(()) => println!("{}", runner::receipt(mode)),
             Err(error) => {
-                eprintln!("Desktop language cases failed in {mode} mode: {error}");
+                eprintln!("Desktop acceptance failed in {mode} mode: {error}");
                 // AppKit can terminate the process before the host returns the error.
                 #[cfg(target_os = "macos")]
                 std::process::exit(1);
@@ -112,6 +135,11 @@ fn run_window(mode: &'static str) -> TestResult {
         launch
     };
     let theme = GeneratedTheme::from_static("", &[]);
+    let theme = if stories_scroll {
+        theme.with_native_manifest(include_str!("../../native-theme.json"))?
+    } else {
+        theme
+    };
 
     if let Some(core) = local_core {
         run_action(
@@ -196,6 +224,29 @@ fn remote(
     Ok(())
 }
 
+async fn stories_scroll_scenario(mut app: DesktopControl, ctx: &Ctx) -> Result<(), DesktopError> {
+    let scroll = "story-results-scroll";
+    act(&mut app, ctx, "catalog-stories").await?;
+    let (_, limit) = app.scroll_travel(scroll)?;
+    check(limit > 0.0, "Stories must have a scrollable viewport")?;
+    app.wheel(scroll, -limit)?;
+    let (offset, _) = app.scroll_travel(scroll)?;
+    check(
+        (offset - limit).abs() < 1.0,
+        format!("A wheel reaches the final story: scroll {offset}/{limit}"),
+    )?;
+    act(&mut app, ctx, "message-held-retry").await?;
+    app.action_input("message-retry-attachment")?;
+    act(&mut app, ctx, "show-catalog").await?;
+    app.action_input("message-held-retry")?;
+    let (_, returned_limit) = app.scroll_travel(scroll)?;
+    check(
+        returned_limit > 0.0,
+        "Back returns to the scrollable Stories viewport",
+    )?;
+    Ok(())
+}
+
 async fn scenario(
     mut app: DesktopControl,
     ctx: Ctx,
@@ -215,6 +266,9 @@ async fn scenario(
     if let Some(probe) = server_probe {
         return probe.run(&mut app, &ctx, &observer).await;
     }
+    act(&mut app, &ctx, "catalog-stories").await?;
+    components::settings(&mut app, &ctx, &observer).await?;
+    forms::forms(&mut app, &ctx, &observer).await?;
     check_focused_command(&mut app, &ctx, &observer).await?;
     check_other_cases(&mut app, &ctx, &observer).await?;
     if let Some(core) = local_core {
@@ -369,9 +423,93 @@ async fn check_other_cases(
     Ok(())
 }
 
+struct ActionTiming {
+    timeout: Duration,
+    poll_interval: Duration,
+}
+
+impl ActionTiming {
+    fn from_env() -> TestResult<Self> {
+        let poll_ms = match std::env::var("EWE_EXPLORER_REVIEW_POLL_MS") {
+            Ok(value) => value.parse::<std::num::NonZeroU64>()?.get(),
+            Err(std::env::VarError::NotPresent) => 20,
+            Err(error) => return Err(error.into()),
+        };
+        Ok(Self {
+            timeout: runner::test_timeout()?,
+            poll_interval: Duration::from_millis(poll_ms),
+        })
+    }
+
+    async fn invoke(
+        &self,
+        app: &mut DesktopControl,
+        ctx: &Ctx,
+        name: &str,
+    ) -> Result<(), DesktopError> {
+        self.start(app, ctx, name).await?;
+        wait_for_reply(app, ctx)
+            .await
+            .map_err(|error| failure(format!("{name}: {error}")))
+    }
+
+    async fn start(
+        &self,
+        app: &mut DesktopControl,
+        ctx: &Ctx,
+        name: &str,
+    ) -> Result<(), DesktopError> {
+        self.when_ready(ctx, name, || {
+            app.try_invoke(name).map(|accepted| accepted.then_some(()))
+        })
+        .await
+    }
+
+    async fn start_held(
+        &self,
+        app: &mut DesktopControl,
+        ctx: &Ctx,
+        name: &str,
+    ) -> Result<DesktopReplyHold, DesktopError> {
+        self.when_ready(ctx, name, || app.try_invoke_held(name))
+            .await
+    }
+
+    async fn when_ready<T>(
+        &self,
+        ctx: &Ctx,
+        name: &str,
+        mut attempt: impl FnMut() -> Result<Option<T>, DesktopError>,
+    ) -> Result<T, DesktopError> {
+        let clock = ctx.clock();
+        let timer = ctx
+            .require_env()
+            .map_err(|error| failure(error.to_string()))?
+            .timer()
+            .ok_or_else(|| failure("No host timer"))?;
+        let deadline = clock.now() + self.timeout;
+        loop {
+            if let Some(accepted) =
+                attempt().map_err(|error| failure(format!("{name}: {error}")))?
+            {
+                return Ok(accepted);
+            }
+            let now = clock.now();
+            if now >= deadline {
+                return Err(failure(format!("{name}: the surface stayed busy")));
+            }
+            timer
+                .sleep_until(ctx.clone(), (now + self.poll_interval).min(deadline))
+                .await;
+        }
+    }
+}
+
 async fn act(app: &mut DesktopControl, ctx: &Ctx, name: &str) -> Result<(), DesktopError> {
-    app.invoke(name)?;
-    wait_for_reply(app, ctx).await
+    ActionTiming::from_env()
+        .map_err(|error| failure(error.to_string()))?
+        .invoke(app, ctx, name)
+        .await
 }
 
 async fn accessible_text(

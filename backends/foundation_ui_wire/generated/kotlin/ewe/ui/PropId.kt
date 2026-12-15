@@ -27,5 +27,12 @@ class PropId private constructor() {
         const val ID: UShort = 19u
         const val LANG: UShort = 20u
         const val DIR: UShort = 21u
+        const val INDETERMINATE: UShort = 22u
+        const val RANGE_MIN: UShort = 23u
+        const val RANGE_MAX: UShort = 24u
+        const val RANGE_STEP: UShort = 25u
+        const val EXPANDED: UShort = 26u
+        const val SLIDER_SCALE: UShort = 27u
+        const val DRAWING: UShort = 28u
     }
 }

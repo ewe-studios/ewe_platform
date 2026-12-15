@@ -15,8 +15,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     let endpoint = match args.next().as_deref() {
         Some("--server") => args.next().ok_or("The server option needs an endpoint")?,
-        Some(_) => return Err("Use foundation-desktop-greeting --server URL".into()),
-        None => return Err("Use foundation-desktop-greeting --server URL".into()),
+        _ => return Err("Use foundation-desktop-greeting --server URL".into()),
     };
     if args.next().is_some() {
         return Err("Unexpected desktop argument".into());

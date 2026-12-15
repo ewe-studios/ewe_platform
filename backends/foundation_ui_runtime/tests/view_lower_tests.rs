@@ -199,6 +199,39 @@ fn atomic_swap_keeps_root_and_signs_only_explicit_targets() {
     assert!(initial.into_receiver().drain().is_empty());
 }
 
+// WHY: A mixed selection needs its own checkbox state on each host.
+// WHAT: Lower the checkbox and its Boolean mixed property into the frame.
+#[test]
+fn portable_checkbox_lowers_the_mixed_state() {
+    let mut checkbox = element("Checkbox", 2);
+    checkbox
+        .attributes
+        .push((AttrName::from_static("indeterminate"), "true".into()));
+    let options = LowerOptions {
+        id_base: 10,
+        tokens: &TokenTable::default(),
+    };
+    let operations = lower(&checkbox, &options).expect("Checkbox lowers");
+    assert!(matches!(
+        &operations[0].ui,
+        UiOperationT::CreateNode(node)
+            if node.kind.variant_name() == Some("CHECKBOX") && node.node_id == 12
+    ));
+    assert!(operations.iter().any(|operation| matches!(
+        &operation.ui,
+        UiOperationT::SetProp(prop)
+            if prop.node_id == 12
+                && prop.prop.variant_name() == Some("INDETERMINATE")
+                && matches!(&prop.value, foundation_ui_wire::PropValueT::Bool(value) if value.v)
+    )));
+
+    checkbox.attributes.last_mut().unwrap().1 = "mixed".into();
+    assert!(matches!(
+        lower(&checkbox, &options),
+        Err(LowerError::BadProp { .. })
+    ));
+}
+
 #[test]
 fn portable_vocabulary_lowers_each_node_and_property() {
     use foundation_ui_wire::{NodeKind, PropId, PropValueT};

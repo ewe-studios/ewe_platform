@@ -152,12 +152,12 @@ fn screen<const SERVER: bool>(state: &Document, collection: &Collection, ctx: &C
         }
     });
     foundation_ui_runtime::html! {
-        <Stack id="collection-case" lang={state.locale().tag()} dir={state.locale().direction()}>
-            <NavigationTitle>Collection</NavigationTitle>
+        <Stack id="collection-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
+            <NavigationTitle class="explorer-story-screen-title">Collection</NavigationTitle>
             <Scroll>
-                <Stack align="start" padding="20" spacing="12">
-                    <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
-                    <SheetTitle>{title}</SheetTitle>
+                <Stack class="explorer-detail-flow" align="start" spacing="12">
+                    <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
+                    <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
                     {buttons}
                     {selection}
                     {page}
@@ -320,4 +320,29 @@ pub(super) fn register<const SERVER: bool>(
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 pub(super) fn initial_frame(ctx: &Context, case: CollectionCase) -> ActionResult {
     document::with_new_document(ctx, |state| open::<true>(ctx, state, case))?
+}
+
+pub(super) fn preview(case: CollectionCase, ctx: &Ctx) -> Html {
+    let first = if case.insertion {
+        foundation_i18n::text!(ctx, "Inserted row")
+    } else {
+        foundation_i18n::text!(ctx, "Row 49")
+    };
+    let selected = foundation_i18n::text!(ctx, "Selected: Row 50");
+    let next = foundation_i18n::text!(ctx, "Row 51");
+    if case.empty {
+        return foundation_ui_runtime::html! {
+            <Stack align="start" spacing="6">
+                <Text>No rows</Text>
+                <Text class="explorer-story-preview-hint">The collection is empty</Text>
+            </Stack>
+        };
+    }
+    foundation_ui_runtime::html! {
+        <Stack align="start" spacing="4">
+            <Text class="explorer-story-preview-hint">{first}</Text>
+            <Text class="explorer-detail-primary">{selected}</Text>
+            <Text class="explorer-story-preview-hint">{next}</Text>
+        </Stack>
+    }
 }

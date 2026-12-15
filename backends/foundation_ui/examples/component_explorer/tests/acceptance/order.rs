@@ -1,6 +1,8 @@
 use foundation_browser::Page;
 
-use super::browser::{assert_focused, click, local_app, read, run_browser, wait_until_ready};
+use super::browser::{
+    assert_focused, click, local_app, open_story, read, run_browser, wait_until_ready,
+};
 
 fn check_drafts(page: &Page<'_>, quantity: &str) {
     let form = page.form("#quantity-form");
@@ -96,7 +98,7 @@ fn order_cases_use_the_installed_web_application() {
         check_cases(page, false, |page, case| {
             page.goto(address).unwrap();
             wait_until_ready(page);
-            click(page, case);
+            open_story(page, case);
         });
     });
 }

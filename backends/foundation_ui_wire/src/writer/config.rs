@@ -1,4 +1,7 @@
-use crate::{vocab::VOCABULARY_VERSION, MountSurface, Platform, WireLimits};
+use crate::{
+    vocab::{MOBILE_VOCABULARY_VERSION, VOCABULARY_VERSION},
+    MountSurface, Platform, WireLimits,
+};
 
 /// Platform, mount surface and vocabulary version that a client declares.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,10 +25,14 @@ impl ClientCaps {
     /// Builds the current capabilities for a native mount.
     #[must_use]
     pub fn native_current(platform: Platform) -> Self {
+        let vocabulary_version = match platform {
+            Platform::Ios | Platform::Android => MOBILE_VOCABULARY_VERSION,
+            _ => VOCABULARY_VERSION,
+        };
         Self {
             platform,
             mount: MountSurface::Native,
-            vocabulary_version: VOCABULARY_VERSION,
+            vocabulary_version,
         }
     }
 }

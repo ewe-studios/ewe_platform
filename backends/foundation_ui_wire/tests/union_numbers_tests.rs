@@ -25,7 +25,7 @@ fn union_numbers_are_frozen() {
     );
     assert_numbers!(MobileOperation; NONE, MountWebView, NativeCommand, MobileBehaviour);
     assert_numbers!(ColumnData; NONE, I32, I64, F64, Bool, Utf8);
-    assert_numbers!(PropValue; NONE, Length, ColorToken, FontToken, Alignment, Axis, Bool, Text);
+    assert_numbers!(PropValue; NONE, Length, ColorToken, FontToken, Alignment, Axis, Bool, Text, Drawing);
     assert_numbers!(FrameKind; NONE, FrameRequest, FrameMessage);
     assert_eq!(
         [

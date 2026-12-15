@@ -1,12 +1,12 @@
 //! Open the same application in a native desktop window.
 
-use std::{path::Path, sync::Arc};
+use std::sync::Arc;
 
-use foundation_resources::BundledLaunchAssets;
+use component_explorer::desktop_assets::{launch_assets, native_theme};
 use foundation_ui_native::{
     desktop::{
-        point, px, run_action, run_remote_action, size, Bounds, GeneratedTheme,
-        HttpActionTransport, LaunchAssets, TitlebarOptions, WindowBounds, WindowOptions,
+        point, px, run_action, run_remote_action, size, Bounds, HttpActionTransport,
+        TitlebarOptions, WindowBounds, WindowOptions,
     },
     NativeCore, NativePlatform,
 };
@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds {
             origin: point(px(100.0), px(100.0)),
-            size: size(px(880.0), px(620.0)),
+            size: size(px(1320.0), px(1000.0)),
         })),
         titlebar: Some(TitlebarOptions {
             title: Some("Component explorer".into()),
@@ -33,16 +33,8 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         }),
         ..WindowOptions::default()
     };
-    let launch = LaunchAssets::new(
-        BundledLaunchAssets {
-            png: include_bytes!("../../public/splash.png"),
-            light: 0x00FA_FAFC,
-            dark: 0x001D_1E22,
-        },
-        "Component explorer",
-    )
-    .with_image_paths(|source| media_path(source).map(Into::into));
-    let theme = GeneratedTheme::from_static("", &[]);
+    let launch = launch_assets();
+    let theme = native_theme()?;
     if let Some(endpoint) = server {
         let transport = Arc::new(HttpActionTransport::new(
             format!("{}/action", endpoint.trim_end_matches('/')),
@@ -74,17 +66,4 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         )?;
     }
     Ok(())
-}
-
-fn media_path(source: &str) -> Option<std::path::PathBuf> {
-    let filename @ ("visits.png" | "visits-updated.png" | "trend.png" | "shares.png") =
-        source.strip_prefix("/explorer-media/")?
-    else {
-        return None;
-    };
-    Some(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("web/explorer-media")
-            .join(filename),
-    )
 }

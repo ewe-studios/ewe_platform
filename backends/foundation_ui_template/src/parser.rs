@@ -97,6 +97,7 @@ pub fn core_tag(tag: &str) -> bool {
             | "TextInput"
             | "SearchInput"
             | "Toggle"
+            | "Checkbox"
             | "List"
             | "Scroll"
             | "Spacer"
@@ -1062,6 +1063,7 @@ fn check_core_property(cursor: &Cursor, tag: &str, name: &str, span: Span) -> Pa
             | "axis"
             | "enabled"
             | "checked"
+            | "indeterminate"
             | "hidden"
             | "key"
             | "id"
@@ -1107,7 +1109,9 @@ fn check_core_property(cursor: &Cursor, tag: &str, name: &str, span: Span) -> Pa
         }
         "axis" if !matches!(value.as_str(), "vertical" | "horizontal") => "vertical or horizontal",
         "dir" if !matches!(value.as_str(), "ltr" | "rtl") => "ltr or rtl",
-        "enabled" | "checked" | "hidden" if !matches!(value.as_str(), "true" | "false") => {
+        "enabled" | "checked" | "hidden" | "indeterminate"
+            if !matches!(value.as_str(), "true" | "false") =>
+        {
             "true or false"
         }
         _ => return Ok(()),

@@ -6,6 +6,11 @@ Then resume [Change a setting](../stories/02-choose/features/01-outcome.md) and 
 See the [screen layouts](../design/component-explorer.md) and [host release conditions](../RELEASE.md).
 The owner approves this plan and its screen layouts on 14 December 2026.
 
+That approval covers the original workflow screens. The owner agrees to keep eight stories and add 84 individual demonstrations.
+The owner also approves the [expanded plan](../stories/04-navigate/plans/01-outcome-explorer.md), [revised layouts](../design/component-explorer.md#two-catalog-sections) and implementation on 14 December 2026.
+The [panel list](../source-map.md#explorer-reference-update) defines the new scope. Existing story checks remain in force.
+Apply the approved [interactive gallery revision](../stories/04-navigate/plans/01-outcome-gallery.md) and [desktop and phone designs](../design/component-explorer.md#interactive-gallery-proposal) before changing the catalog layout.
+
 ## Terms
 
 - User interface (UI) means the controls that a person sees and operates.

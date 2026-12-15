@@ -6,6 +6,7 @@
 
 extern crate alloc;
 
+pub mod drawing;
 mod html;
 mod markup;
 mod parts;

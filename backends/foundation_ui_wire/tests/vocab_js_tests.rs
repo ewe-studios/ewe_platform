@@ -119,6 +119,56 @@ const EXPECTED_WEB_MAPPINGS: &[WebMapping] = &[
         "ewe-search-input",
         &[("type", "search")],
     ),
+    (
+        NodeKind::CHECKBOX,
+        "input",
+        "ewe-checkbox",
+        &[("type", "checkbox")],
+    ),
+    (NodeKind::RADIO, "input", "ewe-radio", &[("type", "radio")]),
+    (
+        NodeKind::TOGGLE_BUTTON,
+        "button",
+        "ewe-toggle-button",
+        &[("type", "button")],
+    ),
+    (NodeKind::TEXTAREA, "textarea", "ewe-textarea", &[]),
+    (
+        NodeKind::TOOLBAR,
+        "div",
+        "ewe-toolbar",
+        &[("role", "toolbar")],
+    ),
+    (
+        NodeKind::SLIDER,
+        "input",
+        "ewe-slider",
+        &[("type", "range")],
+    ),
+    (
+        NodeKind::SELECT,
+        "div",
+        "ewe-select",
+        &[("role", "combobox")],
+    ),
+    (
+        NodeKind::COMBOBOX,
+        "div",
+        "ewe-combobox",
+        &[("role", "combobox")],
+    ),
+    (
+        NodeKind::COMMAND,
+        "div",
+        "ewe-command",
+        &[("role", "group")],
+    ),
+    (
+        NodeKind::RANGE_SLIDER,
+        "div",
+        "ewe-range-slider",
+        &[("role", "group")],
+    ),
 ];
 
 #[test]
@@ -147,7 +197,11 @@ fn web_tables_cover_all_kinds_and_events() {
     );
     assert_eq!(
         WEB_EVENTS.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
-        &EventId::ENUM_VALUES[1..],
+        EventId::ENUM_VALUES[1..]
+            .iter()
+            .copied()
+            .filter(|event| *event != EventId::SCROLL_VIEWPORT)
+            .collect::<Vec<_>>(),
     );
     for row in WEB_KINDS {
         if [

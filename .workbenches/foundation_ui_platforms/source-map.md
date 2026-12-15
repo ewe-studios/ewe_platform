@@ -107,3 +107,33 @@ Use the [control inventory](../ewe_desktop_ui/research/gpui-kit-components.md) a
 
 - Story panels include Attachment, Bubble, Clipboard, Diff, EditorDiff, Editor, Message, MessageScroller.
 - Base examples include editor, text_selection.
+
+## Explorer reference update
+
+The original lists above use the workbench revision. This comparison adds the scope for the [Explorer plan](stories/04-navigate/plans/01-outcome-explorer.md).
+The [new registry](https://github.com/longbridge/gpui-kit/blob/8a76aa0874f3e4c43236b024b63a66df1a17d5da/crates/story/src/gallery.rs) defines 84 distinct panels.
+The browser build excludes Shell. Keep the entry visible with its platform limit.
+
+| Inventory | Original | New |
+| --- | ---: | ---: |
+| Base modules | 81 | 82 |
+| Component modules | 86 | 86 |
+| Panels | 83 | 84 |
+| Base examples | 45 | 45 |
+
+The [new Base behavior](https://github.com/longbridge/gpui-kit/blob/8a76aa0874f3e4c43236b024b63a66df1a17d5da/crates/base/src/reveal_tab_focus.rs) keeps the focused control visible during keyboard navigation.
+The [new demonstration](https://github.com/longbridge/gpui-kit/blob/8a76aa0874f3e4c43236b024b63a66df1a17d5da/crates/story/src/stories/reveal_tab_focus_story.rs) uses 14 fields.
+The proposed primary group is Navigation. Use the original story catalogs for the other 83 behavior checks.
+
+Each name below identifies one demonstration. The group numbers link to the story catalogs. They do not indicate implementation status.
+
+| Group | Count | Panel names |
+| --- | ---: | --- |
+| [01](stories/01-read-in-my-language/catalog.md) | 4 | Label, LayoutDirection, LiveRegion, ThemeColors |
+| [02](stories/02-choose/catalog.md) | 15 | Button, Checkbox, Combobox, Command, DropdownButton, Kbd, Menu, NativeMenu, Radio, Select, Settings, Slider, Switch, Toggle, Toolbar |
+| [03](stories/03-enter/catalog.md) | 14 | Calendar, ColorPicker, DatePicker, Form, Input, InputGroup, NumberInput, OtpInput, Questionnaire, Rating, Speech, Stepper, Textarea, TimeField |
+| [04](stories/04-navigate/catalog.md) | 14 | Accordion, Breadcrumb, Collapsible, Dock, GridLayout, GroupBox, Resizable, Separator, Shell, Sidebar, StatusBar, Tabs, Welcome, RevealTabFocus |
+| [05](stories/05-inspect/catalog.md) | 8 | DataTable, Empty, List, Pagination, Scrollbar, Table, Tree, VirtualList |
+| [06](stories/06-understand/catalog.md) | 9 | Avatar, Badge, Carousel, Chart, DescriptionList, Icon, Image, Marker, Tag |
+| [07](stories/07-interrupt/catalog.md) | 12 | Alert, AlertDialog, Dialog, HoverCard, Notification, Popover, Progress, Sheet, Shimmer, Skeleton, Spinner, Tooltip |
+| [08](stories/08-edit/catalog.md) | 8 | Attachment, Bubble, Clipboard, Diff, EditorDiff, Editor, Message, MessageScroller |

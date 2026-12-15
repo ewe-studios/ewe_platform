@@ -358,6 +358,10 @@ clippy-runs = ["", "install,scripts"]
 [packages.foundation_ui_native]
 runs = ["", "app", "tasks", "android-device-host,tasks"]
 desktop-tests = [
+  # These frame and action tests do not open a window.
+  { target = "desktop_language", features = ["desktop-headless-tests"] },
+  { target = "desktop_visual_components", features = ["desktop-headless-tests"] },
+  { target = "integration", features = ["desktop-headless-tests"] },
   { target = "hello_spec", features = ["hello-desktop-only"] },
   { target = "greeting_spec", features = ["greeting-desktop-only"] },
   { target = "inspection_spec", features = ["window-inspection-tests", "hello-desktop-only"] },
@@ -537,7 +541,12 @@ runs = ["", "--no-default-features"]
 # Default Rust tests exercise the application frames on every operating system.
 # Live acceptance requires a prepared browser or an isolated desktop display.
 runs = [""]
-desktop-tests = [{ target = "desktop_acceptance", features = ["desktop-acceptance"] }]
+# Issue #2426: the full test powerset repeats the simulated desktop suite.
+timeout-minutes = 105
+desktop-tests = [
+  { target = "desktop_acceptance", features = ["desktop-acceptance"] },
+  { target = "desktop_headless", features = ["desktop-headless-acceptance"] },
+]
 
 [packages.ui_todo]
 browser-preparation = true

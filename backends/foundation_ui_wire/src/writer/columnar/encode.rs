@@ -1,4 +1,4 @@
-use alloc::{vec, vec::Vec};
+use alloc::{borrow::Cow, vec, vec::Vec};
 
 use super::ColumnarError;
 use crate::{
@@ -11,7 +11,7 @@ struct Fields<'a> {
     node: u32,
     a: u32,
     b: u32,
-    blob: &'a [u8],
+    blob: Cow<'a, [u8]>,
 }
 
 pub(super) fn batch(rows: &[UiOperationT]) -> Result<ColumnarBatchT, ColumnarError> {
@@ -33,7 +33,7 @@ pub(super) fn batch(rows: &[UiOperationT]) -> Result<ColumnarBatchT, ColumnarErr
         args.push(fields.a);
         values.push(fields.b);
         offsets.push(end);
-        blob.extend_from_slice(fields.blob);
+        blob.extend_from_slice(&fields.blob);
     }
     let end = offsets[rows.len()];
     Ok(ColumnarBatchT {
@@ -56,7 +56,7 @@ fn fields(op: &UiOperationT, row: usize) -> Result<Fields<'_>, ColumnarError> {
         },
         UiOperationT::SetText(v) => Fields {
             node: v.node_id,
-            blob: v.text.as_deref().unwrap_or_default().as_bytes(),
+            blob: Cow::Borrowed(v.text.as_deref().unwrap_or_default().as_bytes()),
             ..Fields::default()
         },
         UiOperationT::SetProp(v) => property(v, row)?,
@@ -78,7 +78,7 @@ fn fields(op: &UiOperationT, row: usize) -> Result<Fields<'_>, ColumnarError> {
         UiOperationT::BindAction(v) => Fields {
             node: v.node_id,
             a: u32::from(v.event.0),
-            blob: v.action.as_deref().unwrap_or_default().as_bytes(),
+            blob: Cow::Borrowed(v.action.as_deref().unwrap_or_default().as_bytes()),
             ..Fields::default()
         },
         UiOperationT::UnbindAction(v) => Fields {
@@ -88,10 +88,11 @@ fn fields(op: &UiOperationT, row: usize) -> Result<Fields<'_>, ColumnarError> {
         },
         UiOperationT::AttachState(v) => Fields {
             node: v.root_node,
-            blob: v
-                .state
-                .as_deref()
-                .ok_or(ColumnarError::InvalidValue { row })?,
+            blob: Cow::Borrowed(
+                v.state
+                    .as_deref()
+                    .ok_or(ColumnarError::InvalidValue { row })?,
+            ),
             ..Fields::default()
         },
         UiOperationT::Place(_)
@@ -128,7 +129,15 @@ fn property(prop: &SetPropT, row: usize) -> Result<Fields<'_>, ColumnarError> {
         PropValueT::Alignment(v) if v.v.0 <= Alignment::ENUM_MAX => fields.b = u32::from(v.v.0),
         PropValueT::Axis(v) if v.v.0 <= Axis::ENUM_MAX => fields.b = u32::from(v.v.0),
         PropValueT::Bool(v) => fields.b = u32::from(v.v),
-        PropValueT::Text(v) => fields.blob = v.v.as_deref().unwrap_or_default().as_bytes(),
+        PropValueT::Text(v) => {
+            fields.blob = Cow::Borrowed(v.v.as_deref().unwrap_or_default().as_bytes());
+        }
+        PropValueT::Drawing(v) => {
+            let mut bytes = flatbuffers::FlatBufferBuilder::new();
+            let root = v.pack(&mut bytes);
+            bytes.finish_minimal(root);
+            fields.blob = Cow::Owned(bytes.finished_data().to_vec());
+        }
         _ => return Err(ColumnarError::InvalidValue { row }),
     }
     Ok(fields)

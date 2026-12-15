@@ -197,6 +197,7 @@ pub fn destination_id(destination: &str) -> Result<&str, TaskError> {
 }
 
 /// The shared files that every simulator fixture stages.
+#[derive(Clone, Copy)]
 pub struct SimulatorApplication<'a> {
     /// Repository root.
     pub workspace: &'a Path,

@@ -1,0 +1,153 @@
+//! Paint named drawing marks in the desktop scene.
+
+use std::{collections::BTreeMap, sync::Arc};
+
+use foundation_ui_wire::drawing::{Drawing, DrawingCommand, DrawingFit};
+use gpui::{
+    canvas, point, rgba, Bounds, Context, Div, IntoElement, ParentElement, PathBuilder, Pixels,
+    Point, Stateful, StatefulInteractiveElement, Styled,
+};
+
+use super::{DesktopNode, Surface};
+
+mod guide;
+pub(super) use guide::prune;
+pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
+
+#[cfg(feature = "desktop-headless-tests")]
+pub(super) type PaintedPlots = std::rc::Rc<
+    std::cell::RefCell<std::collections::BTreeMap<(String, String), Vec<Point<Pixels>>>>,
+>;
+
+pub(super) fn render(
+    mut view: Stateful<Div>,
+    node: &DesktopNode,
+    drawing: &Arc<Drawing>,
+    surface: &Surface,
+    cx: &Context<Surface>,
+    dark: bool,
+) -> gpui::AnyElement {
+    let is_icon = super::super::keyboard::has_class(node, "icon");
+    if is_icon {
+        view = view.role(gpui::Role::Image);
+        if let Some(label) = node.label().filter(|label| !label.is_empty()) {
+            view = view.aria_label(label.to_owned());
+        } else {
+            view = view.a11y_synthetic_children(|builder| builder.parent_node().set_hidden());
+        }
+    }
+    let guides = (!is_icon)
+        .then(|| guide::Guides::new(node, drawing, surface))
+        .flatten();
+    let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
+    let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
+    let drawing = Arc::clone(drawing);
+    #[cfg(feature = "desktop-headless-tests")]
+    let name = node.name().map(str::to_owned);
+    #[cfg(feature = "desktop-headless-tests")]
+    let measured = surface.painted_plots.clone();
+    let view = view.child(
+        canvas(
+            move |bounds, _, _| {
+                if let Some(tracked) = tracked_bounds.as_ref() {
+                    tracked.set(Some(bounds));
+                }
+                bounds
+            },
+            move |_, bounds, window, _| {
+                let bounds = drawing_bounds(bounds, drawing.fit);
+                for mark in &drawing.marks {
+                    let mut path = if mark.stroke_width > 0.0 {
+                        PathBuilder::stroke(
+                            bounds.size.width.min(bounds.size.height) * mark.stroke_width,
+                        )
+                    } else {
+                        PathBuilder::fill()
+                    };
+                    #[cfg(feature = "desktop-headless-tests")]
+                    let mut points = Vec::new();
+                    for command in &mark.commands {
+                        let endpoint = append_command(&mut path, bounds, command);
+                        #[cfg(feature = "desktop-headless-tests")]
+                        points.extend(endpoint);
+                        #[cfg(not(feature = "desktop-headless-tests"))]
+                        let _ = endpoint;
+                    }
+                    match path.build() {
+                        Ok(path) => {
+                            window.paint_path(path, rgba(mark.color));
+                            #[cfg(feature = "desktop-headless-tests")]
+                            if let Some(name) = name.as_ref() {
+                                measured
+                                    .borrow_mut()
+                                    .insert((name.clone(), mark.name.clone()), points);
+                            }
+                        }
+                        Err(error) => {
+                            tracing::warn!(mark = %mark.name, %error, "Cannot paint drawing mark");
+                        }
+                    }
+                }
+                if let Some(datum) = selected.as_ref() {
+                    let position = project(bounds, datum.location);
+                    guide::paint(window, bounds, position, dark);
+                    #[cfg(feature = "desktop-headless-tests")]
+                    if let Some(name) = name.as_ref() {
+                        measured
+                            .borrow_mut()
+                            .insert((name.clone(), "$guide".into()), vec![position]);
+                    }
+                }
+            },
+        )
+        .size_full(),
+    );
+    if let Some(guides) = guides {
+        guides
+            .attach(view, node, surface, cx, dark)
+            .into_any_element()
+    } else {
+        view.into_any_element()
+    }
+}
+
+fn append_command(
+    path: &mut PathBuilder,
+    bounds: Bounds<Pixels>,
+    command: &DrawingCommand,
+) -> Option<Point<Pixels>> {
+    match *command {
+        DrawingCommand::Move(to) => {
+            let to = project(bounds, to);
+            path.move_to(to);
+            Some(to)
+        }
+        DrawingCommand::Line(to) => {
+            let to = project(bounds, to);
+            path.line_to(to);
+            Some(to)
+        }
+        DrawingCommand::Cubic(first, second, to) => {
+            let to = project(bounds, to);
+            path.cubic_bezier_to(to, project(bounds, first), project(bounds, second));
+            Some(to)
+        }
+        DrawingCommand::Close => {
+            path.close();
+            None
+        }
+    }
+}
+
+fn drawing_bounds(bounds: Bounds<Pixels>, fit: DrawingFit) -> Bounds<Pixels> {
+    if fit == DrawingFit::Stretch {
+        return bounds;
+    }
+    let side = bounds.size.width.min(bounds.size.height);
+    let origin = bounds.center() - point(side * 0.5, side * 0.5);
+    Bounds::new(origin, gpui::size(side, side))
+}
+
+fn project(bounds: Bounds<Pixels>, [x, y]: [f32; 2]) -> Point<Pixels> {
+    bounds.origin + point(bounds.size.width * x, bounds.size.height * y)
+}

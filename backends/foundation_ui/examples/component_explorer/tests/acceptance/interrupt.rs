@@ -2,7 +2,8 @@ use foundation_browser::Page;
 use foundation_core::valtron::block_on_future_scoped;
 
 use super::browser::{
-    assert_focused, capture, click, local_app, read, run_browser, wait_until_ready, POLL, TIMEOUT,
+    assert_focused, capture, click, local_app, open_story, read, run_browser, wait_until_ready,
+    POLL, TIMEOUT,
 };
 
 fn open_dialog(page: &Page<'_>) {
@@ -106,7 +107,7 @@ fn interruption_cases_use_the_installed_web_application() {
         check_dialogs(page, "local", |page, case| {
             page.goto(address).unwrap();
             wait_until_ready(page);
-            click(page, case);
+            open_story(page, case);
         });
     });
 }

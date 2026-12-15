@@ -1,0 +1,95 @@
+//! Show a named image and its fallback through the native image loader.
+
+use foundation_ui::shared::avatar::avatar_initials;
+use gpui::{
+    div, img, AnyElement, Div, IntoElement, ObjectFit, ParentElement, Role, Stateful,
+    StatefulInteractiveElement, Styled, StyledImage,
+};
+
+use super::{find_node_id, image_path, style, DesktopNode, Surface};
+
+#[cfg(feature = "desktop-headless-tests")]
+pub(super) type ObservedFallbacks =
+    std::rc::Rc<std::cell::RefCell<std::collections::BTreeMap<String, String>>>;
+
+pub(super) fn render(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    surface: &Surface,
+    viewport: style::Viewport,
+) -> AnyElement {
+    let mut image = style::apply(view.role(Role::Image), node, &surface.utilities, viewport);
+    if let Some(label) = node.label() {
+        image = image.aria_label(label.to_owned());
+    }
+    let avatar = has_class(node, "avatar");
+    if avatar {
+        image = image
+            .flex()
+            .items_center()
+            .justify_center()
+            .overflow_hidden();
+    }
+    let text = if avatar {
+        Some(avatar_initials(node.label().unwrap_or_default()))
+    } else if find_node_id(surface.view.root(), node.parent())
+        .is_some_and(|parent| has_class(parent, "picture-with-description"))
+    {
+        None
+    } else {
+        node.label()
+            .filter(|label| !label.is_empty())
+            .map(str::to_owned)
+    };
+    let fallback = ImageFallback {
+        text,
+        #[cfg(feature = "desktop-headless-tests")]
+        name: node.name().map(str::to_owned),
+        #[cfg(feature = "desktop-headless-tests")]
+        observed: surface.image_fallbacks.clone(),
+    };
+    if let Some(path) = image_path(surface.image_paths.as_ref(), node) {
+        let portrait = img(path)
+            .size_full()
+            .object_fit(ObjectFit::Cover)
+            .with_fallback(move || fallback.render());
+        let portrait = if avatar {
+            portrait.rounded_full()
+        } else {
+            portrait
+        };
+        image = image.child(portrait);
+    } else {
+        image = image.child(fallback.render());
+    }
+    image.into_any_element()
+}
+
+fn has_class(node: &DesktopNode, name: &str) -> bool {
+    node.classes().split_whitespace().any(|class| class == name)
+}
+
+struct ImageFallback {
+    text: Option<String>,
+    #[cfg(feature = "desktop-headless-tests")]
+    name: Option<String>,
+    #[cfg(feature = "desktop-headless-tests")]
+    observed: ObservedFallbacks,
+}
+
+impl ImageFallback {
+    fn render(&self) -> AnyElement {
+        #[cfg(feature = "desktop-headless-tests")]
+        if let Some((name, text)) = self.name.as_ref().zip(self.text.as_ref()) {
+            self.observed
+                .borrow_mut()
+                .insert(name.clone(), text.clone());
+        }
+        div()
+            .flex()
+            .justify_center()
+            .items_center()
+            .children(self.text.clone())
+            .into_any_element()
+    }
+}

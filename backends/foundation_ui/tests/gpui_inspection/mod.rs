@@ -6,6 +6,8 @@ use foundation_ui::gpui::inspection::{DesktopError, WindowInspector};
 use image::{Rgb, RgbImage};
 use tracing_test::traced_test;
 
+mod checkbox;
+
 #[test]
 #[traced_test]
 fn samples_saved_capture_and_rejects_positions_beyond_its_edge() {

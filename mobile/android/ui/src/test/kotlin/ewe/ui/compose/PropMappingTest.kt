@@ -1,5 +1,6 @@
 package ewe.ui.compose
 
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ewe.ui.NodeKind
@@ -45,6 +46,25 @@ class PropMappingTest {
         assertEquals(LayoutDirection.Ltr, next.renderDirection)
         next.props[PropId.DIR] = Property.Text("auto")
         assertNull(next.renderDirection)
+    }
+
+    // WHY: A named Checkbox must keep its identity as its selected files change.
+    // WHAT: Map mixed, checked, and clear states to the native control.
+    @Test
+    fun namedCheckboxKeepsItsIdentityAcrossMixedStateChanges() {
+        val mixed = NodeRecord(4u, NodeKind.CHECKBOX)
+        val next = NodeRecord(7u, NodeKind.CHECKBOX)
+        mixed.props[PropId.ID] = Property.Text("all-files")
+        mixed.props[PropId.CHECKED] = Property.Flag(true)
+        mixed.props[PropId.INDETERMINATE] = Property.Flag(true)
+        next.props[PropId.ID] = Property.Text("all-files")
+        next.props[PropId.CHECKED] = Property.Flag(true)
+
+        assertEquals(mixed.renderIdentity, next.renderIdentity)
+        assertEquals(ToggleableState.Indeterminate, mixed.checkboxState)
+        assertEquals(ToggleableState.On, next.checkboxState)
+        next.props[PropId.CHECKED] = Property.Flag(false)
+        assertEquals(ToggleableState.Off, next.checkboxState)
     }
 
     @Test

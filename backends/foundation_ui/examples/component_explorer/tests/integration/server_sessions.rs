@@ -109,16 +109,12 @@ fn signed_field_input(frame: &[u8], view: &RefStore, name: &str) -> EventInput {
     event.node_id = u32::try_from(control["id"].as_u64().unwrap()).unwrap();
     let frame = read_frame(frame, &WireLimits::default()).unwrap();
     let messages = frame.kind_as_frame_message().unwrap().messages().unwrap();
-    let placement = messages.get(0).operation().unwrap().ui_as_place().unwrap();
-    let state = placement
-        .operations()
-        .unwrap()
+    let state = messages
         .iter()
-        .find_map(|operation| {
-            operation
-                .ui_as_attach_state()
-                .filter(|state| state.root_node() == event.node_id)
-        })
+        .filter_map(|message| message.operation()?.ui_as_place()?.operations())
+        .flat_map(|operations| operations.iter())
+        .filter_map(|operation| operation.ui_as_attach_state())
+        .find(|state| state.root_node() == event.node_id)
         .expect("Attach the signed document to the control");
     event.state = state.state().unwrap().bytes().to_vec();
     event
@@ -446,6 +442,36 @@ async fn android_core_hello_enables_direction_in_server_action_frames() {
                 .dispatch(&connection, "server:component_catalog", None)
                 .await
         ));
+        if !has_metadata {
+            assert_eq!(
+                named(&view, "gallery-checkbox-client-notice")["text"],
+                "Update this client to try Checkbox."
+            );
+        }
+        assert_eq!(
+            named(&view, "Menu")["actions"]["TAP"],
+            "server:select_explorer_panel"
+        );
+        assert_eq!(
+            named(&view, "gallery-client-notice-Combobox")["text"],
+            "Update this client to try this component."
+        );
+        let state: serde_json::Value = serde_json::from_str(&view.snapshot_json()).unwrap();
+        assert!(state["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|node| node["props"]["ID"] != "Combobox"));
+        let detail = named_action_at(&server, &connection, &view, "Menu").await;
+        assert!(view.receive(&detail));
+        assert_eq!(named(&view, "panel-title")["text"], "Menu");
+        let open = signed_panel_tap(&server, &connection, &detail, &view, "menu-open").await;
+        assert!(view.receive(&open));
+        let result = signed_panel_tap(&server, &connection, &open, &view, "menu-search").await;
+        assert!(view.receive(&result));
+        assert_eq!(named(&view, "menu-result")["text"], "Search opened");
+        let back = named_action_at(&server, &connection, &view, "panel-back").await;
+        assert!(view.receive(&back));
         for (control, action) in [
             ("focused-command", "server:open_language"),
             ("language-ar", "server:change_language"),
@@ -465,6 +491,23 @@ async fn android_core_hello_enables_direction_in_server_action_frames() {
         assert_eq!(named(&view, "file-command")["text"], "ملف");
         assert_eq!(named(&view, "private-file-name")["text"], "File");
     }
+}
+
+async fn signed_panel_tap(
+    server: &SessionServer,
+    connection: &Connection,
+    frame: &[u8],
+    view: &RefStore,
+    name: &str,
+) -> Vec<u8> {
+    let control = named(view, name);
+    let reference = control["actions"]["TAP"].as_str().unwrap();
+    let mut event = signed_field_input(frame, view, name);
+    event.event_name = "tap".into();
+    event.value = control["props"]["VALUE"].as_str().unwrap().into();
+    server
+        .dispatch_request(connection, signed_action(reference, event))
+        .await
 }
 
 async fn named_action(server: &SessionServer, view: &RefStore, name: &str) -> Vec<u8> {
@@ -546,5 +589,76 @@ async fn native_server_updates_keep_the_file_list_and_document_scope() {
         assert_eq!(error_code(&stale), ErrorCode::InvalidInput);
         assert_eq!(named(&independent, "file-command")["text"], "File");
         assert_eq!(named(&independent, "next-file")["text"], "Notes");
+    }
+}
+
+// WHY: Every Story card must open its own signed workflow on a server document.
+// WHAT: Open all 28 actions and return to the same catalog section after each case.
+#[valtron_test]
+async fn server_stories_open_all_twenty_eight_signed_case_routes() {
+    use super::story_catalog::{
+        expect_card_inventory, expect_story_return, visible_cards, CASE_GROUPS,
+    };
+
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    let mut view = RefStore::new();
+    assert!(view.receive(&server.action("server:component_catalog", None).await));
+    let stories = named_action(&server, &view, "catalog-stories").await;
+    assert!(view.receive(&stories));
+    expect_card_inventory(&view);
+
+    for (_, cases) in CASE_GROUPS {
+        for case in cases {
+            let opened = named_action(&server, &view, case).await;
+            assert!(view.receive(&opened), "Open {case}");
+            assert!(
+                visible_cards(&view).is_empty(),
+                "Leave the catalog for {case}"
+            );
+            expect_story_return(&view, case);
+            let restored = named_action(&server, &view, "show-catalog").await;
+            assert!(view.receive(&restored), "Return from {case}");
+            assert_eq!(named(&view, "catalog-stories")["props"]["CHECKED"], "true");
+            assert!(visible_cards(&view).contains(*case), "Return to {case}");
+        }
+    }
+}
+
+#[valtron_test]
+async fn server_registers_the_same_component_cards_and_opens_a_forms_panel() {
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    let mut view = RefStore::new();
+    assert!(view.receive(&server.action("server:component_catalog", None).await));
+    let keys = super::catalog::active_component_cards(&view);
+    let actual = keys
+        .iter()
+        .map(String::as_str)
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(actual.len(), keys.len());
+    let expected = component_explorer::REFERENCE_PANELS.into_iter().collect();
+    assert_eq!(actual, expected);
+
+    let reply = named_action(&server, &view, "InputGroup").await;
+    assert!(view.receive(&reply));
+    assert_eq!(named(&view, "panel-title")["text"], "InputGroup");
+    let reply = named_action(&server, &view, "panel-back").await;
+    assert!(view.receive(&reply));
+    assert_eq!(named(&view, "gallery-card-InputGroup")["kind"], "STACK");
+}
+
+// WHY: A signed catalog must expose the same public samples as the Local catalog.
+// WHAT: Open each of the 28 Collections, Dialogs, and Messages sample details.
+#[valtron_test]
+async fn server_collection_interrupt_and_message_panels_open_all_twenty_eight_details() {
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    let mut view = RefStore::new();
+    assert!(view.receive(&server.action("server:component_catalog", None).await));
+    for (key, sample) in super::panels::OWNED_DETAILS {
+        let opened = named_action(&server, &view, key).await;
+        assert!(view.receive(&opened), "Open {key}");
+        named(&view, sample);
+        let restored = named_action(&server, &view, "panel-back").await;
+        assert!(view.receive(&restored), "Return from {key}");
+        named(&view, &format!("gallery-card-{key}"));
     }
 }

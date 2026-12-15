@@ -26,6 +26,10 @@ pub mod ewe {
         pub use self::alignment::*;
         mod axis;
         pub use self::axis::*;
+        mod drawing_fit;
+        pub use self::drawing_fit::*;
+        mod drawing_verb;
+        pub use self::drawing_verb::*;
         mod prop_value;
         pub use self::prop_value::*;
         mod live_kind;
@@ -72,6 +76,12 @@ pub mod ewe {
         pub use self::bool_value::*;
         mod text_value;
         pub use self::text_value::*;
+        mod drawing_command;
+        pub use self::drawing_command::*;
+        mod drawing_mark;
+        pub use self::drawing_mark::*;
+        mod drawing_value;
+        pub use self::drawing_value::*;
         mod create_node;
         pub use self::create_node::*;
         mod set_text;

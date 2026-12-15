@@ -26,8 +26,8 @@ With `--features desktop`, 16 pass. The extra check uses the desktop renderer an
 | --- | --- | --- | --- |
 | Browser | Headless Chromium passes enabled, locked, reset and French navigation. | Headless Chromium passes the same cases and two-tab isolation. | Assistive activation, spoken state and appearance in both themes. |
 | macOS | Shared frame contract passes. | The desktop renderer accepts and forwards signed state in a frame-only check. | Live renderer, touch or pointer, keyboard, accessible value and speech. |
-| Linux X11 | Open. | Open. | Isolated native window and assistive input. |
-| Linux Wayland | Open. | Open. | Isolated native window and assistive input. |
+| Linux X11 | Native window passed enabled, locked off, locked on, and reset. | Same cases passed with a signed Server document. | Assistive input, speech and both themes. |
+| Linux Wayland | Native window passed enabled, locked off, locked on, and reset. | Same cases passed with a signed Server document. | Assistive input, speech and both themes. |
 | Windows | Open. | Open. | Isolated native window and assistive input. |
 | iOS | Shared frame contract passes. | Open. | Live SwiftUI Toggle, keyboard or assistive input and speech. |
 | Android | Shared frame contract passes. | Open. | Live Compose Switch, keyboard or assistive input and speech. |

@@ -62,6 +62,33 @@ test("search and text inputs bind each keyboard edit", () => {
     assert.equal(registry.get(id).getAttribute("primal:on" + event), null);
   }
 });
+test("checkbox frames preserve native checked and mixed state", () => {
+  const {apply, registry, reports} = setup();
+  apply(
+    operation("CreateNode", 51, wire.NodeKind.CHECKBOX),
+    operation("SetProp", 51, wire.PropId.CHECKED, wire.PropValue.Bool, new wire.BoolValueT(false)),
+    operation("SetProp", 51, wire.PropId.INDETERMINATE, wire.PropValue.Bool, new wire.BoolValueT(true)),
+    operation("SetProp", 51, wire.PropId.A11Y_LABEL, wire.PropValue.Text, new wire.TextValueT("All files")),
+    operation("SetProp", 51, wire.PropId.ENABLED, wire.PropValue.Bool, new wire.BoolValueT(false)),
+  );
+
+  const checkbox = registry.get(51);
+  assert.equal(checkbox.tag, "input");
+  assert.equal(checkbox.getAttribute("type"), "checkbox");
+  assert.equal(checkbox.className, "ewe-checkbox");
+  assert.equal(checkbox.checked, false);
+  assert.equal(checkbox.indeterminate, true);
+  assert.equal(checkbox.getAttribute("aria-label"), "All files");
+  assert.equal(checkbox.getAttribute("disabled"), "");
+
+  apply(
+    operation("SetProp", 51, wire.PropId.CHECKED, wire.PropValue.Bool, new wire.BoolValueT(true)),
+    operation("SetProp", 51, wire.PropId.INDETERMINATE, wire.PropValue.Bool, new wire.BoolValueT(false)),
+  );
+  assert.equal(checkbox.checked, true);
+  assert.equal(checkbox.indeterminate, false);
+  assert.deepEqual(reports, []);
+});
 test("a full view replaces only the receiving mount and disposes its old scope", () => {
   const {registry, reader, reports, doc} = setup();
   const mount = doc.createElement("section");
@@ -536,6 +563,65 @@ test("portable targets isolate views, validate names before replacement, and rel
   assert.equal(secondReplacement.parentNode, roots[1]);
   assert.equal(registry.get(44),undefined);
   assert.equal(roots[1].children.length,2);
+});
+
+// Why: A return action must focus the named row in its receiving view.
+// What: Two views share a row name. Only the receiving view gains focus, without scrolling.
+test("named focus restores the receiving view without scrolling", () => {
+  const {reader, reports, doc} = setup();
+  const roots = [doc.createElement("main"), doc.createElement("section")];
+  const calls = [];
+  for (const [index, root] of roots.entries()) {
+    doc.body.appendChild(root);
+    reader.registerView(`view-${index}`, root);
+    const id = 40;
+    const view = frame([operation("Place", wire.PlacementKind.FullView, null, null, id, [
+      operation("CreateNode", id, wire.NodeKind.BUTTON),
+      operation("SetProp", id, wire.PropId.ID, wire.PropValue.Text, new wire.TextValueT("choice")),
+    ])]);
+    assert.ok(reader.receive(view, {viewMount: root}));
+    const button = root.children[0];
+    button.matches = () => false;
+    button.closest = () => null;
+    button.focus = options => {
+      doc.activeElement = button;
+      calls.push([index, options]);
+    };
+  }
+
+  assert.ok(reader.receive(frame([web("WebBehaviour", 40, 0, "focus_named", [])]), {viewMount: roots[1]}));
+  assert.equal(doc.activeElement, roots[1].children[0]);
+  assert.deepEqual(calls, [[1, {preventScroll: true}]]);
+  assert.deepEqual(reports, []);
+});
+
+// Why: A replacement view must keep the saved catalog scroll position.
+// What: Two views use the same names. Each restores only its own saved offset.
+test("named scroll survives view replacement and stays in its receiving view", () => {
+  const {reader, reports, doc} = setup();
+  const roots = [doc.createElement("main"), doc.createElement("section")];
+  const view = id => frame([operation("Place", wire.PlacementKind.FullView, null, null, id, [
+    operation("CreateNode", id, wire.NodeKind.SCROLL),
+    operation("SetProp", id, wire.PropId.ID, wire.PropValue.Text, new wire.TextValueT("results")),
+  ])]);
+  const scroll = (name, id, root) => reader.receive(
+    frame([web("WebBehaviour", id, 0, name, [])]), {viewMount: root},
+  );
+  for (const [index, root] of roots.entries()) {
+    doc.body.appendChild(root);
+    reader.registerView(`scroll-${index}`, root);
+    assert.ok(reader.receive(view(40), {viewMount: root}));
+    root.children[0].scrollTop = 100 + index;
+    root.children[0].scrollLeft = 20 + index;
+    assert.ok(scroll("save_scroll_named", 40, root));
+    assert.ok(reader.receive(view(41), {viewMount: root}));
+  }
+  for (const [index, root] of roots.entries()) {
+    assert.ok(scroll("restore_scroll_named", 41, root));
+    assert.equal(root.children[0].scrollTop, 100 + index);
+    assert.equal(root.children[0].scrollLeft, 20 + index);
+  }
+  assert.deepEqual(reports, []);
 });
 
 test("DrawingSurface registers its final name and releases the native target on removal", async () => {

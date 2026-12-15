@@ -138,3 +138,37 @@ fn native_manifest_uses_the_same_tokens_in_both_appearances() {
         .to_css()
         .contains(".justify-center { justify-content: center; }"));
 }
+
+// Why: An application can share native class styles without changing its browser theme.
+// What: The added appearance values override only their matching native properties.
+#[cfg(feature = "native-manifest")]
+#[test]
+fn native_class_styles_preserve_generated_utilities_and_browser_css() {
+    let theme = foundation_theme::Theme::new()
+        .color("primary", "#123456", Some("#abcdef"))
+        .build();
+    let browser_css = theme.to_css().to_owned();
+    let theme = theme
+        .with_native_manifest(
+            r##"{
+                "text-primary":{"color":["#222222","#eeeeee"]},
+                "card":{"grid-columns":["3","3"],"background":["#ffffff","#212939"]}
+            }"##,
+        )
+        .unwrap();
+    let generated: std::collections::BTreeMap<
+        String,
+        std::collections::BTreeMap<&'static str, [String; 2]>,
+    > = theme.native_utilities();
+    assert_eq!(generated["text-primary"]["color"], ["#123456", "#abcdef"]);
+    assert!(!generated.contains_key("card"));
+    let native = theme.native_style_values();
+    assert_eq!(native["text-primary"]["color"], ["#222222", "#eeeeee"]);
+    assert_eq!(native["bg-primary"]["background"], ["#123456", "#abcdef"]);
+    assert_eq!(native["card"]["grid-columns"], ["3", "3"]);
+    assert_eq!(native["card"]["background"], ["#ffffff", "#212939"]);
+    let manifest: foundation_theme::NativeStyleValues =
+        serde_json::from_str(&theme.native_manifest()).unwrap();
+    assert_eq!(manifest, native);
+    assert_eq!(theme.to_css(), browser_css);
+}

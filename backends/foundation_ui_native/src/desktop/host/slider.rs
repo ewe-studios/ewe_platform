@@ -1,0 +1,348 @@
+//! Render a shared track and dispatch input to the named slider thumbs.
+
+use std::{cell::Cell, rc::Rc};
+
+use foundation_ui::shared::slider::{
+    SliderDrag, SliderKey, SliderRange, SliderScale, SliderSelection, SliderThumb,
+};
+use foundation_ui_wire::NodeKind;
+use gpui::{
+    canvas, div, px, relative, rgb, white, AccessibleAction, AnyElement, Bounds, Context, Div,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Pixels, Point, Role, Stateful, StatefulInteractiveElement, Styled,
+    Window,
+};
+
+use super::{render_error, style, ButtonFocusKey, DesktopNode, Surface};
+
+type TrackBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
+
+pub(super) fn render(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    surface: &Surface,
+    viewport: style::Viewport,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let scale = node.slider_scale();
+    let Some(range) = node.slider_range().filter(|range| scale.is_valid(*range)) else {
+        return render_error("Invalid slider range or scale").into_any_element();
+    };
+    let grouped = node.kind() == NodeKind::RANGE_SLIDER;
+    let thumbs = if grouped {
+        let [lower, upper] = node.children() else {
+            return render_error("A slider range needs two endpoints").into_any_element();
+        };
+        [lower, upper].as_slice().to_vec()
+    } else {
+        vec![node]
+    };
+    let values: Vec<_> = thumbs
+        .iter()
+        .filter_map(|thumb| current_value(surface, thumb))
+        .collect();
+    let (first, last) = match values.as_slice() {
+        [value] => (range.min(), *value),
+        [lower, upper] if lower <= upper => (*lower, *upper),
+        _ => return render_error("Invalid slider endpoint value").into_any_element(),
+    };
+    let bounds: TrackBounds = Rc::new(Cell::new(None));
+    let measured = Rc::clone(&bounds);
+    let measure = canvas(
+        move |bounds, _, _| measured.set(Some(bounds)),
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .size_full();
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "The normalized scale fraction is painted at GPUI pixel precision"
+    )]
+    let start = scale.position(range, first) as f32;
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "The normalized scale fraction is painted at GPUI pixel precision"
+    )]
+    let end = scale.position(range, last) as f32;
+    let track = div()
+        .relative()
+        .w_full()
+        .h_2()
+        .rounded_full()
+        .bg(rgb(0x0081_90A8))
+        .child(
+            div()
+                .absolute()
+                .left(relative(start.min(end)))
+                .w(relative((end - start).abs()))
+                .h_full()
+                .rounded_full()
+                .bg(rgb(0x0024_57C5)),
+        );
+    let frame = style::apply(
+        view.relative().flex().items_center().w_full().h_7(),
+        node,
+        &surface.utilities,
+        viewport,
+    )
+    .child(track)
+    .child(measure);
+    let frame = if grouped {
+        frame
+            .role(Role::Group)
+            .aria_label(node.label().unwrap_or_default().to_owned())
+            .aria_disabled(!node.is_enabled())
+            .children(
+                thumbs
+                    .iter()
+                    .zip(values.iter().copied())
+                    .map(|(thumb, value)| {
+                        #[expect(clippy::cast_possible_truncation, reason = "The normalized thumb fraction is painted at GPUI pixel precision")]
+                        let fraction = scale.position(range, value) as f32;
+                        let dot = div()
+                            .size_4()
+                            .rounded_full()
+                            .border_1()
+                            .border_color(rgb(0x0024_57C5))
+                            .bg(white());
+                        let element = div()
+                            .id(thumb.id() as usize)
+                            .absolute()
+                            .left(relative(fraction))
+                            .ml(px(-8.0))
+                            .h_full()
+                            .flex()
+                            .items_center()
+                            .accessibility_id(thumb.name().unwrap_or_default().to_owned())
+                            .child(dot);
+                        bind_thumb(element, thumb, value, scale, surface, cx)
+                    }),
+            )
+    } else {
+        bind_thumb(frame, node, last, scale, surface, cx)
+    };
+    let targets: Rc<[DesktopNode]> = thumbs.into_iter().cloned().collect();
+    bind_pointer(frame, targets, bounds, range, scale, cx).into_any_element()
+}
+
+fn current_value(surface: &Surface, node: &DesktopNode) -> Option<u32> {
+    let range = node.slider_range()?;
+    let key = ButtonFocusKey::from(node);
+    surface
+        .slider_drag
+        .as_ref()
+        .filter(|(target, _)| *target == key)
+        .and_then(|(_, drag)| drag.preview())
+        .map(|value| range.snap(value))
+        .or_else(|| node.slider_value())
+}
+
+fn bind_thumb(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    preview: u32,
+    scale: SliderScale,
+    surface: &Surface,
+    cx: &Context<Surface>,
+) -> Stateful<Div> {
+    let Some((range, value)) = node.slider_range().zip(node.slider_value()) else {
+        return view;
+    };
+    let mut thumb = view
+        .role(Role::Slider)
+        .aria_label(node.label().unwrap_or_default().to_owned())
+        .aria_numeric_value(f64::from(preview))
+        .aria_min_numeric_value(f64::from(range.min()))
+        .aria_max_numeric_value(f64::from(range.max()))
+        .aria_numeric_value_step(f64::from(range.step().get()))
+        .aria_disabled(!node.is_enabled());
+    let Some(handle) = surface.button_focus.get(&ButtonFocusKey::from(node)) else {
+        return thumb;
+    };
+    let key_node = node.clone();
+    thumb = thumb
+        .focusable()
+        .track_focus(handle)
+        .on_key_down(
+            cx.listener(move |surface, event: &KeyDownEvent, window, cx| {
+                let key = match (event.keystroke.key.as_str(), scale.is_reversed()) {
+                    ("left", false) | ("right", true) | ("down", _) => SliderKey::Decrease,
+                    ("right", false) | ("left", true) | ("up", _) => SliderKey::Increase,
+                    ("home", _) => SliderKey::Home,
+                    ("end", _) => SliderKey::End,
+                    _ => return,
+                };
+                if let Some(requested) = range.key_value(value, key) {
+                    dispatch(surface, &key_node, requested, window, cx);
+                }
+                cx.stop_propagation();
+            }),
+        );
+    for (action, increase) in [
+        (AccessibleAction::Increment, true),
+        (AccessibleAction::Decrement, false),
+    ] {
+        let node = node.clone();
+        let surface = cx.entity().downgrade();
+        thumb = thumb.on_a11y_action(action, move |_, window, cx| {
+            if let Some(surface) = surface.upgrade() {
+                surface.update(cx, |surface, cx| {
+                    dispatch(surface, &node, range.advance(value, increase), window, cx);
+                });
+            }
+        });
+    }
+    thumb
+}
+
+fn bind_pointer(
+    frame: Stateful<Div>,
+    targets: Rc<[DesktopNode]>,
+    bounds: TrackBounds,
+    range: SliderRange,
+    scale: SliderScale,
+    cx: &Context<Surface>,
+) -> Stateful<Div> {
+    let start_targets = Rc::clone(&targets);
+    let move_targets = Rc::clone(&targets);
+    let release_targets = Rc::clone(&targets);
+    let start_bounds = Rc::clone(&bounds);
+    let move_bounds = Rc::clone(&bounds);
+    let release_bounds = Rc::clone(&bounds);
+    frame
+        .cursor_pointer()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |surface, event: &MouseDownEvent, window, cx| {
+                if surface.pending {
+                    return;
+                }
+                let Some(fraction) = fraction_at(start_bounds.get(), event.position) else {
+                    return;
+                };
+                let Some(target) = nearest(&start_targets, range, scale, fraction) else {
+                    return;
+                };
+                let Some(value) = target.slider_value() else {
+                    return;
+                };
+                if target.change_action().is_some() {
+                    surface.slider_drag = Some((
+                        ButtonFocusKey::from(target),
+                        SliderDrag::begin_scaled(range, scale, value, fraction),
+                    ));
+                    surface.focus_node(target.id(), window, cx);
+                    cx.notify();
+                }
+            }),
+        )
+        .on_mouse_move(cx.listener(move |surface, event: &MouseMoveEvent, _, cx| {
+            if let Some((key, drag)) = surface.slider_drag.as_mut() {
+                if event.dragging() && active_thumb(&move_targets, key).is_some() {
+                    if let Some(fraction) = fraction_at(move_bounds.get(), event.position) {
+                        let before = drag.preview();
+                        if drag.move_to(fraction) != before {
+                            cx.notify();
+                        }
+                    }
+                }
+            }
+        }))
+        .on_mouse_up(
+            MouseButton::Left,
+            cx.listener(move |surface, event: &MouseUpEvent, window, cx| {
+                release(
+                    surface,
+                    &release_targets,
+                    fraction_at(release_bounds.get(), event.position),
+                    window,
+                    cx,
+                );
+            }),
+        )
+        .on_mouse_up_out(
+            MouseButton::Left,
+            cx.listener(move |surface, event: &MouseUpEvent, window, cx| {
+                release(
+                    surface,
+                    &targets,
+                    fraction_at(bounds.get(), event.position),
+                    window,
+                    cx,
+                );
+            }),
+        )
+}
+
+fn nearest(
+    nodes: &[DesktopNode],
+    range: SliderRange,
+    scale: SliderScale,
+    fraction: f64,
+) -> Option<&DesktopNode> {
+    match nodes {
+        [single] => Some(single),
+        [lower, upper] => {
+            if lower.change_action().is_none() {
+                return Some(upper);
+            }
+            if upper.change_action().is_none() {
+                return Some(lower);
+            }
+            let selection =
+                SliderSelection::new(range, lower.slider_value()?, upper.slider_value()?)?;
+            match selection.nearest_thumb(range, scale, fraction) {
+                SliderThumb::Lower => Some(lower),
+                SliderThumb::Upper => Some(upper),
+            }
+        }
+        _ => None,
+    }
+}
+
+fn active_thumb<'a>(nodes: &'a [DesktopNode], key: &ButtonFocusKey) -> Option<&'a DesktopNode> {
+    nodes
+        .iter()
+        .find(|node| ButtonFocusKey::from(*node) == *key)
+}
+
+fn fraction_at(bounds: Option<Bounds<Pixels>>, position: Point<Pixels>) -> Option<f64> {
+    let bounds = bounds?;
+    let width: f32 = bounds.size.width.into();
+    let offset: f32 = (position.x - bounds.origin.x).into();
+    (width > 0.0).then(|| f64::from(offset / width))
+}
+
+fn release(
+    surface: &mut Surface,
+    nodes: &[DesktopNode],
+    fraction: Option<f64>,
+    window: &mut Window,
+    cx: &mut Context<Surface>,
+) {
+    let Some(target) = surface
+        .slider_drag
+        .as_ref()
+        .and_then(|(key, _)| active_thumb(nodes, key))
+    else {
+        return;
+    };
+    if let Some((_, mut drag)) = surface.slider_drag.take() {
+        if let Some(requested) = fraction.and_then(|position| drag.release(position)) {
+            dispatch(surface, target, requested, window, cx);
+        }
+        cx.notify();
+    }
+}
+
+fn dispatch(
+    surface: &mut Surface,
+    node: &DesktopNode,
+    requested: u32,
+    window: &mut Window,
+    cx: &mut Context<Surface>,
+) {
+    if let Some((action, event)) = node.slider_action(requested) {
+        surface.activate(action.to_owned(), event, window, cx);
+    }
+}

@@ -18,13 +18,13 @@ pub const ENUM_MIN_PROP_VALUE: u8 = 0;
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
-pub const ENUM_MAX_PROP_VALUE: u8 = 7;
+pub const ENUM_MAX_PROP_VALUE: u8 = 8;
 #[deprecated(
     since = "2.0.0",
     note = "Use associated constants instead. This will no longer be generated in 2021."
 )]
 #[allow(non_camel_case_types)]
-pub const ENUM_VALUES_PROP_VALUE: [PropValue; 8] = [
+pub const ENUM_VALUES_PROP_VALUE: [PropValue; 9] = [
     PropValue::NONE,
     PropValue::Length,
     PropValue::ColorToken,
@@ -33,6 +33,7 @@ pub const ENUM_VALUES_PROP_VALUE: [PropValue; 8] = [
     PropValue::Axis,
     PropValue::Bool,
     PropValue::Text,
+    PropValue::Drawing,
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -48,9 +49,10 @@ impl PropValue {
     pub const Axis: Self = Self(5);
     pub const Bool: Self = Self(6);
     pub const Text: Self = Self(7);
+    pub const Drawing: Self = Self(8);
 
     pub const ENUM_MIN: u8 = 0;
-    pub const ENUM_MAX: u8 = 7;
+    pub const ENUM_MAX: u8 = 8;
     pub const ENUM_VALUES: &'static [Self] = &[
         Self::NONE,
         Self::Length,
@@ -60,6 +62,7 @@ impl PropValue {
         Self::Axis,
         Self::Bool,
         Self::Text,
+        Self::Drawing,
     ];
     /// Returns the variant's name or "" if unknown.
     pub fn variant_name(self) -> Option<&'static str> {
@@ -72,6 +75,7 @@ impl PropValue {
             Self::Axis => Some("Axis"),
             Self::Bool => Some("Bool"),
             Self::Text => Some("Text"),
+            Self::Drawing => Some("Drawing"),
             _ => None,
         }
     }
@@ -144,6 +148,7 @@ pub enum PropValueT {
     Axis(Box<AxisValueT>),
     Bool(Box<BoolValueT>),
     Text(Box<TextValueT>),
+    Drawing(Box<DrawingValueT>),
 }
 impl Default for PropValueT {
     fn default() -> Self {
@@ -161,6 +166,7 @@ impl PropValueT {
             Self::Axis(_) => PropValue::Axis,
             Self::Bool(_) => PropValue::Bool,
             Self::Text(_) => PropValue::Text,
+            Self::Drawing(_) => PropValue::Drawing,
         }
     }
     pub fn pack<'b, A: flatbuffers::Allocator + 'b>(
@@ -176,6 +182,7 @@ impl PropValueT {
             Self::Axis(v) => Some(v.pack(fbb).as_union_value()),
             Self::Bool(v) => Some(v.pack(fbb).as_union_value()),
             Self::Text(v) => Some(v.pack(fbb).as_union_value()),
+            Self::Drawing(v) => Some(v.pack(fbb).as_union_value()),
         }
     }
     /// If the union variant matches, return the owned LengthValueT, setting the union to NONE.
@@ -376,6 +383,35 @@ impl PropValueT {
     /// If the union variant matches, return a mutable reference to the TextValueT.
     pub fn as_text_mut(&mut self) -> Option<&mut TextValueT> {
         if let Self::Text(v) = self {
+            Some(v.as_mut())
+        } else {
+            None
+        }
+    }
+    /// If the union variant matches, return the owned DrawingValueT, setting the union to NONE.
+    pub fn take_drawing(&mut self) -> Option<Box<DrawingValueT>> {
+        if let Self::Drawing(_) = self {
+            let v = core::mem::replace(self, Self::NONE);
+            if let Self::Drawing(w) = v {
+                Some(w)
+            } else {
+                unreachable!()
+            }
+        } else {
+            None
+        }
+    }
+    /// If the union variant matches, return a reference to the DrawingValueT.
+    pub fn as_drawing(&self) -> Option<&DrawingValueT> {
+        if let Self::Drawing(v) = self {
+            Some(v.as_ref())
+        } else {
+            None
+        }
+    }
+    /// If the union variant matches, return a mutable reference to the DrawingValueT.
+    pub fn as_drawing_mut(&mut self) -> Option<&mut DrawingValueT> {
+        if let Self::Drawing(v) = self {
             Some(v.as_mut())
         } else {
             None

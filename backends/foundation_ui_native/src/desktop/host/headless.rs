@@ -1,0 +1,615 @@
+//! Exercise the desktop surface on GPUI's simulated platform.
+
+use std::{cell::RefCell, collections::BTreeMap, num::NonZeroUsize, rc::Rc, sync::Arc};
+
+use gpui::{
+    point, px, AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId,
+    IntoElement, LayoutId, Pixels, ScrollEvent, Size, TestApp, TestAppWindow, Window, WindowBounds,
+    WindowOptions,
+};
+
+use super::{
+    bind_focus_keys, find_node_id, image_path, DesktopNode, DesktopView, GeneratedTheme,
+    ImagePathLookup, LaunchAssets, NativeCore, NativeStyleValues, Surface,
+};
+
+/// The desktop renderer with a simulated window and a fixed viewport.
+pub struct HeadlessDesktop(TestAppWindow<Surface>);
+
+impl HeadlessDesktop {
+    /// Return the last painted path endpoints for a named mark.
+    #[must_use]
+    pub fn plot_mark_points(&self, plot: &str, mark: &str) -> Option<Vec<gpui::Point<Pixels>>> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), mark.to_owned()))
+                .cloned()
+        })
+    }
+
+    /// Read the named value selected on a chart.
+    #[must_use]
+    pub fn plot_guide_label(&self, plot: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            let choice = surface.plot_guides.get(plot)?;
+            named(surface.view.root(), &choice.name)?
+                .text()
+                .map(str::to_owned)
+        })
+    }
+
+    /// Mount a verified view in the simulated platform.
+    #[must_use]
+    pub fn open(view: DesktopView, viewport: Size<Pixels>) -> Self {
+        Self::open_with_core(view, None, viewport)
+    }
+
+    /// Mount a verified view with its optional application action core.
+    #[must_use]
+    pub fn open_with_core(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+    ) -> Self {
+        Self::open_fixture(
+            view,
+            core,
+            viewport,
+            None,
+            super::route_history::DEFAULT_CAPACITY,
+            Rc::default(),
+        )
+    }
+
+    /// Mount with the same registered image path lookup as a desktop application.
+    #[must_use]
+    pub fn open_with_image_paths(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        lookup: impl Fn(&str) -> Option<Arc<std::path::Path>> + 'static,
+    ) -> Self {
+        Self::open_fixture(
+            view,
+            core,
+            viewport,
+            Some(Rc::new(lookup)),
+            super::route_history::DEFAULT_CAPACITY,
+            Rc::default(),
+        )
+    }
+
+    /// Mount a server view with the same image policy as the desktop launcher.
+    #[must_use]
+    pub fn open_with_server_assets(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        launch: &LaunchAssets,
+    ) -> Self {
+        Self::open_fixture(
+            view,
+            core,
+            viewport,
+            launch.image_paths_for(false),
+            launch.route_history_capacity,
+            Rc::default(),
+        )
+    }
+
+    /// Mount a desktop view with the production theme utilities.
+    #[must_use]
+    pub fn open_with_theme(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        theme: GeneratedTheme,
+    ) -> Self {
+        let utilities = Rc::new(theme.native_style_values());
+        drop(theme);
+        Self::open_fixture(
+            view,
+            core,
+            viewport,
+            None,
+            super::route_history::DEFAULT_CAPACITY,
+            utilities,
+        )
+    }
+
+    /// Mount with the theme and image policy supplied to the desktop launch entry point.
+    #[must_use]
+    pub fn open_with_launch(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        theme: GeneratedTheme,
+        launch: &LaunchAssets,
+        local: bool,
+    ) -> Self {
+        let utilities = Rc::new(theme.native_style_values());
+        drop(theme);
+        let mut host = Self::open_fixture(
+            view,
+            core,
+            viewport,
+            launch.image_paths_for(local),
+            launch.route_history_capacity,
+            utilities,
+        );
+        if launch.reduce_motion {
+            host.set_reduce_motion(true);
+        }
+        host
+    }
+
+    /// Mount a view with a specific inactive-route history capacity.
+    #[must_use]
+    pub fn open_with_route_history_capacity(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        capacity: NonZeroUsize,
+    ) -> Self {
+        Self::open_fixture(view, core, viewport, None, capacity, Rc::default())
+    }
+
+    fn open_fixture(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        image_paths: Option<ImagePathLookup>,
+        route_history_capacity: NonZeroUsize,
+        utilities: Rc<NativeStyleValues>,
+    ) -> Self {
+        let mut app = TestApp::new();
+        app.update(bind_focus_keys);
+        let bounds = Bounds::new(point(px(0.0), px(0.0)), viewport);
+        let mut window = app.open_window_with_options(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                show: false,
+                ..WindowOptions::default()
+            },
+            |_, _| {
+                let mut surface = Surface::new(view, core, utilities, route_history_capacity);
+                surface.image_paths = image_paths;
+                surface
+            },
+        );
+        window.draw();
+        Self(window)
+    }
+
+    /// Read the text painted in place of a named image that cannot load.
+    #[must_use]
+    pub fn image_fallback(&self, name: &str) -> Option<String> {
+        self.0
+            .read(|surface, _| surface.image_fallbacks.borrow().get(name).cloned())
+    }
+
+    /// Read the current resource key for a named image.
+    #[must_use]
+    pub fn image_source(&self, name: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            named(surface.view.root(), name)?
+                .image_source()
+                .map(str::to_owned)
+        })
+    }
+
+    /// Resolve one image key through the mounted view's configured registry.
+    #[must_use]
+    pub fn resolved_image_path(&self, name: &str) -> Option<Arc<std::path::Path>> {
+        self.0.read(|surface, _| {
+            image_path(
+                surface.image_paths.as_ref(),
+                named(surface.view.root(), name)?,
+            )
+        })
+    }
+
+    /// Return the current selected flag of a named row.
+    #[must_use]
+    pub fn selected_flag(&self, name: &str) -> Option<bool> {
+        self.0
+            .read(|surface, _| named(surface.view.root(), name)?.tab_selected())
+    }
+
+    /// Return the checked state of a named choice control.
+    #[must_use]
+    pub fn checked_flag(&self, name: &str) -> Option<bool> {
+        self.0
+            .read(|surface, _| named(surface.view.root(), name).map(DesktopNode::is_checked))
+    }
+
+    /// Read the native live priority assigned to a visible named region.
+    #[must_use]
+    pub fn live_priority(&self, name: &str) -> Option<accesskit::Live> {
+        self.0.read(|surface, _| {
+            let node = named(surface.view.root(), name)?;
+            let mut accessible = accesskit::Node::new(accesskit::Role::GenericContainer);
+            node.apply_live_region_accessibility(&mut accessible)
+                .then(|| accessible.live())
+                .flatten()
+        })
+    }
+
+    /// Paint the current frame on the simulated platform and inspect its accessibility data.
+    #[must_use]
+    pub fn current_accessibility_tree(&self) -> Option<String> {
+        let view = self.0.read(|surface, _| surface.view.clone());
+        Self::accessibility_tree(view)
+    }
+
+    /// Read text copied to the simulated platform clipboard.
+    #[must_use]
+    pub fn clipboard_text(&self) -> Option<String> {
+        self.0.read(|_, cx| cx.read_from_clipboard()?.text())
+    }
+
+    /// Read the active command error from the simulated desktop surface.
+    #[must_use]
+    pub fn surface_error(&self) -> Option<String> {
+        self.0.read(|surface, _| surface.error.clone())
+    }
+
+    /// Install an application key binding on the simulated desktop platform.
+    pub fn bind_key(&mut self, binding: gpui::KeyBinding) {
+        self.0.update(|_, _, cx| cx.bind_keys([binding]));
+    }
+
+    /// Install the configured menu bar through the same setup as a desktop launch.
+    pub fn install_system_menus(&mut self, launch: &mut LaunchAssets) {
+        self.0.update(|_, _, cx| launch.install_system_menus(cx));
+    }
+
+    /// Read the menu tree installed on the simulated platform.
+    #[must_use]
+    pub fn system_menus(&self) -> Vec<gpui::OwnedMenu> {
+        self.0.read(|_, cx| cx.get_menus().unwrap_or_default())
+    }
+
+    /// Send an application action through the simulated desktop window.
+    pub fn dispatch_action(&mut self, action: Box<dyn gpui::Action>) {
+        self.0
+            .update(|_, window, cx| window.dispatch_action(action, cx));
+        self.0.draw();
+    }
+
+    /// Send a key through the native bindings and settle the view layout.
+    pub fn press_key(&mut self, key: &str) {
+        self.0.simulate_keystroke(key);
+        self.0.draw();
+    }
+
+    /// Send a scroll input through the native event dispatcher.
+    pub fn scroll_event(&mut self, event: ScrollEvent) {
+        self.0.simulate_event(event);
+        self.0.draw();
+    }
+
+    /// Return the text of a visible named element.
+    pub fn named_text(&mut self, name: &str) -> Option<String> {
+        self.0.update(|surface, _, _| {
+            super::color_input::text(named(surface.view.root(), name)?, surface).map(str::to_owned)
+        })
+    }
+
+    /// Give focus to an enabled named control on the simulated platform.
+    pub fn focus_named(&mut self, name: &str) -> bool {
+        let focused = self.0.update(|surface, window, cx| {
+            let Some(id) = named(surface.view.root(), name)
+                .filter(|node| node.is_enabled())
+                .map(DesktopNode::id)
+            else {
+                return false;
+            };
+            surface.focus_node(id, window, cx);
+            surface.focused_node(window) == Some(id)
+        });
+        self.0.draw();
+        focused
+    }
+
+    /// Focus a named control and send Enter through its native key path.
+    pub fn enter_named(&mut self, name: &str) -> bool {
+        if !self.focus_named(name) {
+            return false;
+        }
+        self.press_key("enter");
+        true
+    }
+
+    /// Run the current named tap action without moving focus to the control.
+    pub fn invoke_named(&mut self, name: &str) -> bool {
+        let invoked = self.0.update(|surface, window, cx| {
+            let Some((reference, event)) = named(surface.view.root(), name)
+                .and_then(DesktopNode::tap_action)
+                .map(|(reference, event)| (reference.to_owned(), event))
+            else {
+                return false;
+            };
+            surface.activate(reference, event, window, cx);
+            true
+        });
+        self.0.draw();
+        invoked
+    }
+
+    /// Settle pending simulated work and draw the next frame.
+    pub fn redraw(&mut self) {
+        self.0.update(|_, _, _| {});
+        self.0.draw();
+    }
+
+    /// Resize the simulated viewport through the native window.
+    pub fn resize(&mut self, size: Size<Pixels>) {
+        self.0.update(|_, window, cx| {
+            window.resize(size);
+            window.bounds_changed(cx);
+        });
+        self.0.draw();
+    }
+
+    /// Change the motion preference of the simulated application.
+    pub fn set_reduce_motion(&mut self, reduce_motion: bool) {
+        self.0
+            .update(|_, _, cx| cx.set_reduce_motion(reduce_motion));
+        self.0.draw();
+    }
+
+    /// Advance the simulated executor clock and draw the next frame.
+    pub fn advance_animation(&mut self, elapsed: std::time::Duration) {
+        let executor = self.0.read(|_, cx| cx.background_executor().clone());
+        executor.advance_clock(elapsed);
+        self.0.draw();
+    }
+
+    /// Read the rectangles painted in the current simulated frame.
+    #[must_use]
+    pub fn painted_quads(&mut self) -> Vec<gpui::Quad> {
+        self.0.update(|_, window, _| window.painted_quads())
+    }
+
+    /// Return the device scale used by the simulated window.
+    #[must_use]
+    pub fn scale_factor(&mut self) -> f32 {
+        self.0.update(|_, window, _| window.scale_factor())
+    }
+
+    /// Read the value of a visible named control.
+    #[must_use]
+    pub fn named_value(&self, name: &str) -> Option<String> {
+        self.0
+            .read(|surface, _| named(surface.view.root(), name)?.value().map(str::to_owned))
+    }
+
+    /// Read the current native text edit, including an uncommitted draft.
+    #[must_use]
+    pub fn draft_value(&self, name: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            let node = named(surface.view.root(), name)?;
+            node.is_text_field().then(|| surface.input_value(node.id()))
+        })
+    }
+
+    /// Read the expanded state of a visible named control.
+    #[must_use]
+    pub fn named_expanded(&self, name: &str) -> Option<bool> {
+        self.0
+            .read(|surface, _| named(surface.view.root(), name)?.expanded_state())
+    }
+
+    /// Start a pointer gesture in the simulated window.
+    pub fn pointer_press(&mut self, position: gpui::Point<Pixels>) {
+        self.0
+            .simulate_mouse_down(position, gpui::MouseButton::Left);
+        self.0.draw();
+    }
+
+    /// Move the pointer without carrying a pressed button.
+    pub fn pointer_hover(&mut self, position: gpui::Point<Pixels>) {
+        self.0.simulate_mouse_move(position);
+        self.0.draw();
+    }
+
+    /// Send a pointer move with the primary button held.
+    pub fn pointer_drag(&mut self, position: gpui::Point<Pixels>) {
+        self.0.simulate_event(gpui::MouseMoveEvent {
+            position,
+            pressed_button: Some(gpui::MouseButton::Left),
+            ..Default::default()
+        });
+        self.0.draw();
+    }
+
+    /// Release the primary pointer button in the simulated window.
+    pub fn pointer_release(&mut self, position: gpui::Point<Pixels>) {
+        self.0.simulate_mouse_up(position, gpui::MouseButton::Left);
+        self.0.draw();
+    }
+
+    /// Paint a view on the simulated platform and read its accessibility tree.
+    #[must_use]
+    pub fn accessibility_tree(view: DesktopView) -> Option<String> {
+        Self::accessibility_tree_with_core(view, None)
+    }
+
+    /// Read accessibility nodes with the application's action handlers bound.
+    #[must_use]
+    pub fn accessibility_tree_with_core(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+    ) -> Option<String> {
+        let mut cx = gpui::TestAppContext::single();
+        let (_, window) = cx.add_window_view(move |_, _| {
+            Surface::new(
+                view,
+                core,
+                Rc::default(),
+                super::route_history::DEFAULT_CAPACITY,
+            )
+        });
+        window.simulate_accessibility_activation();
+        window.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            window.debug_a11y_tree_json()
+        })
+    }
+
+    /// Return the measured bounds of one named element in the last drawn frame.
+    #[must_use]
+    pub fn named_bounds(&self, name: &str) -> Option<Bounds<Pixels>> {
+        self.0
+            .read(|surface, _| surface.measured_bounds.borrow().get(name).copied())
+    }
+
+    /// Set the offset in a named viewport and draw its next frame.
+    ///
+    /// # Panics
+    /// Panics when the named viewport has no mounted scroll handle.
+    pub fn scroll_to_offset(&mut self, name: &str, offset: Pixels) {
+        self.0.update(|surface, _, cx| {
+            let node = named(surface.view.root(), name).expect("Named viewport");
+            let handle = surface
+                .scroll_handles
+                .get(&node.id())
+                .expect("Tracked viewport");
+            handle.set_offset(point(px(0.), offset));
+            cx.notify();
+        });
+        self.0.draw();
+    }
+
+    /// Apply a verified update through the same path the desktop uses for action replies.
+    ///
+    /// # Errors
+    /// Returns an error if the frame or its update is invalid.
+    pub fn apply_frame(
+        &mut self,
+        frame: &foundation_ui_wire::OwnedFrame,
+        limits: &foundation_ui_wire::WireLimits,
+    ) -> Result<(), super::DesktopError> {
+        let update = super::DesktopUpdate::from_frame(frame, limits)?;
+        self.0.update(|surface, window, cx| {
+            surface.apply_update(update, None, window, cx)?;
+            cx.notify();
+            Ok::<(), super::DesktopError>(())
+        })?;
+        self.0.draw();
+        self.0.draw();
+        Ok(())
+    }
+
+    /// Return the name of the focused control.
+    pub fn focused_name(&mut self) -> Option<String> {
+        self.0.update(|surface, window, _| {
+            let id = surface.focused_node(window)?;
+            find_node_id(surface.view.root(), id)?
+                .name()
+                .map(str::to_owned)
+        })
+    }
+
+    /// Check whether a named focus row fits in the current scroll viewport.
+    pub fn focus_row_is_visible(&mut self, name: &str) -> bool {
+        self.0.read(|surface, _| {
+            let Some((region, row)) = named(surface.view.root(), name)
+                .and_then(|node| surface.view.focus_reveal_target(node.id()))
+            else {
+                return false;
+            };
+            let Some(handle) = surface.scroll_handles.get(&region.id()) else {
+                return false;
+            };
+            let Some(bounds) = handle.bounds_for_item(row) else {
+                return false;
+            };
+            let viewport = handle.bounds();
+            let offset = handle.offset().y;
+            bounds.top() + offset >= viewport.top() && bounds.bottom() + offset <= viewport.bottom()
+        })
+    }
+}
+
+fn named<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {
+    if node.is_hidden() {
+        return None;
+    }
+    if node.name() == Some(name) {
+        return Some(node);
+    }
+    node.children().iter().find_map(|child| named(child, name))
+}
+
+pub(super) type MeasuredBounds = Rc<RefCell<BTreeMap<String, Bounds<Pixels>>>>;
+
+pub(super) fn measure(surface: &Surface, node: &DesktopNode, element: AnyElement) -> AnyElement {
+    let Some(name) = node.name() else {
+        return element;
+    };
+    MeasureElement {
+        name: name.to_owned(),
+        child: element,
+        bounds: surface.measured_bounds.clone(),
+    }
+    .into_any_element()
+}
+
+struct MeasureElement {
+    name: String,
+    child: AnyElement,
+    bounds: MeasuredBounds,
+}
+
+impl Element for MeasureElement {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.bounds.borrow_mut().insert(self.name.clone(), bounds);
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}

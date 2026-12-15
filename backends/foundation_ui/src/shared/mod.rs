@@ -6,7 +6,15 @@ pub mod whole_number;
 
 pub mod tabs;
 
+pub mod layout;
+pub mod phone_mask;
 pub mod rows;
 
 pub mod attachment;
+pub mod avatar;
 pub mod carousel;
+pub mod plot;
+
+pub mod slider;
+
+pub mod speech;

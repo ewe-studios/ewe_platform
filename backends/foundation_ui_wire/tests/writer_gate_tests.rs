@@ -1,14 +1,15 @@
 use foundation_ui_wire::{
+    read_frame,
+    writer::{
+        gate, write_messages, ClientCaps, FilterReason, FilteredMessage, FilteredPart, FrameHeader,
+        WriteError, WriteReport, WriterConfig,
+    },
     BehaviourId, BindActionT, CreateNodeT, EventId, HtmlMorphT, MessageT, MobileBehaviourT,
     MobileOperation, MobileOperationT, MountSurface, NativeCommandId, NativeCommandT, NodeKind,
     Operation, OperationT, Platform, PropId, PropValueT, ReplaceSubtreeT, ScriptNodeT, SetPropT,
     SetTextT, TextValueT, UiBehaviourT, UiOperationT, UnbindActionT, WebAddClassT, WebAddListenerT,
     WebBehaviourId, WebBehaviourT, WebElementT, WebOperation, WebOperationT, WebPropertyT,
-    WebRemoveAttributeT, WebRemoveListenerT, WebSetAttributeT, WebStyleT, WireLimits, read_frame,
-    writer::{
-        ClientCaps, FilterReason, FilteredMessage, FilteredPart, FrameHeader, WriteError,
-        WriteReport, WriterConfig, gate, write_messages,
-    },
+    WebRemoveAttributeT, WebRemoveListenerT, WebSetAttributeT, WebStyleT, WireLimits,
 };
 
 use MobileOperationT as Mobile;
@@ -751,5 +752,78 @@ fn reserved_presentation_property_is_rejected_for_each_client() {
                 ..
             })
         ));
+    }
+}
+
+#[test]
+fn version_sixteen_keeps_range_endpoints_in_a_stack() {
+    let node = |id, kind| {
+        message(table!(OperationT {
+            ui: Ui::CreateNode(Box::new(table!(CreateNodeT {
+                node_id: id,
+                kind: kind
+            })))
+        }))
+    };
+    let range = node(10, NodeKind::RANGE_SLIDER);
+    let endpoint = node(11, NodeKind::SLIDER);
+    let caps = ClientCaps {
+        vocabulary_version: 16,
+        ..ClientCaps::native_current(Platform::Desktop)
+    };
+    let (actual, report) = write(vec![range, endpoint.clone()], &caps);
+    assert_eq!(actual, [node(10, NodeKind::STACK), endpoint]);
+    assert_eq!(report.replaced_kinds, [0]);
+}
+
+// WHY: A desktop viewport binding must never break a view on an older or different host.
+// WHAT: Retain the typed event only for a desktop reader that accepts vocabulary 18.
+#[test]
+fn desktop_viewport_bindings_require_current_native_desktop_vocabulary() {
+    let row = || {
+        let mut action = BindActionT::default();
+        action.node_id = 12;
+        action.event = EventId::SCROLL_VIEWPORT;
+        action.action = Some("host:visible_rows".into());
+        Ui::BindAction(Box::new(action))
+    };
+    let binding = || {
+        let mut operation = OperationT::default();
+        operation.ui = row();
+        message(operation)
+    };
+    let columnar = || {
+        let mut operation = OperationT::default();
+        operation.columnar = Some(Box::new(
+            foundation_ui_wire::writer::columnar_batch(&[row()]).unwrap(),
+        ));
+        message(operation)
+    };
+
+    let desktop = ClientCaps::native_current(Platform::Desktop);
+    let (current, filtered) = gate(vec![binding()], &desktop).unwrap();
+    assert_eq!(current.len(), 1);
+    assert!(filtered.is_empty());
+
+    let old = ClientCaps {
+        vocabulary_version: 17,
+        ..desktop
+    };
+    let (legacy, filtered) = gate(vec![binding()], &old).unwrap();
+    assert!(legacy.is_empty());
+    assert_eq!(filtered[0].reason, FilterReason::UnknownVocabulary);
+
+    for platform in [
+        ClientCaps::web_current(),
+        ClientCaps {
+            platform: Platform::Ios,
+            ..desktop
+        },
+    ] {
+        for frame in [binding(), columnar()] {
+            let (other, filtered) = gate(vec![frame], &platform).unwrap();
+            assert!(other.is_empty());
+            assert_eq!(filtered[0].reason, FilterReason::OtherPlatform);
+        }
     }
 }

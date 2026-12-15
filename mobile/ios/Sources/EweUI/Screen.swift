@@ -152,6 +152,11 @@ import SwiftUI
             isOn: Binding(
               get: { n.props[.checked] == .bool(true) },
               set: { screen.bridge.send(.change, node: n.id, checked: $0) })))
+      case .checkbox:
+        content = AnyView(
+          EweCheckbox(node: n) { checked in
+            screen.bridge.send(.change, node: n.id, checked: checked)
+          })
       case .spacer: content = AnyView(Spacer())
       default:
         content = AnyView(
@@ -265,7 +270,53 @@ import SwiftUI
   }
 }
 
+@MainActor private struct EweCheckbox: View {
+  let node: NodeRecord
+  let onChange: @MainActor @Sendable (Bool) -> Void
+
+  private struct Source {
+    let checked: Binding<Bool>
+  }
+
+  var body: some View {
+    let sources = node.checkboxValues.map { checked in
+      Source(checked: Binding(get: { checked }, set: onChange))
+    }
+    let control = Toggle(sources: sources, isOn: \.checked) {
+      if let title = node.text { Text(title) }
+    }
+    #if os(macOS)
+      control.toggleStyle(.checkbox)
+    #else
+      control.toggleStyle(EweCheckboxStyle())
+    #endif
+  }
+}
+
+private struct EweCheckboxStyle: ToggleStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    let symbol =
+      configuration.isMixed
+      ? "minus.square.fill" : (configuration.isOn ? "checkmark.square.fill" : "square")
+    Button {
+      configuration.isOn = configuration.isMixed || !configuration.isOn
+    } label: {
+      HStack {
+        Image(systemName: symbol)
+        configuration.label
+      }
+    }
+    .buttonStyle(.plain)
+    .accessibilityRepresentation { Toggle(configuration).toggleStyle(.switch) }
+  }
+}
+
 extension NodeRecord {
+  var checkboxValues: [Bool] {
+    if props[.indeterminate] == .bool(true) { return [false, true] }
+    return [props[.checked] == .bool(true)]
+  }
+
   var renderLocale: Locale? {
     guard case .text(let language) = props[.lang], !language.isEmpty else { return nil }
     return Locale(identifier: language)
@@ -286,7 +337,7 @@ extension NodeRecord {
 
   /// Keep a named control mounted when a swap changes its properties.
   var renderIdentity: RenderIdentity {
-    if [.textInput, .searchInput, .toggle, .button, .stack, .scroll].contains(kind),
+    if [.textInput, .searchInput, .toggle, .checkbox, .button, .stack, .scroll].contains(kind),
       case .text(let name) = props[.id] {
       return .namedControl(kind, name)
     }

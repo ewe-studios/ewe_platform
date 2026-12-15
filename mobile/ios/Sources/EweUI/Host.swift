@@ -32,7 +32,7 @@ public struct EventInput: Sendable {
 @MainActor public final class EventBridge {
   let store: NodeStore
   let core: any ActionCore
-  private var pendingSwitches: Set<UInt32> = []
+  private var pendingChanges: Set<UInt32> = []
   public init(store: NodeStore, core: any ActionCore) {
     self.store = store
     self.core = core
@@ -74,18 +74,22 @@ public struct EventInput: Sendable {
 
   private func submit(_ event: EventId, node: UInt32, value: String, checked: Bool, json: Data?) {
     guard let n = store.record(node), let reference = n.actions[event] else { return }
-    let switchChange = n.kind == .toggle && event == .change && json == nil
-    if switchChange {
+    let isCheckbox = n.kind == .checkbox
+    let checkedChange = (n.kind == .toggle || isCheckbox) && event == .change && json == nil
+    if checkedChange {
+      let mixed = isCheckbox && n.props[.indeterminate] == .bool(true)
+      let current = n.props[.checked] == .bool(true)
       guard n.props[.enabled] != .bool(false), n.props[.hidden] != .bool(true),
-        (n.props[.checked] == .bool(true)) != checked,
-        pendingSwitches.insert(node).inserted else { return }
+        mixed || current != checked,
+        pendingChanges.insert(node).inserted
+      else { return }
     }
     let input = EventInput(
       nodeId: node, eventName: String(describing: event),
-      value: switchChange ? String(checked) : value, checked: checked,
+      value: checkedChange ? String(checked) : value, checked: checked,
       parentNode: n.parent ?? 0, state: n.state, json: json)
     Task {
-      defer { if switchChange { pendingSwitches.remove(node) } }
+      defer { if checkedChange { pendingChanges.remove(node) } }
       do {
         if let reply = try await core.trigger(reference: reference, event: input) {
           store.receive(reply)

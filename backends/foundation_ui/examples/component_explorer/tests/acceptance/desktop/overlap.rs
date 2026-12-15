@@ -8,7 +8,10 @@ use std::{
 
 use foundation_context::{timer, Ctx};
 use foundation_core::valtron::{block_on_future_scoped, Pipe};
-use foundation_netio::PreparedRequestBuilder;
+use foundation_netio::{
+    shared::{client::HttpClient, http::Status},
+    PreparedRequestBuilder,
+};
 use foundation_ui_native::{
     desktop::{DesktopControl, DesktopError},
     infrastructure::testing::{
@@ -19,7 +22,7 @@ use foundation_ui_native::{
 };
 use foundation_ui_wire::{ops, OperationT, OwnedFrame, Platform, WireLimits};
 
-use super::{accessible_text, act, check, expect, failure, wait_for_reply};
+use super::{accessible_text, act, check, expect, failure, wait_for_reply, ActionTiming};
 
 const TIMEOUT: Duration = Duration::from_secs(8);
 
@@ -79,6 +82,7 @@ impl ServerRun {
         let probe = ServerProbe {
             supervised: fixture.is_none()
                 && std::env::var("EWE_EXPLORER_DESKTOP_PROBE_PIPE").as_deref() == Ok("1"),
+            client: foundation_netio::default_http_client(),
             endpoint,
             order,
             locale,
@@ -116,6 +120,7 @@ fn stop_fixture(fixture: Arc<ServerStub>) -> super::TestResult {
 #[derive(Clone)]
 pub(super) struct ServerProbe {
     supervised: bool,
+    client: Arc<dyn HttpClient>,
     endpoint: String,
     order: ReplyOrder,
     locale: &'static str,
@@ -155,10 +160,12 @@ impl ServerProbe {
                 wait_text(app, ctx, "next-file", "Archive").await?;
             }
             ReplyOrder::FilesFirst => {
+                let timing =
+                    ActionTiming::from_env().map_err(|error| failure(error.to_string()))?;
                 self.request("hold-language").await?;
                 println!("Request the held Server language change");
-                app.invoke(language)?;
-                self.request("language-held").await?;
+                timing.start(app, ctx, language).await?;
+                self.wait_until_held(ctx, timing.poll_interval).await?;
                 expect(app, "file-command", "File")?;
                 check(app.pending()?, "The locale reply must remain in flight")?;
                 self.request("publish-files").await?;
@@ -183,9 +190,47 @@ impl ServerProbe {
         Ok(())
     }
 
+    async fn wait_until_held(
+        &self,
+        ctx: &Ctx,
+        poll_interval: Duration,
+    ) -> Result<(), DesktopError> {
+        let path = "language-held";
+        let wait = async {
+            loop {
+                let status = self.probe_status(path).await?;
+                match status {
+                    Status::OK => return Ok(()),
+                    Status::Accepted => {
+                        ctx.timer()
+                            .sleep_until(ctx.clone(), ctx.clock().now() + poll_interval)
+                            .await;
+                    }
+                    error => return Err(unexpected_probe_status(path, &error)),
+                }
+            }
+        };
+        println!("Wait for the Server language reply hold");
+        timer::with_timeout(wait, TIMEOUT, ctx)
+            .await
+            .map_err(|_| failure("The Server language reply did not reach the hold"))??;
+        println!("The Server language reply reached the hold");
+        Ok(())
+    }
+
     async fn request(&self, path: &str) -> Result<(), DesktopError> {
+        println!("Request the Server {path} probe");
+        let status = self.probe_status(path).await?;
+        if status != Status::OK {
+            return Err(unexpected_probe_status(path, &status));
+        }
+        println!("Received the Server {path} probe reply");
+        Ok(())
+    }
+
+    async fn probe_status(&self, path: &str) -> Result<Status, DesktopError> {
         if !self.supervised {
-            return send_probe(self.endpoint(), path).await;
+            return fetch_probe(self.client.as_ref(), self.endpoint(), path).await;
         }
         // Keep fixture traffic off the application transport while it waits for a reply.
         let (send, reply) = Pipe::with_depth(1);
@@ -207,16 +252,33 @@ impl ServerProbe {
             .await
             .ok_or_else(|| failure("The desktop supervisor stopped"))?
             .map_err(|error| failure(error.to_string()))?;
-        check(
-            answer.trim_end() == path,
-            format!("The supervisor did not confirm {path}: {answer:?}"),
-        )
+        match answer.trim_end() {
+            reply if reply == path => Ok(Status::OK),
+            PROBE_PENDING if path == "language-held" => Ok(Status::Accepted),
+            _ => Err(failure(format!(
+                "The supervisor did not confirm {path}: {answer:?}"
+            ))),
+        }
     }
 }
 
 pub(super) const PROBE_REQUEST: &str = "Desktop fixture request ";
+const PROBE_PENDING: &str = "language-held pending";
 
-pub(super) async fn send_probe(endpoint: &str, path: &str) -> Result<(), DesktopError> {
+pub(super) async fn send_probe<'a>(endpoint: &str, path: &'a str) -> Result<&'a str, DesktopError> {
+    let client = foundation_netio::default_http_client();
+    match fetch_probe(client.as_ref(), endpoint, path).await? {
+        Status::OK => Ok(path),
+        Status::Accepted if path == "language-held" => Ok(PROBE_PENDING),
+        error => Err(unexpected_probe_status(path, &error)),
+    }
+}
+
+async fn fetch_probe(
+    client: &dyn HttpClient,
+    endpoint: &str,
+    path: &str,
+) -> Result<Status, DesktopError> {
     let post = match path {
         "hold-language" | "publish-files" | "release-language" => true,
         "language-held" => false,
@@ -230,19 +292,17 @@ pub(super) async fn send_probe(endpoint: &str, path: &str) -> Result<(), Desktop
         PreparedRequestBuilder::get(url.as_str())
     }
     .map_err(|error| failure(error.to_string()))?;
-    let response = foundation_netio::default_http_client()
+    client
         .send_async(builder.build())
         .await
-        .map_err(|error| failure(format!("The Server {path} probe failed: {error}")))?;
-    check(
-        response.get_status().into_usize() == 200,
-        format!(
-            "The server overlap control {path} returned {}",
-            response.get_status()
-        ),
-    )?;
-    println!("Received the Server {path} probe reply");
-    Ok(())
+        .map(|response| response.get_status())
+        .map_err(|error| failure(format!("The Server {path} probe failed: {error}")))
+}
+
+fn unexpected_probe_status(path: &str, status: &Status) -> DesktopError {
+    failure(format!(
+        "The server overlap control {path} returned {status}"
+    ))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -345,8 +405,9 @@ pub(super) async fn local(
                     publish_files(app, ctx, core, operations).await?;
                 }
                 ReplyOrder::FilesFirst => {
-                    let held = app.hold_next_reply()?;
-                    app.invoke(language)?;
+                    let timing =
+                        ActionTiming::from_env().map_err(|error| failure(error.to_string()))?;
+                    let held = timing.start_held(app, ctx, language).await?;
                     timer::with_timeout(held.wait_ready(), TIMEOUT, ctx)
                         .await
                         .map_err(|_| failure("The locale reply did not reach the hold"))??;

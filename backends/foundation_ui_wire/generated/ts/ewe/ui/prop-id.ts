@@ -24,5 +24,12 @@ export enum PropId {
   UTILITY_CLASSES = 18,
   ID = 19,
   LANG = 20,
-  DIR = 21
+  DIR = 21,
+  INDETERMINATE = 22,
+  RANGE_MIN = 23,
+  RANGE_MAX = 24,
+  RANGE_STEP = 25,
+  EXPANDED = 26,
+  SLIDER_SCALE = 27,
+  DRAWING = 28
 }

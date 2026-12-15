@@ -153,7 +153,9 @@ fn property(
     blob: &[u8],
 ) -> Result<PropValueT, ColumnarError> {
     let kind = prop_kind(prop).ok_or(ColumnarError::InvalidValue { row })?;
-    if (kind != PropKind::Length && unit != 0) || (kind != PropKind::Text && !blob.is_empty()) {
+    if (kind != PropKind::Length && unit != 0)
+        || (!matches!(kind, PropKind::Text | PropKind::Drawing) && !blob.is_empty())
+    {
         return Err(ColumnarError::InvalidValue { row });
     }
     Ok(match kind {
@@ -183,6 +185,13 @@ fn property(
         PropKind::Text if bits == 0 => PropValueT::Text(Box::new(TextValueT {
             v: text(blob, row)?,
         })),
+        PropKind::Drawing if bits == 0 => {
+            let value = flatbuffers::root::<crate::DrawingValue<'_>>(blob)
+                .map_err(|_| ColumnarError::InvalidValue { row })?
+                .unpack();
+            crate::drawing::unpack_drawing(&value).ok_or(ColumnarError::InvalidValue { row })?;
+            PropValueT::Drawing(Box::new(value))
+        }
         _ => return Err(ColumnarError::InvalidValue { row }),
     })
 }

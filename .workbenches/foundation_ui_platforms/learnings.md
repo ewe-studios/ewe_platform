@@ -339,3 +339,38 @@ A root lockfile check misses the separate Component Explorer web workspace.
 The [planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/49240990035/job/151487194733) stops at the first stale lockfile.
 The remaining manifests can still contain errors. The linked Firecracker manifest declared the same local patch twice.
 Run `foundation_ci sandbox-prepare-firecracker` before `foundation_ci check-lockfiles` to include the pinned source in the check.
+
+## Send acceptance input within the owned window
+
+Use the mounted control's focus handle to target a switch or text field.
+Send characters and keys through the existing window event handler.
+Use the native accessibility service to read the displayed count and draft fields after the action.
+Keep screen reader speech separate from accessible text observations.
+A valid empty action reply keeps the mounted desktop view intact after a repeated submission.
+Start Sway with a short private runtime directory to keep the socket path within its limit.
+
+## Count Explorer panels separately from cases
+
+The [registry comparison](source-map.md#explorer-reference-update) adds Reveal Tab Focus to the original 83 panels.
+Count registered panels separately from files and workflow cases. The browser build excludes Shell.
+
+## Restore browser position through a replaced gallery
+
+The direct Back action keeps the scroll element mounted. A related story replaces the catalog tree.
+Save the named scroll element offset in its browser view before opening detail. Restore the offset before focusing the returning card.
+Keep the stored offset within the receiving view. Separate registered views can reuse the same element names.
+A disabled Button has no action binding. Replace the named sample when Save or Finish changes which actions are enabled.
+Use negotiated vocabulary to keep an unavailable Checkbox searchable with a localized update instruction.
+Keep the card detail Button a leaf with direct text. The desktop host rejects a Stack inside a Button.
+Keep the description and browser arrow as siblings. Use browser styling for the full-footer hit area.
+[Native gallery mount issue #2336](https://github.com/ewe-studios/ewe_platform/issues/2336)
+Use the native Switch accessible name as its visible label. Add explicit label text only on the browser.
+[Duplicate native Switch label issue #2337](https://github.com/ewe-studios/ewe_platform/issues/2337)
+Use `/catalog/frame` for the interactive native catalog. The published Android package requires an update for the current Checkbox vocabulary.
+[Published Android package issue #2335](https://github.com/ewe-studios/ewe_platform/issues/2335)
+
+## Match Explorer evidence to the specific example
+
+A registered detail and a passing outcome test verify only the exercised behavior.
+A reference section can contain several examples. Dynamic rows can also share one behavior.
+The [coverage checklist](checks/explorer-coverage/README.md) links reference settings and source labels to the audit of each distinct result.

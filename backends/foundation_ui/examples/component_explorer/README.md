@@ -10,16 +10,24 @@ The Settings group has enabled, locked-off, and locked-on cases from [Change a s
 Run this command from the repository root. On macOS, use the configured Cargo storage for this worktree.
 
 ```sh
-CARGO_BUILD_JOBS=2 cargo run --locked -p component_explorer -- 127.0.0.1:8191
+CARGO_BUILD_JOBS=2 cargo run --locked -p component_explorer -- 127.0.0.1:0
 ```
 
-Open the address printed by the server. Select a case in the catalog.
+Open the address printed by the server. Select **Stories** to open a workflow case.
 The browser can also open `/language/focused-command` directly. Choose French and observe the **Fichier** command.
 The private file name remains **File**. The title, headings and photo count use French.
 Open the command to see the file menu count. Select **Composants** to return to the French catalog.
 Choose another language to read the same interface in English, Japanese or Arabic.
 Return to the catalog and open another case. The chosen language stays active in that view.
 A fresh visit to `/language/updated-list` starts in French so you can exercise the refresh immediately.
+
+## Try a component
+
+Open the printed address in Chromium. **Components** opens with Checkbox, Switch, Button, Input, Tabs, and Dialog.
+Search for a component by name or select a category. Select **Notes** in Checkbox to see the mixed **All files** state.
+Select the Checkbox card title or arrow to open the full example. Choose **Back to components** to return to the card.
+The browser keeps the selected files, search, category, scroll position, and focus. Select **Stories** to browse the workflow cases separately.
+See the [verified browser captures](../../../../.workbenches/foundation_ui_platforms/design/component-explorer.md#verified-browser-gallery).
 
 ## Open a settings case
 
@@ -136,9 +144,25 @@ CARGO_BUILD_JOBS=2 ewe_ui build --target web
 Serve the generated `web/dist` files and open the catalog. [Web preview guide](../../../../bin/ewe_ui/docs/operations/running.md#serve-a-generated-web-build)
 The acceptance check serves the same files on an isolated loopback address.
 
+## Open the native Server gallery
+
+Use the printed server address and `/catalog/frame` as the initial path.
+Set `EWE_INDEX_PATH` on iOS or pass the `index_path` extra on Android.
+Use a host built with vocabulary version 15 or later for an interactive Checkbox.
+The source-built Android host opens this route on the emulator. [Published Android package issue](https://github.com/ewe-studios/ewe_platform/issues/2335)
+
+When the host requires a server action allowlist, add these names for Components:
+
+```text
+component_catalog,select_explorer_section,select_explorer_category,select_explorer_panel,search_explorer_catalog,change_explorer_checkbox,change_explorer_switch,activate_explorer_button,submit_explorer_input,select_explorer_tab,change_explorer_dialog
+```
+
+Add the workflow actions listed above before opening a related story.
+
 ## Run the generated iOS host
 
 Use full Xcode and an installed iPhone simulator runtime. Keep the explorer server running.
+Use the printed server address in place of the example address below.
 Xcode 27 shows the simulator in Apple Device Hub. Select the explorer device by name. [Apple Device Hub guide](https://developer.apple.com/documentation/xcode/interacting-with-your-app-in-device-hub)
 Select the generated `component_explorer` scheme and the test simulator.
 Set these values in the scheme environment.

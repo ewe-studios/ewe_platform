@@ -3,6 +3,7 @@
 extern crate alloc;
 
 mod align;
+pub mod drawing;
 mod error;
 mod error_ext;
 mod finish;

@@ -63,7 +63,7 @@ export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
 cargo test --locked -p foundation_i18n -p foundation_i18n_build -p foundation_i18n_consumer -p foundation_ui_template
 cargo test --locked -p foundation_ui_runtime --test integration view_
 cargo test --locked -p foundation_ui_http --test integration first_document_resolves_only_display_text
-cargo test --locked -p foundation_ui_traits -p foundation_wasm_ui -p foundation_ui_components
+cargo test --locked -p foundation_ui_traits -p foundation_wasm_ui -p foundation_ui --features foundation_ui/web
 cargo check --locked -p foundation_ui_traits --no-default-features --target wasm32-unknown-unknown
 cargo test --locked -p foundation_ui_native --features test-infrastructure --test integration choose
 ```

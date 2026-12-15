@@ -109,6 +109,7 @@ ewe_specs = "0.4.2"
 # Use one GPUI revision so Cargo passes the selected core source to the Apple shader build.
 # GPUI requires jiff 1. Buffa Types still requires jiff 0.2.
 gpui = { version = "=0.3.0", git = "https://github.com/zed-industries/gpui", rev = "fea8ce27073b335f000ebc81ffcea82dd0711a47" }
+accesskit = "0.25.2"
 gpui_platform = { version = "=0.3.0", git = "https://github.com/zed-industries/gpui", rev = "fea8ce27073b335f000ebc81ffcea82dd0711a47" }
 gpui_platform_apple = { version = "=0.3.0", git = "https://github.com/zed-industries/gpui", rev = "fea8ce27073b335f000ebc81ffcea82dd0711a47" }
 foundation_inspect = { path = "backends/foundation_inspect", version = "0.1.0", default-features = false }
@@ -187,6 +188,7 @@ web-sys = "=0.3.107"
 js-sys = "=0.3.107"
 clap = { version = "4.6", features = ["derive", "string"] }
 libc = "0.2"
+libm = "0.2.16"
 tempfile = "3.27"
 windows-sys = "0.61"
 foundation_tasks = { path = "backends/foundation_tasks", version = "0.2.0", default-features = false }

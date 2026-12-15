@@ -10,7 +10,10 @@ use std::borrow::Cow;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui::{
-    components::{Tab, TextInput},
+    components::{
+        navigation::{NavigationTab, Tabs},
+        Button, Tab, TextInput,
+    },
     shared::tabs::TabState,
 };
 use foundation_ui_runtime::{
@@ -19,7 +22,7 @@ use foundation_ui_runtime::{
     },
     view::{full_view_with_mount, template_types::Html, typed_action_reference, RenderPlatform},
 };
-use foundation_ui_wire::MountSurface;
+use foundation_ui_wire::{MountSurface, Platform};
 
 use crate::{
     catalog::Catalog,
@@ -81,6 +84,34 @@ pub(super) struct WorkspaceCase {
 impl WorkspaceCase {
     pub(super) fn title(self, ctx: &Ctx) -> Cow<'static, str> {
         (self.title)(ctx)
+    }
+}
+
+pub(super) fn preview(case: WorkspaceCase, ctx: &Ctx) -> Html {
+    let tabs = case
+        .open
+        .iter()
+        .take(if case.responsive { 1 } else { case.visible })
+        .map(|tab| {
+            let id = format!("story-preview-{}-{}", case.name, tab.key());
+            let mut choice = Tab::new(id, tab.title(ctx), "").render_enabled(
+                tab.key(),
+                *tab == WorkspaceTab::Notes,
+                false,
+            );
+            choice
+                .attributes
+                .retain(|(key, _)| key.name() != Some("enabled"));
+            choice
+        })
+        .collect::<Vec<_>>();
+    let more = (case.open.len() > if case.responsive { 1 } else { case.visible }).then(|| {
+        let label = foundation_i18n::text!(ctx, "More");
+        foundation_ui_runtime::html! { <Text>{label}</Text> }
+    });
+    let active = WorkspaceTab::Notes.title(ctx);
+    foundation_ui_runtime::html! {
+        <Stack spacing="6"><Stack axis="horizontal" spacing="8">{tabs}{more}</Stack><Text>{active}</Text></Stack>
     }
 }
 
@@ -150,58 +181,105 @@ fn choice<const SERVER: bool>(
     )
 }
 
+fn responsive_desktop(workspace: &Workspace, ctx: &Context) -> bool {
+    workspace.case.responsive
+        && ctx.surface() == MountSurface::Native
+        && ctx.platform() == Platform::Desktop
+}
+
+fn desktop_tabs<const SERVER: bool>(state: &Document, workspace: &Workspace, ctx: &Ctx) -> Html {
+    let action = typed_action_reference::<Select<SERVER>, String>();
+    let items = workspace
+        .case
+        .open
+        .iter()
+        .map(|tab| {
+            let control = Tab::new(choice_name(*tab, false), tab.title(ctx), action.clone());
+            NavigationTab::new(state.action_value(tab.key()), control)
+        })
+        .collect::<Vec<_>>();
+    let more = Button::new(
+        MORE,
+        foundation_i18n::text!(ctx, "More tabs"),
+        typed_action_reference::<More<SERVER>, String>(),
+    )
+    .with_value(state.action_value(""));
+    Tabs::new(
+        "workspace-tabs",
+        state.action_value(workspace.tabs.selected().key()),
+    )
+    .render_responsive(&items, 1, (&more, workspace.menu_open))
+}
+
 fn screen<const SERVER: bool>(
     document: &Document,
     workspace: &Workspace,
     render: &Context,
 ) -> Html {
     let ctx = render.inner();
+    let adaptive = responsive_desktop(workspace, render);
     let responsive_web = workspace.case.responsive && render.surface() == MountSurface::Web;
-    let visible = if workspace.case.responsive && !responsive_web {
-        1
-    } else {
-        workspace.case.visible
-    };
-    let (primary, overflow) = TabState::layout(workspace.case.open, visible);
-    let primary = primary
-        .iter()
-        .map(|tab| choice::<SERVER>(document, workspace, *tab, false, ctx))
-        .collect::<Vec<_>>();
-    let overflow = if responsive_web {
-        &STANDARD[1..]
-    } else {
-        overflow
-    };
-    let show_menu = !overflow.is_empty();
-    let choices = overflow
-        .iter()
-        .map(|tab| choice::<SERVER>(document, workspace, *tab, true, ctx))
-        .collect::<Vec<_>>();
     let active = workspace.tabs.selected();
     let hidden_menu = !workspace.menu_open;
     let hidden_notes = active != WorkspaceTab::Notes;
     let hidden_photos = active != WorkspaceTab::Photos;
     let hidden_other = !hidden_notes || !hidden_photos;
     let label = foundation_i18n::text!(ctx, "My notes");
-    let notes = TextInput::new("workspace-notes-draft", label).render("");
+    let mut notes = TextInput::new("workspace-notes-draft", label.clone()).render("");
+    notes.attributes.extend([
+        ("class".into(), "explorer-workspace-notes".into()),
+        ("placeholder".into(), label.into()),
+    ]);
     let count = foundation_i18n::text!(ctx, "Tab changes: {count}", count = workspace.changes);
     let title = workspace.case.title(ctx);
-    let root_class = responsive_web.then_some("workspace-responsive");
-    let menu = show_menu.then(|| foundation_ui_runtime::html! {
-        <Stack id="workspace-overflow">
-            <Button id={MORE} value={document.action_value("")} on:tap={More::<SERVER>}>More tabs</Button>
-            <SegmentedControl id={MENU} a11y_label="More tabs" axis="vertical" hidden={hidden_menu}>{choices}</SegmentedControl>
-        </Stack>
-    });
+    let root_class = if responsive_web {
+        "workspace-responsive explorer-story-screen"
+    } else {
+        "explorer-story-screen"
+    };
+    let (tabs, menu) = if adaptive {
+        (desktop_tabs::<SERVER>(document, workspace, ctx), None)
+    } else {
+        let visible = if workspace.case.responsive && !responsive_web {
+            1
+        } else {
+            workspace.case.visible
+        };
+        let (primary, overflow) = TabState::layout(workspace.case.open, visible);
+        let primary = primary
+            .iter()
+            .map(|tab| choice::<SERVER>(document, workspace, *tab, false, ctx))
+            .collect::<Vec<_>>();
+        let tabs = foundation_ui_runtime::html! {
+            <SegmentedControl id="workspace-tabs" a11y_label="Workspace tabs" axis="horizontal">{primary}</SegmentedControl>
+        };
+        let overflow = if responsive_web {
+            &STANDARD[1..]
+        } else {
+            overflow
+        };
+        let menu = (!overflow.is_empty()).then(|| {
+            let choices = overflow
+                .iter()
+                .map(|tab| choice::<SERVER>(document, workspace, *tab, true, ctx))
+                .collect::<Vec<_>>();
+            foundation_ui_runtime::html! {
+                <Stack id="workspace-overflow">
+                    <Button id={MORE} value={document.action_value("")} on:tap={More::<SERVER>}>More tabs</Button>
+                    <SegmentedControl id={MENU} a11y_label="More tabs" axis="vertical" hidden={hidden_menu}>{choices}</SegmentedControl>
+                </Stack>
+            }
+        });
+        (tabs, menu)
+    };
     foundation_ui_runtime::html! {
         <Stack id="workspace-case" class={root_class} lang={document.locale().tag()} dir={document.locale().direction()}>
-            <NavigationTitle>Workspace</NavigationTitle>
+            <NavigationTitle class="explorer-story-screen-title">Workspace</NavigationTitle>
             <Scroll>
                 <Stack align="start" padding="20" spacing="18">
-                    <Button id="show-catalog" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
+                    <Button id="show-catalog" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
                     <SheetTitle>{title}</SheetTitle>
-                    <SegmentedControl id="workspace-tabs" a11y_label="Workspace tabs" axis="horizontal">{primary}</SegmentedControl>
-                    {menu}
+                    {tabs}{menu}
                     <Stack id={NOTES_PANEL} hidden={hidden_notes}><Text>My notes</Text>{notes}</Stack>
                     <Stack id={PHOTOS_PANEL} hidden={hidden_photos}><Text>My photos</Text></Stack>
                     <Stack id={OTHER_PANEL} hidden={hidden_other}><Text id="workspace-other-title">{active.title(ctx)}</Text></Stack>
@@ -294,7 +372,12 @@ impl<const SERVER: bool> RenderPlatform for More<SERVER> {
             state.check_event(MORE, &event)?;
             let workspace = workspace_mut(state)?;
             workspace.menu_open = !workspace.menu_open;
-            refresh::<SERVER>(ctx, state, &[MENU])
+            let target = if responsive_desktop(workspace, ctx) {
+                MORE
+            } else {
+                MENU
+            };
+            refresh::<SERVER>(ctx, state, &[target])
         })?
     }
 }
@@ -318,6 +401,7 @@ impl<const SERVER: bool> RenderPlatform for Select<SERVER> {
                 .find(|item| item.key() == argument)
                 .ok_or_else(|| input_error("Choose an open workspace tab"))?;
             let selected = workspace.tabs.selected();
+            let adaptive = responsive_desktop(workspace, ctx);
             let mount = state.mounted_view()?;
             let primary = choice_name(tab, false);
             let overflow = choice_name(tab, true);
@@ -329,7 +413,7 @@ impl<const SERVER: bool> RenderPlatform for Select<SERVER> {
             if selected == tab {
                 if workspace.menu_open {
                     workspace_mut(state)?.menu_open = false;
-                    return refresh::<SERVER>(ctx, state, &[MENU]);
+                    return refresh::<SERVER>(ctx, state, &[if adaptive { MORE } else { MENU }]);
                 }
                 return Ok(());
             }
@@ -346,7 +430,9 @@ impl<const SERVER: bool> RenderPlatform for Select<SERVER> {
                     .flat_map(|tab| [choice_name(tab, false), choice_name(tab, true)])
                     .filter(|name| mount.contains(name)),
             );
-            if mount.contains(MENU) {
+            if adaptive {
+                changed.push(MORE.to_owned());
+            } else if mount.contains(MENU) {
                 changed.push(MENU.to_owned());
             }
             let workspace = workspace_mut(state)?;

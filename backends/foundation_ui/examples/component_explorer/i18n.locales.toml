@@ -18,6 +18,51 @@ fr = "Composants"
 ja = "コンポーネント"
 ar = "المكوّنات"
 
+[Stories]
+fr = "Scénarios"
+ja = "シナリオ"
+ar = "القصص"
+
+["Back to stories"]
+fr = "Retour aux scénarios"
+ja = "シナリオに戻る"
+ar = "العودة إلى القصص"
+
+[Original]
+fr = "Original"
+ja = "元の内容"
+ar = "الأصل"
+
+[Modified]
+fr = "Modifié"
+ja = "変更後"
+ar = "المعدّل"
+
+["Find in this section"]
+fr = "Rechercher dans cette section"
+ja = "このセクション内を検索"
+ar = "ابحث في هذا القسم"
+
+["Search components"]
+fr = "Rechercher des composants"
+ja = "コンポーネントを検索"
+ar = "ابحث عن المكوّنات"
+
+["Back to components"]
+fr = "Retour aux composants"
+ja = "コンポーネントに戻る"
+ar = "العودة إلى المكوّنات"
+
+["Open related story"]
+fr = "Ouvrir le scénario associé"
+ja = "関連シナリオを開く"
+ar = "افتح القصة المرتبطة"
+
+["Catalog sections"]
+fr = "Sections du catalogue"
+ja = "カタログの区分"
+ar = "أقسام الكتالوج"
+
 [Files]
 fr = "Fichiers"
 ja = "ファイル一覧"
@@ -547,3 +592,270 @@ ar = "إزالة المرفق"
 fr = "Transmettre le résultat mis en attente"
 ja = "保留した再試行の結果を反映する"
 ar = "تسليم نتيجة إعادة المحاولة المعلقة"
+
+["Checkbox"]
+fr = "Case à cocher"
+ja = "チェックボックス"
+ar = "خانة اختيار"
+
+["All files"]
+fr = "Tous les fichiers"
+ja = "すべてのファイル"
+ar = "كل الملفات"
+
+["Selected {count} of 2"]
+fr = "{count} sélectionnés sur 2"
+ja = "2 件中 {count} 件を選択"
+ar = "تم اختيار {count} من 2"
+
+["Checkbox activations: {count}"]
+fr = "Activations de case à cocher : {count}"
+ja = "チェックボックスの操作回数：{count}"
+ar = "مرات تفعيل خانة الاختيار: {count}"
+
+
+["Locked file"]
+fr = "Fichier verrouillé"
+ja = "ロックされたファイル"
+ar = "ملف مقفل"
+
+
+["No matching components"]
+fr = "Aucun composant correspondant"
+ja = "一致するコンポーネントはありません"
+ar = "لا توجد مكوّنات مطابقة"
+
+["Component Explorer"]
+fr = "Explorateur de composants"
+ja = "コンポーネントエクスプローラー"
+ar = "مستكشف المكوّنات"
+
+["Preview a control, then open its full example."]
+fr = "Essayez un contrôle, puis ouvrez son exemple complet."
+ja = "コントロールを試してから完全な例を開きます。"
+ar = "جرّب عنصر التحكم ثم افتح مثاله الكامل."
+
+["All categories"]
+fr = "Toutes les catégories"
+ja = "すべてのカテゴリ"
+ar = "كل الفئات"
+
+["Actions"]
+fr = "Actions"
+ja = "操作"
+ar = "الإجراءات"
+
+["Navigation"]
+fr = "Navigation"
+ja = "ナビゲーション"
+ar = "التنقّل"
+
+["Select one file or the entire group."]
+fr = "Sélectionnez un fichier ou tout le groupe."
+ja = "ファイルを一つ、またはまとめて選びます。"
+ar = "اختر ملفاً واحداً أو المجموعة كلها."
+
+["Turn a preference on or off."]
+fr = "Activez ou désactivez une préférence."
+ja = "設定をオンまたはオフにします。"
+ar = "فعّل خياراً أو أوقفه."
+
+["Run a named action with a clear result."]
+fr = "Lancez une action et voyez son résultat."
+ja = "名前付きの操作を実行して結果を確認します。"
+ar = "نفّذ إجراءً بالاسم واعرض نتيجته."
+
+["Enter a value and keep the draft in view."]
+fr = "Saisissez une valeur tout en gardant le brouillon visible."
+ja = "値を入力して下書きを表示したままにします。"
+ar = "أدخل قيمة مع إبقاء المسودة ظاهرة."
+
+["Keep the selected section close at hand."]
+fr = "Gardez la section sélectionnée à portée de main."
+ja = "選択した区分にすぐ戻れます。"
+ar = "يسهل الوصول إلى القسم المحدد."
+
+["Act on a request and keep your draft."]
+fr = "Répondez à une demande et gardez votre brouillon."
+ja = "要求に対応して下書きを保持します。"
+ar = "استجب للطلب واحتفظ بمسودتك."
+
+["Type a message"]
+fr = "Saisissez un message"
+ja = "メッセージを入力"
+ar = "اكتب رسالة"
+
+["Share this file?"]
+fr = "Partager ce fichier ?"
+ja = "このファイルを共有しますか？"
+ar = "هل تريد مشاركة هذا الملف؟"
+
+["Choose who can open the file."]
+fr = "Choisissez qui peut ouvrir le fichier."
+ja = "ファイルを開ける相手を選びます。"
+ar = "اختر من يمكنه فتح الملف."
+
+["Sharing cancelled."]
+fr = "Partage annulé."
+ja = "共有をキャンセルしました。"
+ar = "أُلغيت المشاركة."
+
+["Share file"]
+fr = "Partager le fichier"
+ja = "ファイルを共有"
+ar = "مشاركة الملف"
+
+["Update this client to try Checkbox."]
+fr = "Mettez ce client à jour pour essayer la case à cocher."
+ja = "チェックボックスを試すには、このクライアントを更新してください。"
+ar = "حدّث هذا التطبيق لتجربة خانة الاختيار."
+
+["Switch"]
+fr = "Interrupteur"
+ja = "スイッチ"
+ar = "مفتاح تبديل"
+
+["Button"]
+fr = "Bouton"
+ja = "ボタン"
+ar = "زر"
+
+["Input"]
+fr = "Saisie"
+ja = "入力"
+ar = "حقل إدخال"
+
+["Tabs"]
+fr = "Onglets"
+ja = "タブ"
+ar = "علامات التبويب"
+
+["Overview"]
+fr = "Vue d’ensemble"
+ja = "概要"
+ar = "نظرة عامة"
+
+["Details"]
+fr = "Détails"
+ja = "詳細"
+ar = "التفاصيل"
+
+["Save changes"]
+fr = "Enregistrer les modifications"
+ja = "変更を保存"
+ar = "حفظ التغييرات"
+
+["Saving changes"]
+fr = "Enregistrement en cours"
+ja = "変更を保存中"
+ar = "جارٍ حفظ التغييرات"
+
+["Finish save"]
+fr = "Terminer l’enregistrement"
+ja = "保存を完了"
+ar = "إكمال الحفظ"
+
+["Overview is selected"]
+fr = "Vue d’ensemble sélectionnée"
+ja = "概要を選択しました"
+ar = "النظرة العامة محددة"
+
+["Details is selected"]
+fr = "Détails sélectionnés"
+ja = "詳細を選択しました"
+ar = "التفاصيل محددة"
+
+["Two months"]
+fr = "Deux mois"
+ja = "2か月"
+ar = "شهران"
+
+["Single month"]
+fr = "Un seul mois"
+ja = "1か月"
+ar = "شهر واحد"
+
+["Multiple months"]
+fr = "Plusieurs mois"
+ja = "複数月"
+ar = "عدة أشهر"
+
+["Disabled dates"]
+fr = "Dates indisponibles"
+ja = "選択できない日付"
+ar = "تواريخ غير متاحة"
+
+["Choose an available travel day."]
+fr = "Choisissez un jour de voyage disponible."
+ja = "旅行できる日を選択します。"
+ar = "اختر يوم سفر متاحًا."
+
+["Single-date selection."]
+fr = "Sélectionnez une date."
+ja = "日付を1つ選択します。"
+ar = "اختر تاريخًا واحدًا."
+
+["Three months shown together."]
+fr = "Trois mois affichés ensemble."
+ja = "3か月をまとめて表示します。"
+ar = "تظهر ثلاثة أشهر معًا."
+
+["Recurring unavailable weekdays."]
+fr = "Certains jours sont indisponibles chaque semaine."
+ja = "毎週選択できない曜日があります。"
+ar = "بعض أيام الأسبوع غير متاحة كل أسبوع."
+
+["February 2028"]
+fr = "Février 2028"
+ja = "2028年2月"
+ar = "فبراير 2028"
+
+["March 2028"]
+fr = "Mars 2028"
+ja = "2028年3月"
+ar = "مارس 2028"
+
+["April 2028"]
+fr = "Avril 2028"
+ja = "2028年4月"
+ar = "أبريل 2028"
+
+["{month}, day {number}"]
+fr = "{month}, jour {number}"
+ja = "{month}{number}日"
+ar = "{month}، اليوم {number}"
+
+["Sun"]
+fr = "Dim."
+ja = "日"
+ar = "أحد"
+
+["Mon"]
+fr = "Lun."
+ja = "月"
+ar = "إثن"
+
+["Tue"]
+fr = "Mar."
+ja = "火"
+ar = "ثلا"
+
+["Wed"]
+fr = "Mer."
+ja = "水"
+ar = "أرب"
+
+["Thu"]
+fr = "Jeu."
+ja = "木"
+ar = "خمي"
+
+["Fri"]
+fr = "Ven."
+ja = "金"
+ar = "جمع"
+
+["Sat"]
+fr = "Sam."
+ja = "土"
+ar = "سبت"

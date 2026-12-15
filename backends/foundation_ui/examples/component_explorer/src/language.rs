@@ -38,6 +38,87 @@ pub struct LanguageCase {
     pub(super) group: Group,
 }
 
+impl LanguageCase {
+    pub(super) fn title(self, ctx: &Ctx) -> Cow<'static, str> {
+        (self.title)(ctx)
+    }
+}
+
+pub(super) fn preview(case: LanguageCase, ctx: &Ctx) -> Html {
+    use foundation_ui::components::language::Label;
+
+    let label = |part, text: Cow<'static, str>, class: &'static str| {
+        let id = format!("story-preview-{}-{part}", case.name);
+        let mut label = Label::new(id, text).render();
+        label.attributes.push(("class".into(), class.into()));
+        label
+    };
+    let command = "explorer-story-sample-command";
+    let focused = "explorer-story-sample-focus";
+    let note = "explorer-story-sample-note";
+    let data = "explorer-story-sample-data";
+    let example = match case.name {
+        "focused-command" => {
+            let before = label("primary", "File".into(), command);
+            let after = label("secondary", "Fichier".into(), focused);
+            let language = label("language", "English → Français".into(), note);
+            foundation_ui_runtime::html! {
+                <Stack spacing="8">{language}
+                    <Stack axis="horizontal" spacing="8">{before}<Text>{"→"}</Text>{after}</Stack>
+                </Stack>
+            }
+        }
+        "missing-command" => {
+            let french = label("language", "Français".into(), note);
+            let file = label("fallback", "File".into(), command);
+            let fallback = label(
+                "status",
+                foundation_i18n::text!(ctx, "English fallback"),
+                note,
+            );
+            foundation_ui_runtime::html! { <Stack spacing="8">{french}{file}{fallback}</Stack> }
+        }
+        "updated-list" => {
+            let file = label("command", "Fichier".into(), focused);
+            let original = label("first", "File".into(), data);
+            let archive = label("update", "Archive".into(), data);
+            foundation_ui_runtime::html! {
+                <Stack spacing="8">{file}<Stack spacing="4">{original}{archive}</Stack></Stack>
+            }
+        }
+        "concurrent-list" => {
+            let file = label("command", "Fichier".into(), focused);
+            let archive = label("update", "Archive".into(), data);
+            let status = label(
+                "status",
+                foundation_i18n::text!(ctx, "Focus stays on the command"),
+                note,
+            );
+            foundation_ui_runtime::html! {
+                <Stack spacing="8"><Stack axis="horizontal" spacing="8">{file}{archive}</Stack>{status}</Stack>
+            }
+        }
+        "private-name" => {
+            let file = label("command", "Fichier".into(), command);
+            let name = label("value", "File {draft}".into(), data);
+            foundation_ui_runtime::html! { <Stack spacing="8">{file}{name}</Stack> }
+        }
+        "missing-counter" => {
+            let file = label("command", "Fichier".into(), command);
+            let count = label("fallback", "Photo 2 of 5".into(), data);
+            foundation_ui_runtime::html! { <Stack spacing="8">{file}{count}</Stack> }
+        }
+        _ => {
+            let english = label("primary", "Photo 2 of 5".into(), data);
+            let japanese = label("secondary", "5枚中2枚目".into(), data);
+            foundation_ui_runtime::html! { <Stack spacing="8">{english}{japanese}</Stack> }
+        }
+    };
+    foundation_ui_runtime::html! {
+        <Stack class="explorer-story-language-preview" align="start">{example}</Stack>
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Group {
     Command,
@@ -207,12 +288,12 @@ fn screen_content<const SERVER: bool>(
         files
     };
     foundation_ui_runtime::html! {
-        <Stack id="language-case" lang={locale.tag()} dir={locale.direction()}>
-            <NavigationTitle id="language-navigation">Language</NavigationTitle>
+        <Stack id="language-case" class="explorer-story-screen" lang={locale.tag()} dir={locale.direction()}>
+            <NavigationTitle id="language-navigation" class="explorer-story-screen-title">Language</NavigationTitle>
             <Scroll id="language-scroll">
                 <Stack id="language-content" class="explorer-language" align="start" padding="20" spacing="24">
                     <Stack id="language-header" align="start" spacing="12">
-                        <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
+                        <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
                         <SheetTitle id="language-heading">{title}</SheetTitle>
                     </Stack>
                     <Stack id="language-file-details" align="start" spacing="12">

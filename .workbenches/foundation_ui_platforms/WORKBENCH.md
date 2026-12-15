@@ -12,6 +12,12 @@ stack: [rust, swift, kotlin, javascript]
 ## Component and Base catalog
 
 The [component explorer plan](plans/component-explorer.md) defines one application for the shared control cases.
+The [navigation feature](stories/04-navigate/features/01-outcome.md) keeps the selected view and focus.
+The owner approves the [two sections](stories/04-navigate/plans/01-outcome-explorer.md) and [84 demonstrations](source-map.md#explorer-reference-update) for implementation on 14 December 2026.
+
+[Explorer coverage checklist](checks/explorer-coverage/README.md) · Track every panel, reference variant, and workflow case.
+
+[Explorer desktop capture review](design/explorer-review/README.md) · Compare current Foundation captures with the GPUI Kit reference.
 
 [Full component list with named parts](catalog.md) · [Source map](source-map.md) · [Web component review](web-components.md) · [Verification status](handoff.md)
 
@@ -61,7 +67,8 @@ It builds on the existing Foundation runtimes for rendering, state and named act
 `foundation_ui_native` remains a separate package and keeps all its current responsibilities.
 The component refactor leaves its application entry points and delivery paths intact.
 `foundation_ui` owns the shared rules and the web implementation.
-The `foundation_ui_components` compatibility package forwards the existing browser imports.
+Existing browser controls use `foundation_ui::web` with the `web` feature.
+Use `foundation_ui::components` with the `components` feature for named application actions.
 The [web component review](web-components.md) describes the current code and the platform boundaries.
 
 | Target owner | Responsibility |

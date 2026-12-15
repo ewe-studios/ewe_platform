@@ -147,16 +147,19 @@ fn attachment<const SERVER: bool>(state: &Document, message: Message) -> Html {
 fn screen<const SERVER: bool>(state: &Document, message: Message, ctx: &Ctx) -> Html {
     let title = message.case.title(ctx);
     let label = foundation_i18n::text!(ctx, "Message draft");
-    let draft = TextInput::new("message-draft", label).render("");
+    let mut draft = TextInput::new("message-draft", label).render("");
+    draft
+        .attributes
+        .push(("class".into(), "explorer-detail-field".into()));
     let attachment = attachment::<SERVER>(state, message);
     let status = status(message, ctx);
     foundation_ui_runtime::html! {
-        <Stack id="message-case" lang={state.locale().tag()} dir={state.locale().direction()}>
-            <NavigationTitle>Message</NavigationTitle>
+        <Stack id="message-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
+            <NavigationTitle class="explorer-story-screen-title">Message</NavigationTitle>
             <Scroll>
-                <Stack align="start" padding="20" spacing="14">
-                    <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
-                    <SheetTitle>{title}</SheetTitle>
+                <Stack class="explorer-detail-flow" align="start" spacing="14">
+                    <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
+                    <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
                     <Text>Message draft</Text>
                     {draft}
                     {status}
@@ -283,4 +286,29 @@ pub(super) fn register<const SERVER: bool>(
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 pub(super) fn initial_frame(ctx: &Context, case: MessageCase) -> ActionResult {
     document::with_new_document(ctx, |state| open::<true>(ctx, state, case))?
+}
+
+pub(super) fn preview(case: MessageCase, ctx: &Ctx) -> Html {
+    let label = foundation_i18n::text!(ctx, "Message draft");
+    let mut draft = TextInput::new(format!("story-draft-{}", case.name), label).render_enabled(
+        foundation_i18n::text!(ctx, "Please review the brief."),
+        false,
+    );
+    draft
+        .attributes
+        .push(("class".into(), "explorer-preview-field".into()));
+    let status = if case.held {
+        foundation_i18n::text!(ctx, "Retry in progress")
+    } else {
+        foundation_i18n::text!(ctx, "Attachment failed")
+    };
+    foundation_ui_runtime::html! {
+        <Stack align="start" spacing="6">
+            {draft}
+            <Stack axis="horizontal" spacing="8">
+                <Text>{"reference.pdf"}</Text>
+                <Text class="explorer-story-preview-hint">{status}</Text>
+            </Stack>
+        </Stack>
+    }
 }

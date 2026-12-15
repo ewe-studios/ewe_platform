@@ -21,10 +21,11 @@ tasks = ["dep:foundation_ui_project", "dep:foundation_tasks", "dep:clap", "dep:t
 bindgen = ["bindgen-cli", "uniffi/cargo-metadata"]
 bindgen-cli = ["uniffi/cli"]
 app = ["dep:foundation_wasm_ui", "dep:foundation_wasm"]
-desktop = ["dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "foundation_ui/gpui", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
+desktop = ["dep:accesskit", "dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "foundation_ui/components", "foundation_ui/gpui", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
 desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/desktop-launch"]
 desktop-test = ["dep:foundation_mobile", "dep:image", "desktop-hello", "tasks", "test-infrastructure"]
 desktop-test-control = ["desktop"]
+desktop-headless-tests = ["desktop", "gpui/test-support"]
 test-infrastructure = ["dep:foundation_testing", "dep:foundation_core", "dep:foundation_http", "foundation_ui/gpui-inspection", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
 window-inspection-tests = ["dep:foundation_inspect", "dep:foundation_mobile", "foundation_ui/gpui-inspection"]
 hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
@@ -79,6 +80,7 @@ foundation_wasm_jsruntime = { path = "../foundation_wasm_jsruntime", optional = 
 foundation_wasm = { path = "../foundation_wasm", optional = true, version = "0.0.12" }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
+accesskit = { workspace = true, optional = true }
 foundation_ui = { workspace = true, optional = true }
 gpui = { workspace = true, optional = true }
 gpui_platform = { workspace = true, optional = true, features = ["font-kit", "wayland", "x11"] }
@@ -108,6 +110,7 @@ base64.workspace = true
 foundation_testing.workspace = true
 ewe_specs = { workspace = true }
 foundation_browser.workspace = true
+foundation_i18n.workspace = true
 
 image = { workspace = true, features = ["png"] }
 foundation_theme = { workspace = true, features = ["native-manifest"] }
@@ -115,6 +118,9 @@ serde_json.workspace = true
 tempfile.workspace = true
 futures-lite.workspace = true
 foundation_core = { workspace = true, features = ["test-clock"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dev-dependencies]
+foundation_ui = { workspace = true, features = ["components"] }
 
 [[bin]]
 name = "uniffi-bindgen"
@@ -134,6 +140,11 @@ required-features = ["hello-server"]
 [[bin]]
 name = "foundation-desktop-hello"
 path = "tests/acceptance/hello/app/desktop.rs"
+required-features = ["desktop-hello"]
+
+[[bin]]
+name = "foundation-desktop-checkbox-fixture"
+path = "tests/inspection_spec/checkbox_fixture.rs"
 required-features = ["desktop-hello"]
 
 [[bin]]
@@ -166,6 +177,11 @@ path = "tests/mod.rs"
 [[test]]
 name = "desktop_language"
 path = "tests/desktop_language/mod.rs"
+required-features = ["desktop"]
+
+[[test]]
+name = "desktop_visual_components"
+path = "tests/desktop_visual_components/mod.rs"
 required-features = ["desktop"]
 
 [lints]

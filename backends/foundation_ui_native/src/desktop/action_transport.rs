@@ -29,23 +29,23 @@ impl HttpActionTransport {
     }
 }
 
-fn transport_error(detail: impl ToString) -> CoreError {
+fn transport_error(detail: impl Into<String>) -> CoreError {
     CoreError::Transport {
-        detail: detail.to_string(),
+        detail: detail.into(),
     }
 }
 
 #[async_trait::async_trait]
 impl HostTransport for HttpActionTransport {
     async fn send(&self, request: Vec<u8>) -> Result<Option<Vec<u8>>, CoreError> {
-        let frame =
-            foundation_ui_wire::read_frame(&request, &self.limits).map_err(transport_error)?;
+        let frame = foundation_ui_wire::read_frame(&request, &self.limits)
+            .map_err(|error| transport_error(error.to_string()))?;
         let body = frame
             .kind_as_frame_request()
             .ok_or_else(|| transport_error("Expected an action request frame"))?;
         let hello = body.hello().is_some();
         let mut builder = PreparedRequestBuilder::post(&self.endpoint)
-            .map_err(transport_error)?
+            .map_err(|error| transport_error(error.to_string()))?
             .header(
                 foundation_netio::shared::http::SimpleHeader::custom("content-type"),
                 "application/vnd.ewe.frame",
@@ -67,7 +67,7 @@ impl HostTransport for HttpActionTransport {
             .client
             .send_async(builder.build())
             .await
-            .map_err(transport_error)?;
+            .map_err(|error| transport_error(error.to_string()))?;
         if !(200..300).contains(&response.get_status().into_usize()) {
             return Err(CoreError::Transport {
                 detail: format!("The action route returned {}", response.get_status()),
@@ -77,12 +77,12 @@ impl HostTransport for HttpActionTransport {
         let frame = reader
             .next_frame()
             .await
-            .map_err(transport_error)?
+            .map_err(|error| transport_error(error.to_string()))?
             .ok_or_else(|| transport_error("The action route returned no frame"))?;
         if reader
             .next_frame()
             .await
-            .map_err(transport_error)?
+            .map_err(|error| transport_error(error.to_string()))?
             .is_some()
         {
             return Err(transport_error("The action route returned multiple frames"));

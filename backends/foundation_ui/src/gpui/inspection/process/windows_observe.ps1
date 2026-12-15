@@ -373,6 +373,7 @@ function Get-SelectedElement($Root, $Selector) {
         'image' { [System.Windows.Automation.ControlType]::Image }
         'text_field' { [System.Windows.Automation.ControlType]::Edit }
         'button' { [System.Windows.Automation.ControlType]::Button }
+        'checkbox' { [System.Windows.Automation.ControlType]::CheckBox }
         default { throw "Unsupported accessibility role '$($Selector.role)'." }
     }
     return Get-Element $Root $Selector.id $role
@@ -464,10 +465,27 @@ function Get-Observation([IntPtr] $Handle, $Request) {
             $script:lastObservationIssue = "No bounding rectangle for '$($selector.id)'."
             return $null
         }
+        $state = $null
+        if ($selector.role -eq 'checkbox') {
+            $pattern = $null
+            if (-not $element.TryGetCurrentPattern(
+                [System.Windows.Automation.TogglePattern]::Pattern,
+                [ref] $pattern
+            )) {
+                $script:lastObservationIssue = "No TogglePattern for checkbox '$($selector.id)'."
+                return $null
+            }
+            $state = switch ($pattern.Current.ToggleState) {
+                ([System.Windows.Automation.ToggleState]::On) { 'checked' }
+                ([System.Windows.Automation.ToggleState]::Indeterminate) { 'indeterminate' }
+                default { 'unchecked' }
+            }
+        }
         $elements[$selector.id] = [pscustomobject] @{
             text = $text
             bounds = $bounds
             border = $null
+            state = $state
         }
     }
     if ($null -ne $Request.text_change) {

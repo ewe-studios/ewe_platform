@@ -1,0 +1,969 @@
+//! Visual status controls shared by application hosts.
+
+use alloc::{
+    borrow::Cow,
+    format,
+    string::{String, ToString},
+    vec,
+    vec::Vec,
+};
+use core::num::{NonZeroU32, NonZeroUsize};
+
+pub use foundation_ui_traits::drawing::{DrawingCommand, DrawingMark};
+use foundation_ui_traits::{
+    drawing::{Drawing, DrawingFit},
+    Html, HtmlText,
+};
+
+use super::Picture;
+use crate::shared::{avatar::avatar_initials, plot::LinearScale};
+
+/// Text, a dot, or a named icon for a badge.
+#[derive(Clone, Debug)]
+pub enum BadgeContent {
+    /// Display a number up to the supplied maximum.
+    Count {
+        /// The current count.
+        value: usize,
+        /// The largest exact count to display.
+        maximum: usize,
+    },
+    /// Display a status dot.
+    Dot,
+    /// Display a caller-supplied icon.
+    Icon(Html),
+}
+
+/// A status indicator that preserves its attached control.
+#[derive(Clone, Debug)]
+pub struct Badge {
+    name: Cow<'static, str>,
+    label: HtmlText,
+}
+
+impl Badge {
+    /// Set the indicator name and its accessible status.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+        }
+    }
+
+    /// Render the attached control and an indicator when its content requests one.
+    #[must_use]
+    pub fn render(&self, child: Html, content: BadgeContent) -> Html {
+        let indicator = match content {
+            BadgeContent::Count { value: 0, .. } => return child,
+            BadgeContent::Count { value, maximum } => {
+                let count = if value > maximum {
+                    format!("{maximum}+")
+                } else {
+                    value.to_string()
+                };
+                let mut indicator = self.indicator("Text", "badge-count");
+                set_text(&mut indicator, count.into());
+                indicator
+            }
+            BadgeContent::Dot => {
+                let mut indicator = self.indicator("Text", "badge-dot");
+                set_text(&mut indicator, "●".into());
+                indicator
+            }
+            BadgeContent::Icon(icon) => {
+                let mut indicator = self.indicator("Stack", "badge-icon");
+                indicator.children.push(icon);
+                indicator
+            }
+        };
+        let mut badge = Html::view_element("Stack", vec![("class".into(), "badge".into())], false);
+        badge.children.extend([child, indicator]);
+        badge
+    }
+
+    fn indicator(&self, tag: &'static str, class: &'static str) -> Html {
+        Html::view_element(
+            tag,
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("a11y_label".into(), self.label.clone()),
+                ("class".into(), class.into()),
+            ],
+            false,
+        )
+    }
+}
+
+/// The status palette used for a tag.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TagVariant {
+    /// The primary palette.
+    #[default]
+    Primary,
+    /// The secondary palette.
+    Secondary,
+    /// A completed or successful state.
+    Success,
+    /// A condition that needs attention.
+    Warning,
+    /// A dangerous or failed state.
+    Danger,
+    /// An informational state.
+    Info,
+}
+
+impl TagVariant {
+    fn class(self) -> &'static str {
+        match self {
+            Self::Primary => "tag-primary",
+            Self::Secondary => "tag-secondary",
+            Self::Success => "tag-success",
+            Self::Warning => "tag-warning",
+            Self::Danger => "tag-danger",
+            Self::Info => "tag-info",
+        }
+    }
+}
+
+/// Whether a tag uses a solid field or a border.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TagStyle {
+    /// Fill the tag interior.
+    #[default]
+    Filled,
+    /// Outline the tag border.
+    Outline,
+}
+
+/// The outline of a tag.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TagShape {
+    /// Use rounded corners.
+    #[default]
+    Rounded,
+    /// Use square corners.
+    Square,
+}
+
+/// A named label with a semantic status palette.
+#[derive(Clone, Debug)]
+pub struct Tag {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    variant: TagVariant,
+    style: TagStyle,
+    shape: TagShape,
+    utility_classes: Option<Cow<'static, str>>,
+}
+
+impl Tag {
+    /// Set the name, visible label, and status palette.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        variant: TagVariant,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            variant,
+            style: TagStyle::default(),
+            shape: TagShape::default(),
+            utility_classes: None,
+        }
+    }
+
+    /// Set the fill and corner choices.
+    #[must_use]
+    pub fn with_appearance(mut self, style: TagStyle, shape: TagShape) -> Self {
+        self.style = style;
+        self.shape = shape;
+        self
+    }
+
+    /// Add caller-owned utility classes after the tag classes.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Render the label and its semantic style classes.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let style = match self.style {
+            TagStyle::Filled => "tag-filled",
+            TagStyle::Outline => "tag-outline",
+        };
+        let shape = match self.shape {
+            TagShape::Rounded => "tag-rounded",
+            TagShape::Square => "tag-square",
+        };
+        let mut classes = format!("tag {} {style} {shape}", self.variant.class());
+        if let Some(extra) = &self.utility_classes {
+            classes.push(' ');
+            classes.push_str(extra);
+        }
+        let mut label = Html::view_element(
+            "Text",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("class".into(), classes.into()),
+            ],
+            false,
+        );
+        set_text(&mut label, self.label.clone());
+        label
+    }
+}
+
+/// A named portrait with a readable fallback.
+#[derive(Clone, Debug)]
+pub struct Avatar {
+    name: Cow<'static, str>,
+    person: HtmlText,
+}
+
+impl Avatar {
+    /// Set the avatar name and the person's displayed name.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, person: impl Into<HtmlText>) -> Self {
+        Self {
+            name: name.into(),
+            person: person.into(),
+        }
+    }
+
+    /// Render a resolved image, or the person's initials when the image is unavailable.
+    #[must_use]
+    pub fn render(&self, source: Option<HtmlText>) -> Html {
+        if let Some(source) = source {
+            return Picture::new(self.name.clone(), self.person.clone())
+                .with_utility_classes("avatar")
+                .render(source);
+        }
+        let mut view = Html::view_element(
+            "Text",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("a11y_label".into(), self.person.clone()),
+                ("class".into(), "avatar avatar-fallback".into()),
+            ],
+            false,
+        );
+        set_text(&mut view, avatar_initials(&self.person).into());
+        view
+    }
+}
+
+/// A named group with a visible limit and optional overflow count.
+#[derive(Clone, Debug)]
+pub struct AvatarGroup {
+    name: Cow<'static, str>,
+    limit: NonZeroUsize,
+    overflow: Option<Cow<'static, str>>,
+}
+
+impl AvatarGroup {
+    /// Set the group name and the maximum visible count.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, limit: NonZeroUsize) -> Self {
+        Self {
+            name: name.into(),
+            limit,
+            overflow: None,
+        }
+    }
+
+    /// Give the overflow count a stable name.
+    #[must_use]
+    pub fn with_overflow(mut self, name: impl Into<Cow<'static, str>>) -> Self {
+        self.overflow = Some(name.into());
+        self
+    }
+
+    /// Render the given portraits in order and report any additional items.
+    #[must_use]
+    pub fn render(&self, members: &[(Avatar, Option<HtmlText>)]) -> Html {
+        let mut view = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("axis".into(), "horizontal".into()),
+                ("class".into(), "avatar-group".into()),
+            ],
+            false,
+        );
+        view.children.extend(
+            members
+                .iter()
+                .take(self.limit.get())
+                .map(|(avatar, source)| avatar.render(source.clone())),
+        );
+        if let Some(name) = &self.overflow {
+            let remaining = members.len().saturating_sub(self.limit.get());
+            if remaining != 0 {
+                let mut overflow =
+                    Html::view_element("Text", vec![("id".into(), name.clone().into())], false);
+                set_text(&mut overflow, format!("+{remaining}").into());
+                view.children.push(overflow);
+            }
+        }
+        view
+    }
+}
+
+/// A named glyph loaded from a caller-registered asset.
+#[derive(Clone, Debug)]
+pub struct Icon(Picture);
+
+impl Icon {
+    /// Set the glyph name and its alternative text.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
+        Self(Picture::new(name, label).with_utility_classes("icon"))
+    }
+
+    /// Set size, color, or transform classes defined by the caller's theme.
+    #[must_use]
+    pub fn with_utility_classes(self, classes: impl Into<Cow<'static, str>>) -> Self {
+        Self(
+            self.0
+                .with_utility_classes(format!("icon {}", classes.into())),
+        )
+    }
+
+    /// Render the glyph from its asset key.
+    #[must_use]
+    pub fn render(&self, asset: impl Into<HtmlText>) -> Html {
+        self.0.render(asset)
+    }
+
+    /// Render validated inline vector geometry. An empty label marks a decorative glyph.
+    #[must_use]
+    pub fn render_inline(&self, marks: Vec<DrawingMark>) -> Option<Html> {
+        let drawing = Drawing {
+            fit: DrawingFit::Contain,
+            marks,
+        };
+        if drawing.marks.is_empty() || !drawing.is_valid() {
+            return None;
+        }
+        Some(self.0.render_node(
+            "DrawingSurface",
+            vec![
+                ("width".into(), "24".into()),
+                ("height".into(), "24".into()),
+                ("drawing".into(), drawing.to_attribute().into()),
+            ],
+        ))
+    }
+}
+
+/// An entry in a description list.
+#[derive(Clone, Debug)]
+pub enum DescriptionEntry {
+    /// Present the label and value together across the specified columns.
+    Pair {
+        /// The stable name of the pair.
+        name: Cow<'static, str>,
+        /// The visible label.
+        label: HtmlText,
+        /// The visible value.
+        value: HtmlText,
+        /// The number of columns occupied by this pair.
+        span: NonZeroUsize,
+    },
+    /// Start a separate row with the supplied separator.
+    Separator(Html),
+}
+
+/// A list of named label and value pairs.
+#[derive(Clone, Debug)]
+pub struct DescriptionList {
+    name: Cow<'static, str>,
+    columns: NonZeroUsize,
+    vertical: bool,
+    bordered: bool,
+}
+
+impl DescriptionList {
+    /// Set the list name and available columns per row.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, columns: NonZeroUsize) -> Self {
+        Self {
+            name: name.into(),
+            columns,
+            vertical: false,
+            bordered: false,
+        }
+    }
+
+    /// Set whether values appear below labels and whether the list has a border.
+    #[must_use]
+    pub fn with_appearance(mut self, vertical: bool, bordered: bool) -> Self {
+        self.vertical = vertical;
+        self.bordered = bordered;
+        self
+    }
+
+    /// Arrange pairs in reading order and put each separator between rows.
+    #[must_use]
+    pub fn render(&self, entries: &[DescriptionEntry]) -> Html {
+        let classes = if self.bordered {
+            "description-list description-list-bordered"
+        } else {
+            "description-list"
+        };
+        let mut view = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("class".into(), classes.into()),
+            ],
+            false,
+        );
+        let columns = self.columns.get();
+        let mut used = 0;
+        let mut row = description_row();
+        for entry in entries {
+            let DescriptionEntry::Pair {
+                name,
+                label,
+                value,
+                span,
+            } = entry
+            else {
+                if let DescriptionEntry::Separator(separator) = entry {
+                    if used != 0 {
+                        view.children
+                            .push(core::mem::replace(&mut row, description_row()));
+                        used = 0;
+                    }
+                    view.children.push(separator.clone());
+                }
+                continue;
+            };
+            let span = span.get().min(columns);
+            if span > columns - used && used != 0 {
+                view.children
+                    .push(core::mem::replace(&mut row, description_row()));
+                used = 0;
+            }
+            let (axis, spacing) = if self.vertical {
+                ("vertical", "4")
+            } else {
+                ("horizontal", "8")
+            };
+            let hundredths = span as u128 * 10_000 / columns as u128;
+            let width = format!("{}.{:02}%", hundredths / 100, hundredths % 100);
+            let mut pair = Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), name.clone().into()),
+                    ("axis".into(), axis.into()),
+                    ("spacing".into(), spacing.into()),
+                    ("width".into(), width.into()),
+                ],
+                false,
+            );
+            for value in [label, value] {
+                let mut text = Html::view_element("Text", vec![], false);
+                set_text(&mut text, value.clone());
+                pair.children.push(text);
+            }
+            row.children.push(pair);
+            used += span;
+        }
+        if used != 0 {
+            view.children.push(row);
+        }
+        view
+    }
+}
+
+fn description_row() -> Html {
+    Html::view_element("Stack", vec![("axis".into(), "horizontal".into())], false)
+}
+
+/// The logical position of marker content within its row.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum MarkerAlignment {
+    /// Place content on the start side.
+    #[default]
+    Start,
+    /// Center content in the row.
+    Center,
+    /// Place content on the end side.
+    End,
+}
+
+/// The decoration that surrounds marker content.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum MarkerVariant {
+    /// Show the content by itself.
+    #[default]
+    Plain,
+    /// Fill the free space with a line.
+    Separator,
+    /// Add a border below the row.
+    Border,
+}
+
+/// A named row that pairs an optional icon with a readable status.
+#[derive(Clone, Debug)]
+pub struct Marker {
+    name: Cow<'static, str>,
+    status_name: Cow<'static, str>,
+    alignment: MarkerAlignment,
+    variant: MarkerVariant,
+}
+
+impl Marker {
+    /// Set the marker name and the name of its status.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        status_name: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            status_name: status_name.into(),
+            alignment: MarkerAlignment::Start,
+            variant: MarkerVariant::Plain,
+        }
+    }
+
+    /// Set the logical content position and row decoration.
+    #[must_use]
+    pub const fn with_appearance(
+        mut self,
+        alignment: MarkerAlignment,
+        variant: MarkerVariant,
+    ) -> Self {
+        self.alignment = alignment;
+        self.variant = variant;
+        self
+    }
+
+    /// Render the status and the available icon. A custom icon replaces the loading indicator.
+    #[must_use]
+    pub fn render(
+        &self,
+        status: impl Into<HtmlText>,
+        icon: Option<Html>,
+        loading_indicator: Option<Html>,
+    ) -> Html {
+        let mut text = Html::view_element(
+            "Text",
+            vec![
+                ("id".into(), self.status_name.clone().into()),
+                ("class".into(), "marker-status".into()),
+            ],
+            false,
+        );
+        set_text(&mut text, status.into());
+        self.render_with_content(text, icon, loading_indicator)
+    }
+
+    /// Render a typed content slot such as a Shimmer or a caller-supplied label.
+    /// A custom icon replaces the loading indicator.
+    #[must_use]
+    pub fn render_with_content(
+        &self,
+        content: Html,
+        icon: Option<Html>,
+        loading_indicator: Option<Html>,
+    ) -> Html {
+        let alignment = match self.alignment {
+            MarkerAlignment::Start => "marker-start",
+            MarkerAlignment::Center => "marker-center",
+            MarkerAlignment::End => "marker-end",
+        };
+        let variant = match self.variant {
+            MarkerVariant::Plain => "marker-plain",
+            MarkerVariant::Separator => "marker-separator",
+            MarkerVariant::Border => "marker-border",
+        };
+        let mut view = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("axis".into(), "horizontal".into()),
+                (
+                    "class".into(),
+                    format!("marker {alignment} {variant}").into(),
+                ),
+            ],
+            false,
+        );
+        view.children.extend(icon.or(loading_indicator));
+        view.children.push(content);
+        view
+    }
+}
+
+pub(super) fn set_text(element: &mut Html, text: HtmlText) {
+    element.children.push(Html {
+        text: Some(text),
+        ..Html::new()
+    });
+}
+
+/// A named value in a bar chart.
+#[derive(Clone, Debug)]
+pub struct BarValue {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    value: i64,
+}
+
+impl BarValue {
+    /// Set the value name, visible label, and signed count.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>, value: i64) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            value,
+        }
+    }
+}
+
+/// A named horizontal bar chart with visible and accessible values.
+#[derive(Clone, Debug)]
+pub struct BarChart {
+    name: Cow<'static, str>,
+    summary_name: Cow<'static, str>,
+    summary: HtmlText,
+}
+
+impl BarChart {
+    /// Set the chart name and the readable summary.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        summary_name: impl Into<Cow<'static, str>>,
+        summary: impl Into<HtmlText>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            summary_name: summary_name.into(),
+            summary: summary.into(),
+        }
+    }
+
+    /// Render signed bars around zero and preserve their readable values.
+    #[must_use]
+    pub fn render(&self, values: &[BarValue]) -> Html {
+        let mut root = Html::view_element(
+            "Stack",
+            vec![("id".into(), self.name.clone().into())],
+            false,
+        );
+        let mut summary = Html::view_element(
+            "Text",
+            vec![("id".into(), self.summary_name.clone().into())],
+            false,
+        );
+        set_text(&mut summary, self.summary.clone());
+        let minimum = values.iter().map(|bar| bar.value).min().unwrap_or(0).min(0);
+        let maximum = values.iter().map(|bar| bar.value).max().unwrap_or(0).max(0);
+        for bar in values {
+            set_text(&mut summary, ". ".into());
+            set_text(&mut summary, bar.label.clone());
+            set_text(&mut summary, format!(": {}", bar.value).into());
+        }
+        root.children.push(summary);
+        if let Some(scale) = LinearScale::new(minimum as f64, maximum as f64) {
+            let marks = bar_marks(values, scale);
+            root.children
+                .push(drawing_surface(&self.name, DrawingFit::Stretch, marks));
+        }
+        let range = u128::from(minimum.unsigned_abs()) + u128::from(maximum.unsigned_abs());
+        for bar in values {
+            let mut row = Html::view_element("Stack", vec![], false);
+            let mut value =
+                Html::view_element("Text", vec![("id".into(), bar.name.clone().into())], false);
+            set_text(&mut value, bar.label.clone());
+            set_text(&mut value, format!(": {}", bar.value).into());
+            row.children.push(value);
+            if range != 0 {
+                let zero = u128::from(minimum.unsigned_abs()) * 10_000 / range;
+                let width = u128::from(bar.value.unsigned_abs()) * 10_000 / range;
+                let inset = if bar.value < 0 { zero - width } else { zero };
+                let color = if bar.value < 0 {
+                    "chart-bar-negative"
+                } else {
+                    "chart-bar-positive"
+                };
+                let mut track =
+                    Html::view_element("Stack", vec![("axis".into(), "horizontal".into())], false);
+                track
+                    .children
+                    .extend([bar_part(inset, "chart-bar-inset"), bar_part(width, color)]);
+                row.children.push(track);
+            }
+            root.children.push(row);
+        }
+        root
+    }
+}
+
+fn bar_marks(values: &[BarValue], scale: LinearScale) -> Vec<DrawingMark> {
+    let zero = scale.fraction(0.0).unwrap_or(0.0) as f32;
+    let count = values.len() as f32;
+    values
+        .iter()
+        .enumerate()
+        .filter_map(|(index, bar)| {
+            if bar.value == 0 {
+                return None;
+            }
+            let end = scale.fraction(bar.value as f64)? as f32;
+            let row = index as f32;
+            let top = (row + 0.2) / count;
+            let bottom = (row + 0.8) / count;
+            let color = if bar.value < 0 {
+                0xBC493AFF
+            } else {
+                0x3574B9FF
+            };
+            Some(polygon(
+                bar.name.to_string(),
+                color,
+                0.0,
+                &[[zero, top], [end, top], [end, bottom], [zero, bottom]],
+            ))
+        })
+        .collect()
+}
+
+pub(super) fn polygon(
+    name: String,
+    color: u32,
+    stroke_width: f32,
+    points: &[[f32; 2]],
+) -> DrawingMark {
+    let commands = points
+        .iter()
+        .enumerate()
+        .map(|(index, &point)| {
+            if index == 0 {
+                DrawingCommand::Move(point)
+            } else {
+                DrawingCommand::Line(point)
+            }
+        })
+        .chain(core::iter::once(DrawingCommand::Close))
+        .collect();
+    DrawingMark {
+        name,
+        color,
+        stroke_width,
+        commands,
+    }
+}
+
+pub(super) fn drawing_surface(name: &str, fit: DrawingFit, marks: Vec<DrawingMark>) -> Html {
+    let drawing = Drawing { fit, marks };
+    Html::view_element(
+        "DrawingSurface",
+        vec![
+            ("id".into(), format!("{name}-plot").into()),
+            ("width".into(), "100%".into()),
+            ("height".into(), "180".into()),
+            ("drawing".into(), drawing.to_attribute().into()),
+        ],
+        false,
+    )
+}
+
+pub(super) fn datum_mark(name: String, color: u32, [x, y]: [f32; 2]) -> DrawingMark {
+    let radius = 0.012;
+    polygon(
+        name,
+        color,
+        0.0,
+        &[
+            [(x - radius).max(0.0), y],
+            [x, (y - radius).max(0.0)],
+            [(x + radius).min(1.0), y],
+            [x, (y + radius).min(1.0)],
+        ],
+    )
+}
+
+fn bar_part(hundredths: u128, class: &'static str) -> Html {
+    Html::view_element(
+        "Stack",
+        vec![
+            (
+                "width".into(),
+                format!("{}.{:02}%", hundredths / 100, hundredths % 100).into(),
+            ),
+            ("class".into(), class.into()),
+        ],
+        false,
+    )
+}
+
+/// One axis in a radar chart, with a direction relative to the chart center.
+#[derive(Clone, Debug)]
+pub struct RadarAxis {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    direction: [f64; 2],
+    maximum: NonZeroU32,
+}
+
+impl RadarAxis {
+    /// Set an axis endpoint in the normalized chart coordinate range.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        direction: [f64; 2],
+        maximum: NonZeroU32,
+    ) -> Option<Self> {
+        if !direction
+            .iter()
+            .all(|component| (-1.0..=1.0).contains(component))
+            || direction
+                .iter()
+                .all(|component| component.classify() == core::num::FpCategory::Zero)
+        {
+            return None;
+        }
+        Some(Self {
+            name: name.into(),
+            label: label.into(),
+            direction,
+            maximum,
+        })
+    }
+}
+
+/// The values for one named radar series, in axis order.
+#[derive(Clone, Debug)]
+pub struct RadarSeries {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    values: Vec<u32>,
+}
+
+impl RadarSeries {
+    /// Set the stable series name, its display label, and the axis values.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        values: Vec<u32>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            values,
+        }
+    }
+}
+
+/// A radar chart with ordered axes and named series values.
+#[derive(Clone, Debug)]
+pub struct RadarChart {
+    name: Cow<'static, str>,
+    axes: Vec<RadarAxis>,
+}
+
+impl RadarChart {
+    /// Set the chart name and the order of its axes.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, axes: Vec<RadarAxis>) -> Self {
+        Self {
+            name: name.into(),
+            axes,
+        }
+    }
+
+    /// Find the series vertices in chart coordinates and clamp each value to its axis.
+    #[must_use]
+    pub fn vertices(&self, series: &RadarSeries) -> Vec<[f64; 2]> {
+        self.axes
+            .iter()
+            .zip(&series.values)
+            .map(|(axis, &value)| {
+                let maximum = axis.maximum.get();
+                let fraction = f64::from(value.min(maximum)) / f64::from(maximum);
+                axis.direction.map(|component| component * fraction)
+            })
+            .collect()
+    }
+
+    /// Render each axis value under its series so readers can compare the data without hover.
+    #[must_use]
+    pub fn render(&self, series: &[RadarSeries]) -> Html {
+        let mut root = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("class".into(), "chart-radar".into()),
+            ],
+            false,
+        );
+        let mut marks = Vec::new();
+        for (index, series) in series.iter().enumerate() {
+            let points = self
+                .vertices(series)
+                .into_iter()
+                .map(|[x, y]| {
+                    [
+                        ((x + 1.0) * 0.46 + 0.04) as f32,
+                        ((y + 1.0) * 0.46 + 0.04) as f32,
+                    ]
+                })
+                .collect::<Vec<_>>();
+            let colors = [0x3574B9FF, 0xBC493AFF, 0x2C7956FF, 0x8A58A9FF];
+            let color = colors[index % colors.len()];
+            if points.len() >= 3 {
+                marks.push(polygon(series.name.to_string(), color, 0.015, &points));
+            }
+            marks.extend(points.into_iter().zip(&self.axes).map(|(point, axis)| {
+                datum_mark(format!("{}-{}", series.name, axis.name), color, point)
+            }));
+        }
+        root.children
+            .push(drawing_surface(&self.name, DrawingFit::Contain, marks));
+        let mut summary = Html::view_element(
+            "Text",
+            vec![("id".into(), format!("{}-summary", self.name).into())],
+            false,
+        );
+        for series in series {
+            let mut row = Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), series.name.clone().into()),
+                    ("a11y_label".into(), series.label.clone()),
+                ],
+                false,
+            );
+            set_text(&mut summary, series.label.clone());
+            for (axis, value) in self.axes.iter().zip(&series.values) {
+                let name = format!("{}-{}", series.name, axis.name);
+                let mut point = Html::view_element("Text", vec![("id".into(), name.into())], false);
+                set_text(&mut point, axis.label.clone());
+                set_text(&mut point, format!(": {value}").into());
+                row.children.push(point);
+                set_text(&mut summary, ". ".into());
+                set_text(&mut summary, axis.label.clone());
+                set_text(&mut summary, format!(": {value}").into());
+            }
+            set_text(&mut summary, ". ".into());
+            root.children.push(row);
+        }
+        root.children.push(summary);
+        root
+    }
+}

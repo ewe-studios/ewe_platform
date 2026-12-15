@@ -1,0 +1,130 @@
+//! Verify public Explorer routes through the simulated desktop host.
+
+mod collection_viewports;
+mod desktop_review_details;
+mod desktop_review_layout;
+mod detail_shell;
+mod message_samples;
+mod owned_outcomes;
+mod sample_outcomes;
+mod sample_routes;
+mod settings_forms;
+
+use std::sync::Arc;
+
+use component_explorer::desktop_assets::{launch_assets, native_theme};
+use foundation_core::valtron::valtron_test;
+use foundation_ui_native::{
+    desktop::{px, size, DesktopView, HeadlessDesktop},
+    NativeCore, NativePlatform,
+};
+use foundation_ui_runtime::action::ActionRegistry;
+
+async fn catalog(server: bool) -> (DesktopView, Arc<NativeCore>) {
+    let ctx = foundation_core::env::host();
+    let core = if server {
+        component_explorer::server::app(ctx.clone()).expect("Install the Explorer server");
+        NativeCore::builder(
+            NativePlatform::Desktop,
+            foundation_core::env::host(),
+            ActionRegistry::new(),
+        )
+        .build_with_local_service(ctx, component_explorer::registry::<true>().unwrap())
+        .expect("Negotiate the desktop server connection")
+    } else {
+        component_explorer::install(&ctx);
+        NativeCore::builder(
+            NativePlatform::Desktop,
+            ctx,
+            component_explorer::registry::<false>().unwrap(),
+        )
+        .build()
+    };
+    let origin = if server { "server" } else { "host" };
+    let view = DesktopView::from_action(&core, format!("{origin}:component_catalog"))
+        .await
+        .expect("Open the registered catalog");
+    (view, core)
+}
+
+async fn explorer(server: bool) -> HeadlessDesktop {
+    let (view, core) = catalog(server).await;
+    HeadlessDesktop::open_with_launch(
+        view,
+        Some(core),
+        size(px(1320.), px(900.)),
+        native_theme().expect("Read the Explorer native styles"),
+        &launch_assets(),
+        !server,
+    )
+}
+
+fn type_into(explorer: &mut HeadlessDesktop, name: &str, keys: &str) {
+    assert!(explorer.focus_named(name), "Focus {name}");
+    for key in keys.chars() {
+        if key == ' ' {
+            explorer.press_key("space");
+        } else {
+            explorer.press_key(&key.to_string());
+        }
+    }
+    explorer.press_key("enter");
+}
+
+// WHY: An Image preview and its detail share one state.
+// WHAT: Filter, fail the preview picture, open its detail, retry, reset and return.
+#[valtron_test]
+async fn named_image_preview_carries_its_state_through_detail_and_back() {
+    for server in [false, true] {
+        let mut explorer = explorer(server).await;
+        assert!(explorer.enter_named("catalog-components"));
+        assert!(explorer.named_bounds("gallery-card-Button").is_some());
+        type_into(&mut explorer, "component-search", "image");
+        assert!(explorer.named_bounds("gallery-card-Button").is_none());
+        assert!(
+            explorer.named_bounds("gallery-card-Image").is_some(),
+            "Image card, server = {server}"
+        );
+        let path = explorer
+            .resolved_image_path("gallery-image-sample")
+            .expect("Resolve the exact registered image key in either mode");
+        assert!(path.ends_with("desktop-media/visits.png"));
+        assert!(explorer.enter_named("gallery-image-fail"));
+        assert!(explorer
+            .resolved_image_path("gallery-image-sample")
+            .is_none());
+        assert_eq!(
+            explorer.image_source("gallery-image-sample").as_deref(),
+            Some("/explorer-media/unavailable.png")
+        );
+        let chevron = explorer.named_bounds("Image").expect("Draw Image chevron");
+        let point = chevron.center();
+        explorer.pointer_press(point);
+        explorer.pointer_release(point);
+        assert_eq!(
+            explorer.image_source("image-sample").as_deref(),
+            Some("/explorer-media/unavailable.png")
+        );
+        assert!(explorer.enter_named("image-retry"));
+        assert_eq!(
+            explorer.image_source("image-sample").as_deref(),
+            Some("/explorer-media/visits.png")
+        );
+        assert!(explorer.enter_named("image-fail"));
+        assert!(explorer.enter_named("image-reset"));
+        assert_eq!(
+            explorer.image_source("image-sample").as_deref(),
+            Some("/explorer-media/visits.png")
+        );
+        assert!(explorer.enter_named("panel-back"));
+        assert_eq!(
+            explorer.named_value("component-search").as_deref(),
+            Some("image")
+        );
+        assert_eq!(explorer.focused_name().as_deref(), Some("Image"));
+        assert_eq!(
+            explorer.image_source("gallery-image-sample").as_deref(),
+            Some("/explorer-media/visits.png")
+        );
+    }
+}

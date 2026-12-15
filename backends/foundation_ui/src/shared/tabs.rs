@@ -1,5 +1,14 @@
 //! Keep a tab selected when the host moves it into an overflow menu.
 
+/// Mark a scroll region that keeps the keyboard focus in view.
+pub const REVEAL_TAB_FOCUS_CLASS: &str = "reveal-tab-focus";
+
+/// Marks a named view that remembers its desktop focus and viewport.
+pub const REMEMBERED_VIEW_CLASS: &str = "remembered-view";
+
+/// Marks a tab strip that adapts its overflow to the desktop viewport.
+pub const RESPONSIVE_TABS_CLASS: &str = "tabs-responsive";
+
 /// The active tab key in application state.
 #[derive(Clone, Debug)]
 pub struct TabState<T> {

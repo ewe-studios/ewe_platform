@@ -4,8 +4,12 @@
 mod action_transport;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use action_transport::HttpActionTransport;
+mod carousel;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod host;
+mod keyboard;
+mod modal;
+mod responsive_tabs;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod stream;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
@@ -25,6 +29,12 @@ pub use host::{
 ))]
 pub use host::{DesktopControl, DesktopReplyHold};
 
+#[cfg(all(
+    feature = "desktop-headless-tests",
+    any(target_os = "macos", target_os = "windows", target_os = "linux")
+))]
+pub use host::HeadlessDesktop;
+
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use stream::DesktopStreams;
 
@@ -32,6 +42,9 @@ use derive_more::{Display, Error};
 use foundation_ui_wire::{OwnedFrame, Platform, WireLimits};
 
 use crate::{CoreError, EventInput, NativeCore};
+pub use carousel::DesktopCarouselKey;
+pub use keyboard::{DesktopControlKey, DesktopPickerFocus};
+pub use modal::DesktopModalFocus;
 use view::DesktopUpdate;
 pub use view::{DesktopDirection, DesktopNode, DesktopView};
 

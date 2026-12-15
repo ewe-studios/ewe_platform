@@ -8,5 +8,6 @@ export enum EventId {
   CHANGE = 2,
   SUBMIT = 3,
   FOCUS = 4,
-  BLUR = 5
+  BLUR = 5,
+  SCROLL_VIEWPORT = 6
 }

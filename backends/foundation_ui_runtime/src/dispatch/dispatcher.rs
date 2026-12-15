@@ -103,6 +103,7 @@ impl Dispatcher {
                     connection.caps().platform,
                     root,
                 );
+                call.set_client_caps(connection.caps().clone());
                 call.child_caller = admission.child_caller;
                 invoke_in_context(call, entry.as_ref(), request)
                     .await

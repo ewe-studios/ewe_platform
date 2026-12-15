@@ -26,6 +26,13 @@ pub use crate::document::sessions::SessionConfig;
 
 const ASSETS: &str = "/assets/";
 const RUNTIME: &str = "foundation-ui-bootstrap.js";
+const CATALOG_BROWSER_ENTRY: &str = r"
+const mount = document.getElementById('application');
+await globalThis.FoundationUiBootstrap.createApp({
+    mount, view: 'explorer', initialRoute: '/catalog/frame'
+}).boot();
+mount.dataset.ready = 'true';
+";
 const BROWSER_ENTRY: &str = r"
 const mount = document.getElementById('application');
 await globalThis.FoundationUiBootstrap.createApp({ mount, view: 'explorer' }).boot();
@@ -38,6 +45,16 @@ type ServerError = Box<dyn std::error::Error + Send + Sync>;
 #[must_use]
 pub fn document(view: Html) -> Html {
     foundation_ui_http::document(view, "Component explorer", ASSETS, RUNTIME, BROWSER_ENTRY)
+}
+
+fn catalog_document(view: Html) -> Html {
+    foundation_ui_http::document(
+        view,
+        "Component explorer",
+        ASSETS,
+        RUNTIME,
+        CATALOG_BROWSER_ENTRY,
+    )
 }
 
 /// Render the case for the current web or native request.
@@ -93,8 +110,19 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
     app.router.at(
         "/",
         get(catalog
-            .with_document(document)
+            .with_document(catalog_document)
             .with_mounted_view(capture_native_mount)),
+    )?;
+    app.router.at(
+        "/catalog/frame",
+        get(move |ctx, request, connection| {
+            serve_view(ctx, request, connection, |request| async move {
+                let ctx = request.render_context();
+                catalog::initial_catalog_frame(&ctx)
+                    .map_err(|error| ViewError::Render(error.to_string()))?;
+                Ok(Response::frame(ctx))
+            })
+        }),
     )?;
     app.router
         .mount(ActionRegistryRouteHandler::new(crate::registry::<true>()?))?;
@@ -111,8 +139,16 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
     }
     mount_frame_cases(&mut app)?;
     for (path, content) in visuals::ASSETS {
+        let mime = if std::path::Path::new(path)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("svg"))
+        {
+            "image/svg+xml"
+        } else {
+            "image/png"
+        };
         app.router
-            .at(path, get(StaticAssetHandler::new(*content, "image/png")))?;
+            .at(path, get(StaticAssetHandler::new(*content, mime)))?;
     }
     for (name, contents) in BROWSER_MODULES {
         app.router.at(

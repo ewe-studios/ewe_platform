@@ -9,9 +9,10 @@ use atspi::{
     zbus::{
         connection::Builder, fdo::DBusProxy, names::BusName, proxy::CacheProperties, Connection,
     },
-    CoordType, Interface, Role,
+    CoordType, Interface, Role, State,
 };
 
+use super::super::CheckboxState;
 use super::{BoxError, ElementBounds, ElementObservation, ElementRole, WindowRequest};
 
 pub(super) struct Accessibility {
@@ -106,6 +107,7 @@ impl Accessibility {
                 Role::Image => ElementRole::Image,
                 Role::Entry => ElementRole::TextField,
                 Role::Button => ElementRole::Button,
+                Role::CheckBox => ElementRole::Checkbox,
                 _ => continue,
             };
             if selectors
@@ -241,10 +243,23 @@ async fn element(
     } else {
         None
     };
+    let state = if role == ElementRole::Checkbox {
+        let states = node.get_state().await?;
+        Some(if states.contains(State::Indeterminate) {
+            CheckboxState::Indeterminate
+        } else if states.contains(State::Checked) {
+            CheckboxState::Checked
+        } else {
+            CheckboxState::Unchecked
+        })
+    } else {
+        None
+    };
     Ok(ElementObservation {
         text,
         bounds,
         border: None,
+        state,
     })
 }
 

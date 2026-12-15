@@ -66,8 +66,9 @@ public enum ewe_ui_NodeKind: UInt16, Enum, Verifiable {
   case cancelButton = 24
   case drawingSurface = 25
   case searchInput = 26
+  case checkbox = 27
 
-  public static var max: ewe_ui_NodeKind { return .searchInput }
+  public static var max: ewe_ui_NodeKind { return .checkbox }
   public static var min: ewe_ui_NodeKind { return .unknown }
 }
 
@@ -98,8 +99,9 @@ public enum ewe_ui_PropId: UInt16, Enum, Verifiable {
   case id = 19
   case lang = 20
   case dir = 21
+  case indeterminate = 22
 
-  public static var max: ewe_ui_PropId { return .dir }
+  public static var max: ewe_ui_PropId { return .indeterminate }
   public static var min: ewe_ui_PropId { return .unknown }
 }
 

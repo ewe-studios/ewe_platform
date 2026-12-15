@@ -53,7 +53,11 @@ def accessible_window(pid):
 
 
 def named_elements(window, selectors):
-    role_names = {"text": Atspi.Role.LABEL, "image": Atspi.Role.IMAGE}
+    role_names = {
+        "text": Atspi.Role.LABEL,
+        "image": Atspi.Role.IMAGE,
+        "checkbox": Atspi.Role.CHECK_BOX,
+    }
     roles = {selector["id"]: role_names[selector["role"]] for selector in selectors}
     matches = {}
     pending = list(children(window))
@@ -179,6 +183,15 @@ def observation(request, window, elements):
                 "x": rect.x, "y": rect.y, "width": rect.width, "height": rect.height
             },
         }
+        if selector["role"] == "checkbox":
+            states = node.get_state_set()
+            if states.contains(Atspi.StateType.INDETERMINATE):
+                state = "indeterminate"
+            elif states.contains(Atspi.StateType.CHECKED):
+                state = "checked"
+            else:
+                state = "unchecked"
+            observed[identifier]["state"] = state
     change = request["text_change"]
     if change is not None and observed.get(change["id"], {}).get("text") in (
         None, change["previous"]
@@ -208,33 +221,63 @@ def select_native_window(windows, pid, window_id):
     return candidates[0] if candidates else None
 
 
-def observe_window(pid, request, window):
+def observe_window(pid, request, window, apply_steps=False):
     accessible = accessible_window(pid)
     if accessible is None:
-        return None, f"Window {window.id} has no accessibility window"
+        return None, f"Window {window.id} has no accessibility window", False
     accessible_title = accessible.get_name()
     if accessible_title != window.title:
-        return None, f"Window title {window.title!r} differs from {accessible_title!r}"
+        return None, f"Window title {window.title!r} differs from {accessible_title!r}", False
     elements = named_elements(accessible, request["required"] + request["absent"])
+    if apply_steps:
+        perform_steps(request, accessible, elements)
+        return None, "Applied the requested input steps", True
     found = observation(request, window, elements)
     if found is None:
-        return None, f"Window {window.id} exposes {describe_elements(elements)}"
+        return None, f"Window {window.id} exposes {describe_elements(elements)}", False
     if not (request["pixels"] or request["capture"]):
-        return found, ""
+        return found, "", False
     if not window.focused:
-        return None, f"Window {window.id} is not in the foreground for capture"
+        return None, f"Window {window.id} is not in the foreground for capture", False
     png = screenshot(window)
     if not matches_pixels(png, request["pixels"]):
-        return None, f"Window {window.id} does not match the requested pixels"
+        return None, f"Window {window.id} does not match the requested pixels", False
     if request["capture"] and not request["pixels"] and single_color(png):
-        return None, f"Window {window.id} has not painted its first frame"
+        return None, f"Window {window.id} has not painted its first frame", False
     if request["capture"]:
         with Image.open(BytesIO(png)) as image:
             if image.format != "PNG":
                 raise ValueError("Window capture did not produce a PNG")
             image.verify()
         Path(request["capture"]).write_bytes(png)
-    return found, ""
+    return found, "", False
+
+
+def named_element(window, identifier):
+    matches = []
+    pending = list(children(window))
+    while pending:
+        node = pending.pop()
+        pending.extend(children(node))
+        if node.get_accessible_id() == identifier:
+            matches.append(node)
+    if len(matches) > 1:
+        raise ValueError(f"More than one accessibility element has identifier {identifier!r}")
+    return matches[0] if matches else None
+
+
+def perform_steps(request, accessible, elements):
+    """Apply named input steps before checking the resulting accessibility state."""
+    for step in request["steps"]:
+        if step["kind"] == "press":
+            node = elements.get(step["id"]) or named_element(accessible, step["id"])
+            if node is None:
+                raise ValueError(f"Input target {step['id']!r} is not a required named element")
+            actions = node.get_action_iface()
+            if actions is None or not actions.do_action(0):
+                raise ValueError(f"Input target {step['id']!r} did not perform its action")
+        else:
+            raise ValueError(f"Unsupported input step {step['kind']!r}")
 
 
 def observe(pid, request):
@@ -244,16 +287,27 @@ def observe(pid, request):
         raise RuntimeError("Cannot connect to the Linux accessibility bus")
     deadline = time.monotonic() + request["timeout_millis"] / 1000
     latest = "The process has no visible window"
+    steps_applied = not request["steps"]
     while time.monotonic() < deadline:
         try:
             native = select_native_window(windows, pid, request["window"])
             if native is not None:
-                found, latest = observe_window(pid, request, native)
+                apply_steps = not steps_applied
+                found, latest, steps_performed = observe_window(
+                    pid, request, native, apply_steps
+                )
+                if steps_performed:
+                    steps_applied = True
+                    continue
                 if found is not None:
                     return found
         except subprocess.CalledProcessError as error:
+            if not steps_applied:
+                raise
             latest = f"{error}: {error.stderr.decode(errors='replace').strip()}"
         except (GLib.Error, subprocess.TimeoutExpired) as error:
+            if not steps_applied:
+                raise
             latest = str(error)
         time.sleep(0.05)
     raise TimeoutError(latest)

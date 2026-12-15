@@ -1,6 +1,91 @@
 //! Keep collection selection by row key while bounded pages move.
 
-use core::num::NonZeroUsize;
+use core::{fmt, num::NonZeroUsize, str::FromStr};
+
+/// Marks a measured viewport with a vertical scrollbar.
+pub const SCROLLBAR_VERTICAL_CLASS: &str = "scrollbar-vertical";
+/// Marks a measured viewport with a horizontal scrollbar.
+pub const SCROLLBAR_HORIZONTAL_CLASS: &str = "scrollbar-horizontal";
+/// Marks a measured viewport with scrollbars on both axes.
+pub const SCROLLBAR_BOTH_CLASS: &str = "scrollbar-both";
+/// Place the horizontal scrollbar above the content.
+pub const SCROLLBAR_TOP_CLASS: &str = "scrollbar-top";
+/// Place the vertical scrollbar to the left of the content.
+pub const SCROLLBAR_LEFT_CLASS: &str = "scrollbar-left";
+
+/// Keep the current named row at its viewport position across desktop frame updates.
+pub const PRESERVE_VIEWPORT_CLASS: &str = "preserve-viewport";
+
+/// Render a bounded range against a larger desktop scroll region.
+pub const VIRTUAL_VIEWPORT_CLASS: &str = "virtual-viewport-";
+
+/// Move a named desktop scroll region to an application-selected row.
+pub const VIRTUAL_JUMP_CLASS: &str = "virtual-jump-";
+
+/// A nonempty half-open range of rows requested by a list viewport.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct VirtualListViewport {
+    first: usize,
+    end: usize,
+}
+
+impl VirtualListViewport {
+    /// Create a range from its first row and exclusive end.
+    #[must_use]
+    pub const fn new(first: usize, end: usize) -> Option<Self> {
+        if first < end {
+            Some(Self { first, end })
+        } else {
+            None
+        }
+    }
+
+    /// Return the first row in the range.
+    #[must_use]
+    pub const fn first(self) -> usize {
+        self.first
+    }
+
+    /// Return the exclusive end of the range.
+    #[must_use]
+    pub const fn end(self) -> usize {
+        self.end
+    }
+}
+
+/// The desktop action did not contain a valid viewport range.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct InvalidVirtualListViewport;
+
+impl fmt::Display for InvalidVirtualListViewport {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Expected a nonempty virtual list viewport range")
+    }
+}
+
+impl core::error::Error for InvalidVirtualListViewport {}
+
+impl fmt::Display for VirtualListViewport {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}", self.first, self.end)
+    }
+}
+
+impl FromStr for VirtualListViewport {
+    type Err = InvalidVirtualListViewport;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        let (first, end) = value.split_once(':').ok_or(InvalidVirtualListViewport)?;
+        if !first.bytes().all(|byte| byte.is_ascii_digit())
+            || !end.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            return Err(InvalidVirtualListViewport);
+        }
+        let first = first.parse().map_err(|_| InvalidVirtualListViewport)?;
+        let end = end.parse().map_err(|_| InvalidVirtualListViewport)?;
+        Self::new(first, end).ok_or(InvalidVirtualListViewport)
+    }
+}
 
 /// Selection and presentation state for one collection.
 #[derive(Clone, Copy, Debug)]

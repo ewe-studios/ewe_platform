@@ -2,6 +2,33 @@
 
 #![cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 
+#[cfg(feature = "desktop-headless-tests")]
+mod calendar_colors;
+#[cfg(feature = "desktop-headless-tests")]
+mod catalog_actions;
+mod collection_catalog;
+mod collection_input;
+mod collections;
+mod content;
+#[cfg(feature = "desktop-headless-tests")]
+mod date_picker;
+mod dialog;
+#[cfg(feature = "desktop-headless-tests")]
+mod editor_input;
+mod fields;
+#[cfg(feature = "desktop-headless-tests")]
+mod forms_keyboard;
+#[cfg(feature = "desktop-headless-tests")]
+mod interrupt_catalog;
+mod messages;
+#[cfg(feature = "desktop-headless-tests")]
+mod overlay_triggers;
+mod overlays;
+#[cfg(feature = "desktop-headless-tests")]
+mod server_dialog;
+#[cfg(feature = "desktop-headless-tests")]
+mod virtual_list;
+
 use foundation_core::valtron::valtron_test;
 use foundation_ui_native::{
     desktop::{DesktopDirection, DesktopError, DesktopView},
@@ -253,4 +280,120 @@ fn text_property(id: u32, prop: PropId, text: &str) -> OperationT {
     let mut operation = OperationT::default();
     operation.ui = UiOperationT::SetProp(Box::new(row));
     operation
+}
+
+struct DesktopSearchView;
+
+#[foundation_ui_runtime::view_defaults(name = "desktop_search_contract")]
+impl RenderPlatform for DesktopSearchView {
+    async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
+        index_content(
+            ctx,
+            html! {
+                <Stack>
+                    <SearchInput id="find" a11y_label="Find components" placeholder="Find"
+                                 value="Checkbox" on:change={DesktopSearchView}/>
+                </Stack>
+            },
+        )
+        .await
+    }
+}
+
+// WHY: The component catalog starts with a search field.
+// WHAT: Keep its portable name, value, placeholder, and change action.
+#[valtron_test]
+async fn desktop_mounts_a_named_search_field() {
+    let mut actions = ActionRegistry::new();
+    actions
+        .register(DesktopSearchView)
+        .expect("Register the view");
+    let ctx = foundation_core::env::host();
+    ctx.store(ViewIds::default());
+    let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+    let bytes = core
+        .open_index::<DesktopSearchView>()
+        .await
+        .expect("Open the search view");
+    let limits = WireLimits::default();
+    let frame = OwnedFrame::new(bytes, &limits).expect("Verify the search frame");
+    let view = DesktopView::from_frame(&frame, &limits).expect("Mount the search frame");
+    let [field] = view.root().children() else {
+        panic!("Expected one search field");
+    };
+    assert_eq!(field.kind(), NodeKind::SEARCH_INPUT);
+    assert_eq!(field.name(), Some("find"));
+    assert_eq!(field.label(), Some("Find components"));
+    assert_eq!(field.placeholder(), Some("Find"));
+    assert_eq!(field.value(), Some("Checkbox"));
+    assert_eq!(field.change_action(), Some("host:desktop_search_contract"));
+}
+
+// WHY: An idempotent action can succeed without changing the mounted view.
+// WHAT: Apply an empty reply and still require a complete initial view.
+#[test]
+fn desktop_accepts_an_empty_reply_for_a_mounted_view() {
+    let limits = WireLimits::default();
+    let frame = desktop_frame([], &limits);
+    assert!(DesktopView::from_frame(&frame, &limits).is_err());
+
+    let mut view = sample_view(&limits);
+    view.apply_frame(&frame, &limits)
+        .expect("Accept the empty action reply");
+    let [text] = view.root().children() else {
+        panic!("Expected the mounted text");
+    };
+    assert_eq!(text.text(), Some("Notes"));
+}
+
+struct DesktopCancelView;
+
+#[foundation_ui_runtime::view_defaults(name = "desktop_cancel_contract")]
+impl RenderPlatform for DesktopCancelView {
+    async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
+        index_content(
+            ctx,
+            html! {
+                <Stack>
+                    <Modal id="confirm" a11y_label="Confirm">
+                        <CancelButton id="dismiss" value="keep-editing"
+                                      on:tap={DesktopCancelView}>Keep editing</CancelButton>
+                    </Modal>
+                </Stack>
+            },
+        )
+        .await
+    }
+}
+
+// WHY: A desktop dialog needs to bind its public cancel control.
+// WHAT: Mount the cancel control and verify its named tap action.
+#[valtron_test]
+async fn desktop_mounts_a_cancel_button_with_a_tap_binding() {
+    let mut actions = ActionRegistry::new();
+    actions
+        .register(DesktopCancelView)
+        .expect("Register the dialog view");
+    let ctx = foundation_core::env::host();
+    ctx.store(ViewIds::default());
+    let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+    let bytes = core
+        .open_index::<DesktopCancelView>()
+        .await
+        .expect("Open the dialog view");
+    let limits = WireLimits::default();
+    let frame = OwnedFrame::new(bytes, &limits).expect("Verify the dialog frame");
+    let view = DesktopView::from_frame(&frame, &limits).expect("Mount the dialog frame");
+    let [dialog] = view.root().children() else {
+        panic!("Expected one dialog");
+    };
+    let [cancel] = dialog.children() else {
+        panic!("Expected one cancel button");
+    };
+    assert_eq!(cancel.kind(), NodeKind::CANCEL_BUTTON);
+    assert_eq!(cancel.name(), Some("dismiss"));
+    let (reference, event) = cancel.tap_action().expect("Offer the cancel action");
+    assert_eq!(reference, "host:desktop_cancel_contract");
+    assert_eq!(event.event_name, "tap");
+    assert_eq!(event.value, "keep-editing");
 }

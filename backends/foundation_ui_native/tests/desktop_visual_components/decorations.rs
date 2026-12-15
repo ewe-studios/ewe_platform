@@ -1,0 +1,248 @@
+//! Measure the native layout of status and navigation controls.
+
+use foundation_core::valtron::valtron_test;
+use foundation_ui::components::{
+    language::LayoutDirection,
+    navigation::{NavigationTab, Sidebar, SidebarMode, StatusBar},
+    visuals::{Badge, BadgeContent},
+    Button, Tab,
+};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use foundation_ui_runtime::html;
+use gpui::Pixels;
+
+use super::mount;
+
+fn close(actual: Pixels, expected: Pixels) {
+    assert!(
+        actual >= expected - px(1.) && actual <= expected + px(1.),
+        "expected {expected:?}, got {actual:?}"
+    );
+}
+
+// WHY: An unread badge must occupy the logical top end of its action.
+// WHAT: Measure both directions and activate the attached button at the indicator.
+#[valtron_test]
+async fn desktop_badge_overlays_the_logical_end_without_intercepting_the_action() {
+    for direction in [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft] {
+        let button = Button::new("badge-inbox", "Inbox", "host:visual_fixture_open_inbox")
+            .with_utility_classes("w-32")
+            .render(true);
+        let badge = Badge::new("inbox-unread", "103 unread messages").render(
+            button,
+            BadgeContent::Count {
+                value: 103,
+                maximum: 99,
+            },
+        );
+        let fixture = direction.apply(html! { <Stack>{badge}</Stack> }, "en");
+        let (core, view) = mount(fixture).await;
+        let tree = HeadlessDesktop::accessibility_tree(view.clone()).unwrap();
+        assert!(tree.contains("103 unread messages"));
+        assert!(tree.contains("Inbox"));
+        let mut host = HeadlessDesktop::open_with_core(view, Some(core), size(px(400.), px(220.)));
+        let button = host.named_bounds("badge-inbox").unwrap();
+        let badge = host.named_bounds("inbox-unread").unwrap();
+        close(badge.origin.y, button.origin.y);
+        if direction == LayoutDirection::LeftToRight {
+            close(badge.right(), button.right());
+        } else {
+            close(badge.origin.x, button.origin.x);
+        }
+        assert!(button.contains(&badge.center()));
+        host.pointer_press(badge.center());
+        host.pointer_release(badge.center());
+        assert_eq!(
+            host.named_text("inbox-result").as_deref(),
+            Some("Inbox open")
+        );
+    }
+}
+
+// WHY: The main status reads in the correct place as optional regions change.
+// WHAT: Measure asymmetric content and all four combinations in both directions.
+#[valtron_test]
+async fn desktop_status_bar_aligns_the_center_for_each_logical_slot_combination() {
+    for direction in [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft] {
+        for (start, end) in [(true, true), (true, false), (false, true), (false, false)] {
+            let bar = StatusBar::new("measured-status").render(
+                start.then(|| html! { <Text id="status-start" width="128">Start</Text> }),
+                Some(html! { <Text id="status-center" width="56">Saved</Text> }),
+                end.then(|| html! { <Text id="status-end" width="72">End</Text> }),
+            );
+            let fixture = direction.apply(html! { <Stack>{bar}</Stack> }, "en");
+            let (_, view) = mount(fixture).await;
+            let host = HeadlessDesktop::open(view, size(px(420.), px(120.)));
+            let bar = host.named_bounds("measured-status").unwrap();
+            let center = host.named_bounds("status-center").unwrap();
+            let start = host.named_bounds("status-start");
+            let end = host.named_bounds("status-end");
+            let is_ltr = direction == LayoutDirection::LeftToRight;
+            match (start, end, is_ltr) {
+                (Some(start), Some(end), true) => {
+                    close(start.origin.x, bar.origin.x);
+                    close(end.right(), bar.right());
+                    close(center.center().x, (start.right() + end.origin.x) / 2.);
+                }
+                (Some(start), Some(end), false) => {
+                    close(start.right(), bar.right());
+                    close(end.origin.x, bar.origin.x);
+                    close(center.center().x, (end.right() + start.origin.x) / 2.);
+                }
+                (Some(_), None, true) | (None, _, false) => close(center.right(), bar.right()),
+                (Some(_), None, false) | (None, _, true) => close(center.origin.x, bar.origin.x),
+            }
+        }
+    }
+}
+
+// WHY: Compact navigation leaves more room while keeping the same selected route.
+// WHAT: Compare three sidebar modes and activate the compact route by its existing name.
+#[valtron_test]
+async fn desktop_sidebar_compaction_releases_width_and_keeps_the_named_route() {
+    let mut expanded = None;
+    for (mode, collapsed) in [
+        (SidebarMode::Compact, false),
+        (SidebarMode::Compact, true),
+        (SidebarMode::Offcanvas, true),
+        (SidebarMode::Fixed, true),
+    ] {
+        let sidebar = Sidebar::new(
+            "measured-sidebar",
+            mode,
+            Button::new(
+                "sidebar-switch",
+                "Expand sidebar",
+                "host:visual_fixture_open_inbox",
+            ),
+        );
+        let route = NavigationTab::new(
+            "notes",
+            Tab::new(
+                "measured-notes",
+                "Workspace research notes",
+                "host:visual_fixture_open_inbox",
+            ),
+        );
+        let sidebar = sidebar.render(collapsed, "notes", &[route]);
+        let fixture = html! { <Stack axis="horizontal">{sidebar}<Text>Editor</Text></Stack> };
+        let (core, view) = mount(fixture).await;
+        let tree = HeadlessDesktop::accessibility_tree(view.clone()).unwrap();
+        let mut host = HeadlessDesktop::open_with_core(view, Some(core), size(px(420.), px(180.)));
+        let width = host.named_bounds("measured-sidebar").unwrap().size.width;
+        match (mode, collapsed) {
+            (SidebarMode::Compact, false) => expanded = Some(width),
+            (SidebarMode::Compact, true) => {
+                assert!(width < expanded.unwrap());
+                assert!(tree.contains("Workspace research notes"));
+                assert!(host.focus_named("measured-notes"));
+                host.press_key("enter");
+                assert_eq!(
+                    host.named_text("inbox-result").as_deref(),
+                    Some("Inbox open")
+                );
+            }
+            (SidebarMode::Offcanvas, true) => {
+                assert!(width < expanded.unwrap());
+                assert!(host.named_bounds("measured-notes").is_none());
+                assert!(host.focus_named("sidebar-switch"));
+            }
+            (SidebarMode::Fixed, true) => {
+                close(width, expanded.unwrap());
+                assert!(host.named_bounds("measured-notes").is_some());
+                assert!(host.named_bounds("sidebar-switch").is_none());
+            }
+            _ => unreachable!(),
+        }
+    }
+}
+
+// WHY: A status remains readable with or without decorative motion.
+// WHAT: Measure logical alignment and compare active and static painted frames.
+#[valtron_test]
+async fn desktop_marker_aligns_and_honors_reduced_motion() {
+    use foundation_ui::components::{
+        overlays::{Shimmer, Spinner},
+        visuals::{Marker, MarkerAlignment, MarkerVariant},
+    };
+    use std::time::Duration;
+
+    let mut shimmer = Shimmer::new("download-status", "Downloading project files");
+    assert!(shimmer.replay());
+    let loading = Marker::new("loading-download", "download-status")
+        .with_appearance(MarkerAlignment::Center, MarkerVariant::Separator)
+        .render_with_content(
+            shimmer.render(),
+            None,
+            Some(
+                Spinner::new("download-spinner", "Working")
+                    .compact()
+                    .render(),
+            ),
+        );
+    let plain = Marker::new("plain-marker", "plain-status")
+        .with_appearance(MarkerAlignment::Start, MarkerVariant::Plain)
+        .render("Ready", None, None);
+    let border = Marker::new("border-marker", "border-status")
+        .with_appearance(MarkerAlignment::End, MarkerVariant::Border)
+        .render("Ready", None, None);
+    let group = html! { <Stack>{plain}{loading}{border}</Stack> };
+    let (_, view) = mount(group).await;
+    let tree = HeadlessDesktop::accessibility_tree(view.clone()).unwrap();
+    assert!(tree.contains("Downloading project files"));
+    let mut host = HeadlessDesktop::open(view, size(px(360.), px(150.)));
+    let plain = host.named_bounds("plain-marker").unwrap();
+    let start = host.named_bounds("plain-status").unwrap();
+    let separator = host.named_bounds("loading-download").unwrap();
+    let status = host.named_bounds("download-status").unwrap();
+    let spinner = host.named_bounds("download-spinner").unwrap();
+    let border = host.named_bounds("border-marker").unwrap();
+    let end = host.named_bounds("border-status").unwrap();
+    close(
+        separator.center().x,
+        (spinner.origin.x + status.right()) / 2.,
+    );
+    close(start.origin.x, plain.origin.x);
+    close(end.right(), border.right());
+    let scale = host.scale_factor();
+    let quads = host.painted_quads();
+    assert!(
+        quads
+            .iter()
+            .filter(|quad| quad.bounds.size.height == px(1.).scale(scale))
+            .count()
+            >= 2
+    );
+    assert!(
+        quads.iter().any(|quad| {
+            quad.bounds.bottom() == border.scale(scale).bottom()
+                && quad.bounds.size.height == px(1.).scale(scale)
+                && quad.bounds.size.width == border.scale(scale).size.width
+        }),
+        "expected a bottom line within {border:?}",
+    );
+
+    let painted = |host: &mut HeadlessDesktop, area: gpui::Bounds<Pixels>| {
+        let area = area.scale(scale);
+        host.painted_quads()
+            .into_iter()
+            .filter(|quad| area.contains(&quad.bounds.center()))
+            .map(|quad| (quad.bounds, quad.background))
+            .collect::<Vec<_>>()
+    };
+    let initial_sweep = painted(&mut host, status);
+    let initial_spinner = painted(&mut host, spinner);
+    host.advance_animation(Duration::from_millis(200));
+    assert_ne!(painted(&mut host, status), initial_sweep);
+    assert_ne!(painted(&mut host, spinner), initial_spinner);
+    host.set_reduce_motion(true);
+    let still_sweep = painted(&mut host, status);
+    let still_spinner = painted(&mut host, spinner);
+    host.advance_animation(Duration::from_millis(200));
+    assert_eq!(painted(&mut host, status), still_sweep);
+    assert_eq!(painted(&mut host, spinner), still_spinner);
+    assert_eq!(
+        host.named_text("download-status").as_deref(),
+        Some("Downloading project files")
+    );
+}

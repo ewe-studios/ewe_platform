@@ -14,6 +14,21 @@
 //! for static markup (e.g. `separator`). Reactive components take
 //! `&Context` + `&SharedInstructionReceiver` and wire effects/bindings.
 
+//! ## Render a vertical separator
+//!
+//! ```
+//! use foundation_ui::web::separator::Orientation;
+//! use foundation_ui::web::{separator, SeparatorConfig};
+//!
+//! let control = separator(SeparatorConfig {
+//!     orientation: Orientation::Vertical,
+//!     ..SeparatorConfig::default()
+//! });
+//! assert!(control.attributes.iter().any(|(name, value)| {
+//!     name.name() == Some("aria-orientation") && value.as_ref() == "vertical"
+//! }));
+//! ```
+
 // Machinery modules
 pub mod behaviour;
 pub mod field_state;

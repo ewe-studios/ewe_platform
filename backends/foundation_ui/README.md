@@ -3,6 +3,8 @@
 Use `foundation_ui::shared::ui_base` for component rules that run on any host.
 Enable the `web` feature and use `foundation_ui::web` to render browser controls.
 Enable `gpui-inspection` to [inspect a desktop window](docs/gpui-inspection.md) in a test.
+Use `foundation_ui::web` with the `web` feature for browser compatibility imports.
+See the [former browser package changelog](doc/browser-components-changelog.md) for release history.
 
 ## Why
 

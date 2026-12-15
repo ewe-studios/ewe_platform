@@ -1,4 +1,4 @@
-//! Keep each explorer document and its current case together.
+//! Keep Explorer navigation and separate demonstration and workflow state.
 
 use std::{
     borrow::Cow,
@@ -15,11 +15,13 @@ use foundation_ui_runtime::{
 use foundation_ui_wire::{ErrorCode, MountSurface};
 
 use crate::{
+    catalog::{Section, StoryCategory},
     collection::Collection,
     interrupt::Interruption,
     language::{self, LanguageCase, LanguageState},
     message::Message,
     order::Order,
+    panels,
     settings::Settings,
     visuals::Visuals,
     workspace::Workspace,
@@ -80,6 +82,17 @@ pub(super) enum CaseState {
 }
 
 pub(super) struct Document {
+    pub(super) section: Section,
+    pub(super) component_search: String,
+    pub(super) panel_search: String,
+    pub(super) category: Option<panels::Category>,
+    pub(super) category_open: bool,
+    pub(super) story_search: String,
+    pub(super) story_category: Option<StoryCategory>,
+    pub(super) story_category_open: bool,
+    pub(super) selected_panel: Option<&'static str>,
+    pub(super) panel_state: panels::State,
+    pub(super) panel_open: bool,
     pub(super) case: CaseState,
     pub(super) selected_locale: Option<Locale>,
     pub(super) mount: Option<MountedView>,
@@ -90,6 +103,17 @@ pub(super) struct Document {
 impl Document {
     fn new(case: LanguageCase) -> Self {
         Self {
+            section: Section::default(),
+            component_search: String::new(),
+            panel_search: String::new(),
+            category: None,
+            category_open: false,
+            story_search: String::new(),
+            story_category: None,
+            story_category_open: false,
+            selected_panel: None,
+            panel_state: panels::State::default(),
+            panel_open: false,
             case: CaseState::Language(LanguageState::new(case)),
             selected_locale: None,
             mount: None,
@@ -119,7 +143,12 @@ impl Document {
 
     pub(super) fn check_event<T>(&self, name: &str, event: &Interaction<T>) -> ActionResult {
         let mount = self.mounted_view()?;
-        if mount.owns_event(name, event) || (event.event_name.is_empty() && mount.contains(name)) {
+        let from_related_story =
+            self.panel_open && mount.owns_event(&format!("related-{name}"), event);
+        if mount.owns_event(name, event)
+            || from_related_story
+            || (event.event_name.is_empty() && mount.contains(name))
+        {
             Ok(())
         } else {
             Err(input_error("The explorer control is no longer active"))
@@ -205,6 +234,10 @@ pub(super) const fn origin<const SERVER: bool>() -> Origin {
 pub(super) fn render_context(ctx: &Context, state: &Document) -> Context {
     let snapshot = ctx.inner().fork();
     snapshot.store(state.render_language());
+    snapshot.store(ctx.platform());
+    if let Some(caps) = ctx.client_caps() {
+        snapshot.store(caps.clone());
+    }
     Context::for_render_on_platform(snapshot, ctx.surface(), ctx.platform())
 }
 

@@ -419,3 +419,46 @@ The [browser lockfile](https://github.com/ewe-studios/ewe_platform/issues/2318) 
 The [linked manifest](https://github.com/ewe-studios/ewe_platform/issues/2319) keeps one local patch for the signed timestamp reader.
 The Mac prepares the pinned Firecracker source. All 46 nested lockfiles pass the repository check.
 Windows still needs a new run for both files-first cases.
+
+## Native Settings and Forms acceptance
+
+The desktop test opens the shared cases in the window that it owns.
+It sends Enter to the enabled switch and checks the native accessibility count after each change.
+The two locked cases keep zero changes. The test also checks reset.
+The form checks type into the named fields in the same window. They submit invalid and corrected quantities.
+The test compares both draft values through the native accessibility service.
+
+The macOS test executable links with Settings and Forms. Strict Explorer Clippy passes for both cases.
+Dark Tower passes all four Settings cases and three Forms cases in Local and Server on isolated X11 and Wayland.
+The live macOS, Windows, and mobile cases remain open.
+See the [native acceptance results](checks/native-settings-forms/progress.md).
+The component library also compiles for the Apple simulator, Android and WebAssembly.
+The usage guide now links new applications to the named controls and keeps the legacy browser examples available.
+The legacy export example passes its Rust documentation test.
+
+## Explorer demonstration plan
+
+The owner agrees to keep eight stories and add 84 demonstrations.
+On 14 December 2026 the owner answers “yes” to approval of the [plan](stories/04-navigate/plans/01-outcome-explorer.md) and implementation.
+Commit `84d89d418` contains the reviewed plan and layouts. Work starts with navigation and Checkbox.
+The proposal preserves 28 workflow cases. No new panel has a verification result from this review.
+
+## Interactive Explorer gallery
+
+Components opens first with six interactive previews. Stories keeps the 28 existing workflow cases.
+The 84 entries in the reference inventory define the planned demonstration coverage.
+Chromium on macOS runs all six previews in Server mode. The desktop and phone captures show light and dark appearances.
+The browser restores focus to the selected card. At phone width, both return paths preserve the 173-pixel scroll offset.
+The 30 reference frame checks pass on macOS. They cover the legacy Android vocabulary notice and existing language navigation.
+All 19 registered Chromium acceptance checks pass in Server and Local delivery.
+See the [gallery captures](design/component-explorer.md#verified-browser-gallery) and [launch guide](../../backends/foundation_ui/examples/component_explorer/README.md#try-a-component).
+The macOS Local host mounts all six previews after the card Button becomes a leaf.
+Android Server opens the interactive gallery on the emulator with a current source library.
+Native adaptive layout, focus, scroll, and remaining platform checks are open.
+[Native adaptive layout issue #2338](https://github.com/ewe-studios/ewe_platform/issues/2338)
+
+## Track Explorer coverage by variant
+
+The [coverage checklist](checks/explorer-coverage/README.md) tracks all 84 panel keys and 28 workflow routes.
+It maps 385 reference sections, 15 directly composed panels, and 38 Chart cards.
+The first checks cover the verified Calendar and Button differences. Each row remains open until it has matching behavior and visual evidence.

@@ -1,6 +1,6 @@
 use foundation_browser::Page;
 
-use super::browser::{capture, click, local_app, read, run_browser, wait_until_ready};
+use super::browser::{capture, click, local_app, open_story, read, run_browser, wait_until_ready};
 
 fn selected(page: &Page<'_>, name: &str) {
     let row = page.locator(&format!("#{name}"));
@@ -88,7 +88,7 @@ fn collection_cases_use_the_installed_web_application() {
         check_cases(page, "local", |page, case| {
             page.goto(address).unwrap();
             wait_until_ready(page);
-            click(page, case);
+            open_story(page, case);
         });
     });
 }

@@ -249,7 +249,7 @@ fn table_slices_each_column_data_type() {
 
 #[test]
 fn writer_defaults_and_capabilities_match_current_vocabulary() {
-    use foundation_ui_wire::vocab::VOCABULARY_VERSION;
+    use foundation_ui_wire::vocab::{MOBILE_VOCABULARY_VERSION, VOCABULARY_VERSION};
 
     let config = WriterConfig::default();
     assert_eq!(config.table_rows(), 8192);
@@ -268,7 +268,7 @@ fn writer_defaults_and_capabilities_match_current_vocabulary() {
         ClientCaps {
             platform: Platform::Ios,
             mount: MountSurface::Native,
-            vocabulary_version: VOCABULARY_VERSION
+            vocabulary_version: MOBILE_VOCABULARY_VERSION
         }
     );
 }

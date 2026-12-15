@@ -2,7 +2,7 @@ use foundation_browser::Page;
 use foundation_core::valtron::block_on_future_scoped;
 
 use super::browser::{
-    capture, click, local_app, read, run_browser, wait_until_ready, POLL, TIMEOUT,
+    capture, click, local_app, open_story, read, run_browser, wait_until_ready, POLL, TIMEOUT,
 };
 
 fn check_messages(page: &Page<'_>, mode: &str, open: impl Fn(&Page<'_>, &str)) {
@@ -91,7 +91,7 @@ fn message_cases_use_the_installed_web_application() {
         check_messages(page, "local", |page, case| {
             page.goto(address).unwrap();
             wait_until_ready(page);
-            click(page, case);
+            open_story(page, case);
         });
     });
 }

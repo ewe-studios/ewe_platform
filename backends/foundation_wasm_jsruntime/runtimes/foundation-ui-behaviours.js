@@ -1,4 +1,4 @@
-// Browser implementations of the component machinery in foundation_ui_components.
+// Browser implementations of the component machinery in foundation_ui::web.
 import { BehaviourId } from "./foundation-ui-wire.js";
 
 function composite(scope){
@@ -785,7 +785,33 @@ export function applyBehaviour(node, id, args = []) {
   return apply(node, name, args, SHARED[name]);
 }
 
-export function applyWebBehaviour(node, name, args = []) {
+const namedScroll = new WeakMap();
+
+export function applyWebBehaviour(node, name, args = [], viewRegistry) {
+  if (name === "save_scroll_named" || name === "restore_scroll_named") {
+    const id = node.getAttribute("id");
+    if (!viewRegistry || !id) return false;
+    if (name === "save_scroll_named") {
+      let positions = namedScroll.get(viewRegistry);
+      if (!positions) namedScroll.set(viewRegistry, positions = new Map());
+      positions.set(id, {top: node.scrollTop, left: node.scrollLeft});
+    } else {
+      const positions = namedScroll.get(viewRegistry);
+      const position = positions?.get(id);
+      if (position) {
+        node.scrollTop = position.top;
+        node.scrollLeft = position.left;
+        positions.delete(id);
+      }
+    }
+    return true;
+  }
+  if (name === "focus_named") {
+    if (node.isConnected !== false && !node.matches(":disabled") && !node.closest("[hidden], [inert]")) {
+      node.focus({preventScroll: true});
+    }
+    return true;
+  }
   const mode = (name === "gestures" || name === "measure")
     ? args?.find(arg => arg.name === "mode")?.value?.v : undefined;
   const key = mode === undefined ? name : name + ":" + mode;

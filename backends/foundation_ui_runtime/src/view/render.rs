@@ -286,6 +286,65 @@ impl MountedView {
         self.nodes.contains_key(name)
     }
 
+    /// Request browser focus on a control in this mounted view.
+    ///
+    /// The browser keeps the scroll position when it focuses the control.
+    ///
+    /// # Errors
+    /// Return an error for a different mount or a missing name.
+    pub fn focus_web_named(&self, ctx: &Context, out: &ActionReceiver, name: &str) -> ActionResult {
+        self.web_named(ctx, out, name, "focus_named")
+    }
+
+    /// Save the browser scroll offset of a named element in its receiving view.
+    ///
+    /// # Errors
+    /// Return an error for a different mount or a missing name.
+    pub fn save_web_scroll_named(
+        &self,
+        ctx: &Context,
+        out: &ActionReceiver,
+        name: &str,
+    ) -> ActionResult {
+        self.web_named(ctx, out, name, "save_scroll_named")
+    }
+
+    /// Restore the saved browser scroll offset after a named element is replaced.
+    ///
+    /// # Errors
+    /// Return an error for a different mount or a missing name.
+    pub fn restore_web_scroll_named(
+        &self,
+        ctx: &Context,
+        out: &ActionReceiver,
+        name: &str,
+    ) -> ActionResult {
+        self.web_named(ctx, out, name, "restore_scroll_named")
+    }
+
+    fn web_named(
+        &self,
+        ctx: &Context,
+        out: &ActionReceiver,
+        name: &str,
+        command: &str,
+    ) -> ActionResult {
+        use foundation_ui_wire::{OperationT, WebBehaviourT, WebOperationT};
+
+        let ids = ctx.get::<ViewIds>().ok_or(LowerError::BadTarget)?;
+        if !Arc::ptr_eq(&self.ids.0, &ids.0) {
+            return Err(LowerError::BadTarget.into());
+        }
+        let &(node_id, _) = self.nodes.get(name).ok_or(LowerError::BadTarget)?;
+        let mut behaviour = WebBehaviourT::default();
+        behaviour.node_id = node_id;
+        behaviour.custom = Some(command.into());
+        let mut operation = OperationT::default();
+        operation.web = WebOperationT::WebBehaviour(Box::new(behaviour));
+        out.render_op(operation);
+        Ok(())
+    }
+
     /// Refresh the properties and direct text of existing named portable elements.
     ///
     /// Each element keeps its identifier, children and registered actions.

@@ -1,0 +1,1371 @@
+//! Demonstrate independent drafts and validated form controls.
+
+use std::{
+    borrow::Cow,
+    future::{ready, Future},
+    num::{NonZeroU64, NonZeroUsize},
+};
+
+use foundation_context::Ctx;
+use foundation_ui::{
+    components::{
+        fields::{
+            Calendar, CalendarDate, ColorPicker, DatePicker, DatePickerLabels, DateRange, OtpInput,
+            Question, Questionnaire, RgbColor, Time, TimeField, TimeFieldLabels,
+        },
+        Button, InputGroup, NumberInput, NumberInputRange, Rating, Speech, Step, Stepper,
+        TextInput, Textarea,
+    },
+    shared::{
+        speech::{SpeechAttempt, SpeechError, SpeechRecognizer, SpeechState},
+        whole_number::WholeNumberFormat,
+    },
+};
+use foundation_ui_runtime::{
+    action::{
+        ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
+    },
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
+};
+use foundation_ui_wire::{MountSurface, NodeKind};
+
+use super::{
+    sample_actions::{self, Family, Update},
+    Category, Panel, Site,
+};
+use crate::document::{input_error, with_state, Document};
+
+#[derive(Debug)]
+pub(super) struct State {
+    calendar: [Option<CalendarDate>; 4],
+    color: Option<ColorPicker>,
+    date: Option<DatePicker>,
+    email: String,
+    bio: String,
+    birthday: String,
+    label_below: bool,
+    group_draft: String,
+    group_search_count: u32,
+    number: u64,
+    otp_entered: usize,
+    questionnaire: Option<Questionnaire>,
+    questionnaire_note: String,
+    questionnaire_error: bool,
+    rating: usize,
+    speech: SpeechState,
+    speech_attempt: Option<SpeechAttempt>,
+    speech_revision: u64,
+    step: String,
+    vertical: bool,
+    notes: String,
+    chat: String,
+    chat_count: u32,
+    time: Option<TimeField>,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            calendar: [None; 4],
+            color: None,
+            date: None,
+            email: String::new(),
+            bio: "Platform engineer".into(),
+            birthday: "1995-05-10".into(),
+            label_below: false,
+            group_draft: "Initial text".into(),
+            group_search_count: 0,
+            number: 8,
+            otp_entered: 0,
+            questionnaire: None,
+            questionnaire_note: String::new(),
+            questionnaire_error: false,
+            rating: 2,
+            speech: SpeechState::default(),
+            speech_attempt: None,
+            speech_revision: 0,
+            step: "stepper-first".into(),
+            vertical: false,
+            notes: String::new(),
+            chat: String::new(),
+            chat_count: 0,
+            time: None,
+        }
+    }
+}
+
+fn named<const SERVER: bool>(name: &'static str, label: &'static str) -> TextInput {
+    TextInput::new(name, label).with_change(action::<SERVER>())
+}
+
+fn date(year: u16, month: u8, day: u8) -> CalendarDate {
+    CalendarDate::new(year, month, day).expect("Use a valid sample date")
+}
+
+#[derive(Clone, Copy)]
+struct Month {
+    key: &'static str,
+    number: u8,
+    days: u8,
+    leading: usize,
+}
+
+const MONTHS: [Month; 3] = [
+    Month {
+        key: "february",
+        number: 2,
+        days: 29,
+        leading: 2,
+    },
+    Month {
+        key: "march",
+        number: 3,
+        days: 31,
+        leading: 3,
+    },
+    Month {
+        key: "april",
+        number: 4,
+        days: 30,
+        leading: 6,
+    },
+];
+
+#[derive(Clone, Copy, Debug)]
+enum CalendarExample {
+    TwoMonths,
+    Single,
+    Multiple,
+    Disabled,
+}
+
+impl CalendarExample {
+    const ALL: [Self; 4] = [
+        Self::Single,
+        Self::Multiple,
+        Self::Disabled,
+        Self::TwoMonths,
+    ];
+
+    fn for_site(site: Site) -> &'static [Self] {
+        match site {
+            Site::Preview => &[Self::TwoMonths],
+            Site::Detail => &Self::ALL,
+        }
+    }
+
+    const fn section(self) -> &'static str {
+        match self {
+            Self::TwoMonths => "calendar-travel",
+            _ => self.name(),
+        }
+    }
+
+    const fn reset(self) -> &'static str {
+        match self {
+            Self::TwoMonths => "reset",
+            Self::Single => "reset-single",
+            Self::Multiple => "reset-multiple",
+            Self::Disabled => "reset-disabled",
+        }
+    }
+
+    fn title(self, ctx: &Ctx) -> Cow<'static, str> {
+        match self {
+            Self::TwoMonths => foundation_i18n::text!(ctx, "Two months"),
+            Self::Single => foundation_i18n::text!(ctx, "Single month"),
+            Self::Multiple => foundation_i18n::text!(ctx, "Multiple months"),
+            Self::Disabled => foundation_i18n::text!(ctx, "Disabled dates"),
+        }
+    }
+
+    fn description(self, ctx: &Ctx) -> Cow<'static, str> {
+        match self {
+            Self::TwoMonths => foundation_i18n::text!(ctx, "Choose an available travel day."),
+            Self::Single => foundation_i18n::text!(ctx, "Single-date selection."),
+            Self::Multiple => foundation_i18n::text!(ctx, "Three months shown together."),
+            Self::Disabled => foundation_i18n::text!(ctx, "Recurring unavailable weekdays."),
+        }
+    }
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::TwoMonths => "calendar-days",
+            Self::Single => "calendar-single",
+            Self::Multiple => "calendar-multiple",
+            Self::Disabled => "calendar-disabled",
+        }
+    }
+
+    fn months(self) -> &'static [Month] {
+        match self {
+            Self::TwoMonths => &MONTHS[..2],
+            Self::Single | Self::Disabled => &MONTHS[..1],
+            Self::Multiple => &MONTHS,
+        }
+    }
+}
+
+fn month_dates(month: Month) -> impl Iterator<Item = (CalendarDate, String)> {
+    (1..=month.days).map(move |day| (date(2028, month.number, day), day.to_string()))
+}
+
+fn blocked_day() -> CalendarDate {
+    date(2028, 3, 2)
+}
+
+fn calendar(example: CalendarExample, action: String, selected: Option<CalendarDate>) -> Calendar {
+    let last = example
+        .months()
+        .last()
+        .expect("Include at least one sample month");
+    let mut calendar = Calendar::new(example.name(), "Travel days", action).with_bounds(
+        DateRange::new(date(2028, 2, 1), date(2028, last.number, last.days)),
+    );
+    calendar = match example {
+        CalendarExample::TwoMonths => calendar.with_disabled([blocked_day()]),
+        CalendarExample::Disabled => calendar.with_disabled(
+            month_dates(MONTHS[0])
+                .map(|(day, _)| day)
+                .filter(|day| matches!((day.day_number() + 1) % 7, 0 | 3 | 6)),
+        ),
+        CalendarExample::Single | CalendarExample::Multiple => calendar,
+    };
+    if let Some(selected) = selected {
+        calendar.select(selected);
+    }
+    calendar
+}
+
+fn date_picker(action: String) -> DatePicker {
+    DatePicker::range("date-picker-range", "Delivery range", action)
+        .with_bounds(DateRange::new(date(2028, 2, 29), date(2028, 3, 3)))
+        .with_disabled([blocked_day()])
+}
+
+#[derive(Clone, Copy)]
+enum MonthLayout {
+    Preview,
+    Detail,
+    Compact,
+    Horizontal,
+}
+
+fn month_layout(
+    calendar: &mut Html,
+    ctx: &Ctx,
+    prefix: &str,
+    months: &[Month],
+    layout: MonthLayout,
+    example: Option<&str>,
+) {
+    let mut days = std::mem::take(&mut calendar.children).into_iter();
+    let (layout_class, month_class) = match layout {
+        MonthLayout::Preview => (
+            "explorer-calendar-preview-layout",
+            "explorer-calendar-preview-month",
+        ),
+        MonthLayout::Detail => ("explorer-calendar-layout", "explorer-calendar-month"),
+        MonthLayout::Compact => (
+            "explorer-calendar-compact",
+            "explorer-calendar-example-month",
+        ),
+        MonthLayout::Horizontal => (
+            "explorer-calendar-horizontal",
+            "explorer-calendar-example-month",
+        ),
+    };
+    crate::catalog::sample_class(calendar, layout_class);
+    let grid_class = if example.is_some() {
+        "explorer-calendar-grid explorer-calendar-plain-grid"
+    } else {
+        "explorer-calendar-grid"
+    };
+    let weekday_class = if example.is_some() {
+        "explorer-calendar-weekday explorer-calendar-plain-center"
+    } else {
+        "explorer-calendar-weekday"
+    };
+    let headings = [
+        foundation_i18n::text!(ctx, "Sun"),
+        foundation_i18n::text!(ctx, "Mon"),
+        foundation_i18n::text!(ctx, "Tue"),
+        foundation_i18n::text!(ctx, "Wed"),
+        foundation_i18n::text!(ctx, "Thu"),
+        foundation_i18n::text!(ctx, "Fri"),
+        foundation_i18n::text!(ctx, "Sat"),
+    ];
+    for month in months {
+        let name = match month.number {
+            2 => foundation_i18n::text!(ctx, "February 2028"),
+            3 => foundation_i18n::text!(ctx, "March 2028"),
+            _ => foundation_i18n::text!(ctx, "April 2028"),
+        };
+        let days_in_view = if matches!(layout, MonthLayout::Preview) {
+            4
+        } else {
+            usize::from(month.days)
+        };
+        let headings = headings
+            .iter()
+            .cloned()
+            .map(|day| {
+                foundation_ui_runtime::html! { <Text class={weekday_class}>{day}</Text> }
+            })
+            .collect::<Vec<_>>();
+        let mut cells = (0..month.leading)
+            .map(|_| foundation_ui_runtime::html! { <Stack class="explorer-calendar-empty"/> })
+            .collect::<Vec<_>>();
+        let styled_days = days.by_ref().take(days_in_view).map(|mut button| {
+            if let Some(value) = button
+                .attributes
+                .iter_mut()
+                .find_map(|(name, value)| (name.name() == Some("a11y_label")).then_some(value))
+            {
+                let number = value.to_string();
+                *value = if let Some(example) = example {
+                    let day = foundation_i18n::text!(
+                        ctx,
+                        "{month}, day {number}",
+                        month = name.as_ref(),
+                        number = number.as_str()
+                    );
+                    format!("{example}: {day}").into()
+                } else {
+                    format!("{name}, day {number}").into()
+                };
+            }
+            let selected = button
+                .attributes
+                .iter()
+                .any(|(name, value)| name.name() == Some("checked") && value.as_ref() == "true");
+            crate::catalog::sample_class(&mut button, "explorer-calendar-day");
+            if example.is_some() {
+                button = sample_actions::with_class(button, "explorer-calendar-plain-day");
+                if button.attributes.iter().any(|(name, value)| {
+                    name.name() == Some("enabled") && value.as_ref() == "false"
+                }) {
+                    button = sample_actions::with_class(button, "explorer-calendar-unavailable");
+                }
+            }
+            if selected {
+                button = sample_actions::with_class(button, "explorer-calendar-day-selected");
+            }
+            button
+        });
+        cells.extend(styled_days);
+        let title_class = if example.is_some() {
+            "explorer-calendar-month-title explorer-calendar-plain-center"
+        } else {
+            "explorer-calendar-month-title"
+        };
+        let region = format!("{prefix}-{}", month.key);
+        calendar.children.push(foundation_ui_runtime::html! {
+            <Stack id={region} class={month_class}>
+                <Text class={title_class}>{name}</Text>
+                <Stack class={grid_class}>{headings}{cells}</Stack>
+            </Stack>
+        });
+    }
+}
+
+fn style_picker_calendar(node: &mut Html, ctx: &Ctx) {
+    if let Some("Modal") = node.tag.as_ref().and_then(|tag| tag.name()) {
+        crate::catalog::sample_class(node, "explorer-calendar-modal");
+        node.attributes.push(("width".into(), "94%".into()));
+    }
+    let calendar = node.attributes.iter().any(|(name, value)| {
+        name.name() == Some("id") && value.as_ref() == "date-picker-range-calendar"
+    });
+    if calendar {
+        month_layout(
+            node,
+            ctx,
+            "date-picker-range-calendar",
+            &MONTHS[..2],
+            MonthLayout::Detail,
+            None,
+        );
+    } else {
+        for child in &mut node.children {
+            style_picker_calendar(child, ctx);
+        }
+    }
+}
+
+fn colors() -> [(&'static str, &'static str, RgbColor); 2] {
+    [
+        ("blue", "Blue", RgbColor::parse("#2457c5").unwrap()),
+        ("red", "Red", RgbColor::parse("#a32439").unwrap()),
+    ]
+}
+
+fn color_picker(action: String) -> ColorPicker {
+    ColorPicker::new("color-picker-accent", "Accent color", colors()[0].2, action)
+}
+
+fn otp(action: impl Into<Cow<'static, str>>) -> OtpInput {
+    OtpInput::new(
+        "otp-input-code",
+        "Sign-in code",
+        NonZeroUsize::new(6).unwrap(),
+        action,
+    )
+}
+
+fn questionnaire(action: String) -> Questionnaire {
+    let mut form = Questionnaire::new(
+        "questionnaire-profile",
+        "Profile",
+        [
+            Question::required("contact", "Contact")
+                .with_choice("email", "Email")
+                .with_choice("phone", "Phone"),
+            Question::required("reason", "Reason"),
+        ],
+        action,
+    );
+    form.answer("contact", "email");
+    form.answer("reason", "Project review");
+    form
+}
+
+fn time_field(name: &'static str, label: &'static str, action: String, enabled: bool) -> TimeField {
+    let mut time = TimeField::new(name, label, Time::new(9, 59, 0).unwrap(), action);
+    time.set_seconds(true);
+    time.set_enabled(enabled);
+    time
+}
+
+fn time_labels() -> TimeFieldLabels {
+    TimeFieldLabels {
+        hour: "Hours".into(),
+        minute: "Minutes".into(),
+        second: "Seconds".into(),
+    }
+}
+
+struct Commands;
+
+impl Family for Commands {
+    const ACTION: &'static str = "explorer_forms_command";
+
+    fn change(
+        document: &mut Document,
+        key: &str,
+        command: &str,
+    ) -> Result<Update, foundation_errstacks::ErrorTrace<ActionError>> {
+        let state = &mut document.panel_state.forms_samples;
+        match (key, command) {
+            ("Form", "labels") => state.label_below = !state.label_below,
+            ("Stepper", "axis") => state.vertical = !state.vertical,
+            ("Questionnaire", "error") => {
+                state.questionnaire_error = true;
+                if let Some(form) = &mut state.questionnaire {
+                    form.external_error("reason", "Enter more detail");
+                }
+            }
+            ("InputGroup", "clear") => state.group_draft.clear(),
+            ("InputGroup", "search") => {
+                state.group_search_count = state.group_search_count.saturating_add(1);
+            }
+            ("InputGroup", "reset") => {
+                state.group_draft = State::default().group_draft;
+                state.group_search_count = 0;
+            }
+            ("Calendar", command) => {
+                let example = CalendarExample::ALL
+                    .into_iter()
+                    .find(|example| example.reset() == command)
+                    .ok_or_else(|| input_error("Use a named calendar reset"))?;
+                state.calendar[example as usize] = None;
+            }
+            ("ColorPicker", "reset") => state.color = None,
+            ("DatePicker", "reset") => state.date = None,
+            ("Form", "reset") => {
+                state.email.clear();
+                state.bio = State::default().bio;
+                state.birthday = State::default().birthday;
+                state.label_below = false;
+            }
+            ("NumberInput", "reset") => state.number = State::default().number,
+            ("OtpInput", "reset") => state.otp_entered = 0,
+            ("Questionnaire", "reset") => {
+                state.questionnaire = None;
+                state.questionnaire_note.clear();
+                state.questionnaire_error = false;
+            }
+            ("Rating", "reset") => state.rating = State::default().rating,
+            ("Stepper", "reset") => {
+                state.step = State::default().step;
+                state.vertical = false;
+            }
+            ("Speech", "reset") => {
+                state.speech = SpeechState::default();
+                state.speech_attempt = None;
+                state.speech_revision = state.speech_revision.saturating_add(1);
+            }
+            ("Textarea", "reset") => {
+                state.notes.clear();
+                state.chat.clear();
+                state.chat_count = 0;
+            }
+            ("TimeField", "reset") => state.time = None,
+            _ => return Err(input_error("Use a named forms command")),
+        }
+        Ok(Update::Replace)
+    }
+}
+
+fn calendar_control<const SERVER: bool>(
+    state: &State,
+    ctx: &Ctx,
+    site: Site,
+    action: String,
+) -> Html {
+    if matches!(site, Site::Preview) {
+        let example = CalendarExample::TwoMonths;
+        let mut preview = calendar(example, action, state.calendar[example as usize])
+            .render(month_dates(MONTHS[1]).take(4));
+        month_layout(
+            &mut preview,
+            ctx,
+            example.name(),
+            &MONTHS[1..2],
+            MonthLayout::Preview,
+            None,
+        );
+        return preview;
+    }
+    let sections = CalendarExample::ALL.into_iter().map(|example| {
+        let title = example.title(ctx);
+        let description = example.description(ctx);
+        let months = example.months();
+        let mut view = calendar(example, action.clone(), state.calendar[example as usize])
+            .render(months.iter().copied().flat_map(month_dates));
+        let layout = match example {
+            CalendarExample::Multiple => MonthLayout::Horizontal,
+            CalendarExample::TwoMonths => MonthLayout::Detail,
+            _ => MonthLayout::Compact,
+        };
+        month_layout(&mut view, ctx, example.name(), months, layout, Some(&title));
+        if matches!(example, CalendarExample::Multiple) {
+            view = foundation_ui_runtime::html! {
+                <Stack class="explorer-calendar-track">
+                    <Scroll id="calendar-multiple-viewport" class="scrollbar-horizontal preserve-viewport explorer-calendar-viewport">
+                        {view}
+                    </Scroll>
+                </Stack>
+            };
+        }
+        let section = example.section();
+        let section_id = format!("{section}-section");
+        let heading = format!("{section}-heading");
+        let frame = format!("{section}-frame");
+        let reset = sample_actions::button::<SERVER, Commands>(
+            "Calendar", example.reset(), foundation_i18n::text!(ctx, "Reset example"),
+        ).render(true);
+        foundation_ui_runtime::html! {
+            <Stack id={section_id} class="explorer-calendar-section">
+                <Text id={heading} class="explorer-calendar-heading">{title}</Text>
+                <Text class="explorer-calendar-explanation">{description}</Text>
+                <Stack id={frame} class="explorer-calendar-frame">{view}</Stack>
+                {reset}
+            </Stack>
+        }
+    }).collect::<Vec<_>>();
+    foundation_ui_runtime::html! { <Stack class="explorer-calendar-sections">{sections}</Stack> }
+}
+
+fn date_control(state: &State, ctx: &Ctx, key: &str, action: String) -> Html {
+    match key {
+        "ColorPicker" => state
+            .color
+            .clone()
+            .unwrap_or_else(|| color_picker(action))
+            .render_hover_palette(colors(), "Preview color"),
+        "DatePicker" => {
+            let picker = state.date.clone().unwrap_or_else(|| date_picker(action));
+            let result = picker
+                .committed()
+                .map_or_else(String::new, |range| range.to_string());
+            let mut control = picker.render_picker(
+                DatePickerLabels {
+                    open: "Choose dates".into(),
+                    confirm: "Confirm".into(),
+                    cancel: "Cancel".into(),
+                },
+                MONTHS.into_iter().flat_map(month_dates),
+            );
+            style_picker_calendar(&mut control, ctx);
+            foundation_ui_runtime::html! { <Stack>{control}<Text id="date-picker-result">{result}</Text></Stack> }
+        }
+        _ => unreachable!("Render a registered calendar or color control"),
+    }
+}
+
+fn form_fields<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+    let email = named::<SERVER>("form-email", "Email").render(state.email.clone());
+    let bio = named::<SERVER>("form-bio", "Biography").render(state.bio.clone());
+    let birthday = named::<SERVER>("form-birthday", "Birthday").render(state.birthday.clone());
+    let email_label = foundation_i18n::text!(ctx, "Email");
+    let bio_label = foundation_i18n::text!(ctx, "Biography");
+    let birthday_label = foundation_i18n::text!(ctx, "Birthday");
+    let label = foundation_ui_runtime::html! { <Text>{email_label}</Text> };
+    let (above, below) = if state.label_below {
+        (None, Some(label))
+    } else {
+        (Some(label), None)
+    };
+    let change = sample_actions::button::<SERVER, Commands>("Form", "labels", "Move Email label")
+        .render(true);
+    foundation_ui_runtime::html! {
+        <Stack>
+            <Stack class="explorer-form-field">{above}{email}{below}</Stack>
+            <Stack class="explorer-form-field"><Text>{bio_label}</Text>{bio}</Stack>
+            <Stack class="explorer-form-field"><Text>{birthday_label}</Text>{birthday}</Stack>
+            {change}
+        </Stack>
+    }
+}
+
+fn entry_control<const SERVER: bool>(
+    state: &State,
+    ctx: &Ctx,
+    site: Site,
+    key: &str,
+    action: String,
+) -> Html {
+    match key {
+        "Form" => form_fields::<SERVER>(state, ctx),
+        "InputGroup" => {
+            let draft = InputGroup::new(
+                "input-group-editable",
+                named::<SERVER>("input-group-query", "Query"),
+            )
+            .with_select_all("input-group-select-all", "Select all")
+            .with_addon(sample_actions::button::<SERVER, Commands>(
+                key, "clear", "Clear",
+            ))
+            .with_addon(sample_actions::button::<SERVER, Commands>(
+                key, "search", "Search",
+            ))
+            .render(state.group_draft.clone(), true);
+            let locked = InputGroup::new(
+                "input-group-locked",
+                TextInput::new("input-group-locked-query", "Locked query"),
+            )
+            .with_addon(Button::new("input-group-locked-search", "Search", action))
+            .render("Locked draft", false);
+            if matches!(site, Site::Preview) {
+                draft
+            } else {
+                let count = format!("Searches: {}", state.group_search_count);
+                foundation_ui_runtime::html! { <Stack>{draft}{locked}<Text id="input-group-search-count">{count}</Text></Stack> }
+            }
+        }
+        "NumberInput" => {
+            let range = NumberInputRange::new(
+                1..=10,
+                NonZeroU64::new(1).unwrap(),
+                WholeNumberFormat::new(&[','], '0'),
+            );
+            NumberInput::new(
+                TextInput::new("number-input-quantity", "Quantity"),
+                range,
+                action,
+            )
+            .render(state.number.to_string())
+        }
+        "OtpInput" => {
+            let active = otp(action.clone()).render();
+            let mut locked = OtpInput::new(
+                "otp-input-locked",
+                "Locked code",
+                NonZeroUsize::new(6).unwrap(),
+                action,
+            );
+            locked.set_enabled(false);
+            let disabled = locked.render();
+            let entered = state.otp_entered.to_string();
+            let code_label = foundation_i18n::text!(ctx, "Sign-in code");
+            let locked_label = foundation_i18n::text!(ctx, "Locked code");
+            let count_label = foundation_i18n::text!(ctx, "Digits entered");
+            foundation_ui_runtime::html! {
+                <Stack>
+                    <Stack class="explorer-form-field"><Text>{code_label}</Text>{active}</Stack>
+                    <Stack class="explorer-form-field"><Text>{locked_label}</Text>{disabled}</Stack>
+                    <Stack class="explorer-form-field"><Text>{count_label}</Text><Text id="otp-input-entered">{entered}</Text></Stack>
+                </Stack>
+            }
+        }
+        "Questionnaire" => {
+            let mut form = state
+                .questionnaire
+                .clone()
+                .unwrap_or_else(|| questionnaire(action));
+            if state.questionnaire_error {
+                form.external_error("reason", "Enter more detail");
+            }
+            let error =
+                sample_actions::button::<SERVER, Commands>(key, "error", "Apply server error")
+                    .render(true);
+            let invalid = form.validate().err();
+            let control = form.render_form("Submit answers", invalid.as_deref());
+            let note = state.questionnaire_note.clone();
+            foundation_ui_runtime::html! { <Stack>{control}{error}<Text id="questionnaire-result">{note}</Text></Stack> }
+        }
+        _ => unreachable!("Render a registered form input"),
+    }
+}
+
+fn render<const SERVER: bool>(
+    document: &Document,
+    ctx: &Ctx,
+    _surface: MountSurface,
+    site: Site,
+    key: &'static str,
+) -> Html {
+    let state = &document.panel_state.forms_samples;
+    let action = action::<SERVER>();
+    let button = |command, label| {
+        sample_actions::button::<SERVER, Commands>(key, command, label).render(true)
+    };
+    let content = match key {
+        "Calendar" => calendar_control::<SERVER>(state, ctx, site, action),
+        "ColorPicker" | "DatePicker" => date_control(state, ctx, key, action),
+        "Form" | "InputGroup" | "NumberInput" | "OtpInput" | "Questionnaire" => {
+            entry_control::<SERVER>(state, ctx, site, key, action)
+        }
+        "Rating" => {
+            let labels = [
+                "One star",
+                "Two stars",
+                "Three stars",
+                "Four stars",
+                "Five stars",
+            ];
+            let rate = Rating::new(
+                "rating-stars",
+                "Rating",
+                action.clone(),
+                labels.map(Into::into),
+            )
+            .render(state.rating, true);
+            let disabled = Rating::new(
+                "rating-locked",
+                "Locked rating",
+                action,
+                labels.map(Into::into),
+            )
+            .render(3, false);
+            let rate = sample_actions::with_class(rate, "explorer-wrapping-row");
+            let disabled = sample_actions::with_class(disabled, "explorer-wrapping-row");
+            foundation_ui_runtime::html! { <Stack>{rate}{disabled}</Stack> }
+        }
+        "Speech" => Speech::new("speech-sample", "Speech input", action.clone(), action)
+            .render(&state.speech, true),
+        "Stepper" => {
+            let stepper = Stepper::new(
+                "stepper-steps",
+                "Steps",
+                action,
+                vec![
+                    Step::new("stepper-first", "First", true),
+                    Step::new("stepper-second", "Second", true),
+                ],
+            )
+            .render(&state.step, state.vertical);
+            let axis = button("axis", "Change orientation");
+            foundation_ui_runtime::html! { <Stack>{stepper}{axis}</Stack> }
+        }
+        "Textarea" => {
+            let mut ordinary =
+                Textarea::new("textarea-notes", "Notes").render(state.notes.clone(), true);
+            ordinary
+                .attributes
+                .push(("ewe:on:change".into(), action.clone().into()));
+            let mut chat = Textarea::new("textarea-chat", "Chat message")
+                .with_submit(action.clone())
+                .render(state.chat.clone(), true);
+            chat.attributes
+                .push(("ewe:on:change".into(), action.into()));
+            let count = state.chat_count.to_string();
+            foundation_ui_runtime::html! { <Stack>{ordinary}{chat}<Text id="textarea-chat-count">{count}</Text></Stack> }
+        }
+        "TimeField" => {
+            let time = state
+                .time
+                .clone()
+                .unwrap_or_else(|| {
+                    time_field(
+                        "time-field-appointment",
+                        "Appointment time",
+                        action.clone(),
+                        true,
+                    )
+                })
+                .render_segmented(time_labels());
+            let locked = time_field("time-field-locked", "Locked time", action, false)
+                .render_segmented(time_labels());
+            foundation_ui_runtime::html! { <Stack>{time}{locked}</Stack> }
+        }
+        _ => unreachable!("Render a registered forms panel"),
+    };
+    if matches!(site, Site::Preview) || key == "Calendar" {
+        return content;
+    }
+    let reset = button("reset", "Reset example");
+    foundation_ui_runtime::html! { <Stack>{content}{reset}</Stack> }
+}
+
+fn fields(key: &str) -> &'static [&'static str] {
+    match key {
+        "ColorPicker" => &[
+            "color-picker-accent-value",
+            "color-picker-accent-blue",
+            "color-picker-accent-red",
+        ],
+        "DatePicker" => &[
+            "date-picker-range",
+            "date-picker-range-open",
+            "date-picker-range-confirm",
+            "date-picker-range-cancel",
+            "date-picker-range-calendar-2028-02-29",
+            "date-picker-range-calendar-2028-03-01",
+            "date-picker-range-calendar-2028-03-03",
+        ],
+        "Form" => &["form-email", "form-bio", "form-birthday"],
+        "InputGroup" => &["input-group-query"],
+        "NumberInput" => &[
+            "number-input-quantity-decrease",
+            "number-input-quantity-increase",
+        ],
+        "OtpInput" => &["otp-input-code"],
+        "Questionnaire" => &[
+            "questionnaire-profile-submit",
+            "questionnaire-profile-contact-email",
+            "questionnaire-profile-contact-phone",
+            "questionnaire-profile-reason",
+        ],
+        "Rating" => &[
+            "rating-stars-1",
+            "rating-stars-2",
+            "rating-stars-3",
+            "rating-stars-4",
+            "rating-stars-5",
+        ],
+        "Speech" => &["speech-sample-start", "speech-sample-cancel"],
+        "Stepper" => &["stepper-first", "stepper-second"],
+        "Textarea" => &["textarea-notes", "textarea-chat"],
+        "TimeField" => &[
+            "time-field-appointment-hour",
+            "time-field-appointment-minute",
+            "time-field-appointment-second",
+        ],
+        _ => &[],
+    }
+}
+
+fn action<const SERVER: bool>() -> String {
+    if SERVER {
+        typed_action_reference::<ServerChange, String>()
+    } else {
+        typed_action_reference::<LocalChange, String>()
+    }
+}
+
+fn locate<T>(
+    document: &Document,
+    event: &Interaction<T>,
+) -> Result<(Site, &'static str, &'static str), foundation_errstacks::ErrorTrace<ActionError>> {
+    PANELS
+        .iter()
+        .find_map(|panel| {
+            let site = Site::for_panel(document, panel.key).ok()?;
+            let field = fields(panel.key)
+                .iter()
+                .copied()
+                .find(|name| site.owns(document, name, event));
+            let owns_day = |prefix| {
+                event.event_name == "tap"
+                    && event.input_value.parse::<CalendarDate>().is_ok()
+                    && site.owns(document, &format!("{prefix}-{}", event.input_value), event)
+            };
+            let calendar_field = match panel.key {
+                "Calendar" => CalendarExample::for_site(site)
+                    .iter()
+                    .map(|example| example.name())
+                    .find(|prefix| owns_day(*prefix)),
+                "DatePicker" => {
+                    Some("date-picker-range-calendar").filter(|prefix| owns_day(*prefix))
+                }
+                _ => None,
+            };
+            Some((site, panel.key, field.or(calendar_field)?))
+        })
+        .ok_or_else(|| input_error("Use a named forms control"))
+}
+
+#[derive(Clone, Copy)]
+struct DemoRecognizer;
+
+impl SpeechRecognizer for DemoRecognizer {
+    fn start(&self, _: SpeechAttempt) -> impl Future<Output = Result<(), SpeechError>> + Send {
+        ready(Ok(()))
+    }
+    fn cancel(&self, _: SpeechAttempt) -> impl Future<Output = Result<(), SpeechError>> + Send {
+        ready(Ok(()))
+    }
+}
+
+async fn change_speech<const SERVER: bool, T>(
+    ctx: &Context,
+    token: &str,
+    event: &Interaction<T>,
+) -> ActionResult {
+    let (mut speech, attempt, revision) = with_state::<SERVER, _>(ctx, token, |document, _| {
+        let state = &document.panel_state.forms_samples;
+        (
+            state.speech.clone(),
+            state.speech_attempt,
+            state.speech_revision,
+        )
+    })?;
+    let attempt = match event.input_value.as_str() {
+        "start" => Some(
+            speech
+                .start(&DemoRecognizer)
+                .await
+                .map_err(|_| input_error("Start the demo recognizer once"))?,
+        ),
+        "cancel" => {
+            speech
+                .cancel(&DemoRecognizer)
+                .await
+                .map_err(|_| input_error("Cancel the demo recognizer"))?;
+            if let Some(attempt) = attempt {
+                speech.accept_final(attempt, "Late sample response".into());
+            }
+            None
+        }
+        _ => return Err(input_error("Use a named speech action")),
+    };
+    with_state::<SERVER, _>(ctx, token, |document, _| {
+        let (site, key, _) = locate(document, event)?;
+        let state = &mut document.panel_state.forms_samples;
+        if state.speech_revision != revision {
+            return Err(input_error("Use the current recognition attempt"));
+        }
+        state.speech = speech;
+        state.speech_attempt = attempt;
+        state.speech_revision = state.speech_revision.saturating_add(1);
+        site.replace::<SERVER>(ctx, document, key)
+    })?
+}
+
+fn change_date<const SERVER: bool>(
+    state: &mut State,
+    key: &str,
+    field: &str,
+    value: &str,
+    event: &str,
+) -> ActionResult {
+    match key {
+        "Calendar" => {
+            let chosen: CalendarDate = value
+                .parse()
+                .map_err(|_| input_error("Choose a calendar day"))?;
+            let example = CalendarExample::ALL
+                .into_iter()
+                .find(|example| example.name() == field)
+                .ok_or_else(|| input_error("Choose a named calendar day"))?;
+            if !calendar(example, action::<SERVER>(), None).select(chosen) {
+                return Err(input_error("Choose an available calendar day"));
+            }
+            state.calendar[example as usize] = Some(chosen);
+        }
+        "ColorPicker" => {
+            let picker = state
+                .color
+                .get_or_insert_with(|| color_picker(action::<SERVER>()));
+            picker.edit(value);
+        }
+        "DatePicker" => {
+            let picker = state
+                .date
+                .get_or_insert_with(|| date_picker(action::<SERVER>()));
+            match value {
+                DatePicker::OPEN => {
+                    picker.open();
+                }
+                DatePicker::CONFIRM => {
+                    picker.confirm();
+                }
+                DatePicker::CANCEL => {
+                    picker.cancel();
+                }
+                _ if event == "submit" => {
+                    picker.edit_date(value);
+                }
+                _ => {
+                    if let Ok(date) = value.parse::<CalendarDate>() {
+                        picker.select(date);
+                    }
+                }
+            }
+        }
+        _ => unreachable!("Dispatch a registered calendar or color control"),
+    }
+    Ok(())
+}
+
+async fn change<const SERVER: bool, T>(
+    ctx: &Context,
+    token: &str,
+    event: &Interaction<T>,
+) -> ActionResult {
+    let key = with_state::<SERVER, _>(ctx, token, |document, _| {
+        let (_, key, _) = locate(document, event)?;
+        Ok::<_, foundation_errstacks::ErrorTrace<ActionError>>(key)
+    })??;
+    if key == "Speech" {
+        return change_speech::<SERVER, _>(ctx, token, event).await;
+    }
+
+    with_state::<SERVER, _>(ctx, token, |document, _| {
+        let (site, key, field) = locate(document, event)?;
+        let value = event.input_value.as_str();
+        let state = &mut document.panel_state.forms_samples;
+        match key {
+            "Calendar" | "ColorPicker" | "DatePicker" => {
+                change_date::<SERVER>(state, key, field, value, &event.event_name)?;
+            }
+            "Form" => match field {
+                "form-email" => state.email.clone_from(&event.input_value),
+                "form-bio" => state.bio.clone_from(&event.input_value),
+                _ => state.birthday.clone_from(&event.input_value),
+            },
+            "InputGroup" => state.group_draft.clone_from(&event.input_value),
+            "NumberInput" => {
+                state.number = value
+                    .parse::<u64>()
+                    .ok()
+                    .filter(|value| (1..=10).contains(value))
+                    .ok_or_else(|| input_error("Choose a quantity from 1 to 10"))?;
+            }
+            "OtpInput" => {
+                let mut control = otp(action::<SERVER>());
+                control.input(value);
+                state.otp_entered = control.entered();
+            }
+            "Questionnaire" => {
+                let form = state
+                    .questionnaire
+                    .get_or_insert_with(|| questionnaire(action::<SERVER>()));
+                match field {
+                    "questionnaire-profile-submit" => {
+                        state.questionnaire_note = form.validate().map_or_else(
+                            |_| "Correct the flagged answer".into(),
+                            |values| values.values().cloned().collect::<Vec<_>>().join(", "),
+                        );
+                    }
+                    "questionnaire-profile-reason" => {
+                        if form.answer("reason", value) {
+                            state.questionnaire_error = false;
+                        }
+                    }
+                    _ => {
+                        form.answer("contact", value);
+                    }
+                }
+            }
+            "Rating" => {
+                state.rating = value
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|value| (1..=5).contains(value))
+                    .ok_or_else(|| input_error("Choose a rating from one to five"))?;
+            }
+            "Stepper" => value.clone_into(&mut state.step),
+            "Textarea" if field == "textarea-notes" => value.clone_into(&mut state.notes),
+            "Textarea" => {
+                value.clone_into(&mut state.chat);
+                if event.event_name == "submit" {
+                    state.chat_count = state.chat_count.saturating_add(1);
+                }
+            }
+            "TimeField" => {
+                let time = state.time.get_or_insert_with(|| {
+                    time_field(
+                        "time-field-appointment",
+                        "Appointment time",
+                        action::<SERVER>(),
+                        true,
+                    )
+                });
+                if !time.set_segment_from_action(value) {
+                    time.step_from_action(value);
+                }
+            }
+            _ => return Err(input_error("Use a named forms control")),
+        }
+        match key {
+            "Form" | "InputGroup" => site.refresh::<SERVER>(ctx, document, key, &[field]),
+            "Textarea" if event.event_name != "submit" => Ok(()),
+            "TimeField" => site.refresh::<SERVER>(ctx, document, key, fields(key)),
+            "OtpInput" => site.refresh::<SERVER>(ctx, document, key, &["otp-input-entered"]),
+            _ => site.replace::<SERVER>(ctx, document, key),
+        }
+    })?
+}
+
+struct LocalChange;
+struct ServerChange;
+
+impl RenderPlatform for LocalChange {
+    type State = ();
+    type Input = String;
+    const NAME: &'static str = "explorer_forms_change";
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        change::<false, _>(ctx, "", &event).await
+    }
+}
+
+impl RenderPlatform for ServerChange {
+    type State = String;
+    type Input = String;
+    const NAME: &'static str = "explorer_forms_change";
+    fn origin() -> Option<Origin> {
+        Some(Origin::Server)
+    }
+    async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
+        change::<true, _>(ctx, &event.state, &event).await
+    }
+}
+
+pub(super) fn register<const SERVER: bool>(
+    actions: &mut ActionRegistry,
+) -> Result<(), RegistrationError> {
+    sample_actions::register::<SERVER, Commands>(actions)?;
+    if SERVER {
+        actions.register(ServerChange)
+    } else {
+        actions.register(LocalChange)
+    }
+}
+
+fn title_calendar(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Calendar")
+}
+
+fn description_calendar(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Choose an available travel day.")
+}
+
+fn title_color(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "ColorPicker")
+}
+
+fn description_color(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Preview and apply an accent color.")
+}
+
+fn title_date(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "DatePicker")
+}
+
+fn description_date(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Choose two dates to make a range.")
+}
+
+fn title_form(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Form")
+}
+
+fn description_form(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Edit one field and keep the other drafts.")
+}
+
+fn title_input_group(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "InputGroup")
+}
+
+fn description_input_group(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Select or clear text with a named addon.")
+}
+
+fn title_number(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "NumberInput")
+}
+
+fn description_number(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Step within a bounded quantity.")
+}
+
+fn title_otp(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "OtpInput")
+}
+
+fn description_otp(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Enter a code across grouped positions.")
+}
+
+fn title_questionnaire(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Questionnaire")
+}
+
+fn description_questionnaire(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(
+        ctx,
+        "Correct a reported answer without changing the others."
+    )
+}
+
+fn title_rating(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Rating")
+}
+
+fn description_rating(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Choose a rating and compare a locked example.")
+}
+
+fn title_speech(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Speech")
+}
+
+fn description_speech(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Start and cancel an injected recognizer.")
+}
+
+fn title_stepper(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Stepper")
+}
+
+fn description_stepper(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Choose a step and change its orientation.")
+}
+
+fn title_textarea(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Textarea")
+}
+
+fn description_textarea(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Compare newline entry with chat submission.")
+}
+
+fn title_time(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "TimeField")
+}
+
+fn description_time(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Edit the hours and minutes of an appointment.")
+}
+
+pub(super) const PANELS: &[Panel] = &[
+    Panel::new(
+        "Calendar",
+        title_calendar,
+        description_calendar,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "ColorPicker",
+        title_color,
+        description_color,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "DatePicker",
+        title_date,
+        description_date,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    )
+    .requires(NodeKind::RADIO),
+    Panel::new(
+        "Form",
+        title_form,
+        description_form,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "InputGroup",
+        title_input_group,
+        description_input_group,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "NumberInput",
+        title_number,
+        description_number,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "OtpInput",
+        title_otp,
+        description_otp,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Questionnaire",
+        title_questionnaire,
+        description_questionnaire,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Rating",
+        title_rating,
+        description_rating,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Speech",
+        title_speech,
+        description_speech,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Stepper",
+        title_stepper,
+        description_stepper,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "Textarea",
+        title_textarea,
+        description_textarea,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
+        "TimeField",
+        title_time,
+        description_time,
+        "quantity-range",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+];

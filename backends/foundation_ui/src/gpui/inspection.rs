@@ -29,6 +29,20 @@ pub enum ElementRole {
     TextField,
     /// A push button.
     Button,
+    /// A checkbox with an accessible checked state.
+    Checkbox,
+}
+
+/// A checkbox value reported by the host accessibility service.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckboxState {
+    /// No items are selected.
+    Unchecked,
+    /// Every item is selected.
+    Checked,
+    /// Some, but not all, items are selected.
+    Indeterminate,
 }
 
 /// Compare a sampled border pixel with any of the accepted colors.
@@ -151,6 +165,9 @@ pub struct ElementObservation {
     /// The sampled left-edge border color when requested.
     #[serde(default)]
     pub border: Option<[u8; 3]>,
+    /// The checkbox state reported by the host accessibility service.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<CheckboxState>,
 }
 
 /// Measurements from one native window.

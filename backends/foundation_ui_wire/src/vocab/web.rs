@@ -171,6 +171,66 @@ pub static WEB_KINDS: &[WebKind] = &[
         class: "ewe-search-input",
         attrs: &[("type", "search")],
     },
+    WebKind {
+        kind: NodeKind::CHECKBOX,
+        tag: "input",
+        class: "ewe-checkbox",
+        attrs: &[("type", "checkbox")],
+    },
+    WebKind {
+        kind: NodeKind::RADIO,
+        tag: "input",
+        class: "ewe-radio",
+        attrs: &[("type", "radio")],
+    },
+    WebKind {
+        kind: NodeKind::TOGGLE_BUTTON,
+        tag: "button",
+        class: "ewe-toggle-button",
+        attrs: &[("type", "button")],
+    },
+    WebKind {
+        kind: NodeKind::TEXTAREA,
+        tag: "textarea",
+        class: "ewe-textarea",
+        attrs: &[],
+    },
+    WebKind {
+        kind: NodeKind::TOOLBAR,
+        tag: "div",
+        class: "ewe-toolbar",
+        attrs: &[("role", "toolbar")],
+    },
+    WebKind {
+        kind: NodeKind::SLIDER,
+        tag: "input",
+        class: "ewe-slider",
+        attrs: &[("type", "range")],
+    },
+    WebKind {
+        kind: NodeKind::SELECT,
+        tag: "div",
+        class: "ewe-select",
+        attrs: &[("role", "combobox")],
+    },
+    WebKind {
+        kind: NodeKind::COMBOBOX,
+        tag: "div",
+        class: "ewe-combobox",
+        attrs: &[("role", "combobox")],
+    },
+    WebKind {
+        kind: NodeKind::COMMAND,
+        tag: "div",
+        class: "ewe-command",
+        attrs: &[("role", "group")],
+    },
+    WebKind {
+        kind: NodeKind::RANGE_SLIDER,
+        tag: "div",
+        class: "ewe-range-slider",
+        attrs: &[("role", "group")],
+    },
 ];
 
 pub static WEB_EVENTS: &[(EventId, &str)] = &[

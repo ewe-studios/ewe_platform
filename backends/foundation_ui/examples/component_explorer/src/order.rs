@@ -20,6 +20,8 @@ use foundation_ui_runtime::{
     view::{full_view_with_mount, template_types::Html, typed_action_reference, RenderPlatform},
 };
 
+use foundation_ui_wire::MountSurface;
+
 use crate::{
     catalog::Catalog,
     document::{self, input_error, CaseState, Document, Locale},
@@ -78,6 +80,17 @@ impl Order {
         }
     }
 
+    fn quantity_hint(&self, ctx: &Ctx) -> Cow<'static, str> {
+        let min = *self.allowed.start();
+        let max = *self.allowed.end();
+        foundation_i18n::text!(
+            ctx,
+            "Enter a quantity from {min} to {max}.",
+            min = min,
+            max = max
+        )
+    }
+
     fn set_quantity(&mut self, locale: Locale, draft: &str) {
         draft.clone_into(&mut self.quantity);
         let format = match locale {
@@ -110,12 +123,7 @@ fn feedback(order: &Order, ctx: &Ctx) -> Html {
                 max = max
             )
         }
-        None => foundation_i18n::text!(
-            ctx,
-            "Enter a quantity from {min} to {max}.",
-            min = min,
-            max = max
-        ),
+        None => order.quantity_hint(ctx),
     };
     let receipt = order.accepted.map_or_else(
         || foundation_i18n::text!(ctx, "No order submitted"),
@@ -134,9 +142,14 @@ fn feedback(order: &Order, ctx: &Ctx) -> Html {
 
 fn screen<const SERVER: bool>(document: &Document, order: &Order, view: &Context) -> Html {
     let ctx = view.inner();
+    let shell = if view.surface() == MountSurface::Native {
+        "explorer-shell"
+    } else {
+        ""
+    };
     let customer_label = foundation_i18n::text!(ctx, "Name");
     let quantity_label = foundation_i18n::text!(ctx, "Quantity");
-    let customer = TextInput::new(CUSTOMER, customer_label.clone()).render("");
+    let mut customer = TextInput::new(CUSTOMER, customer_label.clone()).render("");
     let quantity = TextInput::new(QUANTITY, quantity_label.clone()).with_submit(if SERVER {
         typed_action_reference::<ServerSubmit, String>()
     } else {
@@ -147,22 +160,26 @@ fn screen<const SERVER: bool>(document: &Document, order: &Order, view: &Context
     } else {
         quantity
     };
-    let quantity = quantity.render(order.quantity.clone());
+    let mut quantity = quantity.render(order.quantity.clone());
+    crate::catalog::sample_class(&mut customer, "explorer-detail-field");
+    crate::catalog::sample_class(&mut quantity, "explorer-detail-field");
     let title = order.case.title(ctx);
     let feedback = feedback(order, ctx);
     foundation_ui_runtime::html! {
-        <Stack id="order-case" lang={document.locale().tag()} dir={document.locale().direction()}>
-            <NavigationTitle>Order form</NavigationTitle>
-            <Scroll>
-                <Stack id="quantity-form" align="start" padding="20" spacing="12">
-                    <Button id="show-catalog" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
-                    <SheetTitle>{title}</SheetTitle>
-                    <Text>{customer_label}</Text>
-                    {customer}
-                    <Text>{quantity_label}</Text>
-                    {quantity}
-                    {feedback}
-                    <SubmitButton id="submit-order">Submit order</SubmitButton>
+        <Stack id="order-case" class={shell} lang={document.locale().tag()} dir={document.locale().direction()}>
+            <NavigationTitle class="explorer-case-heading">Order form</NavigationTitle>
+            <Scroll class="explorer-results">
+                <Stack id="quantity-form" class="explorer-detail" align="start">
+                    <Button id="show-catalog" class="explorer-detail-back" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
+                    <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
+                    <Stack class="explorer-detail-sample explorer-case-fields" align="start">
+                        <Text class="explorer-detail-label">{customer_label}</Text>
+                        {customer}
+                        <Text class="explorer-detail-label">{quantity_label}</Text>
+                        {quantity}
+                        {feedback}
+                        <SubmitButton id="submit-order" class="explorer-detail-primary">Submit order</SubmitButton>
+                    </Stack>
                 </Stack>
             </Scroll>
         </Stack>
@@ -292,4 +309,29 @@ pub(super) fn register<const SERVER: bool>(
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 pub(super) fn initial_frame(ctx: &Context, case: OrderCase) -> ActionResult {
     document::with_new_document(ctx, |state| open::<true>(ctx, state, case))?
+}
+
+pub(super) fn preview(case: OrderCase, ctx: &Ctx) -> Html {
+    let value = match case.name {
+        "quantity-range" => "12",
+        "quantity-correction" => "4",
+        _ => "4 units",
+    };
+    let label = foundation_i18n::text!(ctx, "Order quantity");
+    let range = Order::new(case).quantity_hint(ctx);
+    let mut draft = foundation_ui::components::TextInput::new(
+        format!("story-quantity-{}", case.name),
+        label.clone(),
+    )
+    .render_enabled(value, false);
+    draft
+        .attributes
+        .push(("class".into(), "explorer-preview-field".into()));
+    foundation_ui_runtime::html! {
+        <Stack align="start" spacing="6">
+            <Text>{label}</Text>
+            {draft}
+            <Text id={format!("story-quantity-hint-{}", case.name)} class="explorer-story-preview-hint">{range}</Text>
+        </Stack>
+    }
 }

@@ -1,16 +1,27 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
+    num::NonZeroU32,
     sync::Arc,
 };
 
 use super::DesktopError;
 use crate::EventInput;
+use foundation_ui::{
+    gpui::NativeMenuCommand,
+    shared::{
+        slider::{SliderRange, SliderScale},
+        tabs::REVEAL_TAB_FOCUS_CLASS,
+        ui_base::CheckState,
+    },
+};
 use foundation_ui_runtime::action::ActionRef;
 use foundation_ui_wire::{
-    vocab, writer::columnar_rows, Alignment, Axis, EventId, LengthT, LengthUnit, LiveMountT,
-    MobileOperation, NodeKind, Operation, OwnedFrame, Place, PlacementKind, PropId, PropValueT,
-    SelectorKind, SetPropT, SetTextT, TargetSelector, UiOperation, UiOperationT, WebOperation,
-    WireLimits,
+    drawing::{unpack_drawing, Drawing},
+    vocab,
+    writer::columnar_rows,
+    Alignment, Axis, EventId, LengthT, LengthUnit, LiveMountT, MobileOperation, NodeKind,
+    Operation, OwnedFrame, Place, PlacementKind, PropId, PropValueT, SelectorKind, SetPropT,
+    SetTextT, TargetSelector, UiOperation, UiOperationT, WebOperation, WireLimits,
 };
 
 /// The validated root of a Foundation desktop view.
@@ -52,8 +63,22 @@ pub enum DesktopDirection {
     RightToLeft,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct VirtualViewport {
+    pub height: f32,
+    pub total: usize,
+    pub start: usize,
+    pub end: usize,
+    pub limit: usize,
+    pub jump: Option<usize>,
+}
+
 /// A renderable node from a verified Foundation desktop view.
 #[derive(Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The wire model has independent visibility and control state flags"
+)]
 pub struct DesktopNode {
     instance: Arc<()>,
     id: u32,
@@ -63,6 +88,7 @@ pub struct DesktopNode {
     direction: Option<DesktopDirection>,
     text: Option<String>,
     image_source: Option<String>,
+    drawing: Option<Arc<Drawing>>,
     kind: NodeKind,
     axis: Axis,
     alignment: Option<Alignment>,
@@ -74,11 +100,18 @@ pub struct DesktopNode {
     hidden: bool,
     tap: Option<String>,
     change: Option<String>,
+    viewport_action: Option<String>,
     submit: Option<String>,
     placeholder: Option<String>,
     parent: u32,
     enabled: bool,
     checked: bool,
+    indeterminate: bool,
+    slider_min: Option<u32>,
+    slider_max: Option<u32>,
+    slider_step: Option<NonZeroU32>,
+    slider_scale: SliderScale,
+    expanded: Option<bool>,
     tab_selected: Option<bool>,
     value: Option<String>,
     state: Vec<u8>,
@@ -91,7 +124,71 @@ struct StagedNode {
     children: Vec<u32>,
 }
 
+pub(super) fn set_live_region_accessibility(node: &mut accesskit::Node, priority: accesskit::Live) {
+    node.set_role(if priority == accesskit::Live::Assertive {
+        accesskit::Role::Alert
+    } else {
+        accesskit::Role::Status
+    });
+    node.set_live(priority);
+    node.set_live_atomic();
+}
+
+fn focus_reveal_target<'a>(
+    node: &'a DesktopNode,
+    focused_id: u32,
+    scope: Option<(&'a DesktopNode, usize)>,
+) -> Option<(&'a DesktopNode, usize)> {
+    if node.id() == focused_id {
+        return scope;
+    }
+    let tracks_reveal = node.tracks_focus_reveal();
+    node.children()
+        .iter()
+        .filter(|child| !child.is_hidden())
+        .enumerate()
+        .find_map(|(index, child)| {
+            let scope = if tracks_reveal {
+                Some((node, index))
+            } else {
+                scope
+            };
+            focus_reveal_target(child, focused_id, scope)
+        })
+}
+
 impl DesktopView {
+    /// Return visible popups attached to the named desktop control with this handle.
+    #[must_use]
+    pub fn anchored_popups(&self, anchor: u32) -> Vec<&DesktopNode> {
+        let Some(anchor) = visible_node(self.root(), anchor).and_then(DesktopNode::name) else {
+            return Vec::new();
+        };
+        self.popup_index()
+            .get(anchor)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| visible_node(self.root(), *id))
+            .collect()
+    }
+
+    pub(super) fn popup_index(&self) -> BTreeMap<String, Vec<u32>> {
+        fn collect(node: &DesktopNode, index: &mut BTreeMap<String, Vec<u32>>) {
+            if node.is_hidden() {
+                return;
+            }
+            if let Some(anchor) = node.popup_anchor() {
+                index.entry(anchor.to_owned()).or_default().push(node.id());
+            }
+            for child in node.children() {
+                collect(child, index);
+            }
+        }
+        let mut index = BTreeMap::new();
+        collect(self.root(), &mut index);
+        index
+    }
+
     /// Decode one full-view message into renderable desktop nodes.
     ///
     /// # Errors
@@ -127,6 +224,25 @@ impl DesktopView {
         self.apply(DesktopUpdate::from_frame(frame, limits)?, None)
     }
 
+    /// Find the marked scroll region and visible row that contain a focused node.
+    #[must_use]
+    pub fn focus_reveal_target(&self, focused_id: u32) -> Option<(&DesktopNode, usize)> {
+        (!self.0.is_hidden()).then_some(())?;
+        focus_reveal_target(&self.0, focused_id, None)
+    }
+
+    /// Resolve a system menu action through its matching enabled command in the current frame.
+    #[must_use]
+    pub fn native_menu_action(&self, command: &NativeMenuCommand) -> Option<(&str, EventInput)> {
+        let path = find_path(&self.0, &Selector::Named(command.target().to_owned()))?;
+        let target = path
+            .iter()
+            .fold(&self.0, |node, &index| &node.children[index]);
+        let (reference, input) = target.tap_action()?;
+        (reference == command.reference() && input.value == command.value())
+            .then_some((reference, input))
+    }
+
     pub(crate) fn region_instance(&self, name: &str) -> Option<Arc<()>> {
         let path = find_path(&self.0, &Selector::Named(name.to_owned()))?;
         let node = path
@@ -152,6 +268,9 @@ impl DesktopView {
         update: DesktopUpdate,
         receiving_mount: Option<u32>,
     ) -> Result<(), DesktopError> {
+        if update.operations.is_empty() {
+            return Ok(());
+        }
         let mut next = self.clone();
         for operation in update.operations {
             match operation {
@@ -219,8 +338,8 @@ impl DesktopView {
         let target = at_path(&mut self.0, &path);
         if placement.kind == PlacementKind::Swap {
             // A named control keeps its node identity and focus when only its properties change.
-            if target.kind == NodeKind::TEXT_INPUT
-                && content.kind == NodeKind::TEXT_INPUT
+            if target.is_text_field()
+                && target.kind == content.kind
                 && target.name.as_deref().is_some()
                 && target.name == content.name
             {
@@ -242,15 +361,7 @@ impl DesktopView {
             *target = content;
             return Ok(());
         }
-        if !matches!(
-            target.kind,
-            NodeKind::STACK
-                | NodeKind::SCROLL
-                | NodeKind::OVERLAY
-                | NodeKind::MODAL
-                | NodeKind::SEGMENTED_CONTROL
-                | NodeKind::LIST
-        ) {
+        if !is_container(target.kind) {
             return Err(malformed("Only a container accepts placed child controls"));
         }
         let child = placement
@@ -312,9 +423,6 @@ impl DesktopUpdate {
                     operations.push(decode_mutation(row)?);
                 }
             }
-        }
-        if operations.is_empty() {
-            return Err(malformed("Missing desktop view operations"));
         }
         Ok(Self {
             operations,
@@ -450,6 +558,18 @@ fn matches_selector(node: &DesktopNode, selector: &Selector) -> bool {
     }
 }
 
+fn visible_node(node: &DesktopNode, id: u32) -> Option<&DesktopNode> {
+    if node.is_hidden() {
+        return None;
+    }
+    if node.id() == id {
+        return Some(node);
+    }
+    node.children()
+        .iter()
+        .find_map(|child| visible_node(child, id))
+}
+
 fn find_path(root: &DesktopNode, selector: &Selector) -> Option<Vec<usize>> {
     fn visit(root: &DesktopNode, selector: &Selector, path: &mut Vec<usize>) -> bool {
         if matches_selector(root, selector) {
@@ -519,6 +639,7 @@ fn register_node(
                 direction: None,
                 text: None,
                 image_source: None,
+                drawing: None,
                 kind,
                 axis: Axis::Vertical,
                 alignment: None,
@@ -530,11 +651,18 @@ fn register_node(
                 hidden: false,
                 tap: None,
                 change: None,
+                viewport_action: None,
                 submit: None,
                 placeholder: None,
                 parent: 0,
                 enabled: true,
                 checked: false,
+                indeterminate: false,
+                slider_min: None,
+                slider_max: None,
+                slider_step: None,
+                slider_scale: SliderScale::default(),
+                expanded: None,
                 tab_selected: None,
                 value: None,
                 state: Vec::new(),
@@ -547,6 +675,10 @@ fn register_node(
     Ok(())
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "Validate and apply each wire operation to the same staged node map"
+)]
 fn apply(
     nodes: &mut BTreeMap<u32, StagedNode>,
     operation: UiOperationT,
@@ -558,12 +690,24 @@ fn apply(
                 NodeKind::STACK
                     | NodeKind::TEXT
                     | NodeKind::IMAGE
+                    | NodeKind::DRAWING_SURFACE
                     | NodeKind::SCROLL
                     | NodeKind::NAVIGATION_TITLE
                     | NodeKind::SHEET_TITLE
                     | NodeKind::BUTTON
                     | NodeKind::TOGGLE
+                    | NodeKind::CHECKBOX
+                    | NodeKind::RADIO
+                    | NodeKind::TOGGLE_BUTTON
+                    | NodeKind::TEXTAREA
+                    | NodeKind::TOOLBAR
+                    | NodeKind::SLIDER
+                    | NodeKind::SELECT
+                    | NodeKind::COMBOBOX
+                    | NodeKind::COMMAND
+                    | NodeKind::RANGE_SLIDER
                     | NodeKind::TEXT_INPUT
+                    | NodeKind::SEARCH_INPUT
                     | NodeKind::SUBMIT_BUTTON
                     | NodeKind::CANCEL_BUTTON
                     | NodeKind::SEGMENTED_CONTROL
@@ -597,13 +741,34 @@ fn apply(
             let reference = row.action.ok_or_else(|| malformed("Missing action"))?;
             ActionRef::parse(&reference).map_err(|_| malformed("Invalid action reference"))?;
             match (node.kind, row.event) {
-                (NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON, EventId::TAP) => {
+                (
+                    NodeKind::BUTTON
+                    | NodeKind::SUBMIT_BUTTON
+                    | NodeKind::CANCEL_BUTTON
+                    | NodeKind::RADIO,
+                    EventId::TAP,
+                ) => {
                     node.tap = Some(reference);
                 }
-                (NodeKind::TEXT_INPUT | NodeKind::TOGGLE, EventId::CHANGE) => {
+                (
+                    NodeKind::TEXT_INPUT
+                    | NodeKind::SEARCH_INPUT
+                    | NodeKind::TOGGLE
+                    | NodeKind::CHECKBOX
+                    | NodeKind::TOGGLE_BUTTON
+                    | NodeKind::TEXTAREA
+                    | NodeKind::SLIDER,
+                    EventId::CHANGE,
+                ) => {
                     node.change = Some(reference);
                 }
-                (NodeKind::TEXT_INPUT, EventId::SUBMIT) => node.submit = Some(reference),
+                (NodeKind::SCROLL, EventId::SCROLL_VIEWPORT) => {
+                    node.viewport_action = Some(reference);
+                }
+                (
+                    NodeKind::TEXT_INPUT | NodeKind::SEARCH_INPUT | NodeKind::TEXTAREA,
+                    EventId::SUBMIT,
+                ) => node.submit = Some(reference),
                 _ => {
                     return Err(DesktopError::Unsupported {
                         operation: "Invalid action binding for this desktop control",
@@ -614,15 +779,7 @@ fn apply(
         UiOperationT::AppendChild(row) => {
             find(nodes, row.child_id)?;
             let parent = find(nodes, row.parent_id)?;
-            if !matches!(
-                parent.node.kind,
-                NodeKind::STACK
-                    | NodeKind::SCROLL
-                    | NodeKind::OVERLAY
-                    | NodeKind::MODAL
-                    | NodeKind::SEGMENTED_CONTROL
-                    | NodeKind::LIST
-            ) {
+            if !is_container(parent.node.kind) {
                 return Err(malformed("Only a container can contain child controls"));
             }
             parent.children.push(row.child_id);
@@ -636,6 +793,27 @@ fn apply(
     Ok(())
 }
 
+fn is_container(kind: NodeKind) -> bool {
+    matches!(
+        kind,
+        NodeKind::STACK
+            | NodeKind::SCROLL
+            | NodeKind::OVERLAY
+            | NodeKind::MODAL
+            | NodeKind::SEGMENTED_CONTROL
+            | NodeKind::LIST
+            | NodeKind::TOOLBAR
+            | NodeKind::SELECT
+            | NodeKind::COMBOBOX
+            | NodeKind::COMMAND
+            | NodeKind::RANGE_SLIDER
+    )
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "The match validates each wire property and assigns its corresponding node field"
+)]
 fn set_property(
     node: &mut DesktopNode,
     property: PropId,
@@ -660,6 +838,11 @@ fn set_property(
         }
         (PropId::SOURCE, PropValueT::Text(value)) if node.kind == NodeKind::IMAGE => {
             node.image_source = value.v;
+        }
+        (PropId::DRAWING, PropValueT::Drawing(value)) if node.kind == NodeKind::DRAWING_SURFACE => {
+            node.drawing = Some(Arc::new(
+                unpack_drawing(&value).ok_or_else(|| malformed("Invalid drawing geometry"))?,
+            ));
         }
         (PropId::AXIS, PropValueT::Axis(value))
             if matches!(value.v, Axis::Vertical | Axis::Horizontal) =>
@@ -703,21 +886,74 @@ fn set_property(
         (PropId::UTILITY_CLASSES, PropValueT::Text(value)) => node.classes = value.v,
         (PropId::HIDDEN, PropValueT::Bool(value)) => node.hidden = value.v,
         (PropId::ENABLED, PropValueT::Bool(value)) => node.enabled = value.v,
-        (PropId::CHECKED, PropValueT::Bool(value)) if node.kind == NodeKind::TOGGLE => {
+        (PropId::CHECKED, PropValueT::Bool(value))
+            if matches!(
+                node.kind,
+                NodeKind::TOGGLE | NodeKind::CHECKBOX | NodeKind::RADIO | NodeKind::TOGGLE_BUTTON
+            ) =>
+        {
             node.checked = value.v;
+        }
+        (PropId::INDETERMINATE, PropValueT::Bool(value)) if node.kind == NodeKind::CHECKBOX => {
+            node.indeterminate = value.v;
         }
         (PropId::CHECKED, PropValueT::Bool(value)) if node.kind == NodeKind::BUTTON => {
             node.tab_selected = Some(value.v);
         }
+        (PropId::RANGE_MIN | PropId::RANGE_MAX | PropId::RANGE_STEP, PropValueT::Text(value))
+            if matches!(node.kind, NodeKind::SLIDER | NodeKind::RANGE_SLIDER) =>
+        {
+            let number = value
+                .v
+                .as_deref()
+                .and_then(|text| text.parse::<u32>().ok())
+                .ok_or_else(|| malformed("Invalid slider bound or step"))?;
+            match property {
+                PropId::RANGE_MIN => node.slider_min = Some(number),
+                PropId::RANGE_MAX => node.slider_max = Some(number),
+                _ => {
+                    node.slider_step = Some(
+                        NonZeroU32::new(number)
+                            .ok_or_else(|| malformed("Slider step must be positive"))?,
+                    );
+                }
+            }
+        }
+        (PropId::SLIDER_SCALE, PropValueT::Text(value))
+            if matches!(node.kind, NodeKind::SLIDER | NodeKind::RANGE_SLIDER) =>
+        {
+            node.slider_scale = value
+                .v
+                .as_deref()
+                .and_then(SliderScale::from_name)
+                .ok_or_else(|| malformed("Unknown slider scale"))?;
+        }
+        (PropId::EXPANDED, PropValueT::Bool(value))
+            if matches!(
+                node.kind,
+                NodeKind::BUTTON | NodeKind::SELECT | NodeKind::COMBOBOX | NodeKind::COMMAND
+            ) =>
+        {
+            node.expanded = Some(value.v);
+        }
         (PropId::VALUE, PropValueT::Text(value))
             if matches!(
                 node.kind,
-                NodeKind::BUTTON | NodeKind::TEXT_INPUT | NodeKind::CANCEL_BUTTON
+                NodeKind::BUTTON
+                    | NodeKind::TEXT_INPUT
+                    | NodeKind::SEARCH_INPUT
+                    | NodeKind::TEXTAREA
+                    | NodeKind::CANCEL_BUTTON
+                    | NodeKind::RADIO
+                    | NodeKind::SLIDER
+                    | NodeKind::SELECT
+                    | NodeKind::COMBOBOX
+                    | NodeKind::COMMAND
             ) =>
         {
             node.value = value.v;
         }
-        (PropId::PLACEHOLDER, PropValueT::Text(value)) if node.kind == NodeKind::TEXT_INPUT => {
+        (PropId::PLACEHOLDER, PropValueT::Text(value)) if node.is_text_field() => {
             node.placeholder = value.v;
         }
         (prop, _) => {
@@ -782,6 +1018,10 @@ impl DesktopView {
 }
 
 impl DesktopNode {
+    pub(super) fn drawing(&self) -> Option<&Arc<Drawing>> {
+        self.drawing.as_ref()
+    }
+
     /// The internal Foundation wire identity.
     #[must_use]
     pub fn id(&self) -> u32 {
@@ -866,10 +1106,118 @@ impl DesktopNode {
         self.height.as_ref()
     }
 
+    pub(super) fn popup_anchor(&self) -> Option<&str> {
+        self.classes()
+            .split_ascii_whitespace()
+            .find_map(|class| class.strip_prefix("popup-anchor-"))
+            .filter(|anchor| !anchor.is_empty() && self.name() != Some(*anchor))
+    }
+
     /// The named theme utilities of this element.
     #[must_use]
     pub fn classes(&self) -> &str {
         self.classes.as_deref().unwrap_or_default()
+    }
+
+    /// Set the native role and announcement priority for a live status node.
+    /// Return whether the node has a live region priority.
+    pub fn apply_live_region_accessibility(&self, node: &mut accesskit::Node) -> bool {
+        let Some(priority) = self.live_region_priority() else {
+            return false;
+        };
+        set_live_region_accessibility(node, priority);
+        true
+    }
+
+    pub(super) fn live_region_priority(&self) -> Option<accesskit::Live> {
+        if self.kind != NodeKind::TEXT {
+            return None;
+        }
+        self.classes()
+            .split_whitespace()
+            .rev()
+            .find_map(|class| match class {
+                "live-region-polite" => Some(accesskit::Live::Polite),
+                "live-region-assertive" => Some(accesskit::Live::Assertive),
+                _ => None,
+            })
+    }
+
+    pub(super) fn preserves_viewport(&self) -> bool {
+        self.kind() == NodeKind::SCROLL
+            && self
+                .classes()
+                .split_ascii_whitespace()
+                .any(|class| class == foundation_ui::shared::rows::PRESERVE_VIEWPORT_CLASS)
+    }
+
+    /// The registered viewport action for an enabled scroll region.
+    #[must_use]
+    pub fn viewport_action(&self) -> Option<&str> {
+        self.viewport_action.as_deref().filter(|_| self.enabled)
+    }
+
+    pub(super) fn viewport_event(&self, value: String) -> EventInput {
+        EventInput {
+            node_id: self.id,
+            event_name: "viewport".to_owned(),
+            value,
+            checked: false,
+            parent_node: self.parent,
+            state: self.state.clone(),
+        }
+    }
+
+    pub(super) fn virtual_viewport(&self) -> Option<VirtualViewport> {
+        use foundation_ui::shared::rows::{VIRTUAL_JUMP_CLASS, VIRTUAL_VIEWPORT_CLASS};
+
+        self.viewport_action()?;
+        let classes = self.classes();
+        let settings = classes
+            .split_ascii_whitespace()
+            .find_map(|class| class.strip_prefix(VIRTUAL_VIEWPORT_CLASS))?;
+        let mut parts = settings.split('-');
+        let height = parts.next()?.parse::<u32>().ok()?;
+        let total = parts.next()?.parse().ok()?;
+        let start = parts.next()?.parse().ok()?;
+        let end = parts.next()?.parse().ok()?;
+        let limit = parts.next()?.parse().ok()?;
+        if parts.next().is_some() || height == 0 || limit == 0 || start > end || end > total {
+            return None;
+        }
+        let jump = classes.split_ascii_whitespace().find_map(|class| {
+            class
+                .strip_prefix(VIRTUAL_JUMP_CLASS)?
+                .parse::<usize>()
+                .ok()
+        });
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "The integer row height is expressed in GPUI pixel coordinates"
+        )]
+        let height = height as f32;
+        Some(VirtualViewport {
+            height,
+            total,
+            start,
+            end,
+            limit,
+            jump,
+        })
+    }
+
+    pub(super) fn viewport_rows(&self) -> impl Iterator<Item = &Self> {
+        self.children()
+            .iter()
+            .filter(|child| !child.is_hidden() && child.popup_anchor().is_none())
+    }
+
+    pub(super) fn tracks_focus_reveal(&self) -> bool {
+        self.kind == NodeKind::SCROLL
+            && self
+                .classes()
+                .split_whitespace()
+                .any(|class| class == REVEAL_TAB_FOCUS_CLASS)
     }
 
     /// Whether the element is hidden.
@@ -881,7 +1229,10 @@ impl DesktopNode {
     /// The registered tap action and its event input for an enabled button.
     #[must_use]
     pub fn tap_action(&self) -> Option<(&str, EventInput)> {
-        let reference = self.tap.as_deref().filter(|_| self.enabled)?;
+        let reference = self
+            .tap
+            .as_deref()
+            .filter(|_| self.enabled && (self.kind != NodeKind::RADIO || !self.checked))?;
         Some((
             reference,
             EventInput {
@@ -895,7 +1246,7 @@ impl DesktopNode {
         ))
     }
 
-    /// The registered change action for an enabled text field or switch.
+    /// The registered change action for an enabled control.
     #[must_use]
     pub fn change_action(&self) -> Option<&str> {
         self.change.as_deref().filter(|_| self.enabled)
@@ -907,8 +1258,30 @@ impl DesktopNode {
         if self.kind != NodeKind::TOGGLE {
             return None;
         }
+        self.checked_change(!self.checked)
+    }
+
+    /// The committed state of a checkbox.
+    #[must_use]
+    pub fn checkbox_state(&self) -> Option<CheckState> {
+        if self.kind != NodeKind::CHECKBOX {
+            return None;
+        }
+        Some(match (self.indeterminate, self.checked) {
+            (true, _) => CheckState::Indeterminate,
+            (false, true) => CheckState::Checked,
+            (false, false) => CheckState::Unchecked,
+        })
+    }
+
+    /// The change action and next value for an enabled checkbox.
+    #[must_use]
+    pub fn checkbox_action(&self) -> Option<(&str, EventInput)> {
+        self.checked_change(self.checkbox_state()?.activate() == CheckState::Checked)
+    }
+
+    fn checked_change(&self, checked: bool) -> Option<(&str, EventInput)> {
         let reference = self.change_action()?;
-        let checked = !self.checked;
         Some((
             reference,
             EventInput {
@@ -920,6 +1293,67 @@ impl DesktopNode {
                 state: self.state.clone(),
             },
         ))
+    }
+
+    /// The change action and requested pressed state for a toggle button.
+    #[must_use]
+    pub fn toggle_action(&self) -> Option<(&str, EventInput)> {
+        if self.kind != NodeKind::TOGGLE_BUTTON {
+            return None;
+        }
+        self.checked_change(!self.checked)
+    }
+
+    /// Read the bounds and step of a slider with a valid range.
+    #[must_use]
+    pub fn slider_range(&self) -> Option<SliderRange> {
+        SliderRange::including_fixed(self.slider_min?, self.slider_max?, self.slider_step?)
+    }
+
+    /// The scale used to map the slider value to the track.
+    #[must_use]
+    pub fn slider_scale(&self) -> SliderScale {
+        self.slider_scale
+    }
+
+    /// Read the current slider value after range and step validation.
+    #[must_use]
+    pub fn slider_value(&self) -> Option<u32> {
+        let range = self.slider_range()?;
+        self.value()?.parse().ok().map(|value| range.snap(value))
+    }
+
+    /// Request a distinct, snapped value for an enabled slider.
+    #[must_use]
+    pub fn slider_action(&self, requested: u32) -> Option<(&str, EventInput)> {
+        let value = self.slider_range()?.snap(requested);
+        if self.slider_value()? == value {
+            return None;
+        }
+        Some((
+            self.change_action()?,
+            EventInput {
+                node_id: self.id,
+                event_name: "change".into(),
+                value: value.to_string(),
+                checked: false,
+                parent_node: self.parent,
+                state: self.state.clone(),
+            },
+        ))
+    }
+
+    pub(super) fn is_text_field(&self) -> bool {
+        matches!(
+            self.kind,
+            NodeKind::TEXT_INPUT | NodeKind::SEARCH_INPUT | NodeKind::TEXTAREA
+        )
+    }
+
+    /// Whether Enter adds a newline instead of submitting the current draft.
+    #[must_use]
+    pub fn inserts_newline_on_enter(&self) -> bool {
+        self.kind == NodeKind::TEXTAREA && self.enabled && self.submit_action().is_none()
     }
 
     pub(super) fn text_input_event(&self, event_name: &str) -> EventInput {
@@ -939,8 +1373,75 @@ impl DesktopNode {
         self.submit.as_deref().filter(|_| self.enabled)
     }
 
-    pub(super) fn tab_selected(&self) -> Option<bool> {
+    /// Whether a tab button represents the selected item.
+    #[must_use]
+    pub fn tab_selected(&self) -> Option<bool> {
         self.tab_selected
+    }
+
+    /// Whether a choice control displays its list of options.
+    #[must_use]
+    pub fn is_expanded(&self) -> bool {
+        self.expanded.unwrap_or(false)
+    }
+
+    /// Return the expanded state if the application supplied one.
+    #[must_use]
+    pub const fn expanded_state(&self) -> Option<bool> {
+        self.expanded
+    }
+
+    /// Return the configured code length of a masked verification field.
+    #[must_use]
+    pub fn otp_length(&self) -> Option<std::num::NonZeroUsize> {
+        self.is_masked_input()
+            .then(|| {
+                self.classes()
+                    .split_ascii_whitespace()
+                    .find_map(|class| class.strip_prefix("otp-length-")?.parse().ok())
+            })
+            .flatten()
+    }
+
+    /// Accept local digit entry and return the bound submit event only on completion.
+    /// Partial digits stay in the caller's local field state.
+    #[must_use]
+    pub fn append_otp_digits(
+        &self,
+        current: &str,
+        input: &str,
+    ) -> Option<(String, Option<(&str, EventInput)>)> {
+        let width = self.otp_length()?;
+        let action = self.submit_action()?;
+        let code = foundation_ui::shared::ui_base::append_code_digits(current, input, width)?;
+        let completion = (code.len() == width.get()).then(|| {
+            let mut event = self.text_input_event("submit");
+            event.value.clone_from(&code);
+            (action, event)
+        });
+        Some((code, completion))
+    }
+
+    /// Report whether the field must hide its current text from paint and accessibility.
+    #[must_use]
+    pub fn is_masked_input(&self) -> bool {
+        self.is_text_field()
+            && self
+                .classes()
+                .split_ascii_whitespace()
+                .any(|class| class == "masked-input")
+    }
+
+    /// Return the visible field value for the current local edit, or for its mounted state.
+    /// Masked input exposes one placeholder character per entered character.
+    #[must_use]
+    pub fn display_value<'a>(&'a self, local: Option<&'a str>) -> std::borrow::Cow<'a, str> {
+        let value = local.or_else(|| self.value()).unwrap_or_default();
+        if self.is_masked_input() {
+            std::borrow::Cow::Owned("•".repeat(value.chars().count()))
+        } else {
+            std::borrow::Cow::Borrowed(value)
+        }
     }
 
     /// The current text value of a text field or button.

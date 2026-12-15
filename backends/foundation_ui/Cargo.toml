@@ -31,6 +31,7 @@ gpui-inspection = [
 ]
 
 [dependencies]
+libm.workspace = true
 # The browser adapter uses the single-threaded signal runtime without the standard library.
 foundation_signals = { path = "../foundation_signals", version = "0.0.8", default-features = false, features = ["single_threaded"], optional = true }
 foundation_ui_traits = { workspace = true, optional = true }

@@ -1,0 +1,42 @@
+//! Configure the desktop launcher and simulated host with the same local resources.
+
+use std::{collections::BTreeMap, path::Path, sync::Arc};
+
+use foundation_resources::BundledLaunchAssets;
+use foundation_ui_native::desktop::{GeneratedTheme, LaunchAssets};
+
+use crate::media_files::MEDIA_FILES;
+
+/// Return the splash and exact image keys that Explorer shares with server views.
+#[must_use]
+pub fn launch_assets() -> LaunchAssets {
+    let directory = Path::new(env!("OUT_DIR")).join("desktop-media");
+    let paths: BTreeMap<String, Arc<Path>> = MEDIA_FILES
+        .iter()
+        .map(|name| {
+            let path = directory.join(name);
+            (format!("/explorer-media/{name}"), Arc::from(path.as_path()))
+        })
+        .collect();
+    let local_paths = paths.clone();
+    LaunchAssets::new(
+        BundledLaunchAssets {
+            png: include_bytes!("../public/splash.png"),
+            light: 0x00FA_FAFC,
+            dark: 0x001D_1E22,
+        },
+        "Component explorer",
+    )
+    .with_image_paths(move |key| local_paths.get(key).cloned())
+    .with_server_image_paths(paths)
+}
+
+/// Return the Explorer native theme, with a readable error if its manifest is invalid.
+///
+/// # Errors
+/// Reports a parse error in the bundled native style manifest.
+pub fn native_theme() -> Result<GeneratedTheme, String> {
+    GeneratedTheme::from_static("", &[])
+        .with_native_manifest(include_str!("../native-theme.json"))
+        .map_err(|error| error.to_string())
+}

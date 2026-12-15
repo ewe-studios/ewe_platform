@@ -120,32 +120,29 @@ impl LaunchAssets {
 }
 
 impl DesktopControl {
-    /// Focus the unique named button in this window.
+    /// Focus the unique named control in this window.
     ///
     /// # Errors
     /// The control is absent, ambiguous, disabled, or the window is closed.
     pub fn focus(&mut self, name: &str) -> Result<(), DesktopError> {
         self.with_surface(|surface, window, cx| {
-            let handle = surface
-                .button_focus
-                .get(&ButtonFocusKey::from(named(surface, name)?))
+            let node = named(surface, name)?;
+            let handle = focus_handle(surface, node)
                 .ok_or_else(|| failure("The named control has no focus handle"))?;
             window.focus(handle, cx);
             Ok(())
         })
     }
 
-    /// Check the current focus of the named button.
+    /// Check the current focus of the named control.
     ///
     /// # Errors
     /// The control is absent or the window is closed.
     pub fn is_focused(&mut self, name: &str) -> Result<bool, DesktopError> {
         self.with_surface(|surface, window, cx| {
-            let key = ButtonFocusKey::from(named(surface, name)?);
-            Ok(
-                surface.button_focus.get(&key) == window.focused(cx).as_ref()
-                    && surface.button_focus.contains_key(&key),
-            )
+            let node = named(surface, name)?;
+            let focused = window.focused(cx);
+            Ok(focus_handle(surface, node).is_some_and(|handle| Some(handle) == focused.as_ref()))
         })
     }
 
@@ -154,15 +151,49 @@ impl DesktopControl {
     /// # Errors
     /// The control is absent, disabled, ambiguous, or the action is still busy.
     pub fn invoke(&mut self, name: &str) -> Result<(), DesktopError> {
-        self.with_surface(|surface, window, cx| {
-            if surface.pending || surface.core.is_none() {
-                return Err(failure("The desktop action is unavailable"));
-            }
-            let (reference, event) = named(surface, name)?
-                .tap_action()
-                .ok_or_else(|| failure("The named control has no tap action"))?;
-            surface.activate(reference.to_owned(), event, window, cx);
+        if self.try_invoke(name)? {
             Ok(())
+        } else {
+            Err(failure("The desktop action is unavailable"))
+        }
+    }
+
+    /// Invoke a named tap action when the owned surface can accept the request.
+    ///
+    /// Returns false if the surface is waiting for another reply.
+    ///
+    /// # Errors
+    /// The surface has no action registry or the named control cannot receive a tap.
+    pub fn try_invoke(&mut self, name: &str) -> Result<bool, DesktopError> {
+        self.with_surface(|surface, window, cx| {
+            if surface.pending {
+                return Ok(false);
+            }
+            let (reference, event) = named_tap(surface, name)?;
+            surface.activate(reference, event, window, cx);
+            Ok(true)
+        })
+    }
+
+    /// Start a named tap action and hold its successful reply.
+    ///
+    /// Returns none if the surface is waiting for another reply. The hold
+    /// and action start share one update, so another action cannot take the hold.
+    ///
+    /// # Errors
+    /// The window cannot accept the named action or already holds a reply.
+    pub fn try_invoke_held(
+        &mut self,
+        name: &str,
+    ) -> Result<Option<DesktopReplyHold>, DesktopError> {
+        self.with_surface(|surface, window, cx| {
+            if surface.pending {
+                return Ok(None);
+            }
+            let (reference, event) = named_tap(surface, name)?;
+            let held = arm_reply_hold(surface)?;
+            surface.activate(reference, event, window, cx);
+            Ok(Some(held))
         })
     }
 
@@ -180,6 +211,27 @@ impl DesktopControl {
         })
     }
 
+    /// List the mounted named tap actions in a visible subtree.
+    ///
+    /// # Errors
+    /// The parent is absent, ambiguous, or the owned window is closed.
+    pub fn named_actions(&mut self, parent: &str) -> Result<Vec<String>, DesktopError> {
+        self.with_surface(|surface, _, _| {
+            let mut names = Vec::new();
+            let mut pending = vec![named(surface, parent)?];
+            while let Some(node) = pending.pop() {
+                if node.is_hidden() {
+                    continue;
+                }
+                if let Some(name) = node.name().filter(|_| node.tap_action().is_some()) {
+                    names.push(name.to_owned());
+                }
+                pending.extend(node.children().iter().rev());
+            }
+            Ok(names)
+        })
+    }
+
     /// Hold the next successful action reply before it changes this window.
     ///
     /// A held reply keeps the ordinary action controls busy.
@@ -189,19 +241,75 @@ impl DesktopControl {
     /// The window is closed or it already has a pending action or reply hold.
     pub fn hold_next_reply(&mut self) -> Result<DesktopReplyHold, DesktopError> {
         self.with_surface(|surface, _, _| {
-            if surface.pending || surface.reply_gate.is_some() {
+            if surface.pending {
                 return Err(failure(
                     "The desktop window already has an action or reply hold",
                 ));
             }
-            let (ready_send, ready) = Pipe::with_depth(1);
-            let (release, release_receive) = Pipe::with_depth(1);
-            surface.reply_gate = Some(ReplyGate {
-                ready: ready_send,
-                release: release_receive,
-            });
-            Ok(DesktopReplyHold { ready, release })
+            arm_reply_hold(surface)
         })
+    }
+
+    /// Send a vertical pointer wheel step inside the named scroll viewport.
+    ///
+    /// # Errors
+    /// The control has no painted scroll viewport or the owned window closed.
+    pub fn wheel(&mut self, name: &str, delta_y: f32) -> Result<(), DesktopError> {
+        self.with_surface(|surface, window, cx| {
+            let handle = surface
+                .scroll_handles
+                .get(&named(surface, name)?.id())
+                .ok_or_else(|| failure("The control has no scroll handle"))?;
+            let bounds = handle.bounds();
+            if bounds.size.height <= gpui::px(0.0) {
+                return Err(failure("The scroll viewport has no painted height"));
+            }
+            window.dispatch_event(
+                PlatformInput::Scroll(gpui::ScrollEvent {
+                    position: bounds.center(),
+                    delta: gpui::ScrollDelta::Pixels(gpui::point(gpui::px(0.0), gpui::px(delta_y))),
+                    ..Default::default()
+                }),
+                cx,
+            );
+            Ok(())
+        })
+    }
+
+    /// Read the current and maximum vertical travel of the named scroll viewport.
+    ///
+    /// # Errors
+    /// The control has no scroll handle or the owned window closed.
+    pub fn scroll_travel(&mut self, name: &str) -> Result<(f32, f32), DesktopError> {
+        self.with_surface(|surface, _, _| {
+            let handle = surface
+                .scroll_handles
+                .get(&named(surface, name)?.id())
+                .ok_or_else(|| failure("The control has no scroll handle"))?;
+            Ok(((-handle.offset().y).into(), handle.max_offset().y.into()))
+        })
+    }
+
+    /// Read the painted height of the named scroll viewport, in points.
+    ///
+    /// # Errors
+    /// The viewport is absent, ambiguous, or the owned window is closed.
+    pub fn scroll_height(&mut self, name: &str) -> Result<f32, DesktopError> {
+        self.with_surface(|surface, _, _| {
+            let handle = surface
+                .scroll_handles
+                .get(&named(surface, name)?.id())
+                .ok_or_else(|| failure("The control has no scroll handle"))?;
+            Ok(handle.bounds().size.height.into())
+        })
+    }
+
+    /// Read the active appearance of the owned window.
+    ///
+    /// # Errors
+    /// The owned window is closed.
+    pub fn is_dark(&mut self) -> Result<bool, DesktopError> {
+        self.with_surface(|_, window, _| Ok(super::dark_appearance(window)))
     }
 
     /// Send Enter to the current focus through the window event handler.
@@ -209,13 +317,41 @@ impl DesktopControl {
     /// # Errors
     /// The desktop window is closed or the focused control did not handle Enter.
     pub fn enter(&mut self) -> Result<(), DesktopError> {
+        if !self.dispatch_key("enter", None)? {
+            return Err(failure("The focused control did not handle Enter"));
+        }
+        Ok(())
+    }
+
+    /// Send each character to the focused control in this window.
+    ///
+    /// # Errors
+    /// The desktop window closed before the input was delivered.
+    pub fn type_text(&mut self, text: &str) -> Result<(), DesktopError> {
+        for character in text.chars() {
+            let key = character.to_string();
+            let name = if character == ' ' { "space" } else { &key };
+            self.dispatch_key(name, Some(key.clone()))?;
+        }
+        Ok(())
+    }
+
+    /// Send Backspace to the current focus in this window.
+    ///
+    /// # Errors
+    /// The desktop window closed before the input was delivered.
+    pub fn backspace(&mut self) -> Result<(), DesktopError> {
+        self.dispatch_key("backspace", None).map(|_| ())
+    }
+
+    fn dispatch_key(&mut self, key: &str, key_char: Option<String>) -> Result<bool, DesktopError> {
         AnyWindowHandle::from(self.window)
             .update(&mut self.cx, |_, window, cx| {
                 let result = window.dispatch_event(
                     PlatformInput::KeyDown(KeyDownEvent {
                         keystroke: Keystroke {
-                            key: "enter".into(),
-                            key_char: None,
+                            key: key.into(),
+                            key_char,
                             modifiers: Modifiers::default(),
                         },
                         is_held: false,
@@ -223,12 +359,9 @@ impl DesktopControl {
                     }),
                     cx,
                 );
-                if result.propagate {
-                    return Err(failure("The focused control did not handle Enter"));
-                }
-                Ok(())
+                !result.propagate
             })
-            .map_err(|error| failure(error.to_string()))?
+            .map_err(|error| failure(error.to_string()))
     }
 
     /// Read whether an action awaits its reply.
@@ -275,6 +408,46 @@ impl DesktopControl {
             })
             .map_err(|error| failure(error.to_string()))?
     }
+}
+
+fn focus_handle<'a>(surface: &'a Surface, node: &DesktopNode) -> Option<&'a gpui::FocusHandle> {
+    if !node.is_enabled() {
+        return None;
+    }
+    surface
+        .button_focus
+        .get(&ButtonFocusKey::from(node))
+        .or_else(|| surface.focus.get(&node.id()))
+}
+
+fn named_tap(surface: &Surface, name: &str) -> Result<(String, EventInput), DesktopError> {
+    if surface.core.is_none() {
+        return Err(failure("The desktop surface has no action registry"));
+    }
+    let (reference, event) = named(surface, name)?
+        .tap_action()
+        .ok_or_else(|| failure("The named control has no tap action"))?;
+    if !surface.is_mounted() || !surface.modal_focus.allows(event.node_id) {
+        return Err(failure(
+            "The named tap action is outside the active surface",
+        ));
+    }
+    Ok((reference.to_owned(), event))
+}
+
+fn arm_reply_hold(surface: &mut Surface) -> Result<DesktopReplyHold, DesktopError> {
+    if surface.reply_gate.is_some() {
+        return Err(failure(
+            "The desktop window already has an action or reply hold",
+        ));
+    }
+    let (ready_send, ready) = Pipe::with_depth(1);
+    let (release, release_receive) = Pipe::with_depth(1);
+    surface.reply_gate = Some(ReplyGate {
+        ready: ready_send,
+        release: release_receive,
+    });
+    Ok(DesktopReplyHold { ready, release })
 }
 
 fn named<'a>(surface: &'a Surface, name: &str) -> Result<&'a DesktopNode, DesktopError> {
