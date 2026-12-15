@@ -1,6 +1,6 @@
 # Explorer desktop capture review
 
-[Open the comparison index](overview.html) · [Compare dark captures](overview.html#dark) · [Image checksums](images.tsv) · [Desktop corrections](corrections-2026-12-15/README.md)
+[Open the comparison index](overview.html) · [Compare dark captures](overview.html#dark) · [Image checksums](images.tsv) · [Desktop corrections](corrections-2026-12-15/README.md) · [Reference follow-up captures](reference-followup/overview.html)
 
 Open the local Hypertext Markup Language (HTML) file in a browser to compare captures. Search by component name, then select a thumbnail to open the original image. The index uses files in this directory and needs no server.
 
@@ -12,6 +12,7 @@ Open the local Hypertext Markup Language (HTML) file in a browser to compare cap
 | [GPUI Kit dark reference](reference/dark/) | 12 panel captures and one open Dialog state | Same reference revision. |
 | [Compact baseline light](foundation/) | 84 components and 28 workflows at each of two widths, plus alternate states and galleries | [Detail shell verification](../../checks/desktop-detail-shell/progress.md#verification). |
 | [Compact baseline dark](overview.html#dark) | 13 representative captures at each of two widths | Same Foundation capture binary as the light set. |
+| [Reference follow-up](reference-followup/README.md) | Eight panels and the quantity correction workflow at two widths and in both themes, with alternate states | [Signed product revision](https://github.com/ewe-studios/ewe_platform/commit/3bea8267d2e829559577bf4d439cbbc5d24c9d9d) |
 | [Plan baselines](baseline/) | Prior Foundation Calendar at both widths and the original reference captures used in the plan | [Approved Explorer task brief](../../stories/04-navigate/plans/01-outcome-explorer.md). |
 
 The compact baseline Foundation captures use simulated desktop windows and the macOS Metal renderer. The 1320 × 1000 and 640 × 760 dimensions are logical points, with two pixels per point.
