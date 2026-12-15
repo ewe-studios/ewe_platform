@@ -1352,10 +1352,16 @@ impl Surface {
             .then(|| viewport::capture(self.view.root(), &self.scroll_handles));
         let picker_origin = focused.filter(|&id| self.view.owns_picker_focus(id));
         let previous_form_focus = form_input::requested_focus(self.view.root());
+        let loading = popup::loading(self);
         self.view.apply(update, mount)?;
         if let Some(target) = form_input::requested_focus(self.view.root())
             .into_iter()
-            .find(|target| !previous_form_focus.contains(target))
+            .filter(|target| !previous_form_focus.contains(target))
+            .min_by_key(|target| {
+                // An open popup can request focus before the enclosing page does.
+                !find_node_id(self.view.root(), *target)
+                    .is_some_and(|node| super::keyboard::has_class(node, "popup-initial-focus"))
+            })
         {
             self.requested_form_focus = Some(target);
         }
@@ -1369,6 +1375,7 @@ impl Surface {
             .extend(self.route_history.restore(self.view.root(), routes_before));
         self.popups = self.view.popup_index();
         self.overlay_input.retain_anchors(&self.popups);
+        popup::schedule_load(self, loading, window, cx);
         self.color_preview = self
             .color_preview
             .take()
@@ -1985,10 +1992,19 @@ fn element(
                 .border_color(gpui::rgb(0x0077_6985))
                 .p_2()
                 .child(content);
+            let overlay = if super::keyboard::has_class(popup, "popup-primary") {
+                overlay
+                    .bg(gpui::rgb(0x003B_53D1))
+                    .text_color(gpui::white())
+                    .rounded(gpui::rems(0.1875))
+                    .shadow_2xl()
+            } else {
+                overlay
+            };
             let overlay = overlay_input::pane(overlay, popup, cx).into_any_element();
             #[cfg(feature = "desktop-headless-tests")]
             let overlay = headless::measure(surface, popup, overlay);
-            Some(overlay)
+            Some(popup::Placement::new(popup, overlay))
         })
         .collect();
     Some(popup::attach(trigger, popups, direction))
@@ -3023,6 +3039,13 @@ fn element_content(
         view
     };
     let view = style::layout(view, node, &surface.utilities, viewport);
+    let view = if super::keyboard::has_class(node, "popup-boundary") {
+        view.overflow_hidden()
+    } else if super::keyboard::has_class(node, "popup-tip") {
+        popup::arrow(view, node)
+    } else {
+        view
+    };
     let view = carousel_input::attach(view, node, cx);
     if let Some(region) = node.name().and_then(|name| surface.regions.get(name)) {
         return Some(view.child(region.surface.clone()).into_any_element());

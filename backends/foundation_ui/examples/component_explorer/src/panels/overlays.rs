@@ -30,7 +30,7 @@ pub(super) struct State {
     hover_open: bool,
     notice_one: bool,
     notice_two: bool,
-    popover_open: bool,
+    popover: popover_examples::Examples,
     progress_started: bool,
     progress_cancelled: bool,
     sheet_open: bool,
@@ -72,8 +72,7 @@ impl Family for Samples {
                 state.notice_one = false;
                 state.notice_two = false;
             }
-            ("Popover", "open") => state.popover_open = true,
-            ("Popover", "close" | "reset") => state.popover_open = false,
+            ("Popover", "reset") => state.popover = popover_examples::Examples::default(),
             ("Progress", "start") => {
                 state.progress_started = true;
                 state.progress_cancelled = false;
@@ -109,6 +108,7 @@ impl Family for Samples {
 pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
+    popover_examples::register::<SERVER>(actions)?;
     sample_actions::register::<SERVER, Samples>(actions)
 }
 
@@ -252,21 +252,523 @@ fn notifications<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     foundation_ui_runtime::html! { <Stack>{first}{second}{notices}</Stack> }
 }
 
-fn popover<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let opener = control::<SERVER>(
-        "Popover",
-        "open",
-        foundation_i18n::text!(ctx, "Open format options"),
-    );
-    let form = state.popover_open.then(|| {
-        let mut popover = Popover::new("popover-form", foundation_i18n::text!(ctx, "Format options")).with_anchor("popover-open");
-        popover.open();
-        let close = cancel::<SERVER>("Popover", "close", foundation_i18n::text!(ctx, "Close options"));
-        popover.render(foundation_ui_runtime::html! { <Stack width="160" spacing="8"><Text>Keep draft formatting</Text>{close}</Stack> })
-    }).flatten();
-    foundation_ui_runtime::html! { <Stack>{opener}{form}</Stack> }
-}
+mod popover_examples {
+    use super::{input_error, sample_actions::with_class, Ctx, Html, HtmlText, Popover, Site};
+    use crate::document::with_state;
+    use foundation_ui::{
+        components::{
+            collections::Scrollbar, fields::FOCUS_ON_UPDATE_CLASS, Button, Checkbox, TextInput,
+        },
+        shared::ui_base::CheckState,
+    };
+    use foundation_ui_runtime::{
+        action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
+        view::{typed_action_reference, RenderPlatform},
+    };
 
+    #[derive(Debug, Default, PartialEq)]
+    enum Menu {
+        #[default]
+        Closed,
+        Loading,
+        Loaded,
+    }
+
+    #[derive(Debug)]
+    enum Feedback {
+        Copied,
+        Dismissed,
+        Info(usize),
+    }
+
+    #[derive(Debug, Default)]
+    pub(super) struct Examples {
+        trigger: Option<String>,
+        dismissed: Option<String>,
+        draft: String,
+        query: String,
+        arrow: bool,
+        menu: Menu,
+        result: Option<Feedback>,
+    }
+
+    impl Examples {
+        fn active(&self, site: Site) -> Option<&str> {
+            match site {
+                Site::Preview => self
+                    .trigger
+                    .as_deref()
+                    .filter(|name| *name == "popover-open"),
+                Site::Detail => self
+                    .trigger
+                    .as_deref()
+                    .or(self.dismissed.is_none().then_some("popover-default")),
+            }
+        }
+
+        fn close(&mut self, site: Site) {
+            self.dismissed = self.active(site).map(str::to_owned);
+            self.trigger = None;
+            self.menu = Menu::Closed;
+            self.query.clear();
+        }
+    }
+
+    const EDGES: [(&str, &str, &str); 8] = [
+        ("popover-TopLeft", "TopLeft", "popup-top-left"),
+        ("popover-TopCenter", "TopCenter", "popup-top-center"),
+        ("popover-TopRight", "TopRight", "popup-top-right"),
+        ("popover-LeftCenter", "LeftCenter", "popup-left-center"),
+        ("popover-RightCenter", "RightCenter", "popup-right-center"),
+        ("popover-BottomLeft", "BottomLeft", "popup-bottom-left"),
+        (
+            "popover-BottomCenter",
+            "BottomCenter",
+            "popup-bottom-center",
+        ),
+        ("popover-BottomRight", "BottomRight", "popup-bottom-right"),
+    ];
+
+    fn change<const SERVER: bool, T>(
+        ctx: &Context,
+        token: &str,
+        event: &Interaction<T>,
+    ) -> ActionResult {
+        with_state::<SERVER, _>(ctx, token, |document, _| {
+            let site = Site::for_panel(document, "Popover")?;
+            let owns = |name: &str| site.owns(document, name, event);
+            let value = event.input_value.as_str();
+            let state = &document.panel_state.overlays.popover;
+            let active = state.active(site);
+            match event.event_name.as_str() {
+                "change" | "submit" if active == Some("popover-edit") && owns("popover-input") => {
+                    document
+                        .panel_state
+                        .overlays
+                        .popover
+                        .draft
+                        .clone_from(&event.input_value);
+                    return Ok(());
+                }
+                "change" | "submit" if active == Some("popover-list") && owns("popover-search") => {
+                    if event.event_name == "submit" {
+                        document.panel_state.overlays.popover.close(site);
+                    } else {
+                        document
+                            .panel_state
+                            .overlays
+                            .popover
+                            .query
+                            .clone_from(&event.input_value);
+                        return crate::catalog::replace_sample_target::<SERVER>(
+                            ctx,
+                            document,
+                            "Popover",
+                            site,
+                            "popover-rows",
+                        );
+                    }
+                }
+                "change" if owns("popover-arrow") => {
+                    document.panel_state.overlays.popover.arrow = value
+                        .parse()
+                        .map_err(|_| input_error("Choose an arrow state"))?;
+                }
+                "tap" if value == "popover-right" && owns(value) => return Ok(()),
+                "tap"
+                    if value == "loaded:popover-submenu"
+                        && owns("popover-submenu")
+                        && state.menu == Menu::Loading =>
+                {
+                    document.panel_state.overlays.popover.menu = Menu::Loaded;
+                }
+                "tap" => {
+                    let name = if value == "context:popover-right" {
+                        "popover-right"
+                    } else {
+                        value
+                    };
+                    if !owns(name) {
+                        return Err(input_error("Use a mounted popover command"));
+                    }
+                    let state = &mut document.panel_state.overlays.popover;
+                    match name {
+                        "popover-submenu" => state.menu = Menu::Loading,
+                        "popover-close" | "popover-submit" | "popover-copy" | "popover-dismiss" => {
+                            if name == "popover-copy" {
+                                state.result = Some(Feedback::Copied);
+                            }
+                            if name == "popover-dismiss" {
+                                state.result = Some(Feedback::Dismissed);
+                            }
+                            state.close(site);
+                        }
+                        item if item.starts_with("popover-item-") => state.close(site),
+                        item if item.starts_with("popover-loaded-") => {
+                            let index = item["popover-loaded-".len()..]
+                                .parse()
+                                .map_err(|_| input_error("Choose a loaded item"))?;
+                            state.result = Some(Feedback::Info(index));
+                            state.close(site);
+                        }
+                        "popover-open" | "popover-default" | "popover-edit" | "popover-list"
+                        | "popover-right" | "popover-style" | "popover-async" | "popover-free"
+                        | "popover-bounded" => open(state, name),
+                        edge if EDGES.iter().any(|(id, _, _)| *id == edge) => open(state, name),
+                        _ => return Err(input_error("Choose a popover command")),
+                    }
+                }
+                _ => return Err(input_error("Choose a popover control")),
+            }
+            site.replace::<SERVER>(ctx, document, "Popover")
+        })?
+    }
+
+    fn open(state: &mut Examples, name: &str) {
+        state.trigger = Some(name.to_owned());
+        state.dismissed = None;
+        state.menu = Menu::Closed;
+    }
+
+    struct LocalChange;
+    struct ServerChange;
+    #[foundation_ui_runtime::view_defaults(name = "change_explorer_popover")]
+    impl RenderPlatform for LocalChange {
+        #[expect(
+            clippy::unused_async_trait_impl,
+            reason = "The action queues its update immediately"
+        )]
+        async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+            change::<false, _>(ctx, "", &event)
+        }
+    }
+    impl RenderPlatform for ServerChange {
+        type State = String;
+        type Input = String;
+        const NAME: &'static str = "change_explorer_popover";
+        fn origin() -> Option<Origin> {
+            Some(Origin::Server)
+        }
+        #[expect(
+            clippy::unused_async_trait_impl,
+            reason = "The action queues its update immediately"
+        )]
+        async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
+            change::<true, _>(ctx, &event.state, &event)
+        }
+    }
+    pub(super) fn register<const SERVER: bool>(
+        actions: &mut ActionRegistry,
+    ) -> Result<(), RegistrationError> {
+        if SERVER {
+            actions.register(ServerChange)
+        } else {
+            actions.register(LocalChange)
+        }
+    }
+    fn action<const SERVER: bool>() -> String {
+        if SERVER {
+            typed_action_reference::<ServerChange, String>()
+        } else {
+            typed_action_reference::<LocalChange, String>()
+        }
+    }
+    fn button<const SERVER: bool>(name: &str, label: impl Into<HtmlText>) -> Html {
+        let button =
+            Button::new(name.to_owned(), label, action::<SERVER>()).with_value(name.to_owned());
+        let button = if SERVER {
+            button.with_action_state()
+        } else {
+            button
+        };
+        button.render(true)
+    }
+    fn field<const SERVER: bool>(
+        name: &'static str,
+        label: impl Into<HtmlText>,
+        value: &str,
+    ) -> Html {
+        let input = TextInput::new(name, label)
+            .with_change(action::<SERVER>())
+            .with_submit(action::<SERVER>());
+        let input = if SERVER {
+            input.with_action_state()
+        } else {
+            input
+        };
+        with_class(input.render(value.to_owned()), FOCUS_ON_UPDATE_CLASS)
+    }
+    fn close<const SERVER: bool>(ctx: &Ctx) -> Html {
+        let label = foundation_i18n::text!(ctx, "Close");
+        let mut node = Html::view_element(
+            "CancelButton",
+            vec![
+                ("id".into(), "popover-close".into()),
+                ("value".into(), "popover-close".into()),
+                ("a11y_label".into(), label.clone().into()),
+                ("ewe:on:tap".into(), action::<SERVER>().into()),
+            ],
+            SERVER,
+        );
+        let mut text = Html::new();
+        text.text = Some(label.into());
+        node.children.push(text);
+        node
+    }
+
+    fn list<const SERVER: bool>(state: &Examples, ctx: &Ctx) -> Html {
+        let search = field::<SERVER>(
+            "popover-search",
+            foundation_i18n::text!(ctx, "Search items"),
+            &state.query,
+        );
+        let query = state.query.to_lowercase();
+        let items = (0..10)
+            .filter_map(|index| {
+                let text = foundation_i18n::text!(ctx, "Item {index}", index = index);
+                text.to_lowercase()
+                    .contains(&query)
+                    .then(|| button::<SERVER>(&format!("popover-item-{index}"), text))
+            })
+            .collect::<Vec<_>>();
+        let rows = Scrollbar::new("popover-rows", items.len(), 4).render_rows(items);
+        foundation_ui_runtime::html! {<Stack width="238" spacing="4">{search}<Stack height="130">{rows}</Stack></Stack>}
+    }
+
+    fn menu<const SERVER: bool>(state: &Examples, ctx: &Ctx) -> Html {
+        let copy = button::<SERVER>("popover-copy", foundation_i18n::text!(ctx, "Copy"));
+        let submenu = with_class(
+            button::<SERVER>(
+                "popover-submenu",
+                foundation_i18n::text!(ctx, "Async Submenu"),
+            ),
+            "popup-load-trigger",
+        );
+        let mut entries = foundation_ui_runtime::html! {<Stack spacing="4">{copy}<Stack height="1" class="tree-file-divider"/>{submenu}</Stack>};
+        match state.menu {
+            Menu::Closed => (),
+            Menu::Loading => entries
+                .children
+                .push(foundation_ui_runtime::html! {<Text id="popover-loading">Loading...</Text>}),
+            Menu::Loaded => entries.children.extend((1..=3).map(|index| {
+                button::<SERVER>(
+                    &format!("popover-loaded-{index}"),
+                    foundation_i18n::text!(ctx, "Loaded Item {index}", index = index),
+                )
+            })),
+        }
+        entries
+    }
+
+    fn panel<const SERVER: bool>(state: &Examples, site: Site, ctx: &Ctx) -> Option<Html> {
+        let trigger = state.active(site)?;
+        let mut popup = Popover::new("popover-form", foundation_i18n::text!(ctx, "Popover"))
+            .with_anchor(trigger.to_owned());
+        popup.open();
+        let body = match trigger {
+            "popover-default" => {
+                foundation_ui_runtime::html! {<Text>This popover is open by default when first rendered.</Text>}
+            }
+            "popover-open" => {
+                let greeting = foundation_i18n::text!(ctx, "Hello, this is a Popover.");
+                let description = foundation_i18n::text!(
+                    ctx,
+                    "You can put any content here, including text, buttons, forms, and more."
+                );
+                foundation_ui_runtime::html! {
+                    <Stack spacing="6">
+                        <Text id="popover-greeting">{greeting}</Text>
+                        <Stack id="popover-divider" height="1" class="tree-file-divider"/>
+                        <Text>{description}</Text>
+                    </Stack>
+                }
+            }
+            "popover-edit" => {
+                let input = field::<SERVER>(
+                    "popover-input",
+                    foundation_i18n::text!(ctx, "Form entry"),
+                    &state.draft,
+                );
+                let submit = with_class(
+                    button::<SERVER>("popover-submit", foundation_i18n::text!(ctx, "Submit")),
+                    "explorer-share-primary",
+                );
+                foundation_ui_runtime::html! {<Stack spacing="6"><Text>This is a form container.</Text><Text>Click submit to dismiss the popover.</Text>{input}{submit}</Stack>}
+            }
+            "popover-list" => list::<SERVER>(state, ctx),
+            "popover-right" => {
+                let dismiss = with_class(
+                    button::<SERVER>("popover-dismiss", foundation_i18n::text!(ctx, "Dismiss")),
+                    "explorer-share-primary",
+                );
+                let greeting =
+                    foundation_i18n::text!(ctx, "Hello, this is a Popover on the Bottom Right.");
+                foundation_ui_runtime::html! {
+                    <Stack spacing="6"><Text id="popover-greeting">{greeting}</Text>{dismiss}</Stack>
+                }
+            }
+            "popover-style" => {
+                foundation_ui_runtime::html! {<Text>A styled Popover with custom background and text color.</Text>}
+            }
+            "popover-async" => menu::<SERVER>(state, ctx),
+            "popover-free" | "popover-bounded" => {
+                let description = foundation_i18n::text!(
+                    ctx,
+                    "Opens leftward from the trigger, wider than the room."
+                );
+                foundation_ui_runtime::html! {<Text>{description}</Text>}
+            }
+            _ => foundation_ui_runtime::html! {<Text>Popover content</Text>},
+        };
+        let edge = EDGES.iter().find(|(id, _, _)| *id == trigger);
+        let tip = edge.filter(|_| state.arrow).map(|(_, _, class)| {
+            let symbol = match *class {
+                "popup-left-center" => "◀",
+                "popup-right-center" => "▶",
+                class if class.starts_with("popup-bottom") => "▼",
+                _ => "▲",
+            };
+            let arrow = foundation_ui_runtime::html! {
+                <Stack id="popover-tip" class="popup-tip"><Text>{symbol}</Text></Stack>
+            };
+            with_class(arrow, class)
+        });
+        let close = if matches!(trigger, "popover-edit" | "popover-list") {
+            close::<SERVER>(ctx)
+        } else {
+            let close = with_class(close::<SERVER>(ctx), FOCUS_ON_UPDATE_CLASS);
+            if trigger == "popover-default" {
+                with_class(close, "popup-initial-focus")
+            } else {
+                close
+            }
+        };
+        let width = match trigger {
+            "popover-open" => "382",
+            "popover-free" | "popover-bounded" => "194",
+            "popover-list" => "238",
+            _ if edge.is_some() => "128",
+            _ => "270",
+        };
+        let content = foundation_ui_runtime::html! {<Stack id="popover-content" width={width} spacing="6">{tip}{body}{close}</Stack>};
+        let popup = popup.render(content)?;
+        Some(match trigger {
+            "popover-bounded" => with_class(popup, "popup-top-right popup-bounded"),
+            "popover-free" => with_class(popup, "popup-top-right"),
+            "popover-style" => with_class(popup, "popup-primary"),
+            "popover-async" if state.menu == Menu::Loading => {
+                with_class(popup, "popup-loading popup-delay-ms-1000")
+            }
+            _ => {
+                if let Some((_, _, class)) = edge {
+                    with_class(popup, class)
+                } else {
+                    popup
+                }
+            }
+        })
+    }
+    pub(super) fn render<const SERVER: bool>(state: &Examples, site: Site, ctx: &Ctx) -> Html {
+        let trigger = |name: &str, label: HtmlText| {
+            let button = with_class(button::<SERVER>(name, label), "explorer-share-secondary");
+            if state.dismissed.as_deref() == Some(name) {
+                with_class(button, FOCUS_ON_UPDATE_CLASS)
+            } else {
+                button
+            }
+        };
+        let opener = trigger(
+            "popover-open",
+            foundation_i18n::text!(ctx, "Popover").into(),
+        );
+        let popup = panel::<SERVER>(state, site, ctx);
+        if matches!(site, Site::Preview) {
+            return foundation_ui_runtime::html! {<Stack>{opener}{popup}</Stack>};
+        }
+        let default = trigger(
+            "popover-default",
+            foundation_i18n::text!(ctx, "Default Open").into(),
+        );
+        let edit = trigger(
+            "popover-edit",
+            foundation_i18n::text!(ctx, "Popup Form").into(),
+        );
+        let list = trigger(
+            "popover-list",
+            foundation_i18n::text!(ctx, "Popup List").into(),
+        );
+        let right = with_class(
+            trigger(
+                "popover-right",
+                foundation_i18n::text!(ctx, "Right Click Popover").into(),
+            ),
+            "context-trigger",
+        );
+        let style = trigger(
+            "popover-style",
+            foundation_i18n::text!(ctx, "Style Popover").into(),
+        );
+        let menu = trigger(
+            "popover-async",
+            foundation_i18n::text!(ctx, "Async Menu").into(),
+        );
+        let free = trigger("popover-free", foundation_i18n::text!(ctx, "Open").into());
+        let bounded = trigger(
+            "popover-bounded",
+            foundation_i18n::text!(ctx, "Open").into(),
+        );
+        let arrow = Checkbox::new(
+            "popover-arrow",
+            foundation_i18n::text!(ctx, "Arrow"),
+            action::<SERVER>(),
+        );
+        let arrow = if SERVER {
+            arrow.with_action_state()
+        } else {
+            arrow
+        };
+        let arrow = arrow.render(
+            if state.arrow {
+                CheckState::Checked
+            } else {
+                CheckState::Unchecked
+            },
+            true,
+        );
+        let [tl, tc, tr, lc, rc, bl, bc, br] =
+            EDGES.map(|(id, label, _)| trigger(id, label.into()));
+        let result = match state.result {
+            None => std::borrow::Cow::Borrowed(""),
+            Some(Feedback::Copied) => foundation_i18n::text!(ctx, "You have clicked copy"),
+            Some(Feedback::Dismissed) => {
+                foundation_i18n::text!(ctx, "You have clicked dismiss via DismissEvent.")
+            }
+            Some(Feedback::Info(index)) => {
+                foundation_i18n::text!(ctx, "You have clicked info: {index}", index = index)
+            }
+        };
+        foundation_ui_runtime::html! {
+            <Stack align="start" spacing="8">
+                <Stack axis="horizontal" spacing="8">{opener}{default}{edit}{list}</Stack>
+                <Stack axis="horizontal" spacing="8">{right}{style}{menu}</Stack>
+                <Text id="popover-result" class="live-region-polite">{result}</Text>
+                <Stack axis="horizontal" spacing="12">
+                    <Stack id="popover-free-pane" class="static-table-bordered" width="222" height="160" align="start" spacing="6">
+                        <Text>Without</Text>{free}
+                    </Stack>
+                    <Stack id="popover-bounded-pane" class="static-table-bordered popup-boundary" width="222" height="160" align="start" spacing="6">
+                        <Text>With boundary</Text>{bounded}
+                    </Stack>
+                </Stack>
+                {arrow}
+                <Stack axis="horizontal" spacing="10">{tl}{tc}{tr}</Stack>
+                <Stack axis="horizontal" spacing="10">{lc}<Stack width="112"/>{rc}</Stack>
+                <Stack axis="horizontal" spacing="10">{bl}{bc}{br}</Stack>
+                {popup}
+            </Stack>
+        }
+    }
+}
 fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let label = foundation_i18n::text!(ctx, "Sample upload");
     let mut linear = Progress::new("progress-linear", label.clone());
@@ -397,7 +899,7 @@ fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
     _: MountSurface,
-    _: Site,
+    site: Site,
     key: &'static str,
 ) -> Html {
     let state = &document.panel_state.overlays;
@@ -406,7 +908,7 @@ fn render<const SERVER: bool>(
         "AlertDialog" => confirmation::<SERVER>(state, ctx),
         "HoverCard" => hover_card::<SERVER>(state, ctx),
         "Notification" => notifications::<SERVER>(state, ctx),
-        "Popover" => popover::<SERVER>(state, ctx),
+        "Popover" => popover_examples::render::<SERVER>(&state.popover, site, ctx),
         "Progress" => progress::<SERVER>(state, ctx),
         "Sheet" => sheet::<SERVER>(state, ctx),
         "Shimmer" => shimmer::<SERVER>(state, ctx),
@@ -455,7 +957,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Popover",
         |ctx| foundation_i18n::text!(ctx, "Popover"),
-        |ctx| foundation_i18n::text!(ctx, "Open and close named formatting options."),
+        |ctx| foundation_i18n::text!(ctx, "Show focused content beside a trigger."),
         "interrupt-draft",
         Category::Dialogs,
         [render::<false>, render::<true>],
