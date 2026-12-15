@@ -598,6 +598,11 @@ The two-owner test remains open. The check creates no personal Worker or Access 
 
 [Personal Worker guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md)
 
+The 15 December provider check verifies the ewestudios Access team and prepares two temporary personal Workers in Trinoxf.
+Each Worker has one exact-email policy and one healthy container placement.
+Both anonymous List calls return status 403. The provider and client operations use separate credentials.
+See the [hosted acceptance record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/hosted-acceptance.md#personal-control-planes-on-15-december-2026).
+
 ### Scoped test reset
 
 The Apple Silicon Miniflare check passes from master revision `60469ec6c` with the scoped reset change.

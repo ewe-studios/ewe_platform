@@ -1586,3 +1586,15 @@ The current preview uses version `0.3.0`. The earlier guide used version `0.2.5`
 Use the operator's bundled version when you prepare the Rust source directory.
 
 [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
+
+## Match the prepared personal Worker upload to its plan
+
+The upload parser compares Wrangler metadata with the approved deployment plan before it reserves a Worker.
+Use the same container class, Durable Object bindings and program runtime in both inputs.
+The current plan requires an empty compatibility flag list in the prepared upload.
+Keep the provider credential in the provisioning process. Start the Access sign-in in a separate client.
+
+A browser visit to the Worker root can return a method error.
+Start the sign-in from the command-line client. It starts the link and receives the local callback.
+A restored Worker has a new provider identity even when it uses the same address.
+Enroll again before you use a grant for that Worker.

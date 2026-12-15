@@ -2366,3 +2366,15 @@ The Rust preview recipe uses the operator's bundled Cloudflare deployment crate 
 The hosted four-format check still requires two registered projects and two approved Access identities in the same account.
 
 [Task 05 evidence](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#verify-named-cloudflare-routes-and-publication-scope-issue-1784) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md)
+
+## Hosted personal control planes on 15 December 2026
+
+Both temporary Cloudflare projects reach a healthy Python container placement.
+Each project has one exact-email Access allow rule. Both anonymous List calls return status 403.
+The operator hands each protected endpoint to its separate client for browser registration.
+The client operator reports successful dynamic registration before the initial teardown.
+Both restored projects are healthy and pass anonymous denial and OAuth discovery checks.
+Both owners still need fresh sign-in and protected workload checks on the restored projects.
+The full four-format proof requires a publication authority for each project.
+
+[Hosted acceptance record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/hosted-acceptance.md#personal-control-planes-on-15-december-2026)

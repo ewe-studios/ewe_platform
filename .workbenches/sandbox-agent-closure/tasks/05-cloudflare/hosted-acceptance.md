@@ -47,3 +47,32 @@ Record both final workload lists and the provider readback for both publication 
 
 Stop the fixture sandboxes. Remove the resources recorded for this run, then check that they are absent.
 Record each cleanup failure. Keep hosted acceptance open until the selected provider and identities are available.
+
+## Personal control planes on 15 December 2026
+
+The scoped account read verifies the Trinoxf Worker namespace and the ewestudios Access team.
+The initial inventory has zero Workers, zero container applications, and two existing Access applications.
+The two new Workers each use a separate Access application with one exact-email allow policy.
+Their preview addresses stay disabled.
+
+The temporary Workers use the approved fallback module from `71e98c34d`.
+Its WebAssembly module digest is `12046c5cc88220f5f5b822762b1373639b02689362189bfec47225ee60fbd2f3`.
+The prepared Wrangler upload digest is `34e3b9014bd9fe093b59c3fa76ebe729b75a793dcd2cfafeae743d5e642cc1e5`.
+Master `b22af4aa4` has the same Worker dependency lock and the same Access and workload handlers.
+The deployment uses one compatible Linux AMD64 Python runtime for each application.
+
+At 10:43 Hong Kong time, both applications report one healthy placement.
+Anonymous List calls to both protected addresses return Hypertext Transfer Protocol (HTTP) status 403.
+The provider operator verifies both exact-email policies and hands both endpoints to the client operator for separate browser sign-in.
+The client operator reports successful dynamic registration before the initial teardown.
+The first teardown removes both Workers, their container applications and their Access applications.
+It leaves both registry images in place. The two existing Access applications are outside the test scope.
+At 11:00 Hong Kong time, both restored placements are healthy under their original endpoint names.
+The restored Workers use new provider identities and new Access applications.
+The operator verifies both exact-email policies, disabled previews and anonymous List status 403.
+Both discovery requests return status 401 with a same-origin metadata address.
+Both metadata requests return status 200. The client must still complete each owner's sign-in.
+Enroll again in each isolated client registry to get a grant for the restored deployment.
+The full four-format acceptance still requires configured Worker publication scopes.
+
+[Access client steps](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane)
