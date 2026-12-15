@@ -52,8 +52,8 @@ server = HTTPServer(("0.0.0.0", ${fixturePort}), FixtureService)
 server.serve_forever()
 `;
 const actors = [
-  { app: "owner-a-fixture", email: "owner-a@example.test", sub: "owner-a", project: "ab".repeat(32) },
-  { app: "owner-b-fixture", email: "owner-b@example.test", sub: "owner-b", project: "ba".repeat(32) },
+  { app: "owner-a-fixture", email: "owner-a@example.test", sub: "owner-a", account: "a".repeat(32), project: "ab".repeat(32) },
+  { app: "owner-b-fixture", email: "owner-b@example.test", sub: "owner-b", account: "b".repeat(32), project: "ba".repeat(32) },
 ];
 
 function assertion(actor, changes = {}) {
@@ -90,7 +90,8 @@ function start(actor) {
       EWE_SANDBOX_ACCESS_MODE: "personal",
       EWE_SANDBOX_ACCESS_TEAM: "fixture",
       EWE_SANDBOX_ACCESS_AUDIENCE: actor.app,
-      EWE_SANDBOX_ACCOUNT_ID: "a".repeat(32),
+      ...(actor.account && { EWE_SANDBOX_ACCOUNT_ID: actor.account }),
+      EWE_SANDBOX_ACCESS_APPLICATION: actor.app,
       EWE_SANDBOX_HOST_NAME: "fixture",
       EWE_SANDBOX_OWNER_EMAIL: actor.email,
       SANDBOX_HOST_IDENTITY: actor.project,
@@ -254,10 +255,40 @@ async function checkPrivateServices(workers) {
   }
 }
 
+const sessionPath = "http://fixture.test/ewe-sandbox/personal/v1/session";
+const session = (worker, actor) => worker.dispatchFetch(sessionPath, {
+  headers: { "CF-Access-JWT-Assertion": assertion(actor) },
+});
+const oldActor = { ...actors[0], app: "old-fixture", account: undefined };
+const oldWorker = start(oldActor);
+try {
+  const obsolete = await session(oldWorker, oldActor);
+  assert.equal(obsolete.status, 503);
+  await obsolete.body?.cancel();
+} finally {
+  await oldWorker.dispose();
+}
+
 const workers = actors.map(start);
 try {
   const [first, second] = workers;
   const [alice, bob] = actors;
+  for (const [index, worker] of workers.entries()) {
+    const actor = actors[index];
+    const response = await session(worker, actor);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      host: { version: 2, account: actor.account, name: "fixture", owner: actor.email },
+      signed_in_email: actor.email,
+      application: actor.app,
+      audience: actor.app,
+    });
+    const foreign = await session(worker, actors[1 - index]);
+    assert.equal(foreign.status, 401);
+    await foreign.body?.cancel();
+  }
+  console.log("Verified same-named personal plane bindings in separate accounts. An obsolete binding is rejected.");
+
   const fake = JSON.stringify({ project: alice.project, fingerprint: Array(32).fill(7) });
   for (const token of [undefined, "malformed", assertion(bob), assertion(alice, { exp: 1 }), assertion(alice, { email: bob.email })]) {
     const response = await call(first, "WorkloadStage", upload("first"), token, { [privateHeader]: fake });

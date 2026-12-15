@@ -11,7 +11,10 @@ The native client selects a verified alias before it loads a plane credential.
 Token credentials bind the account, owner, plane, and address. Access credentials retain the original verified grant scope.
 An obsolete digest does not select a registration file or credential. Existing records remain in place.
 Apple Silicon passes 14 host client checks, six managed sign-in checks, and two creation command checks.
-The locked default WebAssembly Worker check passes.
+The locked default and reusable WebAssembly Worker checks pass.
+The local Access fixture passes on Apple Silicon with Wrangler 4.170.0.
+The Worker returns each account's key, rejects cross-application sign-in, and rejects an omitted account binding.
+See [the local identity check](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#check-personal-worker-identity-locally).
 Account permission proof, separate provider bearer values, and paired store integration remain open.
 See [the Cloudflare user guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#register-a-host-protected-by-cloudflare-access).
 
