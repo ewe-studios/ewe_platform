@@ -1,10 +1,12 @@
 // See the operator workflow in ../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { readdir, realpath } from "node:fs/promises";
+import { mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 
 assert.ok(process.env.EWE_WRANGLER_BIN, "Set EWE_WRANGLER_BIN to Wrangler’s JavaScript entry file.");
 const require = createRequire(await realpath(process.env.EWE_WRANGLER_BIN));
@@ -17,9 +19,38 @@ assert.ok(wasm, "The fixture requires a built Worker module.");
 const issuer = "https://fixture.cloudflareaccess.com";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: "jwk" }), kid: "fixture", alg: "RS256", use: "sig" };
-const base = { Oci: "docker.io/library/python@sha256:" + "a".repeat(64) };
+const serviceImage = process.env.EWE_PRIVATE_SERVICE_FIXTURE_IMAGE;
+const dockerHost = process.env.DOCKER_HOST;
+if (serviceImage) {
+  assert.match(dockerHost, /^unix:\/\/.*\/\.kiri\/run\/docker\.sock$/);
+  assert.equal(process.env.DOCKER_CONTEXT, "kiri");
+  const docker = (...args) => execFileSync("docker", args, { encoding: "utf8" }).trim();
+  assert.equal(docker("context", "inspect", "kiri", "--format", "{{.Endpoints.docker.Host}}"), dockerHost);
+  assert.equal(docker("image", "inspect", "--format", "{{.Os}}/{{.Architecture}}", serviceImage), "linux/amd64");
+}
+const base = { Oci: "docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419" };
 const service = "/ewe.sandbox.control.v1.SandboxService/";
 const privateHeader = "ewe-forwarded-workload-owner";
+const fixturePort = 8021;
+const fixtureProgram = (reply) => String.raw`from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class FixtureService(BaseHTTPRequestHandler):
+    def do_HEAD(self):
+        self.server.probed = self.path == "/"
+        self.send_response(204)
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path != "/version" or not getattr(self.server, "probed", False):
+            self.send_error(503, "The Worker must send its readiness probe first.")
+            return
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(${JSON.stringify(reply)}.encode("utf-8"))
+
+server = HTTPServer(("0.0.0.0", ${fixturePort}), FixtureService)
+server.serve_forever()
+`;
 const actors = [
   { app: "owner-a-fixture", email: "owner-a@example.test", sub: "owner-a", project: "ab".repeat(32) },
   { app: "owner-b-fixture", email: "owner-b@example.test", sub: "owner-b", project: "ba".repeat(32) },
@@ -47,8 +78,12 @@ function start(actor) {
       { type: "ESModule", path: resolve(modulesRoot, "index.js") },
       { type: "CompiledWasm", path: resolve(modulesRoot, wasm) },
     ],
+    ...(serviceImage ? { containerEngine: dockerHost } : {}),
     durableObjects: {
-      SANDBOX: { className: "SandboxDo", useSQLite: true },
+      SANDBOX: {
+        className: "SandboxDo", useSQLite: true,
+        ...(serviceImage ? { container: { imageName: serviceImage } } : {}),
+      },
       SANDBOX_INDEX: { className: "SandboxIndexDo", useSQLite: true },
     },
     bindings: {
@@ -104,7 +139,9 @@ async function call(worker, method, body, token, extra = {}) {
     ...extra,
   };
   if (token) headers["CF-Access-JWT-Assertion"] = token;
-  return worker.dispatchFetch("http://fixture.test" + service + method, { method: "POST", headers, body });
+  return worker.dispatchFetch("http://fixture.test" + service + method, {
+    method: "POST", headers, body, signal: AbortSignal.timeout(180_000),
+  });
 }
 
 async function expectUnauthenticated(response) {
@@ -113,6 +150,106 @@ async function expectUnauthenticated(response) {
   assert.equal(frames.length, 1, JSON.stringify(frames));
   assert.equal(frames[0].flags, 2);
   assert.equal(frames[0].message.error.code, "unauthenticated", JSON.stringify(frames));
+}
+
+async function successfulStream(pending) {
+  const response = await pending;
+  if (response.status !== 200) assert.fail(await response.text());
+  const frames = messages(Buffer.from(await response.arrayBuffer()));
+  const end = frames.pop();
+  assert.equal(end?.flags, 2, JSON.stringify(frames));
+  assert.equal(end.message.error, undefined, JSON.stringify(end.message.error));
+  assert.ok(frames.every(({ flags }) => flags === 0));
+  return frames.map(({ message }) => message);
+}
+
+const privateRequirements = {
+  name: "private-fixture", kind: { Program: { arch: "x86_64" } },
+  runtime: { base, entry: "python3" },
+};
+
+async function stageProgram(worker, actor, reply) {
+  const dir = await mkdtemp(join(process.cwd(), ".private-service-fixture-"));
+  try {
+    const recipe = `FROM oci:${base.Oci}\nCMD ["python3", "service.py"]\nEXPOSE ${fixturePort}\n`;
+    await writeFile(join(dir, "Sandboxfile"), recipe);
+    await writeFile(join(dir, "service.py"), fixtureProgram(reply));
+    const files = execFileSync("tar", ["--format", "ustar", "-cf", "-", "-C", dir, "Sandboxfile", "service.py"]);
+    const archive = gzipSync(files);
+    const hash = (value) => createHash("sha256").update(value).digest("hex");
+    const body = Buffer.concat([
+      frame({ Begin: {
+        requirements: privateRequirements,
+        length: archive.length, sha256: hash(archive),
+        manifest: { sandboxfile_sha256: hash(recipe), startup: ["python3", "service.py"], service_port: fixturePort },
+      } }),
+      frame({ Chunk: [...archive] }),
+    ]);
+    const [receipt] = await successfulStream(call(worker, "WorkloadStage", body, assertion(actor)));
+    return receipt;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+function unary(worker, method, body, token) {
+  return worker.dispatchFetch("http://fixture.test" + service + method, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Access-JWT-Assertion": token },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
+  });
+}
+
+async function checkOwnService({ worker, actor, id, reply, request }) {
+  const preflight = await unary(worker, "WorkloadPreflight", privateRequirements, assertion(actor));
+  assert.equal(preflight.status, 200, await preflight.clone().text());
+  assert.equal((await preflight.json()).existing_id, id);
+  const output = await successfulStream(call(worker, "WorkloadFetch", request, assertion(actor)));
+  assert.equal(output[0]?.Head?.status, 200, JSON.stringify(output));
+  const body = Buffer.concat(output.slice(1).map(({ Chunk }) => Buffer.from(Chunk.data, "base64")));
+  assert.equal(body.toString(), reply);
+}
+
+async function checkPrivateServices(workers) {
+  const active = [];
+  try {
+    for (const [index, worker] of workers.entries()) {
+      const actor = actors[index];
+      const reply = `staged-private-service-${actor.sub}-${process.pid}\n`;
+      const receipt = await stageProgram(worker, actor, reply);
+      const events = await successfulStream(call(worker, "WorkloadActivate", frame(receipt), assertion(actor)));
+      const id = events.find((event) => event.ready)?.ready?.id;
+      assert.match(id, /^[0-9a-f]{12}$/, JSON.stringify(events));
+      const request = frame({ sandbox_id: id, method: "GET", path: "/version", headers: [], body: "" });
+      active.push({ worker, actor, id, reply, request });
+      assert.equal(id, receipt.id);
+    }
+    assert.notEqual(active[0].id, active[1].id);
+    for (const [index, current] of active.entries()) {
+      const { worker, actor, id, request } = current;
+      const other = active[1 - index];
+      const foreign = assertion(actor, { sub: "different-owner" });
+      const forged = { [privateHeader]: JSON.stringify({ project: actor.project, fingerprint: Array(32).fill(7) }) };
+      for (const token of [undefined, foreign, assertion(other.actor)]) {
+        await expectUnauthenticated(await call(worker, "WorkloadFetch", request, token, forged));
+      }
+      await expectUnauthenticated(await call(worker, "WorkloadFetch", other.request, assertion(actor)));
+      const stop = await unary(worker, "Stop", { sandbox_id: id }, foreign);
+      assert.equal(stop.status, 401, await stop.clone().text());
+      assert.equal((await stop.json()).code, "unauthenticated");
+      await checkOwnService(current);
+    }
+    console.log("Two local projects select the same workload name and return their own staged replies.");
+    console.log("Anonymous, foreign-subject and foreign-project requests fail. Both workloads survive denied Stop.");
+  } finally {
+    const stopped = await Promise.allSettled(active.map(async ({ worker, actor, id }) => {
+      const response = await unary(worker, "Stop", { sandbox_id: id }, assertion(actor));
+      if (response.status !== 200) assert.fail(await response.text());
+      await response.body?.cancel();
+    }));
+    const failures = stopped.filter((result) => result.status === "rejected");
+    if (failures.length) throw new AggregateError(failures.map(({ reason }) => reason), "Cannot stop the local services.");
+  }
 }
 
 const workers = actors.map(start);
@@ -146,6 +283,7 @@ try {
   });
   assert.equal(privatePath.status, 404, await privatePath.text());
   console.log("Local personal Workers independently stage the same name and reject forged authority and foreign activation.");
+  if (serviceImage) await checkPrivateServices(workers);
 } finally {
   await Promise.all(workers.map((worker) => worker.dispose()));
 }

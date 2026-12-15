@@ -956,3 +956,103 @@ The archive contains 445 files.
 - [Consolidated package source](https://github.com/ewe-studios/ewe_platform/commit/08011897d7e08ca01e809fb296574e36dee972f5)
 - [Sandbox 0.0.10](https://crates.io/crates/foundation_sandbox/0.0.10)
 - SHA-256 `4b689160a1305f3765fa4bfd103fbc373937951ff0c12ff08e729a5b9681b194`
+
+## Cloudflare accepted creation
+
+The local Worker starts the accepted operation independently of the caller.
+An identical retry uses the same owner, identifier, and container class.
+The caller can request a caller-owned creation when the operation must follow its stream.
+The Worker returns the identifier in the accepted response metadata.
+
+Seven native tests pass. The Worker WebAssembly package builds.
+The Kiri fixture drops the accepted response, retries twice, and rejects a changed class.
+The fixture also cancels one pending launch and checks a separate ready sandbox.
+The checks use local fake credentials. The fixture removes its temporary containers and images.
+
+[Issue #2324](https://github.com/ewe-studios/ewe_platform/issues/2324)
+
+[Issue #2327](https://github.com/ewe-studios/ewe_platform/issues/2327) tracks Durable Object restart recovery.
+The current acceptance proof keeps the Durable Object alive across caller reconnects.
+The slot still needs terminal reconciliation when the runtime loses its host task.
+
+The repeat Kiri run removes its four guest proxies, all fixture containers, and both image tags.
+The post-run inventory contains none of the fixture's resources.
+[Issue #2329](https://github.com/ewe-studios/ewe_platform/issues/2329)
+
+On Apple Silicon with macOS 27.2.1, all six focused lifecycle tests pass.
+The locked, offline run uses unmodified [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The tests use fake resources and check retained state after failure or cancellation.
+They also check that cleanup runs once and preserves the original failure.
+[#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) stays open for the recovery command.
+
+## Master proof for Amazon Web Services key cleanup
+
+All eleven fake Key Management Service tests pass on Apple Silicon with macOS 27.2.1.
+The locked, offline run uses unmodified [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The tests check both owned keys, replay after partial cleanup, and rejection of invalid ownership.
+They also check failed record writes, uncertain creation, and rollback that keeps known keys.
+The pinned provider model check passes. No live requests or emulator startup occur.
+GitHub closes [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) and [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281).
+
+## Master proof for live key test selection
+
+The manual and hosted commands use the same provider test selection.
+The obsolete shell runner and mise task are absent.
+Five selector tests and six fake lifecycle tests pass on Apple Silicon with macOS 27.2.1.
+The locked, offline runs use unmodified [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The checks cover independent selection, preflight before provisioning, skipped proof, and one cleanup per test.
+They use fake credentials and resources.
+GitHub closes [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) and [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133).
+
+## Master transport and feature acceptance
+
+All 20 locked native HTTP/2 streaming tests pass on Apple Silicon with macOS 27.2.1.
+The exact-master hosted Google Cloud job passes five TLS fixtures and one emulator regression.
+[#1577](https://github.com/ewe-studios/ewe_platform/issues/1577) and [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) close.
+The Google Cloud live gRPC acceptance remains open. No live credential is used in this verification.
+
+[Master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868) · [Hosted Google Cloud tests](https://github.com/ewe-studios/ewe_platform/actions/runs/49325908069)
+
+## Real Google Cloud gRPC acceptance gate
+
+Agent Specs owns [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362).
+The live workflow uses REST. The local gRPC tests use an emulator and fake credentials.
+The owner must confirm the test identity, project, location, ring, permissions, and destruction window before a real run.
+No live credential lookup or provider operation occurs during preflight.
+
+## Exact-master simulation and key ownership follow-up
+
+Both locked simulation runs pass all four tests on macOS 27.2.1.
+The independent workspace matches both traces for each of 32 seeds.
+Agent Specs tracks the Google Cloud failed state write and rollback gap in [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363).
+
+## Exact-master native compatibility and archive checks
+
+All 22 native tests pass on macOS 27.2.1 with fake or loopback resources.
+The suites cover archive, native bearer access, enrollment, migration, revocation, and manifest listeners.
+The exact-master normal sandbox operator dependency graph contains no AgentRPC or model crate.
+
+## Exact-master credential and enrollment acceptance
+
+Four backend credential tests, 12 native key selection tests and three Google Cloud cleanup fakes pass.
+The master source also passes seven legacy certificate tests and seven current enrollment tests.
+[#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) closes as complete.
+[#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) closes as obsolete after the old command-line teardown is removed.
+Spec 83 and Spec 92 retain the hosted acceptance gates.
+
+## Published Firecracker control recovery for issue 1580
+
+The control manager keeps the public state in Creating while it saves Ready and commits the guest supervisor.
+The published path writes Creating and Ready directly under one record lock.
+A deferred Creating write previously replaced Ready after the helper committed.
+The create regression proves the durable Ready state and the public state during the write.
+
+Recovery leaves a verified guest alive when the control service is unavailable.
+A failed cleanup retains the stored record and its ownership data.
+An explicit Stop or Kill retries the failed attempt and leaves its result with the original callers.
+
+Apple Silicon macOS passes all 114 filtered control tests using the locked disconnected build.
+Three added regressions cover create ordering, failed reattachment, and cleanup retry.
+The test snapshot uses the matching driver interface.
+The recovery worker owns the Linux process, socket, and port-release proof.
+[#1580](https://github.com/ewe-studios/ewe_platform/issues/1580)

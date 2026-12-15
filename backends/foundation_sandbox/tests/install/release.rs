@@ -306,6 +306,10 @@ mod embedded_catalog {
                 while !running.load(Ordering::SeqCst) {
                     match listener.accept() {
                         Ok((mut stream, _)) => {
+                            // Keep the accept loop nonblocking and read each request in blocking mode.
+                            stream
+                                .set_nonblocking(false)
+                                .expect("set the accepted release stream to blocking mode");
                             received.fetch_add(1, Ordering::SeqCst);
                             let mut request = [0u8; 2048];
                             let Ok(read) = stream.read(&mut request) else {

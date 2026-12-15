@@ -21,7 +21,9 @@ use foundation_sandbox::native::images::import::{
 use foundation_sandbox::shared::control::testing::{
     FakeProcessSpawner, ScriptedSlave, SimDriver, in_memory_connector,
 };
-use foundation_sandbox::shared::control::{MemoryRecordStore, SandboxManager, SandboxProvider};
+#[cfg(feature = "cli")]
+use foundation_sandbox::shared::control::SandboxProvider;
+use foundation_sandbox::shared::control::{MemoryRecordStore, SandboxManager};
 use foundation_sandbox::shared::driver::SandboxDriver;
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost};

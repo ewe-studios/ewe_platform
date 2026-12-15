@@ -370,6 +370,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Closed | Completed after the Dark Tower probe reports 1024 virtual processors and preserves the configured scheduling limit. | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Open | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | One owner-approved local staging push succeeded and its registry digest is recorded above. The temporary login remains in the protected environment until 14 March 2027. Stable-tag producer and version 6 catalog evidence remain pending. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
+| [#2421](https://github.com/ewe-studios/ewe_platform/issues/2421) | medium | Closed | Fixed in [9e5786d0e](https://github.com/ewe-studios/ewe_platform/commit/9e5786d0e). Focused and full release installer tests pass. | Fix release installer fixture socket mode |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Closed | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1848#issuecomment-7663928142) | Expose the installed sandbox operator version |
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Open | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |
@@ -458,3 +459,11 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Open | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
 | [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Closed | Hosted and Tower checks passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
 | [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Open | Tower strict check passed | Installer Linux test helpers fail the strict lint gate |
+
+### Version 6 installer fixture checks on 15 December 2026
+
+The focused version 6 producer fixture passes 1/1 and emits seven preset rows from synthetic archives and digest-pinned image references. It proves catalog structure only.
+The `foundation_sandbox` release installer suite passes 7/7 with installer, images, testing, and libkrun features. This includes the version 6 install and catalog cache cases.
+The first run found that the embedded catalog test server read accepted sockets in nonblocking mode. The fixture now switches each accepted stream to blocking mode before reading. The focused regression, full suite, formatting check, and `git diff --check` pass.
+No production version 6 catalog or input manifest was generated. This run had no source-matched registry images. No credentials, upload, stable tag, or deployment was used. Keep #2076 open for the real producer and catalog proof.
+Issue #2330 remains open. Both nested lock checks pass on this draft, but master still has the older lockfile. Verify after merge before closing it.

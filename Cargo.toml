@@ -149,6 +149,8 @@ foundation_ui_traits = { path = "backends/foundation_ui_traits", version = "0.0.
 foundation_ui_wire = { path = "backends/foundation_ui_wire", version = "0.0.8" }
 foundation_api_common = { path = "backends/foundation_api_common", version = "0.0.3" }
 rustix = "1.1.4"
+# jwt-simple 0.12, age 0.12, and hpke 0.12 still need p256 0.13.
+p256 = { version = "0.14", default-features = false }
 foundation_ui_project = { path = "backends/foundation_ui_project", version = "0.1.2" }
 foundation_wireguard = { path = "backends/foundation_wireguard", version = "0.0.12", default-features = false }
 # plist 1.7 requires quick-xml 0.38 for its property list parser.

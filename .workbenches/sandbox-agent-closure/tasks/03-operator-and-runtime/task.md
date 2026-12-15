@@ -39,4 +39,62 @@ The [driver tests](../../../../backends/foundation_sandbox/tests/firecracker/dri
 * Restore the prepared guest through the manager. Check that the second guest survives the first guest's removal.
 * Start a Linux process with two sockets. Reject a socket from another process. Stop only the verified process.
 
-The live guest and published service check remains open. The current network helper loses its channel when the operator exits.
+The [live restart test](../../../../backends/foundation_sandbox/tests/firecracker/e2e.rs) uses the existing Sandbox E2E workflow.
+It checks both guests after the first operator process exits. It then stops one guest and checks the other.
+The live check passes on hosted Linux AMD64 and Dark Tower at revision `ea2d46d9b`.
+Both runs use Kernel-based Virtual Machine (KVM) support.
+The Dark Tower run leaves no Firecracker process or recovery run directory in the test lane.
+The direct test uses guests without published services. The original network helper loses its channel when the operator exits.
+
+### Recover guests with published services
+
+The owner approves this design on 15 December 2026.
+Start one persistent child of `ewe_sandbox` for each published Firecracker guest.
+Keep the existing guest executable. Do not add another executable to the package.
+The child owns the network interface, relay, and port listeners until the guest stops.
+The main operator can exit without closing these resources.
+Store the process and socket identities in private guest state.
+Verify both identities before reconnecting or stopping the child.
+Reject stale or foreign identities without signalling another process.
+Keep direct guest recovery and cleanup working.
+
+The child keeps the network alive through a restart.
+
+```mermaid
+flowchart LR
+    A[Main operator] -->|Launch| B[Persistent operator child]
+    C[New operator] -->|Verify and reattach| B
+    B --> D[Network interface and relay]
+    B --> E[Published listeners]
+    D --> F[Firecracker guest]
+```
+
+```gherkin
+Scenario: Recover two published guests
+  Given two guests serve distinct replies on separate ports
+  When the main operator exits abruptly and a new operator starts
+  Then both original identifiers and ports return the original replies
+  When the owner stops the first guest
+  Then only the first port becomes available
+  And the second guest still replies
+
+Scenario: Reject a stale process or socket
+  Given a saved identity no longer matches the live process or socket
+  When the operator tries to restore or stop the guest
+  Then the operator rejects the record without signalling the foreign process
+```
+
+The implementation covers direct Firecracker launches with published Transmission Control Protocol (TCP) ports.
+The persistent child owns the network stack and uses the existing network helper for the private interface.
+The linked jail supervisor keeps its existing exit policy and requires separate approval for restart recovery.
+
+### Hosted published-service result on 15 December 2026
+
+The exact hosted candidate is `dc27cde5182d2467da1f211872ab5bf4d7ffb612`.
+The named test `e2e_recover_published_services_after_operator_exit` passes in [Sandbox E2E run 49425286217](https://github.com/ewe-studios/ewe_platform/actions/runs/49425286217/job/152136094757).
+Its log confirms the operator received `SIGKILL`, the replacement attached to both guest identifiers, and the first guest stopped.
+The second published service continued to answer. The test freed the stopped guest's port for another listener.
+The sandbox step reports 469 passed and 0 failed.
+This automated check ran on hosted Linux AMD64 with required end-to-end tests enabled.
+The manual command sequence in the guide was not run separately.
+Issue [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) remains open pending master verification.

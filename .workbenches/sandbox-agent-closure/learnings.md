@@ -27,11 +27,11 @@ The publish command checks the local signature and remote asset digests before i
 The release fixtures cover a failed signature, a failed upload, a retry, and repeated publication.
 They do not prove access to the real signing key or a public release.
 
-The catalog workflow does not produce its own preset input bundle.
-It downloads that bundle from the run named by `SANDBOX_PRESET_RUN`.
-Stable tags also need pinned Docker and Worker image values.
-The workflow builds a Worker archive, but it does not build the version 6 preset input artifact.
-Keep #2076 open until one source revision produces and verifies every preset input.
+The release workflow has producer jobs for native disks and the Worker image.
+The version 6 preset bundle also needs the approved private registry inputs.
+The current sandbox-only run builds both native disk architectures but skips private version 6 inputs.
+Its version 3 catalog and local guest boot do not satisfy the version 6 catalog gate.
+Keep #2076 open until one source revision produces and verifies every version 6 preset input.
 
 ## Cloudflare image push gate on 14 December 2026
 
@@ -42,9 +42,10 @@ A separate tag-only job receives a temporary login after owner review.
 The new GitHub environment must use a tag policy, not a branch policy.
 Readback first showed a branch policy, so I replaced it with a tag policy.
 The final readback shows `agent_sandbox-v*`, required owner review, and no admin bypass.
-The environment has no secret and no live push has run.
-The push job records the digest from Docker's push output.
-Keep #2076 open until the helper fixtures and hosted release verify the catalog.
+One owner-approved local staging upload later succeeded. It used the short-lived push-only registry credential and recorded the registry digest in the progress record.
+No hosted image push or Worker deployment ran.
+The manual current-source release run skips the private version 6 preset inputs.
+Keep #2076 open until the stable-tag producer and catalog pass with the approved registry inputs.
 
 ## Nested Cargo workspace lockfiles
 
@@ -409,3 +410,76 @@ The monitor must own both local sockets and report the saved sandbox identifier.
 The manager already checks guest readiness through the restored connection.
 Normal direct launches request termination when the parent exits.
 The recovery path applies only if the host preserves the monitor.
+
+The live restart fixture disables termination on parent exit for its direct monitors.
+The replacement operator checks a different file marker in each original guest.
+The existing Sandbox E2E workflow requires a runner with Kernel-based Virtual Machine (KVM) support.
+
+### Task 06, decision 26, 14 December 2026
+
+The linked operator uses its own lock. Its Firecracker dependency selects the patched `serde_json` 1.0.157.
+The upstream lock selects 1.0.151. Check both before changing the source pin.
+
+Both product locks reject a direct `crypto-bigint` 0.7.12 update.
+The curve dependency requires 0.5. A compatible update to `jwt-simple` 0.12.17 keeps that requirement.
+
+The authentication and proxy crates use P-256 types internally.
+The project can update these edges without changing the public signing-key types.
+
+The keychain API can decrypt the existing passphrase format with `age` 0.13.0.
+Moving the keychain dependency removes its path to the old curve family.
+
+## Hosted #1580 recovery proof on 15 December 2026
+
+The named Firecracker recovery test passes in hosted run 49331097441, job 151800186990.
+The job uses `EWE_SANDBOX_E2E_REQUIRED=1`, the packaged Linux guest, and Firecracker.
+The full Firecracker suite reports 461 passed and 0 failed.
+The separate Cloudflare job also completed successfully. This hosted receipt covers the operator-exit recovery test.
+It does not prove version 6 catalog generation because the run did not supply private registry inputs.
+
+The native test uses the Dark Tower local network address from the configured Secure Shell helper.
+The EweStore mount has space even when the home filesystem is full.
+A scoped process check finds no Firecracker monitor in the test lane after the run.
+
+## Release integrity issue #2102
+
+The release workflow stages assets while the Sandbox release remains a draft.
+It signs and verifies the envelope before it promotes the draft.
+The focused release-tools test preserves draft state on signature and upload failures, then resumes the same draft.
+The signing-script fixture passes 9 cases with synthetic keys.
+No real signing key or public release is needed to test this state transition.
+
+## Task 01 shared libkrun on Dark Tower
+
+The real Linux shared libkrun uses the Linux system runtimes and loads verified private firmware.
+A signed test library adds the private sibling that the real library does not need.
+The checks separate successful hardware boot from private transitive dependency resolution.
+The same operator and active runtime generation serve diagnosis and guest launch without loader search variables.
+
+## Version 6 installer fixture finding on 15 December 2026
+
+The embedded installer fixture starts a nonblocking accept loop. Accepted sockets inherit that mode.
+Set each accepted stream to blocking mode before reading the HTTP request. Otherwise the read can return `WouldBlock` and the fixture reports a download timeout.
+The focused regression and full release installer suite pass with this setup.
+These fixture checks do not replace a real source-matched version 6 producer run.
+
+## Commit a published guest before operator exit
+
+A process identifier can be reused. A socket path can also be replaced.
+Check the helper socket identity, both monitor socket owners, and the guest process tree before reattachment.
+The helper promotes the private startup identity only after the manager saves the ready record.
+If the acknowledgement is lost after promotion, the helper keeps the service active.
+The operator sends its remaining time budget before the child reads the launch configuration.
+A partial request uses the same deadline for the length field and request body.
+The writable image lease stays in the helper until the guest processes exit.
+The first hosted fixture failed before guest boot because `Unjailed` validation needs an explicit Firecracker driver.
+With the unlinked test host, `HostDefault` selects the direct launch path. The retry uses that mode and tests the real process parent behavior.
+The next attempt selected the driver but its manager lacked a `GuestNetworkConfig`, so host networking failed before boot.
+Configure the published fixture with the default network and read the Firecracker monitor PID from `network-owner.json`.
+The third attempt reached guest boot, but its readiness file preceded the detached service bind.
+Wait for both guest listeners to answer before announcing readiness. Keep an unexpected guest identity fatal.
+
+The fourth hosted attempt passes the named recovery test at source `dc27cde5182d2467da1f211872ab5bf4d7ffb612`.
+The guest now confirms each expected reply before the helper announces readiness.
+The host retries empty or failed probes only during startup.
+An unexpected non-empty identity remains fatal. The hosted log confirms both guests reattach after operator exit.

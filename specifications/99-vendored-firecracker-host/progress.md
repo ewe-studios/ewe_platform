@@ -866,3 +866,61 @@ The original home fails. The protected home passes both driver installations and
 The host boots the two drivers. The Firecracker Sandboxfile build prints the example greeting.
 The proof finds no stale guest records, jail entries, or control groups.
 [Boot job](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975/job/151002780087) · [Installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194)
+
+## Current acceptance review on 15 December 2026
+
+This table maps each acceptance requirement to its current evidence record.
+Historical checks remain valid for unchanged requirements. The current follow-up adds a hosted operator-exit recovery check.
+
+| Requirement | Current proof | Status |
+|---|---|---|
+| Linked host | The linked host install and boot receipts appear in [linked runtime](progress.md#linked-runtime) and [accepted Arm64 release rehearsal](progress.md#accepted-arm64-release-rehearsal-on-apple-m5). | Verified in prior receipts |
+| Public interface | Package and command checks appear in the [preview acceptance](progress.md#preview-acceptance-for-the-reviewed-candidate). The private role remains absent from public help. | Verified in prior receipts |
+| Build matrix | AMD64 and Arm64 linked package and boot evidence appears in the [linked runtime](progress.md#linked-runtime) and Arm64 rehearsal sections. Unsupported targets use separate feature checks. | Verified in prior receipts |
+| Shared stable revision | The shared pin is Firecracker 1.18.0 at `eaf83bb718a559d324613d566eaf776b31a62340`, recorded in [requirements](requirements.md#evidence-and-design-limits). | Verified |
+| Drift rejection | The release pin, generated API, and installer input checks are recorded in the [preview acceptance](progress.md#preview-acceptance-for-the-reviewed-candidate). | Verified in prior receipts |
+| Runtime and generated API | Runtime operations and generated interface checks are recorded in the [preview acceptance](progress.md#preview-acceptance-for-the-reviewed-candidate). | Verified in prior receipts |
+| Kernel refusal | The no-KVM and malformed-kernel refusal cases are recorded in the [preview acceptance](progress.md#preview-acceptance-for-the-reviewed-candidate). | Verified in prior receipts |
+| Network continuity | The two-guest service and published-port checks are recorded in the [linked runtime](progress.md#linked-runtime). | Verified in prior receipts |
+| Process lifecycle | Hosted run [49331097441](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441), job `151800186990`, passes `firecracker::e2e::e2e_recover_surviving_guests_after_operator_exit`. It ran with `EWE_SANDBOX_E2E_REQUIRED=1`, the packaged Linux guest, and Firecracker. The suite reports 461 passed and 0 failed. | Verified |
+| Security policy | Seccomp mode 2 and one active monitor filter are recorded for AMD64 and Arm64 in the [linked runtime](progress.md#linked-runtime). | Verified in prior receipts |
+| Lean guest | Guest startup and command execution appear in the [linked runtime](progress.md#linked-runtime) and [accepted Arm64 release rehearsal](progress.md#accepted-arm64-release-rehearsal-on-apple-m5). | Verified in prior receipts |
+| Packaging | Run [49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158) builds all four packages and native preset disks, assembles a version 3 catalog, and passes the hosted installed-artifact boot. A local signed-package install, staged guest install, doctor check, and Alpine boot also pass on Apple Silicon. | Partial. Version 6 inputs remain open |
+
+The hosted #1580 test proves that the surviving guest remains available after its operator exits.
+It does not replace the separate network, security, and packaging receipts above.
+The current-source release rehearsal passes its hosted boot job. It does not produce version 6 preset inputs. No release tag or public release is authorized.
+
+## Release draft signature gate, 15 December 2026
+
+The release workflow stages all sandbox assets while the release remains a draft.
+It creates and verifies the signed manifest before it uploads the signature and promotes the draft.
+The `publish_sandbox` command verifies the staged assets and envelope before it sets `draft=false`.
+The current branch matches master for the workflow, attachment command, release tests, and signing script.
+The focused release-tools integration test passes 8 of 8 cases.
+It checks that invalid signatures and failed uploads leave the draft unchanged.
+It also retries the same draft and promotes it once after verification.
+The signing-script fixture passes 9 of 9 cases.
+Issue [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) is closed with this evidence.
+No real signing key, stable tag, or public release was used.
+
+## Current-source sandbox-only rehearsal, run 49345326158
+
+The manifest-matched label is `agent_sandbox-v0.0.10` at source `b9b978b8`.
+The plan and AMD64, Arm64, macOS, and Windows package jobs pass.
+Both native preset jobs pass. The catalog job creates version 3 with four guests and four kernels.
+The private preset inputs and Worker image push jobs skip because this manual run has no private registry inputs.
+The hosted installed-artifact boot job passes on Linux AMD64. It installs the signed package, checks both drivers, and boots the packaged guest with Firecracker and libkrun.
+The job also builds the guide Sandboxfile and prints the expected greeting.
+The Worker archive checksum passes at `4e7e8567483a2fab49864f82cd8188918c2a4b8e117eeec858e7ed5501f9372f`.
+The version 3 catalog has no Worker preset digest because private version 6 inputs were skipped.
+No tag, public release, or Worker deployment is authorized.
+
+The local Apple Silicon install uses the staged version 3 catalog from this run.
+The catalog digest is `b53767bc375accc10b1987bd6ef32368a455790c2013f3b63d9185385ff95986`.
+The installed cache stores the matching catalog at `config/ewe_sandbox/cache/verified-release/sandbox-release-catalog.json`.
+The install verifies and installs the aarch64 guest and libkrun kernel from the staged assets.
+The installed operator passes all six `doctor --driver libkrun` checks.
+The `ewe/alpine:3.22.8` guest boots and prints `ready` with `run --driver libkrun`.
+This proves staged package, catalog, guest, and kernel installation on Apple Silicon.
+It does not prove the version 6 preset catalog. Hosted installation and boot pass in the linked job above.

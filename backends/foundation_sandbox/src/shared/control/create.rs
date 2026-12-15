@@ -811,6 +811,17 @@ async fn launch_state(
                 state.substrate = Some(Arc::clone(&handle));
             }
             if task.guard.is_cancelled() {
+                if let Some(record) = task
+                    .record
+                    .as_ref()
+                    .filter(|record| record.persistent_publication())
+                {
+                    if let Err(error) =
+                        kill_record(Arc::clone(&task.inner), Arc::clone(record)).await
+                    {
+                        tracing::warn!(%error, "cannot confirm cleanup of the cancelled published guest");
+                    }
+                }
                 return stopped(task);
             }
             let client = match handle.authenticated_slave().map_or_else(
@@ -843,9 +854,8 @@ async fn launch_state(
                     state.client = Some(Arc::clone(&client));
                     state.host_calls = Some(calls);
                 }
-                if let Err(error) =
-                    write_record(&task.inner, task.owns_record, record.stored()).await
-                {
+                let write = persist_created_substrate(&task.inner, task.owns_record, &record).await;
+                if let Err(error) = write {
                     return fail(task, error.current_context().clone()).await;
                 }
             }
@@ -876,8 +886,10 @@ async fn launch_state(
         Some(Stream::Next(Err(error))) => {
             // The driver cleaned up its own partial work.
             if let Some(record) = task.record.clone() {
-                task.inner.remove(&record.id);
-                remove_record(&task.inner, task.owns_record, record.id.clone()).await;
+                if !record.persistent_publication() {
+                    task.inner.remove(&record.id);
+                    remove_record(&task.inner, task.owns_record, record.id.clone()).await;
+                }
             }
             task.guard.finish();
             (task.next(CreateState::Done), TaskStatus::Ready(Err(error)))
@@ -1272,18 +1284,15 @@ async fn prepare(
             let Some(record) = task.record.clone() else {
                 return fail(task, SandboxError::SlaveHandshake).await;
             };
+            if let Err(error) = publish_ready(
+                &task.inner,
+                task.owns_record,
+                &record,
+                substrate.as_ref(),
+                info,
+            )
+            .await
             {
-                let mut state = record
-                    .state
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                state.state = SandboxState::Ready;
-                state.slave = Some(SlaveInfo {
-                    prepared: true,
-                    ..info
-                });
-            }
-            if let Err(error) = write_record(&task.inner, task.owns_record, record.stored()).await {
                 return fail(task, error.current_context().clone()).await;
             }
             start_watcher(Arc::clone(&task.inner), Arc::clone(&record));
@@ -1312,10 +1321,91 @@ async fn prepare(
     }
 }
 
+async fn persist_created_substrate(
+    inner: &Arc<Inner>,
+    owns_record: bool,
+    record: &SandboxRecord,
+) -> SandboxResult<()> {
+    let _publication = if record.persistent_publication() {
+        Some(record.publication.lock().await)
+    } else {
+        None
+    };
+    let stored = record.stored();
+    if record.persistent_publication() {
+        if stored.state != SandboxState::Creating {
+            return Err(SandboxError::SandboxStopped.into());
+        }
+        // Queueing this write can replay Creating over the durable Ready record.
+        return inner.store.put(stored).await;
+    }
+    write_record(inner, owns_record, stored).await
+}
+
+async fn publish_ready(
+    inner: &Arc<Inner>,
+    owns_record: bool,
+    record: &SandboxRecord,
+    substrate: &dyn SubstrateHandle,
+    info: SlaveInfo,
+) -> SandboxResult<()> {
+    let persistent = record.persistent_publication();
+    let _publication = if persistent {
+        Some(record.publication.lock().await)
+    } else {
+        None
+    };
+    {
+        let mut state = record
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if persistent && state.state != SandboxState::Creating {
+            return Err(SandboxError::SandboxStopped.into());
+        }
+        if !persistent {
+            state.state = SandboxState::Ready;
+        }
+        state.slave = Some(SlaveInfo {
+            prepared: true,
+            ..info
+        });
+    }
+    let mut stored = record.stored();
+    stored.state = SandboxState::Ready;
+    if persistent {
+        // The helper can commit only after the durable Ready record exists.
+        // Until it acknowledges commit, local callers still see Creating.
+        inner.store.put(stored).await?;
+        substrate.commit_launch().await?;
+        let mut state = record
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if state.state != SandboxState::Creating {
+            return Err(SandboxError::SandboxStopped.into());
+        }
+        state.state = SandboxState::Ready;
+    } else {
+        write_record(inner, owns_record, stored).await?;
+    }
+    Ok(())
+}
+
 /// Fails the create: kills and cleans up, removes the record, and emits the
 /// one error result.
 async fn fail(task: CreateTask, error: SandboxError) -> (CreateTask, Status) {
     if let Some(record) = task.record.clone() {
+        if record.persistent_publication() {
+            if let Err(cleanup) = kill_record(Arc::clone(&task.inner), record).await {
+                tracing::warn!(%cleanup, "cannot confirm cleanup of the failed published guest");
+            }
+            task.guard.finish();
+            return (
+                task.next(CreateState::Done),
+                TaskStatus::Ready(Err(error.into())),
+            );
+        }
         let substrate = record
             .state
             .lock()
@@ -1346,6 +1436,16 @@ async fn fail(task: CreateTask, error: SandboxError) -> (CreateTask, Status) {
 /// removes the record, and sends the substrate no `kill`.
 async fn fail_without_kill(task: CreateTask, error: SandboxError) -> (CreateTask, Status) {
     if let Some(record) = task.record.clone() {
+        if record.persistent_publication() {
+            if let Err(cleanup) = kill_record(Arc::clone(&task.inner), record).await {
+                tracing::warn!(%cleanup, "cannot confirm cleanup of the failed published guest");
+            }
+            task.guard.finish();
+            return (
+                task.next(CreateState::Done),
+                TaskStatus::Ready(Err(error.into())),
+            );
+        }
         let substrate = record
             .state
             .lock()
@@ -1421,6 +1521,7 @@ pub(crate) async fn create_ready(
     }
     let prepared = prepare_create(&inner, spec, None).await?;
     let id = prepared.id.clone();
+    let persistent = prepared.record.persistent_publication();
     let guard = CreateGuard::new(Arc::clone(&inner));
     let _cancel = CancelOnDrop(Arc::clone(&guard));
     let task = CreateTask::prepared(Arc::clone(&inner), prepared, Arc::clone(&guard), None);
@@ -1439,7 +1540,9 @@ pub(crate) async fn create_ready(
     };
     let Some((result, rest)) = stream.into_ready_future().await else {
         guard.finish();
-        discard_queued(&inner, &id);
+        if !persistent {
+            discard_queued(&inner, &id);
+        }
         return Err(SandboxError::SlaveHandshake.into());
     };
     // Finish the guard first, so the later drop of the task does not cancel
@@ -1449,7 +1552,7 @@ pub(crate) async fn create_ready(
     drop(rest);
     // The create task deferred its record writes. Write them here, on the host
     // coroutine, where the store settles. A failed flush leaves no record.
-    if let Some(writer) = inner.record_writer() {
+    if let Some(writer) = inner.record_writer().filter(|_| !persistent) {
         if let Err(error) = writer.flush().await {
             discard_created(&inner, &id).await;
             if result.is_ok() {
@@ -1641,9 +1744,10 @@ pub(crate) async fn create_on_host(
     {
         let id = prepared.id.clone();
         let _cancel = CancelOnDrop(Arc::clone(&guard));
+        let persistent = prepared.record.persistent_publication();
         let task = CreateTask::prepared(Arc::clone(&inner), prepared, guard, None);
         let mut result = Box::pin(drive_create_in_request(task, progress)).await;
-        if let Some(writer) = inner.record_writer() {
+        if let Some(writer) = inner.record_writer().filter(|_| !persistent) {
             if let Err(error) = writer.flush().await {
                 discard_created(&inner, &id).await;
                 if result.is_ok() {

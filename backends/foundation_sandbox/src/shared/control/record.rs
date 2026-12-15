@@ -264,6 +264,7 @@ pub struct SandboxRecord {
     pub state: Mutex<RecordState>,
     /// The signal that a stop or kill finished.
     pub stop: StopGate,
+    pub(super) publication: futures::lock::Mutex<()>,
 }
 
 impl SandboxRecord {
@@ -296,7 +297,14 @@ impl SandboxRecord {
                 exit: None,
             }),
             stop: StopGate::new(),
+            publication: futures::lock::Mutex::new(()),
         }
+    }
+
+    pub(super) fn persistent_publication(&self) -> bool {
+        self.driver == DriverId::Firecracker
+            && self.spec.network == crate::shared::spec::NetworkMode::Host
+            && !self.spec.published_tcp.is_empty()
     }
 
     pub(crate) fn public_name(&self) -> SandboxResult<Option<crate::shared::ids::SlaveName>> {
@@ -431,6 +439,11 @@ pub fn allowed_edge(from: SandboxState, to: SandboxState) -> bool {
 /// The one-time signal that carries the first `ExitReport` to every waiter.
 #[derive(Debug, Default)]
 pub struct StopGate {
+    current: Mutex<Arc<StopAttempt>>,
+}
+
+#[derive(Debug, Default)]
+pub(super) struct StopAttempt {
     inner: Mutex<StopGateState>,
 }
 
@@ -449,9 +462,49 @@ impl StopGate {
         Self::default()
     }
 
-    /// Stores the report and wakes every waiter. The first report wins.
+    pub(super) fn attempt(&self, retry: bool) -> (Arc<StopAttempt>, bool) {
+        let mut current = self
+            .current
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let restarted = retry && current.failed();
+        if restarted {
+            *current = Arc::new(StopAttempt::default());
+        }
+        (Arc::clone(&current), restarted)
+    }
+
+    /// Stores the result of the current attempt and wakes its waiters.
     pub fn complete(&self, report: ExitReport) {
-        self.complete_with(report, None);
+        self.attempt(false).0.complete_with(report, None);
+    }
+
+    /// Returns the report from the current attempt.
+    #[must_use]
+    pub fn report(&self) -> Option<ExitReport> {
+        self.attempt(false).0.report()
+    }
+
+    /// Waits for the current attempt's exit report.
+    pub async fn wait(&self) -> ExitReport {
+        self.attempt(false).0.wait().await
+    }
+
+    /// Waits for the current attempt's result.
+    /// # Errors
+    /// Returns the cleanup error.
+    pub async fn wait_result(&self) -> SandboxResult<ExitReport> {
+        self.attempt(false).0.wait_result().await
+    }
+}
+
+impl StopAttempt {
+    fn failed(&self) -> bool {
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .cleanup_error
+            .is_some()
     }
 
     /// Stores the report and its clean-up error, and wakes every waiter.

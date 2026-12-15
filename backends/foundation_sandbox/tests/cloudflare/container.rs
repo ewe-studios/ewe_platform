@@ -559,7 +559,7 @@ fn private_service_checks_saved_owner_before_fetch() {
             assert!(matches!(
                 support::error_of(result, "denied"),
                 SandboxError::Unauthorized
-            ))
+            ));
         };
         denied(plane.fetch_private_service(Some(&owner), request()).await);
         slot.bind_owner(&owner).await.expect("save owner");
@@ -612,10 +612,12 @@ fn bucket_backup_restores_only_for_its_owner() {
 
 #[cfg(all(unix, feature = "artifacts"))]
 fn directory_roundtrip(use_bucket: bool) {
+    use foundation_sandbox::native::unpack::UnpackLimits;
     use foundation_sandbox::shared::cloudflare::snapshot::{
         export_snapshot, restore_snapshot, SnapshotKind,
     };
     use foundation_sandbox::shared::control::testing::SlaveCall;
+    use foundation_sandbox::shared::unpack::UnpackOptions;
     use std::os::unix::fs::MetadataExt;
     let source = Harness::new(97, true, false);
     let mut target = Harness::new(98, true, false);
@@ -678,8 +680,8 @@ fn directory_roundtrip(use_bucket: bool) {
     foundation_sandbox::native::unpack::unpack(
         bytes.as_slice(),
         root.path(),
-        &Default::default(),
-        &Default::default(),
+        &UnpackOptions::default(),
+        &UnpackLimits::default(),
     )
     .expect("apply with the guest unpacker");
     let restored = root.path().join("report.txt");

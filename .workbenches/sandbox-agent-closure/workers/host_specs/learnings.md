@@ -27,3 +27,8 @@ Kiri runs Linux Arm64 containers and mounts the assigned worktree.
 Its container does not expose `/dev/kvm`. The approved Debian 13 nested host is required for guest boot checks.
 The `rust:1.98-bookworm` image does not include `rustup`.
 Install the pinned toolchain into a temporary cache inside the assigned worktree.
+
+## Embedded installer fixture socket mode
+
+The embedded installer fixture uses a nonblocking listener. Accepted streams inherit that mode.
+Switch accepted streams to blocking mode before reading requests. This avoids transient `WouldBlock` errors that appear as fixture download timeouts.

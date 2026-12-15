@@ -217,6 +217,16 @@ async fn handle_authorized(
         return stub.fetch_with_request(request).await;
     }
 
+    let create_scope = if foundation_sandbox::shared::cloudflare::is_create_path(&request.path()) {
+        match creation_scope(&env, &mut request, owner) {
+            Ok(scope) => scope,
+            Err(error) => {
+                return connect_error_response(&request, &[], error.current_context().clone())
+            }
+        }
+    } else {
+        None
+    };
     let limit = limits().max_message_bytes;
     let body = match read_bounded_body(&mut request, limit).await {
         Ok(body) => body,
@@ -246,8 +256,18 @@ async fn handle_authorized(
                     return connect_error_response(&request, &body, error.current_context().clone())
                 }
             };
-            let id = SandboxId::generate(&ctx());
-            if binding == classes::ALTERNATE_BINDING {
+            let keyed = create_scope.is_some();
+            let id = create_scope
+                .map_or_else(|| SandboxId::generate(&ctx()), |scope| scope.id().clone());
+            if keyed {
+                if let Err(error) = classes::reserve_keyed(&env, &id, binding).await {
+                    return connect_error_response(
+                        &request,
+                        &body,
+                        error.current_context().clone(),
+                    );
+                }
+            } else if binding == classes::ALTERNATE_BINDING {
                 if let Err(error) = classes::reserve(&env, &id).await {
                     return connect_error_response(
                         &request,
@@ -284,6 +304,79 @@ async fn handle_authorized(
             Ok(response)
         }
     }
+}
+
+/// Select the owner and operation identity before routing a Create request.
+fn creation_scope(
+    env: &Env,
+    request: &mut Request,
+    access_owner: Option<&WorkloadOwner>,
+) -> foundation_sandbox::shared::error::SandboxResult<
+    Option<foundation_sandbox::shared::cloudflare::accepted_create::CreateScope>,
+> {
+    use foundation_sandbox::host_client::HOST_IDENTITY_BINDING;
+    use foundation_sandbox::shared::cloudflare::accepted_create::{
+        CreateScope, CREATE_CALLER_OWNED_HEADER, CREATE_RETRY_HEADER,
+    };
+    use foundation_sandbox::shared::ids::UploadId;
+
+    let metadata = |error: worker::Error| SandboxError::Io {
+        op: "read creation metadata".into(),
+        message: error.to_string(),
+    };
+    let supplied = request
+        .headers()
+        .get(CREATE_RETRY_HEADER)
+        .map_err(metadata)?;
+    if let Some(caller_owned) = request
+        .headers()
+        .get(CREATE_CALLER_OWNED_HEADER)
+        .map_err(metadata)?
+    {
+        if caller_owned != "1" || supplied.is_some() {
+            return Err(SandboxError::InvalidSpec {
+                field: CREATE_CALLER_OWNED_HEADER.into(),
+                reason: "use 1 and omit the idempotency key".into(),
+            }
+            .into());
+        }
+        return Ok(None);
+    }
+    let token_owner;
+    let owner = if let Some(owner) = access_owner {
+        owner
+    } else if env.var("EWE_SANDBOX_ACCESS_MODE").is_err() {
+        let Ok(project) = env.var(HOST_IDENTITY_BINDING) else {
+            return if supplied.is_some() {
+                Err(SandboxError::HostNotConfigured.into())
+            } else {
+                Ok(None)
+            };
+        };
+        let project = project.to_string().parse()?;
+        let secret = Secret::new(
+            env.secret(SANDBOX_TOKEN_SECRET)
+                .map_err(metadata)?
+                .to_string(),
+        );
+        token_owner = WorkloadOwner::from_bearer(project, &secret);
+        &token_owner
+    } else {
+        return Err(SandboxError::Unauthorized.into());
+    };
+    let key = if let Some(key) = supplied {
+        key.parse()?
+    } else {
+        let key = UploadId::generate(&ctx());
+        *request = request.clone_mut().map_err(metadata)?;
+        request
+            .headers_mut()
+            .map_err(metadata)?
+            .set(CREATE_RETRY_HEADER, key.as_str())
+            .map_err(metadata)?;
+        key
+    };
+    CreateScope::new(owner, &key).map(Some)
 }
 
 /// Removes one index entry and logs a failure. A failure does not fail the call.

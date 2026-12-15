@@ -92,6 +92,27 @@ fn app_register_and_authenticate() {
     assert!(matches!(res, Err(trace) if matches!(trace.current_context(), AppError::Unauthorized)));
 }
 
+#[test]
+fn decrypt_age_012_passphrase_fixture() {
+    use foundation_keychain::core::provisioning::keygen;
+    use sha2::{Digest, Sha256};
+
+    // The scrypt test vector shipped with age 0.12.1.
+    let ciphertext = concat!(
+        "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNjcnlwdCByRjAvTndibFVISFRwZ1FnUnBlNUNR",
+        "IDEwCmdVakV5bUZLTVZYUUVLZE1NSEwyNG9ZZXhqRTNUSUMwTzB6R1NxSjJhVVkKLS0tIElP",
+        "WGlRWVN0a29UMW12WlcydEZPcVpkaFJWdmo1OGVnQUJ4L3NXZlpRYmMKGzXG5ofdANo6w3ms",
+        "n3QsIf0YWhuePe1znRSsappQEk24Ztg=",
+    );
+    let plaintext = keygen::decrypt("password", ciphertext).expect("decrypt old ciphertext");
+    let expected = [
+        0x01, 0x3f, 0x54, 0x40, 0x0c, 0x82, 0xda, 0x08, 0x03, 0x77, 0x59, 0xad, 0xa9, 0x07, 0xa8,
+        0xb8, 0x64, 0xe9, 0x7d, 0xe8, 0x1c, 0x08, 0x8a, 0x18, 0x20, 0x62, 0xc4, 0xb5, 0x62, 0x2f,
+        0xd2, 0xab,
+    ];
+    assert_eq!(Sha256::digest(plaintext).as_slice(), &expected);
+}
+
 #[valtron_test]
 fn ssh_key_generate_list_get_delete() {
     let (ctx, _dir) = fresh_ctx();

@@ -359,6 +359,16 @@ pub trait SubstrateHandle: Send + Sync + 'static {
         0
     }
 
+    /// Let an independently supervised substrate continue after this operator exits.
+    ///
+    /// The controller calls this after it saves the ready record.
+    ///
+    /// # Errors
+    /// The substrate cannot confirm that its independent supervision is committed.
+    fn commit_launch(&self) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(async { Ok(()) })
+    }
+
     /// The resolver address visible inside this substrate, when it runs a DNS relay.
     fn dns_proxy(&self) -> Option<std::net::IpAddr> {
         None

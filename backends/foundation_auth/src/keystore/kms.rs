@@ -115,7 +115,7 @@ pub enum AwsKmsCredentialSource {
         /// A session token for temporary credentials.
         session_token: Option<SecretRef>,
     },
-    /// Request the configured instance role through IMDSv2.
+    /// Request the configured instance role through `IMDSv2`.
     InstanceMetadata,
 }
 
@@ -359,7 +359,7 @@ pub fn build_backend(
             endpoint,
         } => {
             let mut backend = AwsKmsBackend::new(region.clone(), key_id.clone(), http, clock);
-            backend.endpoint = endpoint.clone();
+            backend.endpoint.clone_from(endpoint);
             backend.credentials = Some(match credentials {
                 AwsKmsCredentialSource::Environment => {
                     return Err(KeyStoreError::KekUnavailable(
@@ -743,7 +743,7 @@ impl AwsKmsBackend {
     /// Set the KMS endpoint, for a local emulator.
     ///
     /// The default is the regional endpoint, `https://kms.<region>.amazonaws.com`.
-    /// The Signature Version 4 (SigV4) canonical host and the Host header use
+    /// The Signature Version 4 (`SigV4`) canonical host and the Host header use
     /// the endpoint host and port.
     ///
     /// The endpoint must be an origin, for example `http://localhost:5000`.
@@ -754,7 +754,6 @@ impl AwsKmsBackend {
     }
 
     /// Use `access_key`, `secret_key` and an optional session token.
-
     #[must_use]
     pub fn with_credentials(
         mut self,
@@ -770,7 +769,7 @@ impl AwsKmsBackend {
         self
     }
 
-    /// Use the AWS instance role through IMDSv2.
+    /// Use the AWS instance role through `IMDSv2`.
     #[must_use]
     pub fn with_instance_metadata(mut self) -> Self {
         self.credentials = Some(AwsBackendCredentials::InstanceMetadata);

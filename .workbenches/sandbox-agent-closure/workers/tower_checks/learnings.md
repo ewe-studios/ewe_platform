@@ -1,5 +1,12 @@
 # Tower checks learnings
 
+For #1137, run the complete `slave::` test selection under QEMU on the ARM64 host.
+The existing test timeout override handles slow emulation; no source change was needed.
+The 120-second override passes all 74 slave tests on the current master-equivalent files.
+The Linux guest root code handles `openat2` returning `ENOSYS` with a manual walk, so the syscall case passes instead of failing or being skipped.
+Record the exact source revision, master file comparison, emulated platform, command, timeout, and raw log.
+The initial receipt asked the owner to review its named-skip request. The owner accepts the existing fallback instead: QEMU returns `ENOSYS`, the manual walk passes, and no skip is needed.
+
 The success line formatted fixed environment and secret names. The scanner flagged the flow as sensitive output, although it exposed no credential value.
 A fixed success message removes the formatting flow and avoids claiming that the secret value was displayed.
 Test the exact emitted message with a synthetic credential fixture. Do not access a real credential for this check.
@@ -23,3 +30,21 @@ One later approved registry request returned documented account and host fields.
 The request asked for push permission. The documented response does not prove effective permissions or exact expiry.
 The local deadline uses the requested 90-day duration. One staging push confirmed that this credential can push the selected image.
 Do not report this as independent proof that the credential has no other rights.
+
+The first hosted issue #1580 test failed during input validation because the spec omitted `DriverId::Firecracker`.
+The runner uses the nonlinked runtime. `FirecrackerLaunch::HostDefault` selects its direct launch path.
+An explicit unjailed request needs linked-runtime permission and is invalid in this runner.
+
+The published-service test must use the real process spawner.
+The earlier no-network test still needs its `SurvivingSpawner` fixture, so keep that override local to that helper.
+Rust string continuation removed the Python indentation after `while`.
+Use concatenated string literals and compile the emitted script to check its syntax.
+
+The published recovery manager needs `GuestNetworkConfig`; otherwise the Firecracker driver rejects `NetworkMode::Host` before boot.
+The default configuration provides guest and host link addresses.
+The driver copies published ports from the spec into this configuration and adds DNS forwards from the spec.
+This test uses IP addresses and needs no DNS lookup.
+
+The published child reports the helper process id, not the Firecracker monitor id.
+The run directory `pid` file therefore cannot pin the monitor sockets.
+Read the `monitor` field from `network-owner.json`, check its guest id, then verify both monitor sockets.

@@ -33,6 +33,7 @@ pub fn probe_library(library: Option<&Path>, firmware: Option<&Path>) -> i32 {
 /// # Errors
 /// Returns the runner's documented exit code and diagnostic when loading or
 /// probing fails.
+#[must_use]
 pub fn probe_library_with_dependencies(
     library: Option<&Path>,
     firmware: Option<&Path>,

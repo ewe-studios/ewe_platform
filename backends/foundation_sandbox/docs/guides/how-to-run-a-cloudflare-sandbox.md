@@ -53,9 +53,36 @@ Run `node infrastructure/sandbox_worker/test/container-classes.mjs`. The check u
 ## Create progress and disconnects
 
 Create streams progress until the sandbox is ready.
-When the Worker receives a disconnect signal, it cancels the pending Create.
-If the runtime omits the disconnect signal, the Durable Object idle alarm cleans up a pending container.
+On a registered endpoint, an accepted Create continues after the client disconnects.
+A client that sends a Create request directly can supply a 16-digit lowercase hexadecimal `Idempotency-Key`.
+Retry with the same owner, key and request. The Worker uses the same sandbox identifier.
+
+If the Durable Object restarts, a ready sandbox stays available. Its retry returns the ready identifier.
+If the launch was interrupted, the Worker releases its resources and saves the failure before the retry completes.
+An explicit owner cancellation completes after the Worker releases the resources.
+Run the usual `ewe_sandbox stop` command when you finish with a ready sandbox.
+
+A caller can keep ownership of the request with the `X-Ewe-Caller-Owned-Create: 1` header.
+A disconnect cancels a pending caller-owned Create.
 `SANDBOX_IDLE_TIMEOUT_SECONDS` sets the idle budget. The default is 600 seconds.
+
+The local macOS restart checks retain fixture storage and drop the earlier host task.
+Run `cargo test --offline -p foundation_sandbox --features cloudflare,testing --test mod cloudflare::accepted_create::`.
+
+## Check the command deadline and sandbox lifetime
+
+Use the preview operator and a sandbox from the client steps above.
+The Worker operator sets `SANDBOX_STREAM_MAX_DURATION_SECONDS`. The default is one hour.
+A command that reaches this limit returns `deadline_exceeded`. The guest removes the original process.
+Run another command with `ewe_sandbox exec`. When it succeeds, stop the sandbox with `ewe_sandbox stop`.
+
+The Create remote procedure call accepts `ttl` in milliseconds. An omitted value leaves the sandbox without a fixed lifetime.
+The Worker uses the earlier of the idle and lifetime deadlines. Restarting the Worker preserves the saved lifetime deadline.
+After expiry, Get returns `not_found` and List omits the sandbox.
+
+The Apple Silicon macOS check uses local Workerd and a Linux guest under Kiri.
+It checks the deadline response, process removal, and cleanup after a Worker restart.
+See the [verification record](../../../../specifications/77-foundation-platform-sandbox/progress.md#local-worker-command-deadline-and-lifetime).
 
 ## Register a host protected by Cloudflare Access
 
@@ -120,7 +147,17 @@ ewe_sandbox deploy fetch --host edge --name verified /version
 Expect `cloudflare-project-a-python`. The host selects the saved service port.
 An anonymous request or a different user cannot read the private reply.
 After the check, run `ewe_sandbox stop --host edge --name verified` as the owner.
-The local macOS check uses an in-memory service. It does not contact a hosted Worker.
+The native check uses an in-memory service on macOS.
+The [local Worker check](../../../../infrastructure/sandbox_worker/test/access-workload.mjs) uses a service staged into a real guest.
+Set the Worker module and Wrangler paths as shown in the class check.
+Set `EWE_PRIVATE_SERVICE_FIXTURE_IMAGE` to a local Linux AMD64 image with Python and a guest executable that supports workload startup.
+Run `node infrastructure/sandbox_worker/test/access-workload.mjs` from the repository root with Kiri configured.
+The Worker starts the staged Python program, probes port 8021, and selects the workload.
+The program returns a reply for this run only after it receives the readiness probe.
+The fixture uses two local projects and test assertions.
+Both projects activate the same name and return different service replies.
+The name lookup selects the current sandbox in each project.
+The fixture denies anonymous and foreign access. It stops both temporary workloads after the check.
 
 ## Filesystem snapshots
 
@@ -161,3 +198,24 @@ If the digest check fails, discard the partial destination.
 Use `remove` as the owner to delete the backup parts. Delete the saved record after successful cleanup.
 Stop disposable sandboxes with the client command above.
 The library supports object backups. The operator does not mount a bucket as a guest directory.
+
+
+## Recover an accepted Create response
+
+Use a preview Worker that supports an accepted creation key.
+Send the Connect remote procedure call (RPC) `Create` request to the Worker host.
+For a retriable operation, set `Idempotency-Key` to a new 16-digit lower-case hexadecimal value.
+Keep that value and the request bytes until the result is known.
+The Worker generates a key for a request without one.
+
+When the connection closes after the acceptance event, send the same request and key again.
+The Worker returns the same sandbox identity and continues its launch.
+A different request or container class with the same key returns an error.
+Read the sandbox identity from the `x-ewe-sandbox-id` response header.
+Use the existing `Kill` operation with that identity to cancel an incomplete launch.
+Use the existing `Stop` operation to remove the completed sandbox.
+Set `x-ewe-caller-owned-create` to `1` when the launch must stop if the caller disconnects.
+Omit the retry key for a caller-owned launch.
+
+The [local container class check](../../../../infrastructure/sandbox_worker/test/container-classes.mjs)
+closes the first response, retries the same alternate class, and rejects a different class.

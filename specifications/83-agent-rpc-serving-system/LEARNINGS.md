@@ -1665,3 +1665,28 @@ The response still owns the preparation future.
 The entry Worker generates a new sandbox identifier for each request.
 Keep a durable, owner-scoped identity before notifying a caller of acceptance.
 A retry cannot use a fresh random identity as an operation key.
+
+### Create response ownership
+
+Register the complete preparation future with the Durable Object before sending acceptance.
+Preparing the create response can run the launch itself on WebAssembly.
+A key must select the same container class across retries.
+An explicit cancellation reaches the launch separately from the observer's disconnect.
+
+### Recover the accepted result after restart
+
+The accepted slot persists after the process that owns the launch disappears.
+A pending slot can also coexist with a ready sandbox if the guest record was saved first.
+The Worker restores the sandbox and index before it saves readiness. It releases orphaned resources before it saves failure or cancellation.
+
+## Exact-master simulation
+
+The simulator uses an independent Cargo workspace and lockfile.
+The isolated workspace preserves the single-threaded engine for the fixed-seed test.
+The test runs each seed twice and compares the trace.
+
+## Enrollment protocol compatibility
+
+Legacy clients keep mutual Transport Layer Security certificate enrollment.
+The current host accepts enrolled client keys for access-secret refresh and refuses replay.
+A certificate-only service has no enrolled client key with which to verify a refresh signature.

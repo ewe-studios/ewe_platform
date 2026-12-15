@@ -68,7 +68,8 @@ export default {
 };
 ```
 
-For Rust, select `FROM ewe/Cloudflare:0.2.5`.
+For Rust, select the Cloudflare deployment crate version in the preview operator.
+For the current preview source, use `FROM ewe/Cloudflare:0.3.0`.
 Supply the Rust source and lockfile.
 Declare the generated JavaScript entry in `wrangler.toml`, for example `build/worker/shim.mjs`.
 Install the required Rust toolchain and the project's Worker build tool on the client.

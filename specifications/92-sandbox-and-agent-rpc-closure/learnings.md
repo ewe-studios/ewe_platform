@@ -1812,3 +1812,107 @@ A remote error can include credential text. The adapter returns the status code 
 The cleartext path is for loopback emulators.
 
 [Issue 1122](https://github.com/ewe-studios/ewe_platform/issues/1122)
+
+### Feature 15, dependency audit, 14 December 2026
+
+The resolver uses Rust 1.98. Deno still requires exactly `rand` 0.8.5.
+The linked operator excludes Deno. Updating `jwt-simple` there permits `rand` 0.8.8.
+
+Both product locks reject a direct update to patched `crypto-bigint`.
+The operator fix needs both `p256` and `jwt-simple` upgrades.
+The workspace also needs changes in the proxy and keychain.
+
+The older JWT dependency requires all three elliptic curve packages.
+Its features cannot disable the old curve dependency.
+
+The passphrase fixture from `age` 0.12.1 verifies decryption with `age` 0.13.0.
+The all-target workspace tree verifies that the keychain update removes the old curve dependency.
+
+On master, dropping a live proof future leaves the original owner-only file.
+Successful cleanup removes the test state, even when the test itself fails.
+The retained file supplies a record for recovery. The command to reopen and replay it remains open in [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278).
+
+## Cleanup replay on master
+
+A partial cleanup keeps the unfinished key and skips confirmed deletion on replay.
+An uncertain create result requires a retained uncertainty marker, even if cleanup succeeds for every known key.
+The mock transport proves both cases without a live provider or an emulator.
+
+## Test selection and completion
+
+Preflight lists each exact provider test before either test body can run.
+The test runner can put its test name on the same line as test output.
+A leading newline lets the selector see the exact completion line with one test thread.
+An authorized test that prints a skip still fails the selector.
+
+## Refresh nested locks after the P-256 update
+
+Nested example and infrastructure workspaces keep independent lockfiles.
+A root workspace lock check does not validate those files.
+Run locked, offline Cargo metadata on each affected root and refresh only the stale lockfiles.
+The six sandbox and agent graphs now resolve the same P-256 0.14.0 version as the main workspace.
+The `jwt-simple` dependency still retains the older curve family in the checked graphs.
+
+The CI lockfile gate checks every tracked nested lock, including UI examples.
+The approved sandbox scope can refresh only non-UI locks.
+The two newly stale non-UI examples were Cloud Provider and AgentRPC web.
+The remaining full-gate failure is the excluded Component Explorer lock.
+
+## Secure key transport and live proof
+
+The local Google Cloud job tests the same secure transport that a live endpoint needs.
+It proves certificate checks, endpoint constraints and token redaction with a fake credential.
+The historical live cloud test exercises the REST backend.
+Keep the secure gRPC live acceptance separate from the transport fix.
+
+## Real Google Cloud gRPC acceptance budget
+
+The public workflow has a credential input for the older live REST test.
+No approval or credential availability is recorded for the new gRPC proof.
+The proof needs a billed test project, an enabled API, a dedicated ring and a scoped test identity.
+The typed provider creates two software key versions and schedules destruction for each version.
+Scheduled versions continue to incur charges until destruction finishes.
+The current request uses the default window.
+At 30 days, the two versions cost approximately USD 0.1184 before test operation charges.
+[Pricing](https://cloud.google.com/kms/pricing) · [Destruction timing](https://docs.cloud.google.com/kms/docs/key-states) · [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362)
+
+## First ownership write in Google Cloud provisioning
+
+The test-state guard retains files that exist on failure.
+The Google Cloud provider first saves ownership after provisioning.
+If this save and direct rollback both fail, the guard has no durable record to retain.
+[#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) tracks the provider fix.
+
+## Google Cloud teardown after removing the legacy command
+
+The selector runs the typed provider test after exact test selection.
+It no longer submits the former billing setup and key-version listing commands.
+Replay skips a version when the service confirms destruction is pending.
+The tests use fake responses. They require no cloud project.
+
+## Feature 11 Linux strict checks on 15 December 2026
+
+Use `--no-deps` for the strict package profiles. This matches the continuous integration (CI) lint scope.
+A run without it can report warnings from dependency crates before it reaches the selected package.
+The existing installer fix replaces the two `map` and `unwrap_or` chains.
+After that exact installer profile passes on master, close #1588.
+
+Use explicit raw pointers at the Linux process interface.
+Keep the snapshot stream behavior when it receives a standard error event.
+Preserve the first six digest bytes and the twelve hexadecimal characters in an accepted creation identifier.
+The image import error helper has no callers and can be removed.
+
+## Feature 11 Apple Silicon strict profiles on 15 December 2026
+
+The exact-master installer profile has eight sandbox lint errors after dependency linting is suppressed.
+They cover private package path checks, retained library handles, mount preparation, and helper annotations.
+The exact-master CLI profile passes with `--no-deps`.
+
+The local full profiles also exposed dependency documentation lints in `foundation_auth` and
+`foundation_tasks`. The scoped edits repair those comments and replace one unnecessary clone.
+The library-handle fix must preserve Rust's field drop order. Use struct update syntax to add retained handles.
+Do not use an explicit destructor, because it can unload libkrun before its dependencies.
+
+The private runtime test proves dynamic dependency loading with loader variables cleared.
+No static libkrun archive was available for the Apple Silicon static link path.
+The separate Dark Tower run verifies the same seven-file source patch on Linux x86_64.

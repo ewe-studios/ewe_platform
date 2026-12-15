@@ -26,6 +26,7 @@ const archive = join(dir, "image.tar");
 const tar = (name) => execFileSync("tar", ["-xOf", archive, name], { maxBuffer: 128 * 1024 * 1024 });
 const sha = (bytes) => "sha256:" + createHash("sha256").update(bytes).digest("hex");
 const images = [];
+const fixtureTags = [];
 let runtime;
 try {
   docker("image", "inspect", EWE_CLASS_FIXTURE_BASE);
@@ -36,6 +37,7 @@ try {
       await writeFile(replyFile, reply + "\n");
       docker("cp", replyFile, `${staging}:/class-reply`);
       docker("commit", staging, tag);
+      fixtureTags.push(tag);
     } finally {
       docker("container", "rm", staging);
     }
@@ -64,7 +66,7 @@ try {
   }
   assert.notEqual(images[0].pin, images[1].pin);
   runtime = new Miniflare(convertV4MiniflareOptions({
-    name: "sandbox-class-fixture",
+    name: `sandbox-class-fixture-${process.pid}`,
     compatibilityDate: "2026-05-12",
     compatibilityFlags: ["enable_request_signal"],
     modulesRoot,
@@ -80,13 +82,14 @@ try {
     },
     bindings: {
       SANDBOX_TOKEN: token,
+      SANDBOX_HOST_IDENTITY: "1".repeat(64),
       SANDBOX_PRIMARY_IMAGE: images[0].pin,
       SANDBOX_ALTERNATE_IMAGE: images[1].pin,
     },
     outboundService: () => { throw new Error("The fixture allows only local services."); },
   }));
   const ids = [];
-  const create = (pin) => stream("Create", { spec: {
+  const create = (pin, options) => stream("Create", { spec: {
         driver: null, rootfs: { ContainerImage: pin }, root_mode: "overlay",
         vcpus: 1, memory_mib: 512, network: "none", dns: [], env: [], mounts: [],
         kernel: null, limits: {
@@ -94,9 +97,10 @@ try {
           max_message_bytes: 4194304, chunk_bytes: 65536, max_exec_sessions: 128,
           max_captured_output: 1048576, max_error_message: 65536, output_drain_timeout: 2000,
           upload_idle_timeout: 60000, input_retry_timeout: 30000, max_unpack_entries: 1000000,
+          ...(options?.settle ? { start_settle: options.settle } : {}),
           max_unpack_bytes: 17179869184, max_unpack_path_bytes: 4096,
         },
-  } });
+  } }, options);
   try {
     await assert.rejects(create("ewe-local-class-check@sha256:" + "f".repeat(64)), /does not support this root file system/i);
     for (const image of [...images].reverse()) {
@@ -116,6 +120,39 @@ try {
       process.stdout.write(`${image.pin} ${image.reply}\n`);
     }
     assert.notEqual(ids[0], ids[1]);
+    const key = "0000000000002324";
+    const acceptedId = await create(images[1].pin, { key, loseResponse: true });
+    const replay = await create(images[1].pin, { key });
+    const id = replay.find((message) => message.Created)?.Created.id;
+    assert.ok(id, JSON.stringify(replay));
+    assert.equal(id, acceptedId);
+    ids.push(id);
+    const again = await create(images[1].pin, { key });
+    assert.equal(again.find((message) => message.Created)?.Created.id, id);
+    await assert.rejects(create(images[0].pin, { key }), /different class/i);
+    process.stdout.write(`accepted creation ${id} finishes across two retries and stays in its class\n`);
+    const canceledKey = "0000000000002325";
+    const cancelledId = await create(images[0].pin, {
+      key: canceledKey, loseResponse: true, settle: 12_000,
+    });
+    const kill = await runtime.dispatchFetch("http://local" + service + "Kill", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify({ sandbox_id: cancelledId }),
+    });
+    assert.equal(kill.status, 200, await kill.clone().text());
+    assert.equal((await kill.json()).killed, true);
+    await assert.rejects(create(images[0].pin, { key: canceledKey, settle: 12_000 }), /aborted/);
+    const survivor = await runtime.dispatchFetch("http://local" + service + "Get", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify({ sandbox_id: id }),
+    });
+    assert.equal(survivor.status, 200, await survivor.clone().text());
+    await survivor.body?.cancel();
+    process.stdout.write(`explicit cancellation cleans ${cancelledId} and preserves ${id}\n`);
+
+
   } finally {
     for (const id of ids) {
       const response = await runtime.dispatchFetch("http://local" + service + "Stop", {
@@ -131,22 +168,59 @@ try {
   try {
     await runtime?.dispose();
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    try {
+      const fixtureName = `workerd-sandbox-class-fixture-${process.pid}-`;
+      const rows = docker("ps", "-a", "--filter", `name=${fixtureName}`, "--format", "{{.ID}} {{.Image}} {{.Names}}");
+      for (const row of rows.split("\n").filter(Boolean)) {
+        const [id, image, name] = row.split(" ");
+        // Miniflare can leave its request proxies running after disposal.
+        if (name.startsWith(fixtureName) && name.endsWith("-proxy")
+            && image.startsWith("cloudflare/proxy-everything:")) {
+          docker("container", "rm", "-f", id);
+        }
+      }
+      for (const tag of fixtureTags) {
+        const rows = docker("ps", "-a", "--filter", `ancestor=${tag}`, "--format", "{{.ID}}").split(/\s+/).filter(Boolean);
+        for (const id of rows) {
+          const owner = docker("inspect", "--format", "{{.Config.Image}} {{.Name}} {{.State.Running}}", id);
+          if (owner.startsWith(`${tag} /workerd-sandbox-class-fixture-${process.pid}-`) && owner.endsWith(" false")) {
+            docker("container", "rm", id);
+          }
+        }
+        docker("image", "rm", tag);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   }
 }
 
-async function stream(method, body) {
+async function stream(method, body, { key, loseResponse } = {}) {
   const message = Buffer.from(JSON.stringify(body));
   const head = Buffer.alloc(5);
   head.writeUInt32BE(message.length, 1);
   const response = await runtime.dispatchFetch("http://local" + service + method, {
     method: "POST",
     headers: { authorization: "Bearer " + token, "content-type": "application/connect+json",
-      "connect-protocol-version": "1" },
+      "connect-protocol-version": "1", ...(key ? { "idempotency-key": key } : {}) },
     body: Buffer.concat([head, message]),
     signal: AbortSignal.timeout(120_000),
   });
   if (response.status !== 200) assert.fail(`${method} returned ${response.status}. ${await response.text()}`);
+  if (loseResponse) {
+    const reader = response.body.getReader();
+    let first = Buffer.alloc(0);
+    while (first.length < 5 || first.length < first.readUInt32BE(1) + 5) {
+      const chunk = await reader.read();
+      assert.equal(chunk.done, false);
+      first = Buffer.concat([first, Buffer.from(chunk.value)]);
+    }
+    assert.deepEqual(JSON.parse(first.subarray(5, 5 + first.readUInt32BE(1))), { Progress: "accepted" });
+    const id = response.headers.get("x-ewe-sandbox-id");
+    assert.match(id, /^[0-9a-f]{12}$/);
+    await reader.cancel();
+    return id;
+  }
   let data = Buffer.from(await response.arrayBuffer());
   const messages = [];
   while (data.length >= 5) {

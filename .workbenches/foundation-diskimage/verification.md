@@ -184,7 +184,8 @@ cargo +nightly-2026-09-20 fmt -p foundation_diskimage -- --check
 ```
 
 All three commands pass.
-The production importer, native Linux and Windows checks, and integrated guest boots remain open.
+At this earlier milestone, production import, host checks, and guest boots remained open.
+Later sections record those checks.
 See the [metadata acceptance tests](../../backends/foundation_diskimage/tests/acceptance/scenarios.rs).
 
 ## Task 02 importer integration checks
@@ -204,7 +205,8 @@ The importer tests cover cache reuse, nested file read-back, invalid archive cle
 The registry import test uses the native builder and independent ext4 read-back.
 The full registry filter was stopped during its first large blob-cache fixture after five minutes of CPU-bound work.
 The 16 MiB cache test replacement passes all seven registry tests in 162.42 seconds on Apple Silicon.
-The native Linux importer and guest proofs are recorded below. Windows output comparison remains open.
+The native Linux importer and guest proofs are recorded below.
+The later `1217d48b6` section records the Windows output comparison.
 
 The whole workspace format check reports pre-existing differences in unrelated crates.
 The changed Rust files were formatted directly with rustfmt.
@@ -230,7 +232,7 @@ The workspace-wide format check still reports unrelated existing differences.
 Issues [2228](https://github.com/ewe-studios/ewe_platform/issues/2228) and [2234](https://github.com/ewe-studios/ewe_platform/issues/2234) remain open until integration reaches master.
 
 The native Linux guest proof passes on candidate `eb8ee827c` and is recorded below.
-Windows output comparison remains open.
+The later `1217d48b6` section records the Windows output comparison.
 
 ## Apple Silicon guest import
 
@@ -269,7 +271,8 @@ The guest prints `3.22.8` and exits in three seconds.
 The image tag, temporary jail, and control group are removed after the boot.
 No Docker service was used.
 Evidence is in `/home/darkvoid/EweStore/workspace-tests/task02-accept-dec946bd0/evidence/`.
-The active Windows guests were left untouched. Windows output comparison remains open.
+The active Windows guests were left untouched during this run.
+The later `1217d48b6` section records the Windows output comparison.
 
 ## Importer boundary repair candidate
 
@@ -280,7 +283,8 @@ The `boundary::blocking_only_at_boundaries` test passes 1 test on the candidate.
 The focused importer suite passes 15 tests, including stalled-body cancellation and cleanup.
 The focused registry suite passes 7 tests, including both blob-retention cases.
 These results cover the timestamp reader and registry cache fixes present at the candidate base.
-The Linux-only release layer check and Windows output comparison still need their host lanes.
+The Linux-only release layer check passes on the Linux lane described above.
+The later `1217d48b6` section records the Windows output comparison.
 See [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260).
 
 ## Master checks for issues 2218, 2228, and 2234
@@ -294,7 +298,7 @@ The Linux release layer method and its cached-blob reader are unchanged from mas
 The explicit Linux compile check passes in 41.87 seconds.
 The Linux test and compile logs are in `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/`.
 Three Windows guests were active on Dark Tower during this check. They were left running.
-The Windows output comparison remains open.
+The later `1217d48b6` section records the Windows output comparison.
 
 ## Same-candidate cross-platform disk proof on 1217d48b6
 
@@ -326,6 +330,56 @@ The Mac boot log is `.tmp/task02-mac-1217d48/guest-boot.log` in the assigned wor
 The Linux boot log is `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/firecracker-1217d48/firecracker-boot.log`.
 Both use network-disabled, read-only guest execution.
 
+## Exact-master boundary and published package checks on 15 December 2026
+
+The exact master revision is [`ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868`](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The boundary test command is:
+
+```sh
+CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-diskimage/cache cargo +nightly-2026-09-20 test --locked --offline --profile uat -p foundation_sandbox --test mod boundary::blocking_only_at_boundaries -- --exact
+```
+
+The command passes one test and filters 107 tests.
+The compile takes 14 minutes and 32 seconds.
+The `Sandbox E2E` workflow also passes on this exact revision in [run 49325908318](https://github.com/ewe-studios/ewe_platform/actions/runs/49325908318).
+Issue [#2260](https://github.com/ewe-studios/ewe_platform/issues/2260) closes after these master checks.
+
+An isolated temporary consumer resolves and compiles `foundation_diskimage` 0.0.1 and `foundation_ext4_view` 1.0.1 from crates.io.
+The consumer uses no workspace patch and runs locked, offline with this worktree's Cargo home.
+The temporary manifest uses these exact package constraints:
+
+```toml
+[dependencies]
+foundation_diskimage = "=0.0.1"
+ext4-view = { package = "foundation_ext4_view", version = "=1.0.1", features = ["std"] }
+```
+
+The consumer's main function names `foundation_diskimage::BuildError` and `ext4_view::Ext4`.
+Offline lock generation selects 59 packages.
+`cargo check --locked --offline` compiles the two published crates in 1 minute and 8 seconds.
+The temporary project and its target directory are removed.
+
+The packaged image-feature check passes with this command:
+
+```sh
+CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-diskimage/cache cargo +nightly-2026-09-20 package --locked --offline -p foundation_sandbox --features images
+```
+
+Cargo packages 453 files. The archive is 5.5 MiB, with a 1.2 MiB compressed package.
+The verification build compiles the published disk crates and the packaged sandbox crate with `images`.
+The command exits successfully in 1 minute and 24 seconds with the assigned offline Cargo home.
+An earlier attempt stopped when MacSSD free space reached 4.3 GiB.
+The later warm-cache run passed without changing the package source.
+The package, published registry consumer, and signed timestamp regressions satisfy issue #2288.
+
+## Windows evidence reconciliation
+
+Earlier sections say that the Windows comparison remains open.
+Those notes predate the completed cross-platform proof on candidate `1217d48b6`.
+That proof records all 13 disk tests on Windows, matching 256 MiB images on all three hosts, Linux filesystem checks, and the Windows automatic-sizing cases.
+The Windows result is complete for the same candidate as the Mac and Linux results.
+No separate Windows test ran on exact master `ff0e58a2`.
+
 The Mac native builder comparison completes three fixed-capacity runs in 5.083, 6.636, and 6.082 seconds.
 Peak resident memory is 6.70, 6.74, and 6.72 MiB.
 The historical guest operator SHA-256 is `481daa5339eb7edc55ce2673ae07babcfda9c864ae83fe4f94fa95f1e6fbc8e2`.
@@ -349,7 +403,7 @@ The source archive build log and each guest output are under `.tmp/task02-fixed-
 The `unpack_chunk` call uses the configured `rpc_timeout`, whose default is five seconds.
 The baseline uses that production limit without changes.
 The native builder comparison and three fixed-source guest imports pass.
-The complete performance comparison still lacks source-built guest memory and peak temporary-storage measurements.
+The source-built guest measurements now include cgroup memory, temporary storage, and write bytes.
 
 The assigned Dark Tower Windows outputs and logs are in `/home/darkvoid/EweStore/workspace-tests/foundation-diskimage.erRYisad/windows/task02win1217d48/`.
 The matching Linux verification outputs are in `/home/darkvoid/EweStore/workspace-tests/foundation-diskimage.erRYisad/linux/task02win1217d48/`.
@@ -357,3 +411,39 @@ Linux test and boot artifacts are in `/home/darkvoid/EweStore/workspace-tests/ta
 Mac tests, production imports, boots, and comparisons are under `.tmp/task02-mac-1217d48/` in the assigned worktree.
 
 These checks verify [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218), [issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228), and [issue 2234](https://github.com/ewe-studios/ewe_platform/issues/2234) on the master code.
+
+## Linux performance comparison on 15 December 2026
+
+Both paths use Dark Tower, Firecracker 1.18.0, the same fresh 256 MiB stores, and the same 143-file archive.
+The archive has 150,026,240 bytes and SHA-256 `7548bbdd3d2760890416eb4e0d8d3b0e339656424628ae2a9d975c56158e996d`.
+The baseline operator uses source revision `00b57f3599967652d68168891b371de8c5caaea6`.
+Its optimized executable has SHA-256 `016c94a46bf0fda711fc3571cadef210eb76dd6b3636d12a35ccc671089bad87`.
+The matched Firecracker 1.18.0 binary has SHA-256 `b33f46cd6d88834cf6a4f8d184f08f219809c636236bffd286d233a60602a2ba`.
+The native importer uses candidate `1217d48b6714d902bd32c51136b4e08a6e03a02d` and binary SHA-256 `2fe4963a9fd3cb6c0dade82a01d3aa5d78da17a6b1b7be4265aaddb8c0627c53`.
+The static guest executable has SHA-256 `07ffa01f04df8f38e7ea87b5d8170beb4ecb345a7fed5a811c5edb1235b5de63`.
+Its source differs from the baseline by the terminal-drain helper in `native/slave/sys.rs`.
+That helper flushes terminal error output and does not change archive handling.
+
+The table reports the three fully instrumented runs per path. Each run uses a fresh store and tag.
+The elapsed interval includes import validation and publication, but excludes the independent filesystem checks.
+The temporary allocation measures block allocation in the work and temporary directories.
+Control-group write bytes include filesystem data and metadata writes reported for device `8:16`.
+
+| Path and source | Elapsed seconds | Median | Peak control-group memory bytes | Peak temporary logical / allocated bytes | Device bytes written |
+|---|---|---:|---:|---:|---:|
+| Guest baseline `00b57f359`, runs 4–6 | 226.857, 84.603, 225.723 | 225.723 | 474,562,560; 465,252,352; 465,285,120 | 268,435,456 / 175,816,704 each | 204,943,360; 186,777,600; 212,312,064 |
+| Native builder `1217d48b6`, runs 1–3 | 9.289, 9.293, 9.289 | 9.289 | 431,525,888; 431,861,760; 431,747,072 | 268,435,456 / 150,040,576; 268,435,456 / 150,044,672; 268,435,456 / 150,040,576 | 150,048,768 each |
+
+The native builder median is 24.3 times faster on this fixture.
+Its median peak control-group memory is 7.2 percent lower.
+Its peak temporary block allocation is 14.7 percent lower, and device writes are 26.8 percent lower.
+The guest baseline times vary widely, so the median does not describe a stable cold-start time.
+The first guest-baseline run took 249.720 seconds. Its next two runs took 288.741 and 91.072 seconds.
+Those exploratory runs did not record cgroup write bytes or allocated temporary blocks.
+The first native-builder run took 9.289 seconds. Its two repeats took 9.293 and 9.289 seconds.
+
+All six guest-baseline outputs pass `e2fsck -f -n` and match all 143 archive file digests.
+The three native outputs also pass both checks and share SHA-256 `5875cab984d20ff9c847a6f2ed95b6d5332e4ac38d01481d3aa70e1768468eac`.
+Guest baseline output hashes differ because each import creates a new ext4 file system.
+Raw receipts and one-second storage samples are in `.tmp/task02-linux-performance/performance-20261215/`.
+The same compact logs remain on Dark Tower under `/home/darkvoid/EweStore/workspace-tests/tower-task02-ff0e58a-disk-package/logs/performance-20261215/`.

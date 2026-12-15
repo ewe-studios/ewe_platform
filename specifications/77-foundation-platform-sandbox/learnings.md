@@ -3289,6 +3289,15 @@ Check the owner of both sockets and the running instance before the manager cont
 The network helper loses its frame channel when the operator exits.
 Its published listeners close with that operator.
 
+The live restart fixture uses two real guests with separate file markers.
+Only the test process spawner changes the parent-exit policy.
+The replacement operator reads both markers after the first operator process exits.
+
+The Dark Tower test uses the verified Firecracker 1.18.0 executable and a static AMD64 guest program.
+It keeps the build and temporary files on the EweStore drive.
+The home filesystem has 64 kibibytes free. EweStore is a separate mount with 20 gibibytes free after the restart test.
+The test uses its own sandbox records and cleans up both guest monitors.
+
 ## Cloudflare container classes, issue 952
 
 The native adapter kept the image digest. Wrangler discarded it and wrote only the repository or tag.
@@ -3330,3 +3339,65 @@ The local sandbox handle supplies its verified image manifest.
 Reuse that handle to resolve the command and stop the sandbox if the manifest has no command.
 Use one simulated guest per successful run in the command-line regression.
 This gives each assertion its own scripted exit and cleanup record.
+
+## Recheck Cloudflare ownership on merged source
+
+An older guest returns status 404 for the workload startup call.
+The private service fixture uses a compatible guest and confirms that the test service listens before the slave starts.
+The fixture supplies the stored port to isolate the authenticated fetch from the workload readiness probe.
+
+The later fixture stages a real guest service and does not supply its port in Durable Object storage.
+The service replies only after the production Worker sends its readiness probe.
+This proves the selected port and startup path for the fixture workload.
+
+## Check the advertised Cloudflare processor limit
+
+The Cloudflare container driver advertises one virtual central processing unit (vCPU).
+Generic validation checks this limit before the driver starts a container.
+The former acceptance test requests eight vCPUs. The corrected tests cover the supported value and the typed rejection.
+
+[Issue #2364](https://github.com/ewe-studios/ewe_platform/issues/2364)
+
+## Persist the local Worker state for a lifetime check
+
+Give both Workerd runs the same local resource storage directory.
+Restart Workerd after the recorded deadline. Query the expired identifier and the live sandbox list.
+Use a compatible local guest image and allow enough time for Create before checking the command stream cap.
+The local check sends the normal Connect remote procedure calls with the caller-owned Create header.
+
+## Separate direct guest recovery from service forwarding
+
+The hosted and Dark Tower restart checks preserve two direct guests after the operator exits.
+They do not publish a guest service port or restore its control connection.
+Issue #1580 therefore remains open for the published service case.
+
+The Worker service check proves readiness and owner authorization.
+Anonymous and foreign-subject requests fail.
+It does not implement a caller's public `getTcpPort(port).fetch` route.
+Issue #954 remains open for public port forwarding.
+
+The Workerd and Kiri lifetime check verifies command timeout cleanup and saved expiry after restart.
+It also verifies another command, explicit stop, and an empty final list.
+
+## Shared libkrun on Dark Tower
+
+The verified private generation supplies the firmware and shared library to the probe and guest launch.
+The real Linux library needs no private sibling. The signed test library checks that dependency separately.
+A trace verifies the absolute paths after the original extracted package moves.
+
+## Preserve the published network during operator restart
+
+The first operator can exit while its persistent child holds the guest network and published sockets.
+The child owns the writable image lease. The replacement operator checks the identity and uses the same lease holder.
+A failed start cannot commit its identity. Recover a ready guest only when the child commits that identity.
+The first hosted published-service fixture failed before boot because unjailed launch validation requires an explicit Firecracker driver.
+Select the driver before launch validation, and use the default direct mode when the test has no linked runtime policy.
+The next run failed before boot because the fixture manager omitted its guest network configuration.
+Use the same default network configuration as other host-network tests, and pin the monitor from the committed owner identity.
+The next run reached the guest but probed before the detached Python listener was ready.
+The startup handshake must wait for each expected reply. A wrong service identity remains a test failure.
+
+The hosted test passes on source `dc27cde5182d2467da1f211872ab5bf4d7ffb612`.
+The guest reports readiness only after its listener returns the expected identity.
+The host allows startup retries for empty or failed replies, but it still rejects a wrong non-empty identity.
+The test log confirms both service replies after operator exit and after reattachment.

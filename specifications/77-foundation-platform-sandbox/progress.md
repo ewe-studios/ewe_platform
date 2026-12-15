@@ -2029,11 +2029,10 @@ Process check on Dark Tower with the fixed operator:
   The named sandbox stopped first, and SIGTERM ended the control plane in 1 s.
 - A Firecracker guest service returned a 404 and the caller closed the call.
   The named sandbox stopped first, and SIGTERM ended the control plane in 1 s.
-## 2026-12-12. Spec 77 status pass
+## 2026-12-15. Spec 77 status reconciliation
 
-This pass sets the status line of each feature from the recorded evidence. It adds no code.
-A feature gets `implemented and verified` only when the record has a proof for its
-"Done when" list. Feature 17 keeps a pending state for its one missing check.
+This pass reconciles features 00 to 24 with the latest recorded evidence. It adds no code.
+Feature 17 keeps a pending state for its missing local runtime check.
 
 | Feature | Status | Evidence |
 |---|---|---|
@@ -2042,9 +2041,9 @@ A feature gets `implemented and verified` only when the record has a proof for i
 | 02 Control-plane core | implemented and verified | The control tests and the wasm32 `control` check pass. |
 | 03 Guest artifacts | implemented and verified | The required Linux artifact downloads pass (run 47894633485). |
 | 04 Firecracker API client | implemented and verified | The hosted Linux check regenerates the API and passes 58 Firecracker tests (run 47858057395). |
-| 05 Firecracker driver | implemented and verified | The real KVM run on Dark Tower passes 58 Firecracker tests at `fffde84f5`. |
+| 05 Firecracker driver | implemented; service recovery remains open | The direct two-guest recovery check passes on Dark Tower and in hosted run 49331097441. It does not restore a guest control connection or published port. Issue #1580 remains open. |
 | 06 Programs, RPC and Provider | implemented and verified | The `sandbox-e2e` job and the Linux 393-test suite pass (run 47850298465). |
-| 07 Cloudflare control plane | implemented and verified | The Cloudflare suites pass in the merged tree, and the worker adapters build for wasm32. |
+| 07 Cloudflare control plane | implemented; latest validation awaits master | The Cloudflare suite passes 124 native tests after commit `4701c75ad`. Issue #2364 awaits master verification. |
 | 08 Cloudflare Worker and deployment | implemented and verified | The Worker build, the hosted Worker harness (run 47875209184) and the product job pass. |
 | 09 libkrun driver | implemented and verified | The native Apple Silicon guest and the Linux libkrun guest pass their checks. |
 | 10 Docker driver | implemented and verified | The required Linux job passes all seven Docker tests (run 47891910872). |
@@ -2054,8 +2053,8 @@ A feature gets `implemented and verified` only when the record has a proof for i
 | 14 Sandboxfile builder | implemented and verified | The Sandboxfile build, export and boot proof passes (run 47986126485). |
 | 15 Registry pull | implemented and verified | The public registry build and the seven authentication tests pass (run 48102036968). |
 | 16 Docker Sandboxes product | rejected | The owner rejected it on 2026-11-27. |
-| 17 Cloudflare Sandbox product | implemented; verification pending | The hosted product job passes the route, shell, JSON stream and missing-guest checks (run 47865956688). The full acceptance case in the local `wrangler dev` runtime skips under issue #1526. The local runtime binds container input and output to the wrong Durable Object (DO). The deployed Worker path passes. |
-| 18 Sandbox lifetime and stream cost | implemented and verified | The Linux stream cap test passes (run 47831761745), and the deployed Worker deadline test passes. |
+| 17 Cloudflare Sandbox product | implemented; verification pending | Hosted product checks and the deployed Worker path pass. The local runtime check skips under issue #1526. Private owner access passes, but public port forwarding remains open under #954. |
+| 18 Sandbox lifetime and stream cost | implemented and verified | The Linux stream cap test and deployed Worker deadline test pass. The 15 December Workerd/Kiri run verifies timeout cleanup, restart expiry, later command execution and final stop/list behavior. |
 | 19 Unified sandbox command | implemented and verified | The command tests pass on Linux, macOS and Windows. |
 | 20 Kernelfile builder | implemented and verified | The named kernel build and the two-guest boot pass (run 47965744366). |
 | 21 Create targets | implemented and verified | The live Cloudflare create, execute and stop check passes on 2026-12-12. |
@@ -2331,6 +2330,24 @@ The driver returns a handle only for a verified surviving monitor.
 The Linux Arm64 run passes 33 driver tests and seven manager restore tests.
 A live guest restart with a published service remains open under #1580.
 
+The hosted two-guest restart check is ready for the existing Sandbox E2E workflow.
+It requires Linux hardware virtualization. The local container cannot run it.
+The test covers the approved case where the runtime preserves direct guests.
+The Linux Arm64 test binary compiles. All 40 Firecracker driver and manager restore tests pass.
+The required live check reports unavailable hardware virtualization and guest tools in the local container.
+
+### Live restart on Linux AMD64
+
+On 15 December 2026, Dark Tower passes the two-guest restart check at `ea2d46d9b`.
+Firecracker 1.18.0 matches the executable checksum in the release pin.
+The replacement operator reads both original guest markers after the first operator exits.
+It stops the first guest. The second monitor stays live, and its guest answers another command.
+The test stops the second guest and leaves no recovery run directory or monitor in its test lane.
+The hosted check passes at the same source revision. Both checks use direct guests without published services.
+These checks prove direct guest recovery after operator exit. They do not restore a guest control connection or published port binding after a daemon restart.
+Issue [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) stays open for that service case.
+[Hosted restart result](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441/job/151800186990)
+
 ## Cloudflare container classes, issue 952
 
 The deployment plan checks class names, application names and image pins before deployment.
@@ -2347,8 +2364,28 @@ See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.
 
 ## Private service access, issue 954
 
-The Access service route checks the saved owner and service port before it forwards the request.
+On the integrated Worker candidate, the service activates after its readiness probe.
+The owner fetch returns the expected service reply. Anonymous and foreign-subject fetches fail.
+These checks prove private owner authorization and readiness.
+They do not provide the caller's public `getTcpPort(port).fetch` route for a sandbox port.
+Issue [#954](https://github.com/ewe-studios/ewe_platform/issues/954) stays open for public port forwarding.
 See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.
+
+## Feature 18 lifetime and stream-cost acceptance on 15 December 2026
+
+The local Workerd and Kiri check runs the built Worker with a Linux AMD64 guest.
+The command stream reaches its configured 35-second limit and returns `deadline_exceeded`.
+The guest removes process 11, then completes a second command.
+After Workerd restarts, the expired sandbox returns `not_found`.
+The sandbox without a fixed lifetime remains available, runs a command, and stops.
+The final list is empty.
+See the [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime)
+and [feature 18](features/18-sandbox-lifetime-and-stream-cost/feature.md).
+
+The separate Cloudflare driver suite passes 124 native tests after commit
+[`4701c75`](https://github.com/ewe-studios/ewe_platform/commit/4701c75ad).
+It checks rejection above the one virtual central processing unit limit and a successful one-unit start.
+Issue [#2364](https://github.com/ewe-studios/ewe_platform/issues/2364) remains open until master verification.
 
 ## Portable filesystem snapshots, issue 955
 
@@ -2383,3 +2420,63 @@ It also checks usage errors before guest creation for remote runs and runs witho
 The [unmodified master revision](https://github.com/ewe-studios/ewe_platform/commit/673cf2719caa51689373e2ee98d313f55695c64f) passes both earlier command-line cases.
 
 [Image import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) · [Issue #2287](https://github.com/ewe-studios/ewe_platform/issues/2287)
+
+## Cloudflare Task 05 after merge 2321
+
+The Worker starts both image classes locally. Its private fetch returns the expected reply only to the fixture owner.
+The six native checks for issues 953 through 957 pass.
+See the [Task 05 record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md).
+
+## Cloudflare dynamic service acceptance after 2324
+
+The local Worker stages and activates the Python service on the integrated 2324 revision.
+The owner fetch succeeds after the readiness probe. Anonymous and foreign-subject calls fail.
+The [Task 05 record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) holds the source and module hashes.
+
+## Cloudflare virtual CPU validation
+
+The stale driver test fails on pull request 2361 at `779ded399`. It requests eight virtual central processing units (vCPUs).
+The corrected tests check a typed rejection before container start and a successful start with one vCPU.
+All 124 local Cloudflare tests pass on Apple Silicon macOS with the correction.
+
+[Issue #2364](https://github.com/ewe-studios/ewe_platform/issues/2364)
+
+## Local Worker command deadline and lifetime
+
+On Apple Silicon macOS, Workerd and Kiri run the built Worker with a Linux AMD64 guest.
+The WebAssembly module has SHA-256 `12046c5cc88220f5f5b822762b1373639b02689362189bfec47225ee60fbd2f3`.
+The Worker source and refreshed lock file match pull request 2361 at `779ded399`.
+
+The typed command stream reaches its configured 35-second limit and returns `deadline_exceeded`.
+The guest removes process 11 and runs a second command.
+The fixture then restarts Workerd with the same storage after the second sandbox's saved lifetime deadline.
+Get returns `not_found` for the expired sandbox. List returns the sandbox without a fixed lifetime.
+The remaining sandbox runs a command and stops. The final List response is empty.
+
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime) · [Feature 18](features/18-sandbox-lifetime-and-stream-cost/feature.md)
+
+## Shared libkrun on Dark Tower on 15 December 2026
+
+Linux AMD64 passes diagnosis and real guest launch with a private shared runtime at master `ff0e58a2b`.
+The signed test library also passes private sibling diagnosis, missing file rejection, and offline repair.
+[Private runtime guide](../../backends/foundation_sandbox/docs/guides/how-to-install-private-libkrun.md#linux-shared-runtime-verification)
+
+## Published Firecracker service recovery
+
+[Task 03](../../.workbenches/sandbox-agent-closure/tasks/03-operator-and-runtime/task.md#recover-guests-with-published-services) defines the approved restart behavior.
+The implementation prepares direct launches with published Transmission Control Protocol (TCP) ports for reattachment.
+The Linux Arm64 driver suite passes 36 tests. The test container has loopback access only.
+The combined Linux Arm64 run passes 114 control tests with the manager source and tests from `6f2997491`.
+Issue [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) remains open pending the two-guest live restart check.
+The linked jail supervisor keeps its existing exit policy.
+The first hosted attempt, [run 49416144737](https://github.com/ewe-studios/ewe_platform/actions/runs/49416144737), passed 468 tests and failed the new helper before guest boot.
+The fixture omitted explicit Firecracker driver selection. No recovery assertion ran. A corrected hosted run remains required.
+The next attempt, [run 49419131195](https://github.com/ewe-studios/ewe_platform/actions/runs/49419131195), passed 468 tests and failed the helper before guest boot because its manager lacked guest network configuration.
+No recovery assertion ran. A corrected hosted run must configure the Firecracker network and pin the monitor from the published identity.
+The following attempt, [run 49422168986](https://github.com/ewe-studios/ewe_platform/actions/runs/49422168986), passed 468 tests and failed after guest boot when the second published port returned no data.
+This happened before the hard operator kill. The fixture must wait for both distinct service replies before it announces readiness.
+
+The readiness handshake passes on source `dc27cde5182d2467da1f211872ab5bf4d7ffb612` in [hosted run 49425286217](https://github.com/ewe-studios/ewe_platform/actions/runs/49425286217/job/152136094757).
+The named test confirms operator `SIGKILL`, reattachment to both guest identifiers, the first guest stop, and continued service from the second guest.
+The sandbox step reports 469 passed and 0 failed on hosted Linux AMD64.
+The guide's manual commands were not run separately. Issue #1580 remains open pending master verification.

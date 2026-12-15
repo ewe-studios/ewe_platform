@@ -52,7 +52,7 @@ chrono.workspace = true
 # ACME (F15): ES256 JWS signing + account JWK (pure-Rust RustCrypto, already in
 # the tree) and X.509 keypair/CSR generation. rcgen uses the `ring` backend
 # (also already present via rustls/boringtun) so no new C crypto library.
-p256 = { version = "0.13", features = ["ecdsa", "pem"] }
+p256 = { workspace = true, features = ["ecdsa", "pem", "std"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem", "x509-parser"] }
 # Drive the ACME provisioning future to completion at startup (its client I/O

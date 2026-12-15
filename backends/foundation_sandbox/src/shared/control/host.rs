@@ -30,6 +30,15 @@ pub trait HostSpawn: Send + Sync + 'static {
     /// host coroutine.
     fn spawn(&self, future: BoxFuture<'static, ()>);
 
+    /// Register work that must outlive its observer.
+    ///
+    /// # Errors
+    /// Reports when the host cannot take ownership of the future.
+    fn try_spawn(&self, future: BoxFuture<'static, ()>) -> crate::shared::error::SandboxResult<()> {
+        self.spawn(future);
+        Ok(())
+    }
+
     /// Whether the host finds a stopped substrate on its own each request.
     ///
     /// A Worker replaces the wasm module when an instance fails, so a host

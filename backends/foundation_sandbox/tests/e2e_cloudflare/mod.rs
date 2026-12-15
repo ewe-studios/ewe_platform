@@ -663,10 +663,12 @@ fn e2e_cloudflare_create_streams_before_ready() {
     });
 }
 
-// WHY: A dropped Create response must leave no container during preparation.
+// WHY: A dropped caller-owned Create response must stop preparation.
 // WHAT: Close the typed stream during the settle wait and observe Docker cleanup.
 #[test]
 fn e2e_cloudflare_create_cancel_stops_launch() {
+    use foundation_netio::shared::http::SimpleHeader;
+    use foundation_sandbox::shared::cloudflare::accepted_create::CREATE_CALLER_OWNED_HEADER;
     use foundation_sandbox::shared::driver::{CreatePhase, CreateProgress};
     use foundation_sandbox::shared::rpc::messages::{CreateEvent, CreateRequest};
 
@@ -697,10 +699,16 @@ fn e2e_cloudflare_create_cancel_stops_launch() {
             .limits
             .with_start_settle(settle)
             .with_boot_timeout(boot_timeout);
+        let mut request = Request::new(CreateRequest { spec });
+        request
+            .headers_mut()
+            .entry(SimpleHeader::from(CREATE_CALLER_OWNED_HEADER.to_string()))
+            .or_default()
+            .push("1".into());
         let mut stream = rpc
             .create(
                 RpcCtx::client(ctx).with_deadline(CloudflareConfig::default().boot_timeout),
-                Request::new(CreateRequest { spec }),
+                request,
             )
             .await
             .expect("open the live Create stream");

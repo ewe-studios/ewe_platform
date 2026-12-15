@@ -46,11 +46,10 @@ Privileged jailed launch uses an administrator-installed package and the configu
 ## Recover a surviving guest
 
 Use a Linux preview build that includes the recovery change for issue #1580.
-The runtime must keep the direct monitor and its two local sockets alive.
-The normal Linux launch stops the monitor when its parent dies.
-A normal service restart can therefore leave no guest to recover.
-The operator cannot recover a jail supervisor or a network helper that loses its private channel.
-The old operator releases its published listeners when it exits.
+Use unjailed direct launch when the host policy allows it.
+A per-guest child keeps the monitor and published listeners alive after the operator exits.
+The replacement operator checks the child, monitor, and socket identities before reattaching.
+The jailed launch path does not use this recovery flow.
 
 On the Linux host, use the original account, state directory and launch policy.
 Assume the surviving guest has the name `builder` and includes `/bin/hostname`.
@@ -81,7 +80,137 @@ ewe_sandbox list
 The other guests must keep their original identifiers.
 The [driver checks](../../tests/firecracker/driver.rs) cover recovery and rejection.
 On 14 December 2026, Linux Arm64 passes the simulated restart and real socket ownership checks.
-A live restart on a host with KVM remains open.
+The [live restart check](../../tests/firecracker/e2e.rs) runs in the existing Sandbox E2E workflow.
+It uses two direct guests without host networking.
+The check confirms that both original guests answer after restart and that stopping one leaves the other running.
+The test passes on Linux AMD64 in continuous integration and on Dark Tower.
+Both runs use source revision `ea2d46d9b`.
+[Hosted result](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441/job/151800186990)
+
+### Recover published services
+
+This check needs a Linux AMD64 host with Kernel-based Virtual Machine (KVM), `/dev/net/tun`, and unprivileged user and network namespaces.
+Use a Linux preview `ewe_sandbox` build that includes the recovery change for issue #1580.
+The host must allow unjailed Firecracker launch.
+Set `EWE_SANDBOX_ALLOW_UNJAILED=1` only when the host administrator permits direct launch.
+Build the `firecracker-python` image and named kernel with the [Firecracker demo recipe](../../examples/firecracker-sandbox-demo/README.md).
+The guest image must contain `/opt/firecracker-demo/server.py` and Python 3.
+Run the operator and all commands on the same Linux host.
+Reserve loopback ports 18081 and 18082 for this check.
+
+Set a private state directory and connect address in the Linux host terminal.
+The same state directory must remain available after the operator restarts.
+
+```sh
+export EWE_SANDBOX_STATE_DIR="$PWD/recovery-state"
+export EWE_SANDBOX_CACHE_DIR="$PWD/recovery-cache"
+mkdir -p "$EWE_SANDBOX_STATE_DIR" "$EWE_SANDBOX_CACHE_DIR"
+export EWE_SANDBOX_CONNECT="unix:$EWE_SANDBOX_STATE_DIR/operator.sock"
+export EWE_SANDBOX_ALLOW_UNJAILED=1
+ewe_sandbox install --driver firecracker
+ewe_sandbox serve --socket "$EWE_SANDBOX_STATE_DIR/operator.sock" --driver firecracker > operator.log 2>&1 &
+operator_pid=$!
+ready=0
+for attempt in $(seq 1 30); do
+  if ewe_sandbox list >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  sleep 1
+done
+test "$ready" -eq 1
+```
+
+Create two direct guests with separate host ports.
+Start the Python service inside each guest.
+
+```sh
+first=$(ewe_sandbox create --driver firecracker --unjailed --image firecracker-python \
+  --kernel-name firecracker-kernel-x86_64 --network host --publish 127.0.0.1:18081:8080)
+second=$(ewe_sandbox create --driver firecracker --unjailed --image firecracker-python \
+  --kernel-name firecracker-kernel-x86_64 --network host --publish 127.0.0.1:18082:8080)
+ewe_sandbox exec "$first" -- /bin/sh -ec \
+  'nohup /usr/bin/python3 /opt/firecracker-demo/server.py first 8080 >/tmp/service.log 2>&1 </dev/null &'
+ewe_sandbox exec "$second" -- /bin/sh -ec \
+  'nohup /usr/bin/python3 /opt/firecracker-demo/server.py second 8080 >/tmp/service.log 2>&1 </dev/null &'
+ready=0
+for attempt in $(seq 1 30); do
+  first_reply=$(curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18081/identity 2>/dev/null || true)
+  second_reply=$(curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18082/identity 2>/dev/null || true)
+  if [ "$first_reply" = first ] && [ "$second_reply" = second ]; then
+    ready=1
+    break
+  fi
+  sleep 1
+done
+test "$ready" -eq 1
+printf '%s\n%s\n' "$first_reply" "$second_reply"
+```
+
+The replies must be `first` and `second`.
+Stop the operator with a hard kill, then start it again with the same address and state directory.
+
+```sh
+kill -KILL "$operator_pid"
+wait "$operator_pid" || true
+ewe_sandbox serve --socket "$EWE_SANDBOX_STATE_DIR/operator.sock" --driver firecracker >> operator.log 2>&1 &
+operator_pid=$!
+ready=0
+for attempt in $(seq 1 30); do
+  if ewe_sandbox list >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  sleep 1
+done
+test "$ready" -eq 1
+ewe_sandbox list
+recovered=0
+for attempt in $(seq 1 30); do
+  first_reply=$(curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18081/identity 2>/dev/null || true)
+  second_reply=$(curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18082/identity 2>/dev/null || true)
+  if [ "$first_reply" = first ] && [ "$second_reply" = second ]; then
+    recovered=1
+    break
+  fi
+  sleep 1
+done
+test "$recovered" -eq 1
+printf '%s\n%s\n' "$first_reply" "$second_reply"
+```
+
+The list must show both original identifiers.
+The service replies must remain `first` and `second`.
+Stop the first guest and check that the second service still responds.
+
+```sh
+ewe_sandbox stop "$first"
+for attempt in $(seq 1 30); do
+  if ! curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18081/identity; then
+    break
+  fi
+  sleep 1
+done
+! curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18081/identity
+curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18082/identity
+python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 18081)); s.close()'
+ewe_sandbox stop "$second"
+kill -TERM "$operator_pid"
+wait "$operator_pid" || true
+```
+
+After stopping the first guest, port 18081 must accept a new listener.
+The second guest must keep its identifier and reply until you stop it.
+Run the [live two-service recovery test](../../tests/firecracker/e2e.rs) on a Linux KVM host with `EWE_SANDBOX_E2E_REQUIRED=1`.
+
+### Automated verification on 15 December 2026
+
+The hosted Sandbox E2E job tests source revision `dc27cde5182d2467da1f211872ab5bf4d7ffb612`.
+The named recovery test passes in [run 49425286217](https://github.com/ewe-studios/ewe_platform/actions/runs/49425286217/job/152136094757).
+The log shows the operator exit, reattachment to both guest identifiers, and the first guest stop.
+The full sandbox test step reports 469 passed and 0 failed.
+This automated test passed on GitHub-hosted Linux AMD64 with required end-to-end tests enabled.
+The manual commands in this guide were not run as a separate manual check.
 
 ## Verify the full linked package
 
