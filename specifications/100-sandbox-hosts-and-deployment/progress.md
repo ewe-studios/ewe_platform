@@ -14,7 +14,18 @@ mise exec -- cargo test --locked -p foundation_db --profile uat --no-default-fea
 ```
 
 These tests exercise concrete stores. They do not prove wrapper dispatch or peak memory use.
-The local Worker baseline is in progress.
+On the same Mac, all eight local Worker tests pass with `wasm-bindgen` 0.2.130 and local Wrangler.
+The suite includes the direct R2 contract, conditional writes and multipart upload.
+The nested test package uses a temporary link to the assigned MacSSD target.
+The command below needs the local linker setup in [#2478](https://github.com/ewe-studios/ewe_platform/issues/2478) on this Mac.
+
+```sh
+mise exec -- cargo run --locked -p foundation_testbed --no-default-features --features wasm \
+  --profile uat --bin wasm-testbed -- test bindgen-wrangler backends/foundation_db/integration/wasm_cf
+```
+
+[Issue #2479](https://github.com/ewe-studios/ewe_platform/issues/2479) tracks the two build warnings.
+The Worker tests do not prove bounded reads or wrapper behavior. Both issues #2465 and #2474 remain open.
 
 ## Remove obsolete personal plane keys (2026-12-15)
 
