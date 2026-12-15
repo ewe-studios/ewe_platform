@@ -166,3 +166,54 @@ fn native_serve_rejects_a_foreign_listener_identity_before_binding() {
         .join("cache/.native-storage-cache.toml")
         .exists());
 }
+
+/// See the [native migration guide](../../docs/guides/how-to-migrate-native-storage.md).
+#[test]
+fn native_migration_requires_the_distinct_enrollment_identity() {
+    use foundation_sandbox::host_client::FileHostRegistry;
+    use foundation_storage::DeploymentStore;
+
+    let root = tempfile::tempdir().expect("create fixture root");
+    let ctx = configured(root.path());
+    let registry = root.path().join("registry");
+    let state = root.path().join("state");
+    std::fs::create_dir(&registry).expect("create the configured registry");
+    std::fs::create_dir(&state).expect("create the saved state");
+    crate::pool::block_on(async {
+        let registry_id = FileHostRegistry::new(&ctx, NativeFs::new(&registry).unwrap())
+            .local_identity(&ctx)
+            .await
+            .unwrap();
+        let enrollment_id = FileHostRegistry::new(&ctx, NativeFs::new(&state).unwrap())
+            .local_identity(&ctx)
+            .await
+            .unwrap();
+        assert_ne!(registry_id, enrollment_id);
+        let manager = NativeDeploymentManager::from_ctx(&ctx).unwrap();
+        let approval = manager.migration().await.unwrap().unwrap();
+        let confirms_enrollment = |identity: &foundation_sandbox::host_client::HostIdentity| {
+            confirmation(&approval).into_iter().chain([
+                OsString::from("--enrollment-id"),
+                identity.to_string().into(),
+            ])
+        };
+
+        assert_ne!(run(ctx.clone(), command(confirmation(&approval))).await, 0);
+        assert_ne!(
+            run(ctx.clone(), command(confirms_enrollment(&registry_id))).await,
+            0
+        );
+        assert!(!state.join(".native-storage-state.toml").exists());
+        assert_eq!(
+            run(ctx.clone(), command(confirms_enrollment(&enrollment_id))).await,
+            0
+        );
+        assert_eq!(
+            run(ctx.clone(), command(confirms_enrollment(&enrollment_id))).await,
+            0
+        );
+        let pair = manager.open().await.unwrap();
+        assert_eq!(pair.key(), &registry_id);
+        assert_eq!(pair.managed_identity(), &enrollment_id);
+    });
+}

@@ -17,3 +17,9 @@ Evidence: Pull request #2518, specification 100 progress and the native migratio
 ## 2 · active
 
 The owner approves migration for all enrolled hosts. Preserve the trusted enrollment identity and explicitly bind the selected directories to the configured storage identity.
+
+## 3 · active
+
+The upgrade preserves existing enrollment and registry identities. Continue the paired transfer test for issue 2529.
+
+Evidence: Mac passes 13 reduced and 16 operator tests. Linux passes 15 tests. Windows passes 13 tests. Mac and Linux reconnect an enrolled client.

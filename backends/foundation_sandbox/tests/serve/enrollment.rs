@@ -97,6 +97,127 @@ fn managed_enrollment_keeps_the_saved_certificate_after_directory_migration() {
     });
 }
 
+/// See the [native storage upgrade guide](../../docs/guides/how-to-migrate-native-storage.md).
+#[cfg(feature = "workload-delivery")]
+#[test]
+fn migrated_host_preserves_enrolled_clients_and_the_ordinary_listener_identity() {
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::host_client::FileHostRegistry;
+    use foundation_sandbox::native::serve::{bind_control, ServeConfig};
+    use foundation_sandbox::native::storage::NativeDeploymentManager;
+    use foundation_sandbox::shared::listen::ListenAddress;
+    use foundation_storage::DeploymentStore;
+
+    let _serial = crate::control::support::serial();
+    super::with_watchdog(|| {
+        let ctx = super::ctx(86);
+        ctx.store(foundation_sandbox::native::host::native_host_file_system().unwrap());
+        let directory = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let state = directory.path().join("state");
+        crate::pool::block_on(async {
+            let before = open(&ctx, &state).await;
+            let old_identity = before.identity().clone();
+            let old_client = test_certificate(&ctx, &before).await;
+            let registry = directory.path().join("registry");
+            std::fs::create_dir(&registry).unwrap();
+            let new_identity = FileHostRegistry::new(&ctx, NativeFs::new(&registry).unwrap())
+                .local_identity(&ctx)
+                .await
+                .unwrap();
+            assert_ne!(old_identity, new_identity);
+            drop(before);
+
+            // Preserve the old enrollment while modeling directories from before paired storage.
+            std::fs::create_dir(state.join("sandbox-hosts")).unwrap();
+            std::fs::copy(
+                state.join("fixture-registry/sandbox-hosts/local.toml"),
+                state.join("sandbox-hosts/local.toml"),
+            )
+            .unwrap();
+            let cache = state.join("fixture-cache");
+            std::fs::remove_file(state.join(".native-storage-state.toml")).unwrap();
+            std::fs::remove_file(cache.join(".native-storage-cache.toml")).unwrap();
+            ctx.store(SandboxHost::native(HostConfig {
+                state_dir: state.clone(),
+                registry_dir: registry,
+                cache_dir: cache,
+                ..HostConfig::default()
+            }));
+            let manager = NativeDeploymentManager::from_ctx(&ctx).unwrap();
+            let approval = manager.migration().await.unwrap().unwrap();
+            assert_eq!(approval.identity(), &new_identity);
+            assert_eq!(approval.enrollment_identity(), Some(&old_identity));
+            manager.migrate(&approval).await.unwrap();
+            let pair = manager.open().await.unwrap();
+            ctx.store(pair.key().clone());
+            ctx.store(pair);
+
+            let reopened = EnrollmentServer::open(
+                ctx.clone(),
+                &state,
+                "https://127.0.0.1",
+                EnrollmentConfig::default(),
+            )
+            .await
+            .unwrap();
+            let driver = SimDriver::new(DriverId::Firecracker);
+            let slave = Arc::new(ScriptedSlave::new());
+            let manager = super::manager(&ctx, driver, slave);
+            let managed_shutdown = Arc::new(ShutdownSignal::new());
+            let managed = bind_control_tls(
+                "127.0.0.1:0".parse().unwrap(),
+                managed_shutdown.clone(),
+                TlsControl::managed(Arc::new(reopened)).unwrap(),
+            )
+            .unwrap();
+            let endpoint = format!("https://{}", managed.local_addr().unwrap());
+            let done = start_bound(
+                ctx.clone(),
+                manager.clone(),
+                managed,
+                None,
+                super::client_limits(),
+            )
+            .unwrap();
+            let client = SandboxRpcClient::with_authority(
+                ctx.clone(),
+                transport(old_client),
+                super::client_limits(),
+                &endpoint,
+            );
+            let managed_probe = client.probe_info().await;
+            let managed_list = client.list().await;
+            managed_shutdown.turn_on();
+            done.await.unwrap();
+            assert_eq!(managed_probe.unwrap().host_identity, Some(old_identity));
+            assert!(managed_list.unwrap().is_empty());
+
+            let shutdown = Arc::new(ShutdownSignal::new());
+            let bound = bind_control(
+                &ListenAddress::Tcp {
+                    addr: "127.0.0.1:0".parse().unwrap(),
+                },
+                shutdown.clone(),
+                &ServeConfig::default(),
+            )
+            .unwrap();
+            let endpoint = format!("http://{}", bound.local_addr().unwrap());
+            let done =
+                start_bound(ctx.clone(), manager, bound, None, super::client_limits()).unwrap();
+            let client = SandboxRpcClient::with_authority(
+                ctx.clone(),
+                Arc::new(H1Transport::new(HttpClientBuilder::new().build())),
+                super::client_limits(),
+                &endpoint,
+            );
+            let ordinary = client.probe_info().await;
+            shutdown.turn_on();
+            done.await.unwrap();
+            assert_eq!(ordinary.unwrap().host_identity, Some(new_identity));
+        });
+    });
+}
+
 #[test]
 fn managed_enrollment_issues_and_checks_client_certificates() {
     let _serial = crate::control::support::serial();

@@ -27,11 +27,14 @@ pub(super) async fn open(ctx: &Ctx) -> crate::shared::error::SandboxResult<()> {
 #[derive(Debug, Args)]
 pub struct MigrateArgs {
     /// Show the verified host and paths without binding existing data.
-    #[arg(long, conflicts_with_all = ["host_id", "state_dir", "cache_dir"])]
+    #[arg(long, conflicts_with_all = ["host_id", "enrollment_id", "state_dir", "cache_dir"])]
     show: bool,
-    /// Confirm the displayed host identity.
+    /// Confirm the displayed registry identity.
     #[arg(long, requires_all = ["state_dir", "cache_dir"])]
     host_id: Option<HostIdentity>,
+    /// Confirm the displayed enrollment identity if it differs from the registry identity.
+    #[arg(long, requires = "host_id")]
+    enrollment_id: Option<HostIdentity>,
     /// Confirm the displayed canonical state directory.
     #[arg(long, requires_all = ["host_id", "cache_dir"])]
     state_dir: Option<PathBuf>,
@@ -71,7 +74,10 @@ async fn migrate_storage(ctx: &Ctx, args: MigrateArgs) -> Result<(), String> {
         return Ok(());
     };
 
-    println!("Host identity: {}", approval.identity());
+    println!("Registry identity: {}", approval.identity());
+    if let Some(enrollment) = approval.enrollment_identity() {
+        println!("Enrollment identity: {enrollment}");
+    }
     println!("State directory: {}", approval.state_dir().display());
     println!("Cache directory: {}", approval.cache_dir().display());
     if args.show {
@@ -88,32 +94,53 @@ async fn migrate_storage(ctx: &Ctx, args: MigrateArgs) -> Result<(), String> {
 }
 
 async fn confirm(args: MigrateArgs, approval: &NativeStorageMigration) -> Result<(), String> {
+    let distinct = approval
+        .enrollment_identity()
+        .filter(|enrollment| *enrollment != approval.identity());
     match (args.host_id, args.state_dir, args.cache_dir) {
         (Some(identity), Some(state), Some(cache))
             if &identity == approval.identity()
                 && state.as_path() == approval.state_dir()
                 && cache.as_path() == approval.cache_dir() =>
         {
+            if distinct.is_some() && args.enrollment_id.as_ref() != distinct
+                || args.enrollment_id.is_some()
+                    && args.enrollment_id.as_ref() != approval.enrollment_identity()
+            {
+                return Err("confirm the displayed enrollment identity with --enrollment-id".into());
+            }
             Ok(())
         }
-        (None, None, None) if std::io::stdin().is_terminal() => prompt().await,
+        (None, None, None) if std::io::stdin().is_terminal() => {
+            let challenge = distinct.map_or_else(
+                || "yes".to_owned(),
+                |enrollment| format!("{} {enrollment}", approval.identity()),
+            );
+            prompt(challenge).await
+        }
+        (None, None, None) if distinct.is_some() => Err(
+            "confirm the displayed values with --host-id, --enrollment-id, --state-dir, and --cache-dir".into(),
+        ),
         (None, None, None) => {
             Err("confirm the displayed values with --host-id, --state-dir, and --cache-dir".into())
         }
-        _ => Err("the supplied identity and paths must match the displayed values".into()),
+        _ => Err("the supplied registry identity and paths must match the displayed values".into()),
     }
 }
 
-async fn prompt() -> Result<(), String> {
+async fn prompt(challenge: String) -> Result<(), String> {
     let (send, receive) = futures::channel::oneshot::channel();
     foundation_core::valtron::run_background_job(move || {
         let answer = (|| -> std::io::Result<bool> {
             use std::io::{self, Read};
-            eprint!("Bind these directories to this host? Type yes to confirm: ");
+            eprint!("Bind these directories to this host? Type {challenge} to confirm: ");
             io::stderr().flush()?;
             let mut line = String::new();
-            io::stdin().lock().take(5).read_line(&mut line)?;
-            Ok(matches!(line.as_str(), "yes\n" | "yes\r\n"))
+            let limit = (challenge.len() + 2) as u64;
+            io::stdin().lock().take(limit).read_line(&mut line)?;
+            Ok(line
+                .strip_suffix('\n')
+                .is_some_and(|value| value.strip_suffix('\r').unwrap_or(value) == challenge))
         })();
         drop(send.send(answer));
     })

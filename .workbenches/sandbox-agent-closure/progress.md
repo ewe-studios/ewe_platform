@@ -778,8 +778,6 @@ The named workload check still needs two approved Cloudflare Access users.
 [Pull request #2518](https://github.com/ewe-studios/ewe_platform/pull/2518) replaces path-only native sandbox storage.
 The [upgrade guide](../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) covers existing hosts and new installations.
 The [verification record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-migration-verification-on-16-december-2026) covers Linux, Windows and macOS.
-The operator rejects different saved enrollment and registry identities before binding.
-The owner still needs to select the trust policy for those installations.
 
 ## Task 04 on 16 December 2026
 
@@ -802,3 +800,10 @@ The Worker denies anonymous, foreign and cross-project calls. Both owners stop t
 The test removes its temporary image. The hosted two-project run remains open.
 
 The [release checks](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#dependency-and-build-checks-on-16-december-2026) cover the private destination and package selection.
+
+## Native migration for all enrolled hosts
+
+The owner approves migration for all enrolled hosts.
+The registry identity selects storage. The managed listener keeps the trusted enrollment identity.
+[Verification](../../specifications/100-sandbox-hosts-and-deployment/progress.md#enrolled-host-verification) covers all three host systems.
+[Issue 2529](https://github.com/ewe-studios/ewe_platform/issues/2529) tracks the separate transfer limit check.

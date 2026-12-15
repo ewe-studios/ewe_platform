@@ -2670,3 +2670,12 @@ The local Worker accepts the signed owner and rejects the wrong owner and invali
 The Worker build passes with the lock changes for [issue 2526](https://github.com/ewe-studios/ewe_platform/issues/2526).
 The live check still needs both local client registrations.
 The failed list regression covers [issue 2528](https://github.com/ewe-studios/ewe_platform/issues/2528).
+
+## Enrolled host verification
+
+The [migration guide](../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) covers existing installations with one or two identities.
+The upgrade keeps both identities when they differ. It uses a saved enrollment identity alone only after confirmation.
+The Mac passes 13 reduced checks and 16 operator checks. Dark Tower Linux passes 15 checks. Dark Tower Windows passes 13.
+A client certificate from before the upgrade still works on macOS and Linux.
+The ordinary listener returns the registry identity on both systems.
+The tests also verify recovery after an interrupted upgrade and rejection of stale approvals.

@@ -2,7 +2,7 @@
 
 Run these commands on the native host that owns the records and workload files.
 Use an operator build that includes `migrate-native-storage`. Stop the control service before the upgrade.
-Keep the host registry and its identity. Keep the existing state and cache settings.
+Keep the host registry, enrollment credentials, state, and cache settings.
 
 To build a native operator from the source checkout, run this command on the native host:
 
@@ -20,8 +20,8 @@ For existing unbound data, normal startup directs you to `ewe_sandbox migrate-na
 ewe_sandbox migrate-native-storage --show
 ```
 
-For an upgrade the command shows the verified host identity and both canonical directories.
-Check that the identity, state directory, and cache directory belong to this host.
+The command shows the registry identity, any saved enrollment identity, and both canonical directories.
+Check that the listed identities and directories belong to this host.
 The display command leaves the directories unbound.
 
 ## Confirm the upgrade
@@ -32,8 +32,8 @@ In a terminal on the host, run:
 ewe_sandbox migrate-native-storage
 ```
 
-Check the displayed values and type `yes` to confirm them.
-For a non-interactive upgrade, use the exact values from the display command:
+Check the displayed values. If the identities differ, type both fingerprints in the order shown.
+For one identity, type `yes`. For a non-interactive upgrade, use the exact displayed values:
 
 ```sh
 ewe_sandbox migrate-native-storage \
@@ -42,6 +42,9 @@ ewe_sandbox migrate-native-storage \
   --cache-dir "$canonical_cache_dir"
 ```
 
+If the two identities differ, add `--enrollment-id "$verified_enrollment_id"`.
+The registry identity selects storage. The managed listener keeps the saved enrollment identity for clients that trust it.
+If only a saved enrollment identity exists, confirmation saves it as the registry identity.
 The command reports that native storage is bound. Existing records and files stay in place.
 Start the service with its usual settings. It verifies both roots before it restores workloads.
 A fresh installation binds empty directories on first use. The upgrade command is unnecessary for a fresh host.
@@ -52,13 +55,13 @@ Run the display command again with the same registry and directories. Repeat con
 The same explicit confirmation can be repeated safely after completion.
 If the host or either path differs, restore the original configuration before you retry.
 If a binding is missing, damaged, or belongs to a different host, keep both directories and their binding files for recovery.
-The migration compares the saved enrollment identity with the configured native host identity before it binds either directory.
-If the identities differ, or the configured registry has no matching identity, the command reports the mismatch and stops before binding.
-Keep the saved credentials, registry, state directory, and cache directory unchanged. Report the mismatch to the operator who owns the host.
+The command checks both identities and both directories again before it binds either directory.
+If one of those values has changed since confirmation, keep the credentials and directories in place and check the configuration.
+Report a missing identity or damaged binding to the operator who owns the host.
 The migration requires no file cleanup. Keep the state, cache, and registry directories after the upgrade.
 
 The [native migration checks](../../tests/cli/storage.rs) pass on Apple Silicon macOS with the operator and smaller native command builds.
 They cover a command without a terminal, mismatched confirmation, file preservation, and restart.
 The operator tests also reopen the saved enrollment certificate and verify a managed listener.
 A startup check on the same Mac confirms that unbound existing state reports the upgrade command before it binds either directory.
-The [native storage test](../../tests/native_storage.rs) for a distinct saved enrollment identity also passes on the same Mac.
+The [native storage tests](../../tests/native_storage.rs) cover distinct identities, interrupted publication, and an enrollment-only upgrade.

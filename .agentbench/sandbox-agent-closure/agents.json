@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 222,
+  "revision": 223,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -974,7 +974,7 @@
       "role": "worker",
       "assignment": "Own Task 07 through production integration and verification. Check the native control plane, agent file use, transfer limits, restart, isolation and cleanup. Preserve existing identities and data. Report each uncovered service path.",
       "status": "active",
-      "revision": 2,
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [],

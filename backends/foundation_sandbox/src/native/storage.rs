@@ -30,6 +30,8 @@ const VERSION: u32 = 1;
 #[serde(deny_unknown_fields)]
 pub struct NativeStorageMigration {
     identity: HostIdentity,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    enrollment_identity: Option<HostIdentity>,
     state_dir: PathBuf,
     cache_dir: PathBuf,
 }
@@ -38,6 +40,11 @@ impl NativeStorageMigration {
     /// The identity from the configured local registry.
     pub fn identity(&self) -> &HostIdentity {
         &self.identity
+    }
+
+    /// The saved transport identity, when this installation has existing enrollment.
+    pub fn enrollment_identity(&self) -> Option<&HostIdentity> {
+        self.enrollment_identity.as_ref()
     }
 
     /// The resolved directory for records.
@@ -93,6 +100,7 @@ pub struct NativeDeploymentManager {
 /// The verified native record store and its paired file directories.
 pub struct NativeDeploymentStore {
     identity: HostIdentity,
+    enrollment_identity: Option<HostIdentity>,
     records: Arc<FileRecordStore>,
     state: NativeFs,
     cache: NativeFs,
@@ -125,6 +133,11 @@ impl NativeDeploymentStore {
         let store = ctx.get::<Self>().ok_or(SandboxError::HostNotConfigured)?;
         check_identity(ctx, &store.identity)?;
         Ok(store)
+    }
+
+    /// The identity presented by the managed enrollment listener.
+    pub fn managed_identity(&self) -> &HostIdentity {
+        self.enrollment_identity.as_ref().unwrap_or(&self.identity)
     }
 
     /// The paired directory that holds native workload selection records.
@@ -169,7 +182,10 @@ impl NativeDeploymentManager {
     /// # Errors
     /// Returns an error if a saved binding is corrupt or conflicts with this host.
     pub async fn migration(&self) -> SandboxResult<Option<NativeStorageMigration>> {
-        let locked = self.locked(None).await?;
+        if let Some(approval) = self.preview_enrollment().await? {
+            return Ok(Some(approval));
+        }
+        let locked = self.locked(None, None).await?;
         if locked.anchor == Some(Phase::Pending)
             || locked.anchor.is_none() && !locked.empty().await?
         {
@@ -198,7 +214,7 @@ impl NativeDeploymentManager {
         else {
             return Ok(None);
         };
-        let pair = self.locked(None).await?;
+        let pair = self.locked(None, None).await?;
         Ok((pair.anchor == Some(Phase::Complete)).then(|| pair.roots.clone()))
     }
 
@@ -207,7 +223,26 @@ impl NativeDeploymentManager {
     /// # Errors
     /// Returns an error if the approved identity or directories changed.
     pub async fn migrate(&self, approval: &NativeStorageMigration) -> SandboxResult<()> {
-        let mut locked = self.locked(None).await?;
+        let preview = self.preview_enrollment().await?;
+        if preview.as_ref().is_some_and(|current| current != approval) {
+            return Err(invalid("the approved host identity or directories changed"));
+        }
+        if approval.enrollment_identity().is_some() && preview.is_none() {
+            let Some(registry) = self
+                .files
+                .open_owned_directory_async(self.registry_dir.clone(), false, 0o022)
+                .await
+                .map_err(|error| io("inspect the native host registry", error))?
+            else {
+                return Err(invalid("the approved enrollment identity is missing"));
+            };
+            if self.read_anchor(&registry).await?.is_none() {
+                return Err(invalid(
+                    "the approved enrollment identity or directories changed",
+                ));
+            }
+        }
+        let mut locked = self.locked(None, Some(approval)).await?;
         if &locked.roots != approval {
             return Err(invalid("the approved host identity or directories changed"));
         }
@@ -226,24 +261,97 @@ impl NativeDeploymentManager {
         &self,
         expected: Option<&HostIdentity>,
     ) -> SandboxResult<NativeDeploymentStore> {
-        let mut locked = self.locked(expected).await?;
-        if locked.anchor.is_none() && !locked.empty().await? {
-            return Err(invalid(
-                "existing native storage requires confirmation. Run ewe_sandbox migrate-native-storage",
-            ));
+        if self.preview_enrollment().await?.is_some() {
+            return Err(migration_required());
+        }
+        let mut locked = self.locked(expected, None).await?;
+        if locked.anchor.is_none()
+            && (locked.roots.enrollment_identity.is_some() || !locked.empty().await?)
+        {
+            return Err(migration_required());
         }
         locked.publish().await?;
         let records =
             FileRecordStore::from_bound_state(&self.ctx.with_empty_map(), &locked.state).await?;
         Ok(NativeDeploymentStore {
             identity: locked.roots.identity.clone(),
+            enrollment_identity: locked.roots.enrollment_identity.clone(),
             records: Arc::new(records),
             state: locked.state.clone(),
             cache: locked.cache.clone(),
         })
     }
 
-    async fn locked(&self, expected: Option<&HostIdentity>) -> SandboxResult<LockedPair<'_>> {
+    // Look at existing enrollment before any lock or directory is created for an upgrade.
+    async fn preview_enrollment(&self) -> SandboxResult<Option<NativeStorageMigration>> {
+        let Some(state) = self
+            .files
+            .open_owned_directory_async(self.state_dir.clone(), false, 0o022)
+            .await
+            .map_err(|error| io("inspect the native state directory", error))?
+        else {
+            return Ok(None);
+        };
+        let Some(enrollment) = FileHostRegistry::new(&self.ctx, state.clone())
+            .existing_local_identity()
+            .await
+            .map_err(|error| io("read the existing enrollment identity", error))?
+        else {
+            return Ok(None);
+        };
+        let registry = self
+            .files
+            .open_owned_directory_async(self.registry_dir.clone(), false, 0o022)
+            .await
+            .map_err(|error| io("inspect the native host registry", error))?;
+        let identity = if let Some(registry) = registry {
+            if registry.root() == state.root() || self.read_anchor(&registry).await?.is_some() {
+                return Ok(None);
+            }
+            FileHostRegistry::new(&self.ctx, registry)
+                .existing_local_identity()
+                .await
+                .map_err(|error| io("read the native host identity", error))?
+                .unwrap_or_else(|| enrollment.clone())
+        } else {
+            enrollment.clone()
+        };
+        check_identity(&self.ctx, &identity)?;
+        Ok(Some(NativeStorageMigration {
+            identity,
+            enrollment_identity: Some(enrollment),
+            state_dir: state.root().to_owned(),
+            cache_dir: self.preview_path(&self.cache_dir).await?,
+        }))
+    }
+
+    async fn preview_path(&self, configured: &Path) -> SandboxResult<PathBuf> {
+        let mut candidate = std::path::absolute(configured)
+            .map_err(|error| io("resolve the native cache directory", error))?;
+        let mut suffix = Vec::new();
+        loop {
+            match self.files.canonicalize_path_async(candidate.clone()).await {
+                Ok(mut canonical) => {
+                    canonical.extend(suffix.into_iter().rev());
+                    return Ok(canonical);
+                }
+                Err(error) if missing(&error) => {
+                    let component = candidate
+                        .file_name()
+                        .ok_or_else(|| invalid("the native cache directory cannot be resolved"))?;
+                    suffix.push(component.to_owned());
+                    candidate.pop();
+                }
+                Err(error) => return Err(io("resolve the native cache directory", error)),
+            }
+        }
+    }
+
+    async fn locked(
+        &self,
+        expected: Option<&HostIdentity>,
+        approval: Option<&NativeStorageMigration>,
+    ) -> SandboxResult<LockedPair<'_>> {
         let registry = self.directory(&self.registry_dir, true).await?;
         let registry_files = RegistryFiles::new(&self.ctx, registry.clone());
         let mut anchor = self.read_anchor(&registry).await?;
@@ -261,57 +369,69 @@ impl NativeDeploymentManager {
         let create = anchor.is_none();
         let state = self.directory(&self.state_dir, create).await?;
         let cache = self.directory(&self.cache_dir, create).await?;
-        let legacy_identity = if matches!(&anchor, Some(anchor) if anchor.phase == Phase::Complete)
-        {
-            None
-        } else {
-            FileHostRegistry::new(&self.ctx, state.clone())
-                .existing_local_identity()
-                .await
-                .map_err(|error| io("read the existing enrollment identity", error))?
-        };
         let registry_root = registry.root().to_owned();
+        let legacy_identity = read_enrollment_identity(&self.ctx, &state, &registry_root).await?;
         let host_registry = FileHostRegistry::new(&self.ctx, registry);
         let existing = host_registry
             .existing_local_identity()
             .await
             .map_err(|error| io("read the native host identity", error))?;
-        let identity = if let Some(identity) = existing {
-            identity
-        } else {
-            if legacy_identity.is_some() {
-                return Err(invalid(
-                    "existing enrollment has no matching configured native host identity",
-                ));
-            }
-            if anchor.is_some()
-                || expected.is_some()
-                || self.ctx.get::<HostIdentity>().is_some()
-                || any_role_marker(&self.ctx, &state, &cache).await?
+        let registry_bound = existing.is_some();
+        let identity = match (existing, anchor.as_ref(), legacy_identity.as_ref()) {
+            (Some(identity), _, _) => identity,
+            (None, None, Some(enrollment)) => enrollment.clone(),
+            (None, Some(saved), Some(enrollment))
+                if saved.phase == Phase::Pending
+                    && saved.roots.enrollment_identity.as_ref() == Some(enrollment)
+                    && &saved.roots.identity == enrollment =>
             {
-                return Err(invalid("the configured native host identity is missing"));
+                enrollment.clone()
             }
-            host_registry
-                .local_identity(&self.ctx)
-                .await
-                .map_err(|error| io("resolve the native host identity", error))?
+            (None, None, None)
+                if expected.is_none()
+                    && approval.is_none()
+                    && self.ctx.get::<HostIdentity>().is_none()
+                    && !any_role_marker(&self.ctx, &state, &cache).await? =>
+            {
+                host_registry
+                    .local_identity(&self.ctx)
+                    .await
+                    .map_err(|error| io("resolve the native host identity", error))?
+            }
+            (None, _, _) => return Err(invalid("the configured native host identity is missing")),
         };
-        if legacy_identity.is_some_and(|legacy| legacy != identity) {
-            return Err(invalid(
-                "the saved enrollment identity differs from the configured native host",
-            ));
-        }
-        check_identity(&self.ctx, &identity)?;
-        if expected.is_some_and(|expected| expected != &identity) {
+        let enrollment_identity = if let Some(saved) = &anchor {
+            match &saved.roots.enrollment_identity {
+                Some(enrollment) if legacy_identity.as_ref() == Some(enrollment) => {
+                    Some(enrollment.clone())
+                }
+                None if legacy_identity
+                    .as_ref()
+                    .is_none_or(|legacy| legacy == &identity) =>
+                {
+                    None
+                }
+                _ => {
+                    return Err(invalid(
+                        "the expected enrollment identity changed or is missing",
+                    ))
+                }
+            }
+        } else {
+            legacy_identity
+        };
+        let roots = NativeStorageMigration {
+            identity,
+            enrollment_identity,
+            state_dir: state.root().to_owned(),
+            cache_dir: cache.root().to_owned(),
+        };
+        check_identity(&self.ctx, roots.identity())?;
+        if expected.is_some_and(|expected| expected != roots.identity()) {
             return Err(invalid(
                 "the requested identity differs from the configured native host",
             ));
         }
-        let roots = NativeStorageMigration {
-            identity,
-            state_dir: state.root().to_owned(),
-            cache_dir: cache.root().to_owned(),
-        };
         if let Some(anchor) = &anchor {
             if anchor.version != VERSION || anchor.roots != roots {
                 return Err(invalid(
@@ -349,10 +469,13 @@ impl NativeDeploymentManager {
             ));
         }
 
+        let registry_bound = registry_bound || roots.enrollment_identity.is_none();
         let mut pair = LockedPair {
             ctx: &self.ctx,
             roots,
             registry: registry_files,
+            host_registry,
+            registry_bound,
             registry_root,
             state,
             cache,
@@ -409,6 +532,8 @@ struct LockedPair<'a> {
     ctx: &'a Ctx,
     roots: NativeStorageMigration,
     registry: RegistryFiles<NativeFs>,
+    host_registry: FileHostRegistry<NativeFs>,
+    registry_bound: bool,
     registry_root: PathBuf,
     state: NativeFs,
     cache: NativeFs,
@@ -476,8 +601,44 @@ impl LockedPair<'_> {
         if self.anchor == Some(Phase::Complete) {
             return Ok(());
         }
+        let enrollment =
+            read_enrollment_identity(self.ctx, &self.state, &self.registry_root).await?;
+        let enrollment_matches = match self.roots.enrollment_identity() {
+            Some(expected) => enrollment.as_ref() == Some(expected),
+            None => enrollment
+                .as_ref()
+                .is_none_or(|identity| identity == self.roots.identity()),
+        };
+        if !enrollment_matches {
+            return Err(invalid(
+                "the expected enrollment identity changed before publication",
+            ));
+        }
+        let registry = self
+            .host_registry
+            .existing_local_identity()
+            .await
+            .map_err(|error| io("read the confirmed registry identity", error))?;
+        if self.registry_bound && registry.as_ref() != Some(self.roots.identity())
+            || registry
+                .as_ref()
+                .is_some_and(|identity| identity != self.roots.identity())
+        {
+            return Err(invalid("the registry identity changed before publication"));
+        }
         if self.anchor.is_none() {
             self.write_anchor(Phase::Pending).await?;
+        }
+        if !self.registry_bound {
+            self.host_registry
+                .bind_migrated_identity(self.roots.identity())
+                .await
+                .map_err(|error| {
+                    io(
+                        "save the confirmed enrollment identity in the registry",
+                        error,
+                    )
+                })?;
         }
         if !self.state_bound {
             self.write_role(&self.state, STATE_MARKER, Role::State)
@@ -521,6 +682,20 @@ impl LockedPair<'_> {
     }
 }
 
+async fn read_enrollment_identity(
+    ctx: &Ctx,
+    state: &NativeFs,
+    registry_root: &Path,
+) -> SandboxResult<Option<HostIdentity>> {
+    if state.root() == registry_root {
+        return Ok(None);
+    }
+    FileHostRegistry::new(ctx, state.clone())
+        .existing_local_identity()
+        .await
+        .map_err(|error| io("read the existing enrollment identity", error))
+}
+
 async fn root_lock(root: &NativeFs) -> SandboxResult<NativeFileLock> {
     root.try_exclusive_lock_async(format!("/{ROOT_LOCK}"))
         .await
@@ -551,6 +726,18 @@ async fn read_marker<T: serde::de::DeserializeOwned>(
     value
         .map(Some)
         .ok_or_else(|| invalid("a native storage binding disappeared"))
+}
+
+fn missing(error: &foundation_errstacks::ErrorTrace<VfsError>) -> bool {
+    match error.current_context() {
+        VfsError::NotFound { .. } => true,
+        VfsError::Io { source } => source.kind() == std::io::ErrorKind::NotFound,
+        _ => false,
+    }
+}
+
+fn migration_required() -> foundation_errstacks::ErrorTrace<SandboxError> {
+    invalid("existing native storage requires confirmation. Run ewe_sandbox migrate-native-storage")
 }
 
 fn check_identity(ctx: &Ctx, configured: &HostIdentity) -> SandboxResult<()> {

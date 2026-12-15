@@ -309,15 +309,20 @@ fn concurrent_initialization_leaves_one_complete_binding() {
     });
 }
 
+/// See the [native storage upgrade guide](../docs/guides/how-to-migrate-native-storage.md).
 #[test]
-fn migration_rejects_legacy_enrollment_with_a_different_identity() {
+fn migration_preserves_distinct_registry_and_enrollment_identities() {
+    use foundation_sandbox::native::storage::NativeStorageMigration;
+
     crate::pool::block_on(async {
         let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
         let state = root.path().join("state");
         let cache = root.path().join("cache");
         let registry = root.path().join("registry");
-        std::fs::create_dir(&state).unwrap();
-        std::fs::create_dir(&registry).unwrap();
+        let foreign = root.path().join("foreign");
+        for dir in [&state, &registry, &foreign] {
+            std::fs::create_dir(dir).unwrap();
+        }
         let ctx = context(root.path(), &state, &cache);
         let configured = FileHostRegistry::new(&ctx, NativeFs::new(&registry).unwrap())
             .local_identity(&ctx)
@@ -327,23 +332,105 @@ fn migration_rejects_legacy_enrollment_with_a_different_identity() {
             .local_identity(&ctx)
             .await
             .unwrap();
+        FileHostRegistry::new(&ctx, NativeFs::new(&foreign).unwrap())
+            .local_identity(&ctx)
+            .await
+            .unwrap();
         assert_ne!(configured, legacy);
         let old_file = state.join("sandbox-hosts/local.toml");
         let old_record = std::fs::read(&old_file).unwrap();
 
         let manager = NativeDeploymentManager::from_ctx(&ctx).unwrap();
-        let error = manager
-            .migration()
-            .await
-            .err()
-            .expect("reject the legacy enrollment");
-        assert!(error
-            .to_string()
-            .contains("saved enrollment identity differs"));
+        let approval = manager.migration().await.unwrap().unwrap();
+        assert_eq!(approval.identity(), &configured);
+        assert_eq!(approval.enrollment_identity(), Some(&legacy));
+        assert!(!cache.exists());
         assert!(manager.open().await.is_err());
+
+        let mut wrong = serde_json::to_value(&approval).unwrap();
+        wrong["enrollment_identity"] = serde_json::to_value(&configured).unwrap();
+        let wrong: NativeStorageMigration = serde_json::from_value(wrong).unwrap();
+        assert!(manager.migrate(&wrong).await.is_err());
+        std::fs::copy(foreign.join("sandbox-hosts/local.toml"), &old_file).unwrap();
+        assert!(manager.migrate(&approval).await.is_err());
         assert!(!root.path().join(ANCHOR).exists());
         assert!(!state.join(STATE_MARKER).exists());
-        assert!(!cache.join(CACHE_MARKER).exists());
-        assert_eq!(std::fs::read(old_file).unwrap(), old_record);
+        assert!(!cache.exists());
+        std::fs::write(&old_file, &old_record).unwrap();
+
+        manager.migrate(&approval).await.unwrap();
+        manager.migrate(&approval).await.unwrap();
+        let restarted = context(root.path(), &state, &cache);
+        let reopened = NativeDeploymentManager::from_ctx(&restarted).unwrap();
+        let pair = DeploymentStoreProvider::open(&reopened, configured.clone())
+            .await
+            .unwrap();
+        assert_eq!(pair.key(), &configured);
+        assert_eq!(pair.managed_identity(), &legacy);
+        assert!(DeploymentStoreProvider::open(&reopened, legacy)
+            .await
+            .is_err());
+        assert_eq!(std::fs::read(&old_file).unwrap(), old_record);
+        std::fs::remove_file(&old_file).unwrap();
+        assert!(reopened.open().await.is_err());
+    });
+}
+
+/// See the [native storage upgrade guide](../docs/guides/how-to-migrate-native-storage.md).
+#[test]
+fn enrollment_only_preview_is_read_only_and_pending_binding_recovers() {
+    crate::pool::block_on(async {
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let state = root.path().join("state");
+        let cache = root.path().join("cache");
+        let registry = root.path().join("registry");
+        std::fs::create_dir(&state).unwrap();
+        let ctx = context(root.path(), &state, &cache);
+        let legacy = FileHostRegistry::new(&ctx, NativeFs::new(&state).unwrap())
+            .local_identity(&ctx)
+            .await
+            .unwrap();
+        let old_file = state.join("sandbox-hosts/local.toml");
+        let old_record = std::fs::read(&old_file).unwrap();
+        let manager = NativeDeploymentManager::from_ctx(&ctx).unwrap();
+        let approval = manager.migration().await.unwrap().unwrap();
+        assert_eq!(approval.identity(), &legacy);
+        assert_eq!(approval.enrollment_identity(), Some(&legacy));
+        assert!(manager.open().await.is_err());
+        assert!(!registry.exists());
+        assert!(!cache.exists());
+        assert!(!state.join(STATE_MARKER).exists());
+        assert!(!state.join(".native-storage.lock").exists());
+        assert_eq!(std::fs::read(&old_file).unwrap(), old_record);
+
+        std::fs::remove_file(&old_file).unwrap();
+        assert!(manager.migrate(&approval).await.is_err());
+        assert!(!registry.exists());
+        assert!(!cache.exists());
+        std::fs::write(&old_file, &old_record).unwrap();
+
+        // Stop publication after the pending anchor and before the registry identity.
+        let anchor = root.path().join(ANCHOR);
+        std::fs::create_dir(anchor.parent().unwrap().parent().unwrap()).unwrap();
+        std::fs::create_dir(anchor.parent().unwrap()).unwrap();
+        std::fs::create_dir(&cache).unwrap();
+        let mut pending = toml::value::Table::new();
+        pending.insert("version".into(), toml::Value::Integer(1));
+        pending.insert("phase".into(), toml::Value::String("pending".into()));
+        pending.insert("roots".into(), toml::Value::try_from(&approval).unwrap());
+        std::fs::write(&anchor, toml::to_string(&pending).unwrap()).unwrap();
+
+        let restarted = context(root.path(), &state, &cache);
+        let resumed = NativeDeploymentManager::from_ctx(&restarted).unwrap();
+        assert_eq!(resumed.migration().await.unwrap(), Some(approval));
+        let pair = resumed.open().await.unwrap();
+        assert_eq!(pair.key(), &legacy);
+        assert_eq!(pair.managed_identity(), &legacy);
+        assert_eq!(
+            std::fs::read(registry.join("sandbox-hosts/local.toml")).unwrap(),
+            old_record
+        );
+        assert_eq!(std::fs::read(&old_file).unwrap(), old_record);
+        assert!(resumed.existing_binding().await.unwrap().is_some());
     });
 }

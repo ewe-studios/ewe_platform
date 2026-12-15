@@ -1769,3 +1769,10 @@ Release the listener first so a successful wait also confirms that the listener 
 A host name alone cannot select the client registry during cleanup.
 Each stop and list operation needs the same registry as its deployment.
 A failed list command can yield empty output. Check its exit status before accepting an empty list.
+
+## Enrollment and native storage
+
+The enrollment identity lets existing managed clients recognize the host.
+The registry identity selects the state and cache directories.
+Replacing either identity can disconnect clients or select the wrong data.
+Confirm both identities before binding different values. Verify the saved values again on restart.

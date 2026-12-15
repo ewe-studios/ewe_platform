@@ -1762,9 +1762,11 @@ async fn prepare_managed_tls(
 ) -> Result<(std::net::SocketAddr, TlsControl), i32> {
     let endpoint = serve_https_origin(addr, endpoint)?;
     let server = enrollment_server(ctx, &endpoint, limits).await?;
-    if server.identity() != &serve_identity(ctx)? {
+    let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)
+        .map_err(|error| failure(&error))?;
+    if server.identity() != pair.managed_identity() {
         return Err(usage(
-            "the enrollment and native storage host identities differ",
+            "the listener does not use the verified managed enrollment identity",
         ));
     }
     eprintln!("ewe_sandbox: enrollment endpoint {endpoint}");

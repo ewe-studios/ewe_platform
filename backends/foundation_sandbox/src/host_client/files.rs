@@ -74,6 +74,32 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileHostRegistry<F> {
             .map_err(|error| registry_error(&error))
     }
 
+    /// Publish the confirmed identity of an enrollment-only native installation.
+    #[cfg(feature = "control")]
+    pub(crate) async fn bind_migrated_identity(
+        &self,
+        identity: &HostIdentity,
+    ) -> Result<(), NamedHostError> {
+        let _guard = self.lock().await?;
+        if let Some(existing) = self.existing_local_identity().await? {
+            return if &existing == identity {
+                Ok(())
+            } else {
+                Err(NamedHostError::RegistryFailure)
+            };
+        }
+        self.0
+            .write_file(
+                DIRECTORY,
+                LOCAL_IDENTITY,
+                &LocalRecord {
+                    identity: identity.clone(),
+                },
+            )
+            .await
+            .map_err(|error| registry_error(&error))
+    }
+
     /// Read or create the stable identity of this machine's control plane.
     /// # Errors
     /// Returns an error when the registry or the entropy source fails.

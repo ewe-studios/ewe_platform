@@ -26,12 +26,11 @@ use foundation_nativeapis::shared::vfs::{VfsError, VfsFileType};
 use foundation_netio::native::ssl::rustls::ServerConfig;
 use serde::{Deserialize, Serialize};
 
-use crate::host_client::{FileHostRegistry, HostIdentity};
+use crate::host_client::HostIdentity;
 use crate::native::storage::NativeDeploymentStore;
 use crate::project_deploy::RegistryFiles;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::Secret;
-use foundation_storage::DeploymentStore;
 
 const DOMAIN: SecretDomain = SecretDomain("ewe.sandbox.enroll");
 const DIRECTORY: &str = "/sandbox-enrollment";
@@ -567,15 +566,7 @@ impl ManagedIdentity {
         if state.root() != files.root() {
             return Err(EnrollmentError::Storage);
         }
-        let identity = paired.key().clone();
-        if FileHostRegistry::new(ctx, files.clone())
-            .existing_local_identity()
-            .await
-            .map_err(storage)?
-            .is_some_and(|legacy| legacy != identity)
-        {
-            return Err(EnrollmentError::IdentityMismatch);
-        }
+        let identity = paired.managed_identity().clone();
         let trust_files = files
             .open_owned_directory_async(DIRECTORY, true, 0o022)
             .await
