@@ -126,6 +126,15 @@ The assembly job combines the image digests, disks, kernels, checksums, and Work
 It writes the version 6 catalog only after every required producer succeeds.
 Intermediate image and disk artifacts stay private.
 
+Check that `sandbox-preset-archives` contains four disk archives and four checksums.
+Get `agent-rpc-worker.tar.gz` and its checksum from `sandbox-worker-archive` in the same run.
+The catalog job checks the commit and tag. It rebuilds all seven preset entries and compares both manifests.
+A manual package run without `sandbox-preset-inputs` cannot verify the complete version 6 catalog.
+
+On 15 December 2026, five macOS handoff tests pass with simulated build commands.
+They cover separate Worker delivery, missing inputs, stale source records, manifest changes and Docker digest selection.
+The protected upload and installation still need verification on the release runners.
+
 A stable Sandbox tag needs these repository settings:
 
 - `SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY`: a private Docker Hub repository.

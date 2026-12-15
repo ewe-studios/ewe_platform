@@ -1,7 +1,7 @@
 // See the local check in ../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -20,6 +20,8 @@ assert.ok(wasm);
 const docker = (...args) => execFileSync("docker", args, { encoding: "utf8" }).trim();
 assert.equal(process.env.DOCKER_CONTEXT, "kiri");
 assert.equal(docker("context", "inspect", "kiri", "--format", "{{.Endpoints.docker.Host}}"), DOCKER_HOST);
+const runId = `${process.pid}-${randomBytes(8).toString("hex")}`;
+const fixtureName = `sandbox-class-fixture-${runId}`;
 const dir = await mkdtemp(join(process.cwd(), ".sandbox-classes-"));
 const replyFile = join(dir, "reply");
 const service = "/ewe.sandbox.control.v1.SandboxService/";
@@ -33,7 +35,7 @@ let runtime;
 try {
   docker("image", "inspect", EWE_CLASS_FIXTURE_BASE);
   for (const reply of ["primary-fixture", "alternate-fixture"]) {
-    const tag = `ewe-local-class-check:${process.pid}-${reply}`;
+    const tag = `ewe-local-class-check:${runId}-${reply}`;
     const staging = docker("create", "--pull=never", "--platform", "linux/amd64", EWE_CLASS_FIXTURE_BASE);
     try {
       await writeFile(replyFile, reply + "\n");
@@ -68,7 +70,7 @@ try {
   }
   assert.notEqual(images[0].pin, images[1].pin);
   runtime = new Miniflare(convertV4MiniflareOptions({
-    name: `sandbox-class-fixture-${process.pid}`,
+    name: fixtureName,
     compatibilityDate: "2026-05-12",
     compatibilityFlags: ["enable_request_signal"],
     modulesRoot,
@@ -171,10 +173,9 @@ try {
     await runtime?.dispose();
   } finally {
     try {
-      const fixtureName = `sandbox-class-fixture-${process.pid}-`;
-      const rows = docker("ps", "-a", "--filter", `name=${fixtureName}`, "--format", "{{.ID}} {{.Image}} {{.Names}}");
+      const rows = docker("ps", "-a", "--filter", `name=${fixtureName}-`, "--format", "{{.ID}} {{.Image}} {{.Names}}");
       // Miniflare can leave its request proxies running after disposal.
-      for (const id of fixtureProxyIds(process.pid, rows)) {
+      for (const id of fixtureProxyIds(runId, rows)) {
         docker("container", "rm", "-f", id);
       }
       for (const tag of fixtureTags) {
@@ -182,7 +183,7 @@ try {
         for (const id of rows) {
           const owner = docker("inspect", "--format", "{{.Config.Image}} {{.Name}} {{.State.Running}}", id);
           const [image, name, running] = owner.split(" ");
-          if (image === tag && running === "false" && fixtureContainerName(process.pid, name)) {
+          if (image === tag && running === "false" && fixtureContainerName(runId, name)) {
             docker("container", "rm", id);
           }
         }

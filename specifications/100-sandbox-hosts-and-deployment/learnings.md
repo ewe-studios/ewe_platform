@@ -3,6 +3,15 @@
 ## Deployment storage architecture (2026-12-15)
 
 Issue #2465 identifies wrapper defaults that collect uploads and read whole objects. Check each transfer direction separately.
+Native R2 overrides all six omitted methods. Worker R2 inherits the whole-object read.
+[Issue #2474](https://github.com/ewe-studios/ewe_platform/issues/2474) tracks that separate Worker limitation.
+A count of completed chunks cannot show when the first chunk arrives. Hold the tail until the receiver confirms progress.
+
+The Mac Worker testbed initially failed because `rust-lld` could not locate `libLLVM.dylib`.
+Setting the outer Cargo process library path did not resolve the failure.
+For the successful run, `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER` selects a temporary launcher named `rust-lld`.
+It sets `DYLD_LIBRARY_PATH` to the pinned Rust toolchain’s `lib` directory and runs that toolchain’s linker with unchanged arguments.
+No global settings changed.
 [Storage task and proposed checks](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md)
 
 The verified deployment identity must select both its record repository and virtual filesystem.

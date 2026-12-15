@@ -1,5 +1,32 @@
 # Progress
 
+## Deployment storage contract review (2026-12-15)
+
+[Task 07](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#proposed-rust-contract) proposes an asynchronous provider and a paired store.
+The storage worker owns wrapper issue #2465 and separate Worker read issue #2474.
+The owner has not approved implementation of these proposals. The agent service key remains open.
+
+On Apple Silicon macOS at `cb2efad8a`, all 15 existing native blob contract tests pass.
+The command uses the assigned target and shared compiler cache.
+
+```sh
+mise exec -- cargo test --locked -p foundation_db --profile uat --no-default-features --features r2 --test blob_contract_tests -j 3
+```
+
+These tests exercise concrete stores. They do not prove wrapper dispatch or peak memory use.
+On the same Mac, all eight local Worker tests pass with `wasm-bindgen` 0.2.130 and local Wrangler.
+The suite includes the direct R2 contract, conditional writes and multipart upload.
+The nested test package uses a temporary link to the assigned MacSSD target.
+The command below needs the local linker setup in [#2478](https://github.com/ewe-studios/ewe_platform/issues/2478) on this Mac.
+
+```sh
+mise exec -- cargo run --locked -p foundation_testbed --no-default-features --features wasm \
+  --profile uat --bin wasm-testbed -- test bindgen-wrangler backends/foundation_db/integration/wasm_cf
+```
+
+[Issue #2479](https://github.com/ewe-studios/ewe_platform/issues/2479) tracks the two build warnings.
+The Worker tests do not prove bounded reads or wrapper behavior. Both issues #2465 and #2474 remain open.
+
 ## Remove obsolete personal plane keys (2026-12-15)
 
 The owner removes migration and compatibility from the Cloudflare identity plan.
