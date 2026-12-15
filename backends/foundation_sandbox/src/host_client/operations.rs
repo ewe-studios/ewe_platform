@@ -52,6 +52,13 @@ pub enum HostEndpoint {
         /// The web address of the deployed control plane.
         url: String,
     },
+    /// A personal Worker protected by its control-plane token.
+    CloudflareToken {
+        /// The verified service address.
+        url: String,
+        /// The immutable owner identity in the authenticated Worker response.
+        host: crate::shared::personal_host::PersonalHostKey,
+    },
     /// A Cloudflare control plane protected by Access Managed OAuth.
     CloudflareAccess {
         /// The verified service address.
@@ -96,6 +103,59 @@ pub enum HostEndpoint {
     },
 }
 
+impl HostEndpoint {
+    /// Return the current identity and address of a personal plane.
+    #[must_use]
+    pub fn personal_plane(&self) -> Option<(&crate::shared::personal_host::PersonalHostKey, &str)> {
+        match self {
+            Self::CloudflarePersonal { session, url } => Some((&session.host, url)),
+            Self::CloudflareToken { host, url } => Some((host, url)),
+            _ => None,
+        }
+    }
+
+    #[cfg(any(
+        feature = "host-registry-db",
+        all(not(target_family = "wasm"), feature = "deployment-registry-files")
+    ))]
+    pub(super) fn personal_user(&self) -> Option<&str> {
+        match self {
+            Self::CloudflarePersonal { session, .. } => Some(&session.signed_in_email),
+            Self::CloudflareToken { .. } => Some(""),
+            _ => None,
+        }
+    }
+
+    #[cfg(any(
+        feature = "host-registry-db",
+        all(not(target_family = "wasm"), feature = "deployment-registry-files")
+    ))]
+    pub(super) fn same_personal_plane(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::CloudflarePersonal { session: left, .. },
+                Self::CloudflarePersonal { session: right, .. },
+            ) => {
+                left.application == right.application
+                    && left.audience == right.audience
+                    && self.personal_plane() == other.personal_plane()
+            }
+            (Self::CloudflareToken { .. }, Self::CloudflareToken { .. }) => {
+                self.personal_plane() == other.personal_plane()
+            }
+            _ => false,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct BoundPersonalToken {
+    pub(super) host: crate::shared::personal_host::PersonalHostKey,
+    pub(super) url: String,
+    pub(super) token: Secret,
+}
+
 /// Connection settings and a reference to the credentials for one host.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct HostRegistration {
@@ -133,9 +193,31 @@ impl RegisteredHost {
                     && signed_in
                         .is_none_or(|user| session.signed_in_email.eq_ignore_ascii_case(user))
             }
+            HostEndpoint::CloudflareToken { host, .. } => {
+                owner.is_none_or(|owner| host.owner().eq_ignore_ascii_case(owner))
+                    && signed_in.is_none()
+            }
             _ => owner.is_none() && signed_in.is_none(),
         }
     }
+}
+
+pub(super) fn select_registration(
+    candidates: Vec<RegisteredHost>,
+    name: &HostName,
+    owner: Option<&str>,
+    signed_in: Option<&str>,
+) -> Result<RegisteredHost, NamedHostError> {
+    let mut matches = candidates
+        .into_iter()
+        .filter(|host| &host.registration.name == name && host.matches_personal(owner, signed_in));
+    let first = matches
+        .next()
+        .ok_or_else(|| NamedHostError::UnknownHost { name: name.clone() })?;
+    if matches.next().is_some() {
+        return Err(NamedHostError::AmbiguousHost { name: name.clone() });
+    }
+    Ok(first)
 }
 
 /// Store host registrations and routes for one client or central control plane.
@@ -147,17 +229,26 @@ pub trait HostRegistry: Send + Sync {
     /// Returns a registry failure or an error when the name is already in use.
     async fn insert_host(&self, host: RegisteredHost) -> Result<(), NamedHostError>;
 
-    /// Replace one legacy host record after enrollment verifies its control-plane identity.
+    /// Read registrations bound to the complete current personal identity.
     ///
     /// # Errors
-    /// Returns an error if the store cannot perform a conditional migration or the previous value changed.
-    async fn migrate_personal_host(
+    /// Returns an error if the registry cannot verify its records.
+    async fn personal_hosts(
         &self,
-        previous: &RegisteredHost,
-        replacement: RegisteredHost,
-    ) -> Result<(), NamedHostError> {
-        let _ = (previous, replacement);
-        Err(NamedHostError::RegistryFailure)
+        key: &crate::shared::personal_host::PersonalHostKey,
+    ) -> Result<Vec<RegisteredHost>, NamedHostError> {
+        Ok(self
+            .hosts()
+            .await?
+            .into_iter()
+            .filter(|record| {
+                record
+                    .registration
+                    .endpoint
+                    .personal_plane()
+                    .is_some_and(|(host, _)| host == key)
+            })
+            .collect())
     }
 
     /// Read the verified host with this name.
@@ -176,16 +267,7 @@ pub trait HostRegistry: Send + Sync {
         owner: Option<&str>,
         signed_in: Option<&str>,
     ) -> Result<RegisteredHost, NamedHostError> {
-        let mut matches = self.hosts().await?.into_iter().filter(|host| {
-            &host.registration.name == name && host.matches_personal(owner, signed_in)
-        });
-        let first = matches
-            .next()
-            .ok_or_else(|| NamedHostError::UnknownHost { name: name.clone() })?;
-        if matches.next().is_some() {
-            return Err(NamedHostError::AmbiguousHost { name: name.clone() });
-        }
-        Ok(first)
+        select_registration(self.hosts().await?, name, owner, signed_in)
     }
 
     /// Read all saved host registrations.
@@ -246,13 +328,21 @@ pub trait HostCredentials: Send + Sync {
         endpoint: &HostEndpoint,
         reference: &str,
     ) -> Result<Secret, NamedHostError> {
-        if matches!(
-            endpoint,
-            HostEndpoint::CloudflareAccess { .. } | HostEndpoint::CloudflarePersonal { .. }
-        ) {
-            return Err(NamedHostError::CredentialFailure);
+        match endpoint {
+            HostEndpoint::Cloudflare { .. }
+            | HostEndpoint::CloudflareAccess { .. }
+            | HostEndpoint::CloudflarePersonal { .. } => Err(NamedHostError::CredentialFailure),
+            HostEndpoint::CloudflareToken { host, url } => {
+                let stored = self.read(reference).await?;
+                let bound: BoundPersonalToken = serde_json::from_str(stored.expose())
+                    .map_err(|_| NamedHostError::CredentialFailure)?;
+                if &bound.host != host || &bound.url != url {
+                    return Err(NamedHostError::CredentialFailure);
+                }
+                Ok(bound.token)
+            }
+            _ => self.read(reference).await,
         }
-        self.read(reference).await
     }
 }
 
@@ -489,6 +579,42 @@ impl NamedHostClient {
             });
         }
         Ok(hosts)
+    }
+
+    /// Read one verified alias without opening its connection.
+    ///
+    /// # Errors
+    /// Returns an error if the alias is unknown, ambiguous, or invalid.
+    pub async fn registration(&self, name: &HostName) -> Result<RegisteredHost, NamedHostError> {
+        self.0.registry.host(name).await
+    }
+
+    /// Read registered clients for the selected immutable personal plane.
+    ///
+    /// # Errors
+    /// Returns an error if the registry cannot verify the selected records.
+    pub async fn personal_hosts(
+        &self,
+        key: &crate::shared::personal_host::PersonalHostKey,
+    ) -> Result<Vec<RegisteredHost>, NamedHostError> {
+        self.0.registry.personal_hosts(key).await
+    }
+
+    /// Verify a current record without resolving its alias again.
+    ///
+    /// # Errors
+    /// Returns an error if the host does not match its saved registration.
+    pub async fn inspect_registration(
+        &self,
+        record: &RegisteredHost,
+    ) -> Result<ProbeResponse, NamedHostError> {
+        let session = self.authenticate(&record.registration).await?;
+        if session.identity != record.identity {
+            return Err(NamedHostError::HostIdentityChanged {
+                name: record.registration.name.clone(),
+            });
+        }
+        Ok(session.probe)
     }
 
     async fn matching_routes(&self, name: &SlaveName) -> Result<Vec<SandboxRoute>, NamedHostError> {

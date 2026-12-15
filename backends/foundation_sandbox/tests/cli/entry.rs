@@ -397,7 +397,7 @@ fn create_target_help_lists_execution_targets_and_connection_options() {
 
 #[cfg(feature = "deploy-cloudflare-cli")]
 #[test]
-fn personal_cloudflare_create_defaults_to_the_control_plane_token() {
+fn personal_cloudflare_create_requires_an_owner_email_in_both_modes() {
     let project = std::env::temp_dir().join(format!("ewe-cf-default-{}", std::process::id()));
     std::fs::create_dir_all(&project).expect("create the empty project root");
     let project = project.to_str().expect("project path text");
@@ -412,10 +412,9 @@ fn personal_cloudflare_create_defaults_to_the_control_plane_token() {
             project,
         ],
     );
-    assert!(!output.status.success());
+    assert_eq!(output.status.code(), Some(2));
     let error = String::from_utf8_lossy(&output.stderr);
-    assert!(!error.contains("--email"), "{error}");
-    assert!(!error.contains("both --name and --email"), "{error}");
+    assert!(error.contains("provisioning needs --email"), "{error}");
 
     let access = invoke(
         UNIFIED,
@@ -428,7 +427,7 @@ fn personal_cloudflare_create_defaults_to_the_control_plane_token() {
         ],
     );
     assert_eq!(access.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&access.stderr).contains("--with-cf-access needs --email"));
+    assert!(String::from_utf8_lossy(&access.stderr).contains("provisioning needs --email"));
 }
 
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
@@ -437,7 +436,7 @@ fn cloudflare_access_is_opt_in_for_create_and_registration() {
     use clap::Parser as _;
     use foundation_sandbox::cli::sandbox::SandboxCli;
 
-    let email_without_access = SandboxCli::try_parse_from([
+    SandboxCli::try_parse_from([
         "ewe_sandbox",
         "create",
         "cloudflare",
@@ -445,12 +444,10 @@ fn cloudflare_access_is_opt_in_for_create_and_registration() {
         "alice",
         "--email",
         "alice@example.com",
+        "--account-id",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     ])
-    .expect_err("--email needs --with-cf-access");
-    assert_eq!(
-        email_without_access.kind(),
-        clap::error::ErrorKind::MissingRequiredArgument
-    );
+    .expect("the token form with its owner and account override");
     SandboxCli::try_parse_from([
         "ewe_sandbox",
         "create",
@@ -462,8 +459,6 @@ fn cloudflare_access_is_opt_in_for_create_and_registration() {
         "alice@example.com",
     ])
     .expect("the Access form");
-    SandboxCli::try_parse_from(["ewe_sandbox", "create", "cloudflare", "--name", "alice"])
-        .expect("the token form");
 
     let missing_token = SandboxCli::try_parse_from([
         "ewe_sandbox",
@@ -1386,7 +1381,12 @@ fn cloudflare_refresh_refuses_legacy_and_missing_refresh_credentials() {
             HostEndpoint::CloudflarePersonal {
                 url: url.clone(),
                 session: PersonalHostSession {
-                    host: PersonalHostKey::new("personal", "owner@example.test").unwrap(),
+                    host: PersonalHostKey::new(
+                        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "owner@example.test",
+                        "personal",
+                    )
+                    .unwrap(),
                     signed_in_email: "owner@example.test".into(),
                     application: "application".into(),
                     audience: "audience".into(),

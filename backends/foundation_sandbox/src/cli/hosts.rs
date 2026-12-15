@@ -309,7 +309,9 @@ fn endpoint_label(endpoint: &HostEndpoint) -> String {
         HostEndpoint::CloudflareAccess { url } | HostEndpoint::CloudflarePersonal { url, .. } => {
             (url, "Access Managed OAuth")
         }
-        HostEndpoint::Cloudflare { url } | HostEndpoint::Https { url, .. } => (url, "HTTPS bearer"),
+        HostEndpoint::Cloudflare { url }
+        | HostEndpoint::CloudflareToken { url, .. }
+        | HostEndpoint::Https { url, .. } => (url, "HTTPS bearer"),
         HostEndpoint::HttpsMtls { url, .. } => (url, "HTTPS mTLS"),
         HostEndpoint::WireGuard { address, port } => return format!("{address}:{port} WireGuard"),
         HostEndpoint::WireGuardTls { route, trust } => {
@@ -464,6 +466,7 @@ pub async fn register(
                 args.with_cf_access,
                 args.token_file,
                 args.login_timeout,
+                None,
                 limits,
             )
             .await
@@ -565,6 +568,7 @@ pub(super) async fn register_cloudflare(
     with_cf_access: bool,
     token_file: Option<PathBuf>,
     login_timeout: u64,
+    expected_host: Option<&crate::shared::personal_host::PersonalHostKey>,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
     crate::host_client::https::verify_https_endpoint(&endpoint)?;
@@ -583,7 +587,13 @@ pub(super) async fn register_cloudflare(
             let token = load_token(&ctx, &token_file, &limits).await?;
             let files = host_files(&ctx).await?;
             return crate::host_client::https::register_cloudflare_token_host(
-                ctx, files, name, endpoint, token, limits,
+                ctx,
+                files,
+                name,
+                endpoint,
+                token,
+                expected_host,
+                limits,
             )
             .await;
         }
@@ -604,13 +614,36 @@ pub(super) async fn register_cloudflare(
         let session =
             connect_cloudflare_host(ctx.clone(), http, &endpoint, grant.access(), limits.clone())
                 .await?;
+        let observed = session
+            .probe
+            .personal_host
+            .as_ref()
+            .ok_or(NamedHostError::HostIdentityMissing)?;
+        if expected_host.is_some_and(|expected| expected != observed) {
+            return Err(NamedHostError::HostIdentityChanged { name });
+        }
         ManagedAccessCredentials::native(&ctx, files, &limits)
-            .register(&registry, name, endpoint, session.identity, grant)
+            .register(
+                &registry,
+                name,
+                endpoint,
+                session.identity,
+                observed,
+                expected_host.is_some(),
+                grant,
+            )
             .await
     }
     #[cfg(not(feature = "native-lan"))]
     {
-        let _ = (ctx, with_cf_access, token_file, login_timeout, limits);
+        let _ = (
+            ctx,
+            with_cf_access,
+            token_file,
+            login_timeout,
+            expected_host,
+            limits,
+        );
         Err(NamedHostError::AccessEnrollmentRequired)
     }
 }
@@ -631,19 +664,26 @@ pub(super) async fn register_cloudflare_with_token(
     name: HostName,
     endpoint: String,
     token: crate::shared::Secret,
+    host: &crate::shared::personal_host::PersonalHostKey,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
     #[cfg(feature = "native-lan")]
     {
         let files = host_files(&ctx).await?;
         crate::host_client::https::register_cloudflare_token_host(
-            ctx, files, name, endpoint, token, limits,
+            ctx,
+            files,
+            name,
+            endpoint,
+            token,
+            Some(host),
+            limits,
         )
         .await
     }
     #[cfg(not(feature = "native-lan"))]
     {
-        let _ = (ctx, name, endpoint, token, limits);
+        let _ = (ctx, name, endpoint, token, host, limits);
         Err(NamedHostError::AccessEnrollmentRequired)
     }
 }
@@ -661,6 +701,7 @@ impl CloudflareRegistration {
             self.with_cf_access,
             self.token_file,
             self.login_timeout,
+            None,
             limits,
         )
         .await
@@ -987,21 +1028,48 @@ impl HostTransport for NativeHostTransport {
         match endpoint {
             HostEndpoint::Cloudflare { .. } => Err(NamedHostError::AccessEnrollmentRequired),
             HostEndpoint::CloudflareAccess { .. } => Err(NamedHostError::PersonalSignInRequired),
-            HostEndpoint::CloudflarePersonal { url, .. } => {
+            HostEndpoint::CloudflareToken { url, host } => {
                 let http = HttpClientBuilder::new()
                     .expect_continue(false)
                     .default_header("User-Agent", crate::host_client::CLOUDFLARE_USER_AGENT)
                     .max_redirects(0)
                     .read_timeout(self.limits.rpc_timeout)
                     .build();
-                connect_cloudflare_host(
+                let session = crate::host_client::https::connect_https_host(
                     self.ctx.clone(),
                     http,
                     url,
                     credential,
                     self.limits.clone(),
                 )
-                .await
+                .await?;
+                if session.probe.personal_host.as_ref() != Some(host) {
+                    return Err(NamedHostError::HostIdentityMissing);
+                }
+                Ok(session)
+            }
+            HostEndpoint::CloudflarePersonal {
+                url,
+                session: expected,
+            } => {
+                let http = HttpClientBuilder::new()
+                    .expect_continue(false)
+                    .default_header("User-Agent", crate::host_client::CLOUDFLARE_USER_AGENT)
+                    .max_redirects(0)
+                    .read_timeout(self.limits.rpc_timeout)
+                    .build();
+                let session = connect_cloudflare_host(
+                    self.ctx.clone(),
+                    http,
+                    url,
+                    credential,
+                    self.limits.clone(),
+                )
+                .await?;
+                if session.probe.personal_host.as_ref() != Some(&expected.host) {
+                    return Err(NamedHostError::HostIdentityMissing);
+                }
+                Ok(session)
             }
             #[cfg(feature = "native-lan")]
             HostEndpoint::Https { url, ca_pem } => {

@@ -81,12 +81,12 @@ impl HttpClient for Authority {
                 if self.owner_session {
                     (
                         Status::OK,
-                        r#"{"host":{"name":"personal","owner":"owner@example.test"},"signed_in_email":"owner@example.test","application":"stable-app","audience":"audience"}"#,
+                        r#"{"host":{"version":2,"account":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"personal","owner":"owner@example.test"},"signed_in_email":"owner@example.test","application":"stable-app","audience":"audience"}"#,
                     )
                 } else {
                     (
                         Status::OK,
-                        r#"{"host":{"name":"personal","owner":"owner@example.test"},"signed_in_email":"member@example.test","application":"stable-app","audience":"audience"}"#,
+                        r#"{"host":{"version":2,"account":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"personal","owner":"owner@example.test"},"signed_in_email":"member@example.test","application":"stable-app","audience":"audience"}"#,
                     )
                 }
             }

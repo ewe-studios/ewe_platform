@@ -24,6 +24,11 @@ pub(super) async fn handle(request: Request, env: Env) -> worker::Result<Respons
         return super::connect_error_response(&request, &[], SandboxError::Unauthorized);
     };
 
+    use foundation_sandbox::shared::personal_host::PersonalHostSession;
+    let Ok(host) = super::personal_host_key(&env) else {
+        return Response::error("the deployment has no verified owner binding", 503);
+    };
+
     if request.path() == foundation_sandbox::shared::personal_host::GRANT_PATH {
         return foundation_sandbox::cloudflare::grants::forward(
             &env,
@@ -34,20 +39,14 @@ pub(super) async fn handle(request: Request, env: Env) -> worker::Result<Respons
         .await;
     }
     if request.path() == foundation_sandbox::shared::personal_host::SESSION_PATH {
-        use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
         if request.method() != worker::Method::Get {
             return Response::error("use GET to read the session identity", 405);
         }
-        let (Ok(name), Ok(owner), Ok(application), Ok(audience)) = (
-            env.var("EWE_SANDBOX_HOST_NAME"),
-            env.var("EWE_SANDBOX_OWNER_EMAIL"),
+        let (Ok(application), Ok(audience)) = (
             env.var("EWE_SANDBOX_ACCESS_APPLICATION"),
             env.var("EWE_SANDBOX_ACCESS_AUDIENCE"),
         ) else {
             return Response::error("the deployment has no verified owner binding", 503);
-        };
-        let Ok(host) = PersonalHostKey::new(&name.to_string(), &owner.to_string()) else {
-            return Response::error("the deployment has an invalid owner binding", 503);
         };
         let mut response = Response::from_json(&PersonalHostSession {
             host,
@@ -73,23 +72,22 @@ pub(super) async fn handle(request: Request, env: Env) -> worker::Result<Respons
     for name in private {
         headers.delete(&name)?;
     }
-    let owner = match env.var("EWE_SANDBOX_OWNER_EMAIL") {
-        Ok(email) if email.to_string().eq_ignore_ascii_case(&user.email) => {
-            let AuthMethod::Jwt { issuer } = &user.principal.method else {
-                return super::connect_error_response(&request, &[], SandboxError::Unauthorized);
-            };
-            let project = env
-                .var(HOST_IDENTITY_BINDING)?
-                .to_string()
-                .parse::<HostIdentity>()
-                .map_err(|error| worker::Error::RustError(error.to_string()))?;
-            Some(WorkloadOwner::from_access(
-                project,
-                issuer,
-                &user.principal.subject,
-            ))
-        }
-        _ => None,
+    let owner = if host.owner().eq_ignore_ascii_case(&user.email) {
+        let AuthMethod::Jwt { issuer } = &user.principal.method else {
+            return super::connect_error_response(&request, &[], SandboxError::Unauthorized);
+        };
+        let project = env
+            .var(HOST_IDENTITY_BINDING)?
+            .to_string()
+            .parse::<HostIdentity>()
+            .map_err(|error| worker::Error::RustError(error.to_string()))?;
+        Some(WorkloadOwner::from_access(
+            project,
+            issuer,
+            &user.principal.subject,
+        ))
+    } else {
+        None
     };
     super::handle_authorized(request, env, owner.as_ref()).await
 }

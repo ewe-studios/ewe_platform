@@ -534,6 +534,7 @@ impl SandboxService for ControlService {
         Ok(Response::new(ProbeResponse {
             reports,
             host_identity: self.host_identity.clone(),
+            personal_host: None,
             guest_arch: self.guest_arch,
         }))
     }
