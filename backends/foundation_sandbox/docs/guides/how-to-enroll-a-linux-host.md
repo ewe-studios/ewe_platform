@@ -1,6 +1,7 @@
 # How to enroll a Linux host
 
-Use a matching preview operator on Linux and macOS. Install Docker Engine on the Linux host.
+Use matching preview operators on the Linux host and your macOS or Windows client.
+Install Docker Engine on the Linux host.
 Let only your client reach the chosen port.
 
 ## Linux host terminal
@@ -41,6 +42,28 @@ For a complete named Docker run, follow [Run Docker and Firecracker from one Mac
 Stop any sandboxes you start. Press Ctrl-C in the Linux terminal to stop the control plane.
 
 See the [acceptance record](README.md#named-linux-hosts) for registration and rejection checks.
+
+## Windows client
+
+Use a verified Windows preview package and an authorized Secure Shell (SSH) route to the Linux execution account.
+Start the Linux host as described above. Set the endpoint to the address that Windows can reach.
+In PowerShell, set the extracted operator path and replace the example endpoint and SSH destination.
+
+```powershell
+$Operator = 'C:/sandbox/bin/ewe_sandbox.exe'
+ssh -T operator@linux-host.example 'ewe_sandbox invite --endpoint https://192.0.2.24:7070' |
+  & $Operator hosts add linux-host
+& $Operator list --host linux-host
+& $Operator create --host linux-host --name windows-check --driver docker --image alpine:3.22
+& $Operator exec --name windows-check -- /bin/echo 'windows client connected'
+& $Operator stop --name windows-check
+& $Operator list --host linux-host
+```
+
+Keep the invitation in the pipe. The registered client stores the verified host identity and its private credential.
+The command prints `windows client connected`. The final List omits `windows-check`.
+For a remote installation check, use the execution account's approved authenticated transport.
+[Native Windows verification](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification)
 
 ## Verify two hosts that use the same sandbox name
 

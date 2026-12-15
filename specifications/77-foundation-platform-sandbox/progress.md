@@ -2480,3 +2480,14 @@ The readiness handshake passes on source `dc27cde5182d2467da1f211872ab5bf4d7ffb6
 The named test confirms operator `SIGKILL`, reattachment to both guest identifiers, the first guest stop, and continued service from the second guest.
 The sandbox step reports 469 passed and 0 failed on hosted Linux AMD64.
 The guide's manual commands were not run separately. Issue #1580 remains open pending master verification.
+
+## Firecracker restart verification on master
+
+Master `b22af4aa4e412f4ad192b508faf9920f9029457f` contains pull request #2361.
+The [master sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566462/job/152195444757) passes 469 tests.
+The published-service test restores both original guest identifiers and checks both service replies.
+It releases the first guest's port. The second service still replies.
+GitHub closes [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580).
+
+The [downloaded demo job](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566462/job/152206505352) still fails guest Domain Name System (DNS) resolution.
+[#2428](https://github.com/ewe-studios/ewe_platform/issues/2428) tracks that failure.
