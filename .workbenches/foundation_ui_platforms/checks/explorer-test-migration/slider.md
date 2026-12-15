@@ -41,7 +41,7 @@ cargo test --locked -p component_explorer --test desktop_headless --features des
 
 Discovery lists 53 acceptance cases per delivery and two desktop integration cases per delivery.
 On [Dark Tower](linux.md), all 110 revised cases pass and reject their controlled wrong results at the expected assertions.
-The revised Mac run remains in progress. The original module stays registered until it passes.
+On the Mac, all 110 revised cases pass in 630.75 seconds.
 
 ## Controlled wrong observations
 

@@ -28,6 +28,7 @@ This is about 7.3 processor seconds per case.
 At that rate, one serialized run would take about 122 minutes.
 This estimate uses processor time across the processes.
 The hosted runner needs a timing result to establish whether it reaches the job limit.
+[Issue 2519](https://github.com/ewe-studios/ewe_platform/issues/2519) tracks the hosted job time limit.
 
 ## Review boundaries
 
@@ -335,21 +336,15 @@ It runs the simulated desktop integration tests in a separate module.
 
 ## slider_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`default_and_range_respect_steps_and_coincident_endpoints`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs#L56) | [11](../../stories/11-slider/STORY.md) | Both | **A** Default and range respect steps and coincident endpoints |
-| [`reversed_capacity_duration_and_temperature_keep_separate_values`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs#L85) | [11](../../stories/11-slider/STORY.md) | Both | **A** Reversed capacity duration and temperature keep separate values |
-| [`speed_and_output_map_track_positions_and_boundaries`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs#L113) | [11](../../stories/11-slider/STORY.md) | Both | **A** Speed and output map track positions and boundaries |
-| [`color_channels_are_vertical_and_copy_the_latest_color`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs#L140) | [11](../../stories/11-slider/STORY.md) | Both | **A** Color channels are vertical and copy the latest color. **I** bounds or layout, host effect or error data |
-| [`options_lock_all_channels_without_changing_their_values`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs#L177) | [11](../../stories/11-slider/STORY.md) | Both | **A** Options lock all channels without changing their values. **I** rendered accessibility attributes |
-| [`speed_preview_and_detail_share_the_same_value`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs#L236) | [11](../../stories/11-slider/STORY.md) | Both | **A** Speed preview and detail share the same value |
+The [Slider migration record](slider.md) maps the original tests.
+The desktop headless runner discovers Local and in-process Server scenarios separately.
+It runs the simulated desktop integration tests in a separate module.
 
 ## stepper_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`stepper_groups_keep_independent_choices_across_orientation_and_disabled_input`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/stepper_review.rs#L62) | [13](../../stories/13-stepper/STORY.md) | Both | **A** Stepper groups keep independent choices across orientation and disabled input. **I** bounds or layout |
-| [`stepper_sizes_keep_the_current_step_at_both_widths`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/stepper_review.rs#L120) | [13](../../stories/13-stepper/STORY.md) | Both | **A** Stepper sizes keep the current step |
+The [Stepper migration record](stepper.md) maps the original tests.
+The desktop headless runner discovers Local and in-process Server scenarios separately.
+It runs the simulated desktop integration tests in a separate module.
 
 ## Switch
 

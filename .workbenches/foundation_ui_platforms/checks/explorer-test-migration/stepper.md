@@ -49,7 +49,7 @@ cargo test --locked -p component_explorer --test desktop_headless --features des
 Discovery lists 58 acceptance cases and two renderer tests.
 The Stepper story coverage check reports zero problems.
 On [Dark Tower](linux.md), all 60 revised cases pass and reject their controlled wrong results at the expected assertions.
-The revised Mac run remains in progress. The original module stays registered until it passes.
+On the Mac, all 60 revised cases pass in 428.17 seconds.
 
 Rerun the clean Stepper acceptance and renderer filters in both delivery modes.
 Rerun the controlled wrong observations after the active When in each case.

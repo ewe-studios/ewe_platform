@@ -44,7 +44,6 @@ mod simulated_radio;
 mod sample_outcomes;
 mod sample_routes;
 mod settings_forms;
-mod slider_review;
 #[path = "../acceptance/controls/slider/mod.rs"]
 mod slider;
 #[path = "../integration/panels/slider_simulated_desktop.rs"]
@@ -58,7 +57,6 @@ mod simulated_avatar;
 mod simulated_badge;
 #[path = "../infra/simulated_progress.rs"]
 mod simulated_progress;
-mod stepper_review;
 #[path = "../acceptance/controls/stepper/mod.rs"]
 mod stepper;
 #[path = "../integration/panels/stepper_simulated_desktop.rs"]

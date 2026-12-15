@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 206,
+  "revision": 209,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1310,9 +1310,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Separate Stepper behavior from renderer checks in both simulated modes. Preserve all original outcomes for story 13.",
-      "status": "verifying",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1426,9 +1426,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Separate slider acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 11.",
-      "status": "verifying",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1573,7 +1573,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 39,
+    "revision": 40,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1608,9 +1608,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 86,
-    "last_event": 38,
-    "reviewed_through": 38,
+    "sequence": 88,
+    "last_event": 40,
+    "reviewed_through": 40,
     "remaining_work": "ready",
     "events": []
   }

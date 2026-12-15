@@ -583,3 +583,7 @@ Each shared scenario runs in Local and in-process Server modes.
 The final Tabs renderer check also passes and rejects the incorrect label.
 Mac verification passes for Checkbox, Radio and Toggle. Stepper, Slider and Tabs remain in progress.
 [Issue 2519](https://github.com/ewe-studios/ewe_platform/issues/2519) tracks the hosted job time limit.
+
+[Slider](checks/explorer-test-migration/slider.md) passes 110 revised cases on Mac and Linux.
+[Stepper](checks/explorer-test-migration/stepper.md) passes 60 revised cases on both hosts.
+All 170 controlled errors fail as expected on Linux. The eight original tests now have verified replacements.

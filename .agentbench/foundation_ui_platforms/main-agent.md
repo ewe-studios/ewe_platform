@@ -204,3 +204,7 @@ Linux verifies the revised cases and all 655 controlled errors. Mac passes Check
 ## 39 · active
 
 Checkbox, Radio and Toggle meet their migration checks. Linux validates the revised Slider, Stepper and Tabs checks. Keep their originals while the Mac completes verification. Issue 2519 tracks hosted runtime risk.
+
+## 40 · active
+
+Slider and Stepper pass on both hosts. Linux rejects every controlled error. Retire eight originals and keep the Tabs originals until Mac verification finishes.
