@@ -2928,3 +2928,9 @@ The block reader now streams the selected range through the database adapter.
 The locked WebAssembly check passes. No lock file changes.
 The first local Worker build exceeds the readiness deadline. The completed build passes the Wrangler check in 13.12 seconds.
 The check covers conditional writes, repeated writes, exact ranges, missing objects, short ranges and database readback.
+
+## Worker readiness on 16 December 2026
+
+The durable storage check builds the locked Worker before measuring readiness.
+The local Worker test passes in 24.46 seconds after this step. The shell syntax check passes.
+[Issue 2548](https://github.com/ewe-studios/ewe_platform/issues/2548) records the initial timeout.

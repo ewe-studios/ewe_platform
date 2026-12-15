@@ -1979,3 +1979,8 @@ Check each child digest in the remote image index after upload.
 The Cloudflare object metadata does not carry the response body.
 Use the object body stream after checking for a missing object.
 Limit the stream to the requested length. Report a short range separately from a missing object.
+
+## Worker startup time
+
+The original timeout also measured the first optimized compilation.
+Prepare the Worker before the test starts. Keep the runtime readiness deadline unchanged.
