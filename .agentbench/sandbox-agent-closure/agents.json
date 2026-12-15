@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 103,
+  "revision": 105,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -464,9 +464,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify the approved personal deployment checks for 2462 and identify remaining acceptance work on the integrated revision.",
-      "status": "verifying",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -587,10 +587,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 41,
-    "last_event": 19,
-    "reviewed_through": 19,
-    "remaining_work": "ready",
+    "sequence": 42,
+    "last_event": 20,
+    "reviewed_through": 20,
+    "remaining_work": "blocked",
     "events": []
   },
   "main_agent": {
@@ -600,7 +600,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 18,
+    "revision": 19,
     "resume_required": true,
     "pending": false,
     "history": [

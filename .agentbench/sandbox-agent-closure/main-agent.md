@@ -82,3 +82,7 @@ Ten closure workers start in groups. The additional cleanup worker finishes. All
 ## 18 · active
 
 All four physical driver combinations have evidence. GitHub confirms 1561 is closed. The corrected register lists 70 open and 168 closed issues. The records worker verifies 25 links. Seven closure assignments finish. Two need hosted inputs. The deployment worker runs the remaining local tests.
+
+## 19 · active
+
+All 39 deployment checks pass on Apple Silicon at f683d88bf. Eight of ten closure assignments finish. Two require hosted evidence. No product implementation runs in this group. Issue 2462 still needs concurrent creation, separate token values and live acceptance. The next implementation decision concerns concurrent creation. Keep both pull requests open.
