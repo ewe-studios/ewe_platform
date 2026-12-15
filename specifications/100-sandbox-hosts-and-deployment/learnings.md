@@ -9,7 +9,16 @@ The Cloudflare account-owner-plane key remains account-first and versioned.
 Same paths and names remain isolated when owner or account differs.
 On restart, each side must reopen through the saved verified identity.
 Provider-owned roots prevent a caller from selecting another identity's files.
-The final crate location, exact Rust signatures, and item 10 lifecycle sequence remain open.
+Each host type's manager owns whether it stages or streams and its ordering, recovery, and cleanup.
+The generic pairing contract has no universal deployment workflow.
+The owner selected `foundation_storage` for the backend-neutral generic contract.
+Sandbox and AgentRPC adapters wrap `foundation_db` and `foundation_nativeapis` capabilities.
+They reuse `foundation_vfs` traits and extend reusable foundation capabilities when needed.
+Keep concrete dependencies outside the generic core to prevent cycles.
+Apply the same identity isolation tests to service adapters.
+Do not claim that every adapter streams. Test bounded streaming for selected streaming adapters.
+Sandbox and AgentRPC can use the generic contract with separate keys, repositories, and orchestration.
+AgentRPC's precise key and exact Rust signatures remain open.
 
 ## Cloudflare owner key decision (2026-12-15)
 

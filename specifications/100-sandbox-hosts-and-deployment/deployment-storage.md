@@ -21,7 +21,8 @@ A local host alias selects an identity. It is not the identity key.
 
 ## Contract
 
-`DeploymentManager` exposes these provider selections:
+Each service or host type uses a `DeploymentManager` to select stores for its verified identity.
+Its applicable provider selections include:
 
 ```rust
 get_cloudflare_store(...)
@@ -32,7 +33,10 @@ get_remote_store(...)
 Each `DeploymentStoreProvider` declares an associated typed `Key`.
 The provider uses that key to return a paired repository and VFS.
 Both parts belong to the same verified identity.
-The plan does not select the final crate location or Rust method signatures.
+The generic contract lives in `foundation_storage`.
+Its core remains independent of concrete storage backends.
+It defines provider and paired-store contracts, not host lifecycle operations.
+Exact Rust method signatures remain open.
 
 The client and control plane use the same provider contract.
 They open separate data stores for their roles.
@@ -40,8 +44,17 @@ The client stores its registrations, routes, and credential references locally.
 The control plane stores its own deployment and guest records.
 Neither side opens the other side's filesystem.
 
-Reuse existing repository, database, key-value, credential, and VFS traits.
-Implement only the provider adapters and sandbox-specific storage behavior.
+Sandbox and AgentRPC can use this generic contract.
+Each service defines its own verified key, repository, and orchestration.
+The shared contract does not imply shared data.
+AgentRPC's precise identity key remains open.
+
+Prefer reusable capabilities from `foundation_db` and `foundation_nativeapis`.
+Reuse `foundation_vfs` traits. Extend these crates when a reusable capability is missing.
+Sandbox and AgentRPC adapters wrap those capabilities to implement `foundation_storage` interfaces.
+Use a custom service adapter only when an existing capability does not fit.
+Keep the generic core backend-neutral. Do not require a concrete backend or create a dependency cycle.
+Apply the same identity isolation tests to every adapter.
 Provider configuration selects storage roots. Callers do not pass roots.
 The provider fails when the selected identity cannot open its store.
 It never falls back to a global store, another identity, or an arbitrary caller path.
@@ -72,6 +85,26 @@ The alias resolves to one verified identity before the provider opens storage.
 The repository holds typed records. The VFS holds files for the same identity.
 Existing domain keys continue to identify guests, names, and artifacts inside that identity.
 The provider keeps the identity boundary outside caller-controlled paths.
+
+```mermaid
+flowchart LR
+    SA[Sandbox managers and adapters] --> FS[foundation_storage interfaces]
+    AA[AgentRPC managers and adapters] --> FS
+    SA --> DB[foundation_db capabilities]
+    SA --> NV[foundation_nativeapis capabilities]
+    SA --> VF[foundation_vfs traits]
+    AA --> DB
+    AA --> NV
+    AA --> VF
+```
+
+The service managers and adapters depend on the generic contract and existing capabilities.
+The generic contract does not depend on a service or concrete backend.
+
+Each host type's deployment manager coordinates its paired repository and VFS.
+That manager chooses whether to stage files first or stream them directly.
+It owns operation order, recovery, and cleanup for its host type.
+The generic pairing contract does not define one deployment workflow.
 
 ## Isolation examples
 
@@ -124,10 +157,17 @@ Scenario: Reject an unresolved identity
   Given a saved alias has no verified provider identity
   When the manager requests a store
   Then the provider returns an error before reading or writing data
+
+Scenario: Stream a large project artifact through selected adapters
+  Given the host manager selects adapters that support streaming
+  And the project artifact exceeds the configured transfer bound
+  When the manager deploys the project
+  Then the selected adapters consume bounded chunks without buffering the whole artifact
+  And the manager follows that host type's recovery and cleanup rules
 ```
 
 ## Boundaries left for a later plan
 
-This plan does not choose the final crate location or exact Rust signatures.
-It also does not choose the item 10 lifecycle sequence.
-Do not start runtime implementation until those decisions receive owner approval.
+This plan does not choose exact Rust signatures.
+The host type's manager owns its staging or streaming choice and lifecycle rules.
+Do not claim that every adapter streams. Verify bounded streaming for selected streaming adapters.

@@ -64,16 +64,28 @@ Reuse the existing deployment provider and project plans for infrastructure chan
 
 ### Deployment storage contract
 
-Use one `DeploymentManager` to select a store for each deployment identity.
-It exposes `get_cloudflare_store`, `get_local_store`, and `get_remote_store`.
+Each service or host type uses a `DeploymentManager` to select stores for its verified deployment identity.
+The manager exposes `get_cloudflare_store`, `get_local_store`, and `get_remote_store` where those providers apply.
 Each `DeploymentStoreProvider` has an associated typed `Key` and returns one paired repository and virtual filesystem (VFS).
 The key carries the verified identity. For Cloudflare, it uses the account-first key defined below.
 The repository and VFS use the same key and remain isolated from other identities.
 The client and control plane use the same provider contract. They use separate data stores.
-Reuse the existing repository, storage, and VFS traits. Do not add parallel storage traits.
+Define the generic provider and paired-store contract in `foundation_storage`.
+Keep deployment operations out of that generic contract.
+Prefer reusable capabilities from `foundation_db` and `foundation_nativeapis`, and reuse `foundation_vfs` traits.
+Extend those crates when a reusable capability is missing.
+Sandbox and AgentRPC adapters wrap those capabilities to implement the `foundation_storage` interfaces.
+Keep the core backend-neutral. Do not require a concrete backend or create a dependency cycle.
+Apply the same isolation tests to each adapter.
 Provider-owned configuration selects storage roots. Callers cannot choose arbitrary roots.
 Do not fall back to a global store or another identity's store.
 Store secrets through the existing scoped credential store. Discovery keeps only a local alias and verified identity.
+Each host type's deployment manager coordinates its paired repository and VFS.
+That manager chooses whether files are staged first or streamed directly.
+It owns operation order, recovery, and cleanup for its host type.
+The generic pairing contract defines no universal deployment workflow.
+Sandbox and AgentRPC can use this contract. Each service defines its own verified keys, repositories, and orchestration.
+The shared contract does not imply shared data. AgentRPC's precise key remains open.
 
 ```mermaid
 flowchart LR

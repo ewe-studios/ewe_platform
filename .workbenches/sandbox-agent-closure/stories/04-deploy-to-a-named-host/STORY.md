@@ -69,6 +69,15 @@ Alice and Bob can both use `dev` and `web/config.toml` without sharing data.
 Alice can also use `dev` in another account without sharing data.
 After restart, each side opens its existing store through the saved verified identity.
 An unresolved identity fails before a store reads or writes data.
+Each host type's manager chooses staging or streaming and owns its operation order, recovery, and cleanup.
+The generic pairing contract does not impose one workflow on every host.
+Project streaming acceptance checks bounded chunks for selected streaming adapters.
+It does not claim that every adapter streams.
+Sandbox and AgentRPC may use the contract with separate keys, repositories, and orchestration.
+They do not share data by using the same abstraction.
+The generic contract lives in backend-neutral `foundation_storage`.
+Each service adapts existing database and filesystem capabilities to that contract.
+The adapters reuse `foundation_vfs` traits without requiring a concrete backend in the core.
 
 [Deployment storage plan](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md)
 

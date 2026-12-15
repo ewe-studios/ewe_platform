@@ -11,11 +11,16 @@ Runtime implementation and acceptance remain pending under issue #2462.
 ## Deployment storage architecture plan (2026-12-15)
 
 The owner approved one storage contract for local, Cloudflare, and remote deployments.
-The plan defines `DeploymentManager` and typed `DeploymentStoreProvider` selection.
+The plan defines host-specific `DeploymentManager` selection and typed `DeploymentStoreProvider` pairing.
 Each verified identity receives a paired repository and virtual filesystem.
 The client and control plane use separate data stores under the same contract.
-The plan includes equal-path isolation and restart acceptance.
-Runtime implementation, final crate location, exact Rust signatures, and lifecycle sequence remain undecided.
+Each host manager owns its staging or streaming choice, operation order, recovery, and cleanup.
+The plan includes equal-path isolation, restart, and selected-adapter bounded-streaming acceptance.
+The owner selected `foundation_storage` for the generic contract.
+Sandbox and AgentRPC adapters use capabilities from `foundation_db` and `foundation_nativeapis` and reuse `foundation_vfs` traits.
+The generic core stays backend-neutral without a dependency cycle or required concrete backend.
+Sandbox and AgentRPC can use the contract with separate keys, repositories, and orchestration.
+AgentRPC's precise key and exact Rust signatures remain open. Runtime implementation remains pending.
 
 [Deployment storage plan](deployment-storage.md)
 
