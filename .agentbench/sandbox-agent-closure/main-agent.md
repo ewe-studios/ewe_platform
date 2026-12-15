@@ -1,10 +1,8 @@
 # main-agent
 
+Worktree: .worktrees/sandbox-workstream
+
 Workbench: sandbox-agent-closure
-
-**Worktree** `ewe_platform`
-
-**Checkout path** `.`
 
 Keep the shared records in `.agentbench/sandbox-agent-closure/` at the root of this checkout.
 Record each worker’s worktree name and relative path when you assign or move the worker.
@@ -44,3 +42,15 @@ The coordinator uses ewe_platform. The shared sandbox checkout is .worktrees/san
 ## 8 · active
 
 All 39 deployment tests pass on macOS. The integration owner publishes the verified files from sandbox-workstream. The branch remains integration/sandbox-agent-closure. Each worker record uses the new checkout path.
+
+## 9 · active
+
+Resume in codex. Check previous assignments before replacing workers.
+
+## 10 · active
+
+Resume in codex. Check previous assignments before replacing workers.
+
+## 11 · active
+
+The owner requests matching names and a separate agentbench pull request. Local sandbox-workstream tracks origin/integration/sandbox-agent-closure for pull request 2492. The restart checks and all 19 tool hashes pass. The publication worker prepares both branches. The cleanup worker checks Dark Tower. Ten closure assignments follow publication. Issue 2076 still needs matching release artifacts.

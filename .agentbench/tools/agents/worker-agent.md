@@ -39,7 +39,8 @@ Record the approval in your task report and handover.
 ## Use the assigned worktree
 
 A worktree is a checkout of the project. Work in the one existing checkout that the main agent assigns.
-Projects that use a worktree directory normally keep it at `[project]/.worktrees/[worktree]`.
+In letsagent, use only a linked checkout at `[project]/.worktrees/<name>`. The Git branch must be exactly `<name>`.
+Never use the primary checkout or `master`. Follow these rules after cloning too.
 Keep the task, tests, fixes, diagnostics, temporary files and follow-up work in that checkout.
 Coordinate edits to shared files with the main agent before changing them.
 Get explicit owner approval before creating another checkout.
@@ -68,12 +69,17 @@ Collect all child handovers before your own handover.
 
 Use these steps when letsagent manages the workbench.
 
-1. Read your assignment in `.agentbench/<workbench>/workers/<name>.md`.
+1. Read `.agentbench/<workbench>/workers/<name>.md` in the main agent's checkout. Check its `Worktree` field against your assigned directory.
 2. Check your name and parent in `agents.json`. Use your name as the parent of workers you supervise.
 3. Review your record after edits, checks, discussions and assignments.
 4. Before answering, record changes with `checkpoint` or give one [state writer](state-writer.md) the full update.
 5. Verify the local update. If the writer fails, reread your record and resolve the missing update.
 6. Use `checkpoint --current` if nothing changes. Never commit for a reminder.
+
+From a sibling checkout root, run the main agent's tool with a relative path such as `../gallery/.agentbench/tools/letsagent.py`.
+Stay in your own checkout. Omit `--root`. Use the supplied main session identifier and your registered name.
+If the product cannot load hooks here, run `checkpoint` explicitly.
+Report a missing or conflicting route to the main agent. Never create a second registry or update an old local copy.
 
 Include decisions, completed work, evidence, outstanding questions, blockers and the next action.
 Keep credentials and private conversations out of your record.
@@ -82,7 +88,9 @@ Finish supervised assignments before reporting `completed`. Supply verification 
 
 Report a new blocker or completion immediately to your supervisor and the main agent.
 Include the evidence, record path and any `relay` message from the checkpoint.
-Ask the main agent to verify the results and assign ready work to idle agents.
+For the checklist in each current reminder, give the main agent a short update. Report your progress, blockers, actions and availability. Include stopped or paused child assignments.
+Honor owner stops and holds. Continue independent approved work. Leave completed assignments closed.
+Give the main agent any upstream commit or pull request link for verification.
 Only the main agent can acknowledge the review. A handover alone does not confirm acceptance.
 
 On `stop`, finish the work or report the blocker.

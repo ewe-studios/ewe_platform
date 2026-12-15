@@ -15,28 +15,15 @@ import time
 import events
 import registry
 import scheduler
+import routing
 
 BACKENDS = ("auto", "native", "system", "cron", "launchd", "windows")
 MAIN_HOOKS = ("SessionStart", "UserPromptSubmit", "PostToolUse")
-CURRENT_CHECK_INSTRUCTIONS = (
-    "Ignore expired or duplicate checks. For a current check, review every worker. "
-    "Only independent, approved work is ready. "
-    "Remember to check every agent. Do not leave any agent idle while approved work is ready. "
-    "Assign ready work to each idle agent now. Assign only approved work. "
-    "Resume tasks whose blockers have cleared. Respect owner holds. Avoid duplicate starts. "
-    "Preserve completed tasks. Use one owner for each shared file or overlapping edit. "
-    "Wait for required owner input before restarting blocked work."
-)
-CHECKLIST = (
-    "Private coordination check. Am I coordinating and discussing architecture with the owner? "
-    + CURRENT_CHECK_INSTRUCTIONS + " "
-    "Run independent assignments in parallel. Which agents have pending work? "
-    "Check progress and resolve blockers. "
-    "If no approved work remains, collect handovers and release finished workers. "
-    "Am I doing worker tasks myself? Delegate them unless the owner specifically asks me to perform them. "
-    "Which available model meets each assignment's quality requirements at the lowest practical cost? "
-    "Check skills and reasoning needs. Consider DeepSeek-Flash for simple work only if available and suitable. "
-    "Use the available model when only one exists."
+CHECKLIST = events.CHECKLIST
+RECEIPT_GUIDANCE = (
+    "For a current check, follow the checklist and continue coordinating approved work. "
+    "For an early, expired or duplicate check, ignore only this reminder. "
+    "Continue the current approved task unless the owner puts it on hold or stops it."
 )
 
 
@@ -80,8 +67,8 @@ def _request(state: dict) -> str:
     deadline = datetime.fromtimestamp(state["deadline"]).astimezone().isoformat()
     return (f"{tool}. Check for this key first. Create one cancellable job in this session. "
             f"Schedule one run at or just after {deadline} (recurring=false). Use this private prompt: "
-            f"Run python3 -B .agentbench/tools/letsagent.py reminder-tick --key {state['key']} "
-            "and follow only the returned current checklist and next timer request. "
+            f"Run `python3 -B .agentbench/tools/letsagent.py reminder-tick --key {state['key']}`. "
+            f"{RECEIPT_GUIDANCE} For a current result, also follow the next timer request. "
             f"Verify the identifier in the job list. Run {_native_command(state)} confirm --job-id ID. "
             f"If this deadline is unsupported, run {_native_command(state)} enable --scheduler system.")
 
@@ -206,7 +193,7 @@ def _deliver(data: dict, state: dict) -> str:
     if not outstanding:
         return CHECKLIST
     state["notified"] = outstanding[-1]["number"]
-    return events.message(data) + " " + CHECKLIST
+    return events.message(data)
 
 
 def _submit(root: Path, state: dict) -> str:
@@ -277,9 +264,8 @@ def _queue(root: Path, thread: str, binary: str | None, key: str) -> bool:
     if not re.fullmatch(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", thread):
         return False
     try:
-        prompt = ("Private coordination check. Run python3 -B .agentbench/tools/letsagent.py "
-                  f"reminder-tick --key {key} --ack. Follow only a current checklist. "
-                  + CURRENT_CHECK_INSTRUCTIONS)
+        prompt = ("Coordination check. Run `python3 -B .agentbench/tools/letsagent.py "
+                  f"reminder-tick --key {key} --ack`. {RECEIPT_GUIDANCE}")
         result = subprocess.run([binary, "queue", "--thread", thread, "--message", prompt],
                                 cwd=root, capture_output=True, timeout=15)
         return result.returncode == 0
@@ -290,6 +276,7 @@ def _queue(root: Path, thread: str, binary: str | None, key: str) -> bool:
 def _tick(root: Path, path: Path, state: dict, ack: bool) -> dict:
     try:
         data = registry.load(root, state["workbench"])
+        routing.verify(root, data)
     except FileNotFoundError:
         data = None
     if (not data or state["owner"] != _owner(data) or not _needed(data, state)
@@ -322,7 +309,8 @@ def _tick(root: Path, path: Path, state: dict, ack: bool) -> dict:
         state["timed"] = True
         result = dict(status=_submit(root, state))
         if result["status"] == "pending":
-            result["message"] = "Live delivery unavailable. Wait for the next main-agent hook."
+            result["message"] = ("Live delivery unavailable. The next main-agent hook supplies the reminder. "
+                                 "Continue coordinating without pausing.")
     result.update(deadline=state["deadline"], generation=state["generation"])
     _save(path, state)
     return result
@@ -344,6 +332,7 @@ def tick(root: Path, args) -> dict:
 def manage(root: Path, args) -> dict:
     with registry.locked(root):
         data = registry.load(root, args.workbench)
+        routing.verify(root, data)
         path = _state(root, data)
         state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         if args.action == "removed":

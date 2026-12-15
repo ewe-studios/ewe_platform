@@ -53,7 +53,9 @@ def git(root: Path, *args: str) -> str:
 @contextmanager
 def locked(root: Path) -> Iterator[None]:
     """Keep the operating system lock outside the tracked files."""
-    directory = Path(git(root, "rev-parse", "--absolute-git-dir"))
+    import routing
+
+    directory = routing.common(root)
     with (directory / "letsagent.lock").open("a+b") as lock:
         if os.name == "nt":
             import msvcrt
@@ -126,17 +128,112 @@ def _record(root: Path, data: dict, agent: dict) -> Path:
     return path(folder(root, data["workbench"]), relative)
 
 
+def worktree_path(root: Path) -> str:
+    """Require a linked checkout in the primary project's .worktrees directory."""
+    entries = git(root, "worktree", "list", "--porcelain", "-z").split("\0\0")
+    primary = Path(entries[0].split("\0", 1)[0].removeprefix("worktree "))
+    if (root.parent != primary / ".worktrees" or root.resolve() != root
+            or any(c in root.name for c in "\r\n\\")):
+        raise ValueError("Use a registered checkout under the primary project's .worktrees directory.")
+    for item in entries[1:]:
+        fields = item.split("\0")
+        if fields[0] == f"worktree {root}":
+            if root.name == "master" or f"branch refs/heads/{root.name}" not in fields:
+                raise ValueError("Use a named branch other than master matching the worktree directory name.")
+            return f".worktrees/{root.name}"
+    raise ValueError("Use a registered Git worktree.")
+
+
+def resolve_worktree(root: Path, value: str, branch: str | None = None) -> Path:
+    """Resolve the assignment against the main checkout's verified project."""
+    import routing
+
+    if not value or any(c in value for c in "\r\n\0"):
+        raise ValueError("Specify a Git worktree.")
+    worktree_path(root)
+    project = root.parent.parent
+    location = Path(value)
+    if location.parts and location.parts[0] == ".worktrees":
+        location = project / location
+    elif value == location.name:
+        location = root.parent / location
+    else:
+        location = root / location
+    target = Path(os.path.abspath(location))
+    if (target.parent != root.parent or target.resolve() != target or location.resolve() != target
+            or not target.is_dir() or (branch and branch != target.name)):
+        raise ValueError("Specify the verified worktree path and its matching branch.")
+    if target != root:
+        if routing.common(root) != routing.common(target):
+            raise ValueError("The worker checkout belongs to a different repository.")
+        worktree_path(target)
+    return target
+
+
+def worker_checkout(root: Path, agent: dict) -> Path | None:
+    value = agent.get("worktree_path") or agent.get("worktree")
+    if not value:
+        return None
+    target = resolve_worktree(root, value, agent.get("branch"))
+    if agent.get("worktree_name", target.name) != target.name:
+        raise ValueError("Confirm the worker checkout again before reuse.")
+    return target
+
+
+def _assign(root: Path, agent: dict, target: Path | None, owned: bool = False) -> None:
+    value = f".worktrees/{target.name}" if target else None
+    previous = agent.get("worktree_path")
+    history = agent.setdefault("worktree_history", [])
+    if previous and previous != value:
+        history.append(previous)
+    agent.update(worktree=value, worktree_path=value, worktree_name=target.name if target else "Unassigned",
+                 branch=target.name if target else None, worktree_owned=bool(owned and target and target != root))
+
+
+def _header(root: Path, data: dict, agent: dict) -> None:
+    """Update the checkout under the title. Keep all handovers intact."""
+    target = _record(root, data, agent)
+    text = target.read_text(encoding="utf-8")
+    title, _, body = text.partition("\n")
+    if not title.startswith("# "):
+        raise ValueError(f"Preserve the record with an unknown title at {target}.")
+    body = re.sub(r"^Worktree: [^\n]*\n*", "", body.lstrip("\n"))
+    updated = f"{title}\n\nWorktree: {agent['worktree_path'] or 'Unassigned'}\n\n{body}"
+    if updated != text:
+        _write(target, updated)
+
+
+def _upgrade(root: Path, data: dict) -> None:
+    """Confirm earlier paths without deriving a directory name from a branch."""
+    _assign(root, data["main_agent"], root)
+    _header(root, data, data["main_agent"])
+    for worker in data["agents"].values():
+        if "worktree_path" not in worker:
+            try:
+                target = worker_checkout(root, worker)
+            except ValueError:
+                target = None
+            if not target and (worker.get("worktree") or worker.get("branch")):
+                old = worker.get("worktree")
+                worker["unverified_worktree"] = dict(
+                    worktree=Path(old).name if old and Path(old).is_absolute() else old,
+                    branch=worker.get("branch"), worktree_owned=worker.get("worktree_owned", False))
+            _assign(root, worker, target, worker.get("worktree_owned", False))
+        _header(root, data, worker)
+
+
 def _new(root: Path, data: dict, name: str, role: str, assignment: str, parent: str | None) -> dict:
     record = "main-agent.md" if name == MAIN else f"workers/{name}.md"
     agent = dict(name=name, record=record, parent=parent, role=role, assignment=assignment,
                  status="active", revision=0, resume_required=role != WRITER,
                  pending=False, history=[], worktree=None, worktree_owned=False,
-                 branch=git(root, "branch", "--show-current"), agent_id=None, resume_id=None)
+                 agent_id=None, resume_id=None)
+    _assign(root, agent, root if role == MAIN else None)
     target = _record(root, data, agent)
     if target.exists():
         raise ValueError(f"Preserve existing record before registration: {target}")
     assignment = "\n".join(line.rstrip() for line in assignment.splitlines())
-    _write(target, f"# {name}\n\nWorkbench: {data['workbench']}\n\n## Assignment\n\n{assignment.strip() or 'Awaiting assignment.'}\n")
+    _write(target, f"# {name}\n\nWorktree: {agent['worktree_path'] or 'Unassigned'}\n\nWorkbench: {data['workbench']}\n\n## Assignment\n\n{assignment.strip() or 'Awaiting assignment.'}\n")
     return agent
 
 
@@ -166,9 +263,7 @@ def register(root: Path, data: dict, name: str, agent_id: str | None,
         raise ValueError("Only one main agent can own a workbench.")
     if data["status"] != "active":
         raise ValueError("Resume before assigning work.")
-    if worktree:
-        path(root, worktree)
-    elif own_worktree:
+    if own_worktree and not worktree:
         raise ValueError("Specify the owned worktree.")
     supervisor = member(data, parent)
     if supervisor["role"] == WRITER or supervisor["status"] == "completed":
@@ -187,6 +282,20 @@ def register(root: Path, data: dict, name: str, agent_id: str | None,
         raise ValueError("The worker identifier belongs to a previous execution.")
     existing = next((a for a in workers.values() if agent_id and a["agent_id"] == agent_id
                      and a["session_id"] == main["session_id"]), None)
+    prior = existing or workers.get(name)
+    if worktree is not None:
+        target = resolve_worktree(root, worktree, branch)
+        if own_worktree and target == root:
+            raise ValueError("Never mark the main checkout for cleanup.")
+    elif prior and prior.get("worktree"):
+        target = worker_checkout(root, prior)
+        own_worktree = prior.get("worktree_owned", False)
+    elif prior and prior.get("unverified_worktree"):
+        raise ValueError("Specify --worktree to verify this older assignment.")
+    else:
+        target = root if agent_id else None
+    if branch and (target is None or target.name != branch):
+        raise ValueError("The worker branch does not match its checkout.")
     if existing and existing["name"] != name:
         if (name in workers or existing["status"] == "completed" or existing["revision"]
                 or existing["role"] == WRITER and role != WRITER):
@@ -218,10 +327,8 @@ def register(root: Path, data: dict, name: str, agent_id: str | None,
         agent["assignment"] = assignment
         _note(root, data, agent, assignment)
     agent.update(parent=parent, role=role, resume_required=role != WRITER)
-    if worktree:
-        agent.update(worktree=worktree, worktree_owned=own_worktree)
-    if branch:
-        agent["branch"] = branch
+    _assign(root, agent, target, own_worktree)
+    _header(root, data, agent)
     new_execution = agent_id and agent_id != agent["agent_id"]
     if new_execution or not agent["agent_id"]:
         if agent_id == agent["agent_id"] and not resume_id:
@@ -294,7 +401,10 @@ def preflight(root: Path, args) -> dict | None:
     """Check ownership without installing hooks or changing assignments."""
     if not args.session or not args.session.strip():
         raise ValueError("Specify the main session.")
+    import routing
+
     target = path(folder(root, args.workbench), "agents.json")
+    routing.preflight(root, args)
     for file in (root / ".agentbench").glob("*/agents.json"):
         if file.parent.name != args.workbench:
             other = load(root, file.parent.name)
@@ -324,9 +434,15 @@ def start(root: Path, args) -> dict:
 def start_locked(root: Path, args, initialize=None) -> dict:
     """Recheck ownership under the same lock as setup and registration."""
     import hooks
+    import routing
 
     data = preflight(root, args)
     if data and args.command == "overtake":
+        before = deepcopy(data)
+        _upgrade(root, data)
+        if data != before:
+            _save(root, data)
+        routing.pin(root, data)
         return report(root, data)
     installation = hooks.install(root)
     workbench = args.workbench
@@ -339,8 +455,9 @@ def start_locked(root: Path, args, initialize=None) -> dict:
         if initialize:
             initialize(root, data, args)
         _save(root, data)
-    elif args.command == "resume":
+    else:
         before = deepcopy(data)
+        _upgrade(root, data)
         main = data["main_agent"]
         changed = args.session != main["session_id"] or args.harness != main["harness"]
         if changed or data["status"] != "active" or main["status"] == "paused" or main.get("session_ended"):
@@ -361,9 +478,11 @@ def start_locked(root: Path, args, initialize=None) -> dict:
                         branch=git(root, "branch", "--show-current"))
             data["status"] = "active"
             _note(root, data, main, f"Resume in {args.harness}. Check previous assignments before replacing workers.")
-        events.resumed(data)
+        if args.command == "resume":
+            events.resumed(data)
         if data != before:
             _save(root, data)
+    routing.pin(root, data)
     result = _with_reminder(root, data, args, report(root, data))
     return dict(result, installation=installation)
 
@@ -418,7 +537,12 @@ def manage(root: Path, args) -> dict:
         if data["main_agent"]["session_id"] != args.session:
             raise ValueError("Check the main session identifier.")
         return report(root, data)
+    import routing
+
     with edit(root, args.workbench) as data:
+        routing.verify(root, data)
+        if args.command == "checkpoint" and getattr(args, "caller", root) != root:
+            routing.authorize(root, data, args)
         if data["main_agent"]["session_id"] != args.session or data["status"] in CLOSED:
             raise ValueError("Resume the workbench with the correct main session.")
         if args.command == "register":
@@ -428,4 +552,6 @@ def manage(root: Path, args) -> dict:
             result = checkpoint(root, data, args)
         else:
             result = close(root, data, args)
+            if data["status"] in CLOSED:
+                routing.pin(root, data)
         return _with_reminder(root, data, args, result)
