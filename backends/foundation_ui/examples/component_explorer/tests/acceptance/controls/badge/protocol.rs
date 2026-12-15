@@ -42,8 +42,15 @@ pub(super) struct BadgeExamples {
     pub accessible_names: Vec<String>,
 }
 
+pub(super) struct DocumentBadge {
+    pub text: Option<String>,
+    pub pin_visible: bool,
+    pub accessible_names: Vec<String>,
+}
+
 pub(super) trait BadgePanel {
     async fn title(&mut self) -> Option<String>;
+    async fn document_badge(&mut self) -> DocumentBadge;
     async fn inbox(&mut self) -> Inbox;
     async fn act_on_inbox(&mut self, action: InboxAction) -> Inbox;
     async fn examples(&mut self, examples: Examples) -> BadgeExamples;

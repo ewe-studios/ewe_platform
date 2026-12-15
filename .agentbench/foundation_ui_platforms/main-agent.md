@@ -224,3 +224,11 @@ Chart and Data Table now have separate integration checks. All 13 focused Mac ch
 ## 44 · active
 
 All five historical Badge links identify their original checks. The current map lists their replacements. Continue the remaining 166 test reviews under issue 2510.
+
+## 45 · active
+
+The Badge geometry check preserves all eight combinations. The overlap check rejects the incorrect bounds. Continue the shared Badge checks and review records.
+
+## 46 · active
+
+All 41 Badge checks pass. Both modes reject both wrong observations. The inventory has 165 remaining tests. Continue test corrections under issue 2510.

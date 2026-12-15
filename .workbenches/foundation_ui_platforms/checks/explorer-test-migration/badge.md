@@ -12,6 +12,15 @@ The [renderer tests](../../../../backends/foundation_ui/examples/component_explo
 | `size_changes_keep_the_two_indicators_apart_and_preserve_colors` | Check the default Medium selection. Select Extra Small, Small, Large and Medium in separate scenarios. | Check each size, fixed dot and portrait sizes, nested separation, and twelve original paint colors. |
 | `clearing_unread_messages_hides_only_the_count` | Clear the inbox. Keep Inbox, Available and Pinned. Activate the cleared inbox in a separate scenario to restore 3. | Check the hidden unread bounds and unique accessibility names after Clear and after restoring the count. |
 
+## Separate pin outcome and geometry
+
+The separate `document_keeps_its_text_and_pin_status` scenario registers in the [Badge acceptance module](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/badge/desktop.rs).
+It reads the Document text and the Pinned accessible name.
+It does not belong to outcomes B1–B5 in Story 100.
+The [Badge renderer test](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/badge_simulated_desktop.rs#L186) checks pin separation from Document and panel bounds at two widths, in both reading directions and delivery modes.
+The shared desktop driver exposes named pin bounds and tree names separately.
+It cannot prove which element owns the accessible label. [Issue 2523](https://github.com/ewe-studios/ewe_platform/issues/2523) tracks this limit.
+
 ## Setup and scope
 
 The current Explorer fixture starts at 3. The story starts its exact-count example at 103.
@@ -36,9 +45,14 @@ export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache
 cargo test --locked -p component_explorer --test desktop_headless --features desktop-headless-acceptance badge
 ```
 
-The clean run passes 39 cases. This includes 17 Local cases, 17 in-process Server cases and four Badge renderer tests.
-The filter also matches the existing badge pin layout test. It passes.
-Test discovery lists each delivery mode separately. It lists no case under the retired `badge_review` module.
+The historical clean run passed 39 cases. This included 17 Local cases, 17 in-process Server cases and four Badge renderer tests.
+The filter also matched the legacy Badge pin layout test. It passed.
+The post-retirement clean run passes 41 cases. This includes 18 Local cases, 18 in-process Server cases and five Badge renderer tests.
+The filtered run reports 959 filtered cases. The final `-- --list` output shows 1,000 tests and zero benchmarks.
+It lists 41 Badge entries, including both new pin registrations. It lists no retired layout case or `badge_review` module.
+Both delivery modes reject wrong Document text and the wrong Unpinned accessibility name.
+Both altered observations fail each new registration at its expected assertion.
+The two registrations pass after exact restoration. The clean source matches the original.
 
 The controlled wrong-result run selects the 38 migrated cases. Every case fails at its intended assertion.
 The run changes captured counts, accessible names, visibility, focus or size selection after the scenario action.

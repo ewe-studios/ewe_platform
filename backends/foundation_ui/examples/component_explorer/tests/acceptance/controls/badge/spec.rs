@@ -16,6 +16,12 @@ impl<'a, D: BadgePanel> BadgeSpec<'a, D> {
         }
     }
 
+    pub async fn document_keeps_its_text_and_pin_status(&mut self) {
+        self.badge.given_the_badge_panel_is_open().await;
+        self.badge.when_i_read_the_document_badge().await;
+        self.badge.then_document_keeps_its_text_and_pin_status();
+    }
+
     pub async fn inbox_starts_with_three_unread_messages(&mut self) {
         self.badge.given_the_badge_panel_is_open().await;
         self.badge.when_i_read_the_inbox().await;

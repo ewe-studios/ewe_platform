@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 227,
+  "revision": 238,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1680,6 +1680,93 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "pin_renderer": {
+      "name": "pin_renderer",
+      "record": "workers/pin_renderer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Move the Badge pin geometry check into Badge integration. Preserve both modes, widths and languages. Verify on Mac before retirement.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/pin_renderer",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "pin_outcome": {
+      "name": "pin_outcome",
+      "record": "workers/pin_outcome.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate the readable Document label and pin outcome from geometry in shared Badge acceptance cases. Verify both modes on Mac.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/pin_outcome",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "pin_records": {
+      "name": "pin_records",
+      "record": "workers/pin_records.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Check Badge pin assertion parity and update the migration inventory and review links for issue 2510.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/pin_records",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -1689,7 +1776,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 44,
+    "revision": 46,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1724,9 +1811,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 98,
-    "last_event": 46,
-    "reviewed_through": 46,
+    "sequence": 104,
+    "last_event": 49,
+    "reviewed_through": 49,
     "remaining_work": "ready",
     "events": []
   }

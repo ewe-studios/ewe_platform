@@ -124,36 +124,3 @@ async fn desktop_review_grid_keeps_occupied_cell_and_move_target_inside_the_pane
         assert!(activity.top() > status.top());
     }
 }
-
-#[valtron_test]
-async fn desktop_review_badge_pin_leaves_the_attached_text_readable() {
-    for server in [false, true] {
-        let mut desktop = open_panel(server, "Badge").await;
-        for rtl in [false, true] {
-            if rtl {
-                assert!(desktop.enter_named("panel-back"));
-                assert!(desktop.enter_named("catalog-stories"));
-                assert!(desktop.enter_named("focused-command"));
-                assert!(desktop.invoke_named("language-ar"));
-                assert!(desktop.enter_named("show-catalog"));
-                assert!(desktop.enter_named("catalog-components"));
-                assert!(desktop.enter_named("Badge"));
-            }
-            for width in [1320., 640.] {
-                desktop.resize(size(px(width), px(760.)));
-                let pin = desktop.named_bounds("badge-pinned").unwrap();
-                let document = desktop.named_bounds("badge-document").unwrap();
-                let clear = if rtl {
-                    pin.right() <= document.left()
-                } else {
-                    pin.left() >= document.right()
-                };
-                assert!(
-                    clear,
-                    "Pin {pin:?} overlaps the attached text {document:?}, rtl={rtl}, server={server}"
-                );
-                assert_horizontal_fit(&desktop, &["badge-document", "badge-pinned"]);
-            }
-        }
-    }
-}

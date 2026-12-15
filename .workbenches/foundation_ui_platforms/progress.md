@@ -608,3 +608,15 @@ The original inventory has 166 tests left to review. Of these, 103 combine user 
 The [Badge review](checks/desktop-badge-review/progress.md) links five original tests to their source revision.
 The [migration record](checks/explorer-test-migration/badge.md) lists the current acceptance and renderer checks.
 The remote file matches the local revision. All five line numbers identify the original functions.
+
+## Badge document pin
+
+The Badge integration test now checks the document and pin in eight desktop configurations.
+The test uses two delivery modes, two reading directions and two window widths.
+On Mac, both registrations pass before retirement. The replacement detects a forced overlap and passes after restoration.
+The desktop runner now uses only the replacement for this geometry check.
+
+The [Badge acceptance scenario](checks/explorer-test-migration/badge.md) checks Document text, pin visibility and the Pinned name.
+All 41 Badge checks pass on Mac. Both delivery modes reject incorrect text and an incorrect accessible name.
+Both cases pass again after restoration. The desktop runner lists 1,000 tests and excludes the old layout case.
+The [inventory](checks/explorer-test-migration/headless.md) has 165 original tests left. Of these, 102 combine user outcomes and integration checks.

@@ -2,7 +2,7 @@
 
 use crate::simulated_badge::{accessible_names, open};
 use foundation_core::valtron::valtron_test;
-use foundation_ui_native::desktop::HeadlessDesktop;
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 
 fn expose_once(app: &HeadlessDesktop, expected: &[&str]) {
     let names = accessible_names(app);
@@ -108,7 +108,6 @@ async fn status_and_nested_indicators_expose_each_description_once() {
 
 #[valtron_test]
 async fn size_changes_keep_the_two_indicators_apart_and_preserve_colors() {
-    use foundation_ui_native::desktop::{px, size};
     for server in [false, true] {
         let mut app = open(server).await;
         app.resize(size(px(1320.), px(1200.)));
@@ -179,6 +178,51 @@ async fn size_changes_keep_the_two_indicators_apart_and_preserve_colors() {
                     .any(|quad| quad.bounds.contains(&point) && quad.background == expected),
                 "Paint {name} with {rgb:06x}"
             );
+        }
+    }
+}
+
+#[valtron_test]
+async fn badge_pin_leaves_the_attached_text_readable() {
+    for server in [false, true] {
+        let mut desktop = crate::explorer(server).await;
+        assert!(desktop.enter_named("catalog-components"));
+        assert!(
+            desktop.enter_named("Badge"),
+            "Open Badge, server = {server}"
+        );
+        desktop.redraw();
+        for rtl in [false, true] {
+            if rtl {
+                assert!(desktop.enter_named("panel-back"));
+                assert!(desktop.enter_named("catalog-stories"));
+                assert!(desktop.enter_named("focused-command"));
+                assert!(desktop.invoke_named("language-ar"));
+                assert!(desktop.enter_named("show-catalog"));
+                assert!(desktop.enter_named("catalog-components"));
+                assert!(desktop.enter_named("Badge"));
+            }
+            for width in [1320., 640.] {
+                desktop.resize(size(px(width), px(760.)));
+                let pin = desktop.named_bounds("badge-pinned").unwrap();
+                let document = desktop.named_bounds("badge-document").unwrap();
+                let clear = if rtl {
+                    pin.right() <= document.left()
+                } else {
+                    pin.left() >= document.right()
+                };
+                assert!(
+                    clear,
+                    "Pin {pin:?} overlaps the attached text {document:?}, rtl={rtl}, server={server}, width={width}"
+                );
+                let panel = desktop.named_bounds("panel-content").unwrap();
+                for (name, bounds) in [("badge-document", document), ("badge-pinned", pin)] {
+                    assert!(
+                        bounds.left() >= panel.left() && bounds.right() <= panel.right(),
+                        "{name}: {bounds:?} extends beyond {panel:?}, rtl={rtl}, server={server}, width={width}"
+                    );
+                }
+            }
         }
     }
 }

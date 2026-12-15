@@ -485,3 +485,9 @@ The export service needs the desktop feature. The desktop job can run the servic
 
 A relative link stops working when a migration removes its test file.
 Link historical results to the tested revision. Use a separate link for the current checks.
+
+## Identify the source of a pin label
+
+The desktop driver can find the document text and the visible pin by name.
+The accessibility snapshot lists labels separately. It cannot identify which named control supplies the Pinned label.
+[Issue 2523](https://github.com/ewe-studios/ewe_platform/issues/2523) tracks a lookup for the named control in the rendered tree.
