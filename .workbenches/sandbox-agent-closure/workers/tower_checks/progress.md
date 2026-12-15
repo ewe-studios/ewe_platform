@@ -100,6 +100,9 @@ The published identity stores this address for recovery.
 The published-service regression checks both configuration forms before operator exit and after guest recovery.
 The approved [Task 03 acceptance](../../tasks/03-operator-and-runtime/task.md) and the [linked Firecracker guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md#recover-published-services) now include this check.
 
-The fix is in progress on `fix/2428-guest-dns`, based on master `b22af4aa4e412f4ad192b508faf9920f9029457f`.
-Formatting and whitespace checks pass. The locked offline `cargo check` with the `cli` feature is active.
-The current master Sandbox E2E run `49442566462` remains in progress. A corrected hosted Linux E2E run is pending.
+The fix landed in `0ac17b4564fb5d9cf0425f6c8448d0d52650100e` on `fix/2428-guest-dns`, based on master `b22af4aa4e412f4ad192b508faf9920f9029457f`.
+The commit is integrated in [PR #2438](https://github.com/ewe-studios/ewe_platform/pull/2438) at `578a975c19bd6b6713b87c3aaff988c167dce5e8`.
+Formatting and whitespace checks pass. The locked offline Mac CLI-feature `cargo check` passes.
+The Mac could not cross-compile the Linux test module because `x86_64-linux-gnu-gcc` is not installed.
+Hosted run [49446927823](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927823) is queued.
+Its downloaded-demo artifact build is running. The guest DNS and HTTPS check remains pending.

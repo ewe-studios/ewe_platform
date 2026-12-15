@@ -57,3 +57,4 @@ Its `dns_proxy()` method ignored the saved address and returned no proxy.
 Detect DNS proxy use from both configured DNS servers and explicit UDP forwards to guest port 53.
 Store the same address in the published identity and return it from the handle after recovery.
 Test both configuration forms before and after recovery. The external downloaded-demo check still needs hosted verification.
+The Mac CLI-feature library check passes. A Linux test-module cross-check cannot compile `ring` because the configured cross-GCC binary is absent; use the hosted Linux runner for this check.
