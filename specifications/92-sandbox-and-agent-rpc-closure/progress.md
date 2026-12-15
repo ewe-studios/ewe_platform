@@ -2839,3 +2839,20 @@ Its seven-file source patch has SHA-256 digest
 `b8b97775211b00735f2dbb13a2c8cdc8a2ee0f36305e2da31a3a8f19ea44f5db`.
 The Linux run uses the locked `libkrun-runner` feature.
 Keep #2132 open until the topic reaches master and exact-master profiles pass.
+
+## Feature 11 strict checks after pull request 2361
+
+Pull request #2361 brings both lint repairs to master `b22af4aa4e412f4ad192b508faf9920f9029457f`.
+On Apple Silicon, both strict sandbox package profiles pass.
+
+| Features | Elapsed time |
+| --- | --- |
+| `installer,guest-services,deploy-cloudflare-cli` | 26 minutes and 7 seconds |
+| `cli,deploy-cloudflare-cli,native-lan,artifacts` | 6 minutes and 7 seconds |
+
+Both checks use nightly `2026-09-20`, all targets, and the locked dependency graph.
+They use the `uat` profile, offline mode, and `--no-deps -- -D warnings`.
+GitHub records [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) as completed.
+
+The [exact master Audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566495) is pending.
+Keep [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) open until all seven named profiles pass on master.

@@ -641,3 +641,8 @@ The Windows operator passes authenticated remote install check, signed enrollmen
 The native disk image suite passes 14 acceptance tests at master `b22af4aa4`, including the fractional timestamp before the Unix epoch.
 See the [Windows guide and evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification).
 The public current-package and physical-client checks remain open. The owner defers the offsite WireGuard repeat.
+
+Both strict Apple Silicon sandbox package profiles pass on master `b22af4aa4`.
+GitHub records [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) as completed.
+[The strict check record](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-11-strict-checks-after-pull-request-2361) lists the flags and results.
+[The exact master Audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566495) remains pending for [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581).

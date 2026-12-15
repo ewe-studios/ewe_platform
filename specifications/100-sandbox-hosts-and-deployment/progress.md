@@ -2403,6 +2403,7 @@ An authenticated remote installation check reports the matching Linux Docker eng
 The signed enrollment and a fresh List pass through the guest's loopback Secure Shell (SSH) forward.
 The client creates the Docker guest, matches a command reply, then writes, reads, and removes a temporary guest file.
 It stops the guest and verifies its absence. Both test listeners and both forwards stop.
+After the disk image tests complete, the Windows virtual machine returns to its previous stopped state.
 
 The publicly published Windows package is version 0.0.9.
 Version 0.0.10 has a draft Windows package and a separate continuous integration (CI) rehearsal artifact.

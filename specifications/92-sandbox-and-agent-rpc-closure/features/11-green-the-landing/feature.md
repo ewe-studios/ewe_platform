@@ -102,3 +102,12 @@ Both commands use nightly 2026-09-20, the locked dependency graph and offline mo
 The local run uses the shared `uat` target on Apple Silicon.
 The smoke test builds dynamic test libraries; no static libkrun archive was available.
 Keep #2132 open until the topic reaches master and the master profiles pass.
+
+## Master acceptance after pull request 2361
+
+Both Apple Silicon package profiles pass on master `b22af4aa4`.
+Issue [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) is complete.
+[The progress record](../../progress.md#feature-11-strict-checks-after-pull-request-2361) lists the flags and results.
+
+The [master Audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566495) is pending.
+Issue [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) remains open for the seven named Linux profiles.

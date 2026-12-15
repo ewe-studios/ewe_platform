@@ -1916,3 +1916,12 @@ Do not use an explicit destructor, because it can unload libkrun before its depe
 The private runtime test proves dynamic dependency loading with loader variables cleared.
 No static libkrun archive was available for the Apple Silicon static link path.
 The separate Dark Tower run verifies the same seven-file source patch on Linux x86_64.
+
+## Feature 11 master lint scope after pull request 2361
+
+The continuous integration (CI) package scope passes `--no-deps -- -D warnings`.
+The dependency-wide Apple Silicon installer retry stops at `foundation_nativeapis/src/dataplane/tap.rs`.
+Existing [#1257](https://github.com/ewe-studios/ewe_platform/issues/1257) tracks the separate dependency lint.
+
+Kiri times out before the Linux container can verify the external build volume.
+Cargo does not start there. The isolated Dark Tower test volume has insufficient space for a fresh build.
