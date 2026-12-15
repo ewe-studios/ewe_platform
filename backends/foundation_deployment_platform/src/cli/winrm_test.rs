@@ -1,4 +1,4 @@
-//! WinRM test subcommand — debug script write and elevated execution.
+//! `WinRM` test subcommand — debug script write and elevated execution.
 //!
 //! Usage: testbed winrm-test <profile> [--script <path.ps1>] [--timeout <secs>]
 //!
@@ -16,28 +16,7 @@ use foundation_context::Ctx;
 
 type BoxedError = Box<dyn std::error::Error + Send + Sync>;
 
-pub fn cmd_winrm_test(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), BoxedError> {
-    let name = args.get_one::<String>("profile").unwrap();
-    let timeout: u64 = args.get_one::<String>("timeout").unwrap().parse()?;
-    let profile = get_profile(name).map_err(|e| Box::new(e) as BoxedError)?;
-
-    let port = profile
-        .winrm_port
-        .ok_or_else(|| format!("No WinRM port configured for '{}'", profile.name))?;
-    let winrm = WinRM::new("127.0.0.1", port, profile.user, profile.pass, ctx.clone());
-
-    // Verify WinRM connectivity
-    println!("Connecting to WinRM on port {port}...");
-    let result = winrm.run_ps("$env:COMPUTERNAME");
-    match result {
-        Ok(r) => println!(
-            "Connected! Host: {} (exit {})",
-            r.stdout.trim(),
-            r.exit_code
-        ),
-        Err(e) => return Err(format!("WinRM not reachable: {e}").into()),
-    }
-
+fn verify_chunk_write(winrm: &WinRM) -> std::result::Result<(), BoxedError> {
     // Run a diagnostic: test the chunk write mechanism that elevated.rs uses
     println!("\n=== Diagnostic: chunk write mechanism ===");
     let test_content = b"Write-Output 'chunk test passed'";
@@ -67,7 +46,10 @@ pub fn cmd_winrm_test(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), B
     winrm
         .run_ps("Remove-Item 'C:\\winrm-test-chunk.bin' -Force -ErrorAction SilentlyContinue")
         .ok();
+    Ok(())
+}
 
+fn verify_elevated_script_write(winrm: &WinRM) -> std::result::Result<(), BoxedError> {
     // Now test with the actual elevated script content
     let test_elevated_script = r#"
 Write-Output "Testing elevated script write"
@@ -125,6 +107,10 @@ Write-Output "File created"
     }
 
     winrm.run_ps("Remove-Item 'C:\\winrm-test-script.bin','C:\\winrm-test-elevated.txt' -Force -ErrorAction SilentlyContinue").ok();
+    Ok(())
+}
+
+fn verify_manual_elevated_write(winrm: &WinRM) -> std::result::Result<(), BoxedError> {
     // Now test the actual run_elevated path with a tiny script
     println!("\n=== Testing actual run_elevated with tiny script ===");
     let tiny_script = "Write-Output 'tiny test'";
@@ -185,6 +171,34 @@ Write-Output "File created"
         .ok();
 
     println!("\n=== Diagnostic complete ===\n");
+    Ok(())
+}
+
+pub fn cmd_winrm_test(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), BoxedError> {
+    let name = args.get_one::<String>("profile").unwrap();
+    let timeout: u64 = args.get_one::<String>("timeout").unwrap().parse()?;
+    let profile = get_profile(name).map_err(|e| Box::new(e) as BoxedError)?;
+
+    let port = profile
+        .winrm_port
+        .ok_or_else(|| format!("No WinRM port configured for '{}'", profile.name))?;
+    let winrm = WinRM::new("127.0.0.1", port, profile.user, profile.pass, ctx.clone());
+
+    // Verify WinRM connectivity
+    println!("Connecting to WinRM on port {port}...");
+    let result = winrm.run_ps("$env:COMPUTERNAME");
+    match result {
+        Ok(r) => println!(
+            "Connected! Host: {} (exit {})",
+            r.stdout.trim(),
+            r.exit_code
+        ),
+        Err(e) => return Err(format!("WinRM not reachable: {e}").into()),
+    }
+
+    verify_chunk_write(&winrm)?;
+    verify_elevated_script_write(&winrm)?;
+    verify_manual_elevated_write(&winrm)?;
 
     if let Some(script_path) = args.get_one::<String>("script") {
         // Load and execute a local .ps1 file via elevated execution

@@ -58,3 +58,11 @@ Detect DNS proxy use from both configured DNS servers and explicit UDP forwards 
 Store the same address in the published identity and return it from the handle after recovery.
 Test both configuration forms before and after recovery. The downloaded demo on PR #2438 now resolves `example.com`, validates the public certificate, and receives the expected HTTPS response in both guests. Keep #2428 open until the same check passes on master.
 The Mac CLI-feature library check passes. A Linux test-module cross-check cannot compile `ring` because the configured cross-GCC binary is absent; use the hosted Linux runner for this check.
+
+## Issue #2454 deployment platform CLI audit
+
+The hosted strict audit found 129 diagnostics after the CLI feature-powerset build.
+Most were direct formatting and reference suggestions.
+The remaining findings included lossy byte-size casts, PID sign casts, and command handlers that exceeded the line limit.
+Use integer byte scaling and helper functions to keep behavior predictable without lint suppressions.
+The assigned Cargo home already contains the managed compiler wrapper; direct `sccache --show-stats` needs the repository socket variables to inspect its service.

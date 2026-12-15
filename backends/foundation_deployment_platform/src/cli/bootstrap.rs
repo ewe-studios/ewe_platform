@@ -21,7 +21,7 @@ type BoxedError = Box<dyn std::error::Error + Send + Sync>;
 
 fn resolve_profile(name: &str) -> std::result::Result<crate::config::VmProfile, BoxedError> {
     get_profile(name)
-        .map(|p| p.clone())
+        .cloned()
         .map_err(|e| Box::new(e) as BoxedError)
 }
 
@@ -47,9 +47,8 @@ fn ensure_vm_running(
     ctx: &Ctx,
 ) -> Result<ResolvedPorts, BoxedError> {
     // Check if there's existing state with a live PID
-    if state::is_running(&profile.name) {
-        let vm_state =
-            state::load(&profile.name).expect("is_running returned true but load failed");
+    if state::is_running(profile.name) {
+        let vm_state = state::load(profile.name).expect("is_running returned true but load failed");
         eprintln!(
             "  VM '{}' already running (PID {:?})",
             profile.name, vm_state.pid
@@ -125,7 +124,7 @@ fn bootstrap_ssh(
     let ssh_port = ports.ssh_port;
 
     logger.message("→ Connecting via SSH...");
-    let mut session = ssh::connect_from_port(ssh_port, &profile.user, profile.os)
+    let mut session = ssh::connect_from_port(ssh_port, profile.user, profile.os)
         .map_err(|e| format!("SSH connection failed: {e}"))?;
     logger.message("✓ Connected, starting bootstrap...");
     bootstrap::bootstrap(profile, &mut session, logger, None)?;
@@ -150,7 +149,7 @@ fn bootstrap_windows(
     let timeout = Duration::from_secs(300);
     loop {
         if logger.clock().now().duration_since(start) > timeout {
-            return Err(format!("Timed out waiting for WinRM after {:?}", timeout).into());
+            return Err(format!("Timed out waiting for WinRM after {timeout:?}").into());
         }
         let winrm = WinRM::new(
             "127.0.0.1",
@@ -184,11 +183,11 @@ fn bootstrap_windows(
         if logger.clock().now().duration_since(start) > timeout {
             return Err(crate::config::TestbedError::BootstrapFailed {
                 step: "wait for SSH".to_string(),
-                message: format!("timed out waiting for SSH after {:?}", timeout),
+                message: format!("timed out waiting for SSH after {timeout:?}"),
             }
             .into());
         }
-        if ssh::connect_from_port(ports.ssh_port, &profile.user, profile.os).is_ok() {
+        if ssh::connect_from_port(ports.ssh_port, profile.user, profile.os).is_ok() {
             break;
         }
         std::thread::sleep(Duration::from_secs(5));
@@ -196,7 +195,7 @@ fn bootstrap_windows(
     logger.message("✓ SSH ready");
 
     // Phase 2: SSH (installs dev tools)
-    let mut session = ssh::connect_from_port(ports.ssh_port, &profile.user, profile.os)
+    let mut session = ssh::connect_from_port(ports.ssh_port, profile.user, profile.os)
         .map_err(|e| format!("SSH connection failed: {e}"))?;
     bootstrap::windows::bootstrap_windows_ssh_phase(
         profile,
