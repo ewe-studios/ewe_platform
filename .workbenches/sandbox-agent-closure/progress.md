@@ -870,3 +870,5 @@ The selected cleanup command never starts a new deployment. The native provider 
 
 The [native recovery lint check](../../specifications/77-foundation-platform-sandbox/progress.md#native-recovery-lint-on-16-december-2026) passes for the reduced production build.
 The broader test target still reports warnings.
+
+Both [separate provider builds](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#separate-provider-builds) pass the recovery check on Linux and macOS.

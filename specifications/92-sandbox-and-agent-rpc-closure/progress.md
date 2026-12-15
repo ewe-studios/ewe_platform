@@ -2954,3 +2954,10 @@ The [recovery command](features/13-live-kms-tests/feature.md#retry-cleanup-after
 Seven selector checks pass on macOS and Dark Tower Linux. All seven lifecycle tests pass on macOS.
 The test reopens a retained record and keeps it after a simulated failure. The successful retry removes the state.
 The five native transport tests pass on macOS. These tests use no billed resources.
+
+### Separate provider builds
+
+On macOS and Dark Tower Linux, each provider builds separately at `757baa338`.
+Each build lists its own recovery test and passes the offline replay test.
+The Linux compiler cache reports 459 hits, 402 misses and no errors.
+The tests contact no live provider. The worker removes the disposable Linux source after checking for active users.
