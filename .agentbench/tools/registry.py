@@ -12,6 +12,8 @@ import subprocess
 import tempfile
 from typing import Iterator
 
+import events
+
 MAIN = "main-agent"
 WRITER = "state-writer"
 CLOSED = ("stopped", "destroyed")
@@ -84,6 +86,7 @@ def load(root: Path, workbench: str) -> dict:
     if (not isinstance(data.get("agents"), dict) or not isinstance(data.get("main_agent"), dict)
             or data["main_agent"].get("name") != MAIN):
         raise ValueError(f"Missing coordinator or assignment list: {source}")
+    events.schedule(data)
     return data
 
 
@@ -219,11 +222,17 @@ def register(root: Path, data: dict, name: str, agent_id: str | None,
         agent.update(worktree=worktree, worktree_owned=own_worktree)
     if branch:
         agent["branch"] = branch
-    if agent_id or not agent["agent_id"]:
+    new_execution = agent_id and agent_id != agent["agent_id"]
+    if new_execution or not agent["agent_id"]:
         if agent_id == agent["agent_id"] and not resume_id:
             resume_id = agent["resume_id"]
         _bind(agent, main["session_id"], main["harness"], agent_id, resume_id)
         agent["status"] = "active"
+    elif resume_id:
+        agent["resume_id"] = resume_id
+    if new_execution:
+        agent.pop("blocker", None)
+        events.started(data, agent)
     if role == WRITER:
         member(data, parent)["pending"] = True
     return agent
@@ -233,6 +242,11 @@ def checkpoint(root: Path, data: dict, args) -> dict:
     agent = member(data, args.name)
     if args.revision is not None and args.revision != agent["revision"]:
         raise ValueError("Stale checkpoint. Read the current record first.")
+    number = getattr(args, "review_through", None)
+    remaining = getattr(args, "remaining_work", None)
+    reviewing = number is not None or remaining is not None
+    if reviewing and (number is None or not remaining or args.name != MAIN or args.writer or args.current):
+        raise ValueError("Use --review-through and --remaining-work together with a main agent note.")
     if args.current:
         if args.status or args.evidence or args.writer:
             raise ValueError("Use --note to change status or provide evidence.")
@@ -250,6 +264,9 @@ def checkpoint(root: Path, data: dict, args) -> dict:
         if any(a["parent"] == args.name and a["status"] != "completed" and a is not writer
                for a in data["agents"].values()):
             raise ValueError("Finish supervised work before completing this assignment.")
+    if reviewing and not events.review(data, number, remaining):
+        return agent
+    notify = args.status and events.record(data, agent, status, args.note, args.evidence)
     agent.update(status=status, pending=False, resume_required=status != "completed" and agent["role"] != WRITER)
     note = args.note
     if args.evidence:
@@ -258,57 +275,97 @@ def checkpoint(root: Path, data: dict, args) -> dict:
     if writer:
         writer.update(status="completed", pending=False)
         _note(root, data, writer, f"Update {args.name} at revision {agent['revision']}.")
+    if notify:
+        return dict(agent, relay="Tell the main agent about this review. " + events.message(data))
     return agent
 
 
+def _with_reminder(root: Path, data: dict, args, result: dict) -> dict:
+    """Keep local scheduling details out of the shared assignment records."""
+    import reminders
+
+    main = args.command != "checkpoint" or (args.name == MAIN and not args.writer)
+    timer = reminders.reconcile(root, data, event=args.command, main=main,
+                                scheduler=getattr(args, "scheduler", None))
+    return dict(result, reminder=timer) if main and timer else result
+
+
+def preflight(root: Path, args) -> dict | None:
+    """Check ownership without installing hooks or changing assignments."""
+    if not args.session or not args.session.strip():
+        raise ValueError("Specify the main session.")
+    target = path(folder(root, args.workbench), "agents.json")
+    for file in (root / ".agentbench").glob("*/agents.json"):
+        if file.parent.name != args.workbench:
+            other = load(root, file.parent.name)
+            if other["status"] not in CLOSED and other["main_agent"]["session_id"] == args.session:
+                raise ValueError("Use a different session for each active workbench.")
+    if not target.exists():
+        if args.command == "resume":
+            raise ValueError("Cannot resume without a saved registry.")
+        return None
+    data = load(root, args.workbench)
+    main = data["main_agent"]
+    changed = args.session != main["session_id"] or args.harness != main["harness"]
+    if args.command != "resume":
+        if changed or data["status"] != "active" or main.get("session_ended"):
+            raise ValueError("Use resume for an existing workbench.")
+    elif changed and data["status"] not in CLOSED and not args.takeover:
+        raise ValueError("Check the current owner and workers before using resume --takeover.")
+    return data
+
+
 def start(root: Path, args) -> dict:
-    """Keep a live owner until an explicit takeover or clean handover."""
-    workbench = args.workbench
-    directory = folder(root, workbench)
-    target = path(directory, "agents.json")
+    preflight(root, args)
     with locked(root):
-        for file in (root / ".agentbench").glob("*/agents.json"):
-            if file.parent.name != workbench:
-                other = load(root, file.parent.name)
-                if other["status"] not in CLOSED and other["main_agent"]["session_id"] == args.session:
-                    raise ValueError("Use a different session for each active workbench.")
-        if not target.exists():
-            if args.command != "begin":
-                raise ValueError("Cannot resume without a saved registry.")
-            data = dict(version=1, revision=0, workbench=workbench, status="active", agents={})
-            main = _new(root, data, MAIN, MAIN, f"Coordinate {workbench}.", None)
-            data["main_agent"] = main
-            _bind(main, args.session, args.harness, None, args.session)
-            _save(root, data)
-        else:
-            data = load(root, workbench)
-            main = data["main_agent"]
-            changed = args.session != main["session_id"] or args.harness != main["harness"]
-            if args.command == "begin":
-                if changed or data["status"] != "active":
-                    raise ValueError("Use resume for an existing workbench.")
-            elif changed or data["status"] != "active" or main["status"] == "paused" or main.get("session_ended"):
-                if changed and data["status"] not in CLOSED and not args.takeover:
-                    raise ValueError("Check the current owner and workers before using resume --takeover.")
-                if changed:
-                    for worker in data["agents"].values():
-                        if worker["status"] == "completed":
-                            continue
-                        if worker["role"] == WRITER:
-                            requester = member(data, worker["parent"])
-                            requester["pending"] = True
-                            worker.update(status="completed", outcome="interrupted", pending=False)
-                            _note(root, data, worker, "The requester must verify this interrupted update.")
-                        elif worker["status"] in ("active", "verifying"):
-                            worker["status"] = "paused"
-                        _bind(worker, args.session, args.harness, None, None)
-                _bind(main, args.session, args.harness, None, args.session)
-                main.update(status="active", resume_required=True, session_ended=False,
-                            branch=git(root, "branch", "--show-current"))
-                data["status"] = "active"
-                _note(root, data, main, f"Resume in {args.harness}. Check previous assignments before replacing workers.")
-                _save(root, data)
+        return start_locked(root, args)
+
+
+def start_locked(root: Path, args, initialize=None) -> dict:
+    """Recheck ownership under the same lock as setup and registration."""
+    import hooks
+
+    data = preflight(root, args)
+    if data and args.command == "overtake":
         return report(root, data)
+    installation = hooks.install(root)
+    workbench = args.workbench
+    if data is None:
+        data = dict(version=1, revision=0, workbench=workbench, status="active", agents={})
+        events.initialize(data)
+        main = _new(root, data, MAIN, MAIN, f"Coordinate {workbench}.", None)
+        data["main_agent"] = main
+        _bind(main, args.session, args.harness, None, args.session)
+        if initialize:
+            initialize(root, data, args)
+        _save(root, data)
+    elif args.command == "resume":
+        before = deepcopy(data)
+        main = data["main_agent"]
+        changed = args.session != main["session_id"] or args.harness != main["harness"]
+        if changed or data["status"] != "active" or main["status"] == "paused" or main.get("session_ended"):
+            if changed:
+                for worker in data["agents"].values():
+                    if worker["status"] == "completed":
+                        continue
+                    if worker["role"] == WRITER:
+                        requester = member(data, worker["parent"])
+                        requester["pending"] = True
+                        worker.update(status="completed", outcome="interrupted", pending=False)
+                        _note(root, data, worker, "The requester must verify this interrupted update.")
+                    elif worker["status"] in ("active", "verifying"):
+                        worker["status"] = "paused"
+                    _bind(worker, args.session, args.harness, None, None)
+            _bind(main, args.session, args.harness, None, args.session)
+            main.update(status="active", resume_required=True, session_ended=False,
+                        branch=git(root, "branch", "--show-current"))
+            data["status"] = "active"
+            _note(root, data, main, f"Resume in {args.harness}. Check previous assignments before replacing workers.")
+        events.resumed(data)
+        if data != before:
+            _save(root, data)
+    result = _with_reminder(root, data, args, report(root, data))
+    return dict(result, installation=installation)
 
 
 def report(root: Path, data: dict) -> dict:
@@ -337,6 +394,9 @@ def close(root: Path, data: dict, args) -> dict:
     data["status"] = "destroying" if destroy else "stopping"
     allowed = {"completed", "paused"} if destroy else {"completed"}
     remaining = [a["name"] for a in data["agents"].values() if a["status"] not in allowed or a["pending"]]
+    if not destroy and events.unresolved(data):
+        return dict(status="stopping", remaining=remaining, coordination=data["coordination"],
+                    action=events.message(data) or "Resolve outstanding work and record a main review.")
     if remaining or not (destroy or args.verified):
         action = ("Request immediate summaries. Pause unfinished workers and retain unresponsive resources."
                   if destroy else "Finish assignments, ask about blockers and confirm workbench checks with --verified.")
@@ -362,8 +422,10 @@ def manage(root: Path, args) -> dict:
         if data["main_agent"]["session_id"] != args.session or data["status"] in CLOSED:
             raise ValueError("Resume the workbench with the correct main session.")
         if args.command == "register":
-            return register(root, data, args.name, args.agent_id, args.parent, args.role,
-                            args.assignment, args.resume_id, args.worktree, args.branch, args.own_worktree)
-        if args.command == "checkpoint":
-            return checkpoint(root, data, args)
-        return close(root, data, args)
+            result = register(root, data, args.name, args.agent_id, args.parent, args.role,
+                              args.assignment, args.resume_id, args.worktree, args.branch, args.own_worktree)
+        elif args.command == "checkpoint":
+            result = checkpoint(root, data, args)
+        else:
+            result = close(root, data, args)
+        return _with_reminder(root, data, args, result)
