@@ -1,0 +1,9 @@
+# radio_split
+
+Worktree: .worktrees/foundation_ui
+
+Workbench: foundation_ui_platforms
+
+## Assignment
+
+Separate radio acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 08,09.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 168,
+  "revision": 183,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1252,9 +1252,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Separate Progress user scenarios from renderer tests. Retain all four original test groups, including cancel and restart.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1303,6 +1303,202 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "stepper_split": {
+      "name": "stepper_split",
+      "record": "workers/stepper_split.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate Stepper behavior from renderer checks in both simulated modes. Preserve all original outcomes for story 13.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/stepper_split",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "toggle_split": {
+      "name": "toggle_split",
+      "record": "workers/toggle_split.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate toggle acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 05,06.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a7a-61fe-7393-a868-c0b91c6ce5a3",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "radio_split": {
+      "name": "radio_split",
+      "record": "workers/radio_split.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate radio acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 08,09.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a7a-767e-7742-85d4-6044a3c9f4d7",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "checkbox_split": {
+      "name": "checkbox_split",
+      "record": "workers/checkbox_split.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate checkbox acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 07.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a7a-870e-7471-9b9c-9ebe32fa74ce",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "slider_split": {
+      "name": "slider_split",
+      "record": "workers/slider_split.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate slider acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 11.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a7a-a6cb-7371-8633-8fad1e877702",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "tabs_split": {
+      "name": "tabs_split",
+      "record": "workers/tabs_split.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate tabs acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 69.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a7a-b8fc-7c80-abe2-85052658fbdf",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "suite_integration": {
+      "name": "suite_integration",
+      "record": "workers/suite_integration.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Coordinate shared registration, discovery and verification of six simulated desktop suites in the assigned checkout. Keep original coverage until proof.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -1312,7 +1508,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 32,
+    "revision": 33,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1347,9 +1543,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 70,
-    "last_event": 31,
-    "reviewed_through": 31,
+    "sequence": 77,
+    "last_event": 32,
+    "reviewed_through": 32,
     "remaining_work": "ready",
     "events": []
   }

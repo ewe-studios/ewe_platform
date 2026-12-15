@@ -567,3 +567,7 @@ The remaining mixed cases still need separation before component implementation.
 The [Avatar migration](checks/explorer-test-migration/avatar.md) replaces three mixed tests with 13 shared scenarios and three renderer checks.
 Both delivery modes pass. Each of the 29 cases rejects a controlled error.
 Progress and Switch verification continues on Mac.
+
+[Pull request 2516](https://github.com/ewe-studios/ewe_platform/pull/2516) carries the next test corrections.
+The [Progress checks](checks/explorer-test-migration/progress-control.md) pass all 41 cases and reject all 41 controlled errors on Mac.
+Six workers now separate Stepper, Toggle, Radio, Checkbox, Slider and Tabs.

@@ -26,7 +26,10 @@ mod message_samples;
 mod number_input_review;
 mod owned_outcomes;
 mod popover_review;
-mod progress_review;
+#[path = "../acceptance/controls/progress/mod.rs"]
+mod progress;
+#[path = "../integration/panels/progress_simulated_desktop.rs"]
+mod progress_integration;
 mod radio_review;
 mod sample_outcomes;
 mod sample_routes;
@@ -37,6 +40,8 @@ mod sidebar_review;
 mod simulated_avatar;
 #[path = "../infra/simulated_badge.rs"]
 mod simulated_badge;
+#[path = "../infra/simulated_progress.rs"]
+mod simulated_progress;
 mod stepper_review;
 mod switch_review;
 mod tabs_review;

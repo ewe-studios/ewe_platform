@@ -176,3 +176,7 @@ Three workers separate Avatar, Progress and Switch tests under issue 2510. Revie
 ## 32 · active
 
 Avatar passes on Mac and rejects wrong observations. Progress and Switch continue on the same host. Publish these changes together after pull request 2512 merges.
+
+## 33 · active
+
+Progress passes and detects all controlled errors. The owner requests more parallel work. Six workers take Stepper, Toggle, Radio, Checkbox, Slider and Tabs in this checkout. Switch verification continues.

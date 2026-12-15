@@ -232,14 +232,9 @@ It also runs the dedicated Badge renderer checks.
 | [`boundary_clamps_only_the_bounded_pane_at_both_widths`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L225) | [85](../../stories/85-popover/STORY.md) | Both | **A** Boundary clamps only the bounded pane |
 | [`arrow_and_eight_anchors_follow_the_trigger_edges`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L259) | [85](../../stories/85-popover/STORY.md) | Both | **A** Arrow and eight anchors follow the trigger edges. **I** bounds or layout |
 
-## progress_review
+## Progress
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`presets_share_one_value_across_preview_and_detail`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L28) | [86](../../stories/86-progress/STORY.md) | Both | **A** Presets share one value across preview and detail |
-| [`loading_keeps_the_upload_value_and_hides_the_analysis_percentage`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L55) | [86](../../stories/86-progress/STORY.md) | Both | **A** Loading keeps the upload value and hides the analysis percentage |
-| [`circular_sizes_preserve_the_upload_and_expose_the_selection`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L83) | [86](../../stories/86-progress/STORY.md) | Both | **A** Circular sizes preserve the upload and expose the selection |
-| [`cancel_stops_both_displays_and_play_can_finish_again`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L104) | [86](../../stories/86-progress/STORY.md) | Both | **A** Cancel stops both displays and play can finish again |
+The four former Progress tests move to [Progress test migration](progress-control.md).
 
 ## radio_review
 
