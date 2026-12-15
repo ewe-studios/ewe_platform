@@ -86,3 +86,11 @@ All four physical driver combinations have evidence. GitHub confirms 1561 is clo
 ## 19 · active
 
 All 39 deployment checks pass on Apple Silicon at f683d88bf. Eight of ten closure assignments finish. Two require hosted evidence. No product implementation runs in this group. Issue 2462 still needs concurrent creation, separate token values and live acceptance. The next implementation decision concerns concurrent creation. Keep both pull requests open.
+
+## 20 · active
+
+The owner requests completion within one hour. The deadline is 15:37 Universal Coordinated Time on 15 December. The import worker owns specification 77. The model worker owns 83. The release worker owns 92. The deployment worker owns 100. The generic contract and native client pairing are on master. The control plane still needs production integration. The agent service adapter awaits an owner decision on its verified key. The Worker reader remains in 2492. Test independent fixes without live publication.
+
+## 21 · active
+
+The owner confirms the existing control-plane identity scopes the database and virtual filesystem. Deployment, artifact and agent identifiers select entries inside that scope. Three storage workers own separate native, Worker and agent paths. Preserve current identities and records. The release worker verifies the agent reply and 15 local tests. Signed Linux release inputs remain unavailable.

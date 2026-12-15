@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 105,
+  "revision": 129,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -573,6 +573,209 @@
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
       "harness": "codex"
+    },
+    "release_acceptance": {
+      "name": "release_acceptance",
+      "record": "workers/release_acceptance.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement missing automated release acceptance for issue 2076 under approved task 06. Prove rejection of incomplete release inputs.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/release_acceptance",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "import_cancellation": {
+      "name": "import_cancellation",
+      "record": "workers/import_cancellation.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement controlled tests for partial and complete image imports under the approved Task 04 cancellation policy.",
+      "status": "verifying",
+      "revision": 2,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/import_cancellation",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "model_cancellation": {
+      "name": "model_cancellation",
+      "record": "workers/model_cancellation.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement missing controlled model generation disconnect tests under the approved Task 04 cancellation policy.",
+      "status": "verifying",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/model_cancellation",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "spec100": {
+      "name": "spec100",
+      "record": "workers/spec100.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Own specification 100 through closure. Implement approved fixes for concurrent personal deployment and owner isolation under 2462. Run regression tests and update specification 100.",
+      "status": "verifying",
+      "revision": 3,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "01a27a23-2c88-7582-a495-de2796a2999b",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "native_store": {
+      "name": "native_store",
+      "record": "workers/native_store.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Integrate paired native control-plane storage",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "01a27a2b-36cf-7b10-bb0f-1d91c51b2509",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "worker_store": {
+      "name": "worker_store",
+      "record": "workers/worker_store.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Integrate Cloudflare Worker paired storage",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "01a27a2b-5a23-7ff1-bb26-b32b4433cad4",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "agent_store": {
+      "name": "agent_store",
+      "record": "workers/agent_store.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement paired storage for the agent service",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "01a27a2b-8461-7180-a461-c515262bd2b8",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -587,10 +790,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 42,
-    "last_event": 20,
-    "reviewed_through": 20,
-    "remaining_work": "blocked",
+    "sequence": 50,
+    "last_event": 21,
+    "reviewed_through": 21,
+    "remaining_work": "ready",
     "events": []
   },
   "main_agent": {
@@ -600,7 +803,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 19,
+    "revision": 21,
     "resume_required": true,
     "pending": false,
     "history": [
