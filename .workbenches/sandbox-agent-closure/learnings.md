@@ -476,3 +476,5 @@ The first hosted fixture failed before guest boot because `Unjailed` validation 
 With the unlinked test host, `HostDefault` selects the direct launch path. The retry uses that mode and tests the real process parent behavior.
 The next attempt selected the driver but its manager lacked a `GuestNetworkConfig`, so host networking failed before boot.
 Configure the published fixture with the default network and read the Firecracker monitor PID from `network-owner.json`.
+The third attempt reached guest boot, but its readiness file preceded the detached service bind.
+Wait for both guest listeners to answer before announcing readiness. Keep an unexpected guest identity fatal.

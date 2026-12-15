@@ -3394,3 +3394,5 @@ The first hosted published-service fixture failed before boot because unjailed l
 Select the driver before launch validation, and use the default direct mode when the test has no linked runtime policy.
 The next run failed before boot because the fixture manager omitted its guest network configuration.
 Use the same default network configuration as other host-network tests, and pin the monitor from the committed owner identity.
+The next run reached the guest but probed before the detached Python listener was ready.
+The startup handshake must wait for each expected reply. A wrong service identity remains a test failure.

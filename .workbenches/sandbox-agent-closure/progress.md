@@ -621,3 +621,6 @@ No published-service recovery assertion ran. The fixture now selects Firecracker
 The corrected run [49419131195](https://github.com/ewe-studios/ewe_platform/actions/runs/49419131195), job `152114743209`, reports 468 passed and one failed before guest boot.
 The test manager had no guest network configuration, so the driver rejected Host mode.
 No recovery assertion ran. The retry adds the default network configuration and reads the monitor PID from the committed owner identity.
+The next run [49422168986](https://github.com/ewe-studios/ewe_platform/actions/runs/49422168986), job `152125292672`, passed 468 tests and failed after guest boot.
+The second published port accepted a connection but returned no data before the operator exit.
+The initial test probes run before the hard kill. No operator-exit recovery assertion ran.
