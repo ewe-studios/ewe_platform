@@ -2416,3 +2416,14 @@ The Python fetch result does not verify propagation of a published Worker route.
 [Owner routing #2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
 [Four formats #1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
 [Worker route #1881](https://github.com/ewe-studios/ewe_platform/issues/1881)
+
+### Read-only foreign Fetch check is ready
+
+A local test fixture opens each saved registry with the operator's credential resolver.
+The fixture refuses all credential writes and disables OAuth renewal.
+It requires the two verified HTTPS origins, disables redirects, and reports only HTTP status codes.
+Both saved grants required renewal at the preflight check. The fixture made no live Fetch request.
+
+Pinned Wrangler 4.170.0 builds both JavaScript and split WebAssembly fixtures for both owners in four local dry runs.
+Locked offline Cargo metadata checks pass for both Rust fixtures.
+Hosted Worker publication and direct foreign-subject Fetch remain open.

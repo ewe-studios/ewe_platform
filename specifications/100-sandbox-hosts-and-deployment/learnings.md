@@ -1611,3 +1611,10 @@ A direct visit to the Worker root does not complete the browser callback.
 The callback page tells the owner to return to the terminal. Check the registration result there.
 
 [Name diagnostic #2453](https://github.com/ewe-studios/ewe_platform/issues/2453)
+
+### Read-only grant checks require fresh access tokens
+
+The operator attempts renewal when a saved access token is too old.
+A read-only proof must disable the renewal request before credential resolution.
+Use the normal authorized sign-in or renewal path before the proof if a grant has expired.
+A project identifier check cannot replace a signed request to the foreign endpoint.

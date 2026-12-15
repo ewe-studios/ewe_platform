@@ -78,6 +78,10 @@ Check that one identity cannot open the other owner's endpoint or change its dep
 Stop both workloads, verify both saved lists are empty, and remove the disposable projects.
 The provider operator verifies that the test Workers, container applications, and Access policies are gone.
 
+Before a direct foreign-subject check, confirm that both owner grants are usable.
+Use the approved registration or renewal step if a grant expires.
+A read-only check cannot renew a saved grant.
+
 Create `my-app/` separately from the provisioning directory. Put this `Sandboxfile` in it.
 
 ```dockerfile

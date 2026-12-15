@@ -640,3 +640,10 @@ The signed foreign-subject request to the other endpoint and hosted Worker publi
 Both protected projects remain active. The two named test workloads are stopped.
 
 [Spec 100 receipt](../../specifications/100-sandbox-hosts-and-deployment/progress.md#two-hosted-owners-deploy-the-same-python-name)
+
+### Direct foreign-subject check preflight
+
+The read-only fixture links against the exact master operator libraries without a new Cargo build.
+Both owner grants require renewal. No signed or anonymous request from this fixture went to the projects.
+Local JavaScript and split WebAssembly builds pass for both owners.
+The hosted Worker formats remain open.
