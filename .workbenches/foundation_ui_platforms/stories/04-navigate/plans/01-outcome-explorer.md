@@ -1,5 +1,40 @@
 # Browse individual components and complete stories
 
+## Desktop layout proposal for 15 December 2026
+
+The owner approves this revision for desktop and web on 15 December 2026.
+
+Compare the [interactive proposal](../../../design/gallery/desktop-review-proposal.html) with the saved Switch examples in [light](../../../design/explorer-review/reference/light/73-switch.jpg) and [dark](../../../design/explorer-review/reference/dark/73-switch.jpg) themes.
+The [desktop preview](../../../design/gallery/desktop-review-proposal.png) shows the proposed gallery at 1320 by 1000 pixels.
+The proposal uses nine component samples and three story cases. It does not replace the application.
+
+1. Keep Components and Stories visible. Give each section its own search and scroll position.
+2. Group 84 component names by category. Let people open an example directly from the sidebar.
+3. Keep rounded preview cards. Give the title and arrow one target. Keep preview controls independent.
+4. Place the name, purpose and example controls above each detail. Give each variant a heading and a separate preview.
+5. Group 28 cases by the eight user outcomes. Show each task, expected result and current state.
+6. Use one main scroll area. Scroll the sidebar separately. Collapse the sidebar when the page becomes narrow.
+7. Preserve the selection, draft, search, scroll position and keyboard focus on return.
+
+Before implementation, write acceptance tests for both sections and both delivery modes.
+Check keyboard and pointer navigation at widths of 640 and 1320 pixels.
+Check that long labels wrap and large controls stay inside their previews.
+Check both themes and both reading directions. Keep the same public controls on desktop and web.
+
+### Component behavior and themes
+
+First complete the approved layout and interactions. Keep new Explorer styles in the application theme.
+Do not add Explorer colors or fonts to shared controls.
+After that, check each public control without a visual theme.
+A headless control provides state, actions, keyboard behavior and accessibility without a specific visual style.
+Move existing fixed styles out of the control logic. Keep default styles available as a separate theme.
+Let an application select a theme and override individual styles without changing control code.
+Document a small example that changes the style of one control.
+Run the same behavior tests without a theme, with the default theme and with a custom theme.
+Check focus, disabled states, selection, error messages and readable labels in both visual themes.
+
+## Previous approved design
+
 The owner approves this plan, the revised layouts and implementation on 14 December 2026.
 The [interactive gallery revision](01-outcome-gallery.md) receives approval on 14 December 2026. The original approval covers the two sections and their demonstrations.
 It extends the [Explorer plan](../../../plans/component-explorer.md) and uses the [navigation feature](../features/01-outcome.md).
