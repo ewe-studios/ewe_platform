@@ -147,3 +147,14 @@ to 105 minutes and keep the full powerset, strict lint and both desktop suites.
 
 A local Plan run checks the new value in all three operating system matrices.
 The native package stays at 60 minutes. All other Plan outputs stay identical.
+
+### Verify the 105-minute package limit, 15 December 2026
+
+The hosted Plan assigns 105 minutes to Component Explorer at signed revision
+`d938b403263f265bec2495dfbbfd879078b3707a`.
+The Linux package job passes in 89 minutes and 45 seconds.
+Its test step passes all 23 feature combinations in 76 minutes and 11 seconds.
+The build, strict Clippy, test, and WebAssembly steps pass.
+[Hosted Linux package job](https://github.com/ewe-studios/ewe_platform/actions/runs/49418407839/job/152133956332)
+
+The full workflow passes. [Issue #2426](https://github.com/ewe-studios/ewe_platform/issues/2426) is closed.
