@@ -51,6 +51,7 @@ where
         self.alerts.when_i_dismiss_only_the_reporting_banner().await;
         self.alerts.then_the_reporting_banner_is_gone();
         self.alerts.then_the_other_four_banners_remain();
+        self.alerts.then_i_see_one_dismissal();
     }
 
     #[scenario]
@@ -135,7 +136,7 @@ where
     pub async fn return_to_medium_alerts(&mut self) {
         self.alerts.given_i_see_small_alerts().await;
         self.alerts.when_i_choose_medium_alerts().await;
-        self.alerts.then_the_banners_are_further_apart();
+        self.alerts.then_the_banners_return_to_the_initial_spacing();
     }
 }
 

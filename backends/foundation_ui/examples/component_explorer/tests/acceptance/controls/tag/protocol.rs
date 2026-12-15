@@ -18,7 +18,7 @@ pub(super) trait TagReader {
     async fn open_shapes(&mut self) -> LabelLists;
     async fn open_colors(&mut self) -> Vec<String>;
     async fn open_and_measure(&mut self) -> TagWidths;
-    async fn resize(&mut self, size: TagSize) -> TagWidths;
+    async fn resize(&mut self, size: TagSize, previous_size: &str) -> TagWidths;
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -29,7 +29,7 @@ pub(super) enum TagSize {
     Large,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 pub(super) struct TagWidths {
     pub(super) size: String,
     pub(super) filled: f64,

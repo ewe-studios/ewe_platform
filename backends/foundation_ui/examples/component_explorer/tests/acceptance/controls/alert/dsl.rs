@@ -5,6 +5,7 @@ use super::protocol::{AlertDriver, AlertSize, AlertView, Notice};
 pub(super) struct Alerts<'a, D> {
     driver: &'a mut D,
     observed: Option<AlertView>,
+    initial_spacing: Option<f64>,
     previous_spacing: Option<f64>,
 }
 
@@ -13,6 +14,7 @@ impl<'a, D: AlertDriver> Alerts<'a, D> {
         Self {
             driver,
             observed: None,
+            initial_spacing: None,
             previous_spacing: None,
         }
     }
@@ -65,9 +67,14 @@ impl<'a, D: AlertDriver> Alerts<'a, D> {
     }
 
     pub(super) async fn given_i_see_the_reporting_banner(&mut self) {
-        self.open(&[Notice::Reporting, Notice::DismissReporting])
-            .await;
+        self.open(&[
+            Notice::Reporting,
+            Notice::DismissReporting,
+            Notice::Dismissals,
+        ])
+        .await;
         self.then_i_can_dismiss_the_reporting_banner();
+        self.check_no_dismissals();
     }
 
     pub(super) fn then_i_can_dismiss_the_reporting_banner(&self) {
@@ -87,6 +94,10 @@ impl<'a, D: AlertDriver> Alerts<'a, D> {
         assert!(self.view().absent.contains(&Notice::DismissReporting));
     }
 
+    fn check_no_dismissals(&self) {
+        self.message(Notice::Dismissals, "Reporting banner dismissals: 0");
+    }
+
     pub(super) fn then_i_see_one_dismissal(&self) {
         self.message(Notice::Dismissals, "Reporting banner dismissals: 1");
     }
@@ -103,6 +114,7 @@ impl<'a, D: AlertDriver> Alerts<'a, D> {
         self.open(&[
             Notice::Reporting,
             Notice::DismissReporting,
+            Notice::Dismissals,
             Notice::Update,
             Notice::Import,
             Notice::Expiry,
@@ -110,6 +122,7 @@ impl<'a, D: AlertDriver> Alerts<'a, D> {
         ])
         .await;
         self.then_i_can_dismiss_the_reporting_banner();
+        self.check_no_dismissals();
         self.then_the_other_four_banners_remain();
     }
 
@@ -222,7 +235,12 @@ impl<'a, D: AlertDriver> Alerts<'a, D> {
 
     pub(super) async fn given_i_see_the_initial_banners(&mut self) {
         self.open(&[Notice::Update, Notice::Import]).await;
-        assert!(self.spacing() > 0.);
+        let spacing = self.spacing();
+        assert!(
+            spacing.is_finite() && spacing > 0.,
+            "Initial banner spacing"
+        );
+        self.initial_spacing = Some(spacing);
     }
 
     pub(super) async fn given_i_see_small_alerts(&mut self) {
@@ -255,6 +273,15 @@ impl<'a, D: AlertDriver> Alerts<'a, D> {
 
     pub(super) fn then_the_banners_are_closer_together(&self) {
         assert!(self.spacing() < self.previous_spacing.expect("Read the previous spacing"));
+    }
+
+    pub(super) fn then_the_banners_return_to_the_initial_spacing(&self) {
+        assert_eq!(
+            self.spacing(),
+            self.initial_spacing
+                .expect("Measure the initial Medium spacing"),
+            "Medium banner spacing"
+        );
     }
 
     pub(super) fn then_the_banners_are_further_apart(&self) {

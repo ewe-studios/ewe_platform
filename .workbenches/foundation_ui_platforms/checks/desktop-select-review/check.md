@@ -36,7 +36,7 @@ Each row runs in both delivery modes. The observations below are the expected re
 
 | Host | Local | Signed Server |
 | --- | --- | --- |
-| macOS | Compile check in progress. Live input not run. | Compile check in progress. Live input not run. |
+| macOS | Compile check passes. Live input not run. | Compile check passes. Live input not run. |
 | Linux on Dark Tower | Fruit search and confirmation pass. | Search times out waiting for an updated result. Confirmation setup loses the visible window. Both cases reach Select after navigation. |
 | Windows | Native delivery result pending. | Native delivery result pending. |
 

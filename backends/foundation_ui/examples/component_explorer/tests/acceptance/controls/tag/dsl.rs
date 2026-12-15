@@ -7,11 +7,20 @@ pub(super) struct TagDsl<'a, D> {
     lists: Option<LabelLists>,
     colors: Option<Vec<String>>,
     original: Option<TagWidths>,
-    resized: Option<(TagSize, TagWidths)>,
+    resized: Option<TagWidths>,
     examples: Option<TagExamples>,
 }
 
 const STATUS: [&str; 6] = ["Tag", "Secondary", "Danger", "Success", "Warning", "Info"];
+const STATUS_WITH_CUSTOM: [&str; 7] = [
+    "Tag",
+    "Secondary",
+    "Danger",
+    "Success",
+    "Warning",
+    "Info",
+    "Custom",
+];
 
 impl<'a, D: TagReader> TagDsl<'a, D> {
     pub(super) fn new(reader: &'a mut D) -> Self {
@@ -41,40 +50,42 @@ impl<'a, D: TagReader> TagDsl<'a, D> {
         assert_eq!(self.examples().filled, expected, "Filled tag");
     }
 
-    pub(super) fn then_the_outline_tag_reads(&self, expected: &str) {
+    pub(super) fn then_the_tags_appear_in_separate_rows(&self) {
         assert!(
             self.examples().separate_rows,
             "The two tags appear in separate rows"
         );
+    }
 
+    pub(super) fn then_the_outline_tag_reads(&self, expected: &str) {
         assert_eq!(self.examples().outline, expected, "Outline tag");
     }
     pub(super) async fn when_i_compare_the_filled_and_outline_examples(&mut self) {
         self.lists = Some(self.reader.open_styles().await);
     }
 
-    pub(super) fn then_both_lists_end_with_custom_after_the_six_status_labels(&self) {
-        let mut expected = STATUS.to_vec();
-        expected.push("Custom");
-        let LabelLists {
-            first: filled,
-            second: outline,
-        } = self.lists.as_ref().expect("Compare the two lists");
-        assert_eq!(filled, &expected, "Filled labels");
-        assert_eq!(outline, &expected, "Outline labels");
+    fn lists(&self) -> &LabelLists {
+        self.lists.as_ref().expect("Read both rows of tag labels")
     }
 
-    pub(super) async fn when_i_compare_the_rounded_and_square_examples(&mut self) {
+    pub(super) fn then_the_filled_labels_end_with_custom(&self) {
+        assert_eq!(self.lists().first, STATUS_WITH_CUSTOM, "Filled labels");
+    }
+
+    pub(super) fn then_the_outline_labels_end_with_custom(&self) {
+        assert_eq!(self.lists().second, STATUS_WITH_CUSTOM, "Outline labels");
+    }
+
+    pub(super) async fn when_i_read_the_rounded_and_square_labels(&mut self) {
         self.lists = Some(self.reader.open_shapes().await);
     }
 
-    pub(super) fn then_both_shapes_show_the_six_status_labels(&self) {
-        let LabelLists {
-            first: rounded,
-            second: square,
-        } = self.lists.as_ref().expect("Compare the two shapes");
-        assert_eq!(rounded.as_slice(), STATUS, "Rounded labels");
-        assert_eq!(square.as_slice(), STATUS, "Square labels");
+    pub(super) fn then_the_rounded_row_shows_the_six_status_labels(&self) {
+        assert_eq!(self.lists().first, STATUS, "Rounded labels");
+    }
+
+    pub(super) fn then_the_square_row_shows_the_six_status_labels(&self) {
+        assert_eq!(self.lists().second, STATUS, "Square labels");
     }
 
     pub(super) async fn when_i_read_the_color_examples(&mut self) {
@@ -94,14 +105,16 @@ impl<'a, D: TagReader> TagDsl<'a, D> {
     pub(super) async fn given_the_tags_start_at_medium(&mut self) {
         let initial = self.reader.open_and_measure().await;
         assert_eq!(initial.size, "Size: Medium");
+        assert_eq!(initial.labels, ["Danger", "Danger"]);
         self.original = Some(initial);
     }
 
     pub(super) async fn given_i_have_enlarged_the_tags(&mut self) {
         self.given_the_tags_start_at_medium().await;
-        let enlarged = self.reader.resize(TagSize::Large).await;
-        assert_eq!(enlarged.size, "Size: Large");
-        assert!(enlarged.filled > self.original.as_ref().expect("Measure Medium").filled);
+        self.resize(TagSize::Large).await;
+        self.then_the_selected_size_reads("Size: Large");
+        self.then_both_danger_tags_keep_their_text();
+        self.then_both_danger_tags_grow();
     }
 
     pub(super) async fn when_i_choose_large_tags(&mut self) {
@@ -121,35 +134,48 @@ impl<'a, D: TagReader> TagDsl<'a, D> {
     }
 
     async fn resize(&mut self, size: TagSize) {
-        self.resized = Some((size, self.reader.resize(size).await));
+        let previous = self
+            .resized
+            .as_ref()
+            .or(self.original.as_ref())
+            .expect("Read the size before changing it");
+        self.resized = Some(self.reader.resize(size, &previous.size).await);
     }
 
-    fn measurements(&self) -> (&TagWidths, &TagWidths) {
-        let before = self.original.as_ref().expect("Measure the original tags");
-        let (chosen, after) = self.resized.as_ref().expect("Change the tag size");
-        let expected = match chosen {
-            TagSize::ExtraSmall => "Size: XSmall",
-            TagSize::Small => "Size: Small",
-            TagSize::Medium => "Size: Medium",
-            TagSize::Large => "Size: Large",
-        };
-        assert_eq!(after.size, expected);
-        assert_eq!(after.labels, ["Danger", "Danger"]);
-        (before, after)
+    fn original(&self) -> &TagWidths {
+        self.original.as_ref().expect("Measure the original tags")
     }
 
-    pub(super) fn then_both_danger_tags_grow_without_changing_their_text(&self) {
-        let (before, after) = self.measurements();
-        assert!(after.filled > before.filled && after.outline > before.outline);
+    fn resized(&self) -> &TagWidths {
+        self.resized.as_ref().expect("Change the tag size")
     }
 
-    pub(super) fn then_both_danger_tags_shrink_without_changing_their_text(&self) {
-        let (before, after) = self.measurements();
-        assert!(after.filled < before.filled && after.outline < before.outline);
+    pub(super) fn then_the_selected_size_reads(&self, expected: &str) {
+        assert_eq!(self.resized().size, expected);
     }
 
-    pub(super) fn then_both_danger_tags_return_to_their_original_size(&self) {
-        let (before, after) = self.measurements();
-        assert_eq!(after, before);
+    pub(super) fn then_both_danger_tags_keep_their_text(&self) {
+        assert_eq!(self.resized().labels, self.original().labels);
+    }
+
+    pub(super) fn then_both_danger_tags_grow(&self) {
+        let before = self.original();
+        let after = self.resized();
+        assert!(after.filled > before.filled, "Filled tag width");
+        assert!(after.outline > before.outline, "Outline tag width");
+    }
+
+    pub(super) fn then_both_danger_tags_shrink(&self) {
+        let before = self.original();
+        let after = self.resized();
+        assert!(after.filled < before.filled, "Filled tag width");
+        assert!(after.outline < before.outline, "Outline tag width");
+    }
+
+    pub(super) fn then_both_danger_tags_return_to_their_original_widths(&self) {
+        let before = self.original();
+        let after = self.resized();
+        assert_eq!(after.filled, before.filled, "Filled tag width");
+        assert_eq!(after.outline, before.outline, "Outline tag width");
     }
 }

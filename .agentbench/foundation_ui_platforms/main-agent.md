@@ -144,3 +144,11 @@ The catalog opens Button and Alert in both modes on Linux. Review the inventorie
 ## 24 · active
 
 Select checks the full collection and native state. Keep signed input under investigation. Independent inventory review continues.
+
+## 25 · active
+
+The inventory confirms mixed assertions and bundled cases. Separate Input formatting from rendered field integration. Continue the remaining test corrections.
+
+## 26 · active
+
+Alert and Tag detect the controlled errors. The desktop job uses one test thread. Review the signed search failures and split Input assertions before product changes.

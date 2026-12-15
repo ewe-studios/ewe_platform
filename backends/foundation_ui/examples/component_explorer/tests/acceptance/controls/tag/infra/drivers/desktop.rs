@@ -5,7 +5,9 @@ use crate::infra::{
     DesktopDriver, ElementRole, ElementSelector, Example, WindowObservation, WindowRequest,
     WindowStep,
 };
-use foundation_ui_native::infrastructure::testing::desktop::TextChange;
+use foundation_ui_native::infrastructure::testing::desktop::{
+    ElementBounds, ElementCollection, TextChange,
+};
 
 const FILLED: &str = "tag-filled-danger";
 const OUTLINE: &str = "tag-outline-danger";
@@ -42,17 +44,18 @@ fn widths(view: &WindowObservation) -> TagWidths {
     }
 }
 
+fn ordered_labels(tags: impl Iterator<Item = (ElementBounds, String)>) -> Vec<String> {
+    let mut items = tags.collect::<Vec<_>>();
+    items.sort_by(|(a, _), (b, _)| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
+    items.into_iter().map(|(_, label)| label).collect()
+}
+
 fn ordered(view: &WindowObservation, names: &[String]) -> Vec<String> {
-    let mut items = names
-        .iter()
-        .map(|id| {
-            let tag = &view.elements[id];
-            let bounds = tag.bounds.expect("Locate the tag");
-            (bounds.y, bounds.x, tag.text.clone())
-        })
-        .collect::<Vec<_>>();
-    items.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
-    items.into_iter().map(|(_, _, label)| label).collect()
+    ordered_labels(names.iter().map(|id| {
+        let tag = &view.elements[id];
+        let bounds = tag.bounds.expect("Locate the tag");
+        (bounds, tag.text.clone())
+    }))
 }
 
 async fn compare(driver: &mut DesktopDriver, rows: [&str; 2], custom: bool) -> LabelLists {
@@ -124,17 +127,19 @@ impl TagReader for DesktopDriver {
 
     async fn open_colors(&mut self) -> Vec<String> {
         self.open_example(Example::Tag).await;
-        let names = (1..=18)
-            .map(|n| format!("tag-color-{n}"))
-            .collect::<Vec<_>>();
         let view = self
             .observe(WindowRequest {
-                required: names.iter().map(|name| text(name)).collect(),
-                absent: vec![text("tag-color-19")],
+                collect: vec![ElementCollection {
+                    id_prefix: "tag-color-".into(),
+                    role: ElementRole::Text,
+                }],
                 ..WindowRequest::default()
             })
             .await;
-        ordered(&view, &names)
+        ordered_labels(view.elements.into_values().map(|tag| {
+            let bounds = tag.bounds.expect("Locate the color tag");
+            (bounds, tag.text)
+        }))
     }
 
     async fn open_and_measure(&mut self) -> TagWidths {
@@ -142,22 +147,19 @@ impl TagReader for DesktopDriver {
         widths(&self.observe(request(&[SIZE, FILLED, OUTLINE])).await)
     }
 
-    async fn resize(&mut self, size: TagSize) -> TagWidths {
+    async fn resize(&mut self, size: TagSize, previous_size: &str) -> TagWidths {
         let id = match size {
             TagSize::ExtraSmall => "tag-size-xsmall",
             TagSize::Small => "tag-size-small",
             TagSize::Medium => "tag-size-medium",
             TagSize::Large => "tag-size-large",
         };
-        let previous = self.observe(request(&[SIZE])).await.elements[SIZE]
-            .text
-            .clone();
         let view = self
             .observe(WindowRequest {
                 steps: vec![WindowStep::Press { id: id.into() }],
                 text_change: Some(TextChange {
                     id: SIZE.into(),
-                    previous,
+                    previous: previous_size.into(),
                 }),
                 ..request(&[SIZE, FILLED, OUTLINE])
             })

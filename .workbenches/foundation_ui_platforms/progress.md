@@ -535,3 +535,8 @@ Three of fourteen representative acceptance cases pass. Both Local Select cases 
 [Signed Select](https://github.com/ewe-studios/ewe_platform/issues/2508) still times out after navigation.
 [Rating, Pagination and Tooltip](https://github.com/ewe-studios/ewe_platform/issues/2509) need example changes.
 The test review precedes product changes.
+
+The [independent inventory review](checks/explorer-test-migration/review.md) confirms [217 simulated desktop cases](checks/explorer-test-migration/headless.md).
+It identifies mixed assertions and grouped host cases. The [acceptance](checks/explorer-test-migration/acceptance.md) and [integration](checks/explorer-test-migration/integration.md) records identify their current owners.
+The Mac compile check passes for [Select](checks/desktop-select-review/check.md), [Alert and Tag](checks/desktop-alert-tag-review/check.md).
+Eleven controlled comparisons pass. Live examples remain incomplete.
