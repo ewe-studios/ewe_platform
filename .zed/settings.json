@@ -6,13 +6,20 @@
   "lsp": {
     "rust-analyzer": {
       "initialization_options": {
+        "checkOnSave": false,
         "check": {
           "command": "clippy"
         },
         "cargo": {
+          "buildScripts": {
+            "enable": false
+          },
           "extraEnv": {
             "PATH": "/home/darkvoid/.local/lib/zed-bin:/home/darkvoid/.cargo/bin:/usr/lib/rustup/bin:/usr/local/bin:/usr/bin:/bin"
           }
+        },
+        "procMacro": {
+          "enable": false
         }
       }
     }
