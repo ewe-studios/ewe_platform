@@ -104,5 +104,8 @@ The fix landed in `0ac17b4564fb5d9cf0425f6c8448d0d52650100e` on `fix/2428-guest-
 The commit is integrated in [PR #2438](https://github.com/ewe-studios/ewe_platform/pull/2438) at `578a975c19bd6b6713b87c3aaff988c167dce5e8`.
 Formatting and whitespace checks pass. The locked offline Mac CLI-feature `cargo check` passes.
 The Mac could not cross-compile the Linux test module because `x86_64-linux-gnu-gcc` is not installed.
-Hosted run [49446927823](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927823) is queued.
-Its downloaded-demo artifact build is running. The guest DNS and HTTPS check remains pending.
+Hosted run [49446927823](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927823) built the demo artifacts.
+The downloaded-demo job [152217168232](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927823/job/152217168232) passed on the integrated candidate.
+Both guests resolved `example.com`, validated the public certificate, and received the expected HTTPS response.
+The hosted `sandbox-e2e` and `sandbox-cloudflare` jobs remain in progress.
+Keep #2428 open until the DNS and HTTPS check passes on master.
