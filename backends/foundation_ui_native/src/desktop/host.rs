@@ -85,6 +85,7 @@ pub struct LaunchAssets {
     image_paths: Option<ImagePathLookup>,
     server_image_paths: Option<ImagePathLookup>,
     external_links: ExternalLinks,
+    exports: Exports,
     system_menus: Option<Vec<gpui::Menu>>,
     reduce_motion: bool,
     route_history_capacity: NonZeroUsize,
@@ -94,6 +95,9 @@ pub struct LaunchAssets {
 }
 
 type ExternalLinks = BTreeMap<&'static str, (&'static str, &'static str)>;
+type ExportFuture = std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send>>;
+type ExportHandler = Arc<dyn Fn(String) -> ExportFuture + Send + Sync>;
+type Exports = BTreeMap<&'static str, ExportHandler>;
 type LinkOpener = Rc<dyn Fn(&str, &gpui::App)>;
 type ImagePathLookup = Rc<dyn Fn(&str) -> Option<Arc<Path>>>;
 
@@ -112,6 +116,7 @@ impl LaunchAssets {
             image_paths: None,
             server_image_paths: None,
             external_links: BTreeMap::new(),
+            exports: BTreeMap::new(),
             system_menus: None,
             reduce_motion: false,
             route_history_capacity: route_history::DEFAULT_CAPACITY,
@@ -131,6 +136,22 @@ impl LaunchAssets {
         address: &'static str,
     ) -> Self {
         self.external_links.insert(name, (key, address));
+        self
+    }
+
+    /// Register a local export for a named control. The host starts it after a successful tap update.
+    /// The callback checks the value and writes the data on a background worker.
+    #[must_use]
+    pub fn with_export<F>(
+        mut self,
+        name: &'static str,
+        handler: impl Fn(String) -> F + Send + Sync + 'static,
+    ) -> Self
+    where
+        F: std::future::Future<Output = Result<(), String>> + Send + 'static,
+    {
+        self.exports
+            .insert(name, Arc::new(move |value| Box::pin(handler(value))));
         self
     }
 
@@ -568,6 +589,7 @@ where
                             );
                             surface.update(cx, |surface, cx| {
                                 surface.external_links = launch.external_links.clone();
+                                surface.exports = launch.exports.clone();
                                 surface.open_link =
                                     Some(Rc::new(|address, app| app.open_url(address)));
                                 surface.local_pushes = local_core.and_then(|core| {
@@ -686,6 +708,7 @@ struct Surface {
     #[cfg(feature = "desktop-headless-tests")]
     checked_control_disabled: std::cell::RefCell<BTreeMap<String, bool>>,
     external_links: ExternalLinks,
+    exports: Exports,
     open_link: Option<LinkOpener>,
     #[cfg(feature = "desktop-headless-tests")]
     painted_plots: drawing::PaintedPlots,
@@ -753,6 +776,7 @@ impl Surface {
             #[cfg(feature = "desktop-headless-tests")]
             checked_control_disabled: std::cell::RefCell::default(),
             external_links: BTreeMap::new(),
+            exports: BTreeMap::new(),
             open_link: None,
             #[cfg(feature = "desktop-headless-tests")]
             painted_plots: Rc::default(),
@@ -859,6 +883,20 @@ impl Surface {
                 self.overlay_input.wait_for_close(anchor, pane);
             }
         }
+        let export = (event.event_name == "tap" && !self.exports.is_empty())
+            .then(|| find_node_id(self.view.root(), event.node_id))
+            .flatten()
+            .filter(|node| {
+                node.is_enabled()
+                    && !node.is_hidden()
+                    && super::keyboard::has_class(node, "local-export")
+                    && node
+                        .tap_action()
+                        .is_some_and(|(action, _)| action == reference)
+                    && node.value() == Some(event.value.as_str())
+            })
+            .and_then(|node| self.exports.get(node.name()?))
+            .map(|handler| (handler.clone(), event.value.clone()));
         let link = self.link_address(&reference, &event);
         let clipboard_value = (event.event_name == "tap")
             .then(|| find_node_id(self.view.root(), event.node_id))
@@ -898,6 +936,20 @@ impl Surface {
                     Ok(()) => {
                         if origin.is_some() {
                             surface.focus_origin = origin;
+                        }
+                        if let Some((handler, value)) = export {
+                            let task = cx.background_executor().spawn(handler(value));
+                            cx.spawn_in(window, async move |surface, cx| {
+                                if let Err(message) = task.await {
+                                    let _closed = surface.update_in(cx, |surface, _, cx| {
+                                        if surface.is_mounted() {
+                                            surface.error = Some(message);
+                                            cx.notify();
+                                        }
+                                    });
+                                }
+                            })
+                            .detach();
                         }
                         if let (Some(address), Some(open)) = (link, &surface.open_link) {
                             open(address, cx);
@@ -2991,6 +3043,24 @@ fn element_content(
             scroll.child(content)
         };
         if let Some(handle) = surface.scroll_handles.get(&node.id()) {
+            let scroll = if virtual_viewport.is_some() {
+                let rows = handle.clone();
+                scroll
+                    .restrict_scroll_to_axis()
+                    .on_scroll(move |event, window, cx| {
+                        // The native scroll listener applies the delta before this callback.
+                        // Only pass the wheel to the parent when the rows cannot move.
+                        let dy = event.delta.pixel_delta(window.line_height()).y;
+                        let lower = -rows.max_offset().y;
+                        let after = rows.offset().y;
+                        let before = after - dy;
+                        if before.clamp(lower, px(0.)) != after.clamp(lower, px(0.)) {
+                            cx.stop_propagation();
+                        }
+                    })
+            } else {
+                scroll
+            };
             let scroll = scroll.track_scroll(handle).into_any_element();
             let scroll = if let Some(bars) = bars {
                 scrollbar::attach(scroll, bars, handle.clone(), node, surface, cx)

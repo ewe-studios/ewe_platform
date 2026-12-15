@@ -23,6 +23,9 @@ use crate::shared::rows::{
 
 pub use crate::shared::rows::{InvalidVirtualListViewport, VirtualListViewport};
 
+mod data_table;
+pub use data_table::{DataColumn, DataTableWindow};
+
 /// An empty result with an optional recovery action.
 #[derive(Clone, Debug)]
 pub struct Empty {

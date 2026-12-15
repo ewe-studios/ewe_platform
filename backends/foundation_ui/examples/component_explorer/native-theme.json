@@ -1059,6 +1059,21 @@
     "border-radius": ["11", "11"],
     "padding": ["8", "8"]
   },
+  "data-table-stripe": {
+    "background": ["#E7F0FE", "#2E4058"]
+  },
+  "stock-compact": {
+    "font-size": ["13", "13"],
+    "min-height": ["24", "24"],
+    "padding-horizontal": ["4", "4"],
+    "padding-vertical": ["2", "2"],
+    "border-radius": ["4", "4"]
+  },
+  "stock-heading": {
+    "background": ["#E3EBFA", "#303E56"],
+    "color": ["#152F5A", "#E0EDFF"],
+    "font-weight": ["650", "650"]
+  },
   "static-table-row": {
     "fill-width": ["true", "true"]
   },

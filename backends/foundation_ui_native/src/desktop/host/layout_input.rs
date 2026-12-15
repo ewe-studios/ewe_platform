@@ -216,6 +216,27 @@ pub(super) fn bind_drag_and_drop(
             return bind_tab_move(view, node, tab_parent(root, node), rtl, cx);
         }
     }
+    if has_class(node, "data-table-record") {
+        let id = node.id();
+        view = view.on_key_down(
+            cx.listener(move |surface, event: &KeyDownEvent, window, cx| {
+                let key = &event.keystroke;
+                if key.modifiers.number_of_modifiers() != 0
+                    || !matches!(key.key.as_str(), "up" | "down")
+                {
+                    return;
+                }
+                if let Some((action, mut input)) = find_node_id(surface.view.root(), id)
+                    .filter(|row| row.is_enabled() && has_class(row, "data-table-record"))
+                    .and_then(DesktopNode::tap_action)
+                {
+                    input.value = format!("{}:{}", key.key, input.value);
+                    surface.activate(action.to_owned(), input, window, cx);
+                    cx.stop_propagation();
+                }
+            }),
+        );
+    }
     for (kind, handle, target) in [
         (DragKind::Dock, DOCK_PANEL_DRAG_CLASS, DOCK_SPLIT_DROP_CLASS),
         (DragKind::Grid, GRID_TILE_DRAG_CLASS, GRID_CELL_DROP_CLASS),

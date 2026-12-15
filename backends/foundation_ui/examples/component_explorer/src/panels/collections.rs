@@ -40,6 +40,8 @@ use super::{
 
 const ROW_LIMIT: NonZeroUsize = NonZeroUsize::new(8).unwrap();
 const PAGE_WINDOW: NonZeroUsize = NonZeroUsize::new(10).unwrap();
+mod stock;
+
 const TABLE_VIEWPORT: &str = "data-table-viewport";
 const INITIAL_TABLE_ROWS: usize = 14;
 const ROW_HEIGHT: NonZeroU32 = NonZeroU32::new(28).unwrap();
@@ -51,6 +53,7 @@ const VIRTUAL_REGION: &str = "virtual-list-rows";
     reason = "The controls store independent sample choices"
 )]
 pub(super) struct State {
+    stocks: stock::Stocks,
     sorted: bool,
     loaded: bool,
     table_selection: Option<String>,
@@ -126,6 +129,7 @@ impl Family for Samples {
             ("DataTable", "sort-title") => state.sorted = true,
             ("DataTable", "load-more") => state.loaded = true,
             ("DataTable", "reset") => {
+                state.stocks = stock::Stocks::default();
                 state.sorted = false;
                 state.loaded = false;
                 state.table_selection = None;
@@ -417,6 +421,44 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
         let owns = |key, name: &str| {
             Site::for_panel(document, key).is_ok_and(|site| site.owns(document, name, event))
         };
+        if event.event_name == "viewport" && owns("DataTable", "stock-viewport") {
+            let range = value
+                .parse()
+                .map_err(|_| input_error("Read the stock row range"))?;
+            if !document.panel_state.collections.stocks.viewport(range) {
+                return Ok(());
+            }
+            return Site::for_panel(document, "DataTable")?.replace::<SERVER>(
+                ctx,
+                document,
+                "DataTable",
+            );
+        }
+        if event.event_name == "tap" {
+            let (operation, name) = match value.split_once(':') {
+                Some((prefix @ ("context" | "up" | "down"), name)) => (prefix, name),
+                Some(("stock-export", _)) => ("export", "stock-export"),
+                _ => ("tap", value),
+            };
+            if let Some(command) = name.strip_prefix("stock-") {
+                if !owns("DataTable", name) {
+                    return Err(input_error("Use the current stock control"));
+                }
+                let stocks = &mut document.panel_state.collections.stocks;
+                if operation == "export" {
+                    if stocks.on("loading") || value != stocks.data.token() {
+                        return Err(input_error("Export the current stock table"));
+                    }
+                } else if !stocks.change(operation, command) {
+                    return Err(input_error("Choose a valid stock action"));
+                }
+                return Site::for_panel(document, "DataTable")?.replace::<SERVER>(
+                    ctx,
+                    document,
+                    "DataTable",
+                );
+            }
+        }
         if event.event_name == "viewport" && owns("DataTable", TABLE_VIEWPORT) {
             return update_table_viewport::<SERVER>(ctx, document, value);
         }
@@ -520,11 +562,16 @@ fn data_table<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let notes = foundation_i18n::text!(ctx, "Notes");
     let brief = foundation_i18n::text!(ctx, "Project brief");
     let guide = foundation_i18n::text!(ctx, "Guide");
+    let generated = state
+        .table_selection
+        .as_deref()
+        .and_then(|key| key.strip_prefix("data-table-select-file-"))
+        .map(|index| foundation_i18n::text!(ctx, "Task file {index}", index = index));
     let selection = match state.table_selection.as_deref() {
         Some("data-table-select-notes") => Some(notes.as_ref()),
         Some("data-table-select-brief") => Some(brief.as_ref()),
         Some("data-table-select-guide") => Some(guide.as_ref()),
-        Some(key) => key.strip_prefix("data-table-select-file-"),
+        Some(_) => generated.as_deref(),
         None => None,
     };
     let row = |index| {
@@ -569,11 +616,13 @@ fn data_table<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         table.select(key);
     }
     let rows = table.render();
-    let load = control::<SERVER>(
+    let load = sample_actions::button::<SERVER, Samples>(
         "DataTable",
         "load-more",
         foundation_i18n::text!(ctx, "Load more rows"),
-    );
+    )
+    .render(!state.loaded);
+    let stocks = state.stocks.render::<SERVER>();
     let summary = selection.map_or_else(
         || foundation_i18n::text!(ctx, "No selected row"),
         |selection| foundation_i18n::text!(ctx, "Selected: {selection}", selection = selection),
@@ -585,7 +634,7 @@ fn data_table<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     };
     foundation_ui_runtime::html! {
         <Stack class="explorer-detail-flow"><Stack id="data-table-sample-viewport" class="explorer-collection-rail" height="164">{rows}</Stack>
-            <Text id="data-table-selection">{summary}</Text><Text id="data-table-loading">{loaded}</Text>{load}
+            <Text id="data-table-selection">{summary}</Text><Text id="data-table-loading">{loaded}</Text>{load}{stocks}
         </Stack>
     }
 }

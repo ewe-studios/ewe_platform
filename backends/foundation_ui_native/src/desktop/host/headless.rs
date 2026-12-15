@@ -141,6 +141,7 @@ impl HeadlessDesktop {
         );
         host.0.update(|surface, _, _| {
             surface.external_links = launch.external_links.clone();
+            surface.exports = launch.exports.clone();
         });
         if launch.reduce_motion {
             host.set_reduce_motion(true);
