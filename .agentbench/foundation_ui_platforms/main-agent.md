@@ -400,3 +400,11 @@ Verified search fixture correction, preserved Backspace, navigation and focus. C
 ## 88 · active
 
 Reviewed Apple simulator results. Keep the draft and both original batches until Local and Server verification pass.
+
+## 89 · active
+
+Check the direct route with a focused regression. Keep the Apple layout issue separate.
+
+## 90 · active
+
+Verified direct route and current defaults. Continue clean desktop rerun.

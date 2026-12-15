@@ -230,6 +230,63 @@ async fn a_browser_catalog_replaces_the_mounted_settings_view() {
     assert_eq!(error_code(&reply), ErrorCode::InvalidInput);
 }
 
+#[valtron_test]
+async fn direct_native_language_route_returns_to_stories() {
+    use component_explorer::{language, server as explorer};
+    use foundation_ui_http::{
+        http::{SimpleHeader, SimpleHeaders, SimpleIncomingRequest, Status},
+        MediaHtmlRoute, ViewRequest,
+    };
+
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    let mut startup = RefStore::new();
+    assert!(startup.receive(&server.action("server:component_catalog", None).await));
+    assert_eq!(
+        named(&startup, "catalog-components")["props"]["CHECKED"],
+        "true"
+    );
+
+    let case = language::CASES[0];
+    let route = MediaHtmlRoute::new(move |request: ViewRequest| async move {
+        explorer::case_content(&request, case)
+    })
+    .with_mounted_view(explorer::capture_native_mount);
+    let ctx = server.ctx.fork();
+    ctx.store(ClientCaps::native_current(Platform::Ios));
+    let request = SimpleIncomingRequest::builder()
+        .with_parsed_url("/language/focused-command")
+        .with_headers(SimpleHeaders::from([(
+            SimpleHeader::ACCEPT,
+            vec!["application/vnd.ewe.frame".into()],
+        )]))
+        .build()
+        .unwrap();
+    let (status, _, body) = route.respond(&ctx, request).await.unwrap().into_parts();
+    assert_eq!(status, Status::OK);
+    let mut frame = Vec::new();
+    body.unwrap().write_body(&mut frame).unwrap();
+    let mut view = RefStore::new();
+    assert!(view.receive(&frame));
+    assert_eq!(named(&view, "file-command")["text"], "File");
+
+    let ios = Connection::stateless(
+        ClientCaps::native_current(Platform::Ios),
+        MountSurface::Native,
+        7,
+    );
+    let french = named_action_at(&server, &ios, &view, "language-fr").await;
+    assert!(view.receive(&french));
+    assert_eq!(named(&view, "file-command")["text"], "Fichier");
+
+    let returned = named_action_at(&server, &ios, &view, "show-catalog").await;
+    assert!(view.receive(&returned));
+    assert_eq!(named(&view, "catalog-stories")["props"]["CHECKED"], "true");
+    let next = named_action_at(&server, &ios, &view, "missing-command").await;
+    assert!(view.receive(&next));
+    assert_eq!(named(&view, "file-command")["text"], "File");
+    assert_eq!(named(&view, "photo-counter")["text"], "Photo 2 sur 5");
+}
+
 #[cfg(feature = "desktop")]
 #[valtron_test]
 async fn desktop_forwards_signed_switch_state_after_a_named_update() {

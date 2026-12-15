@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 421,
+  "revision": 429,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -3131,6 +3131,64 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "apple_layout_trace": {
+      "name": "apple_layout_trace",
+      "record": "workers/apple_layout_trace.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Diagnose issue 2551 catalog layout stall. Read only. Identify the smallest verified next correction.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/apple_layout_trace",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "story_return": {
+      "name": "story_return",
+      "record": "workers/story_return.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Prove direct language return restores Stories. Retain default Components startup. Fix the demonstrated navigation regression.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/story_return",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -3140,7 +3198,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 88,
+    "revision": 90,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -3175,9 +3233,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 197,
-    "last_event": 95,
-    "reviewed_through": 95,
+    "sequence": 201,
+    "last_event": 97,
+    "reviewed_through": 97,
     "remaining_work": "ready",
     "events": []
   }

@@ -1144,7 +1144,7 @@ impl<const SERVER: bool> RenderPlatform for Catalog<SERVER> {
 
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 pub(super) fn initial_catalog(ctx: &Context) -> Result<Html, ErrorTrace<ActionError>> {
-    initial_view(ctx, language::CASES[0], |state| {
+    initial_view(ctx, language::CASES[0], Section::Components, |state| {
         Ok(catalog::<true>(state, ctx, false))
     })
 }

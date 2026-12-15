@@ -638,3 +638,8 @@ The original and replacement test names identify separate sets. Compare both set
 
 The installed Local app predates the Japanese label change. A test runner rebuild alone cannot update the app.
 The signed Server route verifies the focused command separately from the catalog return.
+
+## Keep the opening section with the document
+
+A direct language link starts in Stories. A normal catalog link starts in Components.
+The return action preserves the section and language of that document.

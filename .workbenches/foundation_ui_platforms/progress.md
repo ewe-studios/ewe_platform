@@ -804,3 +804,8 @@ The [independent inventory](checks/explorer-test-migration/review.md) distinguis
 The [Apple report](checks/explorer-test-migration/apple-language.md) records one passing signed Server command example and three passing search field tests.
 The 14 proposed Apple cases remain in the assigned worktree. Both original batches stay registered.
 The catalog layout stall and the Local fixture build prevent full verification.
+
+## Direct story return
+
+The [direct route test](checks/explorer-test-migration/direct-story-return.md) fails before the correction. Five integration checks pass after it.
+The Apple simulator still needs a fresh run.

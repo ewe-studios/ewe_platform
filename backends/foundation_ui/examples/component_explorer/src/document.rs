@@ -320,10 +320,12 @@ struct InitialDocument(Arc<Session>);
 pub(super) fn initial_view(
     ctx: &Context,
     case: LanguageCase,
+    section: Section,
     render: impl FnOnce(&Document) -> Result<Html, ErrorTrace<ActionError>>,
 ) -> Result<Html, ErrorTrace<ActionError>> {
     let document = new_document(ctx, case)?;
     let view = document.with(|state| {
+        state.section = section;
         ctx.inner().store(state.render_language());
         render(state)
     })??;
