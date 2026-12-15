@@ -520,6 +520,8 @@ jobs:
             --build-arg "BASE_IMAGE=$(python3 -c 'import tomllib; print(tomllib.load(open("ci/sandbox.toml", "rb"))["product_base_image"])')" \
             --file backends/foundation_sandbox/examples/agent-rpc-preset/Dockerfile \
             --tag "$local_image" "$context"
+          docker run --rm --network none --read-only --tmpfs /tmp --entrypoint /bin/bash "$local_image" \
+            -c "$(cat ci/check_sandbox_preset_agent.sh)" release-agent-probe /usr/local/bin/ai_agentrpc 7443
           if [[ -n "$DOCKER_REPOSITORY" ]]; then
             if [[ -z "${DOCKERHUB_EWESTUDIO_TOKEN:-}" ]]; then
               echo '::error::Docker Hub staging needs the configured repository token.'
@@ -978,6 +980,7 @@ jobs:
         env:
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
           SANDBOX_LINKED_PREVIEW: ${{ inputs.linked_firecracker_preview }}
+          SANDBOX_PRESET_INPUTS: ${{ needs.sandbox-preset-inputs.result }}
         run: |
           set -euo pipefail
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -1076,6 +1079,25 @@ jobs:
           }
           # Use the packaged runtime and the verified catalog assets.
           sandbox install --driver firecracker --release-catalog "$catalog"
+          # Verify the installed agent preset before libkrun can register the same image name.
+          if [[ "$SANDBOX_PRESET_INPUTS" == success ]]; then
+            agent_image=$(python3 - "$catalog" <<'PYTHON'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as file:
+              catalog = json.load(file)
+          rows = [row for row in catalog["presets"]["firecracker"]
+                  if row["arch"] == "x86_64"
+                  and row["artifacts"]["firecracker"]["disk"]["location"] == "agent-rpc-firecracker-x86_64.tar.gz"]
+          if catalog["version"] != 6 or len(rows) != 1:
+              raise SystemExit("Expected one AMD64 Firecracker agent preset in the version 6 catalog")
+          print(rows[0]["base"])
+          PYTHON
+            )
+            sandbox run --driver firecracker "${launch[@]}" --image "$agent_image" --read-only -- \
+              /bin/bash -c "$(cat ci/check_sandbox_preset_agent.sh)" release-agent-probe \
+              /usr/local/bin/ai_agentrpc 7443 </dev/null
+          fi
           if [[ -n "$jail_proof" ]]; then
             sandbox install --driver libkrun --release-catalog "$catalog"
           fi

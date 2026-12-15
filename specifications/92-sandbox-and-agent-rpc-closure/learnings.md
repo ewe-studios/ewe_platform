@@ -1923,3 +1923,11 @@ An index can contain both required architectures but refer to different images.
 Compare each index entry with the digest from the producer for that architecture.
 Hash the verified index bytes to get the digest for the release catalog.
 The producer disables provenance attestations so each upload supplies a single platform manifest.
+
+### Installed agent capability check
+
+A guest that runs a shell command does not prove that the installed agent can answer a request.
+Start the agent from the Firecracker catalog image before libkrun can register the same name.
+Use loopback and a simulated model credential to request capabilities without a model provider.
+The guest mounts writable temporary storage even when the root disk is read-only.
+Check the response status and body. A model name in a response header cannot satisfy the probe.

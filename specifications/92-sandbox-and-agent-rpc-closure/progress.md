@@ -2846,3 +2846,15 @@ The Docker index check compares each release architecture with its producer imag
 The regression test rejects an index with a valid Arm64 label and the wrong digest.
 On Apple Silicon with macOS 27.2.1, all 13 focused Python tests pass with simulated release inputs.
 The hosted installation and publication checks for [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) remain open.
+
+### Installed agent request for feature 17
+
+[Commit a66038d4b](https://github.com/ewe-studios/ewe_platform/commit/a66038d4b) fixes the Docker digest mismatch on the integration branch.
+Keep [#2500](https://github.com/ewe-studios/ewe_platform/issues/2500) open until the fix passes on master.
+
+The release proof now requires a capabilities reply from the installed AMD64 Firecracker agent preset.
+Both native producers use the same request to check their source containers before they export the disks.
+On Apple Silicon with macOS 27.2.1, the request passes against the native Agent Remote Procedure Call (RPC) executable.
+All 15 focused Python tests pass, including rejection of a wrong model and an unsuccessful reply.
+Workflow and shell syntax checks pass. The same-revision version 6 catalog and preset disk are absent locally.
+Keep [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) open until the Linux release candidate passes the full installation and guest check.
