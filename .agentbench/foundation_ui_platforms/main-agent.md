@@ -328,3 +328,15 @@ Sidebar parity and open geometry scope reviewed. Verify Dialog and Input next.
 ## 70 · active
 
 Dialog opener, draft, traversal and removal reviewed. Run Input next.
+
+## 71 · active
+
+Reviewed DataTable triggers, record identity and export split. Verify runtime parity before retirement.
+
+## 72 · active
+
+Chart fixture reuse and guide triggers reviewed. Queue for Mac verification after DataTable.
+
+## 73 · active
+
+Input verification and unit evidence reviewed. Start DataTable and prepare Chart verification.

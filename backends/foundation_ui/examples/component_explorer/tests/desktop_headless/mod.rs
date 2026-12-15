@@ -49,9 +49,10 @@ mod grid_layout_integration;
 mod image;
 #[path = "../integration/panels/image_simulated_desktop.rs"]
 mod image_integration;
-mod input_examples;
-mod input_review;
-mod input_sizes;
+#[path = "../acceptance/controls/input/mod.rs"]
+mod input;
+#[path = "../integration/panels/input_simulated_desktop.rs"]
+mod input_integration;
 mod message_samples;
 #[path = "../acceptance/controls/number_input/mod.rs"]
 mod number_input;
@@ -105,6 +106,8 @@ mod simulated_editor_diff;
 mod simulated_grid_layout;
 #[path = "../infra/simulated_image.rs"]
 mod simulated_image;
+#[path = "../infra/simulated_input.rs"]
+mod simulated_input;
 #[path = "../infra/simulated_number_input.rs"]
 mod simulated_number_input;
 #[path = "../infra/simulated_pagination.rs"]

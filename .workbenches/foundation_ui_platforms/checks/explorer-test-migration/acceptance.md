@@ -131,6 +131,13 @@ Each mode runs 47 scenarios. The [Dialog migration record](dialog.md) maps them 
 
 [Dialog scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/dialog/spec.rs
 
+## Simulated desktop Input cases
+
+The [Input scenarios] check text editing, independent drafts, masking, composed actions, context commands, suggestions, and size changes.
+Each mode runs 84 cases. The [Input migration record](input.md#desktop-behavior-and-rendering) maps them to the original checks.
+
+[Input scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/input/desktop.rs
+
 ## Shared desktop control cases
 
 The [shared control target] uses one specification per row.

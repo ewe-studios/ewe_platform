@@ -709,3 +709,10 @@ The [Dialog migration](checks/explorer-test-migration/dialog.md) replaces six or
 All 104 tests pass together on Mac. The replacements detect 101 incorrect observations.
 All 98 replacements pass after removal of the originals. The desktop runner lists 1,951 tests.
 The inventory has 99 original tests left, including 55 mixed cases.
+
+## Input editing and formatting
+
+The [Input migration](checks/explorer-test-migration/input.md) replaces 18 originals with 168 acceptance cases and four renderer tests.
+All 190 checks pass together on Mac. The replacements detect 190 incorrect observations.
+All 172 replacements pass after removal of the originals. The desktop runner lists 2,105 tests.
+The inventory has 81 original tests left, including 46 mixed cases.

@@ -564,3 +564,8 @@ These measurements leave the collapsed right rail unchecked.
 Escape in the second dialog must return focus to its opener in the first dialog.
 Cancel in the first dialog must return focus to the original opener and keep the draft.
 The desktop integration test checks the host focus order separately.
+
+## Compare Input results in the same build
+
+The older executable confirms the starting behavior. A single build runs the originals with their replacements to establish parity.
+The unit tests keep the decimal and pattern rules. Desktop tests check editing, focus, masking and layout.
