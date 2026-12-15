@@ -36,7 +36,9 @@ Line 20 records 16 passes, zero failures, zero ignored tests and 176 excluded te
 The separate Calendar and wheel run records four passes, zero failures and zero ignored tests in 74.14 seconds.
 The runner uses the same DataTable source for the focused gallery pass and the final group.
 The following table maps the cases to their assertions.
-The invalid input check calls the writer directly. All other DataTable checks use both delivery modes.
+The prior invalid-input check called the writer directly. Its [historical source](https://github.com/ewe-studios/ewe_platform/blob/085a7ab3af6f2c5a375a0727c354dbd92112c4d6/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L383-L393) is retained for review.
+The current [export checks](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs) isolate unknown and oversized requests and include a valid-output control.
+All other DataTable checks use both delivery modes.
 
 | Test | Evidence |
 | --- | --- |
@@ -48,12 +50,14 @@ The invalid input check calls the writer directly. All other DataTable checks us
 | [Row menu and batches](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L264) | Secondary click and keyboard actions reach the same row. Five batches add 200 rows each. The next request keeps 6,000 rows. |
 | [Missing destination](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L291) | A missing export directory reports an error. |
 | [Detail export](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L350) | The writer emits 100 ordered records and a header. It quotes a comma and rejects a second write. |
-| [Invalid input](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L383) | An unknown value and an excessive row count leave the destination empty. |
-| [Return to row 50](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L396) | After a return, Down selects 51. In reverse order, Down from 51 selects 50. |
-| [Setting choices](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L426) | The test measures all five sizes and three header settings. It checks counts through one million rows and 32 extra columns. |
-| [Two viewports](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L483) | Moving one list keeps the other list at its previous position. |
-| [Wheel and edges](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L510) | Horizontal motion leaves the rows still. Vertical movements of 56 and 1,024 pixels test both edges. |
-| [Gallery export](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L582) | The preview needs the same destination as the detail. Its output and detail share the reverse order. |
+| [Unknown export](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L63) | An unknown request does not create a destination or write bytes. |
+| [Oversized export](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L70) | A request above the row limit does not create a destination or write bytes. |
+| [Valid export control](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L80) | A valid 100-row request creates once and writes the header and expected rows. |
+| [Return to row 50](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L383) | After a return, Down selects 51. In reverse order, Down from 51 selects 50. |
+| [Setting choices](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L413) | The test measures all five sizes and three header settings. It checks counts through one million rows and 32 extra columns. |
+| [Two viewports](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L470) | Moving one list keeps the other list at its previous position. |
+| [Wheel and edges](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L497) | Horizontal motion leaves the rows still. Vertical movements of 56 and 1,024 pixels test both edges. |
+| [Gallery export](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L569) | The preview needs the same destination as the detail. Its output and detail share the reverse order. |
 | [Collection regressions](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs) | The original two checks exercise loading, row restoration, scrolling, search and file actions. |
 
 ## Open checks

@@ -1,6 +1,10 @@
 # Desktop headless migration inventory
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
+It now has 169 linked rows.
+Of these, 166 rows remain pending and three completed rows stay for traceability.
+Of the pending rows, 103 are mixed user outcome and integration evidence.
+The three completed rows are the two Chart style checks and the invalid DataTable export check.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
@@ -17,12 +21,13 @@ This inventory records source evidence. Platform run results belong in the corre
 
 ## Mac discovery and job budget
 
-The revised Mac target discovers 1,029 tests in 0.03 seconds before retirement.
-That count includes 655 replacement tests and 32 originals for Checkbox, Radio, Slider, Stepper, Tabs and Toggle.
-The final compiled target discovers 997 tests. The comparison removes only the 32 original registrations.
-The [Linux run](linux.md) checks all 655 controlled wrong results.
-All 655 replacement cases pass on the Mac across the clean runs and focused reruns.
-The Mac clean test runs span 40 minutes of wall time, including overlap, pauses and rebuilds.
+The historical revised Mac target discovered 1,029 tests in 0.03 seconds before retirement.
+That count included 655 replacement tests and 32 originals for Checkbox, Radio, Slider, Stepper, Tabs and Toggle.
+The historical compiled target discovered 997 tests after removing those 32 registrations.
+The current desktop target discovers 998 tests after the three completed moves.
+The [Linux run](linux.md) checked all 655 controlled wrong results.
+All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
+Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
 Each component migration record gives its elapsed test times.
 
 The [package job](../../../../ci/packages.toml) allows 105 minutes for the Explorer desktop targets.
@@ -72,11 +77,11 @@ It also runs the dedicated Badge renderer checks.
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`chart_groups_keep_reading_order_and_interactive_guides`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L75) | [102](../../stories/102-chart/STORY.md), [110](../../stories/110-area-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [112](../../stories/112-line-chart/STORY.md), [113](../../stories/113-pie-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md), [115](../../stories/115-candlestick-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **A** Chart groups keep reading order and interactive guides. **I** bounds or layout, rendered accessibility attributes |
-| [`chart_signed_bars_and_radar_keep_prior_week_on_update_and_reset`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L141) | [102](../../stories/102-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md) | Both | **A** Update and reset the signed bars and radar without changing the prior week. **I** Accessible summaries and mark positions |
-| [`chart_annual_flow_guides_use_the_matching_report`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L216) | [102](../../stories/102-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **A** Each guide reads the matching annual report and flow. **I** Node rectangles, ribbon points, and summary associations |
-| [`chart_styles_change_the_painted_geometry`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L271) | [102](../../stories/102-chart/STORY.md), [110](../../stories/110-area-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [112](../../stories/112-line-chart/STORY.md), [113](../../stories/113-pie-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md), [115](../../stories/115-candlestick-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **I** Painted chart mark and plot geometry for each style |
-| [`chart_gradients_change_opacity_and_preserve_per_bar_color`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L359) | [111](../../stories/111-bar-chart/STORY.md) | Draw | **I** Drawing colors, opacity and mark data |
+| [`chart_groups_keep_reading_order_and_interactive_guides`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L40) | [102](../../stories/102-chart/STORY.md), [110](../../stories/110-area-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [112](../../stories/112-line-chart/STORY.md), [113](../../stories/113-pie-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md), [115](../../stories/115-candlestick-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **A** Chart groups keep reading order and interactive guides. **I** bounds or layout, rendered accessibility attributes |
+| [`chart_signed_bars_and_radar_keep_prior_week_on_update_and_reset`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L106) | [102](../../stories/102-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md) | Both | **A** Update and reset the signed bars and radar without changing the prior week. **I** Accessible summaries and mark positions |
+| [`chart_annual_flow_guides_use_the_matching_report`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L181) | [102](../../stories/102-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **A** Each guide reads the matching annual report and flow. **I** Node rectangles, ribbon points, and summary associations |
+| [`chart_styles_change_the_painted_geometry`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_simulated_desktop.rs#L9) | [102](../../stories/102-chart/STORY.md), [110](../../stories/110-area-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [112](../../stories/112-line-chart/STORY.md), [113](../../stories/113-pie-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md), [115](../../stories/115-candlestick-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **I** Painted chart mark and plot geometry for each style |
+| [`chart_gradients_change_opacity_and_preserve_per_bar_color`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_drawing.rs#L5) | [111](../../stories/111-bar-chart/STORY.md) | Draw | **I** Drawing colors, opacity and mark data |
 
 ## checkbox_review
 
@@ -103,12 +108,12 @@ It runs the simulated desktop integration tests in a separate module.
 | [`datatable_context_changes_size_and_lazy_loading_stops_at_completion`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L264) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable context changes size and lazy loading stops at completion. **I** bounds or layout |
 | [`datatable_no_export_destination_reports_an_error`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L291) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export reports a missing destination. **I** Error from the host surface |
 | [`datatable_export_writes_current_records_and_rejects_overwrite`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L350) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export honors available state and reports an existing file. **I** Row order, encoding and file contents |
-| [`datatable_invalid_export_cannot_create_a_file`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L383) | [68](../../stories/68-data-table/STORY.md) | Service | **I** Reject invalid export requests before storage writes |
-| [`datatable_record_fifty_survives_scroll_sort_and_keyboard_navigation`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L396) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable record fifty survives scroll sort and keyboard navigation. **I** bounds or layout |
-| [`datatable_all_size_height_and_capacity_choices_preserve_the_key`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L426) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable all size height and capacity choices preserve the key. **I** bounds or layout |
-| [`datatable_scrolling_one_viewport_keeps_the_other_range`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L483) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable scrolling one viewport keeps the other range. **I** bounds or layout |
-| [`datatable_wheel_moves_only_the_inner_rows_until_either_edge`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L510) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable wheel moves only the inner rows until either edge. **I** bounds or layout |
-| [`datatable_gallery_export_requires_a_destination_and_uses_the_shared_order`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L582) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export needs a destination and uses the displayed order. **I** Captured export contents and host errors |
+| [`unknown_export_cannot_create_a_file`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L63), [`export_above_row_limit_cannot_create_a_file`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L70), [`valid_export_creates_a_file_and_writes_rows`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L80) | [68](../../stories/68-data-table/STORY.md) | Service | **I** Reject unknown and oversized requests before destination creation; confirm valid output with a positive control |
+| [`datatable_record_fifty_survives_scroll_sort_and_keyboard_navigation`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L383) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable record fifty survives scroll sort and keyboard navigation. **I** bounds or layout |
+| [`datatable_all_size_height_and_capacity_choices_preserve_the_key`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L413) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable all size height and capacity choices preserve the key. **I** bounds or layout |
+| [`datatable_scrolling_one_viewport_keeps_the_other_range`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L470) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable scrolling one viewport keeps the other range. **I** bounds or layout |
+| [`datatable_wheel_moves_only_the_inner_rows_until_either_edge`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L497) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable wheel moves only the inner rows until either edge. **I** bounds or layout |
+| [`datatable_gallery_export_requires_a_destination_and_uses_the_shared_order`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L569) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export needs a destination and uses the displayed order. **I** Captured export contents and host errors |
 
 ## datepicker_review
 

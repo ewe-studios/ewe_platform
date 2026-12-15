@@ -593,3 +593,12 @@ Mac discovery lists 997 tests after the removal of the 32 original registrations
 All 655 replacement checks pass across the Mac runs. Linux rejects all 655 controlled errors.
 The [inventory](checks/explorer-test-migration/headless.md) has 169 of the 217 original checks left to review.
 Of these, 103 mix user outcomes and integration checks. Continue under [issue 2510](https://github.com/ewe-studios/ewe_platform/issues/2510).
+
+## Chart and Data Table integration checks
+
+The [Chart checks](checks/explorer-test-migration/chart-contracts.md) separate component drawing data from simulated desktop geometry.
+Six desktop checks and one drawing check pass on Mac. Three incorrect observations fail at the expected assertions.
+The [Data Table export checks](checks/explorer-test-migration/table-export.md) count destination creation calls and written bytes separately.
+Six Mac export checks pass. Both invalid requests detect an extra creation call.
+The desktop runner lists 998 checks. This count includes the new service checks.
+The original inventory has 166 tests left to review. Of these, 103 combine user outcomes and integration evidence.

@@ -5,6 +5,11 @@
 [Issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435) tracks desktop coverage.
 The [Chart checklist](../explorer-coverage/06-visuals.md#chart) lists 38 examples in eight groups.
 The [desktop tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs) use a simulated desktop without a visible window.
+The historical Chart review included two checks that now have separate current sources:
+[painted style geometry](https://github.com/ewe-studios/ewe_platform/blob/085a7ab3af6f2c5a375a0727c354dbd92112c4d6/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L271-L357)
+now lives in the [simulated desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_simulated_desktop.rs#L9),
+and [bar drawing color and opacity](https://github.com/ewe-studios/ewe_platform/blob/085a7ab3af6f2c5a375a0727c354dbd92112c4d6/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L359-L391)
+now lives in the [drawing check](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_drawing.rs#L5).
 
 The shared macOS run uses the working copy based on `be398a401`.
 The [Explorer panel](../../../../backends/foundation_ui/examples/component_explorer/src/panels/visual_information.rs) uses public chart controls.
@@ -18,12 +23,12 @@ These results apply only to Chart. Other panels share both runs.
 | Test name after `chart_review::` | First run | Verification |
 | --- | --- | --- |
 | `chart_groups_keep_reading_order_and_interactive_guides` | Missing named group | Pass |
-| `chart_styles_change_the_painted_geometry` | Missing first pie sector | Pass |
+| [`chart_styles_change_the_painted_geometry`](https://github.com/ewe-studios/ewe_platform/blob/085a7ab3af6f2c5a375a0727c354dbd92112c4d6/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L271) | Missing first pie sector | Pass |
 | `chart_signed_bars_and_radar_keep_prior_week_on_update_and_reset` | Missing second radar series plot | Pass |
 | `chart_annual_flow_guides_use_the_matching_report` | Generic flow value of 6 | Pass |
-| `chart_gradients_change_opacity_and_preserve_per_bar_color` | Added after implementation | Pass |
+| [`chart_gradients_change_opacity_and_preserve_per_bar_color`](https://github.com/ewe-studios/ewe_platform/blob/085a7ab3af6f2c5a375a0727c354dbd92112c4d6/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L359) | Added after implementation | Pass |
 
-The first four tests use Local and signed Server modes.
+The historical first four tests used Local and signed Server modes.
 A guide shows the label and value of a selected mark.
 
 - At widths of 1320 and 640 points, check group order, card placement and positive plot dimensions.
@@ -34,7 +39,7 @@ A guide shows the label and value of a selected mark.
 - Check that the prior radar series stays fixed. Reset the current series and check the preview after Back.
 - At 1320 points, check 13 nodes and 12 flows for each year. Follow the annual guides with the keyboard.
 
-The additional test checks color and opacity in the public drawing data. It does not run a desktop host.
+The historical additional test checked color and opacity in the public drawing data. It did not run a desktop host.
 
 ### Evidence and next checks
 
@@ -46,10 +51,12 @@ The shared owner keeps the logs under `/Volumes/MacSSD/worktrees/ui-component-co
   These results include all five Chart tests, the accessible preview guide test and the visual sample outcomes.
 - `chart-raster-fragment.rs` contains the temporary capture steps. It is not an image or a test result.
 
-Use this filter to repeat only the Chart checks in the managed desktop environment.
+The historical logs below include all five Chart checks.
+Run the current desktop checks with the target filter. Run the public drawing check in the integration target.
 
 ```sh
-cargo test --locked --profile uat -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- chart_review::
+cargo test --locked -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- chart_
+cargo test --locked -p component_explorer --test integration panels::chart_drawing::chart_gradients_change_opacity_and_preserve_per_bar_color -- --exact
 ```
 
 Compare light and dark captures at both widths. Check the preview and detail in each mode.

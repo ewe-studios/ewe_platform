@@ -212,3 +212,11 @@ Slider and Stepper pass on both hosts. Linux rejects every controlled error. Ret
 ## 41 · active
 
 The six new suites replace 32 original tests. All 655 cases pass across the Mac runs and reject controlled errors on Linux. Of 217 original tests, 169 remain for review. Issue 2510 tracks further corrections. Product work remains on hold.
+
+## 42 · active
+
+The next three tests check integration only. Move the Chart drawing contract to the default integration target. Keep Chart geometry and Data Table export in the desktop job because they require desktop features. The export recorder checks calls and bytes separately.
+
+## 43 · active
+
+Chart and Data Table now have separate integration checks. All 13 focused Mac checks pass. Three original integration rows are complete. Continue the 166 remaining checks before component changes.

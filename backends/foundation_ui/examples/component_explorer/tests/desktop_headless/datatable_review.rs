@@ -380,19 +380,6 @@ async fn datatable_export_writes_current_records_and_rejects_overwrite() {
 }
 
 #[valtron_test]
-async fn datatable_invalid_export_cannot_create_a_file() {
-    let file = MemoryFile::default();
-    let service = TableExport(Arc::new(file.clone()));
-    for value in [
-        "unknown",
-        r#"stock-export:{"rows":1000001,"extra":0,"descending":false,"swapped":false,"revision":0}"#,
-    ] {
-        assert!(service.export(value.to_owned()).await.is_err());
-    }
-    assert!(file.0.lock().unwrap().is_empty());
-}
-
-#[valtron_test]
 async fn datatable_record_fifty_survives_scroll_sort_and_keyboard_navigation() {
     for server in [false, true] {
         let mut app = explorer(server).await;

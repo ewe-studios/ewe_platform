@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 212,
+  "revision": 223,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1564,6 +1564,93 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "chart_contracts": {
+      "name": "chart_contracts",
+      "record": "workers/chart_contracts.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate the two Chart integration contracts from mixed simulated desktop checks. Preserve all drawing and geometry observations for stories 102 and 110 through 116.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/chart_contracts",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "export_contracts": {
+      "name": "export_contracts",
+      "record": "workers/export_contracts.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Move the invalid Data Table export contract into the regular integration target. Prove that neither invalid request creates a file.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/export_contracts",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "contract_inventory": {
+      "name": "contract_inventory",
+      "record": "workers/contract_inventory.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Map the three integration-only cases after the Chart and Data Table split. Maintain source links and verify classification independently.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/contract_inventory",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -1573,7 +1660,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 41,
+    "revision": 43,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1608,9 +1695,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 90,
-    "last_event": 42,
-    "reviewed_through": 42,
+    "sequence": 96,
+    "last_event": 45,
+    "reviewed_through": 45,
     "remaining_work": "ready",
     "events": []
   }

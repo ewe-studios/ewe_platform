@@ -473,3 +473,10 @@ A test can pass in isolation and still miss a state change from the previous act
 The count alone cannot detect an unrelated missing test. Compare the full registration sets.
 The final comparison removes only the 32 original functions. All 655 new checks remain.
 The [job timing review](checks/explorer-test-migration/headless.md#mac-discovery-and-job-budget) separates local execution time from hosted runner capacity.
+
+## Check destination creation before checking exported bytes
+
+An empty buffer can mean that a service creates an empty file. Count each destination creation call.
+An invalid export must return an error, make zero creation calls and write zero bytes.
+A valid export creates the output once and writes 100 data rows in the control case.
+The export service needs the desktop feature. The desktop job can run the service checks without opening a window.

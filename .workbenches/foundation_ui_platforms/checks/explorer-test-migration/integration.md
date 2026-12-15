@@ -22,6 +22,7 @@ A platform value or a desktop decoder gives platform-specific frame evidence.
 | [server sessions], signed setting, order and catalog cases | Signed Server session service and frame decoding | 10 Switch, 26 Settings, 35 Form and 73 Navigation Stack. Update one document, preserve order fields, mount the correct settings view, and open registered details. | Preserve token-bound inputs, mounted-view replacement and signed values through the desktop decoder. |
 | [server sessions], document isolation, token expiration and collision | Signed Server session service | 01 and 73 have related document outcomes. No numbered component story defines token expiry and collision. | Service checks cover missing and invalid tokens, expiry, injected time and collision without eviction. Retain under session integration. |
 | [server sessions], direction and file updates | Signed Server frames with native platform capabilities | 01 and 58 Layout Direction. Android capabilities permit direction updates. File updates remain scoped to their document. | Native direction on screen and spoken labels remain separate host evidence. |
+| [table export] | Service boundary, registered in `desktop_headless` | 68 Data Table. Reject unknown and oversized export requests before destination creation. A valid 100-row export confirms one creation and the expected rows. | Replaces the direct invalid-input check with two isolated rejection cases and a positive control. |
 | [panel root], [server sessions], detail inventory | Local and signed Server frames | Open all 28 Collection, Interrupt and Message detail routes in each delivery mode. | Route availability is structural coverage. Individual outcomes appear below. |
 | [panel Button], [panel Switch] | Local native frames | 02 Button and 10 Switch. Loading blocks another activation. Locked activation does not change state. Switch changes are Boolean and repeated changes are idempotent. | Preserve named action binding and duplicate handling. Live acceptance owns visible counters. |
 | [panel Input] | Local native frames and formatting rules | 28 Input. Commit a typed draft, preserve decimal precision and partial code grouping, and omit desktop focus text on mobile. | Formatting cases are unit evidence. Mobile frame differences and draft submission are integration. |
@@ -41,6 +42,7 @@ The [Foundation test targets] register the shared state checks without a host, t
 | [shared slider], [whole number], [shared desktop layout] | Unit | 11 Slider covers pointer preview and commit, keyboard bounds, inverse mapping and paired thumbs. 31 Number Input covers grouping and range parsing. 55 Dock, 56 Grid Layout and 61 Resizable cover valid moves, restore and bounded resize. |
 | [shared recovery], [shared Carousel], [shared Picture], [shared Rows], [shared Tabs] | Unit and component contract | 77 Attachment rejects removed or old retries. 101 Carousel tests edges, loop, page identity and signed actions. 104 Image keeps its named description. 60 Virtual List preserves a selection after insertion. 69 Tabs keeps the selected key in overflow. |
 | [shared Plot], [shared Plot variants] | Unit and component contract | 109 Plot maps scales and rejects invalid geometry. 110 Area Chart, 111 Bar Chart, 112 Line Chart, 113 Pie Chart, 115 Candlestick Chart and 116 Sankey Chart check geometry and reported values. |
+| [Chart drawing] | Component drawing contract | 111 Bar Chart checks gradient opacity and per-bar color in the drawing emitted by the public component. |
 | [web components], activation, forms and selection | Markup and behavior contract | 02 Button, 05 Toggle, 06 Toggle Group, 07 Checkbox, 08 Radio, 09 Radio Group, 10 Switch, 11 Slider, 15 Select, 16 Combobox, 28 Input, 31 Number Input, 32 One-Time Password Input, 35 Form and 57 Group Box. Check roles, value bindings, disabled properties, named actions, and generated form input. |
 | [web components], overlays and navigation | Markup and behavior contract | 19 Menu, 20 App Menu Bar, 21 Context Menu, 24 Toolbar, 52 Accordion, 54 Collapsible, 64 Separator, 69 Tabs, 73 Navigation Stack, 74 Scroll, 79 Dialog, 85 Popover, 86 Progress, 87 Sheet, 89 Skeleton, 91 Tooltip, 94 Toast and 99 Avatar. Check open state, accessible relationships, placement, swipe, navigation and fallback markup. |
 | [behavior matrix] | Web renderer mechanism | Compare shipped component behavior options, inspect calls, and verify fragment and anchor binding. This infrastructure crosses numbered stories. |
@@ -61,6 +63,7 @@ The desktop Select case reads the complete visible results, native selection and
 [settings]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/settings.rs
 [workspace]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/workspace.rs
 [server sessions]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/server_sessions.rs
+[table export]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs
 [panel root]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/mod.rs
 [panel Button]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/button.rs
 [panel Switch]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/switch.rs
@@ -86,6 +89,7 @@ The desktop Select case reads the complete visible results, native selection and
 [shared Tabs]: ../../../../backends/foundation_ui/tests/shared/tabs.rs
 [shared Plot]: ../../../../backends/foundation_ui/tests/shared/plot.rs
 [shared Plot variants]: ../../../../backends/foundation_ui/tests/shared/plot_variants.rs
+[Chart drawing]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_drawing.rs
 [web components]: ../../../../backends/foundation_ui/tests/components_tests.rs
 [behavior matrix]: ../../../../backends/foundation_ui/tests/behaviour_matrix_tests.rs
 [window inspection tests]: ../../../../backends/foundation_ui/tests/gpui_inspection/mod.rs

@@ -9,7 +9,11 @@ mod badge;
 #[path = "../integration/panels/badge_simulated_desktop.rs"]
 mod badge_integration;
 mod button_variants;
+#[path = "../infra/chart_desktop.rs"]
+mod chart_desktop;
 mod chart_review;
+#[path = "../integration/panels/chart_simulated_desktop.rs"]
+mod chart_simulated_desktop;
 #[path = "../acceptance/controls/checkbox/mod.rs"]
 mod checkbox;
 #[path = "../integration/panels/checkbox_simulated_desktop.rs"]
@@ -71,6 +75,8 @@ mod stepper_integration;
 mod switch;
 #[path = "../integration/panels/switch_simulated_desktop.rs"]
 mod switch_integration;
+#[path = "../integration/table_export.rs"]
+mod table_export;
 #[path = "../acceptance/controls/tabs/mod.rs"]
 mod tabs;
 #[path = "../integration/panels/tabs_simulated_desktop.rs"]
