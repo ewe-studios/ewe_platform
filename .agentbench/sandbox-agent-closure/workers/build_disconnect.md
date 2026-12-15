@@ -29,3 +29,9 @@ The service-owned check remains open under Task 04 until that boundary exists or
 The caller cancellation test passes. No service owns a build after disconnect.
 
 Evidence: Issue #2527 tracks the missing service operation. Task 04 stays open.
+
+## 2 · active
+
+Implement accepted image builds and owner recovery under issue 2527.
+
+Evidence: The owner approves all three recovery paths in Task 04 on 16 December 2026.
