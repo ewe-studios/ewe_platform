@@ -324,3 +324,7 @@ Input passes static review. Continue Sidebar and Dialog before the Input runtime
 ## 69 · active
 
 Sidebar parity and open geometry scope reviewed. Verify Dialog and Input next.
+
+## 70 · active
+
+Dialog opener, draft, traversal and removal reviewed. Run Input next.

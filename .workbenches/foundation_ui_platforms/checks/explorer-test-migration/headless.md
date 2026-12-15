@@ -2,10 +2,11 @@
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
 It now has 162 linked rows.
-Of these, 105 rows remain pending and 57 completed rows stay for traceability.
-Of the pending rows, 61 are mixed user outcome and integration evidence.
+Of these, 99 rows remain pending and 63 completed rows stay for traceability.
+Of the pending rows, 55 are mixed user outcome and integration evidence.
 The completed rows cover two Chart style checks, invalid DataTable export, Button detail, and EditorDiff detail.
-They also cover seven NumberInput checks, seven Date Picker checks, eleven Tree checks, eleven Calendar checks, eight Popover checks, and eight Sidebar checks.
+They also cover seven NumberInput checks, seven Date Picker checks, eleven Tree checks, and eleven Calendar checks.
+They include eight Popover checks, eight Sidebar checks, and six Dialog checks.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
@@ -35,6 +36,7 @@ The desktop target discovered 1,454 tests after the Tree migration.
 The desktop target discovers 1,562 tests after the Calendar migration.
 The desktop target discovers 1,711 tests after the Popover migration.
 The desktop target discovers 1,859 tests after the Sidebar migration.
+The desktop target discovers 1,951 tests after the Dialog migration.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -54,7 +56,7 @@ The hosted runner needs a timing result to establish whether it reaches the job 
 - Alert and Pagination in `owned_outcomes` exercise old named frame actions. The shared `controls_spec` cases have different observations.
   Keep the frame checks until a reviewer maps the visible outcome and the frame evidence to their replacements.
 - Tag in `assigned_visual_sample_outcomes` tests the existing style toggle and label. The color list and five groups need separate native evidence.
-- Dialog preview and detail overlap across `owned_outcomes` and `dialog_review`. Preserve file size, draft, access edit, focus, and hit targets as separate observations.
+- The Share preview and detail checks remain in `owned_outcomes`. Preserve file size, draft, access edit, focus, and hit targets as separate observations.
 - Button detail and `button_variants` both exercise disabled input.
   The [Button detail renderer](button-detail.md) keeps the face comparisons. The variant checks keep their own action evidence.
 - [Rating](rating-navigation.md), [Pagination](pagination-navigation.md), and [GridLayout](grid-layout.md) have separate acceptance and renderer checks. Keep the live desktop input checks.
@@ -197,14 +199,17 @@ Scoped Rust formatting and `git diff --check` passed.
 
 ## dialog_review
 
+The six original checks passed on macOS before retirement.
+The [Dialog migration record](dialog.md) maps their actions and observations to the replacements.
+
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`cancel_restores_each_opener_and_keeps_the_unsent_draft`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L50) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Cancel restores each opener and keeps the unsent draft. **I** rendered accessibility attributes |
-| [`untitled_and_restart_dialogs_report_one_choice`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L92) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Untitled and restart dialogs report one choice. **I** bounds or layout |
-| [`wheel_reaches_last_row_without_moving_footer_or_focus`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L126) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Wheel reaches last row without moving footer or focus. **I** bounds or layout |
-| [`table_selection_and_selectable_text_stay_in_the_current_dialog`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L168) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Table selection and selectable text stay in the current dialog. **I** host effect or error data |
-| [`padded_rounded_and_compact_dialogs_keep_actions_in_reach`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L209) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Padded rounded and compact dialogs keep actions in reach. **I** bounds or layout |
-| [`modal_traversal_skips_hidden_and_disabled_messages`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L280) | [79](../../stories/79-dialog/STORY.md) | Fixture | **A** Keyboard focus skips hidden and disabled controls. **I** Modal focus order in the host fixture |
+| [`cancel_restores_each_opener_and_keeps_the_unsent_draft`](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L50) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Cancel restores each opener and keeps the unsent draft. **I** rendered accessibility attributes |
+| [`untitled_and_restart_dialogs_report_one_choice`](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L92) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Untitled and restart dialogs report one choice. **I** bounds or layout |
+| [`wheel_reaches_last_row_without_moving_footer_or_focus`](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L126) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Wheel reaches last row without moving footer or focus. **I** bounds or layout |
+| [`table_selection_and_selectable_text_stay_in_the_current_dialog`](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L168) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Table selection and selectable text stay in the current dialog. **I** host effect or error data |
+| [`padded_rounded_and_compact_dialogs_keep_actions_in_reach`](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L209) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Padded rounded and compact dialogs keep actions in reach. **I** bounds or layout |
+| [`modal_traversal_skips_hidden_and_disabled_messages`](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L280) | [79](../../stories/79-dialog/STORY.md) | Fixture | **A** Keyboard focus skips hidden and disabled controls. **I** Modal focus order in the host fixture |
 
 ## image_review
 

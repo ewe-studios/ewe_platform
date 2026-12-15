@@ -124,6 +124,13 @@ Each mode runs 77 scenarios. The [Sidebar migration record](sidebar.md) maps the
 
 [Sidebar scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/sidebar/spec.rs
 
+## Simulated desktop Dialog cases
+
+The [Dialog scenarios] check nested dismissal, draft retention, focus, restart choices, scrolling, table selection, clipboard text and action reach.
+Each mode runs 47 scenarios. The [Dialog migration record](dialog.md) maps them to the original checks.
+
+[Dialog scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/dialog/spec.rs
+
 ## Shared desktop control cases
 
 The [shared control target] uses one specification per row.

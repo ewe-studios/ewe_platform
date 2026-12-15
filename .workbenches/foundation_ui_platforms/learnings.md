@@ -558,3 +558,9 @@ The exact position of the bounded and free panes remains a renderer check.
 A route can keep its selection when focus moves to another item.
 Check the route and focus independently. The renderer measures the expanded rail on each side.
 These measurements leave the collapsed right rail unchecked.
+
+## Check the opener after each Dialog closes
+
+Escape in the second dialog must return focus to its opener in the first dialog.
+Cancel in the first dialog must return focus to the original opener and keep the draft.
+The desktop integration test checks the host focus order separately.

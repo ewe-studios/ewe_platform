@@ -33,7 +33,10 @@ mod date_picker;
 #[path = "../integration/panels/date_picker_simulated_desktop.rs"]
 mod date_picker_integration;
 mod detail_shell;
-mod dialog_review;
+#[path = "../acceptance/controls/dialog/mod.rs"]
+mod dialog;
+#[path = "../integration/panels/dialog_simulated_desktop.rs"]
+mod dialog_integration;
 #[path = "../acceptance/controls/editor_diff/mod.rs"]
 mod editor_diff;
 #[path = "../integration/panels/editor_diff_simulated_desktop.rs"]
@@ -94,6 +97,8 @@ mod simulated_calendar;
 mod simulated_checkbox;
 #[path = "../infra/simulated_date_picker.rs"]
 mod simulated_date_picker;
+#[path = "../infra/simulated_dialog.rs"]
+mod simulated_dialog;
 #[path = "../infra/simulated_editor_diff.rs"]
 mod simulated_editor_diff;
 #[path = "../infra/simulated_grid_layout.rs"]
