@@ -769,6 +769,10 @@ The checks cover default cancellation, reconnect, execution timeout, explicit de
 The default native store keeps conversation history in process memory.
 The Worker uses its existing Durable Object store and lifetime controls.
 The locked WebAssembly Worker check passes on Apple Silicon.
+The local Worker proof uses a fixture credential and model response.
+The client disconnects after the first text. The next turn reads one complete answer from the original turn.
+The client destroys the fixture instance after the check.
+The [Worker test guide](../../backends/foundation_ai_agentrpc/examples/cf-agent-rpc/README.md#verify-model-continuation-after-disconnect) gives the local invocation.
 
 [Model continuation issue #2547](https://github.com/ewe-studios/ewe_platform/issues/2547)
 and [session teardown issue #2549](https://github.com/ewe-studios/ewe_platform/issues/2549) track the changes.

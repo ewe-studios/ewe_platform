@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 242,
+  "revision": 244,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1127,9 +1127,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement optional model continuation and verify both policies under Task 04.",
-      "status": "verifying",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-workstream",
@@ -1156,10 +1156,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 78,
-    "last_event": 44,
-    "reviewed_through": 44,
-    "remaining_work": "blocked",
+    "sequence": 79,
+    "last_event": 45,
+    "reviewed_through": 45,
+    "remaining_work": "ready",
     "events": []
   },
   "main_agent": {
@@ -1169,7 +1169,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 39,
+    "revision": 40,
     "resume_required": true,
     "pending": false,
     "history": [

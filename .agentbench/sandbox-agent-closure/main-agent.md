@@ -166,3 +166,7 @@ Native storage and paired transfer checks pass on all three systems. Local check
 ## 39 · active
 
 Both Linux images pass the startup probe. Docker Hub confirms the private index. The protected release needs matching inputs and owner publication authority. Hosted checks wait for runners. Local Access registrations remain unavailable.
+
+## 40 · active
+
+Worker continuation passes. Continue native verification and release checks.
