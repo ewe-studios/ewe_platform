@@ -195,3 +195,31 @@ The baseline shows the existing two-month Calendar detail at each window size. L
 3. Reset each example. Retain the search, scroll position and focus on return to the gallery.
 4. Record the tests and the remaining gaps before changing any checklist status.
 5. Keep visual review separate from the automated behavior checks.
+
+### Desktop component details
+
+The owner approves this layout on 15 December 2026. Start with Calendar.
+Keep the rounded gallery cards and both catalog tabs. Keep the eight workflow groups.
+Use the reference application only for comparison. Use Foundation controls for all examples.
+
+The native GPUI Kit Story application shows these examples at revision `18cbaf6b`.
+The local captures show the navigation and the example layouts.
+
+- [Calendar sections](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/gpui-kit-design-review/02-calendar.jpg)
+- [Button groups](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/gpui-kit-design-review/03-button.jpg)
+- [Button groups after scrolling](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/gpui-kit-design-review/04-button-scrolled.jpg)
+- [Chart grid](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/gpui-kit-design-review/06-chart.jpg)
+
+1. Keep a searchable component list on the left when space permits. Mark the current component.
+2. Keep the title and short description visible when the examples scroll.
+3. Keep navigation accessible in narrow windows. Preserve the gallery search, focus and scroll position on return.
+4. Show each example with a heading, a short explanation and a thin border. Center compact controls.
+5. Show Single month, Multiple months and Disabled dates in order. Keep the two-month travel example below them.
+6. Use plain centered dates with clear focus, selection and disabled states. Aim for 32-point spacing and 248-point months.
+7. Scroll only the three-month row horizontally. Keep the page scroll vertical.
+8. Keep selections and reset actions separate. Keep the date picker range test.
+9. Test geometry, keyboard access, scrolling and pointer actions in both modes without opening a Foundation window.
+10. Open only the reference application for visual checks. Keep pixel comparison separate from measured behavior.
+
+Check the wide and narrow sizes above. Verify that the last example remains reachable.
+Track month and year navigation separately under [issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435).

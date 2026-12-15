@@ -7,3 +7,14 @@ Keep DatePicker range state separate from the Calendar examples.
 
 Cargo spent most of the baseline build time checking modification times on the shared target.
 The translation build watches its full package directory. See [issue 2257](https://github.com/ewe-studios/ewe_platform/issues/2257).
+
+The first inline mount failed because a section wrapper and its sample used the same name.
+Give the wrapper and public Calendar separate names. Keep each date name stable for input and focus.
+
+The horizontal scrollbar wrapper uses the month's intrinsic width inside a centered column.
+A separate track caps the wrapper to the available width. The three months keep their width.
+Use a wheel event to reach each section. The main detail scroll view does not require a tracked handle.
+
+GPUI maps the other wheel axis into a single-axis scroll view by default.
+Both nested scroll views can move on one gesture. The April date then leaves the visible page.
+An axis-only style keeps the gestures separate. See [issue 2444](https://github.com/ewe-studios/ewe_platform/issues/2444).

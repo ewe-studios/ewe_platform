@@ -890,6 +890,13 @@ impl Surface {
     }
 
     fn focus_node(&self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
+        let viewport = style::Viewport {
+            width: window.viewport_size().width.into(),
+            dark: dark_appearance(window),
+        };
+        if viewport_hidden_ancestor(self.view.root(), id, &self.utilities, viewport).is_some() {
+            return;
+        }
         if let Some(handle) =
             find_node_id(self.view.root(), id).and_then(|node| self.modal_focus_handle(node))
         {
@@ -1417,7 +1424,22 @@ impl Render for Surface {
         self.scroll_handles.retain(|id, _| scrolls.contains(id));
         self.viewport_requests.retain(|id, _| scrolls.contains(id));
         for id in scrolls {
-            self.scroll_handles.entry(id).or_default();
+            self.scroll_handles.entry(id).or_insert_with(|| {
+                let handle = gpui::ScrollHandle::new();
+                if let Some(row) = find_node_id(self.view.root(), id)
+                    .filter(|node| {
+                        style::value(node, &self.utilities, "reveal-selected-row", viewport.dark)
+                            == Some("true")
+                    })
+                    .and_then(|node| {
+                        node.viewport_rows()
+                            .position(|row| row.tab_selected() == Some(true))
+                    })
+                {
+                    handle.scroll_to_item(row);
+                }
+                handle
+            });
         }
         let mut inputs = Vec::new();
         collect_input_ids(self.view.root(), &mut inputs);
@@ -1442,6 +1464,13 @@ impl Render for Surface {
             self.view
                 .responsive_tab_focus(focused, style::is_narrow(viewport.width))
         });
+        let responsive_return = focused
+            .and_then(|id| {
+                viewport_hidden_ancestor(self.view.root(), id, &self.utilities, viewport)
+            })
+            .and_then(|node| style::value(node, &self.utilities, "focus-on-hide", viewport.dark))
+            .and_then(|name| tabs_focus::find_control(self.view.root(), name))
+            .map(DesktopNode::id);
         let route_target = self.route_history.take_target(self.view.root());
         if self.modal_focus.current().is_some() {
             self.modal_handle.get_or_insert_with(|| cx.focus_handle());
@@ -1453,6 +1482,7 @@ impl Render for Surface {
                 .or(route_target)
                 .or(tab_target)
                 .or(responsive_tab)
+                .or(responsive_return)
                 .filter(|target| {
                     self.modal_focus.current().is_none_or(|modal| {
                         find_node_id(self.view.root(), modal)
@@ -1614,6 +1644,23 @@ fn find_node_id(node: &DesktopNode, id: u32) -> Option<&DesktopNode> {
     node.children()
         .iter()
         .find_map(|child| find_node_id(child, id))
+}
+
+fn viewport_hidden_ancestor<'a>(
+    node: &'a DesktopNode,
+    id: u32,
+    utilities: &NativeStyleValues,
+    viewport: style::Viewport,
+) -> Option<&'a DesktopNode> {
+    if style::is_wide(viewport.width) || node.is_hidden() {
+        return None;
+    }
+    if style::hides_below_wide(node, utilities, viewport) {
+        return find_node_id(node, id).map(|_| node);
+    }
+    node.children()
+        .iter()
+        .find_map(|child| viewport_hidden_ancestor(child, id, utilities, viewport))
 }
 
 fn match_node_direction(
@@ -1784,7 +1831,7 @@ fn element_content(
     inherited_direction: DesktopDirection,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
-    if node.is_hidden() {
+    if node.is_hidden() || style::hides_below_wide(node, &surface.utilities, viewport) {
         return None;
     }
     let direction = node.direction().unwrap_or(inherited_direction);
@@ -2448,6 +2495,13 @@ fn element_content(
         };
         let scroll = if bars.is_some_and(|axis| axis.horizontal) {
             scroll.overflow_x_scroll()
+        } else {
+            scroll
+        };
+        let scroll = if style::value(node, &surface.utilities, "scroll-axis-only", viewport.dark)
+            == Some("true")
+        {
+            scroll.restrict_scroll_to_axis()
         } else {
             scroll
         };

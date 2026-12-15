@@ -1,6 +1,7 @@
 //! Verify public Explorer routes through the simulated desktop host.
 
 mod collection_viewports;
+mod detail_shell;
 mod message_samples;
 mod owned_outcomes;
 mod sample_outcomes;

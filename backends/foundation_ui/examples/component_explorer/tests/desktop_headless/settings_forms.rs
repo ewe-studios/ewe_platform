@@ -315,6 +315,7 @@ async fn panel_kbd_demonstrates_its_outcome() {
 async fn panel_calendar_demonstrates_its_outcome() {
     for server in [false, true] {
         let mut calendar = open_panel(server, "Calendar").await;
+        reveal_calendar_example(&mut calendar, "calendar-travel-heading");
         activate(&mut calendar, "calendar-days-2028-03-01");
         click(&mut calendar, "calendar-days-2028-03-02");
         assert_eq!(
@@ -648,8 +649,70 @@ async fn settings_and_forms_details_use_readable_fields_in_both_modes() {
     }
 }
 
-// Why: The reference includes a standalone single-month calendar.
-// What: Both desktop modes select dates by keyboard and pointer in one month.
+fn reveal_calendar_example(desktop: &mut HeadlessDesktop, heading: &str) {
+    use gpui::{point, ScrollDelta, ScrollEvent};
+
+    let viewport = desktop
+        .named_bounds("panel-detail-scroll")
+        .expect("Measure example viewport");
+    let heading = desktop
+        .named_bounds(heading)
+        .expect("Measure example heading");
+    let distance = (viewport.top() + px(8.) - heading.top()).min(px(0.));
+    desktop.scroll_event(ScrollEvent {
+        position: point(viewport.left() + px(8.), viewport.top() + px(8.)),
+        delta: ScrollDelta::Pixels(point(px(0.), distance)),
+        ..Default::default()
+    });
+}
+
+#[valtron_test]
+async fn calendar_shows_four_ordered_examples_inline() {
+    use gpui::size;
+
+    // WHY: A reader must compare the examples without changing the current view.
+    // WHAT: Measure all headings and the centered first month on the same page.
+    for server in [false, true] {
+        let mut desktop = open_panel(server, "Calendar").await;
+        for (width, height) in [(1320., 1000.), (640., 760.)] {
+            desktop.resize(size(px(width), px(height)));
+            let headings = [
+                "calendar-single-heading",
+                "calendar-multiple-heading",
+                "calendar-disabled-heading",
+                "calendar-travel-heading",
+            ];
+            let bounds = headings.map(|name| {
+                desktop
+                    .named_bounds(name)
+                    .unwrap_or_else(|| panic!("Measure {name}"))
+            });
+            assert!(bounds.windows(2).all(|rows| rows[0].top() < rows[1].top()));
+            assert!(desktop.named_bounds("calendar-example-single").is_none());
+            let frame = desktop.named_bounds("calendar-single-frame").unwrap();
+            let month = desktop.named_bounds("calendar-single-february").unwrap();
+            assert!((month.size.width - px(248.)).abs() <= px(2.));
+            assert!((month.center().x - frame.center().x).abs() <= px(2.));
+            let day = desktop.named_bounds("calendar-single-2028-02-01").unwrap();
+            let next = desktop.named_bounds("calendar-single-2028-02-02").unwrap();
+            assert!((next.left() - day.left() - px(32.)).abs() <= px(2.));
+            let viewport = desktop.named_bounds("calendar-multiple-viewport").unwrap();
+            let april = desktop.named_bounds("calendar-multiple-april").unwrap();
+            if width > 1000. {
+                assert!(
+                    april.right() <= viewport.right(),
+                    "{april:?} in {viewport:?}"
+                );
+            } else {
+                assert!(
+                    april.right() > viewport.right(),
+                    "{april:?} in {viewport:?}"
+                );
+            }
+        }
+    }
+}
+
 #[valtron_test]
 async fn calendar_single_month_selects_dates_with_keyboard_and_pointer() {
     for server in [false, true] {
@@ -657,7 +720,6 @@ async fn calendar_single_month_selects_dates_with_keyboard_and_pointer() {
         activate(&mut desktop, "catalog-components");
         type_into(&mut desktop, "component-search", "calendar");
         activate(&mut desktop, "Calendar");
-        activate(&mut desktop, "calendar-example-single");
         let first = "calendar-single-2028-02-01";
         let next = "calendar-single-2028-02-02";
         let third = "calendar-single-2028-02-03";
@@ -673,7 +735,7 @@ async fn calendar_single_month_selects_dates_with_keyboard_and_pointer() {
         click(&mut desktop, third);
         assert_eq!(desktop.selected_flag(third), Some(true));
         assert_eq!(desktop.selected_flag(next), Some(false));
-        activate(&mut desktop, "calendar-reset");
+        activate(&mut desktop, "calendar-reset-single");
         assert_eq!(desktop.selected_flag(third), Some(false));
         activate(&mut desktop, "panel-back");
         assert_eq!(
@@ -692,39 +754,75 @@ async fn calendar_multiple_months_scrolls_horizontally_and_keeps_one_date() {
     // WHAT: Send a horizontal scroll, then select a date in the revealed month.
     for server in [false, true] {
         let mut desktop = open_panel(server, "Calendar").await;
-        activate(&mut desktop, "calendar-example-multiple");
+        let single = "calendar-single-2028-02-01";
+        click(&mut desktop, single);
+        assert_eq!(desktop.selected_flag(single), Some(true));
         desktop.resize(size(px(640.), px(760.)));
+        reveal_calendar_example(&mut desktop, "calendar-multiple-heading");
         let first = "calendar-multiple-2028-02-01";
         let april = "calendar-multiple-2028-04-06";
         let february = desktop.named_bounds("calendar-multiple-february").unwrap();
         let march = desktop.named_bounds("calendar-multiple-march").unwrap();
-        let april_before = desktop.named_bounds(april).unwrap();
         assert_eq!(february.top(), march.top());
         assert!(february.left() < march.left());
-        let first_bounds = desktop.named_bounds(first).unwrap();
         click(&mut desktop, first);
         assert_eq!(desktop.selected_flag(first), Some(true));
+        let first_bounds = desktop.named_bounds(first).unwrap();
         desktop.scroll_event(ScrollEvent {
             position: first_bounds.center(),
+            delta: ScrollDelta::Pixels(point(px(0.), px(-32.))),
+            ..Default::default()
+        });
+        let first_below = desktop.named_bounds(first).unwrap();
+        assert_eq!(
+            first_below.left(),
+            first_bounds.left(),
+            "Keep horizontal offset"
+        );
+        assert!(
+            first_below.top() < first_bounds.top(),
+            "Scroll the page vertically"
+        );
+
+        let april_before = desktop.named_bounds(april).unwrap();
+        desktop.scroll_event(ScrollEvent {
+            position: first_below.center(),
             delta: ScrollDelta::Pixels(point(px(-900.), px(0.))),
             ..Default::default()
         });
         let april_after = desktop.named_bounds(april).unwrap();
+        let horizontal = desktop.named_bounds("calendar-multiple-viewport").unwrap();
+        let vertical = desktop.named_bounds("panel-detail-scroll").unwrap();
         assert!(april_after.left() < april_before.left());
+        assert_eq!(
+            april_after.top(),
+            april_before.top(),
+            "Keep the page position"
+        );
+        assert!(
+            horizontal.contains(&april_after.center()),
+            "{april_after:?} inside {horizontal:?}"
+        );
+        assert!(
+            vertical.contains(&april_after.center()),
+            "{april_after:?} inside {vertical:?}"
+        );
         assert!(april_after.right() <= px(640.));
+        desktop.pointer_hover(april_after.center());
         click(&mut desktop, april);
-        assert_eq!(desktop.selected_flag(april), Some(true));
+        assert_eq!(
+            desktop.selected_flag(april),
+            Some(true),
+            "server={server}, bounds={april_after:?}, focused={:?}, error={:?}",
+            desktop.focused_name(),
+            desktop.surface_error()
+        );
         assert_eq!(desktop.selected_flag(first), Some(false));
         assert!(desktop.named_bounds(april).unwrap().right() <= px(640.));
 
-        activate(&mut desktop, "calendar-example-single");
-        assert_eq!(
-            desktop.selected_flag("calendar-single-2028-02-01"),
-            Some(false)
-        );
-        activate(&mut desktop, "calendar-example-multiple");
-        assert_eq!(desktop.selected_flag(april), Some(true));
-        activate(&mut desktop, "calendar-reset");
+        assert_eq!(desktop.selected_flag(single), Some(true));
+        activate(&mut desktop, "calendar-reset-multiple");
+        assert_eq!(desktop.selected_flag(single), Some(true));
         assert_eq!(desktop.selected_flag(april), Some(false));
     }
 }
@@ -735,7 +833,7 @@ async fn calendar_disabled_matcher_blocks_recurring_weekdays() {
     // WHAT: Reject pointer focus on blocked dates and skip them with the keyboard.
     for server in [false, true] {
         let mut desktop = open_panel(server, "Calendar").await;
-        activate(&mut desktop, "calendar-example-disabled");
+        reveal_calendar_example(&mut desktop, "calendar-disabled-heading");
         let first = "calendar-disabled-2028-02-01";
         let next = "calendar-disabled-2028-02-03";
         click(&mut desktop, first);
@@ -744,7 +842,7 @@ async fn calendar_disabled_matcher_blocks_recurring_weekdays() {
             serde_json::from_str(&desktop.current_accessibility_tree().unwrap()).unwrap();
         let nodes = tree["nodes"].as_object().unwrap();
         let aria_for = |day| {
-            let label = format!("February 2028, day {day}");
+            let label = format!("Disabled dates: February 2028, day {day}");
             nodes
                 .values()
                 .map(|node| &node["aria"])
@@ -766,7 +864,7 @@ async fn calendar_disabled_matcher_blocks_recurring_weekdays() {
         desktop.press_key("enter");
         desktop.redraw();
         assert_eq!(desktop.selected_flag(next), Some(true));
-        activate(&mut desktop, "calendar-reset");
+        activate(&mut desktop, "calendar-reset-disabled");
         assert_eq!(desktop.selected_flag(next), Some(false));
     }
 }
@@ -778,25 +876,30 @@ async fn calendar_detail_scrolls_to_the_last_date_in_a_narrow_window() {
     for server in [false, true] {
         let mut desktop = open_panel(server, "Calendar").await;
         desktop.resize(size(px(640.), px(760.)));
-        let first = desktop.named_bounds("calendar-days-2028-02-01").unwrap();
+        let first = desktop.named_bounds("calendar-single-2028-02-01").unwrap();
+        let viewport = desktop.named_bounds("panel-detail-scroll").unwrap();
+        let title = desktop.named_bounds("panel-title").unwrap();
         let last = "calendar-days-2028-03-31";
         desktop.scroll_event(ScrollEvent {
             position: first.center(),
-            delta: ScrollDelta::Pixels(point(px(0.), px(-900.))),
+            delta: ScrollDelta::Pixels(point(px(0.), px(-2000.))),
             ..Default::default()
         });
         let last_bounds = desktop.named_bounds(last).unwrap();
         assert!(
-            last_bounds.bottom() <= px(760.),
+            last_bounds.bottom() <= viewport.bottom() && last_bounds.top() >= viewport.top(),
             "Last date: {last_bounds:?}"
         );
+        assert_eq!(desktop.named_bounds("panel-title"), Some(title));
         click(&mut desktop, last);
         assert_eq!(desktop.selected_flag(last), Some(true));
 
+        activate(&mut desktop, "calendar-reset");
+        assert_eq!(desktop.selected_flag(last), Some(false));
         let last_bounds = desktop.named_bounds(last).unwrap();
         desktop.scroll_event(ScrollEvent {
             position: last_bounds.center(),
-            delta: ScrollDelta::Pixels(point(px(0.), px(900.))),
+            delta: ScrollDelta::Pixels(point(px(0.), px(2000.))),
             ..Default::default()
         });
         click(&mut desktop, "panel-back");
@@ -808,6 +911,7 @@ async fn calendar_detail_scrolls_to_the_last_date_in_a_narrow_window() {
 async fn calendar_detail_aligns_weekday_columns_in_two_months() {
     for server in [false, true] {
         let mut desktop = open_panel(server, "Calendar").await;
+        reveal_calendar_example(&mut desktop, "calendar-travel-heading");
         let first = desktop.named_bounds("calendar-days-2028-02-01").unwrap();
         let next = desktop.named_bounds("calendar-days-2028-02-02").unwrap();
         let following_week = desktop.named_bounds("calendar-days-2028-02-08").unwrap();

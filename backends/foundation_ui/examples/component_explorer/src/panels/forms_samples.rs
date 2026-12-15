@@ -37,7 +37,6 @@ use crate::document::{input_error, with_state, Document};
 
 #[derive(Debug)]
 pub(super) struct State {
-    calendar_example: CalendarExample,
     calendar: [Option<CalendarDate>; 4],
     color: Option<ColorPicker>,
     date: Option<DatePicker>,
@@ -67,7 +66,6 @@ pub(super) struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
-            calendar_example: CalendarExample::default(),
             calendar: [None; 4],
             color: None,
             date: None,
@@ -133,9 +131,8 @@ const MONTHS: [Month; 3] = [
     },
 ];
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 enum CalendarExample {
-    #[default]
     TwoMonths,
     Single,
     Multiple,
@@ -143,10 +140,51 @@ enum CalendarExample {
 }
 
 impl CalendarExample {
-    const fn for_site(self, site: Site) -> Self {
+    const ALL: [Self; 4] = [
+        Self::Single,
+        Self::Multiple,
+        Self::Disabled,
+        Self::TwoMonths,
+    ];
+
+    fn for_site(site: Site) -> &'static [Self] {
         match site {
-            Site::Preview => Self::TwoMonths,
-            Site::Detail => self,
+            Site::Preview => &[Self::TwoMonths],
+            Site::Detail => &Self::ALL,
+        }
+    }
+
+    const fn section(self) -> &'static str {
+        match self {
+            Self::TwoMonths => "calendar-travel",
+            _ => self.name(),
+        }
+    }
+
+    const fn reset(self) -> &'static str {
+        match self {
+            Self::TwoMonths => "reset",
+            Self::Single => "reset-single",
+            Self::Multiple => "reset-multiple",
+            Self::Disabled => "reset-disabled",
+        }
+    }
+
+    fn title(self, ctx: &Ctx) -> Cow<'static, str> {
+        match self {
+            Self::TwoMonths => foundation_i18n::text!(ctx, "Two months"),
+            Self::Single => foundation_i18n::text!(ctx, "Single month"),
+            Self::Multiple => foundation_i18n::text!(ctx, "Multiple months"),
+            Self::Disabled => foundation_i18n::text!(ctx, "Disabled dates"),
+        }
+    }
+
+    fn description(self, ctx: &Ctx) -> Cow<'static, str> {
+        match self {
+            Self::TwoMonths => foundation_i18n::text!(ctx, "Choose an available travel day."),
+            Self::Single => foundation_i18n::text!(ctx, "Single-date selection."),
+            Self::Multiple => foundation_i18n::text!(ctx, "Three months shown together."),
+            Self::Disabled => foundation_i18n::text!(ctx, "Recurring unavailable weekdays."),
         }
     }
 
@@ -209,6 +247,7 @@ fn date_picker(action: String) -> DatePicker {
 enum MonthLayout {
     Preview,
     Detail,
+    Compact,
     Horizontal,
 }
 
@@ -218,6 +257,7 @@ fn month_layout(
     prefix: &str,
     months: &[Month],
     layout: MonthLayout,
+    example: Option<&str>,
 ) {
     let mut days = std::mem::take(&mut calendar.children).into_iter();
     let (layout_class, month_class) = match layout {
@@ -226,12 +266,26 @@ fn month_layout(
             "explorer-calendar-preview-month",
         ),
         MonthLayout::Detail => ("explorer-calendar-layout", "explorer-calendar-month"),
+        MonthLayout::Compact => (
+            "explorer-calendar-compact",
+            "explorer-calendar-example-month",
+        ),
         MonthLayout::Horizontal => (
             "explorer-calendar-horizontal",
-            "explorer-calendar-month explorer-calendar-scroll-month",
+            "explorer-calendar-example-month",
         ),
     };
     crate::catalog::sample_class(calendar, layout_class);
+    let grid_class = if example.is_some() {
+        "explorer-calendar-grid explorer-calendar-plain-grid"
+    } else {
+        "explorer-calendar-grid"
+    };
+    let weekday_class = if example.is_some() {
+        "explorer-calendar-weekday explorer-calendar-plain-center"
+    } else {
+        "explorer-calendar-weekday"
+    };
     let headings = [
         foundation_i18n::text!(ctx, "Sun"),
         foundation_i18n::text!(ctx, "Mon"),
@@ -252,9 +306,13 @@ fn month_layout(
         } else {
             usize::from(month.days)
         };
-        let headings = headings.iter().cloned().map(|day| {
-            foundation_ui_runtime::html! { <Text class="explorer-calendar-weekday">{day}</Text> }
-        }).collect::<Vec<_>>();
+        let headings = headings
+            .iter()
+            .cloned()
+            .map(|day| {
+                foundation_ui_runtime::html! { <Text class={weekday_class}>{day}</Text> }
+            })
+            .collect::<Vec<_>>();
         let mut cells = (0..month.leading)
             .map(|_| foundation_ui_runtime::html! { <Stack class="explorer-calendar-empty"/> })
             .collect::<Vec<_>>();
@@ -265,26 +323,47 @@ fn month_layout(
                 .find_map(|(name, value)| (name.name() == Some("a11y_label")).then_some(value))
             {
                 let number = value.to_string();
-                *value = format!("{name}, day {number}").into();
+                *value = if let Some(example) = example {
+                    let day = foundation_i18n::text!(
+                        ctx,
+                        "{month}, day {number}",
+                        month = name.as_ref(),
+                        number = number.as_str()
+                    );
+                    format!("{example}: {day}").into()
+                } else {
+                    format!("{name}, day {number}").into()
+                };
             }
-            let class = if button
+            let selected = button
                 .attributes
                 .iter()
-                .any(|(name, value)| name.name() == Some("checked") && value.as_ref() == "true")
-            {
-                "explorer-calendar-day explorer-calendar-day-selected"
-            } else {
-                "explorer-calendar-day"
-            };
-            crate::catalog::sample_class(&mut button, class);
+                .any(|(name, value)| name.name() == Some("checked") && value.as_ref() == "true");
+            crate::catalog::sample_class(&mut button, "explorer-calendar-day");
+            if example.is_some() {
+                button = sample_actions::with_class(button, "explorer-calendar-plain-day");
+                if button.attributes.iter().any(|(name, value)| {
+                    name.name() == Some("enabled") && value.as_ref() == "false"
+                }) {
+                    button = sample_actions::with_class(button, "explorer-calendar-unavailable");
+                }
+            }
+            if selected {
+                button = sample_actions::with_class(button, "explorer-calendar-day-selected");
+            }
             button
         });
         cells.extend(styled_days);
+        let title_class = if example.is_some() {
+            "explorer-calendar-month-title explorer-calendar-plain-center"
+        } else {
+            "explorer-calendar-month-title"
+        };
         let region = format!("{prefix}-{}", month.key);
         calendar.children.push(foundation_ui_runtime::html! {
             <Stack id={region} class={month_class}>
-                <Text class="explorer-calendar-month-title">{name}</Text>
-                <Stack class="explorer-calendar-grid">{headings}{cells}</Stack>
+                <Text class={title_class}>{name}</Text>
+                <Stack class={grid_class}>{headings}{cells}</Stack>
             </Stack>
         });
     }
@@ -305,6 +384,7 @@ fn style_picker_calendar(node: &mut Html, ctx: &Ctx) {
             "date-picker-range-calendar",
             &MONTHS[..2],
             MonthLayout::Detail,
+            None,
         );
     } else {
         for child in &mut node.children {
@@ -393,11 +473,13 @@ impl Family for Commands {
                 state.group_draft = State::default().group_draft;
                 state.group_search_count = 0;
             }
-            ("Calendar", "example-two") => state.calendar_example = CalendarExample::TwoMonths,
-            ("Calendar", "example-single") => state.calendar_example = CalendarExample::Single,
-            ("Calendar", "example-multiple") => state.calendar_example = CalendarExample::Multiple,
-            ("Calendar", "example-disabled") => state.calendar_example = CalendarExample::Disabled,
-            ("Calendar", "reset") => state.calendar[state.calendar_example as usize] = None,
+            ("Calendar", command) => {
+                let example = CalendarExample::ALL
+                    .into_iter()
+                    .find(|example| example.reset() == command)
+                    .ok_or_else(|| input_error("Use a named calendar reset"))?;
+                state.calendar[example as usize] = None;
+            }
             ("ColorPicker", "reset") => state.color = None,
             ("DatePicker", "reset") => state.date = None,
             ("Form", "reset") => {
@@ -441,70 +523,58 @@ fn calendar_control<const SERVER: bool>(
     site: Site,
     action: String,
 ) -> Html {
-    let preview = matches!(site, Site::Preview);
-    let example = state.calendar_example.for_site(site);
-    let horizontal = matches!(example, CalendarExample::Multiple);
-    let months = if preview {
-        &MONTHS[1..2]
-    } else {
-        example.months()
-    };
-    let calendar = calendar(example, action, state.calendar[example as usize]);
-    let dates = months.iter().copied().flat_map(month_dates);
-    let mut view = if preview {
-        calendar.render(dates.take(4))
-    } else {
-        calendar.render(dates)
-    };
-    let layout = if preview {
-        MonthLayout::Preview
-    } else if horizontal {
-        MonthLayout::Horizontal
-    } else {
-        MonthLayout::Detail
-    };
-    month_layout(&mut view, ctx, example.name(), months, layout);
-    if preview {
-        return view;
+    if matches!(site, Site::Preview) {
+        let example = CalendarExample::TwoMonths;
+        let mut preview = calendar(example, action, state.calendar[example as usize])
+            .render(month_dates(MONTHS[1]).take(4));
+        month_layout(
+            &mut preview,
+            ctx,
+            example.name(),
+            &MONTHS[1..2],
+            MonthLayout::Preview,
+            None,
+        );
+        return preview;
     }
-    if horizontal {
-        view = foundation_ui_runtime::html! {
-            <Scroll id="calendar-multiple-viewport" class="scrollbar-horizontal preserve-viewport explorer-calendar-viewport">
-                {view}
-            </Scroll>
+    let sections = CalendarExample::ALL.into_iter().map(|example| {
+        let title = example.title(ctx);
+        let description = example.description(ctx);
+        let months = example.months();
+        let mut view = calendar(example, action.clone(), state.calendar[example as usize])
+            .render(months.iter().copied().flat_map(month_dates));
+        let layout = match example {
+            CalendarExample::Multiple => MonthLayout::Horizontal,
+            CalendarExample::TwoMonths => MonthLayout::Detail,
+            _ => MonthLayout::Compact,
         };
-    }
-    let selector = |command, label, selected| {
-        sample_actions::button::<SERVER, Commands>("Calendar", command, label)
-            .with_selected(selected)
-            .render(true)
-    };
-    let two = selector(
-        "example-two",
-        foundation_i18n::text!(ctx, "Two months"),
-        matches!(example, CalendarExample::TwoMonths),
-    );
-    let single = selector(
-        "example-single",
-        foundation_i18n::text!(ctx, "Single month"),
-        matches!(example, CalendarExample::Single),
-    );
-    let multiple = selector(
-        "example-multiple",
-        foundation_i18n::text!(ctx, "Multiple months"),
-        horizontal,
-    );
-    let disabled = selector(
-        "example-disabled",
-        foundation_i18n::text!(ctx, "Disabled dates"),
-        matches!(example, CalendarExample::Disabled),
-    );
-    foundation_ui_runtime::html! {
-        <Stack>
-            <Stack class="explorer-calendar-examples">{two}{single}{multiple}{disabled}</Stack>
-            {view}
-        </Stack>
-    }
+        month_layout(&mut view, ctx, example.name(), months, layout, Some(&title));
+        if matches!(example, CalendarExample::Multiple) {
+            view = foundation_ui_runtime::html! {
+                <Stack class="explorer-calendar-track">
+                    <Scroll id="calendar-multiple-viewport" class="scrollbar-horizontal preserve-viewport explorer-calendar-viewport">
+                        {view}
+                    </Scroll>
+                </Stack>
+            };
+        }
+        let section = example.section();
+        let section_id = format!("{section}-section");
+        let heading = format!("{section}-heading");
+        let frame = format!("{section}-frame");
+        let reset = sample_actions::button::<SERVER, Commands>(
+            "Calendar", example.reset(), foundation_i18n::text!(ctx, "Reset example"),
+        ).render(true);
+        foundation_ui_runtime::html! {
+            <Stack id={section_id} class="explorer-calendar-section">
+                <Text id={heading} class="explorer-calendar-heading">{title}</Text>
+                <Text class="explorer-calendar-explanation">{description}</Text>
+                <Stack id={frame} class="explorer-calendar-frame">{view}</Stack>
+                {reset}
+            </Stack>
+        }
+    }).collect::<Vec<_>>();
+    foundation_ui_runtime::html! { <Stack class="explorer-calendar-sections">{sections}</Stack> }
 }
 
 fn date_control(state: &State, ctx: &Ctx, key: &str, action: String) -> Html {
@@ -740,7 +810,7 @@ fn render<const SERVER: bool>(
         }
         _ => unreachable!("Render a registered forms panel"),
     };
-    if matches!(site, Site::Preview) {
+    if matches!(site, Site::Preview) || key == "Calendar" {
         return content;
     }
     let reset = button("reset", "Reset example");
@@ -815,23 +885,21 @@ fn locate<T>(
                 .iter()
                 .copied()
                 .find(|name| site.owns(document, name, event));
-            let calendar_field = match panel.key {
-                "Calendar" => Some(
-                    document
-                        .panel_state
-                        .forms_samples
-                        .calendar_example
-                        .for_site(site)
-                        .name(),
-                ),
-                "DatePicker" => Some("date-picker-range-calendar"),
-                _ => None,
-            }
-            .filter(|prefix| {
+            let owns_day = |prefix| {
                 event.event_name == "tap"
                     && event.input_value.parse::<CalendarDate>().is_ok()
                     && site.owns(document, &format!("{prefix}-{}", event.input_value), event)
-            });
+            };
+            let calendar_field = match panel.key {
+                "Calendar" => CalendarExample::for_site(site)
+                    .iter()
+                    .map(|example| example.name())
+                    .find(|prefix| owns_day(*prefix)),
+                "DatePicker" => {
+                    Some("date-picker-range-calendar").filter(|prefix| owns_day(*prefix))
+                }
+                _ => None,
+            };
             Some((site, panel.key, field.or(calendar_field)?))
         })
         .ok_or_else(|| input_error("Use a named forms control"))
@@ -896,8 +964,8 @@ async fn change_speech<const SERVER: bool, T>(
 
 fn change_date<const SERVER: bool>(
     state: &mut State,
-    site: Site,
     key: &str,
+    field: &str,
     value: &str,
     event: &str,
 ) -> ActionResult {
@@ -906,7 +974,10 @@ fn change_date<const SERVER: bool>(
             let chosen: CalendarDate = value
                 .parse()
                 .map_err(|_| input_error("Choose a calendar day"))?;
-            let example = state.calendar_example.for_site(site);
+            let example = CalendarExample::ALL
+                .into_iter()
+                .find(|example| example.name() == field)
+                .ok_or_else(|| input_error("Choose a named calendar day"))?;
             if !calendar(example, action::<SERVER>(), None).select(chosen) {
                 return Err(input_error("Choose an available calendar day"));
             }
@@ -966,7 +1037,7 @@ async fn change<const SERVER: bool, T>(
         let state = &mut document.panel_state.forms_samples;
         match key {
             "Calendar" | "ColorPicker" | "DatePicker" => {
-                change_date::<SERVER>(state, site, key, value, &event.event_name)?;
+                change_date::<SERVER>(state, key, field, value, &event.event_name)?;
             }
             "Form" => match field {
                 "form-email" => state.email.clone_from(&event.input_value),

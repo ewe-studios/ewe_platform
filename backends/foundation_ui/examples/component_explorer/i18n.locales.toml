@@ -28,6 +28,11 @@ fr = "Rechercher dans cette section"
 ja = "このセクション内を検索"
 ar = "ابحث في هذا القسم"
 
+["Search components"]
+fr = "Rechercher des composants"
+ja = "コンポーネントを検索"
+ar = "ابحث عن المكوّنات"
+
 ["Back to components"]
 fr = "Retour aux composants"
 ja = "コンポーネントに戻る"
@@ -764,3 +769,78 @@ ar = "عدة أشهر"
 fr = "Dates indisponibles"
 ja = "選択できない日付"
 ar = "تواريخ غير متاحة"
+
+["Choose an available travel day."]
+fr = "Choisissez un jour de voyage disponible."
+ja = "旅行できる日を選択します。"
+ar = "اختر يوم سفر متاحًا."
+
+["Single-date selection."]
+fr = "Sélectionnez une date."
+ja = "日付を1つ選択します。"
+ar = "اختر تاريخًا واحدًا."
+
+["Three months shown together."]
+fr = "Trois mois affichés ensemble."
+ja = "3か月をまとめて表示します。"
+ar = "تظهر ثلاثة أشهر معًا."
+
+["Recurring unavailable weekdays."]
+fr = "Certains jours sont indisponibles chaque semaine."
+ja = "毎週選択できない曜日があります。"
+ar = "بعض أيام الأسبوع غير متاحة كل أسبوع."
+
+["February 2028"]
+fr = "Février 2028"
+ja = "2028年2月"
+ar = "فبراير 2028"
+
+["March 2028"]
+fr = "Mars 2028"
+ja = "2028年3月"
+ar = "مارس 2028"
+
+["April 2028"]
+fr = "Avril 2028"
+ja = "2028年4月"
+ar = "أبريل 2028"
+
+["{month}, day {number}"]
+fr = "{month}, jour {number}"
+ja = "{month}{number}日"
+ar = "{month}، اليوم {number}"
+
+["Sun"]
+fr = "Dim."
+ja = "日"
+ar = "أحد"
+
+["Mon"]
+fr = "Lun."
+ja = "月"
+ar = "إثن"
+
+["Tue"]
+fr = "Mar."
+ja = "火"
+ar = "ثلا"
+
+["Wed"]
+fr = "Mer."
+ja = "水"
+ar = "أرب"
+
+["Thu"]
+fr = "Jeu."
+ja = "木"
+ar = "خمي"
+
+["Fri"]
+fr = "Ven."
+ja = "金"
+ar = "جمع"
+
+["Sat"]
+fr = "Sam."
+ja = "土"
+ar = "سبت"

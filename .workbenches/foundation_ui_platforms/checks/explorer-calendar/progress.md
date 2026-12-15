@@ -30,23 +30,23 @@ Logs are in the external `local-inventory` evidence directory.
 - `calendar-other-variants-red.log`
 - `calendar-existing-binary-regression.log`
 
-## Focused result
+## Selector baseline result
 
-The final localized source passes seven macOS tests with zero ignored in `calendar-variants-final-headless.log`.
+The localized selector build passes seven macOS tests with zero ignored in `calendar-variants-final-headless.log`.
 The new tests cover both Local and signed Server outcomes.
 The three new examples and four earlier Calendar and DatePicker checks pass.
 The broader desktop headless run passes 63 tests with zero ignored in `calendar-variants-headless-regression.log`.
 That run uses the binary from before the label translations.
 The four example labels have French, Japanese, and Arabic translations.
-The February, March, and April 2028 headings use the English fallback in those locales.
+The selector build uses English month headings in those locales.
 
-## Reference comparison
+## Reference comparison at the selector baseline
 
 Review the upstream capture at `/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/gpui-kit-design-review/02-calendar.jpg`.
 It shows all three labeled examples down one page. The month grids are centered, about 248 points wide, with 32-point day spacing and plain day numbers.
 The disabled example uses muted dates. The three-month example shares previous and next arrows.
-Explorer shows one example at a time through a selector and uses the approved gallery day buttons.
-This remains an open design gap under [issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435).
+The selector build shows one example at a time and uses the gallery day buttons.
+This comparison informs the inline layout below.
 The Explorer verification uses a simulated desktop. It adds no visible window.
 
 ## Panel audit still open
@@ -54,3 +54,33 @@ The Explorer verification uses a simulated desktop. It adds no visible window.
 The reference control also has previous and next month navigation and separate month and year selection views.
 The current examples test the fixed calendar view described in the task brief.
 Review those controls against the [reference navigation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/time/calendar.rs#L731-L830) in the panel-level audit.
+
+## Inline layout
+
+The owner approves the [inline layout](../../stories/04-navigate/plans/01-outcome-explorer.md#desktop-component-details).
+The acceptance test first fails at the missing Single month heading in `calendar-inline-red.log`.
+The Calendar page now shows the three reference sections above the two-month travel example.
+Each section has a heading, an explanation, and a reset for its dates.
+The month headings and date labels now use French, Japanese, and Arabic translations.
+The three-month row scrolls sideways. The detail viewport scrolls vertically.
+The reference month and year navigation remains open under [issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435).
+
+The muted dates have contrast ratios of 4.72 to 1 on the light surface and 6.76 to 1 on the dark surface.
+
+The focused joint test measures the four inline sections at both window sizes.
+The first month is 248 points wide. Its day columns advance by 32 points.
+The final axis test passes in both delivery modes in `detail-shell/desktop-shell-calendar-axis.log`.
+A vertical wheel moves the page and keeps the horizontal position.
+A horizontal wheel reveals April and keeps the page position. A pointer click selects the date.
+The [nested wheel fix](https://github.com/ewe-studios/ewe_platform/issues/2444) uses an axis-only style on both viewports.
+The [final macOS regression](../desktop-detail-shell/progress.md#verification) passes 67 headless and 44 integration tests.
+
+## Compact desktop capture
+
+The [detail shell pixel diagnostic](../desktop-detail-shell/progress.md#rendered-evidence) shows the compact heading and the selected Calendar rail entry.
+The initial, scrolled, and end images follow the same page through all four examples.
+The capture opens no native window.
+
+- [Initial view](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/detail-shell/pixels-final-light/1320x1000-light/components/Calendar.png)
+- [Three months and disabled dates](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/detail-shell/pixels-final-light/1320x1000-light/components/Calendar-scrolled.png)
+- [Final travel example](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/detail-shell/pixels-final-light/1320x1000-light/components/Calendar-end.png)

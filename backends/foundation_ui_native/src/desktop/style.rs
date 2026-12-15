@@ -19,6 +19,19 @@ pub(super) fn is_narrow(width: f32) -> bool {
     width < MEDIUM_WIDTH
 }
 
+pub(super) fn is_wide(width: f32) -> bool {
+    width >= WIDE_WIDTH
+}
+
+pub(super) fn hides_below_wide(
+    node: &DesktopNode,
+    utilities: &NativeStyleValues,
+    viewport: Viewport,
+) -> bool {
+    !is_wide(viewport.width)
+        && value(node, utilities, "hide-below-wide", viewport.dark) == Some("true")
+}
+
 pub(super) fn value<'a>(
     node: &DesktopNode,
     utilities: &'a NativeStyleValues,
@@ -138,6 +151,7 @@ pub(super) fn apply<E: Styled>(
                 }
                 "fill-width" if value == "true" => element.w_full(),
                 "fill-height" if value == "true" => element.h_full(),
+                "text-align" if value == "center" => element.text_center(),
                 "width-share" if viewport.width >= MEDIUM_WIDTH => match value.parse::<f32>() {
                     Ok(share) if share.is_finite() && share > 0.0 => {
                         element.flex_basis(px(0.0)).flex_grow(share)

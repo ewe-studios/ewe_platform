@@ -84,6 +84,7 @@ pub(super) enum CaseState {
 pub(super) struct Document {
     pub(super) section: Section,
     pub(super) component_search: String,
+    pub(super) panel_search: String,
     pub(super) category: Option<panels::Category>,
     pub(super) category_open: bool,
     pub(super) story_search: String,
@@ -104,6 +105,7 @@ impl Document {
         Self {
             section: Section::default(),
             component_search: String::new(),
+            panel_search: String::new(),
             category: None,
             category_open: false,
             story_search: String::new(),
