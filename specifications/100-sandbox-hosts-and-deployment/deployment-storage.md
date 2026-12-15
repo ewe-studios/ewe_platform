@@ -190,3 +190,37 @@ Scenario: Stream a large project artifact through selected adapters
 Task 07 defines the approved Rust signatures for the core contract.
 The host type's manager owns its staging or streaming choice and lifecycle rules.
 Do not claim that every adapter streams. Verify bounded streaming for selected streaming adapters.
+
+## Native host migration on 16 December 2026
+
+The owner approves the native migration and removal of path-only access.
+This change applies to native sandbox storage. Personal Cloudflare identity rules stay unchanged.
+The existing native host identity selects one record directory and one cache directory.
+A binding is a saved association between that identity and both directories.
+
+```mermaid
+flowchart TD
+    A[Resolve local host identity] --> B[Check both configured roots]
+    B --> C{Binding state}
+    C -->|Both empty and new| D[Bind both roots]
+    C -->|Existing unbound data| E[Show identity and canonical paths]
+    E --> F[Operator confirms both paths once]
+    F --> D
+    C -->|Complete| G[Verify identity and both roles]
+    D --> G
+    C -->|Mismatch or damage| H[Reject access]
+    G --> I[Open records and workload files together]
+```
+
+The manager verifies the host and both directories before recovery starts.
+
+- Use the configured local registry for the native identity. Check any supplied listener identity against it.
+- Use the same selection for local commands, service startup, restore, staging and cleanup.
+- Bind fresh empty roots automatically. Do not infer ownership from existing contents or a path alone.
+- For unbound existing data, show the host identity and both resolved directories before the operator confirms the migration.
+- Preserve records, cache files, credentials and restart policy. Do not move data.
+- Serialize initialization. Reject missing, corrupt, swapped or foreign bindings before use.
+- Permit a retry of an interrupted migration only for the same verified identity and roots.
+- Never replace a conflicting binding or open an unverified path as a fallback.
+- Test new installation, migration, retry, concurrent initialization, restart, rejection and preserved files.
+- Document the upgrade command and recovery steps. Verify the operator and smaller supported builds.

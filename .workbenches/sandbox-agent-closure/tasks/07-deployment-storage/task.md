@@ -221,3 +221,11 @@ Preserve current keys, storage paths and restart policy.
 Check the transfer bound and cleanup through paired stores with a project larger than the configured limit.
 Record each service path and its evidence before closure. A provider test alone cannot establish production use.
 The standard Workerd runner also passes all 15 read and storage checks after a rebuild.
+
+## Native host migration
+
+The owner approves the [native host migration](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md#native-host-migration-on-16-december-2026).
+Replace all native sandbox manager paths that select state and cache independently.
+Test the upgrade with existing data. Require one explicit confirmation before binding existing directories.
+Keep the personal Cloudflare store and encrypted agent archives separate.
+[Issue #2517](https://github.com/ewe-studios/ewe_platform/issues/2517) tracks the path-only storage defect.
