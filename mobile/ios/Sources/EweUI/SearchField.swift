@@ -33,9 +33,17 @@
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISearchBar, context: Context) -> CGSize? {
-      guard let width = proposal.width else { return nil }
-      let size = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-      return CGSize(width: width, height: size.height)
+      Self.fittingSize(for: proposal.width, in: uiView)
+    }
+
+    static func fittingSize(for proposedWidth: CGFloat?, in bar: UISearchBar) -> CGSize {
+      let finiteWidth = proposedWidth.flatMap { $0.isFinite ? $0 : nil }
+      // UIKit uses finite fitting widths for the ideal size and the largest size.
+      let fittingWidth = finiteWidth ?? (proposedWidth == nil
+        ? UIView.layoutFittingCompressedSize.width
+        : UIView.layoutFittingExpandedSize.width)
+      let fitted = bar.sizeThatFits(CGSize(width: fittingWidth, height: .greatestFiniteMagnitude))
+      return CGSize(width: finiteWidth ?? fitted.width, height: fitted.height)
     }
 
     @MainActor final class Coordinator: NSObject, UISearchBarDelegate {

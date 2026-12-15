@@ -781,3 +781,11 @@ The integration target lists 47 default cases. The desktop feature adds two more
 
 The [catalog checks](checks/explorer-test-migration/browser-catalog.md) pass together and separately in Local and signed Server Chromium.
 Both checks reject an incorrect empty message. Stories retains its original search and return checks.
+
+## Apple search field measurement
+
+[Issue 2340](https://github.com/ewe-studios/ewe_platform/issues/2340) reproduces twice on the dedicated simulator before the change.
+The renderer now uses native fitting sizes for missing and infinite width requests.
+All three SearchFieldTests pass on the Apple mobile simulator version 27.0.
+The test run uses a temporary package manifest that excludes the desktop observer. The repository manifest stays unchanged.
+The [catalog layout stall](https://github.com/ewe-studios/ewe_platform/issues/2551) still prevents verification of the full navigation path.

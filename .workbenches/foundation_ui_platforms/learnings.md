@@ -617,3 +617,9 @@ The review separates the 142 frame registrations from simulated input. It checks
 
 The component catalog now matches several descriptions for `z`. The term `check` matches Checkbox and Spinner.
 The empty query example uses `~` so one Backspace clears it. The single result example uses `checkbox`.
+
+## Measure the native search field before returning its size
+
+The native search bar stops the application when it receives infinite width.
+The compressed fit gives 393 by 56 points. The expanded fit gives 10,000 by 56 points.
+An explicit width of 320 points stays at 320 points.
