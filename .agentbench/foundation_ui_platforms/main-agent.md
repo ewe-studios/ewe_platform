@@ -220,3 +220,7 @@ The next three tests check integration only. Move the Chart drawing contract to 
 ## 43 · active
 
 Chart and Data Table now have separate integration checks. All 13 focused Mac checks pass. Three original integration rows are complete. Continue the 166 remaining checks before component changes.
+
+## 44 · active
+
+All five historical Badge links identify their original checks. The current map lists their replacements. Continue the remaining 166 test reviews under issue 2510.

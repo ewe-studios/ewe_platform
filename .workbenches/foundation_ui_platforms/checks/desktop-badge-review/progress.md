@@ -27,13 +27,15 @@ Each test runs in both modes.
 
 | Line | Test | Result |
 | --- | --- | --- |
-| 3 | [Clear](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L207) | Zero hides the count. Inbox, the dot and pin remain available. Inbox restores 3. |
-| 4 | [Icon and Count](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L59) | Each pair shows 3 before 99+. The accessible labels keep 103. |
-| 5 | [Inbox and Dot](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L37) | Enter retains focus. A pointer click restores 3. Reset restores 3. The dot has no number. |
-| 6 | [Size and Color](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L128) | Four sizes change the geometry. The painted colors match. Nested indicators stay apart. |
-| 7 | [Badge icon and Nested](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L86) | The status labels remain distinct. The count 212 shows 99+. |
+| 3 | [Clear](https://github.com/ewe-studios/ewe_platform/blob/8f8ea964d91e3e3d8826f1717e125a86fdec236b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L207) | Zero hides the count. Inbox, the dot and pin remain available. Inbox restores 3. |
+| 4 | [Icon and Count](https://github.com/ewe-studios/ewe_platform/blob/8f8ea964d91e3e3d8826f1717e125a86fdec236b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L59) | Each pair shows 3 before 99+. The accessible labels keep 103. |
+| 5 | [Inbox and Dot](https://github.com/ewe-studios/ewe_platform/blob/8f8ea964d91e3e3d8826f1717e125a86fdec236b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L37) | Enter retains focus. A pointer click restores 3. Reset restores 3. The dot has no number. |
+| 6 | [Size and Color](https://github.com/ewe-studios/ewe_platform/blob/8f8ea964d91e3e3d8826f1717e125a86fdec236b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L128) | Four sizes change the geometry. The painted colors match. Nested indicators stay apart. |
+| 7 | [Badge icon and Nested](https://github.com/ewe-studios/ewe_platform/blob/8f8ea964d91e3e3d8826f1717e125a86fdec236b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L86) | The status labels remain distinct. The count 212 shows 99+. |
 | 8 | [Document pin](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_layout.rs#L129) | The pin clears the text at both widths and in both reading directions. |
 | 9 | [Gallery](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L59) | Reset restores 3. Back returns focus to Badge. |
+
+The [Badge assertion map](../explorer-test-migration/badge.md) links each current test observation to its assertion.
 
 ## Remaining checks
 

@@ -480,3 +480,8 @@ An empty buffer can mean that a service creates an empty file. Count each destin
 An invalid export must return an error, make zero creation calls and write zero bytes.
 A valid export creates the output once and writes 100 data rows in the control case.
 The export service needs the desktop feature. The desktop job can run the service checks without opening a window.
+
+## Preserve test history after a split
+
+A relative link stops working when a migration removes its test file.
+Link historical results to the tested revision. Use a separate link for the current checks.

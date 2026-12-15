@@ -602,3 +602,9 @@ The [Data Table export checks](checks/explorer-test-migration/table-export.md) c
 Six Mac export checks pass. Both invalid requests detect an extra creation call.
 The desktop runner lists 998 checks. This count includes the new service checks.
 The original inventory has 166 tests left to review. Of these, 103 combine user outcomes and integration evidence.
+
+## Badge review links
+
+The [Badge review](checks/desktop-badge-review/progress.md) links five original tests to their source revision.
+The [migration record](checks/explorer-test-migration/badge.md) lists the current acceptance and renderer checks.
+The remote file matches the local revision. All five line numbers identify the original functions.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 223,
+  "revision": 227,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1651,6 +1651,35 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "badge_links": {
+      "name": "badge_links",
+      "record": "workers/badge_links.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Repair the five historical Badge review links under issue 2522 and verify the original anchors and the current migration link.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/badge_links",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -1660,7 +1689,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 43,
+    "revision": 44,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1695,9 +1724,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 96,
-    "last_event": 45,
-    "reviewed_through": 45,
+    "sequence": 98,
+    "last_event": 46,
+    "reviewed_through": 46,
     "remaining_work": "ready",
     "events": []
   }
