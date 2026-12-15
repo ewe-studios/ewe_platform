@@ -4,6 +4,20 @@ use foundation_ui_traits::{Html, HtmlText};
 
 use crate::shared::ui_base::CheckState;
 
+/// Indicator size for a checkbox. Medium keeps the default host size.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CheckboxSize {
+    /// The smallest indicator.
+    XSmall,
+    /// One step below medium.
+    Small,
+    /// The default indicator.
+    #[default]
+    Medium,
+    /// One step above medium.
+    Large,
+}
+
 /// WHY: Share checked, unchecked, and mixed states across application hosts.
 ///
 /// WHAT: Represent a named checkbox in a Foundation application view.
@@ -16,6 +30,7 @@ pub struct Checkbox {
     accessibility_label: HtmlText,
     action: Cow<'static, str>,
     attach_state: bool,
+    size: Option<CheckboxSize>,
 }
 
 impl Checkbox {
@@ -39,7 +54,15 @@ impl Checkbox {
             accessibility_label: accessibility_label.into(),
             action: action.into(),
             attach_state: false,
+            size: None,
         }
+    }
+
+    /// Set the indicator size without changing the label or the selection.
+    #[must_use]
+    pub fn with_size(mut self, size: CheckboxSize) -> Self {
+        self.size = Some(size);
+        self
     }
 
     /// WHY: Protect a server action with the state of its mounted view.
@@ -81,6 +104,15 @@ impl Checkbox {
             ),
             ("enabled".into(), boolean_property(enabled).into()),
         ];
+        if let Some(size) = self.size {
+            let class = match size {
+                CheckboxSize::XSmall => "checkbox-xsmall",
+                CheckboxSize::Small => "checkbox-small",
+                CheckboxSize::Medium => "checkbox-medium",
+                CheckboxSize::Large => "checkbox-large",
+            };
+            attributes.push(("class".into(), class.into()));
+        }
         if enabled {
             attributes.push(("ewe:on:change".into(), self.action.clone().into()));
         }

@@ -14,7 +14,7 @@ use super::{
 };
 
 /// The desktop renderer with a simulated window and a fixed viewport.
-pub struct HeadlessDesktop(TestAppWindow<Surface>);
+pub struct HeadlessDesktop(TestAppWindow<Surface>, Rc<RefCell<Vec<String>>>);
 
 impl HeadlessDesktop {
     /// Return the last painted path endpoints for a named mark.
@@ -139,6 +139,9 @@ impl HeadlessDesktop {
             launch.route_history_capacity,
             utilities,
         );
+        host.0.update(|surface, _, _| {
+            surface.external_links = launch.external_links.clone();
+        });
         if launch.reduce_motion {
             host.set_reduce_motion(true);
         }
@@ -164,6 +167,8 @@ impl HeadlessDesktop {
         route_history_capacity: NonZeroUsize,
         utilities: Rc<NativeStyleValues>,
     ) -> Self {
+        let requests = Rc::new(RefCell::new(Vec::new()));
+        let recorded = Rc::clone(&requests);
         let mut app = TestApp::new();
         app.update(bind_focus_keys);
         let bounds = Bounds::new(point(px(0.0), px(0.0)), viewport);
@@ -176,11 +181,27 @@ impl HeadlessDesktop {
             |_, _| {
                 let mut surface = Surface::new(view, core, utilities, route_history_capacity);
                 surface.image_paths = image_paths;
+                surface.open_link = Some(Rc::new(move |address, _| {
+                    recorded.borrow_mut().push(address.to_owned());
+                }));
                 surface
             },
         );
         window.draw();
-        Self(window)
+        Self(window, requests)
+    }
+
+    /// Return each recorded link request since the previous read. The simulated host opens no browser.
+    #[must_use]
+    pub fn take_link_requests(&self) -> Vec<String> {
+        self.1.take()
+    }
+
+    /// Read the disabled flag from the accessibility node of a rendered checkbox.
+    #[must_use]
+    pub fn checkbox_accessibility_disabled(&self, name: &str) -> Option<bool> {
+        self.0
+            .read(|surface, _| surface.checkbox_disabled.borrow().get(name).copied())
     }
 
     /// Read the text painted in place of a named image that cannot load.

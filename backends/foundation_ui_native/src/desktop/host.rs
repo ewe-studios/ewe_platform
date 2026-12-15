@@ -80,6 +80,7 @@ pub struct LaunchAssets {
     label: String,
     image_paths: Option<ImagePathLookup>,
     server_image_paths: Option<ImagePathLookup>,
+    external_links: ExternalLinks,
     system_menus: Option<Vec<gpui::Menu>>,
     reduce_motion: bool,
     route_history_capacity: NonZeroUsize,
@@ -88,6 +89,8 @@ pub struct LaunchAssets {
     test_scenario: Option<control::Scenario>,
 }
 
+type ExternalLinks = BTreeMap<&'static str, (&'static str, &'static str)>;
+type LinkOpener = Rc<dyn Fn(&str, &gpui::App)>;
 type ImagePathLookup = Rc<dyn Fn(&str) -> Option<Arc<Path>>>;
 
 fn image_path(lookup: Option<&ImagePathLookup>, node: &DesktopNode) -> Option<Arc<Path>> {
@@ -104,6 +107,7 @@ impl LaunchAssets {
             label: label.into(),
             image_paths: None,
             server_image_paths: None,
+            external_links: BTreeMap::new(),
             system_menus: None,
             reduce_motion: false,
             route_history_capacity: route_history::DEFAULT_CAPACITY,
@@ -111,6 +115,19 @@ impl LaunchAssets {
             #[cfg(feature = "desktop-test-control")]
             test_scenario: None,
         }
+    }
+
+    /// Register one fixed web address for a named link and its application key.
+    /// A view can request only the matching pair. The host accepts secure web addresses only.
+    #[must_use]
+    pub fn with_external_link(
+        mut self,
+        name: &'static str,
+        key: &'static str,
+        address: &'static str,
+    ) -> Self {
+        self.external_links.insert(name, (key, address));
+        self
     }
 
     /// Add a lookup for image resources that the desktop application approves.
@@ -546,6 +563,9 @@ where
                                 cx,
                             );
                             surface.update(cx, |surface, cx| {
+                                surface.external_links = launch.external_links.clone();
+                                surface.open_link =
+                                    Some(Rc::new(|address, app| app.open_url(address)));
                                 surface.local_pushes = local_core.and_then(|core| {
                                     push::attach(core, launch.push_queue_capacity, window, cx)
                                 });
@@ -660,6 +680,10 @@ struct Surface {
     #[cfg(feature = "desktop-headless-tests")]
     measured_bounds: headless::MeasuredBounds,
     #[cfg(feature = "desktop-headless-tests")]
+    checkbox_disabled: std::cell::RefCell<BTreeMap<String, bool>>,
+    external_links: ExternalLinks,
+    open_link: Option<LinkOpener>,
+    #[cfg(feature = "desktop-headless-tests")]
     painted_plots: drawing::PaintedPlots,
     #[cfg(feature = "desktop-headless-tests")]
     image_fallbacks: image::ObservedFallbacks,
@@ -720,6 +744,10 @@ impl Surface {
             #[cfg(feature = "desktop-headless-tests")]
             measured_bounds: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
+            checkbox_disabled: std::cell::RefCell::default(),
+            external_links: BTreeMap::new(),
+            open_link: None,
+            #[cfg(feature = "desktop-headless-tests")]
             painted_plots: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
             image_fallbacks: Rc::default(),
@@ -767,6 +795,23 @@ impl Surface {
         self.mounted.as_ref().is_none_or(|mounted| mounted.get())
     }
 
+    fn link_address(&self, reference: &str, event: &EventInput) -> Option<&'static str> {
+        let node = find_node_id(self.view.root(), event.node_id)?;
+        if event.event_name != "tap"
+            || !super::keyboard::has_class(node, "external-link")
+            || node.tap_action()?.0 != reference
+            || node.value()? != event.value
+        {
+            return None;
+        }
+        let &(key, address) = self.external_links.get(node.name()?)?;
+        if key != event.value || !address.starts_with("https://") {
+            return None;
+        }
+        let parsed = url::Url::parse(address).ok()?;
+        parsed.has_host().then_some(address)
+    }
+
     fn activate(
         &mut self,
         reference: String,
@@ -789,6 +834,7 @@ impl Surface {
         let Some(core) = self.core.clone() else {
             return;
         };
+        let link = self.link_address(&reference, &event);
         let clipboard_value = (event.event_name == "tap")
             .then(|| find_node_id(self.view.root(), event.node_id))
             .flatten()
@@ -827,6 +873,9 @@ impl Surface {
                     Ok(()) => {
                         if origin.is_some() {
                             surface.focus_origin = origin;
+                        }
+                        if let (Some(address), Some(open)) = (link, &surface.open_link) {
+                            open(address, cx);
                         }
                         if let Some(value) = clipboard_value {
                             cx.write_to_clipboard(gpui::ClipboardItem::new_string(value));
@@ -1409,6 +1458,8 @@ impl Render for Surface {
         self.route_history.observe_focus(self.view.root(), focused);
         #[cfg(feature = "desktop-headless-tests")]
         self.measured_bounds.borrow_mut().clear();
+        #[cfg(feature = "desktop-headless-tests")]
+        self.checkbox_disabled.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.painted_plots.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
@@ -2187,7 +2238,18 @@ fn element_content(
                 tab_button(button, selected)
             };
         }
-        if super::keyboard::has_class(node, "breadcrumb-route") {
+        if super::keyboard::has_class(node, "external-link") {
+            button = button
+                .role(Role::Link)
+                .p_0()
+                .border(px(0.))
+                .underline()
+                .text_color(gpui::rgb(if viewport.dark {
+                    0x009A_B6FF
+                } else {
+                    0x0024_57C5
+                }));
+        } else if super::keyboard::has_class(node, "breadcrumb-route") {
             button = button.role(Role::Link);
         } else if super::keyboard::has_class(node, "tabs-responsive-more") {
             button = button.aria_expanded(node.tab_selected().unwrap_or_default());
@@ -2756,14 +2818,22 @@ fn render_checkbox(
     } else {
         0x0024_5CCC
     });
-    let mut box_view = div()
+    let indicator = div()
         .flex()
         .items_center()
         .justify_center()
-        .size(px(20.0))
         .rounded_md()
         .border_1()
         .border_color(border);
+    let mut box_view = if super::keyboard::has_class(node, "checkbox-xsmall") {
+        indicator.size_3().text_xs()
+    } else if super::keyboard::has_class(node, "checkbox-small") {
+        indicator.size_4().text_sm()
+    } else if super::keyboard::has_class(node, "checkbox-large") {
+        indicator.size_6()
+    } else {
+        indicator.size(px(20.0))
+    };
     if state != CheckState::Unchecked {
         box_view = box_view
             .bg(check_fill)
@@ -2800,6 +2870,16 @@ fn render_checkbox(
         control.opacity(0.6)
     };
     let mut control = style::apply(control, node, &surface.utilities, viewport);
+    #[cfg(feature = "desktop-headless-tests")]
+    if let Some(name) = node.name() {
+        // The debug tree omits this flag. Read the same node properties as the platform adapter.
+        let mut accessible = accesskit::Node::new(Role::CheckBox);
+        gpui::Element::write_a11y_info(&control, &mut accessible);
+        surface
+            .checkbox_disabled
+            .borrow_mut()
+            .insert(name.to_owned(), accessible.is_disabled());
+    }
     let action = node.checkbox_action();
     if let Some((reference, event)) = action.as_ref().filter(|_| surface.core.is_some()) {
         let reference = (*reference).to_owned();

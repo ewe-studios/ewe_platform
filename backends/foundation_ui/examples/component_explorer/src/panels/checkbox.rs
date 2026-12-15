@@ -1,13 +1,18 @@
 //! Exercise individual selection, mixed selection and reset with the public checkbox.
 
-use std::borrow::Cow;
+use std::{borrow::Cow, collections::BTreeSet};
 
 use foundation_context::Ctx;
-use foundation_ui::{components::Checkbox, shared::ui_base::CheckState};
+use foundation_ui::{
+    components::{Button, Checkbox, CheckboxSize},
+    shared::ui_base::CheckState,
+};
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
     view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
+
+use foundation_ui_wire::MountSurface;
 
 use super::Site;
 
@@ -17,38 +22,84 @@ const ALL: &str = "checkbox-all";
 const NOTES: &str = "checkbox-notes";
 const PHOTOS: &str = "checkbox-photos";
 const LOCKED: &str = "checkbox-locked";
+const DISABLED_ON: &str = "checkbox-disabled-on";
+const DISABLED_OFF: &str = "checkbox-disabled-off";
 const RESET: &str = "checkbox-reset";
 const SELECTED: &str = "checkbox-selected-count";
 const ACCEPTED: &str = "checkbox-activation-count";
 
-#[derive(Debug, Default)]
+const UPDATES: &str = "checkbox-updates";
+const REMEMBER: &str = "checkbox-remember";
+const BARE: &str = "checkbox-unlabelled";
+const AUTOMATIC: &str = "checkbox-automatic";
+const NOTIFY: &str = "checkbox-notify";
+const TERMS_LINK: &str = "checkbox-terms-link";
+const TERMS: &str = "checkbox-terms";
+const PROJECT: &str = "checkbox-project";
+const README: &str = "checkbox-readme";
+const CARGO: &str = "checkbox-cargo";
+const MAIN: &str = "checkbox-main";
+const PROJECT_FILES: &[&str] = &[README, CARGO, MAIN];
+const SIZES: [(&str, CheckboxSize); 4] = [
+    ("checkbox-size-xsmall", CheckboxSize::XSmall),
+    ("checkbox-size-small", CheckboxSize::Small),
+    ("checkbox-size-medium", CheckboxSize::Medium),
+    ("checkbox-size-large", CheckboxSize::Large),
+];
+const OPTIONS: &[&str] = &[UPDATES, REMEMBER, BARE, AUTOMATIC, NOTIFY, TERMS];
+const FILES: &[&str] = &[NOTES, PHOTOS];
+
+#[derive(Debug)]
 pub(super) struct Selection {
-    notes: bool,
-    photos: bool,
+    checked: BTreeSet<&'static str>,
     activations: usize,
+    size: CheckboxSize,
+}
+
+impl Default for Selection {
+    fn default() -> Self {
+        Self {
+            checked: BTreeSet::from([REMEMBER, README]),
+            activations: 0,
+            size: CheckboxSize::default(),
+        }
+    }
 }
 
 impl Selection {
-    fn group(&self) -> CheckState {
-        match (self.notes, self.photos) {
-            (true, true) => CheckState::Checked,
-            (false, false) => CheckState::Unchecked,
-            _ => CheckState::Indeterminate,
-        }
+    fn state(&self, name: &str) -> CheckState {
+        let group = match name {
+            ALL => FILES,
+            PROJECT => PROJECT_FILES,
+            LOCKED | DISABLED_ON => return CheckState::Checked,
+            _ if self.checked.contains(name) => return CheckState::Checked,
+            _ => return CheckState::Unchecked,
+        };
+        let selected = group
+            .iter()
+            .copied()
+            .filter(|id| self.checked.contains(id))
+            .collect::<Vec<_>>();
+        CheckState::for_group(&selected, group)
     }
 
-    fn set_checked(&mut self, name: &str, checked: bool) -> Result<(), &'static str> {
-        let before = (self.notes, self.photos);
-        match name {
-            ALL => (self.notes, self.photos) = (checked, checked),
-            NOTES => self.notes = checked,
-            PHOTOS => self.photos = checked,
-            _ => return Err("Change a mounted checkbox"),
+    fn set_checked(&mut self, name: &'static str, checked: bool) {
+        let targets = match name {
+            ALL => FILES,
+            PROJECT => PROJECT_FILES,
+            _ => std::slice::from_ref(&name),
+        };
+        let mut changed = false;
+        for &id in targets {
+            changed |= if checked {
+                self.checked.insert(id)
+            } else {
+                self.checked.remove(id)
+            };
         }
-        if before != (self.notes, self.photos) {
+        if changed {
             self.activations = self.activations.saturating_add(1);
         }
-        Ok(())
     }
 }
 
@@ -61,13 +112,14 @@ fn control<const SERVER: bool>(
     label: Cow<'static, str>,
     state: CheckState,
     enabled: bool,
+    size: CheckboxSize,
 ) -> Html {
     let action = if SERVER {
         typed_action_reference::<ServerChange, String>()
     } else {
         typed_action_reference::<LocalChange, String>()
     };
-    let checkbox = Checkbox::new(id, label, action);
+    let checkbox = Checkbox::new(id, label, action).with_size(size);
     if SERVER {
         checkbox.with_action_state().render(state, enabled)
     } else {
@@ -75,34 +127,99 @@ fn control<const SERVER: bool>(
     }
 }
 
-pub(super) fn render<const SERVER: bool>(selection: &Selection, ctx: &Ctx) -> Html {
+pub(super) fn preview<const SERVER: bool>(selection: &Selection, ctx: &Ctx) -> Html {
     let all_label = foundation_i18n::text!(ctx, "All files");
     let notes_label = foundation_i18n::text!(ctx, "Notes");
     let photos_label = foundation_i18n::text!(ctx, "Photos");
-    let locked_label = foundation_i18n::text!(ctx, "Locked file");
-    let locked = control::<SERVER>(LOCKED, locked_label.clone(), CheckState::Checked, false);
-    let all = control::<SERVER>(ALL, all_label.clone(), selection.group(), true);
+    let all = control::<SERVER>(
+        ALL,
+        all_label.clone(),
+        selection.state(ALL),
+        true,
+        selection.size,
+    );
     let notes = control::<SERVER>(
         NOTES,
         notes_label.clone(),
-        if selection.notes {
-            CheckState::Checked
-        } else {
-            CheckState::Unchecked
-        },
+        selection.state(NOTES),
         true,
+        selection.size,
     );
     let photos = control::<SERVER>(
         PHOTOS,
         photos_label.clone(),
-        if selection.photos {
-            CheckState::Checked
-        } else {
-            CheckState::Unchecked
-        },
+        selection.state(PHOTOS),
         true,
+        selection.size,
     );
-    let selected = usize::from(selection.notes) + usize::from(selection.photos);
+    foundation_ui_runtime::html! {
+        <Stack id="checkbox-sample" align="start" spacing="12">
+            <Stack axis="horizontal" align="center" spacing="10"><Text>{all_label}</Text>{all}</Stack>
+            <Stack axis="horizontal" align="center" spacing="10"><Text>{notes_label}</Text>{notes}</Stack>
+            <Stack axis="horizontal" align="center" spacing="10"><Text>{photos_label}</Text>{photos}</Stack>
+        </Stack>
+    }
+}
+
+pub(super) fn render<const SERVER: bool>(
+    selection: &Selection,
+    ctx: &Ctx,
+    surface: MountSurface,
+) -> Html {
+    let row = |id, label: Cow<'static, str>| {
+        let mut item = control::<SERVER>(
+            id,
+            label.clone(),
+            selection.state(id),
+            !matches!(id, LOCKED | DISABLED_ON | DISABLED_OFF),
+            selection.size,
+        );
+        if id == BARE {
+            return item;
+        }
+        if surface == MountSurface::Native {
+            item.children.push(Html::text(label));
+            item
+        } else {
+            foundation_ui_runtime::html! {
+                <Stack axis="horizontal" align="center" spacing="10"><Text>{label}</Text>{item}</Stack>
+            }
+        }
+    };
+    let all = row(ALL, foundation_i18n::text!(ctx, "All files"));
+    let notes = row(NOTES, foundation_i18n::text!(ctx, "Notes"));
+    let photos = row(PHOTOS, foundation_i18n::text!(ctx, "Photos"));
+    let locked = row(LOCKED, foundation_i18n::text!(ctx, "Locked file"));
+    let default_title = foundation_i18n::text!(ctx, "Default");
+    let updates = row(UPDATES, foundation_i18n::text!(ctx, "Product updates"));
+    let remember = row(
+        REMEMBER,
+        foundation_i18n::text!(ctx, "Remember this device"),
+    );
+    let bare_title = foundation_i18n::text!(ctx, "Without label");
+    let bare = row(BARE, foundation_i18n::text!(ctx, "Select item"));
+    let mixed = foundation_i18n::text!(ctx, "Indeterminate");
+    let project = row(PROJECT, foundation_i18n::text!(ctx, "All project files"));
+    let readme = row(README, "README.md".into());
+    let cargo = row(CARGO, "Cargo.toml".into());
+    let main = row(MAIN, "main.rs".into());
+    let disabled = foundation_i18n::text!(ctx, "Disabled");
+    let checked = row(DISABLED_ON, foundation_i18n::text!(ctx, "Checked"));
+    let unchecked = row(DISABLED_OFF, foundation_i18n::text!(ctx, "Unchecked"));
+    let labels = foundation_i18n::text!(ctx, "Labels");
+    let automatic = row(AUTOMATIC, foundation_i18n::text!(ctx, "Automatic updates"));
+    let automatic_help =
+        foundation_i18n::text!(ctx, "Download updates when the application is idle.");
+    let notify = row(
+        NOTIFY,
+        foundation_i18n::text!(ctx, "Notify me when a new device signs in to my account"),
+    );
+    let terms = row(TERMS, foundation_i18n::text!(ctx, "Accept the terms"));
+
+    let selected = FILES
+        .iter()
+        .filter(|id| selection.checked.contains(**id))
+        .count();
     let count = foundation_i18n::text!(ctx, "Selected {count} of 2", count = selected);
     let activations = foundation_i18n::text!(
         ctx,
@@ -114,25 +231,77 @@ pub(super) fn render<const SERVER: bool>(selection: &Selection, ctx: &Ctx) -> Ht
     } else {
         typed_action_reference::<LocalChange, String>()
     };
-    let title = foundation_i18n::text!(ctx, "Reset example");
-    let mut reset = Html::view_element(
-        "Button",
-        vec![
-            ("id".into(), RESET.into()),
-            ("ewe:on:tap".into(), action.into()),
-        ],
-        SERVER,
-    );
-    reset.children.push(Html::text(title));
+    let terms_help = if surface == MountSurface::Native {
+        let before = foundation_i18n::text!(ctx, "Read the");
+        let after = foundation_i18n::text!(ctx, "before continuing.");
+        let label = foundation_i18n::text!(ctx, "terms of service");
+        let link = Button::new(TERMS_LINK, label, action.clone()).as_link("terms");
+        let link = if SERVER {
+            link.with_action_state().render(true)
+        } else {
+            link.render(true)
+        };
+        foundation_ui_runtime::html! {
+            <Stack id="checkbox-terms-help" axis="horizontal" align="center" spacing="4">
+                <Text id="checkbox-terms-before">{before}</Text>
+                {link}
+                <Text id="checkbox-terms-after">{after}</Text>
+            </Stack>
+        }
+    } else {
+        let help = foundation_i18n::text!(ctx, "Read the terms of service before continuing.");
+        foundation_ui_runtime::html! { <Text id="checkbox-terms-help">{help}</Text> }
+    };
+    let button = |id: &'static str, label: Cow<'static, str>, selected| {
+        let mut button = Button::new(id, label, action.clone());
+        if let Some(value) = selected {
+            button = button.with_selected(value);
+        }
+        if SERVER {
+            button.with_action_state().render(true)
+        } else {
+            button.render(true)
+        }
+    };
+    let reset = button(RESET, foundation_i18n::text!(ctx, "Reset example"), None);
+    let size_label = foundation_i18n::text!(ctx, "Size");
+    let sizes = SIZES
+        .into_iter()
+        .map(|(id, size)| {
+            let label = match size {
+                CheckboxSize::XSmall => foundation_i18n::text!(ctx, "XSmall"),
+                CheckboxSize::Small => foundation_i18n::text!(ctx, "Small"),
+                CheckboxSize::Medium => foundation_i18n::text!(ctx, "Medium"),
+                CheckboxSize::Large => foundation_i18n::text!(ctx, "Large"),
+            };
+            button(id, label, Some(selection.size == size))
+        })
+        .collect::<Vec<_>>();
     foundation_ui_runtime::html! {
         <Stack id="checkbox-sample" align="start" spacing="12">
-            <Stack axis="horizontal" align="center" spacing="10"><Text>{all_label}</Text>{all}</Stack>
-            <Stack axis="horizontal" align="center" spacing="10"><Text>{notes_label}</Text>{notes}</Stack>
-            <Stack axis="horizontal" align="center" spacing="10"><Text>{photos_label}</Text>{photos}</Stack>
-            <Stack axis="horizontal" align="center" spacing="10"><Text>{locked_label}</Text>{locked}</Stack>
+            <Stack axis="horizontal" align="center" spacing="8"><Text>{size_label}</Text>{sizes}</Stack>
+            {all}{notes}{photos}{locked}
             <Text id={SELECTED}>{count}</Text>
             <Text id={ACCEPTED}>{activations}</Text>
             {reset}
+            <Text class="explorer-calendar-heading">{default_title}</Text>
+            {updates}{remember}
+            <Text class="explorer-calendar-heading">{bare_title}</Text>
+            {bare}
+            <Text class="explorer-calendar-heading">{mixed}</Text>
+            {project}{readme}{cargo}{main}
+            <Text class="explorer-calendar-heading">{disabled}</Text>
+            {checked}{unchecked}
+            <Text class="explorer-calendar-heading">{labels}</Text>
+            <Stack align="start" spacing="2">
+                {automatic}
+                <Text id="checkbox-automatic-help" class="explorer-calendar-explanation">{automatic_help}</Text>
+            </Stack>
+            {notify}
+            <Stack align="start" spacing="2">
+                {terms}
+                {terms_help}
+            </Stack>
         </Stack>
     }
 }
@@ -144,12 +313,25 @@ fn change<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Checkbox")?;
-        if matches!(event.event_name.as_str(), "click" | "tap") && site.owns(document, RESET, event)
-        {
-            document.panel_state.checkbox = Selection::default();
+        if matches!(event.event_name.as_str(), "click" | "tap") {
+            if site.owns(document, TERMS_LINK, event) && event.input_value == "terms" {
+                return site.refresh::<SERVER>(ctx, document, "Checkbox", &[ACCEPTED]);
+            }
+            if site.owns(document, RESET, event) {
+                document.panel_state.checkbox = Selection::default();
+            } else {
+                let (_, size) = SIZES
+                    .into_iter()
+                    .find(|(id, _)| site.owns(document, id, event))
+                    .ok_or_else(|| input_error("Choose a mounted size or reset the example"))?;
+                document.panel_state.checkbox.size = size;
+            }
         } else if event.event_name == "change" {
-            let name = [ALL, NOTES, PHOTOS]
+            let name = [ALL, PROJECT]
                 .into_iter()
+                .chain(FILES.iter().copied())
+                .chain(PROJECT_FILES.iter().copied())
+                .chain(OPTIONS.iter().copied())
                 .find(|name| site.owns(document, name, event))
                 .ok_or_else(|| input_error("Change a mounted checkbox"))?;
             let checked = match event.input_value.as_str() {
@@ -157,20 +339,32 @@ fn change<const SERVER: bool, T>(
                 "false" => false,
                 _ => return Err(input_error("Use a Boolean checked value")),
             };
-            document
-                .panel_state
-                .checkbox
-                .set_checked(name, checked)
-                .map_err(input_error)?;
+            document.panel_state.checkbox.set_checked(name, checked);
+            let names: &[&str] = if name == ALL || FILES.contains(&name) {
+                &[ALL, NOTES, PHOTOS, SELECTED, ACCEPTED]
+            } else if name == PROJECT || PROJECT_FILES.contains(&name) {
+                &[PROJECT, README, CARGO, MAIN, ACCEPTED]
+            } else {
+                &[name, ACCEPTED]
+            };
+            return site.refresh::<SERVER>(ctx, document, "Checkbox", names);
         } else {
             return Err(input_error("Use a checkbox change or the reset button"));
         }
-        site.refresh::<SERVER>(
-            ctx,
-            document,
-            "Checkbox",
-            &[ALL, NOTES, PHOTOS, SELECTED, ACCEPTED],
-        )
+        let mut names = vec![
+            ALL,
+            PROJECT,
+            LOCKED,
+            DISABLED_ON,
+            DISABLED_OFF,
+            SELECTED,
+            ACCEPTED,
+        ];
+        names.extend_from_slice(FILES);
+        names.extend_from_slice(PROJECT_FILES);
+        names.extend_from_slice(OPTIONS);
+        names.extend(SIZES.map(|(id, _)| id));
+        site.refresh::<SERVER>(ctx, document, "Checkbox", &names)
     })?
 }
 

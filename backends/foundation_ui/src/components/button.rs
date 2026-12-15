@@ -59,6 +59,13 @@ impl Button {
         self
     }
 
+    /// Present this button as a link. The desktop host resolves the key after an accepted tap.
+    /// Register the same name and key with a fixed destination at launch.
+    #[must_use]
+    pub fn as_link(self, key: impl Into<HtmlText>) -> Self {
+        self.append_class("external-link").with_value(key)
+    }
+
     /// Send the caller-owned value with the activation action.
     #[must_use]
     pub fn with_value(mut self, value: impl Into<HtmlText>) -> Self {

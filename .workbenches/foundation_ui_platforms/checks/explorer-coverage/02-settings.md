@@ -245,52 +245,74 @@ Catalog outcome. Switch to loading and activate the sample. Check the loading in
 
 Catalog outcome. Select one file and observe mixed. Activate All files and observe each file checked.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+**Desktop behavior.** [Nine checks pass on macOS](../desktop-checkbox-review/progress.md#results).
+Seven checks exercise Local and signed Server modes. The link rejection fixture and integration check run locally.
+See the [inspection limits](../desktop-checkbox-review/learnings.md) for disabled state and browser requests.
+Keep each example open until the visual review meets the [finish rule](README.md#finish-rule).
 
-- [ ] **Default** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [checkbox_story.rs:77](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L77-L98)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Default**. Review the rendered example at both widths in light and dark themes. [checkbox_story.rs:77](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L77-L98)
+  - [x] Product updates starts clear. Remember this device starts selected.
+  - [x] Click each label and press Space. Only the target changes, once per input.
+  - [x] **Source settings.** The following expressions set the shared size and initial state.
     - `with_size(self.size)` (2 sites). [checkbox_story.rs:81](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L81)
     - `checked(self.check1)`. [checkbox_story.rs:82](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L82)
     - `checked(self.check2)`. [checkbox_story.rs:92](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L92)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
+  - [x] **Label mapping.** The following labels identify the controls above.
     - `Product updates` [checkbox_story.rs:83](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L83) · `Remember this device` [checkbox_story.rs:93](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L93)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [checkbox_story.rs:84](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L84)
-- [ ] **Without label** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [checkbox_story.rs:101](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L101-L111)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+  - [x] **Desktop action.** The [acceptance checks](../desktop-checkbox-review/progress.md#results) verify the changes from `on_click` [checkbox_story.rs:84](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L84)
+- [ ] **Without label**. Review the rendered example at both widths in light and dark themes. [checkbox_story.rs:101](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L101-L111)
+  - [x] The clear checkbox has no visible text. Its accessible name is “Select item”.
+  - [x] Click the indicator and press Space to restore the initial state.
+  - [x] **Source settings.** The following expressions set the shared size and initial state.
     - `with_size(self.size)`. [checkbox_story.rs:105](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L105)
     - `checked(self.check3)`. [checkbox_story.rs:106](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L106)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [checkbox_story.rs:107](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L107)
-- [ ] **Indeterminate** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [checkbox_story.rs:114](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L114-L148)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+  - [x] **Desktop action.** The [acceptance checks](../desktop-checkbox-review/progress.md#results) verify the changes from `on_click` [checkbox_story.rs:107](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L107)
+- [ ] **Indeterminate**. Review the rendered example at both widths in light and dark themes. [checkbox_story.rs:114](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L114-L148)
+  - [x] All project files starts mixed. Only `README.md` starts selected.
+  - [x] Select all and clear all. Select `Cargo.toml`, `main.rs` and `README.md` individually.
+  - [x] Check that Notes and Photos retain independent values through Back and the related story.
+  - [x] **Source settings.** The following expressions set the shared size and initial state.
     - `with_size(self.size)` (2 sites). [checkbox_story.rs:121](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L121)
     - `checked(self.files.iter().all(|checked| *checked))`. [checkbox_story.rs:123](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L123)
     - `checked(self.files[ix])`. [checkbox_story.rs:139](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L139)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
+  - [x] **Label mapping.** The following labels identify the controls above.
     - `All files` [checkbox_story.rs:122](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L122)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
+  - [x] **File generation.** The list supplies three independently selectable rows.
     - literal-data-list (1) [checkbox_story.rs:133](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L133) · option-or-generator (1) [checkbox_story.rs:133](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L133) · dynamic-label-or-id (1) [checkbox_story.rs:138](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L138)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_change` [checkbox_story.rs:128](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L128)
-- [ ] **Disabled** (Needs audit). Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [checkbox_story.rs:151](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L151-L172)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+  - [x] **Desktop action.** The [acceptance checks](../desktop-checkbox-review/progress.md#results) verify the changes from `on_change` [checkbox_story.rs:128](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L128)
+- [ ] **Disabled**. Review the rendered example at both widths in light and dark themes. [checkbox_story.rs:151](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L151-L172)
+  - [x] Checked and Locked file stay selected. Unchecked stays clear.
+  - [x] Check the disabled accessibility flag, refused focus and zero accepted changes after a click.
+  - [x] **Source settings.** The following expressions set the shared size and initial state.
     - `with_size(self.size)` (2 sites). [checkbox_story.rs:160](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L160)
     - `checked(true)`. [checkbox_story.rs:162](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L162)
     - `disabled(true)` (2 sites). [checkbox_story.rs:163](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L163)
     - `checked(false)`. [checkbox_story.rs:169](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L169)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
+  - [x] **Label mapping.** The following labels identify the controls above.
     - `Checked` [checkbox_story.rs:161](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L161) · `Unchecked` [checkbox_story.rs:168](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L168)
-- [ ] **Labels** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [checkbox_story.rs:175](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L175-L227)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Labels**. Review the rendered example at both widths in light and dark themes. [checkbox_story.rs:175](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L175-L227)
+  - [x] Toggle Automatic updates and check its supporting text.
+  - [x] Toggle the long device notification label and verify its full accessible name.
+  - [x] Toggle Accept the terms independently of its help link.
+  - [x] Check one recorded request per click or Enter on the terms link. Keep the selection and count unchanged.
+  - [x] Check zero requests for an unknown key, an unregistered name, a disabled link and a rejected action locally.
+  - [x] **Source settings.** The following expressions set the shared size and initial state.
     - `with_size(self.size)` (3 sites). [checkbox_story.rs:183](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L183)
     - `checked(self.check4)`. [checkbox_story.rs:185](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L185)
     - `checked(self.check6)`. [checkbox_story.rs:202](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L202)
     - `checked(self.check5)`. [checkbox_story.rs:213](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L213)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
+  - [x] **Label mapping.** The following labels identify the controls above.
     - `Automatic updates` [checkbox_story.rs:186](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L186) · `Notify me when a new device signs in to my account` [checkbox_story.rs:203](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L203) · `Accept the terms` [checkbox_story.rs:214](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L214)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [checkbox_story.rs:193](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L193)
+  - [x] **Desktop action.** The [acceptance checks](../desktop-checkbox-review/progress.md#results) verify the changes from `on_click` [checkbox_story.rs:193](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L193)
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
+- [x] **Size controls.** Measure XSmall, Small, Medium and Large on the checkbox without text. Keep selection and count unchanged.
+- [x] **Reset.** Restore Medium, the initial file selections and zero accepted changes.
+- [x] **Preview.** Select Notes in the preview and verify mixed selection in the detail. Back restores the card focus and search.
+- [ ] Check label wrapping, disabled appearance and inline link placement in the captures.
+- [ ] Verify spoken feedback and actual browser handoff on desktop.
+- [ ] Verify web and mobile behavior separately.
 
-- [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
+- [ ] Compare detail and preview captures in both delivery modes. Apply the [finish rule](README.md#finish-rule).
 
 ### Combobox
 

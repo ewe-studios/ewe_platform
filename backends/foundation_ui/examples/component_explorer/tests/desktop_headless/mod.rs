@@ -1,6 +1,7 @@
 //! Verify public Explorer routes through the simulated desktop host.
 
 mod chart_review;
+mod checkbox_review;
 mod collection_viewports;
 mod desktop_review_details;
 mod desktop_review_layout;

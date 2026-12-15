@@ -257,7 +257,7 @@ pub(super) fn render<const SERVER: bool>(
 ) -> Html {
     let state = &document.panel_state;
     match panel.sample {
-        Sample::Checkbox => checkbox::render::<SERVER>(&state.checkbox, render),
+        Sample::Checkbox => checkbox::render::<SERVER>(&state.checkbox, render, surface),
         Sample::Switch => switch::render::<SERVER>(&state.switch, render, surface),
         Sample::Button => button::render::<SERVER>(&state.button, render),
         Sample::Input => input::render::<SERVER>(&state.input, render),
@@ -276,6 +276,7 @@ pub(super) fn preview<const SERVER: bool>(
     surface: MountSurface,
 ) -> Html {
     let mut view = match panel.sample {
+        Sample::Checkbox => checkbox::preview::<SERVER>(&document.panel_state.checkbox, ctx),
         Sample::Button => button::preview::<SERVER>(&document.panel_state.button, ctx),
         Sample::Tabs => tabs::preview::<SERVER>(&document.panel_state.tabs, ctx),
         Sample::Dialog => dialog::preview::<SERVER>(&document.panel_state.dialog, ctx),
