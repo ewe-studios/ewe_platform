@@ -94,3 +94,11 @@ The owner requests completion within one hour. The deadline is 15:37 Universal C
 ## 21 · active
 
 The owner confirms the existing control-plane identity scopes the database and virtual filesystem. Deployment, artifact and agent identifiers select entries inside that scope. Three storage workers own separate native, Worker and agent paths. Preserve current identities and records. The release worker verifies the agent reply and 15 local tests. Signed Linux release inputs remain unavailable.
+
+## 22 · active
+
+The owner requests concise summaries. The verified identity scopes both resources. All open pull requests merge cleanly against master. The storage branch at 44d7cf6c3 has no unique files. The agentbench branch at 147199407 merges cleanly into 1cb37713d. Production storage and cancellation tests continue.
+
+## 23 · active
+
+Both new native storage checks pass. The existing Apple Silicon restart fixture needs the correct kernel format. Issue 2503 tracks the repair. The native worker owns the two test files. Worker and agent storage share the portable filesystem. No new identity is necessary.

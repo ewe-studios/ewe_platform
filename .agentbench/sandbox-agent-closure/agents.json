@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 129,
+  "revision": 147,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -639,7 +639,7 @@
       "role": "worker",
       "assignment": "Implement missing controlled model generation disconnect tests under the approved Task 04 cancellation policy.",
       "status": "verifying",
-      "revision": 1,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -668,7 +668,7 @@
       "role": "worker",
       "assignment": "Own specification 100 through closure. Implement approved fixes for concurrent personal deployment and owner isolation under 2462. Run regression tests and update specification 100.",
       "status": "verifying",
-      "revision": 3,
+      "revision": 6,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -696,8 +696,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Integrate paired native control-plane storage",
-      "status": "active",
-      "revision": 0,
+      "status": "verifying",
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -726,7 +726,7 @@
       "role": "worker",
       "assignment": "Integrate Cloudflare Worker paired storage",
       "status": "active",
-      "revision": 0,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -754,8 +754,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement paired storage for the agent service",
-      "status": "active",
-      "revision": 0,
+      "status": "verifying",
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -769,6 +769,35 @@
       "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
       "agent_id": "01a27a2b-8461-7180-a461-c515262bd2b8",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "conflicts": {
+      "name": "conflicts",
+      "record": "workers/conflicts.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Check and resolve conflicts in all open pull requests for this workbench. Reconcile storage history with master.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/conflicts",
       "resume_id": null,
       "worktree_history": [],
       "worktree_path": ".worktrees/sandbox-workstream",
@@ -790,9 +819,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 50,
-    "last_event": 21,
-    "reviewed_through": 21,
+    "sequence": 53,
+    "last_event": 23,
+    "reviewed_through": 23,
     "remaining_work": "ready",
     "events": []
   },
@@ -803,7 +832,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 21,
+    "revision": 23,
     "resume_required": true,
     "pending": false,
     "history": [

@@ -19,3 +19,15 @@ The Cloudflare createWorker operation returns 409 code 10040 for a duplicate nam
 ## 3 · verifying
 
 The generator changes only the shared types and Workers output. Its first build compiles the old request before regenerating the dependency. Both test runs now queue for the shared lock with the corrected files. Guide example parsing and links pass. A successful reservation alone can release its own empty Worker by identifier. A missing response cannot authorize deletion.
+
+## 4 · verifying
+
+14:53 UTC. The sandbox and provider tests wait for their normal shared build lock. The formatter, diff checks, guide example parser and links pass. The upload test covers an initial migration, a same-identifier update and refusal after replacement. Cleanup skips a proven deployment even when readiness fails.
+
+## 5 · verifying
+
+14:57 UTC. Both Cargo checks still wait behind earlier jobs in the shared target. The active builds continue compiling. No storage changes or live calls. Next inspect both test results and correct any failures.
+
+## 6 · verifying
+
+15:02 UTC. The sandbox operation profile now has the shared lock. It has compiled or started 33 Cloudflare groups. The provider test follows in the queue. No new failures.

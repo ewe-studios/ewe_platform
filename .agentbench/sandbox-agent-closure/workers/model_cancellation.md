@@ -13,3 +13,9 @@ Implement missing controlled model generation disconnect tests under the approve
 The native response disconnect reproduces issue #2501. The model stays active beyond five seconds. The fix checks abort during generation and wakes a parked model loop. The Mac tests wait for the shared Cargo build lock. The reconnect case holds the old model in a timed wait.
 
 Evidence: cargo test --locked --profile uat -p foundation_ai_agentrpc --test connect_stream_tests chat_stream_disconnect_stops_the_active_generation reproduced the failure on Apple Silicon macOS.
+
+## 2 · verifying
+
+The Apple Silicon parked-model check passes. The reconnect test reproduces issue #2504. The new turn returns an empty result after reading the old turn abort. The fix gives each turn a separate abort signal and makes model timer waits interruptible. Mac verification is in progress.
+
+Evidence: Native Connect transport reproduced #2501 before the fix. The in-process service reproduced #2504 while the prior model waited. The parked HTTP/2 test passed after the abort wake fix.
