@@ -4,7 +4,7 @@ Workbench: foundation_ui_platforms
 
 ## Assignment
 
-Run the desktop specifications and return the results to the coordinator. Use only the current ui-component-coverage checkout. Leave commits and pushes to the coordinator.
+Run the desktop specifications and return the results to the coordinator. Use only the current foundation_ui checkout. Leave commits and pushes to the coordinator.
 
 ## 1 · waiting
 

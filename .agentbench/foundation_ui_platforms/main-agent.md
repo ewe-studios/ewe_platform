@@ -10,7 +10,7 @@ Coordinate foundation_ui_platforms.
 
 ## Shared checkout
 
-Use only `.worktrees/ui-component-coverage` in the main repository.
+Use only `.worktrees/foundation_ui` in the main repository.
 The checkout root is the shared work directory for all eight assignments.
 The branch is `feature/ui-coverage-controls`. Pull request [2476](https://github.com/ewe-studios/ewe_platform/pull/2476) tracks delivery.
 Workers finish their changes in this checkout. Only the coordinator reviews, commits and pushes changes.
@@ -42,3 +42,11 @@ Check the Dark Tower dependencies and the isolated display before the first desk
 Dark Tower has 303 gibibytes free on EweStore after cleanup. Its Cargo configuration lacks sccache.
 Use the managed compiler cache for Mac builds. Collect actual behavior failures before changing components.
 No new feature approval accompanies this handover.
+
+## 2 · active
+
+The owner names the shared checkout `.worktrees/foundation_ui`. All eight assignments use this checkout.
+Use `/Volumes/MacSSD/worktrees/foundation_ui/cache` for Cargo and the matching target link.
+The managed compiler cache remains active. The active reference application keeps its existing files.
+The coordinator keeps the unrelated document deletions and test ordering in local stash `b350f30ec`.
+The branch and pull request stay the same. Only the coordinator commits and pushes.

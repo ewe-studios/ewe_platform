@@ -4,7 +4,7 @@ Workbench: foundation_ui_platforms
 
 ## Assignment
 
-Verify Tooltip with the shared desktop driver in both delivery modes. Use only the current ui-component-coverage checkout. Leave commits and pushes to the coordinator.
+Verify Tooltip with the shared desktop driver in both delivery modes. Use only the current foundation_ui checkout. Leave commits and pushes to the coordinator.
 
 ## 1 · waiting
 
