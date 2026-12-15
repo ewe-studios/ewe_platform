@@ -19,7 +19,10 @@ Existing evidence is available in the [family headless checks](../../../../backe
 Catalog outcome. Switch to loading and activate the sample. Check the loading indicator and zero activation while busy.
 
 **Verified local evidence.** Save accepts one activation, blocks another while busy, and finishes in both delivery modes. See the [existing save outcome test](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L114).
-**Confirmed gap.** That detail is one save sample. The reference sections below need their own examples and checks.
+**Baseline gap.** Revision `be398a401` shows the save sample alone. It fails four checks for the reference examples.
+
+**Current evidence.** The [Button acceptance record](../explorer-button/progress.md) links four passing desktop checks.
+Each check uses Local and signed Server actions. Keep each row open until its pixel comparison is complete.
 
 - [ ] **Pressed style** (Needs audit). Press the shadowed button and observe the shadow disappear. Release it and verify the normal style returns. [button_story.rs:144](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L144-L153)
   - [ ] **Toolbar Disabled.** Toggle this option. Verify its own affected examples and keep the other settings at their previous values. [button_story.rs:128](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L128)

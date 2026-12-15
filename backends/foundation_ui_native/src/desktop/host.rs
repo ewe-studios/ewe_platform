@@ -2257,6 +2257,27 @@ fn element_content(
                 foundation_ui::shared::tabs::TabStyle::from_classes(node.classes())
             {
                 style.apply(button, node.classes(), selected, viewport.dark)
+            } else if style::value(
+                node,
+                &surface.utilities,
+                "keep-button-palette",
+                viewport.dark,
+            ) == Some("true")
+            {
+                let button = button.aria_toggled(if selected {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                });
+                if selected {
+                    button.border_2().border_color(gpui::rgb(if viewport.dark {
+                        0x009a_b6ff
+                    } else {
+                        0x0024_57c5
+                    }))
+                } else {
+                    button
+                }
             } else if style::value(node, &surface.utilities, "section-style", viewport.dark)
                 == Some("underline")
             {
@@ -2325,6 +2346,21 @@ fn element_content(
                 .bg(gpui::rgb(fill))
                 .border_color(gpui::rgb(border))
                 .text_color(gpui::rgb(text));
+        }
+        if node.is_enabled() {
+            if style::value(node, &surface.utilities, "press-shadow", viewport.dark) == Some("true")
+            {
+                button = button.shadow_sm().active(|style| style.shadow_none());
+            }
+            if let Some(color) =
+                style::value(node, &surface.utilities, "hover-background", viewport.dark)
+                    .and_then(|color| gpui::Rgba::try_from(color).ok())
+            {
+                button = button.hover(|style| style.bg(color));
+            }
+        }
+        if style::value(node, &surface.utilities, "underline", viewport.dark) == Some("true") {
+            button = button.underline();
         }
         if let Some(icon) = style::value(node, &surface.utilities, "button-icon", viewport.dark) {
             if icon == "chevron.down" {

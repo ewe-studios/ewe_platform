@@ -939,3 +939,78 @@ ar = "جمع"
 fr = "Sam."
 ja = "土"
 ar = "سبت"
+
+["Pressed style"]
+fr = "Style d’appui"
+ja = "押下時のスタイル"
+ar = "مظهر الضغط"
+
+["Variants"]
+fr = "Variantes"
+ja = "バリアント"
+ar = "الأنماط"
+
+["Icons"]
+fr = "Icônes"
+ja = "アイコン"
+ar = "الأيقونات"
+
+["Progress"]
+fr = "Progression"
+ja = "進行状況"
+ar = "التقدم"
+
+["Outline"]
+fr = "Contour"
+ja = "アウトライン"
+ar = "الإطار"
+
+["Dropdown"]
+fr = "Menu déroulant"
+ja = "ドロップダウン"
+ar = "القائمة المنسدلة"
+
+["Horizontal group"]
+fr = "Groupe horizontal"
+ja = "横方向のグループ"
+ar = "المجموعة الأفقية"
+
+["Vertical group"]
+fr = "Groupe vertical"
+ja = "縦方向のグループ"
+ar = "المجموعة الرأسية"
+
+["Selection group"]
+fr = "Groupe de sélection"
+ja = "選択グループ"
+ar = "مجموعة التحديد"
+
+["Icon-only"]
+fr = "Icône seule"
+ja = "アイコンのみ"
+ar = "أيقونة فقط"
+
+["Custom size"]
+fr = "Taille personnalisée"
+ja = "カスタムサイズ"
+ar = "حجم مخصص"
+
+["Custom color"]
+fr = "Couleur personnalisée"
+ja = "カスタムカラー"
+ar = "لون مخصص"
+
+["Example activations: {count}"]
+fr = "Activations des exemples : {count}"
+ja = "例の実行回数: {count}"
+ar = "مرات تفعيل الأمثلة: {count}"
+
+["No example activated"]
+fr = "Aucun exemple activé"
+ja = "例はまだ実行されていません"
+ar = "لم يتم تفعيل أي مثال"
+
+["Activated: {label}"]
+fr = "Activé : {label}"
+ja = "実行: {label}"
+ar = "تم التفعيل: {label}"

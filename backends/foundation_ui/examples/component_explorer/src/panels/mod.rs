@@ -259,7 +259,7 @@ pub(super) fn render<const SERVER: bool>(
     match panel.sample {
         Sample::Checkbox => checkbox::render::<SERVER>(&state.checkbox, render, surface),
         Sample::Switch => switch::render::<SERVER>(&state.switch, render, surface),
-        Sample::Button => button::render::<SERVER>(&state.button, render),
+        Sample::Button => button::detail::<SERVER>(&state.button, render, surface),
         Sample::Input => input::render::<SERVER>(&state.input, render),
         Sample::Tabs => tabs::render::<SERVER>(&state.tabs, render),
         Sample::Dialog => dialog::render::<SERVER>(&state.dialog, render),

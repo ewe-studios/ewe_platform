@@ -774,7 +774,7 @@ fn panel_content<const SERVER: bool>(
     foundation_ui_runtime::html! { <Stack id="panel-content" class="explorer-detail-sample">{content}</Stack> }
 }
 
-pub(super) fn detail_sample<const SERVER: bool>(
+fn detail_sample<const SERVER: bool>(
     panel: &panels::Panel,
     state: &Document,
     render: &Context,
@@ -804,7 +804,7 @@ pub(super) fn sample_class(view: &mut Html, class: &str) {
     }
 }
 
-fn native_sample_style(view: &mut Html, form_flow: bool) {
+pub(super) fn native_sample_style(view: &mut Html, form_flow: bool) {
     let tag = view.tag.as_ref().and_then(|tag| tag.name());
     let class = match tag {
         Some("TextInput" | "SearchInput") => {
