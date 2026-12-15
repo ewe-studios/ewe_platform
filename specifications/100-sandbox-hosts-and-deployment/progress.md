@@ -2655,3 +2655,9 @@ Dark Tower Windows passes all 15 checks on the migration source at `6b71efcbd` b
 One connection times out on the first run. The isolated retry and full rerun pass.
 [Issue #2521](https://github.com/ewe-studios/ewe_platform/issues/2521) tracks the timeout.
 The compiler cache reports hits and no cache errors on Linux and Windows.
+
+## Native control build dependencies on 16 December 2026
+
+The native control feature now uses the file registry. Three nested locks add the existing `toml` dependency to the sandbox package.
+The Worker, sandbox demo, agent example and linked Firecracker manifests pass offline locked metadata checks.
+No package versions change.
