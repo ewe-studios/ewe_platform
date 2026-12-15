@@ -19,6 +19,12 @@ pub mod hosts;
 #[cfg(feature = "installer")]
 pub mod install;
 
+#[cfg(all(
+    feature = "images",
+    feature = "workload-delivery",
+    feature = "workload-client"
+))]
+mod image_build_service;
 #[cfg(feature = "control")]
 pub mod sandbox;
 

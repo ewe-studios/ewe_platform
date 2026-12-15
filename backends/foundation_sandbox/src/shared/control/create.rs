@@ -1487,6 +1487,12 @@ pub fn slave_limits(limits: &SandboxLimits) -> SlaveLimits {
         max_exec_sessions: u32::try_from(limits.max_exec_sessions).unwrap_or(u32::MAX),
         output_drain_timeout_ms: u32::try_from(limits.output_drain_timeout.as_millis())
             .unwrap_or(u32::MAX),
+        background_result_max_bytes: u32::try_from(limits.background_result_max_bytes)
+            .unwrap_or(u32::MAX),
+        background_result_retention_ms: u32::try_from(
+            limits.background_result_retention.as_millis(),
+        )
+        .unwrap_or(u32::MAX),
         upload_idle_timeout_ms: u32::try_from(limits.upload_idle_timeout.as_millis())
             .unwrap_or(u32::MAX),
         input_queue_bytes: chunk.saturating_mul(4),

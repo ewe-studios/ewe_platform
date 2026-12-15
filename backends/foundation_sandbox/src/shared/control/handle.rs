@@ -1264,6 +1264,20 @@ impl ExecFileCalls for ScopedCalls {
         })
     }
 
+    fn exec_result(
+        &self,
+        request: crate::shared::rpc::messages::ExecResultRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::ExecResultStream>> {
+        send_box(async move {
+            let stream = self
+                .client
+                .exec_result(self.stream_ctx(), Request::new(self.scoped(request)))
+                .await
+                .map_err(|error| connect_to_sandbox(&error))?;
+            Ok(super::slave_client::result_stream(stream))
+        })
+    }
+
     fn exec_input(
         &self,
         request: ExecInputRequest,

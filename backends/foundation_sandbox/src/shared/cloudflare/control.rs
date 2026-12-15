@@ -1261,6 +1261,19 @@ impl DoControlPlane {
     }
 
     #[cfg(target_family = "wasm")]
+    pub(crate) async fn handle_exec_caller(
+        &self,
+        mut request: HttpRequestParts,
+        caller: crate::shared::control::BackgroundExecCaller,
+    ) -> HttpResponseParts {
+        request
+            .extensions
+            .get_or_insert_with(Default::default)
+            .insert(caller);
+        self.handle(request).await
+    }
+
+    #[cfg(target_family = "wasm")]
     pub(crate) async fn handle_accepted_create(
         &self,
         request: HttpRequestParts,

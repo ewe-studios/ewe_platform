@@ -120,6 +120,17 @@ pub struct SandboxLimits {
     /// Default 2 s.
     #[serde(with = "duration_millis")]
     pub output_drain_timeout: Duration,
+    /// The memory budget for output events from one background command.
+    /// Default 1 MiB, the same as one capture from `run`.
+    #[serde(default = "default_background_result_max_bytes")]
+    pub background_result_max_bytes: usize,
+    /// The time a running guest retains a completed background result.
+    /// Default 5 minutes.
+    #[serde(
+        default = "default_background_result_retention",
+        with = "duration_millis"
+    )]
+    pub background_result_retention: Duration,
     /// The time an upload may stay idle before the slave removes it.
     ///
     /// Default 60 s: the `client_body_timeout` default of nginx.
@@ -230,6 +241,8 @@ impl Default for SandboxLimits {
             max_captured_output: 1024 * 1024,
             max_error_message: 64 * 1024,
             output_drain_timeout: Duration::from_secs(2),
+            background_result_max_bytes: default_background_result_max_bytes(),
+            background_result_retention: default_background_result_retention(),
             upload_idle_timeout: Duration::from_secs(60),
             max_workload_receipts: default_workload_receipts(),
             input_retry_timeout: Duration::from_secs(30),
@@ -934,6 +947,20 @@ impl SandboxLimits {
         self
     }
 
+    /// Replaces the byte budget for one background result.
+    #[must_use]
+    pub fn with_background_result_max_bytes(mut self, value: usize) -> Self {
+        self.background_result_max_bytes = value;
+        self
+    }
+
+    /// Replaces the retention time for completed background results.
+    #[must_use]
+    pub fn with_background_result_retention(mut self, value: Duration) -> Self {
+        self.background_result_retention = value;
+        self
+    }
+
     /// Replaces [`Self::max_workload_receipts`].
     #[must_use]
     pub fn with_max_workload_receipts(mut self, value: usize) -> Self {
@@ -999,4 +1026,14 @@ impl SandboxLimits {
             && self.max_unpack_bytes > 0
             && self.max_unpack_path_bytes > 0
     }
+}
+
+fn default_background_result_max_bytes() -> usize {
+    super::rpc::messages::default_background_result_max_bytes() as usize
+}
+
+fn default_background_result_retention() -> Duration {
+    Duration::from_millis(u64::from(
+        super::rpc::messages::default_background_result_retention_ms(),
+    ))
 }

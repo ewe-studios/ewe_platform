@@ -226,6 +226,61 @@ async function checkOwnService({ worker, actor, id, reply, request }) {
   assert.equal(body.toString(), reply);
 }
 
+// See ../../../backends/foundation_sandbox/docs/guides/how-to-check-background-command-deadlines.md.
+async function checkBackgroundResult({ worker, actor, id }) {
+  const request = { sandbox_id: id, exec_id: "beef".repeat(4) };
+  const run = await call(worker, "Exec", frame({
+    ...request,
+    background: true,
+    argv: ["/bin/sh", "-c", "sleep 1; printf 'private stdout'; printf 'private stderr' >&2; exit 19"],
+    env: [],
+    stdin: false,
+    timeout_ms: 15_000,
+  }), assertion(actor));
+  assert.equal(run.status, 200);
+  const reader = run.body.getReader();
+  let prefix = Buffer.alloc(0);
+  try {
+    while (prefix.length < 5 || prefix.length < 5 + prefix.readUInt32BE(1)) {
+      const { done, value } = await reader.read();
+      assert.equal(done, false, "the guest accepts the background command");
+      prefix = Buffer.concat([prefix, Buffer.from(value)]);
+    }
+    const [first] = messages(prefix.subarray(0, 5 + prefix.readUInt32BE(1)));
+    assert.ok(first?.message?.event?.Started?.pid > 0, JSON.stringify(first));
+  } finally {
+    await reader.cancel();
+  }
+
+  const foreign = assertion(actor, { sub: "different-owner" });
+  const spoofed = { "ewe-forwarded-exec-caller": JSON.stringify({
+    project: actor.project,
+    fingerprint: Array(32).fill(7),
+  }) };
+  await expectUnauthenticated(await call(worker, "ExecResult", frame(request), foreign, spoofed));
+
+  let retained;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    retained = await successfulStream(call(worker, "ExecResult", frame(request), assertion(actor)));
+    if (retained.at(-1)?.Finished) break;
+    assert.deepEqual(retained, ["Running"]);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  assert.deepEqual(retained.at(-1)?.Finished, {
+    code: 19, signal: null, timed_out: false, truncated: false,
+  });
+  const output = (kind) => Buffer.concat(retained.flatMap((event) =>
+    event[kind] ? [Buffer.from(event[kind].data, "base64")] : [],
+  )).toString();
+  assert.equal(output("Stdout"), "private stdout");
+  assert.equal(output("Stderr"), "private stderr");
+  assert.deepEqual(
+    await successfulStream(call(worker, "ExecResult", frame(request), assertion(actor))),
+    retained,
+  );
+  console.log("The verified owner reads the original command result after disconnect.");
+}
+
 async function checkPrivateServices(workers) {
   const active = [];
   try {
@@ -254,6 +309,7 @@ async function checkPrivateServices(workers) {
       assert.equal(stop.status, 401, await stop.clone().text());
       assert.equal((await stop.json()).code, "unauthenticated");
       await checkOwnService(current);
+      if (process.env.EWE_CHECK_BACKGROUND_RESULT === "1") await checkBackgroundResult(current);
     }
     console.log("Two local projects select the same workload name and return their own staged replies.");
     console.log("Anonymous, foreign-subject and foreign-project requests fail. Both workloads survive denied Stop.");

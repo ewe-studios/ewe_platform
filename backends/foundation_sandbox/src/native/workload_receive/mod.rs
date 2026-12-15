@@ -99,7 +99,31 @@ pub async fn stage_workload<F: AsyncVfsFileSystem + 'static>(
     rpc_limits: &SandboxLimits,
     artifact_limits: &ArtifactLimits,
 ) -> SandboxResult<StagedWorkload<F>> {
-    verify::check_begin(begin, artifact_limits)?;
+    stage_archive(ctx, fs, begin, input, rpc_limits, artifact_limits, true).await
+}
+
+#[cfg(feature = "images")]
+pub(crate) async fn stage_image_context<F: AsyncVfsFileSystem + 'static>(
+    ctx: &Ctx,
+    fs: Arc<F>,
+    begin: &WorkloadBegin,
+    input: DecodedUpload<'_>,
+    rpc_limits: &SandboxLimits,
+    artifact_limits: &ArtifactLimits,
+) -> SandboxResult<StagedWorkload<F>> {
+    stage_archive(ctx, fs, begin, input, rpc_limits, artifact_limits, false).await
+}
+
+async fn stage_archive<F: AsyncVfsFileSystem + 'static>(
+    ctx: &Ctx,
+    fs: Arc<F>,
+    begin: &WorkloadBegin,
+    input: DecodedUpload<'_>,
+    rpc_limits: &SandboxLimits,
+    artifact_limits: &ArtifactLimits,
+    require_startup: bool,
+) -> SandboxResult<StagedWorkload<F>> {
+    verify::check_begin(begin, artifact_limits, require_startup)?;
     let directory = format!("/upload-{}", SandboxId::generate(ctx));
     let mut stage = start_stage(fs, directory).await?;
     receive_archive(ctx, &stage, begin, input, rpc_limits).await?;

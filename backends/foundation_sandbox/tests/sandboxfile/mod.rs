@@ -11,5 +11,7 @@ mod add;
 mod fetch;
 mod keys;
 mod parse;
+#[cfg(feature = "workload-delivery")]
+mod service;
 mod sim;
 mod support;

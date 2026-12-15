@@ -24,10 +24,10 @@ use foundation_netio::HttpClientBuilder;
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::rpc::messages::{
     Empty, ExecEventKind, ExecEventMsg, ExecInputRequest, ExecInputResponse, ExecRequest,
-    ExecSignalRequest, FileChunk, FileReadRequest, FileWriteAbortRequest, FileWriteBeginRequest,
-    FileWriteBeginResponse, FileWriteChunkRequest, FileWriteChunkResponse, FileWriteCommitRequest,
-    FileWriteCommitResponse, InfoRequest, PrepareRequest, PrepareResponse, ShutdownRequest,
-    SlaveInfo, SlaveLimits,
+    ExecResultEvent, ExecResultRequest, ExecSignalRequest, FileChunk, FileReadRequest,
+    FileWriteAbortRequest, FileWriteBeginRequest, FileWriteBeginResponse, FileWriteChunkRequest,
+    FileWriteChunkResponse, FileWriteCommitRequest, FileWriteCommitResponse, InfoRequest,
+    PrepareRequest, PrepareResponse, ShutdownRequest, SlaveInfo, SlaveLimits,
 };
 use foundation_sandbox::shared::rpc::SlaveServiceClient;
 use foundation_sandbox::shared::spec::{RootMode, RootSetup, RootSource};
@@ -235,17 +235,25 @@ impl Caller {
     /// # Panics
     /// When the client cannot be built.
     pub fn connect_with_read_timeout(socket: &Path, timeout: Duration) -> Self {
+        Self::connect_with_options(socket, timeout, ClientOptions::new().with_codec("json"))
+    }
+
+    pub fn connect_owned(socket: &Path, owner: &str) -> Self {
+        let options = ClientOptions::new().with_codec("json").with_header(
+            foundation_sandbox::shared::rpc::slave::BACKGROUND_OWNER_HEADER.to_string(),
+            owner.to_string(),
+        );
+        Self::connect_with_options(socket, Self::default_call_timeout(), options)
+    }
+
+    fn connect_with_options(socket: &Path, timeout: Duration, options: ClientOptions) -> Self {
         let http = HttpClientBuilder::new()
             .unix_socket(socket)
             .read_timeout(timeout)
             .build();
         let transport: Arc<dyn Transport> = Arc::new(H1Transport::new(http));
-        let client = SlaveServiceClient::new(
-            transport,
-            "http://slave.local",
-            ClientOptions::new().with_codec("json"),
-        )
-        .expect("the client builds");
+        let client = SlaveServiceClient::new(transport, "http://slave.local", options)
+            .expect("the client builds");
         Self {
             client: Arc::new(client),
         }
@@ -315,6 +323,32 @@ impl Caller {
     ) -> Result<ServerStream<ExecEventMsg>, ErrorTrace<ConnectError>> {
         let client = Arc::clone(&self.client);
         block_on(async move { client.exec(Self::rpc_ctx(), Request::new(request)).await })
+    }
+
+    /// Reads the retained events of a completed background command.
+    pub fn exec_result(
+        &self,
+        exec_id: String,
+    ) -> Result<Vec<ExecResultEvent>, ErrorTrace<ConnectError>> {
+        let caller = Self {
+            client: Arc::clone(&self.client),
+        };
+        block_on(async move { caller.exec_result_async(exec_id).await })
+    }
+
+    pub async fn exec_result_async(
+        &self,
+        exec_id: String,
+    ) -> Result<Vec<ExecResultEvent>, ErrorTrace<ConnectError>> {
+        let mut stream = self
+            .client
+            .exec_result(Self::rpc_ctx(), Request::new(ExecResultRequest { exec_id }))
+            .await?;
+        let mut events = Vec::new();
+        while let Some(event) = stream.receive().await? {
+            events.push(event);
+        }
+        Ok(events)
     }
 
     /// The error of an `Exec` call that must fail.
@@ -495,6 +529,8 @@ pub fn limits() -> SlaveLimits {
         chunk_bytes: 64 * 1024,
         max_exec_sessions: 128,
         output_drain_timeout_ms: 2_000,
+        background_result_max_bytes: 1024 * 1024,
+        background_result_retention_ms: 300_000,
         upload_idle_timeout_ms: 60_000,
         input_queue_bytes: 4 * 64 * 1024,
         input_pipe_bytes: 64 * 1024,

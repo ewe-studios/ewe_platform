@@ -26,6 +26,7 @@ pub const SCOPED_METHODS: &[&str] = &[
     "Stop",
     "Kill",
     "Exec",
+    "ExecResult",
     "ExecInput",
     "ExecSignal",
     "FileWriteBegin",
@@ -74,6 +75,18 @@ pub enum RouteTarget {
     /// The `ContainerService` call of the Durable Object with this name. It is
     /// the same Durable Object as [`RouteTarget::Sandbox`].
     Container(SandboxId),
+}
+
+/// The authenticated caller forwarded to the project object for command operations.
+pub const EXEC_CALLER_HEADER: &str = "ewe-forwarded-exec-caller";
+
+/// Checks whether a command operation needs its caller identity.
+#[must_use]
+pub fn forwards_exec_caller(path: &str) -> bool {
+    matches!(
+        path.strip_prefix(SANDBOX_SERVICE_PREFIX),
+        Some("Exec" | "ExecResult" | "ExecInput" | "ExecSignal")
+    )
 }
 
 /// Checks whether the path is the streamed sandbox Create request.

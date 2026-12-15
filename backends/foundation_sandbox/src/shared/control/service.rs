@@ -61,6 +61,12 @@ pub struct ControlService {
     pending_workloads: Arc<crate::native::workload_receive::PendingWorkloads>,
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
     workload_caller: Option<crate::native::workload_receive::WorkloadCaller>,
+    #[cfg(all(
+        unix,
+        feature = "workload-delivery",
+        feature = "images"
+    ))]
+    image_builds: Arc<crate::native::images::build::admission::AcceptedImageBuilds>,
     control: Arc<dyn crate::shared::control::SandboxProvider>,
     limits: crate::shared::limits::SandboxLimits,
     host_identity: Option<crate::host_client::HostIdentity>,
@@ -86,6 +92,12 @@ impl ControlService {
             pending_workloads: Arc::default(),
             #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
             workload_caller: None,
+            #[cfg(all(
+                unix,
+                feature = "workload-delivery",
+                feature = "images"
+            ))]
+            image_builds: Arc::default(),
             control,
             limits,
             host_identity: None,
@@ -194,6 +206,22 @@ impl ControlService {
                 .current_context()
                 .to_connect(self.limits.max_error_message),
         )
+    }
+
+    fn exec_caller(&self, ctx: &RpcCtx) -> Option<super::BackgroundExecCaller> {
+        if let Some(caller) = super::BackgroundExecCaller::from_rpc(ctx) {
+            return Some(caller);
+        }
+        #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+        {
+            use crate::native::workload_receive::WorkloadCaller;
+            let caller = WorkloadCaller::from_call(ctx, self.workload_caller.as_ref()).ok()?;
+            return serde_json::to_string(&caller)
+                .ok()
+                .map(super::BackgroundExecCaller::verified);
+        }
+        #[cfg(not(all(not(target_family = "wasm"), feature = "workload-delivery")))]
+        None
     }
 
     async fn ready_sandbox(&self, sandbox_id: &str) -> ConnectResult<SandboxHandle> {
@@ -699,6 +727,135 @@ impl SandboxService for ControlService {
             .map_err(|error| self.connect_error(&error))
     }
 
+    #[cfg(all(
+        unix,
+        feature = "workload-delivery",
+        feature = "images"
+    ))]
+    async fn image_build(
+        &self,
+        ctx: RpcCtx,
+        requests: impl FuturesStream<Item = ConnectResult<crate::shared::rpc::image_build::ImageBuildUpload>>
+            + Send,
+    ) -> ConnectResult<Response<crate::shared::rpc::image_build::ImageBuildOperation>> {
+        use crate::native::workload_receive::WorkloadCaller;
+        use crate::shared::guest_deploy::WorkloadUpload;
+        use crate::shared::rpc::image_build::ImageBuildUpload;
+        let owner = WorkloadCaller::from_call(&ctx, self.workload_caller.as_ref())
+            .map_err(|error| self.connect_error(&error))?;
+        let (_, host) = self
+            .workloads
+            .as_ref()
+            .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+        let mut requests = Box::pin(requests);
+        let Some(ImageBuildUpload::Begin(begin)) = requests.next().await.transpose()? else {
+            return Err(ConnectError::new(
+                foundation_connectrpc::Code::InvalidArgument,
+                "send an image build header first",
+            )
+            .into());
+        };
+        let body = requests.map(|frame| match frame? {
+            ImageBuildUpload::Chunk(bytes) => Ok(WorkloadUpload::Chunk(bytes)),
+            ImageBuildUpload::Begin(_) => Err(ConnectError::new(
+                foundation_connectrpc::Code::InvalidArgument,
+                "send exactly one image build header",
+            )
+            .into()),
+        });
+        self.image_builds
+            .accept(
+                host.clone(),
+                Arc::clone(&self.control),
+                owner,
+                begin.operation,
+                begin.context,
+                Box::pin(body),
+                &self.limits,
+            )
+            .await
+            .map(Response::new)
+            .map_err(|error| self.connect_error(&error))
+    }
+
+    #[cfg(all(
+        unix,
+        feature = "workload-delivery",
+        feature = "images"
+    ))]
+    async fn image_build_result(
+        &self,
+        ctx: RpcCtx,
+        request: Request<crate::shared::rpc::image_build::ImageBuildOperation>,
+    ) -> ConnectResult<
+        Pin<
+            Box<
+                dyn FuturesStream<
+                        Item = ConnectResult<crate::shared::rpc::image_build::ImageBuildEvent>,
+                    > + Send,
+            >,
+        >,
+    > {
+        use crate::native::workload_receive::WorkloadCaller;
+        let owner = WorkloadCaller::from_call(&ctx, self.workload_caller.as_ref())
+            .map_err(|error| self.connect_error(&error))?;
+        let (_, host) = self
+            .workloads
+            .as_ref()
+            .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+        let (status, completion) = self
+            .image_builds
+            .status(host, &owner, &request.msg, false)
+            .await
+            .map_err(|error| self.connect_error(&error))?;
+        let terminal = futures::stream::iter(completion).then(|done| async move {
+            done.await.map_err(|_| {
+                ConnectError::new(
+                    foundation_connectrpc::Code::Unavailable,
+                    "the image build task stopped",
+                )
+                .into()
+            })
+        });
+        Ok(Box::pin(
+            futures::stream::once(async move { Ok(status) }).chain(terminal),
+        ))
+    }
+
+    #[cfg(all(
+        unix,
+        feature = "workload-delivery",
+        feature = "images"
+    ))]
+    async fn image_build_cancel(
+        &self,
+        ctx: RpcCtx,
+        request: Request<crate::shared::rpc::image_build::ImageBuildOperation>,
+    ) -> ConnectResult<Response<crate::shared::rpc::image_build::ImageBuildEvent>> {
+        use crate::native::workload_receive::WorkloadCaller;
+        let owner = WorkloadCaller::from_call(&ctx, self.workload_caller.as_ref())
+            .map_err(|error| self.connect_error(&error))?;
+        let (_, host) = self
+            .workloads
+            .as_ref()
+            .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+        let (status, completion) = self
+            .image_builds
+            .status(host, &owner, &request.msg, true)
+            .await
+            .map_err(|error| self.connect_error(&error))?;
+        match completion {
+            Some(done) => done.await.map(Response::new).map_err(|_| {
+                ConnectError::new(
+                    foundation_connectrpc::Code::Unavailable,
+                    "the image build task stopped",
+                )
+                .into()
+            }),
+            None => Ok(Response::new(status)),
+        }
+    }
+
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
     async fn workload_activate(
         &self,
@@ -859,15 +1016,20 @@ impl SandboxService for ControlService {
 
     async fn exec(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<Scoped<ExecRequest>>,
     ) -> ConnectResult<Pin<Box<dyn FuturesStream<Item = ConnectResult<ExecEventMsg>> + Send>>> {
         let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
-        let stream = sandbox
-            .calls()
-            .exec(request.msg.inner)
-            .await
-            .map_err(|error| self.connect_error(&error))?;
+        let calls = sandbox.calls();
+        let stream = if request.msg.inner.background {
+            let owner = self
+                .exec_caller(&ctx)
+                .ok_or_else(|| self.connect_error(&SandboxError::Unauthorized.into()))?;
+            calls.exec_owned(request.msg.inner, owner).await
+        } else {
+            calls.exec(request.msg.inner).await
+        }
+        .map_err(|error| self.connect_error(&error))?;
         let limits = self.limits.clone();
         let mapped = stream.map(move |item| {
             item.map_err(|error| {
@@ -877,31 +1039,63 @@ impl SandboxService for ControlService {
         Ok(Box::pin(mapped))
     }
 
+    async fn exec_result(
+        &self,
+        ctx: RpcCtx,
+        request: Request<Scoped<crate::shared::rpc::messages::ExecResultRequest>>,
+    ) -> ConnectResult<
+        Pin<
+            Box<
+                dyn FuturesStream<
+                        Item = ConnectResult<crate::shared::rpc::messages::ExecResultEvent>,
+                    > + Send,
+            >,
+        >,
+    > {
+        let owner = self
+            .exec_caller(&ctx)
+            .ok_or_else(|| self.connect_error(&SandboxError::Unauthorized.into()))?;
+        let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
+        let stream = sandbox
+            .calls()
+            .exec_result_owned(request.msg.inner, owner)
+            .await
+            .map_err(|error| self.connect_error(&error))?;
+        let limits = self.limits.clone();
+        Ok(Box::pin(stream.map(move |item| {
+            item.map_err(|error| {
+                ErrorTrace::new(error.current_context().to_connect(limits.max_error_message))
+            })
+        })))
+    }
+
     async fn exec_input(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<Scoped<ExecInputRequest>>,
     ) -> ConnectResult<Response<ExecInputResponse>> {
         let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
-        let answer = sandbox
-            .calls()
-            .exec_input(request.msg.inner)
-            .await
-            .map_err(|error| self.connect_error(&error))?;
+        let calls = sandbox.calls();
+        let answer = match self.exec_caller(&ctx) {
+            Some(owner) => calls.exec_input_owned(request.msg.inner, owner).await,
+            None => calls.exec_input(request.msg.inner).await,
+        }
+        .map_err(|error| self.connect_error(&error))?;
         Ok(Response::new(answer))
     }
 
     async fn exec_signal(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<Scoped<ExecSignalRequest>>,
     ) -> ConnectResult<Response<Empty>> {
         let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
-        sandbox
-            .calls()
-            .exec_signal(request.msg.inner)
-            .await
-            .map_err(|error| self.connect_error(&error))?;
+        let calls = sandbox.calls();
+        match self.exec_caller(&ctx) {
+            Some(owner) => calls.exec_signal_owned(request.msg.inner, owner).await,
+            None => calls.exec_signal(request.msg.inner).await,
+        }
+        .map_err(|error| self.connect_error(&error))?;
         Ok(Response::new(Empty {}))
     }
 
@@ -1152,6 +1346,66 @@ impl SandboxRpcClient {
             .probe(rpc_ctx, Request::new(Empty {}))
             .await
             .map(|response| response.msg)
+            .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+    }
+
+    /// Submit the complete image context for service-owned execution.
+    /// # Errors
+    /// Returns the upload, authentication or admission error.
+    pub async fn submit_image_build(
+        &self,
+        upload: impl FuturesStream<Item = crate::shared::rpc::image_build::ImageBuildUpload>
+            + Send
+            + 'static,
+        timeout_seconds: Option<u64>,
+    ) -> SandboxResult<crate::shared::rpc::image_build::ImageBuildOperation> {
+        let ctx = RpcCtx::client(self.ctx.clone());
+        let ctx = if let Some(seconds) = timeout_seconds {
+            ctx.with_deadline(Duration::new(seconds, 0))
+        } else {
+            ctx
+        };
+        self.client
+            .image_build(ctx, upload)
+            .await
+            .map(|reply| reply.msg)
+            .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+    }
+
+    /// Read the current state and final result of an accepted build.
+    /// # Errors
+    /// Returns the transport or service error.
+    pub async fn read_image_build(
+        &self,
+        operation: crate::shared::rpc::image_build::ImageBuildOperation,
+        timeout: Option<Duration>,
+    ) -> SandboxResult<ServerStream<crate::shared::rpc::image_build::ImageBuildEvent>> {
+        let ctx = RpcCtx::client(self.ctx.clone());
+        let ctx = if let Some(timeout) = timeout {
+            ctx.with_deadline(timeout)
+        } else {
+            ctx
+        };
+        self.client
+            .image_build_result(ctx, Request::new(operation))
+            .await
+            .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+    }
+
+    /// Stop an accepted build owned by the authenticated caller.
+    /// # Errors
+    /// Returns the transport or service error.
+    pub async fn cancel_image_build(
+        &self,
+        operation: crate::shared::rpc::image_build::ImageBuildOperation,
+    ) -> SandboxResult<crate::shared::rpc::image_build::ImageBuildEvent> {
+        self.client
+            .image_build_cancel(
+                self.rpc_ctx(self.limits.rpc_timeout),
+                Request::new(operation),
+            )
+            .await
+            .map(|reply| reply.msg)
             .map_err(|error| SandboxError::from_connect(error.current_context()).into())
     }
 

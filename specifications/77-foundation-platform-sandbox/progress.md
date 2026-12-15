@@ -2611,3 +2611,21 @@ The Dark Tower replay uses the downloaded binaries, guest disk and kernel from [
 It removes two checksum entries for missing producer files in a temporary copy.
 The corrected packaging step checks all 12 portable entries.
 The [two-guest check](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md) passes networking, service replies and cleanup.
+
+## Service operation recovery on 16 December 2026
+
+The [service image test](../../backends/foundation_sandbox/tests/sandboxfile/service.rs) and the local cancellation test pass on Dark Tower Linux.
+A complete upload starts one build. An identical retry returns the same operation. The service rejects changed input.
+The service rejects incomplete input before acceptance. It rejects a foreign read or cancellation.
+The owner can reconnect, cancel a running build and read a completed result after the listener restarts.
+The test also checks the build deadline. See the [image guide](../../backends/foundation_sandbox/docs/guides/how-to-build-images-on-a-sandbox-host.md).
+
+Seven Linux guest checks verify command output, error output, exit status, concurrent reads, expiry, truncation and explicit cancellation.
+The guest accepts a new connection from the original owner. It rejects another owner's read, input and signal.
+Replacing the guest releases retained output. The [command guide](../../backends/foundation_sandbox/docs/guides/how-to-check-background-command-deadlines.md) describes the limits.
+
+Dark Tower runs the native operator again with the same guest after a disconnect.
+The owner reads the original output and exit code 19 without starting the command again.
+The local Worker check uses two signed test identities and two Linux guests on Kiri.
+Each owner reads both output streams and exit code 19 twice. The service denies a foreign caller.
+Both guests stop. This test uses local identities. Hosted Cloudflare acceptance remains open.

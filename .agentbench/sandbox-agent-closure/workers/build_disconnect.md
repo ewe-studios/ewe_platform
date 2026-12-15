@@ -35,3 +35,9 @@ Evidence: Issue #2527 tracks the missing service operation. Task 04 stays open.
 Implement accepted image builds and owner recovery under issue 2527.
 
 Evidence: The owner approves all three recovery paths in Task 04 on 16 December 2026.
+
+## 3 · completed
+
+Task 04 passes the controlled disconnect checks.
+
+Evidence: Linux and macOS pass the service test. Linux also verifies caller cancellation. Owner retry, changed input, restart, cancellation and deadlines pass.

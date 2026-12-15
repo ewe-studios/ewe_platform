@@ -845,3 +845,11 @@ The [follow-up pull request](https://github.com/ewe-studios/ewe_platform/pull/25
 The [agent service](../../backends/foundation_ai_agentrpc/README.md#continue-a-model-turn-after-disconnect) cancels on disconnect by default.
 The optional continuation policy retains one answer in the same conversation.
 The native tests verify deadlines, instance destruction and service shutdown. The Worker build check passes.
+
+## Controlled recovery on 16 December 2026
+
+All three [Task 04](tasks/) recovery checks pass locally.
+The [agent test](../../backends/foundation_ai_agentrpc/examples/cf-agent-rpc/test/model-continuation.mjs) saves one answer after disconnect with a local model.
+The [native operator and Worker](../../specifications/77-foundation-platform-sandbox/progress.md) recover command output and exit code 19.
+The image service accepts a complete context once. The original caller can read the result after the listener restarts.
+Hosted checks and production release verification remain open.

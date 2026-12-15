@@ -6,6 +6,7 @@ use foundation_auth::client_auth::AuthMethod;
 use foundation_auth::{AccessAssertionConfig, AccessAssertionVerifier};
 use foundation_netio::HttpClientBuilder;
 use foundation_sandbox::host_client::{HostIdentity, HOST_IDENTITY_BINDING};
+use foundation_sandbox::shared::cloudflare::routing::{forwards_exec_caller, EXEC_CALLER_HEADER};
 use foundation_sandbox::shared::cloudflare::workload::WorkloadOwner;
 use foundation_sandbox::shared::error::SandboxError;
 use futures::lock::Mutex;
@@ -59,6 +60,7 @@ pub(super) async fn handle(request: Request, env: Env) -> worker::Result<Respons
     }
 
     let mut request = request.clone_mut()?;
+    let command_caller = forwards_exec_caller(&request.path());
     let headers = request.headers_mut()?;
     let private: Vec<_> = headers
         .entries()
@@ -72,7 +74,8 @@ pub(super) async fn handle(request: Request, env: Env) -> worker::Result<Respons
     for name in private {
         headers.delete(&name)?;
     }
-    let owner = if host.owner().eq_ignore_ascii_case(&user.email) {
+    let is_owner = host.owner().eq_ignore_ascii_case(&user.email);
+    let caller = if is_owner || command_caller {
         let AuthMethod::Jwt { issuer } = &user.principal.method else {
             return super::connect_error_response(&request, &[], SandboxError::Unauthorized);
         };
@@ -89,7 +92,13 @@ pub(super) async fn handle(request: Request, env: Env) -> worker::Result<Respons
     } else {
         None
     };
-    super::handle_authorized(request, env, owner.as_ref()).await
+    if command_caller {
+        if let Some(caller) = &caller {
+            headers.set(EXEC_CALLER_HEADER, &serde_json::to_string(caller)?)?;
+        }
+    }
+    let owner = if is_owner { caller.as_ref() } else { None };
+    super::handle_authorized(request, env, owner).await
 }
 
 fn verifier(env: &Env) -> Option<Mutex<AccessAssertionVerifier>> {

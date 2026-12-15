@@ -644,6 +644,12 @@ pub fn serve_bound(
     auth: Option<Secret>,
     limits: &SandboxLimits,
 ) {
+    #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+    let ctx = {
+        let listener = ctx.fork();
+        drop(listener.insert(bound.shutdown()));
+        listener
+    };
     #[cfg(feature = "native-lan")]
     if let Some(tls) = &bound.tls {
         let app = tls_app(ctx, control, tls, limits);
@@ -664,12 +670,16 @@ pub fn serve_bound(
         .get::<crate::host_client::HostIdentity>()
         .map(|identity| identity.as_ref().clone());
     let auth = auth.map(|token| bearer(token, limits));
-    #[cfg(all(
-        any(target_os = "linux", target_os = "macos"),
-        feature = "workload-delivery"
-    ))]
+    #[cfg(unix)]
     let ctx = if bound.socket_path.is_some() {
         let local = ctx.fork();
+        local.store(crate::shared::control::BackgroundExecCaller::verified(
+            "native-local".into(),
+        ));
+        #[cfg(all(
+            any(target_os = "linux", target_os = "macos"),
+            feature = "workload-delivery"
+        ))]
         drop(local.insert(Arc::new(
             crate::native::workload_receive::WorkloadCaller::Local,
         )));
@@ -796,11 +806,15 @@ fn control_app(
         procedure::WORKLOAD_STAGE,
         procedure::WORKLOAD_ACTIVATE,
         procedure::WORKLOAD_FETCH,
+        procedure::IMAGE_BUILD,
+        procedure::IMAGE_BUILD_RESULT,
+        procedure::IMAGE_BUILD_CANCEL,
         procedure::GET,
         procedure::LIST,
         procedure::STOP,
         procedure::KILL,
         procedure::EXEC,
+        procedure::EXEC_RESULT,
         procedure::EXEC_INPUT,
         procedure::EXEC_SIGNAL,
         procedure::FILE_WRITE_BEGIN,

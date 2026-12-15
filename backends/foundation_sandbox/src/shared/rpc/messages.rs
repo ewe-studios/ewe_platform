@@ -200,6 +200,12 @@ pub struct SlaveLimits {
     pub max_exec_sessions: u32,
     /// The output drain time in milliseconds.
     pub output_drain_timeout_ms: u32,
+    /// The byte budget for one retained background result.
+    #[serde(default = "default_background_result_max_bytes")]
+    pub background_result_max_bytes: u32,
+    /// How long the guest keeps output after completion.
+    #[serde(default = "default_background_result_retention_ms")]
+    pub background_result_retention_ms: u32,
     /// The upload idle time in milliseconds.
     pub upload_idle_timeout_ms: u32,
     /// The input queue size in bytes. It is four times `chunk_bytes`.
@@ -226,6 +232,14 @@ pub struct SlaveLimits {
 /// default of 16 pages.
 fn default_input_pipe_bytes() -> u32 {
     64 * 1024
+}
+
+pub(crate) const fn default_background_result_max_bytes() -> u32 {
+    1024 * 1024
+}
+
+pub(crate) const fn default_background_result_retention_ms() -> u32 {
+    300_000
 }
 
 /// The response of `Prepare`.
@@ -298,6 +312,45 @@ pub enum ExecEventKind {
         code: Option<i32>,
         /// The signal, when a signal ended the program.
         signal: Option<i32>,
+    },
+}
+
+/// A background invocation to read without starting it again.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExecResultRequest {
+    /// The execution identifier from the original request.
+    pub exec_id: String,
+}
+
+/// One chunk or status of a retained background command result.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ExecResultEvent {
+    /// The command has not completed.
+    Running,
+    /// The result exceeded its retention time.
+    Expired,
+    /// Bytes from standard output.
+    Stdout {
+        /// The bytes.
+        #[serde(with = "base64_bytes")]
+        data: Vec<u8>,
+    },
+    /// Bytes from standard error.
+    Stderr {
+        /// The bytes.
+        #[serde(with = "base64_bytes")]
+        data: Vec<u8>,
+    },
+    /// The original command completed.
+    Finished {
+        /// The exit code, if the process exited normally.
+        code: Option<i32>,
+        /// The signal, if a signal ended the process.
+        signal: Option<i32>,
+        /// The execution deadline ended the process.
+        timed_out: bool,
+        /// The guest could not retain all output.
+        truncated: bool,
     },
 }
 

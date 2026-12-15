@@ -3471,3 +3471,10 @@ The production key rejects the temporary signature. The version 6 catalog remain
 A producer storage binding belongs to its original host. The downloaded demo needs its own binding.
 The installer prepares tools. The image list command initializes local storage before the demo copies verified payloads.
 Only image data, kernel entries, tags and the recipe lock belong in the portable cache.
+
+## Service operation recovery on 16 December 2026
+
+An image recipe can omit its startup command. A deployment still needs one.
+Both paths verify the archive before acceptance. Only the image builder accepts a recipe without a startup command.
+The guest retains command output and its verified owner together. A host restart can then reconnect to a surviving guest.
+An operator-only lookup table loses that binding at restart.

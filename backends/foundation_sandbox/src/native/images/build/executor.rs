@@ -118,11 +118,17 @@ pub struct BuildStream {
     cancel: Option<oneshot::Sender<()>>,
 }
 
-impl Drop for BuildStream {
-    fn drop(&mut self) {
+impl BuildStream {
+    pub(crate) fn request_cancel(&mut self) {
         if let Some(cancel) = self.cancel.take() {
             let _ = cancel.send(());
         }
+    }
+}
+
+impl Drop for BuildStream {
+    fn drop(&mut self) {
+        self.request_cancel();
     }
 }
 

@@ -95,6 +95,8 @@ fn limits() -> SlaveLimits {
         chunk_bytes: 64 * 1024,
         max_exec_sessions: 128,
         output_drain_timeout_ms: 2_000,
+        background_result_max_bytes: 1024 * 1024,
+        background_result_retention_ms: 300_000,
         upload_idle_timeout_ms: 60_000,
         input_queue_bytes: 4 * 64 * 1024,
         input_pipe_bytes: 64 * 1024,

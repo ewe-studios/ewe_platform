@@ -7,6 +7,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::shared::limits::BuildLimits;
 
+#[cfg(feature = "workload-delivery")]
+pub(crate) mod admission;
+#[cfg(feature = "workload-delivery")]
+pub use admission::{ImageBuildDocker, ImageBuildServiceLimits};
 pub mod cache;
 pub mod executor;
 pub mod keys;

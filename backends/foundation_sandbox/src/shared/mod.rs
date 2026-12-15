@@ -69,6 +69,10 @@ pub type BoxByteStream = Pin<Box<dyn Stream<Item = SandboxResult<Vec<u8>>> + Sen
 /// A stream of execution events from the slave.
 pub type ExecEventStream = Pin<Box<dyn Stream<Item = SandboxResult<ExecEventMsg>> + Send>>;
 
+/// Chunks and the outcome of an accepted background command.
+pub type ExecResultStream =
+    Pin<Box<dyn Stream<Item = SandboxResult<rpc::messages::ExecResultEvent>> + Send>>;
+
 /// A stream of file chunks from the slave.
 pub type FileChunkStream = Pin<Box<dyn Stream<Item = SandboxResult<FileChunk>> + Send>>;
 

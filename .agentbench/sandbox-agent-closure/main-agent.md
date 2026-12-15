@@ -170,3 +170,7 @@ Both Linux images pass the startup probe. Docker Hub confirms the private index.
 ## 40 · active
 
 Worker continuation passes. Continue native verification and release checks.
+
+## 41 · active
+
+Review the platform checks and the signed release run. All three controlled recovery paths pass.

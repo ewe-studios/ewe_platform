@@ -28,7 +28,7 @@ use crate::shared::rpc::messages::{
     UnpackBeginRequest, UnpackBeginResponse, UnpackChunkRequest, UnpackChunkResponse,
     UnpackCommitRequest, UnpackCommitResponse,
 };
-use crate::shared::{BoxFuture, ExecEventStream, FileChunkStream};
+use crate::shared::{BoxFuture, ExecEventStream, ExecResultStream, FileChunkStream};
 
 /// The low-level execution and file calls of one sandbox.
 ///
@@ -37,6 +37,69 @@ use crate::shared::{BoxFuture, ExecEventStream, FileChunkStream};
 pub trait ExecFileCalls: Send + Sync + 'static {
     /// Opens one execution stream.
     fn exec(&self, request: ExecRequest) -> BoxFuture<'_, SandboxResult<ExecEventStream>>;
+
+    /// Read the retained result of an accepted background command.
+    fn exec_result(
+        &self,
+        _request: crate::shared::rpc::messages::ExecResultRequest,
+    ) -> BoxFuture<'_, SandboxResult<ExecResultStream>> {
+        Box::pin(std::future::ready(Err(
+            SandboxError::UnsupportedCapability {
+                capability: "background command result".into(),
+            }
+            .into(),
+        )))
+    }
+
+    /// Opens a background execution for a verified owner.
+    #[cfg(feature = "control")]
+    fn exec_owned(
+        &self,
+        _request: ExecRequest,
+        _owner: crate::shared::control::BackgroundExecCaller,
+    ) -> BoxFuture<'_, SandboxResult<ExecEventStream>> {
+        Box::pin(std::future::ready(Err(
+            SandboxError::UnsupportedCapability {
+                capability: "owner-scoped background execution".into(),
+            }
+            .into(),
+        )))
+    }
+
+    /// Reads a background result for the verified invocation owner.
+    #[cfg(feature = "control")]
+    fn exec_result_owned(
+        &self,
+        _request: crate::shared::rpc::messages::ExecResultRequest,
+        _owner: crate::shared::control::BackgroundExecCaller,
+    ) -> BoxFuture<'_, SandboxResult<ExecResultStream>> {
+        Box::pin(std::future::ready(Err(
+            SandboxError::UnsupportedCapability {
+                capability: "owner-scoped background command result".into(),
+            }
+            .into(),
+        )))
+    }
+
+    /// Writes command input for the verified invocation owner.
+    #[cfg(feature = "control")]
+    fn exec_input_owned(
+        &self,
+        request: ExecInputRequest,
+        _owner: crate::shared::control::BackgroundExecCaller,
+    ) -> BoxFuture<'_, SandboxResult<ExecInputResponse>> {
+        self.exec_input(request)
+    }
+
+    /// Sends one command signal for the verified invocation owner.
+    #[cfg(feature = "control")]
+    fn exec_signal_owned(
+        &self,
+        request: ExecSignalRequest,
+        _owner: crate::shared::control::BackgroundExecCaller,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        self.exec_signal(request)
+    }
 
     /// Starts a program whose lifetime belongs to the guest.
     fn start_workload_program(&self, _request: ExecRequest) -> BoxFuture<'_, SandboxResult<()>> {

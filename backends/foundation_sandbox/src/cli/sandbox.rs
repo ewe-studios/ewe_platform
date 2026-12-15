@@ -115,6 +115,8 @@ pub enum SandboxCommand {
     Create(CreateArgs),
     /// Run one command in an existing sandbox.
     Exec(ExecArgs),
+    /// Read the retained output and status of a background command.
+    ExecResult(ExecResultArgs),
     /// List the live sandboxes.
     List(HostConnectArgs),
     /// Stop one sandbox.
@@ -373,9 +375,30 @@ pub struct ExecArgs {
     /// The working directory of the command.
     #[arg(long)]
     pub workdir: Option<String>,
+    /// Keep the accepted command running if this client disconnects.
+    #[arg(long)]
+    pub background: bool,
+    /// Reuse this invocation identifier to retrieve the background result.
+    #[arg(long, requires = "background")]
+    pub exec_id: Option<crate::shared::ids::ExecId>,
+    /// The execution budget in seconds, independent of the client connection.
+    #[arg(long, requires = "background")]
+    pub execution_timeout: Option<u64>,
     /// The program and its arguments, after `--`.
     #[arg(last = true, required = true, num_args = 1..)]
     pub program: Vec<String>,
+}
+
+/// `exec-result` selects one invocation.
+#[derive(Debug, Args)]
+pub struct ExecResultArgs {
+    /// Where the control plane is.
+    #[command(flatten)]
+    pub connect: HostConnectArgs,
+    /// The sandbox identifier.
+    pub sandbox_id: String,
+    /// The original invocation identifier.
+    pub exec_id: crate::shared::ids::ExecId,
 }
 
 /// `stop` and `kill`.
@@ -521,6 +544,15 @@ pub enum ImageCommand {
     },
     /// Build an image from a Sandboxfile (feature 14).
     Build(ImageBuildArgs),
+    /// Submit an image build that the control service owns.
+    #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+    BuildRemote(super::image_build_service::SubmitArgs),
+    /// Read the result of an accepted image build.
+    #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+    BuildResult(super::image_build_service::OperationArgs),
+    /// Cancel an accepted image build.
+    #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+    BuildCancel(super::image_build_service::OperationArgs),
 }
 
 /// `image create` options.
@@ -790,6 +822,7 @@ pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
         SandboxCommand::Invite(args) => invite_command(ctx, args, limits).await,
         SandboxCommand::Create(args) => create_command(ctx, args, limits).await,
         SandboxCommand::Exec(args) => exec_command(ctx, args, limits).await,
+        SandboxCommand::ExecResult(args) => exec_result_command(ctx, args, limits).await,
         SandboxCommand::List(args) => list_command(ctx, args, limits).await,
         SandboxCommand::Stop(args) => {
             stop_or_kill(ctx, args.target, limits, false, args.require_clean).await
@@ -807,13 +840,13 @@ pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
 }
 
 /// Prints a usage error and returns `EXIT_USAGE`.
-fn usage(message: &str) -> i32 {
+pub(super) fn usage(message: &str) -> i32 {
     eprintln!("agent_sandbox: {message}");
     EXIT_USAGE
 }
 
 /// Prints a control-plane failure and returns `EXIT_FAILURE`.
-fn failure(error: &foundation_errstacks::ErrorTrace<SandboxError>) -> i32 {
+pub(super) fn failure(error: &foundation_errstacks::ErrorTrace<SandboxError>) -> i32 {
     eprintln!("agent_sandbox: {error}");
     EXIT_FAILURE
 }
@@ -954,6 +987,14 @@ async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 
     }
     if let Err(error) = crate::cli::storage::open(&ctx).await {
         return failure(&error);
+    }
+    #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+    match LocalSandboxCommandEnv::from_ctx(&ctx).and_then(|env| env.0.docker()) {
+        Ok(api) => ctx.store(crate::native::images::build::ImageBuildDocker(api)),
+        Err(error) => tracing::debug!(
+            kind = error.current_context().variant_name(),
+            "Docker image source unavailable"
+        ),
     }
     let root = crate::native::host::SandboxPaths::root_from_env(|key| std::env::var(key).ok());
     let Some(files) = ctx.get::<NativeFs>() else {
@@ -2144,6 +2185,16 @@ async fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
         Err(error) => return usage(&error),
     };
     command.cwd = args.workdir;
+    if args.background {
+        return background_exec_command(
+            &ctx,
+            sandbox,
+            command,
+            args.exec_id,
+            args.execution_timeout,
+        )
+        .await;
+    }
     command.stdin = if std::io::stdin().is_terminal() {
         StdinMode::Null
     } else {
@@ -2157,6 +2208,108 @@ async fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
     match run_events(ctx, handle, limits, signals, CommandScope::ExistingSandbox).await {
         RunEnd::Exited(code) | RunEnd::Aborted(code) => code,
     }
+}
+
+async fn background_exec_command(
+    ctx: &Ctx,
+    sandbox: SandboxHandle,
+    command: Command,
+    id: Option<crate::shared::ids::ExecId>,
+    execution_timeout: Option<u64>,
+) -> i32 {
+    use crate::shared::rpc::messages::{ExecEventKind, ExecRequest};
+    let id = id.unwrap_or_else(|| crate::shared::ids::ExecId::generate(ctx));
+    let request = ExecRequest {
+        exec_id: id.to_string(),
+        background: true,
+        argv: command.argv,
+        env: command.env,
+        cwd: command.cwd,
+        stdin: false,
+        timeout_ms: execution_timeout.map(|seconds| seconds.saturating_mul(1000)),
+        user: command.user,
+    };
+    eprintln!("ewe_sandbox: background invocation {id}");
+    let mut events = match sandbox.calls().exec(request).await {
+        Ok(events) => events,
+        Err(error) => return failure(&error),
+    };
+    while let Some(event) = events.next().await {
+        match event {
+            Ok(event) => match event.event {
+                ExecEventKind::Started { .. } => {}
+                ExecEventKind::Stdout { data } => {
+                    if let Err(error) = std::io::stdout().write_all(&data) {
+                        return usage(&error.to_string());
+                    }
+                }
+                ExecEventKind::Stderr { data } => {
+                    if let Err(error) = std::io::stderr().write_all(&data) {
+                        return usage(&error.to_string());
+                    }
+                }
+                ExecEventKind::Exit { code, signal } => {
+                    return code.unwrap_or_else(|| signal.map_or(1, |signal| 128 + signal))
+                }
+            },
+            Err(error) => return failure(&error),
+        }
+    }
+    failure(&SandboxError::StreamLost.into())
+}
+
+async fn exec_result_command(ctx: Ctx, args: ExecResultArgs, limits: SandboxLimits) -> i32 {
+    use crate::shared::rpc::messages::{ExecResultEvent, ExecResultRequest};
+    let sandbox =
+        match select_sandbox(&ctx, &args.connect, &limits, None, Some(&args.sandbox_id)).await {
+            Ok(sandbox) => sandbox,
+            Err(code) => return code,
+        };
+    let mut events = match sandbox
+        .calls()
+        .exec_result(ExecResultRequest {
+            exec_id: args.exec_id.to_string(),
+        })
+        .await
+    {
+        Ok(events) => events,
+        Err(error) => return failure(&error),
+    };
+    while let Some(event) = events.next().await {
+        match event {
+            Ok(ExecResultEvent::Stdout { data }) => {
+                if let Err(error) = std::io::stdout().write_all(&data) {
+                    return usage(&error.to_string());
+                }
+            }
+            Ok(ExecResultEvent::Stderr { data }) => {
+                if let Err(error) = std::io::stderr().write_all(&data) {
+                    return usage(&error.to_string());
+                }
+            }
+            Ok(ExecResultEvent::Running) => {
+                println!("The background command is running.");
+                return 0;
+            }
+            Ok(ExecResultEvent::Expired) => return usage("the background result expired"),
+            Ok(ExecResultEvent::Finished {
+                code,
+                signal,
+                timed_out,
+                truncated,
+            }) => {
+                if truncated {
+                    eprintln!("ewe_sandbox: the guest truncated retained output");
+                }
+                if timed_out {
+                    return failure(&SandboxError::ExecTimeout.into());
+                }
+                return code.unwrap_or_else(|| signal.map_or(1, |signal| 128 + signal));
+            }
+            Err(error) => return failure(&error),
+        }
+    }
+    failure(&SandboxError::StreamLost.into())
 }
 
 /// `list`: one line for each live sandbox.
@@ -2321,6 +2474,18 @@ async fn image_command(ctx: Ctx, args: ImageArgs, limits: &SandboxLimits) -> i32
         ImageCommand::Rm(args) => image_remove(&ctx, &args.image).await,
         ImageCommand::Verify { image } => image_verify(&ctx, &image).await,
         ImageCommand::Build(args) => image_build(&ctx, args).await,
+        #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+        ImageCommand::BuildRemote(args) => {
+            super::image_build_service::submit(&ctx, args, limits).await
+        }
+        #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+        ImageCommand::BuildResult(args) => {
+            super::image_build_service::result(&ctx, args, limits).await
+        }
+        #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+        ImageCommand::BuildCancel(args) => {
+            super::image_build_service::cancel(&ctx, args, limits).await
+        }
     }
 }
 
@@ -2950,7 +3115,7 @@ fn progress_text(progress: &ImportProgress) -> String {
 
 /// The command-line text of one image reference.
 #[cfg(all(unix, feature = "images"))]
-fn image_ref_text(image: &ImageRef) -> String {
+pub(super) fn image_ref_text(image: &ImageRef) -> String {
     match image {
         ImageRef::Tag(tag) => tag.clone(),
         ImageRef::Key(key) => key.clone(),
@@ -3067,6 +3232,14 @@ async fn control_plane(
     args: &ConnectArgs,
     limits: &SandboxLimits,
 ) -> Result<Arc<dyn SandboxProvider>, i32> {
+    Ok(Arc::new(direct_rpc_client(ctx, args, limits).await?))
+}
+
+pub(super) async fn direct_rpc_client(
+    ctx: &Ctx,
+    args: &ConnectArgs,
+    limits: &SandboxLimits,
+) -> Result<SandboxRpcClient, i32> {
     let Some(value) = resolve_connect(args) else {
         return Err(usage("--connect or EWE_SANDBOX_CONNECT is needed"));
     };
@@ -3078,7 +3251,7 @@ async fn control_plane(
     {
         client = client.with_token(token);
     }
-    Ok(Arc::new(client))
+    Ok(client)
 }
 
 /// The bearer token: the file first, then the environment variable.

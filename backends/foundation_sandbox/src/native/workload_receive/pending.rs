@@ -20,12 +20,12 @@ use crate::shared::limits::SandboxLimits;
 use super::input::VerifiedWorkload;
 use super::io;
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum WorkloadCaller {
     #[cfg(feature = "native-lan")]
     Certificate(String),
     // Each listener has a separate receipt store and one bearer credential.
-    Bearer,
+    Bearer(String),
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     Local,
 }

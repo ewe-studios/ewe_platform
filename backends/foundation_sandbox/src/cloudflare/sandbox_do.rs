@@ -309,6 +309,13 @@ impl SandboxObject {
                 item
             })));
             response
+        } else if crate::shared::cloudflare::routing::forwards_exec_caller(&path) {
+            match self.exec_caller(&request, binding.is_none()) {
+                Ok(caller) => control.handle_exec_caller(parts, caller).await,
+                Err(error) => {
+                    return self.error_response(&request, &body, error.current_context().clone());
+                }
+            }
         } else {
             control.handle(parts).await
         };
@@ -438,10 +445,52 @@ impl SandboxObject {
         WorkloadOwner::from_private_header(&self.project_identity()?, header.as_deref())
     }
 
+    fn exec_caller(
+        &self,
+        request: &worker::Request,
+        standalone: bool,
+    ) -> SandboxResult<crate::shared::control::BackgroundExecCaller> {
+        use crate::shared::control::BackgroundExecCaller;
+
+        if standalone && !personal_access(&self.env) {
+            use sha2::{Digest, Sha256};
+
+            let secret = self.verified_workload_token(request)?;
+            let digest = Sha256::digest(secret.expose().as_bytes());
+            return Ok(BackgroundExecCaller::verified(format!(
+                "standalone:{}:{digest:x}",
+                self.state.id(),
+            )));
+        }
+        let owner = if personal_access(&self.env) {
+            let key = crate::shared::cloudflare::routing::EXEC_CALLER_HEADER;
+            let header = request
+                .headers()
+                .get(key)
+                .map_err(|_| SandboxError::Unauthorized)?;
+            WorkloadOwner::from_private_header(&self.project_identity()?, header.as_deref())?
+        } else {
+            self.workload_owner(request)?
+        };
+        let identity = serde_json::to_string(&owner).map_err(|error| SandboxError::Io {
+            op: "encode verified command caller".into(),
+            message: error.to_string(),
+        })?;
+        Ok(BackgroundExecCaller::verified(identity))
+    }
+
     fn workload_owner(&self, request: &worker::Request) -> SandboxResult<WorkloadOwner> {
         if personal_access(&self.env) {
             return self.access_workload_owner(request);
         }
+        let secret = self.verified_workload_token(request)?;
+        Ok(WorkloadOwner::from_bearer(
+            self.project_identity()?,
+            &secret,
+        ))
+    }
+
+    fn verified_workload_token(&self, request: &worker::Request) -> SandboxResult<Secret> {
         let convert = |error: worker::Error| SandboxError::Io {
             op: "read workload deployment authority".into(),
             message: error.to_string(),
@@ -454,10 +503,7 @@ impl SandboxObject {
         );
         let authorization = request.headers().get("authorization").map_err(convert)?;
         authorize(authorization.as_deref(), &secret)?;
-        Ok(WorkloadOwner::from_bearer(
-            self.project_identity()?,
-            &secret,
-        ))
+        Ok(secret)
     }
 
     async fn activate_workload(

@@ -9,7 +9,7 @@ use proptest::test_runner::RngSeed;
 use foundation_sandbox::native::slave::exec::{check_executable, SessionTable};
 use foundation_sandbox::shared::error::{SandboxError, SlaveErrorCode};
 use foundation_sandbox::shared::ids::ExecId;
-use foundation_sandbox::shared::rpc::messages::ExecSignalRequest;
+use foundation_sandbox::shared::rpc::messages::{ExecResultEvent, ExecSignalRequest};
 
 use super::support::{
     drain, exec_request, exit_of, hex, limits, plain_prepare_work, process_exists, slave_code,
@@ -347,7 +347,8 @@ fn background_command_keeps_its_execution_budget_after_request_deadline() {
             "/bin/sh",
             "-ec",
             "while [ ! -f release ]; do sleep 0.05; done; \
-             printf 'completed\\n' > result.tmp; mv result.tmp result",
+             printf 'owner stdout'; printf 'owner stderr' >&2; \
+             printf 'completed\\n' > result.tmp; mv result.tmp result; exit 19",
         ],
     );
     request.background = true;
@@ -390,6 +391,10 @@ fn background_command_keeps_its_execution_budget_after_request_deadline() {
     );
 
     let owner = Caller::connect(slave.socket_path());
+    assert_eq!(
+        owner.exec_result(hex(84)).unwrap(),
+        [ExecResultEvent::Running]
+    );
     let events = drain(
         owner
             .exec(exec_request(&hex(85), &["/bin/sh", "-c", "exit 7"]))
@@ -403,6 +408,201 @@ fn background_command_keeps_its_execution_budget_after_request_deadline() {
         .expect("the owner reads the saved result");
     let actual: Vec<u8> = chunks.into_iter().flat_map(|chunk| chunk.data).collect();
     assert_eq!(actual, b"completed\n");
+
+    let mut retained = Vec::new();
+    wait_until(
+        || {
+            retained = owner
+                .exec_result(hex(84))
+                .expect("read the original result");
+            matches!(retained.last(), Some(ExecResultEvent::Finished { .. }))
+        },
+        Duration::from_secs(5),
+    );
+    assert_eq!(
+        retained.last(),
+        Some(&ExecResultEvent::Finished {
+            code: Some(19),
+            signal: None,
+            timed_out: false,
+            truncated: false,
+        }),
+    );
+    let stdout: Vec<_> = retained
+        .iter()
+        .filter_map(|event| match event {
+            ExecResultEvent::Stdout { data } => Some(data.as_slice()),
+            _ => None,
+        })
+        .flatten()
+        .copied()
+        .collect();
+    let stderr: Vec<_> = retained
+        .iter()
+        .filter_map(|event| match event {
+            ExecResultEvent::Stderr { data } => Some(data.as_slice()),
+            _ => None,
+        })
+        .flatten()
+        .copied()
+        .collect();
+    assert_eq!(stdout, b"owner stdout");
+    assert_eq!(stderr, b"owner stderr");
+    let first = Caller::connect(slave.socket_path());
+    let second = Caller::connect(slave.socket_path());
+    let (first, second) = block_on(async move {
+        futures::join!(
+            first.exec_result_async(hex(84)),
+            second.exec_result_async(hex(84))
+        )
+    });
+    assert_eq!(first.unwrap(), retained);
+    assert_eq!(second.unwrap(), retained);
+}
+
+/// See the [background command guide](../../docs/guides/how-to-check-background-command-deadlines.md).
+#[test]
+fn background_result_reports_truncation_and_expiry() {
+    let slave = SlaveProcess::start("background-result-limit", None, 4);
+    let mut prepare = plain_prepare_work();
+    prepare.limits.background_result_max_bytes = 128;
+    prepare.limits.background_result_retention_ms = 1_000;
+    slave.prepare(&prepare);
+    let id = hex(86);
+    let mut request = exec_request(&id, &["/bin/sh", "-c", "printf '%01000d' 0; exit 9"]);
+    request.background = true;
+    let events = drain(
+        slave
+            .caller
+            .exec(request)
+            .expect("start background command"),
+    );
+    assert_eq!(stdout_of(&events).len(), 1_000);
+    assert_eq!(exit_of(&events), (Some(9), None));
+
+    let retained = slave
+        .caller
+        .exec_result(id.clone())
+        .expect("read retained result");
+    assert!(matches!(
+        retained.as_slice(),
+        [ExecResultEvent::Stdout { data }, ExecResultEvent::Finished {
+            code: Some(9), signal: None, timed_out: false, truncated: true,
+        }] if !data.is_empty() && data.len() <= 128
+    ));
+    wait_until(
+        || slave.caller.exec_result(id.clone()).unwrap() == [ExecResultEvent::Expired],
+        Duration::from_secs(5),
+    );
+}
+
+/// See the [background command guide](../../docs/guides/how-to-check-background-command-deadlines.md).
+#[test]
+fn background_result_retains_its_owner_through_a_new_host_connection() {
+    use foundation_connectrpc::Code;
+    use foundation_sandbox::shared::rpc::messages::ExecInputRequest;
+
+    use super::support::{plain_prepare, Caller};
+
+    let directory = TempDir::new("background-owner");
+    let slave = SlaveProcess::start("background-owner", None, 4);
+    slave.prepare(&plain_prepare(directory.path().to_str().unwrap()));
+    let id = hex(87);
+    let original = Caller::connect_owned(slave.socket_path(), "fixture-owner");
+    let mut request = exec_request(
+        &id,
+        &[
+            "/bin/sh",
+            "-c",
+            "while [ ! -f release ]; do sleep 0.05; done; printf 'owner only'; exit 16",
+        ],
+    );
+    request.background = true;
+    request.stdin = true;
+    let (_, stream) = super::support::take_events(original.exec(request).unwrap(), 1);
+    drop(stream);
+    drop(original);
+
+    let foreign = Caller::connect_owned(slave.socket_path(), "fixture-foreign");
+    assert_eq!(
+        foreign
+            .exec_result(id.clone())
+            .unwrap_err()
+            .current_context()
+            .code(),
+        Code::Unauthenticated
+    );
+    assert_eq!(
+        foreign
+            .exec_input(ExecInputRequest {
+                exec_id: id.clone(),
+                seq: 0,
+                data: b"x".to_vec(),
+                eof: false
+            })
+            .unwrap_err()
+            .current_context()
+            .code(),
+        Code::Unauthenticated
+    );
+    assert_eq!(
+        foreign
+            .exec_signal(ExecSignalRequest {
+                exec_id: id.clone(),
+                signal: libc::SIGKILL
+            })
+            .unwrap_err()
+            .current_context()
+            .code(),
+        Code::Unauthenticated
+    );
+
+    let owner = Caller::connect_owned(slave.socket_path(), "fixture-owner");
+    assert_eq!(
+        owner.exec_result(id.clone()).unwrap(),
+        [ExecResultEvent::Running]
+    );
+    std::fs::write(directory.join("release"), []).unwrap();
+    let mut events = Vec::new();
+    wait_until(
+        || {
+            events = owner.exec_result(id.clone()).unwrap();
+            matches!(events.last(), Some(ExecResultEvent::Finished { .. }))
+        },
+        Duration::from_secs(5),
+    );
+    assert_eq!(
+        events,
+        [
+            ExecResultEvent::Stdout {
+                data: b"owner only".to_vec()
+            },
+            ExecResultEvent::Finished {
+                code: Some(16),
+                signal: None,
+                timed_out: false,
+                truncated: false
+            },
+        ]
+    );
+    assert_eq!(
+        foreign
+            .exec_result(id.clone())
+            .unwrap_err()
+            .current_context()
+            .code(),
+        Code::Unauthenticated
+    );
+    assert_eq!(owner.exec_result(id.clone()).unwrap(), events);
+
+    drop(slave);
+    let replacement = SlaveProcess::start("background-owner-replacement", None, 4);
+    replacement.prepare(&plain_prepare_work());
+    let owner = Caller::connect_owned(replacement.socket_path(), "fixture-owner");
+    assert_eq!(
+        owner.exec_result(id).unwrap_err().current_context().code(),
+        Code::NotFound
+    );
 }
 
 /// An explicit cancellation uses the selected invocation in this guest.
@@ -439,6 +639,19 @@ fn background_cancellation_keeps_the_other_command_running() {
             .expect("the cancellation is accepted");
     }
     assert_eq!(exit_of(&drain(stream)), (None, Some(libc::SIGKILL)));
+    let result = slave
+        .caller
+        .exec_result(selected)
+        .expect("read the cancelled command result");
+    assert_eq!(
+        result.last(),
+        Some(&ExecResultEvent::Finished {
+            code: None,
+            signal: Some(libc::SIGKILL),
+            timed_out: false,
+            truncated: false,
+        }),
+    );
     wait_until(
         || !process_exists(selected_pid) && !process_exists(child_pid),
         Duration::from_secs(2),
