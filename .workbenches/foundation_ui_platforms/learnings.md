@@ -591,3 +591,9 @@ The fixtures now share the gallery opening steps. Only cases that require a spec
 A frame check reads the file size and verifies that Cancel removes the Share dialog body.
 The simulated keyboard check observes focus after Cancel, Close and Escape.
 The Explorer plan owns the gallery navigation workflow. Story 108 describes market prices.
+
+## Inspect browser frame application after a successful response
+
+The browser removes the old story before it applies the new catalog.
+An unsupported property can stop the replacement after the network request succeeds.
+Check expanded and collapsed state separately. Keep the slider available on web clients that support its properties.

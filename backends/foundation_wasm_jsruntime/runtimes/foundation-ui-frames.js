@@ -241,6 +241,11 @@ function applyProp(node, id, type, value) {
       if (node.tagName === "BUTTON") node.setAttribute("aria-pressed", String(v));
       break;
     case "INDETERMINATE": node.indeterminate = v; break;
+    case "EXPANDED": node.setAttribute("aria-expanded", String(v)); break;
+    case "RANGE_MIN": node.setAttribute("min", v); break;
+    case "RANGE_MAX": node.setAttribute("max", v); break;
+    case "RANGE_STEP": node.setAttribute("step", v); break;
+    case "SLIDER_SCALE": node.setAttribute("data-slider-scale", v); break;
     default: throw problem("UnknownOp");
   }
 }

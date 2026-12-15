@@ -107,6 +107,55 @@ test("a full view replaces only the receiving mount and disposes its old scope",
   assert.deepEqual(doc.body.children, [mount, sibling]);
   assert.deepEqual(reports, []);
 });
+test("full views expose expanded and collapsed controls to assistive technology", () => {
+  const {apply, doc, reader, registry, reports} = setup();
+  const mount = doc.createElement("section");
+  doc.body.appendChild(mount);
+  const expanded = (id, value) =>
+    operation("SetProp", id, wire.PropId.EXPANDED, wire.PropValue.Bool, new wire.BoolValueT(value));
+  const view = frame([
+    operation("Place", wire.PlacementKind.FullView, null, null, 20, [
+      operation("CreateNode", 20, wire.NodeKind.STACK),
+      operation("CreateNode", 21, wire.NodeKind.SELECT),
+      expanded(21, true),
+      operation("AppendChild", 20, 21),
+      operation("CreateNode", 22, wire.NodeKind.SELECT),
+      expanded(22, false),
+      operation("AppendChild", 20, 22),
+    ]),
+  ]);
+
+  reader.receive(view, {viewMount: mount});
+
+  assert.equal(mount.children[0], registry.get(20));
+  assert.equal(registry.get(21).getAttribute("aria-expanded"), "true");
+  assert.equal(registry.get(22).getAttribute("aria-expanded"), "false");
+  apply(expanded(21, false));
+  assert.equal(registry.get(21).getAttribute("aria-expanded"), "false");
+  assert.deepEqual(reports, []);
+});
+test("slider frames map the declared range to browser attributes", () => {
+  const {apply, registry, reports} = setup();
+  const property = (id, value) =>
+    operation("SetProp", 42, id, wire.PropValue.Text, new wire.TextValueT(value));
+  apply(
+    operation("CreateNode", 42, wire.NodeKind.SLIDER),
+    property(wire.PropId.RANGE_MIN, "25"),
+    property(wire.PropId.RANGE_MAX, "500"),
+    property(wire.PropId.RANGE_STEP, "5"),
+    property(wire.PropId.SLIDER_SCALE, "logarithmic"),
+    property(wire.PropId.VALUE, "50"),
+  );
+
+  const slider = registry.get(42);
+  assert.equal(slider.getAttribute("type"), "range");
+  assert.equal(slider.getAttribute("min"), "25");
+  assert.equal(slider.getAttribute("max"), "500");
+  assert.equal(slider.getAttribute("step"), "5");
+  assert.equal(slider.getAttribute("data-slider-scale"), "logarithmic");
+  assert.equal(slider.value, "50");
+  assert.deepEqual(reports, []);
+});
 test("selector placement resolves first and disposes removed scopes", () => {
   const {apply,registry,reports} = setup();
   const node = id=> operation("CreateNode",id,wire.NodeKind.TEXT);

@@ -423,6 +423,75 @@ async fn a_token_collision_never_evicts_the_existing_document() {
 }
 
 #[valtron_test]
+async fn catalog_panel_availability_follows_the_receiving_client() {
+    use foundation_ui_wire::vocab::VOCABULARY_VERSION;
+
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    for (surface, platform, version, slider_available, drawing_available) in [
+        (
+            MountSurface::Web,
+            Platform::Web,
+            VOCABULARY_VERSION,
+            true,
+            false,
+        ),
+        (MountSurface::Web, Platform::Web, 16, false, false),
+        (
+            MountSurface::Native,
+            Platform::Desktop,
+            VOCABULARY_VERSION,
+            true,
+            true,
+        ),
+        (MountSurface::Native, Platform::Desktop, 16, false, false),
+    ] {
+        let caps = ClientCaps {
+            vocabulary_version: version,
+            ..ClientCaps::native_current(platform)
+        };
+        let connection = Connection::stateless(caps, surface, 7);
+        let reply = server
+            .dispatch(&connection, "server:component_catalog", None)
+            .await;
+        let mut view = RefStore::new();
+        assert!(view.receive(&reply));
+        let snapshot: serde_json::Value = serde_json::from_str(&view.snapshot_json()).unwrap();
+        let nodes = snapshot["nodes"].as_array().unwrap();
+        let menu = nodes
+            .iter()
+            .find(|node| node["props"]["ID"] == "Menu")
+            .unwrap();
+        assert_eq!(menu["actions"]["TAP"], "server:select_explorer_panel");
+        for (panel, available) in [("Slider", slider_available), ("Icon", drawing_available)] {
+            let control = nodes.iter().find(|node| node["props"]["ID"] == panel);
+            let notice_id = format!("gallery-client-notice-{panel}");
+            let notice = nodes.iter().find(|node| node["props"]["ID"] == notice_id);
+            if available {
+                let control = control.unwrap_or_else(|| panic!("{panel} on {surface:?} {version}"));
+                assert_eq!(control["actions"]["TAP"], "server:select_explorer_panel");
+                assert!(notice.is_none(), "{panel} on {surface:?} {version}");
+            } else {
+                let notice = notice.unwrap_or_else(|| panic!("{panel} on {surface:?} {version}"));
+                assert_eq!(notice["text"], "Update this client to try this component.");
+                assert!(control.is_none(), "{panel} on {surface:?} {version}");
+            }
+        }
+        if slider_available {
+            assert!(
+                nodes.iter().any(|node| {
+                    node["props"]["ID"] == "gallery-slider-logarithmic"
+                        && node["props"]["RANGE_MAX"] == "400"
+                        && node["props"]["RANGE_MIN"] == "25"
+                        && node["props"]["RANGE_STEP"] == "5"
+                        && node["props"]["SLIDER_SCALE"] == "logarithmic"
+                }),
+                "Slider range on {surface:?} {version}"
+            );
+        }
+    }
+}
+
+#[valtron_test]
 async fn android_core_hello_enables_direction_in_server_action_frames() {
     let ctx = foundation_core::env::host();
     let core =

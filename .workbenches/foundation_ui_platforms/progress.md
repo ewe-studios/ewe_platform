@@ -744,3 +744,14 @@ The [Gallery](checks/explorer-test-migration/gallery-detail.md), [Message](check
 All 211 checks pass together on Mac. The replacements detect 352 incorrect observations.
 After retirement, 142 frame checks, 48 simulated desktop outcomes and ten integration checks pass.
 The desktop runner lists 2,904 tests. The inventory has 48 originals left, including 17 mixed cases.
+
+## Browser catalog return
+
+[Issue 2536](https://github.com/ewe-studios/ewe_platform/issues/2536) records the blank catalog after a language change.
+The browser now handles expanded state, range limits, step and slider scale.
+The Explorer shows its compatibility notice when the web host lacks drawing or viewport support.
+The [remaining browser work](https://github.com/ewe-studios/ewe_platform/issues/2537) affects Tabs, Tree, Chart and Icon.
+All 35 focused frame tests pass on Mac. Two controlled omissions fail at the expected assertions.
+The catalog availability check passes for web and desktop clients with vocabulary versions 16 and 18.
+The generated runtime check passes. Signed Chromium restores the catalog and keeps two documents independent.
+[Issue 2431](https://github.com/ewe-studios/ewe_platform/issues/2431) tracks a separate manifest failure in the broader JavaScript suite.
