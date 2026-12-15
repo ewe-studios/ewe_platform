@@ -1,8 +1,12 @@
 # Sandbox, artificial intelligence (AI) and agent remote procedure call (RPC) backlog
 
-15 December 2026 · master `ff0e58a2` · Open draft [#2361](https://github.com/ewe-studios/ewe_platform/pull/2361)
+15 December 2026 · Shared branch `integration/sandbox-agent-closure` · [Pull request #2492](https://github.com/ewe-studios/ewe_platform/pull/2492)
 
-This queue covers 238 tracked issues. GitHub lists 84 open and 154 closed.
+Use `$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream` for all Sandbox worker tasks.
+The [current assignments](../../.agentbench/sandbox-agent-closure/agents.json) take precedence over old worktree names and issue owners below.
+The queue and counts are a snapshot from the earlier handoff. Check GitHub for current issue states.
+
+The snapshot covers 238 tracked issues, with 84 open and 154 closed.
 Open issues by severity are 15 high, 39 medium, 29 low, and 1 unspecified.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
@@ -10,27 +14,30 @@ A report can describe an old failure. Check the current code before a repair.
 
 ## Resume on either machine
 
-Master contains [#2321](https://github.com/ewe-studios/ewe_platform/pull/2321). The integration branch for current work is `fix/2324-2329-follow-up`.
+1. Read the project rules and the [workbench](../sandbox-agent-closure/WORKBENCH.md).
+2. Check the current assignment, earlier checkpoints and pending files before editing.
+3. Keep the existing checkout and branch. Coordinate independent files with `storage_owner`.
+4. Use the configured Cargo storage and wait for its normal locks.
+5. Record the machine, revision, tests, results, blockers and next check.
+6. Send exact paths and evidence to `storage_owner`. Only this worker commits and pushes the integrated changes.
 
-1. Fetch master and the consolidated branch.
-2. Read this handoff from the consolidated branch. Use the assigned worker directory and read its progress record.
-3. Check local changes before you switch branches. Preserve any uncommitted evidence.
-4. Use the configured Cargo storage and its normal locks.
-5. Record the machine, revision, tests, results, blockers, and next check.
-6. Send verified worker commits to the integration owner for the follow-up branch. Verify the remote revision after integration.
-
-The Mac uses `.worktrees/closure-integration` for integration. Worker directories are under `.worktrees`.
-Dark Tower uses `~/Dev/ewe_platform` for the main checkout and `~/Dev/ewe-worktrees/release-producer` for package checks.
 Use Dark Tower EweStore for Linux and Windows builds and tests. Windows covers the client and installation.
 Use the Mac for native macOS, Apple Silicon, and required Mac container checks. Use Kiri only for Mac containers.
 Verify the Kiri context before launch. Avoid Docker writes while Dark Tower root storage is full.
 
 ```sh
-git fetch origin master fix/2324-2329-follow-up
-git show origin/fix/2324-2329-follow-up:.workbenches/resumables/sandbox-ai-rpc.progress.md
+cd "$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream"
+git fetch origin master integration/sandbox-agent-closure
+git show origin/integration/sandbox-agent-closure:.workbenches/resumables/sandbox-ai-rpc.progress.md
 ```
 
-## Current delivery and scope
+## Shared delivery
+
+Pull request #2492 combines the identity, deployment storage, Worker reader, authentication and coordination changes.
+The native deployment suite passes all 39 tests on macOS. The 17 selected Cargo metadata checks pass.
+See [current verification](../../specifications/100-sandbox-hosts-and-deployment/progress.md) for the scope and open acceptance checks.
+
+## Historical delivery before consolidation
 
 [Master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868) contains merged [#2321](https://github.com/ewe-studios/ewe_platform/pull/2321).
 Draft [#2361](https://github.com/ewe-studios/ewe_platform/pull/2361) contains accepted creation, restart recovery, and local named Cloudflare ownership checks.
@@ -103,51 +110,48 @@ The Mac uses per-worktree Cargo homes and targets on MacSSD.
 
 ## Restart the coordinator
 
-This shared handoff is the current source for issue counts, owners, approvals, and next actions.
+Read the live assignment register and current pull request before using the historical issue lists.
 Worker records and previous workbenches retain detailed evidence. Their old totals and approval labels can be stale.
 Read the [closure workbench](../sandbox-agent-closure/WORKBENCH.md), its goal and story records, and the relevant feature plan before work.
 
 Load the project `AGENTS.md` before running tasks. If the worktree has no shared guide, read `$HOME/Dev/ewe_platform/.agents/AGENTS.md`. Use this tracked handoff path.
-Start in an assigned worktree. The Mac main checkout has local work, last observed at `5081fc908`.
-Read both the working copy and its Git diff before using this record there.
-Use the assigned worker worktree for a handoff topic. Only `host_specs` integrates it into the shared draft.
+The coordinator keeps the live session in the main checkout. Workers use only the shared checkout below.
 
 ```sh
-cd "$HOME/Dev/ewe_platform/.worktrees/closure-integration"
+cd "$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream"
+test "$(git branch --show-current)" = integration/sandbox-agent-closure
 handoff=.workbenches/resumables/sandbox-ai-rpc.progress.md
 git status --short --branch
 git diff -- "$handoff"
 git diff --cached -- "$handoff"
 git fetch origin master
-gh pr view 2361 --json state,headRefName,headRefOid,baseRefOid,mergeable
+gh pr view 2492 --json state,headRefName,headRefOid,baseRefOid,mergeable
 git worktree list --porcelain
 ```
 
-If the draft is open, fetch its reported branch and compare the local and remote revisions.
+If the pull request is open, fetch its reported branch and compare the local and remote revisions.
 
 ```sh
-branch=fix/2324-2329-follow-up
+branch=integration/sandbox-agent-closure
 git fetch origin "$branch"
 git log --left-right --cherry-pick --oneline "origin/$branch...HEAD"
 git diff "origin/$branch" -- "$handoff"
 ```
 
 A difference is expected when someone has local notes. Inspect both versions and preserve unique changes.
-Compare the recorded base, local Git history, pending patches, and remote draft before switching branches.
-If the draft merged, verify the squash against freshly fetched master. Keep only commits with unique verified changes.
-The coordinator checks owner approvals and assigns one worker for each lane. Host worker `host_specs` is the sole integrator for the shared draft.
-The integrator starts the next approved draft from master in the existing integration worktree.
+Use the current branch for every handoff. Do not switch branches or start another checkout.
+The coordinator confirms approvals and assigns separate files. Only `storage_owner` writes to the shared branch.
 A listed role is an assignment and may have no running command or session.
 After an interruption, check the local status, remote revision, job state, and the last worker receipt.
 Ask each current worker for the exact source, tests, proof location, blocker, and next action.
 Collect the reports before restarting any command or assigning the same work.
-Push only the assigned topic by fast-forward. Verify the remote revision, pull request scope, and relevant checks.
+Use a fast-forward push to the shared branch. Verify the remote revision, pull request scope, and relevant checks.
 For a main checkout refresh, the owner can stage the remote text separately and combine it with the local file.
 A remote read or background check does not authorize changing the main checkout or merging.
 
-### Current and historical ownership
+### Historical ownership before #2492
 
-Mac paths below are relative to `$HOME/Dev/ewe_platform/.worktrees`. Linux scratch paths are on Dark Tower.
+The following table records earlier assignments. Do not resume work in these directories.
 Current remote references and readbacks take priority over the last known values in this table. The role records give detailed receipts for the same owner assignments.
 
 | Lane | Worktree and last known branch or revision | Start here and stop condition |
@@ -171,14 +175,15 @@ Read their evidence and apply the current machine rules before reusing their com
 
 ### Build and proof commands
 
-On Mac, run native checks from the assigned worktree. Read [the MacSSD storage guide](../../docs/build-storage.md).
+On Mac, run native checks from `.worktrees/sandbox-workstream`. Read [the MacSSD storage guide](../../docs/build-storage.md).
 The setup command prints the worktree Cargo home and links its target.
 The registry and Git caches are shared through symlinks. Each worktree keeps separate Cargo locks.
 Allow ordinary lock contention. Do not override the target path or move data while a build uses it.
 
 ```sh
-unset CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR
-storage_home=$(scripts/build-storage.sh setup) && export CARGO_HOME="$storage_home"
+cd "$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream"
+test "$(mise exec -- printenv CARGO_HOME)" = /Volumes/MacSSD/worktrees/sandbox-workstream/cache
+test "$(readlink target)" = /Volumes/MacSSD/worktrees/sandbox-workstream/target
 readlink target
 scripts/build-storage.sh status
 docker --context kiri version --format '{{.Server.Os}} {{.Server.Arch}} {{.Server.Version}}'
@@ -259,9 +264,9 @@ The owner approves a breaking public tool interface for #191. Pass Valtron conte
 For #931, require typed `SecretRef` objects with `worker_secret` names or `secrets_store` bindings. Reject string inputs and migrate callers and fixtures. Specification 83 owns implementation and verification.
 The sandbox image verification Task 02 is approved and complete. Master includes disk integration through #2240. The remaining checks cover cancellation and Windows output.
 
-## Ownership
+## Historical ownership of the 237-issue register
 
-The current register covers 237 issues. GitHub lists 85 open and 152 closed.
+The earlier register covers 237 issues. GitHub lists 85 open and 152 closed.
 The coordinator assigns work to the named worker. The host worker integrates reviewed changes.
 
 | Worker | Worktree | Responsibility |
@@ -273,7 +278,7 @@ The coordinator assigns work to the named worker. The host worker integrates rev
 | `sandbox-recovery` | `sandbox-recovery` | Firecracker restart recovery for #1580 and completed Linux private libkrun verification for #1828 |
 | `sandbox-cloudflare` | `sandbox-cloudflare` | Cloudflare capabilities #952 through #957 |
 
-### Next actions by worker
+### Earlier actions by worker
 
 - `host_specs` completes the approved #2076 producer checks and monitors the current aggregate Plan run.
 - `agent_specs` owns hosted Access for #2167 and #1784 and the Google Cloud gates #2362 and #2363.
@@ -285,8 +290,8 @@ The coordinator assigns work to the named worker. The host worker integrates rev
 ## Completion rules
 
 - Work only in the assigned worktree. Keep the main checkout free of worker edits.
-- Use a separate branch for handoff changes. Never push directly to master.
-- Use the follow-up branch for the next verified changes. Wait for owner approval before any merge.
+- Keep all handoffs on `integration/sandbox-agent-closure`. Never push directly to master.
+- Submit verified changes through #2492. Wait for owner approval before any merge.
 
 - Check high severity issues first within each related group. Use the current worker queues after the verified #1637 fix.
 - Coordinate shared source files before edits. Only the integration owner updates the shared branch.

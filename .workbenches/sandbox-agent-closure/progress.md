@@ -2,6 +2,12 @@
 
 ## Current delivery on 15 December 2026
 
+All Sandbox workers use `.worktrees/sandbox-workstream` on `integration/sandbox-agent-closure` for [#2492](https://github.com/ewe-studios/ewe_platform/pull/2492).
+The integration owner publishes verified changes from this checkout.
+The [assignment register](../../.agentbench/sandbox-agent-closure/agents.json) supersedes the historical worktree tables.
+The authentication update at `5e810cc12` and nested lock corrections at `a10e1050b` pass 17 locked metadata checks.
+The [personal deployment checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462) pass all 39 tests on macOS.
+
 ### Task 06 preset catalog for #2076
 
 The release workflow stages four disk archives and their checksums separately from the Worker archive.
@@ -146,7 +152,7 @@ That failure is outside the Sandbox scope and remains unchanged.
 At this readback, the protected environment had reviewer `influx6`, tag policy `agent_sandbox-v*`, no bypass, and no secret. The later approved staging push is recorded above.
 No further credential request or staging upload is authorized in this follow-up.
 
-The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
+### Historical assignments from the [earlier handoff](../resumables/sandbox-ai-rpc.progress.md)
 It tracks 238 issue records. GitHub lists 84 open and 154 closed.
 
 | Worker | Worktree | Responsibility |
@@ -164,7 +170,7 @@ Four locked metadata checks pass on the follow-up branch. The combined lockfile 
 The merged sandbox run passed 453 tests and failed the boundary scan because the importer used `block_on`. Candidate `446535b36` removes that wait and passes the boundary, importer, and registry tests. Keep #2260 open until the consolidated master gate passes.
 Agent commits `63af37471`, `8946beef5`, and `1b23e14ea` cover #931, #2262, #2264, and #2197. Windows run [49186095056](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056) passes 11 tests for #191. Issues #931, #191, #2006, #2196, #2197, #2262, and #2264 are closed on current master. #2131 is closed after exact master verification. #2132 remains open. #2226 passes its Android and Worker provider checks. Hosted two-owner acceptance remains open for #2167. Release `agent_sandbox-v0.0.10` remains a private draft.
 
-`host_specs` integrates in the existing Mac `closure-integration` worktree on `fix/2291-consolidated-follow-up`. The topic starts from master `673cf2719`.
+`host_specs` integrated in the former Mac `closure-integration` worktree on `fix/2291-consolidated-follow-up`. The topic starts from master `673cf2719`.
 The shared handoff owns the current assignment and issue state. This workbench keeps the lockfile cause and verification evidence.
 
 The owner orders `host_specs` to finish specification 77 before specification 99. `agent_specs` handles specification 83 before specification 92. `tower_checks` handles disk builder Task 02 before Task 100. These are ordered assignments, not active implementation claims.

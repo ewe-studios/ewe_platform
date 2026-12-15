@@ -2,9 +2,9 @@
 
 Workbench: sandbox-agent-closure
 
-**Worktree** `closure-integration`
+**Worktree** `sandbox-workstream`
 
-**Checkout path** `.worktrees/closure-integration`
+**Checkout path** `.worktrees/sandbox-workstream`
 
 **Shared branch** `integration/sandbox-agent-closure`
 
@@ -26,7 +26,7 @@ Own integration, shared files, commits and pushes. Verify each handoff before re
 
 ## 4 · active
 
-Own shared files and integration commits in closure-integration. Review the Cloudflare deployment changes after the readiness test passes.
+Own shared files and integration commits in sandbox-workstream. Review the Cloudflare deployment changes after the readiness test passes.
 
 Evidence: Local and remote integration branches contain 5e810cc12. The authentication commit preserves both progress entries.
 
@@ -35,3 +35,9 @@ Evidence: Local and remote integration branches contain 5e810cc12. The authentic
 Correct the nine nested Cargo locks after integration. Verify the dependency changes and repeat locked metadata checks.
 
 Evidence: The storage feature adds web-sys to foundation_db. All 11 locks retain the expected authentication versions.
+
+## 6 · active
+
+Commit the verified deployment changes and worker records in sandbox-workstream. Keep integration/sandbox-agent-closure as the shared branch.
+
+Evidence: Commit a10e1050b updates nine locks. All 17 metadata checks pass. The worktree move preserves all 11 deployment files.

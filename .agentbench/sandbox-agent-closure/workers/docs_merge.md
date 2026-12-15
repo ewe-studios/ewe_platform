@@ -2,9 +2,9 @@
 
 Workbench: sandbox-agent-closure
 
-**Worktree** `closure-integration`
+**Worktree** `sandbox-workstream`
 
-**Checkout path** `.worktrees/closure-integration`
+**Checkout path** `.worktrees/sandbox-workstream`
 
 ## Assignment
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 45,
+  "revision": 49,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -11,11 +11,11 @@
       "role": "worker",
       "assignment": "Own integration, shared files, commits and pushes. Verify each handoff before releasing separate files for parallel edits.",
       "status": "active",
-      "revision": 5,
+      "revision": 6,
       "resume_required": true,
       "pending": false,
       "history": [],
-      "worktree": ".worktrees/closure-integration",
+      "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
       "branch": "integration/sandbox-agent-closure",
       "agent_id": "01a27939-38e0-7a73-bf04-3eb8660947f9",
@@ -29,12 +29,12 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Finish Cloudflare identity and provisioning after the integration owner releases the sandbox files.",
-      "status": "active",
-      "revision": 7,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 8,
+      "resume_required": false,
       "pending": false,
       "history": [],
-      "worktree": ".worktrees/closure-integration",
+      "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
       "branch": "integration/sandbox-agent-closure",
       "agent_id": "01a26f59-5ec6-74e1-a070-743721b95aef",
@@ -53,7 +53,7 @@
       "resume_required": false,
       "pending": false,
       "history": [],
-      "worktree": ".worktrees/closure-integration",
+      "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
       "branch": "integration/sandbox-agent-closure",
       "agent_id": "01a26f57-5e61-7713-b57b-3305927f8f99",
@@ -79,7 +79,7 @@
           "resume_id": null
         }
       ],
-      "worktree": ".worktrees/closure-integration",
+      "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
       "branch": "integration/sandbox-agent-closure",
       "agent_id": "01a2799f-dd31-7943-a6bf-43fe9e982870",
@@ -105,7 +105,7 @@
           "resume_id": null
         }
       ],
-      "worktree": ".worktrees/closure-integration",
+      "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
       "branch": "integration/sandbox-agent-closure",
       "agent_id": "01a279a0-32f9-7062-95bc-fa06070ba862",
@@ -132,7 +132,7 @@
           "resume_id": null
         }
       ],
-      "worktree": ".worktrees/closure-integration",
+      "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
       "branch": "fix/2465-docs-reconcile",
       "agent_id": "01a279ae-0dfb-7983-9abc-3a115ce32215",
@@ -153,9 +153,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 10,
-    "last_event": 4,
-    "reviewed_through": 4,
+    "sequence": 11,
+    "last_event": 5,
+    "reviewed_through": 5,
     "remaining_work": "ready",
     "events": []
   },
@@ -166,7 +166,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 6,
+    "revision": 8,
     "resume_required": true,
     "pending": false,
     "history": [],

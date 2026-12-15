@@ -2,9 +2,9 @@
 
 Workbench: sandbox-agent-closure
 
-**Worktree** `closure-integration`
+**Worktree** `sandbox-workstream`
 
-**Checkout path** `.worktrees/closure-integration`
+**Checkout path** `.worktrees/sandbox-workstream`
 
 **Shared branch** `integration/sandbox-agent-closure`
 
@@ -41,3 +41,9 @@ The integration owner releases the direct Cloudflare command files for editing a
 Check the readiness test for the account, owner email and control plane. Keep the token format unchanged. Give verified changes to storage_owner.
 
 Evidence: The first deployment run passes 38 of 39 tests before the authentication update. The direct command tests pass.
+
+## 8 · completed
+
+The worker delivers the full identity readiness check and defers secret reads until authorization. Atomic creation and per-plane token isolation remain separate work.
+
+Evidence: All 39 deployment tests pass on macOS. The readiness test rejects a different owner before List.

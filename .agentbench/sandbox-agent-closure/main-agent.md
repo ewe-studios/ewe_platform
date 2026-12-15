@@ -31,8 +31,16 @@ The short documentation assignment ends at cafc9c324. Its merge with the identit
 
 ## 5 · active
 
-The owner requests one shared checkout and branch. Use closure-integration on integration/sandbox-agent-closure. The storage owner controls Git and shared files. Start parallel edits only for independent files after an explicit handoff. Keep the timer and main records in ewe_platform.
+The owner requests one shared checkout and branch. Use sandbox-workstream on integration/sandbox-agent-closure. The storage owner controls Git and shared files. Start parallel edits only for independent files after an explicit handoff. Keep the timer and main records in ewe_platform.
 
 ## 6 · active
 
-Coordinate from ewe_platform on master. All sandbox workers use .worktrees/closure-integration on integration/sandbox-agent-closure for pull request #2492. Only storage_owner writes to that branch. Commit 5e810cc12 contains all 38 authentication files. The coordinator removes sandbox-recovery and its build storage. Pull request #2473 has no conflicts at e4e81be73. The storage owner checks nine nested locks. The deployment worker checks the remaining readiness failure. Issue #2076 needs matching release inputs. Keep the token format unchanged. Run the external WireGuard check last.
+Coordinate from ewe_platform on master. All sandbox workers use .worktrees/sandbox-workstream on integration/sandbox-agent-closure for pull request #2492. Only storage_owner writes to that branch. Commit 5e810cc12 contains all 38 authentication files. The coordinator removes sandbox-recovery and its build storage. Pull request #2473 has no conflicts at e4e81be73. The storage owner checks nine nested locks. The deployment worker checks the remaining readiness failure. Issue #2076 needs matching release inputs. Keep the token format unchanged. Run the external WireGuard check last.
+
+## 7 · active
+
+The coordinator uses ewe_platform. The shared sandbox checkout is .worktrees/sandbox-workstream. Keep branch integration/sandbox-agent-closure for pull request #2492. MacSSD stores the target, cache and artifacts under /Volumes/MacSSD/worktrees/sandbox-workstream. The storage owner controls commits. Commit a10e1050b corrects nine locks. All 17 metadata checks pass.
+
+## 8 · active
+
+All 39 deployment tests pass on macOS. The integration owner publishes the verified files from sandbox-workstream. The branch remains integration/sandbox-agent-closure. Each worker record uses the new checkout path.
