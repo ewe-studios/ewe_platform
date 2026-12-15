@@ -597,3 +597,8 @@ The Explorer plan owns the gallery navigation workflow. Story 108 describes mark
 The browser removes the old story before it applies the new catalog.
 An unsupported property can stop the replacement after the network request succeeds.
 Check expanded and collapsed state separately. Keep the slider available on web clients that support its properties.
+
+## Compare card labels and story headings separately
+
+The card uses a short title. Opening the card displays a longer heading.
+The translation loop checks each string in its own location.

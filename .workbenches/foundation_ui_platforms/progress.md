@@ -755,3 +755,10 @@ All 35 focused frame tests pass on Mac. Two controlled omissions fail at the exp
 The catalog availability check passes for web and desktop clients with vocabulary versions 16 and 18.
 The generated runtime check passes. Signed Chromium restores the catalog and keeps two documents independent.
 [Issue 2431](https://github.com/ewe-studios/ewe_platform/issues/2431) tracks a separate manifest failure in the broader JavaScript suite.
+
+## Translated language cards
+
+[Issue 2538](https://github.com/ewe-studios/ewe_platform/issues/2538) records seven short card titles without translations.
+The catalog now supplies French, Japanese and Arabic titles. The detail headings keep their existing wording.
+Chromium passes the four-language traversal in Local and signed Server modes.
+The translated text still needs review by fluent readers.
