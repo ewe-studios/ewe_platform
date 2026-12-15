@@ -336,6 +336,7 @@ Catalog outcome. Select a nested item → breadcrumb updates. Collapse and reope
 **Desktop behavior, 15 December 2026.** All eight [Sidebar tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs) pass on macOS in local and signed server modes.
 The shared runner records seven passes in `reference-followup-sidebar-popover-focused.log`.
 The project check passes after the fix in `reference-followup-datatable-expanded-verification.log`.
+The focused repeat passes all eight tests together in 108.11 seconds. See `reference-followup-fresh-sidebar.log`, lines 3 to 222.
 See the [test results](../desktop-sidebar-review/progress.md) and [findings](../desktop-sidebar-review/learnings.md).
 
 - The disclosure control expands a group independently of selection until the user enables click to open.

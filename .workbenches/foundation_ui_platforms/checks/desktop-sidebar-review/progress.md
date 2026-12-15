@@ -9,7 +9,7 @@ Signed Server mode sends actions with signed view state to the server.
 
 ## Results
 
-All eight Sidebar tests pass across two runs. Each test runs in both delivery modes.
+All eight Sidebar tests pass together after the project button fix. Each test runs in both delivery modes.
 The shared logs are in `/Volumes/MacSSD/worktrees/ui-component-coverage/artefacts/review/detail-shell/`.
 Lines 341 to 391 of `reference-followup-next-panels-checkpoint.log` show all eight failures before implementation.
 
@@ -32,7 +32,14 @@ Lines 35 to 46 of `reference-followup-datatable-expanded-verification.log` show 
 The prompt rejects empty input. Cancel closes it. Create adds one atlas route. The user can return to atlas. Reset removes it.
 The two DataTable tests in that run fail separately.
 
+## Focused repeat
+
+[Commit 106346ccc](https://github.com/ewe-studios/ewe_platform/commit/106346ccc) contains the tested Sidebar changes.
+The shared macOS runner repeats all eight tests with the same executable as the second run.
+Lines 3 to 222 of `reference-followup-fresh-sidebar.log` show eight passes, zero failures and zero ignored tests in 108.11 seconds.
+The filter excludes 171 other tests.
+
 ## Remaining checks
 
-Repeat the eight tests together. Compare the light and dark captures at both widths.
+Compare the light and dark captures at both widths.
 Check the reference decorations and the About link before closing the visual review.
