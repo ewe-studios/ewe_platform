@@ -5,9 +5,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use foundation_context::Ctx;
-use foundation_deployment_cloudflare::deploy::wrangler::{
-    prepare_wrangler_output, WranglerOutputLimits,
-};
 use foundation_deployment_cloudflare::deploy::{
     DeployError, DeployFuture, DeploymentPlan, SecretSource, SecretStore,
 };
@@ -18,9 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::host_client::{HostEndpoint, HostName};
 use crate::native::deploy::CloudflareAccount;
 use crate::project_deploy::{DeploymentKey, FileRegistry, PersonalWorkerRequest, RegistryFiles};
-use crate::shared::{
-    ids::SandboxId, limits::SandboxLimits, personal_host::PersonalHostKey, Secret,
-};
+use crate::shared::{limits::SandboxLimits, personal_host::PersonalHostKey, Secret};
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -294,17 +289,6 @@ async fn provision(
         .ok_or_else(|| std::io::Error::other("CLOUDFLARE_API_TOKEN is required"))?;
     let secrets = Arc::new(ProjectSecrets::from_environment(&manifest.plan)?);
     let upload = root.canonicalize_path_async(manifest.worker_upload).await?;
-    let staging = format!(".personal-worker-{}", SandboxId::generate(ctx));
-    let stage = root
-        .create_staging_directory_async(staging.clone().into(), 0o700)
-        .await?;
-    let bundle = prepare_wrangler_output(
-        &upload,
-        &root.root().join(staging),
-        &manifest.plan,
-        WranglerOutputLimits::default(),
-    )
-    .await?;
     let registry = FileRegistry::new(ctx, manifest.project, root)?;
     let endpoint = registry
         .provision_personal_worker(
@@ -320,7 +304,7 @@ async fn provision(
                     token: provider_token,
                 },
                 plan: manifest.plan,
-                bundle,
+                worker_upload: upload,
                 secrets,
                 engine: DockerClient::connect_with_defaults()?,
                 http: crate::native::deploy::deployment_http_client(&limits),
@@ -328,7 +312,6 @@ async fn provision(
             },
         )
         .await?;
-    drop(stage);
     if let Some(known) = known {
         client.inspect_registration(&known).await?;
     } else if with_cf_access {
