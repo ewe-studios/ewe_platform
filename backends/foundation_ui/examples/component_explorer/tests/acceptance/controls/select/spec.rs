@@ -40,6 +40,14 @@ where
 
     #[scenario]
     #[valtron::test]
+    pub async fn my_confirmed_fruit_is_selected_when_i_reopen_the_list(&mut self) {
+        self.choices.given_i_have_confirmed_a_fruit().await;
+        self.choices.when_i_open_the_fruit_list().await;
+        self.choices.then_the_open_list_marks_my_fruit_as_selected();
+    }
+
+    #[scenario]
+    #[valtron::test]
     pub async fn a_locked_choice_stays_closed(&mut self) {
         self.choices.given_i_have_a_locked_choice().await;
         self.choices.when_i_try_to_open_the_locked_choice().await;

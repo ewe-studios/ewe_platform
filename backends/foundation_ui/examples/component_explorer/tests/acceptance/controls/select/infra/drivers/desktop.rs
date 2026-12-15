@@ -1,9 +1,14 @@
 //! Read the actual Select controls in the Explorer window.
 
-use super::super::super::protocol::{Action, Field, SelectProtocol, Selection};
+use std::{future::Future, pin::Pin};
+
+use foundation_ui::gpui::inspection::ElementCollection;
+use foundation_ui_native::infrastructure::testing::desktop::DesktopFormOptions;
+
+use super::super::super::protocol::{Action, Field, SelectProtocol, Selection, VisibleOption};
 use crate::infra::{
-    DesktopDriver, ElementRole, ElementSelector, Example, WindowObservation, WindowRequest,
-    WindowStep,
+    CheckboxState, DesktopDriver, ElementRole, ElementSelector, Example, WindowObservation,
+    WindowRequest, WindowStep,
 };
 
 fn selector(id: &str, role: ElementRole) -> ElementSelector {
@@ -36,12 +41,10 @@ fn steps(field: Field, action: &Action<'_>) -> Vec<WindowStep> {
     let base = prefix(field);
     match action {
         Action::Open | Action::TryLocked => vec![press(&format!("{base}-trigger"))],
-        Action::Search(query) => vec![
-            press(&format!("{base}-query")),
-            WindowStep::TypeText {
-                text: (*query).into(),
-            },
-        ],
+        Action::FocusSearch => vec![press(&format!("{base}-query"))],
+        Action::Search(query) => vec![WindowStep::TypeText {
+            text: (*query).into(),
+        }],
         Action::Choose(value) => vec![press(&format!("{base}-{}", value.to_lowercase()))],
         Action::EnterPhone(number) => vec![
             press("select-phone"),
@@ -56,80 +59,33 @@ fn steps(field: Field, action: &Action<'_>) -> Vec<WindowStep> {
     }
 }
 
-fn options(field: Field) -> &'static [&'static str] {
-    match field {
-        Field::Fruit => &[
-            "apple",
-            "pear",
-            "orange",
-            "banana",
-            "grape",
-            "pineapple",
-            "watermelon",
-            "avocado",
-        ],
-        Field::Country => &["ar", "ca"],
-        Field::Interface | Field::Compact => &["gpui", "iced"],
-        Field::Language => &["rust", "go", "cpp", "javascript"],
-        Field::Region => &["cn", "jp"],
-        Field::Locked => &["apple"],
-        Field::Empty => &[],
-    }
-}
-
-fn request(field: Field, action: Option<Action<'_>>) -> WindowRequest {
+fn request(field: Field, action: Option<&Action<'_>>) -> WindowRequest {
     use ElementRole::{Button, RadioButton, Text, TextField};
     let base = prefix(field);
     let mut request = WindowRequest {
         required: vec![selector(&format!("{base}-trigger"), Button)],
-        steps: action.as_ref().map_or_else(Vec::new, |a| steps(field, a)),
+        collect: [
+            ("", RadioButton),
+            ("query", TextField),
+            ("empty", Text),
+            ("group-", Text),
+        ]
+        .into_iter()
+        .map(|(suffix, role)| ElementCollection {
+            id_prefix: format!("{base}-{suffix}"),
+            role,
+        })
+        .collect(),
+        steps: action.map_or_else(Vec::new, |a| steps(field, a)),
         ..WindowRequest::default()
     };
-    let open = matches!(action, Some(Action::Open | Action::Search(_)));
-    if matches!(
-        field,
-        Field::Country | Field::Fruit | Field::Locked | Field::Language
-    ) {
-        let query = selector(&format!("{base}-query"), TextField);
-        if open {
-            request.required.push(query)
-        } else {
-            request.absent.push(query)
-        }
-    }
     if matches!(field, Field::Country | Field::Interface) {
         request
             .required
             .push(selector(&format!("{base}-summary"), Text));
     }
-    if matches!(action, Some(Action::EnterPhone(_) | Action::Choose(_)))
-        && matches!(field, Field::Region)
-    {
+    if matches!(field, Field::Region) {
         request.required.push(selector("select-phone", TextField));
-    }
-    if matches!(action, Some(Action::Search(_))) && matches!(field, Field::Country) {
-        request
-            .required
-            .push(selector("select-country-group-c-heading", Text));
-    }
-    if open && matches!(field, Field::Empty) {
-        request.required.push(selector("select-empty-empty", Text));
-    }
-    for key in options(field) {
-        let option = selector(&format!("{base}-{key}"), RadioButton);
-        let displayed = match action {
-            Some(Action::Open) => true,
-            Some(Action::Search(query)) => match field {
-                Field::Country => *key == "ca",
-                _ => key.contains(query),
-            },
-            _ => false,
-        };
-        if displayed {
-            request.required.push(option);
-        } else {
-            request.absent.push(option);
-        }
     }
     request
 }
@@ -139,11 +95,30 @@ fn read(field: Field, window: WindowObservation) -> Selection {
     let trigger = &window.elements[&format!("{base}-trigger")];
     let bounds = trigger.bounds.expect("Measure the current choice");
     let text = |id: &str| window.elements.get(id).map(|entry| entry.text.clone());
-    let results: Vec<_> = options(field)
+    let base_prefix = format!("{base}-");
+    let results: Vec<_> = window
+        .elements
         .iter()
-        .filter_map(|key| text(&format!("{base}-{key}")))
+        .filter(|(id, row)| {
+            id.starts_with(&base_prefix) && row.role == Some(ElementRole::RadioButton)
+        })
+        .map(|(_, row)| VisibleOption {
+            label: row.text.clone(),
+            selected: match row.state {
+                Some(CheckboxState::Checked) => Some(true),
+                Some(CheckboxState::Unchecked) => Some(false),
+                _ => None,
+            },
+            width: row.bounds.map(|bounds| bounds.width),
+        })
         .collect();
-    let empty = text("select-empty-empty");
+    let groups = window
+        .elements
+        .iter()
+        .filter(|(id, _)| id.starts_with(&format!("{base}-group-")) && id.ends_with("-heading"))
+        .map(|(_, heading)| heading.text.clone())
+        .collect();
+    let empty = text(&format!("{base}-empty"));
     let open = !results.is_empty()
         || empty.is_some()
         || window.elements.contains_key(&format!("{base}-query"));
@@ -152,12 +127,8 @@ fn read(field: Field, window: WindowObservation) -> Selection {
         open,
         width: bounds.width,
         height: bounds.height,
-        menu: window
-            .elements
-            .get("select-fruit-watermelon")
-            .and_then(|element| element.bounds)
-            .map(|bounds| (bounds.width, bounds.height)),
-        group: text("select-country-group-c-heading"),
+        enabled: trigger.enabled,
+        groups,
         results,
         empty,
         summary: text(&format!("{base}-summary")),
@@ -170,7 +141,52 @@ impl SelectProtocol for DesktopDriver {
         self.open_example(Example::Select).await;
         read(field, self.observe(request(field, None)).await)
     }
-    async fn act_and_observe(&mut self, field: Field, action: Action<'_>) -> Selection {
-        read(field, self.observe(request(field, Some(action))).await)
+    fn act_and_observe<'a>(
+        &'a mut self,
+        field: Field,
+        action: Action<'a>,
+    ) -> Pin<Box<dyn Future<Output = Selection> + Send + 'a>> {
+        Box::pin(async move {
+            let action_request = request(field, Some(&action));
+            let interval = DesktopFormOptions::default().interval;
+            if matches!(action, Action::TryLocked | Action::FocusSearch) {
+                return read(field, self.observe(action_request).await);
+            }
+            let before = self.observe(request(field, None)).await;
+            let after = self
+                .observe_until(action_request, interval, |after| {
+                    changed(field, &action, &before, after)
+                })
+                .await;
+            read(field, after)
+        })
+    }
+}
+
+// Wait for the product to publish an update before the scenario checks its value.
+fn changed(
+    field: Field,
+    action: &Action<'_>,
+    before: &WindowObservation,
+    after: &WindowObservation,
+) -> bool {
+    let trigger = format!("{}-trigger", prefix(field));
+    let before_trigger = &before.elements[&trigger];
+    let after_trigger = &after.elements[&trigger];
+    match action {
+        Action::Search(_) => !before.elements.keys().eq(after.elements.keys()),
+        Action::Open | Action::Choose(_) => {
+            !before.elements.keys().eq(after.elements.keys())
+                || before_trigger.text != after_trigger.text
+        }
+        Action::Clear | Action::Reset => before_trigger.text != after_trigger.text,
+        Action::Lock => before_trigger.enabled != after_trigger.enabled,
+        Action::Enlarge => {
+            before_trigger.bounds.map(|b| b.height) != after_trigger.bounds.map(|b| b.height)
+        }
+        Action::EnterPhone(_) => {
+            before.elements["select-phone"].text != after.elements["select-phone"].text
+        }
+        Action::TryLocked | Action::FocusSearch => false,
     }
 }

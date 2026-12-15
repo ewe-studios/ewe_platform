@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 136,
+  "revision": 140,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -962,9 +962,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Correct Select acceptance evidence for issue 2494 and identify any required shared observer changes.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1100,6 +1100,35 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "signed_select": {
+      "name": "signed_select",
+      "record": "workers/signed_select.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Investigate issue 2508 on Dark Tower. Compare signed Server input with Local and identify the first failed observation. No product changes.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/signed_select",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -1109,7 +1138,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 23,
+    "revision": 24,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1144,9 +1173,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 54,
-    "last_event": 22,
-    "reviewed_through": 22,
+    "sequence": 56,
+    "last_event": 23,
+    "reviewed_through": 23,
     "remaining_work": "ready",
     "events": []
   }

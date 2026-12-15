@@ -140,3 +140,7 @@ The shared observer supports Select and Tag evidence. Linux reports client geome
 ## 23 · active
 
 The catalog opens Button and Alert in both modes on Linux. Review the inventories and signed Select timeouts. Keep component changes on hold.
+
+## 24 · active
+
+Select checks the full collection and native state. Keep signed input under investigation. Independent inventory review continues.
