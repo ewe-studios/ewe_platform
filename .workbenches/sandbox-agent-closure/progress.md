@@ -630,3 +630,14 @@ The named test reports operator exit, reattachment to both guests, first guest s
 The sandbox step reports 469 passed and 0 failed.
 This is automated Linux AMD64 verification. The guide's manual commands were not run separately.
 Issue [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) remains open pending master verification.
+
+## Native acceptance after pull request 2361
+
+The [exact master sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566462/job/152195444757) passes both Firecracker restart tests and 469 tests in total.
+GitHub closes [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580). The downloaded demonstration still fails guest Domain Name System (DNS) under [#2428](https://github.com/ewe-studios/ewe_platform/issues/2428).
+
+The existing Dark Tower Windows guest verifies the version 0.0.10 rehearsal package.
+The Windows operator passes authenticated remote install check, signed enrollment, fresh List, Docker guest command, guest file check, and Stop.
+The native disk image suite passes 14 acceptance tests at master `b22af4aa4`, including the fractional timestamp before the Unix epoch.
+See the [Windows guide and evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification).
+The public current-package and physical-client checks remain open. The owner defers the offsite WireGuard repeat.

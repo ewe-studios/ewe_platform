@@ -3401,3 +3401,10 @@ The hosted test passes on source `dc27cde5182d2467da1f211872ab5bf4d7ffb612`.
 The guest reports readiness only after its listener returns the expected identity.
 The host allows startup retries for empty or failed replies, but it still rejects a wrong non-empty identity.
 The test log confirms both service replies after operator exit and after reattachment.
+
+## Check guest resolver selection on the published path
+
+The persistent Firecracker helper owns the network runtime for a published guest.
+The operator handle stores the proxy address. Its resolver accessor reads the local runtime field and returns no address on this path.
+Guest preparation then writes the supplied upstream resolver address into the guest.
+The downloaded demo reproduces a resolver failure on master. [#2428](https://github.com/ewe-studios/ewe_platform/issues/2428) tracks the repair.
