@@ -230,6 +230,7 @@ async fn provision(
             std::io::Error::other("the project plan selects another Cloudflare account").into(),
         );
     }
+    let explicit_alias = alias.is_some();
     let name = match alias {
         Some(alias) => alias,
         None => host.name().parse::<HostName>()?,
@@ -240,18 +241,21 @@ async fn provision(
     let key = DeploymentKey::new(manifest.project.clone(), host.name().to_owned())?;
     let limits = limits.for_cloudflare();
     let client = super::hosts::client(ctx, &limits).await?;
-    let known =
-        client
-            .personal_hosts(&host)
-            .await?
-            .into_iter()
-            .find(|registered| match &registered.registration.endpoint {
-                HostEndpoint::CloudflarePersonal { session, .. } => {
-                    session.signed_in_email == host.owner()
-                }
-                HostEndpoint::CloudflareToken { .. } => true,
-                _ => false,
-            });
+    let mut matching = client
+        .personal_hosts(&host)
+        .await?
+        .into_iter()
+        .filter(|registered| match &registered.registration.endpoint {
+            HostEndpoint::CloudflarePersonal { session, .. } => {
+                session.signed_in_email == host.owner()
+            }
+            HostEndpoint::CloudflareToken { .. } => true,
+            _ => false,
+        });
+    let known = matching.next();
+    if matching.next().is_some() {
+        return Err(crate::host_client::NamedHostError::AmbiguousHost { name }.into());
+    }
     if known.as_ref().is_some_and(|entry| {
         matches!(
             entry.registration.endpoint,
@@ -262,17 +266,21 @@ async fn provision(
             std::io::Error::other("the saved plane uses a different authentication mode").into(),
         );
     }
+    if explicit_alias
+        && known
+            .as_ref()
+            .is_some_and(|entry| entry.registration.name != name)
+    {
+        return Err(
+            std::io::Error::other("this plane already has a different saved host alias").into(),
+        );
+    }
     let expected_endpoint = known
         .as_ref()
         .and_then(|entry| entry.registration.endpoint.personal_plane())
         .map(|(_, url)| url);
     match client.registration(&name).await {
-        Ok(record)
-            if record
-                .registration
-                .endpoint
-                .personal_plane()
-                .is_some_and(|(key, _)| key == &host) => {}
+        Ok(record) if known.as_ref() == Some(&record) => {}
         Ok(_) => {
             return Err(std::io::Error::other("this host alias belongs to another plane").into())
         }

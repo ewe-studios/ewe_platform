@@ -432,6 +432,86 @@ fn personal_cloudflare_create_requires_an_owner_email_in_both_modes() {
 
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 #[test]
+fn personal_creation_rejects_a_different_alias_before_provider_access() {
+    use foundation_context::Ctx;
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::host_client::{
+        FileHostRegistry, HostEndpoint, HostIdentity, HostRegistration, HostRegistry,
+        RegisteredHost,
+    };
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+
+    let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    let project = root.path().join("deploy/cf");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("personal.toml"),
+        r#"
+project = "fixture"
+access_team = "fixture"
+worker_upload = "unused.bin"
+[plan]
+bindings = []
+migrations = []
+containers = []
+routes = []
+secrets = []
+[plan.worker]
+name = "fixture"
+main = "index.js"
+compatibility_date = "2026-05-12"
+"#,
+    )
+    .unwrap();
+    let ctx = Ctx::host();
+    let files = NativeFs::new(root.path()).unwrap();
+    let registry = FileHostRegistry::new(&ctx, files);
+    let account = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let owner = "alice@example.test";
+    let host = PersonalHostKey::new(account, owner, "dev").unwrap();
+    crate::pool::block_on(registry.insert_host(RegisteredHost {
+        registration: HostRegistration {
+            name: "saved-dev".parse().unwrap(),
+            endpoint: HostEndpoint::CloudflareToken {
+                url: "https://dev.example.test".into(),
+                host,
+            },
+            credential: "unused".into(),
+        },
+        identity: HostIdentity::new([7; 32]),
+    }))
+    .unwrap();
+
+    let output = Command::new(UNIFIED)
+        .args([
+            "create",
+            "cloudflare",
+            "--name",
+            "dev",
+            "--host",
+            "different-dev",
+            "--email",
+            owner,
+            "--account-id",
+            account,
+            "--project-root",
+        ])
+        .arg(root.path())
+        .env("EWE_SANDBOX_CONFIG_DIR", root.path())
+        .env("EWE_SANDBOX_REGISTRY_DIR", root.path())
+        .env_remove("CLOUDFLARE_API_TOKEN")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(125));
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        error.contains("already has a different saved host alias"),
+        "{error}"
+    );
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
 fn cloudflare_access_is_opt_in_for_create_and_registration() {
     use clap::Parser as _;
     use foundation_sandbox::cli::sandbox::SandboxCli;

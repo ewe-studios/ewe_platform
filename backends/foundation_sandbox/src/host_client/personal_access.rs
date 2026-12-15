@@ -161,12 +161,19 @@ impl ManagedAccessCredentials {
             url: url.clone(),
             session: session.clone(),
         };
-        let mut registrations = registry.personal_hosts(&session.host).await?.into_iter();
-        if let Some(previous) = registrations.find(|record| {
-            matches!(&record.registration.endpoint,
+        let mut registrations = registry
+            .personal_hosts(&session.host)
+            .await?
+            .into_iter()
+            .filter(|record| {
+                matches!(&record.registration.endpoint,
                 HostEndpoint::CloudflarePersonal { session: known, .. }
                     if known.signed_in_email == session.signed_in_email)
-        }) {
+            });
+        if let Some(previous) = registrations.next() {
+            if registrations.next().is_some() {
+                return Err(NamedHostError::AmbiguousHost { name });
+            }
             if previous.identity != identity
                 || previous.registration.name != name
                 || previous.registration.endpoint != endpoint
