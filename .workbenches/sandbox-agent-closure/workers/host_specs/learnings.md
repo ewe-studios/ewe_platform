@@ -10,6 +10,7 @@ Gate the enum variant, iterator, and match arm with the `images` feature. This k
 The accepted-create label is used only by code gated to WebAssembly or `testing`. Apply the same gate to the constant so the Cloudflare-only profile remains clean.
 An exhaustive Clippy profile can reveal a later feature failure after an earlier one is fixed. Record each feature combination and keep separate issues for unrelated failures.
 Run each exact feature profile after the fix. A single default profile does not cover the deployment, Worker, Firecracker, and Docker test configurations.
+The private firmware helper needs a fallible return only when the control runtime can report missing installed firmware. Gate the helper and its callers with those features. Use `None` directly in other feature sets. This keeps runtime errors and avoids an unnecessary `Result` in the `libkrun`-only build.
 
 ## Sandbox 0.0.10 release candidate
 
