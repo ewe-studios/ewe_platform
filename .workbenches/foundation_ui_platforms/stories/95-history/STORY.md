@@ -67,6 +67,9 @@ Both changes return in their original order. For the negative example, Redo cann
 
 [Check the written coverage](checks/01-coverage/check.md) · [Source evidence](research/01-source.md)
 
+[02 Visual reference](checks/02-visual-reference/check.md) runs after-feature.
+Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify the expected appearance.
+
 ## Authority and boundaries
 
 [Goal](../../GOAL.md) · [Reference examples](../../checks/explorer-coverage/08-messages.md#editor)

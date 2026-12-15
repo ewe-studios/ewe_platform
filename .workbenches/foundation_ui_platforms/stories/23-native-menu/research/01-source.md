@@ -18,4 +18,6 @@ The Kit gallery registers [NativeMenuStory](https://github.com/longbridge/gpui-k
 
 ## Reference images
 
-- [Kit capture, light 47-nativemenu](../../../design/explorer-review/reference/light/47-nativemenu.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/47-nativemenu.jpg)

@@ -58,7 +58,7 @@ The invalid input check calls the writer directly. All other DataTable checks us
 
 ## Open checks
 
-- [ ] Compare new captures at both widths in light and dark themes. The [wide](../../design/explorer-review/foundation/1320x1000-light/components/DataTable.png) and [narrow](../../design/explorer-review/foundation/640x760-light/components/DataTable.png) images predate this change.
+- [ ] Compare both widths with the [Kit table](../../design/explorer-review/reference/light/20-datatable.jpg). Record missing theme evidence separately.
 - [ ] Check spoken announcements, ellipsis, group spans, right and left fixed columns and stock cell labels with a screen reader.
 - [ ] Check measured column fitting, pointer dragging, symbol and change sorting, double clicks and all context size choices.
 - [ ] Compare timed refresh, loading indicators, generated quote colors, numeric precision and export of the largest data set.

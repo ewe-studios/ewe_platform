@@ -6,11 +6,7 @@ The Kit gallery registers [SettingsStory](https://github.com/longbridge/gpui-kit
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, dark 62-settings](../../../design/explorer-review/reference/dark/62-settings.jpg)
-
-[Kit capture, light 62-settings-page2](../../../design/explorer-review/reference/light/62-settings-page2.jpg)
-
-[Kit capture, light 62-settings](../../../design/explorer-review/reference/light/62-settings.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

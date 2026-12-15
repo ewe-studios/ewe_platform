@@ -30,4 +30,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 This example shares `ChartStory`. Kit has no separate AreaChart registration. Compare Visitors, Active Users, Sessions, Revenue vs Last Year and Intraday Price. Check both years in the gradient example.
 
-[1320x1000-dark Chart-area-stacked](../../../design/explorer-review/reference-followup/1320x1000-dark/components/Chart-area-stacked.png) · [640x760-light Chart-area-stacked](../../../design/explorer-review/reference-followup/640x760-light/components/Chart-area-stacked.png)
+[Kit visual references](../research/01-source.md#reference-images)

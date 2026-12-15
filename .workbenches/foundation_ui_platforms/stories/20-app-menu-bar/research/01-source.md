@@ -18,4 +18,5 @@ The gallery application uses the shared menu bar in the [Kit example](https://gi
 
 ## Reference images
 
-- [Kit capture, light 43-menu](../../../design/explorer-review/reference/light/43-menu.jpg)
+Shared example in the gallery shell. No dedicated Kit capture exists for this story.
+The available captures omit the application menu bar and the open Edit menu.

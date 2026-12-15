@@ -18,5 +18,7 @@ The Kit gallery registers [ComboboxStory](https://github.com/longbridge/gpui-kit
 
 ## Reference images
 
-- [Kit capture, light 18-combobox-page2](../../../design/explorer-review/reference/light/18-combobox-page2.jpg)
-- [Kit capture, light 18-combobox](../../../design/explorer-review/reference/light/18-combobox.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/18-combobox.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/18-combobox-page2.jpg)

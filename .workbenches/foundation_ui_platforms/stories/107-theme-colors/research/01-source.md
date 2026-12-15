@@ -18,8 +18,11 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-[1320x1000-light ThemeColors](../../../design/explorer-review/foundation/1320x1000-light/components/ThemeColors.png) · [640x760-light ThemeColors](../../../design/explorer-review/foundation/640x760-light/components/ThemeColors.png)
+These Kit captures show the panel layout and visible states.
 
-These images show existing layouts. They do not establish acceptance.
+- [Light Kit capture](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page2.jpg)
+- [Light Kit capture continuation 3](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page3.jpg)
+- [Light Kit capture continuation 4](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page4.jpg)
 
 [Story](../STORY.md)

@@ -6,7 +6,7 @@ The Kit gallery registers [KbdStory](https://github.com/longbridge/gpui-kit/blob
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 38-kbd](../../../design/explorer-review/reference/light/38-kbd.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

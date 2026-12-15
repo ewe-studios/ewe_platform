@@ -30,4 +30,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 This example shares `ChartStory`. Kit has no separate Plot registration. Plot supplies the scale and guide for the shared example. Map 1 and 3 to 100 and 0 respectively. Compare the moving guide with the monthly revenue reading.
 
-[1320x1000-dark Chart](../../../design/explorer-review/foundation/1320x1000-dark/components/Chart.png) · [640x760-light Chart](../../../design/explorer-review/reference-followup/640x760-light/components/Chart.png)
+[Kit visual references](../research/01-source.md#reference-images)

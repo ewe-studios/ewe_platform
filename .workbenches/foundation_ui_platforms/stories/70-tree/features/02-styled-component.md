@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Select the file.
@@ -33,10 +31,8 @@ Rule: The file has the selection mark and remains indented below its parent
     Then The file has the selection mark and remains indented below its parent
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 83-tree](../../../design/explorer-review/reference/light/83-tree.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

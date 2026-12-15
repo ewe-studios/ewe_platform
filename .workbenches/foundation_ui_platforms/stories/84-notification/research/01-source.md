@@ -15,8 +15,6 @@ The Foundation outcome concerns the task key and its active notice. The example 
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#notification) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 48-notification-page2](../../../design/explorer-review/reference/light/48-notification-page2.jpg) · [light 48-notification](../../../design/explorer-review/reference/light/48-notification.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? Two notices appear with separate task labels.
@@ -25,5 +23,12 @@ What does the image establish? It shows the Notification layout. It cannot estab
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/48-notification.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/48-notification-page2.jpg)
 
 [Story](../STORY.md)

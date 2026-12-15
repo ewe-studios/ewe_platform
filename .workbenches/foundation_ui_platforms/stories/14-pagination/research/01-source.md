@@ -18,4 +18,6 @@ The Kit gallery registers [PaginationStory](https://github.com/longbridge/gpui-k
 
 ## Reference images
 
-- [Kit capture, light 51-pagination](../../../design/explorer-review/reference/light/51-pagination.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/51-pagination.jpg)

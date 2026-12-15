@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Change from left-to-right to right-to-left.
@@ -33,10 +31,8 @@ Rule: Start padding moves to the right and the chevron points left
     Then Start padding moves to the right and the chevron points left
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 40-layout-direction](../../../design/explorer-review/reference/light/40-layout-direction.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

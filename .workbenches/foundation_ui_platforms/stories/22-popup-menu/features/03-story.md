@@ -6,7 +6,7 @@ The [MenuStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d061
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 43-menu](../../../design/explorer-review/reference/light/43-menu.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 See the [related gallery story](../../19-menu/STORY.md).
 

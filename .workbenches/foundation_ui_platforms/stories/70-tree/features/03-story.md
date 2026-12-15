@@ -58,4 +58,4 @@ Rule: Its descendant rows disappear from the visible list
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 83-tree](../../../design/explorer-review/reference/light/83-tree.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

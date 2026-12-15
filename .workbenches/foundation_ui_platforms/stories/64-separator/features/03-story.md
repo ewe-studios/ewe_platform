@@ -52,4 +52,4 @@ Rule: The solid line is continuous and the dashed line has repeated gaps
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 61-separator](../../../design/explorer-review/reference/light/61-separator.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

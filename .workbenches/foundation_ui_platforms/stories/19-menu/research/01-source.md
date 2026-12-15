@@ -18,4 +18,6 @@ The Kit gallery registers [MenuStory](https://github.com/longbridge/gpui-kit/blo
 
 ## Reference images
 
-- [Kit capture, light 43-menu](../../../design/explorer-review/reference/light/43-menu.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/43-menu.jpg)

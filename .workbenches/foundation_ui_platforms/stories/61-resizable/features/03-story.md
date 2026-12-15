@@ -53,4 +53,4 @@ Rule: The right pane measures 80 pixels
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 57-resizable](../../../design/explorer-review/reference/light/57-resizable.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

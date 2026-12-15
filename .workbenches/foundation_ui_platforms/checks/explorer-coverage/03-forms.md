@@ -23,8 +23,8 @@ The [signed desktop revision](https://github.com/ewe-studios/ewe_platform/commit
 The [Calendar record](../explorer-calendar/progress.md#inline-layout) identifies the Local and signed Server results.
 The latest [recurring-date test](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L831) also passes the Friday to Monday and Monday to Friday keyboard checks in both modes.
 
-See the [wide light capture](../../design/explorer-review/foundation/1320x1000-light/components/Calendar.png), [narrow light capture](../../design/explorer-review/foundation/640x760-light/components/Calendar.png), [wide dark capture](../../design/explorer-review/foundation/1320x1000-dark/components/Calendar.png), and [narrow dark capture](../../design/explorer-review/foundation/640x760-dark/components/Calendar.png).
-The [three-month and disabled-date view](../../design/explorer-review/foundation/1320x1000-light/components/Calendar-scrolled.png) and [end of the narrow page](../../design/explorer-review/foundation/640x760-light/components/Calendar-end.png) show the lower examples.
+Compare the result with the [Kit Calendar](../../design/explorer-review/reference/light/11-calendar.jpg).
+The earlier Foundation run shows the lower examples. It does not set the expected appearance.
 The capture files are in [signed commit 26a1836ea](https://github.com/ewe-studios/ewe_platform/commit/26a1836ea578c2a58eb937a88e35802fd7984798).
 
 - [x] **Single month** (Verified local evidence). Select a valid date in a standalone one-month calendar. Verify selection, reset, focus and Back. [Passing single-month test](https://github.com/ewe-studios/ewe_platform/blob/428342b6c0b55fe3a073c70ad04f61d7e0e057c5/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L717-L747). [calendar_story.rs:66](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L66-L69)

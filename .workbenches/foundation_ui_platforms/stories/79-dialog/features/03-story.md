@@ -44,7 +44,7 @@ Check all scenarios against their stated results. Record any difference before v
 
 [Story](../STORY.md) · [Proposed plan](../plans/03-story.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
 
-[dark 23-dialog-open](../../../design/explorer-review/reference/dark/23-dialog-open.jpg) · [dark 23-dialog](../../../design/explorer-review/reference/dark/23-dialog.jpg) · [light 23-dialog-page2](../../../design/explorer-review/reference/light/23-dialog-page2.jpg) · [light 23-dialog](../../../design/explorer-review/reference/light/23-dialog.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Named acceptance checks
 

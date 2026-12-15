@@ -66,6 +66,9 @@ I see that only the vertical Three control emits its action.
 | --- | --- | --- | --- |
 | 01 | [Coverage](checks/01-coverage/check.md) | during-writing | Check records and source links. |
 
+[02 Visual reference](checks/02-visual-reference/check.md) runs after-feature.
+Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify the expected appearance.
+
 ## Authority and boundaries
 
 I own my input choices. The control reports the result.

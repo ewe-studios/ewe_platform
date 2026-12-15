@@ -17,5 +17,8 @@ The gallery registers [BreadcrumbStory](https://github.com/longbridge/gpui-kit/b
 - **What else should the check observe?** Activating a segment without a callback leaves the selection unchanged.
 - **What is the record status?** These source observations support proposed checks.
 
-- [08-breadcrumb](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)
-- [Breadcrumb](../../../design/explorer-review/foundation/1320x1000-light/components/Breadcrumb.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)

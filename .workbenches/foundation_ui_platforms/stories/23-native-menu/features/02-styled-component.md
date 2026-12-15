@@ -6,7 +6,7 @@ The themed control shows the Native Menu state with the active theme.
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 47-nativemenu](../../../design/explorer-review/reference/light/47-nativemenu.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

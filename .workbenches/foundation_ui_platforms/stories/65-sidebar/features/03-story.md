@@ -62,4 +62,4 @@ Rule: The same primary destination is selected after reopening
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 66-sidebar](../../../design/explorer-review/reference/light/66-sidebar.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

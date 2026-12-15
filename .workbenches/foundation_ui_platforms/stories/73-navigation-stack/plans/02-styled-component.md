@@ -8,8 +8,9 @@ Status: proposed.
 2. Inspect the view after the transition completes.
 3. Verify the result. Photos is the only visible page.
 
-
 ## Implementation plan
 
 Render the configured variant. Compare the visible result in light and dark themes.
 Record the scenario evidence against [the feature](../features/02-styled-component.md).
+
+[Kit visual references](../research/01-source.md#reference-images)

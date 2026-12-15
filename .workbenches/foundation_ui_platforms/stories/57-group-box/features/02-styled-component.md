@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Render both groups.
@@ -33,10 +31,8 @@ Rule: Only the outlined fixture has a visible outline and both keep their headin
     Then Only the outlined fixture has a visible outline and both keep their headings
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 32-groupbox](../../../design/explorer-review/reference/light/32-groupbox.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

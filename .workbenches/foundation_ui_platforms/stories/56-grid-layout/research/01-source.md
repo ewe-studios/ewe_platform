@@ -17,5 +17,8 @@ The gallery registers [GridLayoutStory](https://github.com/longbridge/gpui-kit/b
 - **What else should the check observe?** Turning Editable off prevents the same drag from moving the card.
 - **What is the record status?** These source observations support proposed checks.
 
-- [31-gridlayout](../../../design/explorer-review/reference/light/31-gridlayout.jpg)
-- [GridLayout](../../../design/explorer-review/foundation/1320x1000-light/components/GridLayout.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/31-gridlayout.jpg)

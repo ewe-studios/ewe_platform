@@ -17,5 +17,8 @@ The gallery registers [CollapsibleStory](https://github.com/longbridge/gpui-kit/
 - **What else should the check observe?** Closing the group hides its options and preserves their values.
 - **What is the record status?** These source observations support proposed checks.
 
-- [16-collapsible](../../../design/explorer-review/reference/light/16-collapsible.jpg)
-- [Collapsible](../../../design/explorer-review/foundation/1320x1000-light/components/Collapsible.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/16-collapsible.jpg)

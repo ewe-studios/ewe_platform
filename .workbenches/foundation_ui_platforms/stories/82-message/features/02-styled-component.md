@@ -44,4 +44,4 @@ Check all scenarios against their stated results. Record any difference before v
 
 [Story](../STORY.md) · [Proposed plan](../plans/02-styled-component.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
 
-[dark 45-message](../../../design/explorer-review/reference/dark/45-message.jpg) · [light 45-message-page2](../../../design/explorer-review/reference/light/45-message-page2.jpg) · [light 45-message](../../../design/explorer-review/reference/light/45-message.jpg)
+[Kit visual references](../research/01-source.md#reference-images)

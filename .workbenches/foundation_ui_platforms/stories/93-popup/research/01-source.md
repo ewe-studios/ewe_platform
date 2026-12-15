@@ -16,8 +16,6 @@ The Foundation outcome concerns the anchor and the available window area. The ex
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#popover) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 52-popover](../../../design/explorer-review/reference/light/52-popover.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The panel adjusts its position and its commands remain reachable.
@@ -26,5 +24,12 @@ What does the image establish? It shows the Popover layout. It cannot establish 
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+Shared example in the Popover. No dedicated Kit capture exists for this story.
+The Boundary section shows the popup triggers in separate panes.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/52-popover.jpg)
 
 [Story](../STORY.md)

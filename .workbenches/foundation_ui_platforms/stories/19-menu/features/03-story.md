@@ -6,7 +6,7 @@ The Kit gallery registers [MenuStory](https://github.com/longbridge/gpui-kit/blo
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 43-menu](../../../design/explorer-review/reference/light/43-menu.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

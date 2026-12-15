@@ -16,3 +16,10 @@ The Kit gallery has no dedicated TitleBar registration. Use the [gallery shell](
 - **What should the example show?** The window moves and its title stays visible.
 - **What else should the check observe?** A drag that starts on a title-bar action does not move the window.
 - **What is the record status?** These source observations support proposed checks.
+
+## Reference images
+
+Shared example in the gallery shell. No dedicated Kit capture exists for this story.
+The Introduction capture shows the gallery title bar. Verify dragging separately.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/01-introduction.jpg)

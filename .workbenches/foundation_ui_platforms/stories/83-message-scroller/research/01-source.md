@@ -15,8 +15,6 @@ The Foundation outcome concerns the conversation and its visible row. The exampl
 
 [Example inventory](../../../checks/explorer-coverage/08-messages.md#messagescroller) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 46-messagescroller-page2](../../../design/explorer-review/reference/light/46-messagescroller-page2.jpg) · [light 46-messagescroller](../../../design/explorer-review/reference/light/46-messagescroller.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The view follows the growing response at the end.
@@ -25,5 +23,12 @@ What does the image establish? It shows the MessageScroller layout. It cannot es
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/46-messagescroller.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/46-messagescroller-page2.jpg)
 
 [Story](../STORY.md)

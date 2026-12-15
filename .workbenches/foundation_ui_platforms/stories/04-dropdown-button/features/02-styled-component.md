@@ -6,7 +6,7 @@ The themed control shows the Dropdown Button state with the active theme.
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 26-dropdownbutton](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

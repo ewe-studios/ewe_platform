@@ -16,3 +16,8 @@ The Kit gallery has no dedicated WindowBorder registration. Use the [shared desk
 - **What should the example show?** The tiled edge loses its outer inset.
 - **What else should the check observe?** Check only the edges the platform exposes to the application.
 - **What is the record status?** These source observations support proposed checks.
+
+## Reference images
+
+Shared example in the desktop window frame. No dedicated Kit capture exists for this story.
+The available captures omit the window border in the tiled or resize states.

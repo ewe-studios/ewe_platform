@@ -6,9 +6,7 @@ The themed control shows the Slider state with the active theme.
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 68-slider-page2](../../../design/explorer-review/reference/light/68-slider-page2.jpg)
-
-[Kit capture, light 68-slider](../../../design/explorer-review/reference/light/68-slider.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

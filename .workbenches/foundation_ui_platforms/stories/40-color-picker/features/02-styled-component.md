@@ -38,3 +38,5 @@ I1. Only a selection changes the committed color.
 ## Verification
 
 Render the case with the configured theme. Compare the output and inspect the accessibility tree where the case specifies it. See the [proposed plan](../plans/02-styled-component.md).
+
+[Kit visual references](../research/01-source.md#reference-images)

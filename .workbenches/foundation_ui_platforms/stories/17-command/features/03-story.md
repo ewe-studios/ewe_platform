@@ -6,9 +6,7 @@ The Kit gallery registers [CommandStory](https://github.com/longbridge/gpui-kit/
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 19-command-page2](../../../design/explorer-review/reference/light/19-command-page2.jpg)
-
-[Kit capture, light 19-command](../../../design/explorer-review/reference/light/19-command.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

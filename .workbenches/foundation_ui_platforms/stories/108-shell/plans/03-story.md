@@ -32,4 +32,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Kit registers `ShellStory` for this panel. Use the desktop gallery only. Compare Off, both quote rates and repaint alone. Repainting alone must not change prices. Compare the Rust and JavaScript boards.
 
-[1320x1000-light Shell](../../../design/explorer-review/foundation/1320x1000-light/components/Shell.png) · [640x760-light Shell](../../../design/explorer-review/foundation/640x760-light/components/Shell.png)
+[Kit visual references](../research/01-source.md#reference-images)

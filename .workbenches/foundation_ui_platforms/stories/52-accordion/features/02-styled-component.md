@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Render its closed neighbor.
@@ -33,10 +31,8 @@ Rule: The border and icons distinguish the header from its answer
     Then The border and icons distinguish the header from its answer
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 02-accordion](../../../design/explorer-review/reference/light/02-accordion.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

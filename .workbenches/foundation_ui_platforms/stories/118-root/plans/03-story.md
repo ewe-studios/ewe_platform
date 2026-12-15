@@ -30,4 +30,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 The window check uses `DialogStory` as its example. Kit has no separate Root registration. Use the dialog as a focus example across two windows. Use Tab and reverse Tab inside a dialog. Check both windows before and after dismissal.
 
-Dialog context only. Verify focus separately. [1320x1000-dark Dialog](../../../design/explorer-review/foundation/1320x1000-dark/components/Dialog.png) · [640x760-light Dialog](../../../design/explorer-review/reference-followup/640x760-light/components/Dialog.png)
+[Kit visual references](../research/01-source.md#reference-images)

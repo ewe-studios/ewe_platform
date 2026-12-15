@@ -15,8 +15,6 @@ The Foundation outcome concerns the query and the matching projects. The example
 
 [Example inventory](../../../checks/explorer-coverage/05-collections.md#empty) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 29-empty](../../../design/explorer-review/reference/light/29-empty.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The query clears and the example returns to its reset state.
@@ -25,5 +23,11 @@ What does the image establish? It shows the Empty layout. It cannot establish th
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/29-empty.jpg)
 
 [Story](../STORY.md)

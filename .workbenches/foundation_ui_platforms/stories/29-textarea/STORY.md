@@ -86,6 +86,9 @@ I can check that ordinary editing inserts a newline and the chat emits one submi
 - [Gallery story](features/03-story.md) and its [proposed plan](plans/03-story.md).
 - [Source evidence and reference images](research/01-source.md).
 
+[02 Visual reference](checks/02-visual-reference/check.md) runs after-feature.
+Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify the expected appearance.
+
 ## Authority and boundaries
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.

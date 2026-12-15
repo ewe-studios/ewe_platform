@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Display the matching thumb on each axis.
@@ -33,10 +31,8 @@ Rule: Each thumb appears on its own track and represents its own offset
     Then Each thumb appears on its own track and represents its own offset
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 59-scrollbar](../../../design/explorer-review/reference/light/59-scrollbar.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

@@ -54,4 +54,4 @@ Rule: Dark alone shows the selected state
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 32-groupbox](../../../design/explorer-review/reference/light/32-groupbox.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

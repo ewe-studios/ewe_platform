@@ -17,5 +17,8 @@ The gallery registers [TreeStory](https://github.com/longbridge/gpui-kit/blob/18
 - **What else should the check observe?** Collapsing a folder hides its descendants from the visible rows.
 - **What is the record status?** These source observations support proposed checks.
 
-- [83-tree](../../../design/explorer-review/reference/light/83-tree.jpg)
-- [Tree](../../../design/explorer-review/foundation/1320x1000-light/components/Tree.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/83-tree.jpg)

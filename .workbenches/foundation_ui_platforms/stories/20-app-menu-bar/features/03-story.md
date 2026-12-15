@@ -6,7 +6,7 @@ The gallery application uses the shared menu bar in the [Kit example](https://gi
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 43-menu](../../../design/explorer-review/reference/light/43-menu.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 See the [related gallery story](../../19-menu/STORY.md).
 

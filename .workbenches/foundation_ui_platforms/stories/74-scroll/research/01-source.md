@@ -17,4 +17,9 @@ The Kit gallery has no dedicated Scroll registration. Use the [shared ScrollbarS
 - **What else should the check observe?** An axis stays at its initial offset when its content fits.
 - **What is the record status?** These source observations support proposed checks.
 
-- [59-scrollbar](../../../design/explorer-review/reference/light/59-scrollbar.jpg)
+## Reference images
+
+Shared example in the Scrollbar. No dedicated Kit capture exists for this story.
+The Scrollbar panel shows the scrollable example. Verify independent scrolling on both axes separately.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/59-scrollbar.jpg)

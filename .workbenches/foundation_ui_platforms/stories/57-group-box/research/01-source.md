@@ -17,5 +17,8 @@ The gallery registers [GroupBoxStory](https://github.com/longbridge/gpui-kit/blo
 - **What else should the check observe?** The Without Title example keeps its content and omits title space.
 - **What is the record status?** These source observations support proposed checks.
 
-- [32-groupbox](../../../design/explorer-review/reference/light/32-groupbox.jpg)
-- [GroupBox](../../../design/explorer-review/foundation/1320x1000-light/components/GroupBox.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/32-groupbox.jpg)

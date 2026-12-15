@@ -50,4 +50,4 @@ Rule: Focus reaches Field 11 and the outer viewport exposes it
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 58-reveal-tab-focus](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

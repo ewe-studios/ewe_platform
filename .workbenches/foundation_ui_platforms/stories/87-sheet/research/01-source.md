@@ -17,8 +17,6 @@ The Foundation outcome concerns the open panel and its logical edge. The example
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#sheet) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 64-sheet](../../../design/explorer-review/reference/light/64-sheet.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The opener regains focus after each close.
@@ -27,5 +25,11 @@ What does the image establish? It shows the Sheet layout. It cannot establish th
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/64-sheet.jpg)
 
 [Story](../STORY.md)

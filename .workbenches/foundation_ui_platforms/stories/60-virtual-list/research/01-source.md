@@ -17,5 +17,8 @@ The gallery registers [VirtualListStory](https://github.com/longbridge/gpui-kit/
 - **What else should the check observe?** For Short, verify that a fitting axis has no scroll distance.
 - **What is the record status?** These source observations support proposed checks.
 
-- [84-virtuallist](../../../design/explorer-review/reference/light/84-virtuallist.jpg)
-- [VirtualList](../../../design/explorer-review/foundation/1320x1000-light/components/VirtualList.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/84-virtuallist.jpg)

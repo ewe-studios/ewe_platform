@@ -44,7 +44,7 @@ Check all scenarios against their stated results. Record any difference before v
 
 [Story](../STORY.md) · [Proposed plan](../plans/03-story.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
 
-[light 48-notification-page2](../../../design/explorer-review/reference/light/48-notification-page2.jpg) · [light 48-notification](../../../design/explorer-review/reference/light/48-notification.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Named acceptance checks
 

@@ -32,4 +32,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Kit registers `ImageStory` for this panel. Kit shows a remote illustration. Explorer adds image navigation and failure recovery. Load the remote vector illustration inside its 180-pixel frame.
 
-[1320x1000-light Image](../../../design/explorer-review/foundation/1320x1000-light/components/Image.png) · [640x760-light Image](../../../design/explorer-review/foundation/640x760-light/components/Image.png)
+[Kit visual references](../research/01-source.md#reference-images)

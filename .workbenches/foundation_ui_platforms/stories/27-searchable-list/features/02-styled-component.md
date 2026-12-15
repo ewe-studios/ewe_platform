@@ -6,9 +6,7 @@ The themed control shows the Searchable List state with the active theme.
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 18-combobox-page2](../../../design/explorer-review/reference/light/18-combobox-page2.jpg)
-
-[Kit capture, light 18-combobox](../../../design/explorer-review/reference/light/18-combobox.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

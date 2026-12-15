@@ -30,4 +30,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 This example shares `AvatarStory`. Kit has no separate AvatarGroup registration. The Base showcase also uses initials and a count. Compare the default limit of three with five of eleven. Distinguish the initials example with +3 from the portrait ellipsis.
 
-[1320x1000-light Avatar](../../../design/explorer-review/foundation/1320x1000-light/components/Avatar.png) · [640x760-light Avatar](../../../design/explorer-review/foundation/640x760-light/components/Avatar.png)
+[Kit visual references](../research/01-source.md#reference-images)

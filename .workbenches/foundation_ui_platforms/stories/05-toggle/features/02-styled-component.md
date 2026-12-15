@@ -6,7 +6,7 @@ The themed control shows the Toggle state with the active theme.
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 80-toggle](../../../design/explorer-review/reference/light/80-toggle.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

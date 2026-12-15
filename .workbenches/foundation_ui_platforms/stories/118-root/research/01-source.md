@@ -19,8 +19,10 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-Dialog context only. Verify focus separately. [1320x1000-dark Dialog](../../../design/explorer-review/foundation/1320x1000-dark/components/Dialog.png) · [640x760-light Dialog](../../../design/explorer-review/reference-followup/640x760-light/components/Dialog.png)
+Shared example in the Dialog. No dedicated Kit capture exists for this story.
+The open dialog and the Focus return example show window context. Verify focus across two windows separately.
 
-These images show existing layouts. They do not establish acceptance.
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/23-dialog-page2.jpg)
+- [Dark Kit capture with dialog open](../../../design/explorer-review/reference/dark/23-dialog-open.jpg)
 
 [Story](../STORY.md)

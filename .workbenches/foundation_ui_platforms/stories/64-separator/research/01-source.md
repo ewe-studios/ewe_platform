@@ -17,5 +17,8 @@ The gallery registers [SeparatorStory](https://github.com/longbridge/gpui-kit/bl
 - **What else should the check observe?** The label remains between the two horizontal line segments.
 - **What is the record status?** These source observations support proposed checks.
 
-- [61-separator](../../../design/explorer-review/reference/light/61-separator.jpg)
-- [Separator](../../../design/explorer-review/foundation/1320x1000-light/components/Separator.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/61-separator.jpg)

@@ -17,5 +17,8 @@ The gallery registers [StatusBarStory](https://github.com/longbridge/gpui-kit/bl
 - **What else should the check observe?** Static status text does not dispatch an action.
 - **What is the record status?** These source observations support proposed checks.
 
-- [71-statusbar](../../../design/explorer-review/reference/light/71-statusbar.jpg)
-- [StatusBar](../../../design/explorer-review/foundation/1320x1000-light/components/StatusBar.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/71-statusbar.jpg)

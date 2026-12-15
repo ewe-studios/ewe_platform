@@ -18,8 +18,11 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-[640x760-dark Chart-candles-wide](../../../design/explorer-review/reference-followup/640x760-dark/components/Chart-candles-wide.png) · [640x760-light Chart-candles-wide](../../../design/explorer-review/reference-followup/640x760-light/components/Chart-candles-wide.png)
+Shared example in the Chart. No dedicated Kit capture exists for this story.
+The captures show daily candles with different body widths and label intervals.
 
-These images show existing layouts. They do not establish acceptance.
+- [Light Kit capture continuation 15](../../../design/explorer-review/reference/light/13-chart-page15.jpg)
+- [Light Kit capture continuation 16](../../../design/explorer-review/reference/light/13-chart-page16.jpg)
+- [Light Kit capture continuation 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
 
 [Story](../STORY.md)

@@ -18,4 +18,6 @@ The Kit gallery registers [RatingStory](https://github.com/longbridge/gpui-kit/b
 
 ## Reference images
 
-- [Kit capture, light 56-rating](../../../design/explorer-review/reference/light/56-rating.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/56-rating.jpg)

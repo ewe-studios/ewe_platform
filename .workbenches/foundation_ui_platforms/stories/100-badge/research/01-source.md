@@ -18,8 +18,8 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-[1320x1000-dark Badge](../../../design/explorer-review/corrections-2026-12-15/1320x1000-dark/components/Badge.png) · [640x760-light Badge](../../../design/explorer-review/foundation/640x760-light/components/Badge.png)
+These Kit captures show the panel layout and visible states.
 
-These images show existing layouts. They do not establish acceptance.
+- [Light Kit capture](../../../design/explorer-review/reference/light/07-badge.jpg)
 
 [Story](../STORY.md)

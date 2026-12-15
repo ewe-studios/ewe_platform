@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Display the title bar with its title and controls.
@@ -33,8 +31,8 @@ Rule: The title content stays clear of the system buttons
     Then The title content stays clear of the system buttons
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
+
+[Kit visual references](../research/01-source.md#reference-images)

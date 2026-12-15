@@ -18,8 +18,17 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-[640x760-dark Chart-bar-negative](../../../design/explorer-review/reference-followup/640x760-dark/components/Chart-bar-negative.png) · [640x760-light Chart-bar-negative](../../../design/explorer-review/reference-followup/640x760-light/components/Chart-bar-negative.png)
+Shared example in the Chart. No dedicated Kit capture exists for this story.
+The captures show aligned, mixed, rounded, signed and shaded bars.
 
-These images show existing layouts. They do not establish acceptance.
+- [Light Kit capture continuation 3](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+- [Light Kit capture continuation 4](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+- [Light Kit capture continuation 5](../../../design/explorer-review/reference/light/13-chart-page5.jpg)
+- [Light Kit capture continuation 6](../../../design/explorer-review/reference/light/13-chart-page6.jpg)
+- [Light Kit capture continuation 7](../../../design/explorer-review/reference/light/13-chart-page7.jpg)
+- [Light Kit capture continuation 8](../../../design/explorer-review/reference/light/13-chart-page8.jpg)
+- [Light Kit capture continuation 9](../../../design/explorer-review/reference/light/13-chart-page9.jpg)
+- [Light Kit capture continuation 10](../../../design/explorer-review/reference/light/13-chart-page10.jpg)
+- [Light Kit capture continuation 11](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
 
 [Story](../STORY.md)

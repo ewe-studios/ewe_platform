@@ -17,5 +17,8 @@ The gallery registers [ScrollbarStory](https://github.com/longbridge/gpui-kit/bl
 - **What else should the check observe?** Switch to Short and check that any fitting axis has no draggable thumb.
 - **What is the record status?** These source observations support proposed checks.
 
-- [59-scrollbar](../../../design/explorer-review/reference/light/59-scrollbar.jpg)
-- [Scrollbar](../../../design/explorer-review/foundation/1320x1000-light/components/Scrollbar.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/59-scrollbar.jpg)

@@ -6,7 +6,7 @@ The Kit gallery registers [RadioStory](https://github.com/longbridge/gpui-kit/bl
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 55-radio](../../../design/explorer-review/reference/light/55-radio.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

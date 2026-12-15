@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Render its outline.
@@ -33,8 +31,8 @@ Rule: The tiled left edge has no outer inset
     Then The tiled left edge has no outer inset
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
+
+[Kit visual references](../research/01-source.md#reference-images)

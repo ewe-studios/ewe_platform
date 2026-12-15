@@ -120,3 +120,11 @@ The owner approves a numbered story with three features per component. Five writ
 ## 18 · active
 
 All five writers complete 118 component stories. The source check covers 298 entries. Story 01 retains its text, features and plans. Three links in its supporting index follow replacement stories. No product results or implementation approval. The prior layer assignments are obsolete.
+
+## 19 · active
+
+The owner requests removal of Foundation Explorer screenshots. Use Kit reference images only. Each component story needs files for its visual check. Three workers handle image cleanup, story links and independent checks.
+
+## 20 · active
+
+The owner uses Kit captures as the visual standard. Remove 632 Foundation screenshots. All 118 component stories have individual reference lists and visual checks. Eight lack a matching screenshot. Implementation awaits plan approval.

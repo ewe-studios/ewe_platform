@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Switch One column on.
@@ -33,10 +31,8 @@ Rule: The cards appear in one column within the available width
     Then The cards appear in one column within the available width
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 31-gridlayout](../../../design/explorer-review/reference/light/31-gridlayout.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

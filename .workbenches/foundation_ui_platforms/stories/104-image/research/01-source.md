@@ -17,8 +17,8 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-[1320x1000-light Image](../../../design/explorer-review/foundation/1320x1000-light/components/Image.png) · [640x760-light Image](../../../design/explorer-review/foundation/640x760-light/components/Image.png)
+These Kit captures show the panel layout and visible states.
 
-These images show existing layouts. They do not establish acceptance.
+- [Light Kit capture](../../../design/explorer-review/reference/light/35-image.jpg)
 
 [Story](../STORY.md)

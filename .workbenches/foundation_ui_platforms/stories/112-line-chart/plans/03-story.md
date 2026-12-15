@@ -30,4 +30,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 This example shares `ChartStory`. Kit has no separate LineChart registration. Compare monthly revenue, straight conversion segments, stepped subscriptions and deployment dots.
 
-[1320x1000-dark Chart-line-dots](../../../design/explorer-review/reference-followup/1320x1000-dark/components/Chart-line-dots.png) · [640x760-light Chart-line-dots](../../../design/explorer-review/reference-followup/640x760-light/components/Chart-line-dots.png)
+[Kit visual references](../research/01-source.md#reference-images)

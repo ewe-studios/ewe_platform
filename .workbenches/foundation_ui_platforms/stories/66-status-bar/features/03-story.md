@@ -52,4 +52,4 @@ Rule: A notification reads “Go to Line/Column”
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 71-statusbar](../../../design/explorer-review/reference/light/71-statusbar.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

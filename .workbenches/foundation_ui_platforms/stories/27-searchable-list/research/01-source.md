@@ -18,5 +18,7 @@ The [ComboboxStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9
 
 ## Reference images
 
-- [Kit capture, light 18-combobox-page2](../../../design/explorer-review/reference/light/18-combobox-page2.jpg)
-- [Kit capture, light 18-combobox](../../../design/explorer-review/reference/light/18-combobox.jpg)
+Shared example in the Combobox. No dedicated Kit capture exists for this story.
+The Combobox panel shows the search triggers. The captures omit the open list and its filtered results.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/18-combobox.jpg)

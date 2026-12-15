@@ -15,8 +15,6 @@ The Foundation outcome concerns the draft file and its current upload attempt. T
 
 [Example inventory](../../../checks/explorer-coverage/08-messages.md#attachment) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[dark 05-attachment](../../../design/explorer-review/reference/dark/05-attachment.jpg) · [light 05-attachment-page2](../../../design/explorer-review/reference/light/05-attachment-page2.jpg) · [light 05-attachment](../../../design/explorer-review/reference/light/05-attachment.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The file leaves the draft and the text stays editable.
@@ -25,5 +23,13 @@ What does the image establish? It shows the Attachment layout. It cannot establi
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/05-attachment.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/05-attachment-page2.jpg)
+- [Dark Kit capture](../../../design/explorer-review/reference/dark/05-attachment.jpg)
 
 [Story](../STORY.md)

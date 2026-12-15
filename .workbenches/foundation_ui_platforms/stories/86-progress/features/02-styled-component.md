@@ -44,4 +44,4 @@ Check all scenarios against their stated results. Record any difference before v
 
 [Story](../STORY.md) · [Proposed plan](../plans/02-styled-component.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
 
-[light 53-progress](../../../design/explorer-review/reference/light/53-progress.jpg)
+[Kit visual references](../research/01-source.md#reference-images)

@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Render the status bar.
@@ -33,10 +31,8 @@ Rule: The main branch and UTF-8 appear in their assigned regions
     Then The main branch and UTF-8 appear in their assigned regions
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 71-statusbar](../../../design/explorer-review/reference/light/71-statusbar.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

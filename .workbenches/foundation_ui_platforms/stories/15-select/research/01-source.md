@@ -18,5 +18,7 @@ The Kit gallery registers [SelectStory](https://github.com/longbridge/gpui-kit/b
 
 ## Reference images
 
-- [Kit capture, light 60-select-page2](../../../design/explorer-review/reference/light/60-select-page2.jpg)
-- [Kit capture, light 60-select](../../../design/explorer-review/reference/light/60-select.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/60-select.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/60-select-page2.jpg)

@@ -18,4 +18,7 @@ The [RadioStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06
 
 ## Reference images
 
-- [Kit capture, light 55-radio](../../../design/explorer-review/reference/light/55-radio.jpg)
+Shared example in the Radio. No dedicated Kit capture exists for this story.
+The Radio panel shows grouped choices, including Billing cycle.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/55-radio.jpg)

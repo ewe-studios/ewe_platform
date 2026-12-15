@@ -6,7 +6,7 @@ The Kit gallery registers [PaginationStory](https://github.com/longbridge/gpui-k
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 51-pagination](../../../design/explorer-review/reference/light/51-pagination.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

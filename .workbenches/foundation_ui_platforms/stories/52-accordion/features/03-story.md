@@ -51,4 +51,4 @@ Rule: Its panel stays hidden and the expanded items stay open
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 02-accordion](../../../design/explorer-review/reference/light/02-accordion.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

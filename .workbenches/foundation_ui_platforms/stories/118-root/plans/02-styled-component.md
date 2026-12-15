@@ -29,4 +29,4 @@ Compare visible content, geometry and accessible names at both widths.
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Compare light and dark themes with the same content.
 
-Dialog context only. Verify focus separately. [1320x1000-dark Dialog](../../../design/explorer-review/foundation/1320x1000-dark/components/Dialog.png) · [640x760-light Dialog](../../../design/explorer-review/reference-followup/640x760-light/components/Dialog.png)
+[Kit visual references](../research/01-source.md#reference-images)

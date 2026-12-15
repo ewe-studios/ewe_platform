@@ -18,5 +18,7 @@ The Kit gallery registers [SwitchStory](https://github.com/longbridge/gpui-kit/b
 
 ## Reference images
 
-- [Kit capture, dark 73-switch](../../../design/explorer-review/reference/dark/73-switch.jpg)
-- [Kit capture, light 73-switch](../../../design/explorer-review/reference/light/73-switch.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/73-switch.jpg)
+- [Dark Kit capture](../../../design/explorer-review/reference/dark/73-switch.jpg)

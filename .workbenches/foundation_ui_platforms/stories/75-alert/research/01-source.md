@@ -15,8 +15,6 @@ The Foundation outcome concerns banner visibility and dismissal count. The examp
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#alert) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[dark 03-alert](../../../design/explorer-review/reference/dark/03-alert.jpg) · [light 03-alert-page2](../../../design/explorer-review/reference/light/03-alert-page2.jpg) · [light 03-alert](../../../design/explorer-review/reference/light/03-alert.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The reporting banner disappears and the desktop update notice remains.
@@ -25,5 +23,13 @@ What does the image establish? It shows the Alert layout. It cannot establish th
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/03-alert.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/03-alert-page2.jpg)
+- [Dark Kit capture](../../../design/explorer-review/reference/dark/03-alert.jpg)
 
 [Story](../STORY.md)

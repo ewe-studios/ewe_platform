@@ -18,8 +18,14 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-[1320x1000-dark Chart-area-stacked](../../../design/explorer-review/reference-followup/1320x1000-dark/components/Chart-area-stacked.png) · [640x760-light Chart-area-stacked](../../../design/explorer-review/reference-followup/640x760-light/components/Chart-area-stacked.png)
+Shared example in the Chart. No dedicated Kit capture exists for this story.
+The captures show Visitors, Active Users, Sessions, Revenue vs Last Year and Intraday Price.
 
-These images show existing layouts. They do not establish acceptance.
+- [Light Kit capture](../../../design/explorer-review/reference/light/13-chart.jpg)
+- [Light Kit capture continuation 13](../../../design/explorer-review/reference/light/13-chart-page13.jpg)
+- [Light Kit capture continuation 14](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
+- [Light Kit capture continuation 15](../../../design/explorer-review/reference/light/13-chart-page15.jpg)
+- [Light Kit capture continuation 16](../../../design/explorer-review/reference/light/13-chart-page16.jpg)
+- [Dark Kit capture](../../../design/explorer-review/reference/dark/13-chart.jpg)
 
 [Story](../STORY.md)

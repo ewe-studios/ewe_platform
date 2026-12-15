@@ -68,6 +68,9 @@ Only an explicit application changes the active theme. The active mark follows t
 [01 Coverage](checks/01-coverage/check.md) runs during-writing.
 It checks records. Product verification needs separate evidence.
 
+[02 Visual reference](checks/02-visual-reference/check.md) runs after-feature.
+Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify the expected appearance.
+
 ## Authority and boundaries
 
 The application owns the data. The gallery owns its examples. The theme controls presentation only.

@@ -1,5 +1,15 @@
 # Progress
 
+## Kit visual standard
+
+Use only the [Kit reference set](design/explorer-review/reference/) for expected component appearance.
+The workbench removes 632 Foundation Explorer screenshots. The 138 current Kit images retain their original contents.
+Each component has a visual check and a file list with checksums.
+On macOS, the [visual check](checks/visual-reference/check.md) and [story check](checks/story-coverage/check.md) report zero problems.
+The checks cover 84 dedicated panels and 26 shared examples. Eight stories have no matching image.
+App Menu Bar, Speech Indicator, Speech Waveform, Window Border, Navigation Stack, History, Touch Selection and Inspector need visual evidence.
+File validity does not establish visual agreement with a running product.
+
 ## Story verification on 15 December 2026
 
 Five writers complete 118 new component stories. Story 01 keeps its text, features and plans.

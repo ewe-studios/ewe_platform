@@ -51,4 +51,4 @@ Rule: No selected-message appears and Projects stays current
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 08-breadcrumb](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

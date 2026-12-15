@@ -68,4 +68,4 @@ Rule: Restore layout is disabled
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 25-dock](../../../design/explorer-review/reference/light/25-dock.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

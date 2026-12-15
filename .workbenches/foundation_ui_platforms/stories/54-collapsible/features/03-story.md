@@ -56,4 +56,4 @@ Rule: The child row appears with its own details still hidden
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 16-collapsible](../../../design/explorer-review/reference/light/16-collapsible.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

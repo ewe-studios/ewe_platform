@@ -18,8 +18,8 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-[1320x1000-light Marker](../../../design/explorer-review/foundation/1320x1000-light/components/Marker.png) · [640x760-light Marker](../../../design/explorer-review/foundation/640x760-light/components/Marker.png)
+These Kit captures show the panel layout and visible states.
 
-These images show existing layouts. They do not establish acceptance.
+- [Light Kit capture](../../../design/explorer-review/reference/light/44-marker.jpg)
 
 [Story](../STORY.md)

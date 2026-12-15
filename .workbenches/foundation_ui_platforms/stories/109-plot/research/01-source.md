@@ -19,8 +19,11 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-[1320x1000-dark Chart](../../../design/explorer-review/foundation/1320x1000-dark/components/Chart.png) · [640x760-light Chart](../../../design/explorer-review/reference-followup/640x760-light/components/Chart.png)
+Shared example in the Chart. No dedicated Kit capture exists for this story.
+The Monthly Revenue and Visitors by Device examples show plot context. Verify guide movement separately.
 
-These images show existing layouts. They do not establish acceptance.
+- [Light Kit capture continuation 3](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+- [Light Kit capture continuation 4](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+- [Light Kit capture continuation 5](../../../design/explorer-review/reference/light/13-chart-page5.jpg)
 
 [Story](../STORY.md)

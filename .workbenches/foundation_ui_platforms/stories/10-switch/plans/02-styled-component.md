@@ -18,3 +18,5 @@ Status: Proposed.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+[Kit visual references](../research/01-source.md#reference-images)

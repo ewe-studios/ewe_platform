@@ -32,4 +32,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Kit registers `CarouselStory` for this panel. Compare basic, custom, multiple-item and vertical controls. Test wrapping separately. Use Go to first and Go to last in Controlled.
 
-[1320x1000-light Carousel](../../../design/explorer-review/foundation/1320x1000-light/components/Carousel.png) · [640x760-light Carousel](../../../design/explorer-review/foundation/640x760-light/components/Carousel.png)
+[Kit visual references](../research/01-source.md#reference-images)

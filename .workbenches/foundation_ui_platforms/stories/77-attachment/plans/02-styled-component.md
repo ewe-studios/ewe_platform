@@ -27,4 +27,4 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 Record the host, inputs, observed results and action counts. Attach captures for visible changes.
 Run the [writing check](../checks/01-coverage/check.md) separately.
 
-[dark 05-attachment](../../../design/explorer-review/reference/dark/05-attachment.jpg) · [light 05-attachment-page2](../../../design/explorer-review/reference/light/05-attachment-page2.jpg) · [light 05-attachment](../../../design/explorer-review/reference/light/05-attachment.jpg)
+[Kit visual references](../research/01-source.md#reference-images)

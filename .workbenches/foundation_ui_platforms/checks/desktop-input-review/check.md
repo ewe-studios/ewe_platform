@@ -10,7 +10,7 @@ Use the [Input checklist](../explorer-coverage/03-forms.md#input) and the [corre
 Compare the [first reference page](../../design/explorer-review/reference/light/36-input-visual-only.jpg),
 [formatting examples](../../design/explorer-review/reference/light/36-input-visual-only-page2.jpg)
 and [advanced editing examples](../../design/explorer-review/reference/light/36-input-visual-only-page3.jpg).
-The [existing compact panel](../../design/explorer-review/foundation/640x760-light/components/Input.png) has a draft and a phone field.
+Check the draft and phone fields against the Kit examples above.
 
 ## Run
 

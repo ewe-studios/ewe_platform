@@ -18,6 +18,9 @@ The [ButtonStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d0
 
 ## Reference images
 
-- [Kit capture, dark 10-button](../../../design/explorer-review/reference/dark/10-button.jpg)
-- [Kit capture, light 10-button-page2](../../../design/explorer-review/reference/light/10-button-page2.jpg)
-- [Kit capture, light 10-button](../../../design/explorer-review/reference/light/10-button.jpg)
+Shared example in the Button. No dedicated Kit capture exists for this story.
+The horizontal and vertical groups appear in the Button panel.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/10-button.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/10-button-page2.jpg)
+- [Dark Kit capture](../../../design/explorer-review/reference/dark/10-button.jpg)

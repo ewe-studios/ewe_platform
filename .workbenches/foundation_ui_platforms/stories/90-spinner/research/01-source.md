@@ -15,8 +15,6 @@ The Foundation outcome concerns the active task and its loading status. The exam
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#spinner) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 70-spinner](../../../design/explorer-review/reference/light/70-spinner.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The symbols differ and both expose the same loading status.
@@ -25,5 +23,11 @@ What does the image establish? It shows the Spinner layout. It cannot establish 
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/70-spinner.jpg)
 
 [Story](../STORY.md)

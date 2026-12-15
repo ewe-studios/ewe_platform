@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Expand the row.
@@ -33,10 +31,8 @@ Rule: The detail appears under its trigger and the indicator changes direction
     Then The detail appears under its trigger and the indicator changes direction
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 16-collapsible](../../../design/explorer-review/reference/light/16-collapsible.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

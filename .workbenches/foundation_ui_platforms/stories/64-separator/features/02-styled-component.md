@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Render it next to the dashed variant.
@@ -33,10 +31,8 @@ Rule: The labels remain readable and the line patterns differ
     Then The labels remain readable and the line patterns differ
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 61-separator](../../../design/explorer-review/reference/light/61-separator.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

@@ -6,9 +6,7 @@ The Kit gallery registers [SelectStory](https://github.com/longbridge/gpui-kit/b
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 60-select-page2](../../../design/explorer-review/reference/light/60-select-page2.jpg)
-
-[Kit capture, light 60-select](../../../design/explorer-review/reference/light/60-select.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

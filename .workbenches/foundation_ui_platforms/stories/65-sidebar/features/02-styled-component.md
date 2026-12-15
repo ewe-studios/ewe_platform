@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Collapse it.
@@ -33,10 +31,8 @@ Rule: The collapsed icon rail appears on the right
     Then The collapsed icon rail appears on the right
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 66-sidebar](../../../design/explorer-review/reference/light/66-sidebar.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

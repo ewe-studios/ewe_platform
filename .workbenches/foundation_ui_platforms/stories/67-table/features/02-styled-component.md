@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Display INV004 in the bordered table.
@@ -33,10 +31,8 @@ Rule: The amount remains aligned with other amounts and the border encloses the 
     Then The amount remains aligned with other amounts and the border encloses the cells
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 74-table](../../../design/explorer-review/reference/light/74-table.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

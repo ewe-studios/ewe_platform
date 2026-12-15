@@ -5,6 +5,15 @@ Preserve [Story 01](../stories/01-read-in-my-language/STORY.md). Replace the oth
 The [assignment plan](../tasks/01-component-stories/task.md) divides complete components among five workers in one worktree.
 Use the [source map](../source-map.md) to trace Base, Component, showcase and gallery entries.
 
+## Visual acceptance
+
+Use the [Kit images](../design/explorer-review/reference/) as the only visual standard.
+Start with the visual reference check in the component story. Verify the files before comparing the rendered control.
+Keep the same example, state, theme and scale for the comparison. Report unavailable views separately.
+Review the visible parts, sizes, spacing, colors, text, focus and disabled states where the source shows them.
+Record the Kit filename and the observed differences. A Foundation screenshot cannot define the expected result.
+Use the [full reference check](../checks/visual-reference/check.md) before accepting the visual record.
+
 ## Component structure
 
 Each numbered story owns three feature files. Each feature has a matching plan.

@@ -17,8 +17,6 @@ The Foundation outcome concerns the pending decision and its allowed actions. Th
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#alertdialog) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 04-alertdialog](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The prompt closes without a discard action.
@@ -27,5 +25,11 @@ What does the image establish? It shows the AlertDialog layout. It cannot establ
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
 
 [Story](../STORY.md)

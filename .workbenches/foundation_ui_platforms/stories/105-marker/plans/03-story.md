@@ -32,4 +32,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Kit registers `MarkerStory` for this panel. Compare the spinner with the moving text highlight. Check the information symbol, centered notice, Retry and Open draft.
 
-[1320x1000-light Marker](../../../design/explorer-review/foundation/1320x1000-light/components/Marker.png) · [640x760-light Marker](../../../design/explorer-review/foundation/640x760-light/components/Marker.png)
+[Kit visual references](../research/01-source.md#reference-images)

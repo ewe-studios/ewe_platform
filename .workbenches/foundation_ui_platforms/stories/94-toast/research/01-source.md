@@ -16,8 +16,6 @@ The Foundation outcome concerns the notice key and remaining time. The example p
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#notification) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 48-notification-page2](../../../design/explorer-review/reference/light/48-notification-page2.jpg) · [light 48-notification](../../../design/explorer-review/reference/light/48-notification.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The notice expires after its remaining time.
@@ -26,5 +24,13 @@ What does the image establish? It shows the Notification layout. It cannot estab
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+Shared example in the Notification. No dedicated Kit capture exists for this story.
+The Keyed section appears in both Notification captures. Verify timing and replacement separately.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/48-notification.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/48-notification-page2.jpg)
 
 [Story](../STORY.md)

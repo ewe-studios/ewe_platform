@@ -18,4 +18,6 @@ The Kit gallery registers [DropdownButtonStory](https://github.com/longbridge/gp
 
 ## Reference images
 
-- [Kit capture, light 26-dropdownbutton](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg)

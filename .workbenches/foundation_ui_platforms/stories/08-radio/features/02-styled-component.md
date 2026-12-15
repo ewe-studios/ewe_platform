@@ -6,7 +6,7 @@ The themed control shows the Radio state with the active theme.
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 55-radio](../../../design/explorer-review/reference/light/55-radio.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Render the breadcrumb at its normal width.
@@ -33,10 +31,8 @@ Rule: Separators appear between segments and Projects appears last
     Then Separators appear between segments and Projects appears last
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 08-breadcrumb](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

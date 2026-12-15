@@ -6,11 +6,7 @@ The Kit gallery registers [ButtonStory](https://github.com/longbridge/gpui-kit/b
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, dark 10-button](../../../design/explorer-review/reference/dark/10-button.jpg)
-
-[Kit capture, light 10-button-page2](../../../design/explorer-review/reference/light/10-button-page2.jpg)
-
-[Kit capture, light 10-button](../../../design/explorer-review/reference/light/10-button.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

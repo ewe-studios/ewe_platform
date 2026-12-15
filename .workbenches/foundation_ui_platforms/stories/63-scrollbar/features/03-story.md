@@ -59,4 +59,4 @@ Rule: The vertical movement leaves the horizontal offset at its new position
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 59-scrollbar](../../../design/explorer-review/reference/light/59-scrollbar.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

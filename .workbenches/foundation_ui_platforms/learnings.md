@@ -1,5 +1,11 @@
 # Findings
 
+## Expected appearance
+
+A valid image link can point to the product under test. The original story check only verifies the path.
+The visual check requires a Kit path, the correct panel and a matching checksum.
+Keep product observations separate from the expected appearance. Mark missing evidence explicitly.
+
 ## Story ownership
 
 A source module can provide several controls. A gallery example can use several controls.

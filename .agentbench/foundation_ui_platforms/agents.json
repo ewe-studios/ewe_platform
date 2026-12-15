@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 105,
+  "revision": 119,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -810,6 +810,122 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "reference_audit": {
+      "name": "reference_audit",
+      "record": "workers/reference_audit.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify screenshot origins and count upstream and Foundation links in component stories.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/reference_audit",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "reference_links": {
+      "name": "reference_links",
+      "record": "workers/reference_links.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Correct upstream screenshot links in the numbered component records.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/reference_links",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "capture_cleanup": {
+      "name": "capture_cleanup",
+      "record": "workers/capture_cleanup.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Remove Foundation Explorer captures and repair the design records while preserving Kit images.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/capture_cleanup",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "visual_checks": {
+      "name": "visual_checks",
+      "record": "workers/visual_checks.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Create per-story reference checks against the pinned Kit captures.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/visual_checks",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -819,7 +935,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 18,
+    "revision": 20,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -854,9 +970,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 38,
-    "last_event": 16,
-    "reviewed_through": 16,
+    "sequence": 46,
+    "last_event": 20,
+    "reviewed_through": 20,
     "remaining_work": "blocked",
     "events": []
   }

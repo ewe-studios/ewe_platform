@@ -39,6 +39,16 @@ flowchart LR
 Use the [writing plan](tasks/01-component-stories/task.md), [test plan](plans/component-explorer.md) and [reference images](design/explorer-review/README.md).
 The [example review](checks/explorer-coverage/README.md) records individual variations and open questions.
 
+## Visual standard
+
+Use only the [Kit reference images](design/explorer-review/reference/) to define the target appearance.
+The [visual reference check](checks/visual-reference/check.md) verifies the source files for each component.
+Run `python3 -B checks/visual-reference/check.py --story 02-button` from this workbench for Button.
+Each story links its own visual check after the written coverage check.
+A shared example proves only the part it shows. Record missing themes, states and sizes explicitly.
+Compare the implementation with the Kit example. Never use a Foundation capture as the expected result.
+An image checksum verifies file identity. A person must still compare the rendered result with the reference.
+
 ## Purpose
 
 [Give people the same application outcomes on each platform](GOAL.md).

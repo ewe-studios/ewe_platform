@@ -51,4 +51,4 @@ Rule: The Dashboard cards occupy separate rows in one column
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 31-gridlayout](../../../design/explorer-review/reference/light/31-gridlayout.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

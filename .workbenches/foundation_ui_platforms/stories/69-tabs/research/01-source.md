@@ -17,6 +17,9 @@ The gallery registers [TabsStory](https://github.com/longbridge/gpui-kit/blob/18
 - **What else should the check observe?** Add a tab in Dynamic Tabs and confirm existing tabs keep their order.
 - **What is the record status?** These source observations support proposed checks.
 
-- [75-tabs-page2](../../../design/explorer-review/reference/light/75-tabs-page2.jpg)
-- [75-tabs](../../../design/explorer-review/reference/light/75-tabs.jpg)
-- [Tabs](../../../design/explorer-review/foundation/1320x1000-light/components/Tabs.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/75-tabs.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/75-tabs-page2.jpg)

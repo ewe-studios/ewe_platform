@@ -17,8 +17,6 @@ The Foundation outcome concerns the stack of forms and their opening controls. T
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#dialog) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[dark 23-dialog-open](../../../design/explorer-review/reference/dark/23-dialog-open.jpg) · [dark 23-dialog](../../../design/explorer-review/reference/dark/23-dialog.jpg) · [light 23-dialog-page2](../../../design/explorer-review/reference/light/23-dialog-page2.jpg) · [light 23-dialog](../../../design/explorer-review/reference/light/23-dialog.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? Only Other Dialog closes and the first dialog remains.
@@ -27,5 +25,14 @@ What does the image establish? It shows the Dialog layout. It cannot establish t
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/23-dialog.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/23-dialog-page2.jpg)
+- [Dark Kit capture](../../../design/explorer-review/reference/dark/23-dialog.jpg)
+- [Dark Kit capture with dialog open](../../../design/explorer-review/reference/dark/23-dialog-open.jpg)
 
 [Story](../STORY.md)

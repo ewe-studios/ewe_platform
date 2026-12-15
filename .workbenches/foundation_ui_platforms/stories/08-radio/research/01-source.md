@@ -18,4 +18,6 @@ The Kit gallery registers [RadioStory](https://github.com/longbridge/gpui-kit/bl
 
 ## Reference images
 
-- [Kit capture, light 55-radio](../../../design/explorer-review/reference/light/55-radio.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/55-radio.jpg)

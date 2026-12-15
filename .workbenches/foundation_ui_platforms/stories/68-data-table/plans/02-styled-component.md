@@ -8,10 +8,9 @@ Status: proposed.
 2. Scroll the center columns horizontally.
 3. Verify the result. The pinned columns stay visible and each stripe still follows its row.
 
-
 ## Implementation plan
 
 Render the configured variant. Compare the visible result in light and dark themes.
 Record the scenario evidence against [the feature](../features/02-styled-component.md).
 
-- [Reference image 20-datatable](../../../design/explorer-review/reference/light/20-datatable.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

@@ -13,5 +13,5 @@ The links use Kit revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`. Coverage 
 
 ## Reference images
 
-- [1320x1000-light capture](../../../design/explorer-review/foundation/1320x1000-light/components/Speech.png)
-- [640x760-light capture](../../../design/explorer-review/foundation/640x760-light/components/Speech.png)
+Shared example in the Speech. No dedicated Kit capture exists for this story.
+The Speech capture shows idle microphone controls. The capture omits the listening indicator.

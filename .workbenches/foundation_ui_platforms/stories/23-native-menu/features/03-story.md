@@ -6,7 +6,7 @@ The Kit gallery registers [NativeMenuStory](https://github.com/longbridge/gpui-k
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 47-nativemenu](../../../design/explorer-review/reference/light/47-nativemenu.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

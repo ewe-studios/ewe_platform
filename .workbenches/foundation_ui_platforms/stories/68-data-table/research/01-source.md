@@ -17,5 +17,9 @@ The gallery registers [DataTableStory](https://github.com/longbridge/gpui-kit/bl
 - **What else should the check observe?** Export the current data and compare the header and row values in the comma-separated values file.
 - **What is the record status?** These source observations support proposed checks.
 
-- [20-datatable](../../../design/explorer-review/reference/light/20-datatable.jpg)
-- [DataTable](../../../design/explorer-review/foundation/1320x1000-light/components/DataTable.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/20-datatable.jpg)
+- [Dark Kit capture](../../../design/explorer-review/reference/dark/20-datatable.jpg)

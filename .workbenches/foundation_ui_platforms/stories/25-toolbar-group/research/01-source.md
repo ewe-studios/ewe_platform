@@ -18,4 +18,7 @@ The [ToolbarStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d
 
 ## Reference images
 
-- [Kit capture, light 81-toolbar](../../../design/explorer-review/reference/light/81-toolbar.jpg)
+Shared example in the Toolbar. No dedicated Kit capture exists for this story.
+The default toolbar shows the formatting controls.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/81-toolbar.jpg)

@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Drag the divider to the right.
@@ -33,10 +31,8 @@ Rule: The left pane grows and the right pane shrinks
     Then The left pane grows and the right pane shrinks
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 57-resizable](../../../design/explorer-review/reference/light/57-resizable.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

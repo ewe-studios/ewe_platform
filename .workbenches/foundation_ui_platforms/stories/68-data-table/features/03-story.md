@@ -76,4 +76,4 @@ Rule: The cell selection mark disappears
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 20-datatable](../../../design/explorer-review/reference/light/20-datatable.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

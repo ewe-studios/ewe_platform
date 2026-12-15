@@ -51,4 +51,4 @@ Rule: The option stays checked after the change
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 40-layout-direction](../../../design/explorer-review/reference/light/40-layout-direction.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

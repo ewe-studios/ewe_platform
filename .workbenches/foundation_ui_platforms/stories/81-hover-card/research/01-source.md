@@ -17,8 +17,6 @@ The Foundation outcome concerns the trigger and its delayed preview. The example
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#hovercard) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 33-hovercard](../../../design/explorer-review/reference/light/33-hovercard.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? I can read the remaining documentation without moving the parent page.
@@ -27,5 +25,11 @@ What does the image establish? It shows the HoverCard layout. It cannot establis
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/33-hovercard.jpg)
 
 [Story](../STORY.md)

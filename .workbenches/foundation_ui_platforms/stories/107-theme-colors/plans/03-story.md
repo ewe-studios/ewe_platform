@@ -32,4 +32,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Kit registers `ThemeColorsStory` for this panel. Compare the preview with the active theme before and after Set Theme. Inspect the current selection in Options.
 
-[1320x1000-light ThemeColors](../../../design/explorer-review/foundation/1320x1000-light/components/ThemeColors.png) · [640x760-light ThemeColors](../../../design/explorer-review/foundation/640x760-light/components/ThemeColors.png)
+[Kit visual references](../research/01-source.md#reference-images)

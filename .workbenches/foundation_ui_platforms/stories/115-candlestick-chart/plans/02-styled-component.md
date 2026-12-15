@@ -29,4 +29,4 @@ Compare visible content, geometry and accessible names at both widths.
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Compare light and dark themes with the same content.
 
-[640x760-dark Chart-candles-wide](../../../design/explorer-review/reference-followup/640x760-dark/components/Chart-candles-wide.png) · [640x760-light Chart-candles-wide](../../../design/explorer-review/reference-followup/640x760-light/components/Chart-candles-wide.png)
+[Kit visual references](../research/01-source.md#reference-images)

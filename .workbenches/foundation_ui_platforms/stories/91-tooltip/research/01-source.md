@@ -17,8 +17,6 @@ The Foundation outcome concerns the trigger and its pending hint. The example pr
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#tooltip) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 82-tooltip](../../../design/explorer-review/reference/light/82-tooltip.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The tip disappears and the next control can receive focus.
@@ -27,5 +25,11 @@ What does the image establish? It shows the Tooltip layout. It cannot establish 
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/82-tooltip.jpg)
 
 [Story](../STORY.md)

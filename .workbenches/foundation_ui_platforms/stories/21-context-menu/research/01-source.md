@@ -18,4 +18,7 @@ The [MenuStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d061
 
 ## Reference images
 
-- [Kit capture, light 43-menu](../../../design/explorer-review/reference/light/43-menu.jpg)
+Shared example in the Menu. No dedicated Kit capture exists for this story.
+The Menu panel shows the right-click targets.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/43-menu.jpg)

@@ -17,5 +17,8 @@ The gallery registers [RevealTabFocusStory](https://github.com/longbridge/gpui-k
 - **What else should the check observe?** Check that scrolling to reveal a field preserves its value.
 - **What is the record status?** These source observations support proposed checks.
 
-- [58-reveal-tab-focus](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)
-- [RevealTabFocus](../../../design/explorer-review/foundation/1320x1000-light/components/RevealTabFocus.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)

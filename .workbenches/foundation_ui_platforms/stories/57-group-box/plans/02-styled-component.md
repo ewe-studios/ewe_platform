@@ -8,10 +8,9 @@ Status: proposed.
 2. Render both groups.
 3. Verify the result. Only the outlined fixture has a visible outline and both keep their headings.
 
-
 ## Implementation plan
 
 Render the configured variant. Compare the visible result in light and dark themes.
 Record the scenario evidence against [the feature](../features/02-styled-component.md).
 
-- [Reference image 32-groupbox](../../../design/explorer-review/reference/light/32-groupbox.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

@@ -18,4 +18,6 @@ The Kit gallery registers [KbdStory](https://github.com/longbridge/gpui-kit/blob
 
 ## Reference images
 
-- [Kit capture, light 38-kbd](../../../design/explorer-review/reference/light/38-kbd.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/38-kbd.jpg)

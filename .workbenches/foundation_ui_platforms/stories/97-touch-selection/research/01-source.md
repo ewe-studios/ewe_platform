@@ -16,8 +16,6 @@ The Foundation outcome concerns the selected range and its visible handles. The 
 
 [Example inventory](../../../checks/explorer-coverage/03-forms.md#input) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 36-input-visual-only-page2](../../../design/explorer-review/reference/light/36-input-visual-only-page2.jpg) · [light 36-input-visual-only-page3](../../../design/explorer-review/reference/light/36-input-visual-only-page3.jpg) · [light 36-input-visual-only](../../../design/explorer-review/reference/light/36-input-visual-only.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The clipboard receives the final two words once.
@@ -26,5 +24,10 @@ What does the image establish? It shows the Input layout. It cannot establish th
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+Shared example in the Input. No dedicated Kit capture exists for this story.
+The Input captures omit active touch-selection handles.
 
 [Story](../STORY.md)

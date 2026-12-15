@@ -16,8 +16,7 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-Gallery context only. No inspector capture is available. [design gallery-desktop](../../../design/gallery/gallery-desktop.png)
-
-These images show existing layouts. They do not establish acceptance.
+Shared example in the desktop window. No dedicated Kit capture exists for this story.
+The available captures omit the inspector. Use the Kit source to review the tool.
 
 [Story](../STORY.md)

@@ -18,6 +18,8 @@ The Kit gallery registers [ButtonStory](https://github.com/longbridge/gpui-kit/b
 
 ## Reference images
 
-- [Kit capture, dark 10-button](../../../design/explorer-review/reference/dark/10-button.jpg)
-- [Kit capture, light 10-button-page2](../../../design/explorer-review/reference/light/10-button-page2.jpg)
-- [Kit capture, light 10-button](../../../design/explorer-review/reference/light/10-button.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/10-button.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/10-button-page2.jpg)
+- [Dark Kit capture](../../../design/explorer-review/reference/dark/10-button.jpg)

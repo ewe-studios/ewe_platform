@@ -29,4 +29,4 @@ Compare visible content, geometry and accessible names at both widths.
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Compare light and dark themes with the same content.
 
-[1320x1000-dark Chart-pie-label](../../../design/explorer-review/reference-followup/1320x1000-dark/components/Chart-pie-label.png) · [640x760-light Chart-pie-label](../../../design/explorer-review/reference-followup/640x760-light/components/Chart-pie-label.png)
+[Kit visual references](../research/01-source.md#reference-images)

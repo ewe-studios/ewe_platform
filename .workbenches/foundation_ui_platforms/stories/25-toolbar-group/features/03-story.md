@@ -6,7 +6,7 @@ The [ToolbarStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 81-toolbar](../../../design/explorer-review/reference/light/81-toolbar.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 See the [related gallery story](../../24-toolbar/STORY.md).
 

@@ -30,4 +30,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 This example shares `ChartStory`. Kit has no separate SankeyChart registration. Compare the two statement periods. Check the source, destination and amount on each branch against the period data.
 
-[640x760-dark Chart-flows](../../../design/explorer-review/reference-followup/640x760-dark/components/Chart-flows.png) · [640x760-light Chart-flows](../../../design/explorer-review/reference-followup/640x760-light/components/Chart-flows.png)
+[Kit visual references](../research/01-source.md#reference-images)

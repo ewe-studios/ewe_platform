@@ -18,4 +18,7 @@ The [ToggleStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d0
 
 ## Reference images
 
-- [Kit capture, light 80-toggle](../../../design/explorer-review/reference/light/80-toggle.jpg)
+Shared example in the Toggle. No dedicated Kit capture exists for this story.
+The Group section shows the joined choices.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/80-toggle.jpg)

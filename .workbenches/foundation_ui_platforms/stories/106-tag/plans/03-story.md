@@ -32,4 +32,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Kit registers `TagStory` for this panel. Count 44 tags across Default, Outline, Rounded, Square and Colors. Check that the color list excludes Gray.
 
-[1320x1000-light Tag](../../../design/explorer-review/foundation/1320x1000-light/components/Tag.png) · [640x760-light Tag](../../../design/explorer-review/foundation/640x760-light/components/Tag.png)
+[Kit visual references](../research/01-source.md#reference-images)

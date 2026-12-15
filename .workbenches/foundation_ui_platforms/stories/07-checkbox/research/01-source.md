@@ -18,5 +18,7 @@ The Kit gallery registers [CheckboxStory](https://github.com/longbridge/gpui-kit
 
 ## Reference images
 
-- [Kit capture, dark 14-checkbox](../../../design/explorer-review/reference/dark/14-checkbox.jpg)
-- [Kit capture, light 14-checkbox](../../../design/explorer-review/reference/light/14-checkbox.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/14-checkbox.jpg)
+- [Dark Kit capture](../../../design/explorer-review/reference/dark/14-checkbox.jpg)

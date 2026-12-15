@@ -17,5 +17,8 @@ The gallery registers [LayoutDirectionStory](https://github.com/longbridge/gpui-
 - **What else should the check observe?** A direction change preserves a checked option.
 - **What is the record status?** These source observations support proposed checks.
 
-- [40-layout-direction](../../../design/explorer-review/reference/light/40-layout-direction.jpg)
-- [LayoutDirection](../../../design/explorer-review/foundation/1320x1000-light/components/LayoutDirection.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/40-layout-direction.jpg)

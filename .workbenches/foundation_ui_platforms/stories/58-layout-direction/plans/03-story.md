@@ -17,4 +17,4 @@ Status: proposed.
 Open the example by its name. Use its visible controls and record each result.
 Record the scenario evidence against [the feature](../features/03-story.md).
 
-- [Reference image 40-layout-direction](../../../design/explorer-review/reference/light/40-layout-direction.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

@@ -6,7 +6,7 @@ The Kit gallery registers [RatingStory](https://github.com/longbridge/gpui-kit/b
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 56-rating](../../../design/explorer-review/reference/light/56-rating.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

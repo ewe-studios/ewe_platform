@@ -18,5 +18,7 @@ The Kit gallery registers [CommandStory](https://github.com/longbridge/gpui-kit/
 
 ## Reference images
 
-- [Kit capture, light 19-command-page2](../../../design/explorer-review/reference/light/19-command-page2.jpg)
-- [Kit capture, light 19-command](../../../design/explorer-review/reference/light/19-command.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/19-command.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/19-command-page2.jpg)

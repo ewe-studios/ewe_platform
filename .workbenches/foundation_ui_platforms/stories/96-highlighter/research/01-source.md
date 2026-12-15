@@ -15,8 +15,6 @@ The Foundation outcome concerns the source text and its marked ranges. The examp
 
 [Example inventory](../../../checks/explorer-coverage/08-messages.md#editor) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 28-editor](../../../design/explorer-review/reference/light/28-editor.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The marked range follows the edit and the copy matches the updated line.
@@ -25,5 +23,12 @@ What does the image establish? It shows the Editor layout. It cannot establish t
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+Shared example in the Editor. No dedicated Kit capture exists for this story.
+The Editor capture shows syntax highlighting. Verify the plain-text state separately.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/28-editor.jpg)
 
 [Story](../STORY.md)

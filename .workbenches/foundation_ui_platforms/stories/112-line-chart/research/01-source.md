@@ -18,8 +18,14 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-[1320x1000-dark Chart-line-dots](../../../design/explorer-review/reference-followup/1320x1000-dark/components/Chart-line-dots.png) · [640x760-light Chart-line-dots](../../../design/explorer-review/reference-followup/640x760-light/components/Chart-line-dots.png)
+Shared example in the Chart. No dedicated Kit capture exists for this story.
+The captures show Monthly Revenue, Conversion Rate, Active Subscriptions and Deploys.
 
-These images show existing layouts. They do not establish acceptance.
+- [Light Kit capture continuation 3](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+- [Light Kit capture continuation 4](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+- [Light Kit capture continuation 11](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+- [Light Kit capture continuation 12](../../../design/explorer-review/reference/light/13-chart-page12.jpg)
+- [Light Kit capture continuation 13](../../../design/explorer-review/reference/light/13-chart-page13.jpg)
+- [Light Kit capture continuation 14](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
 
 [Story](../STORY.md)

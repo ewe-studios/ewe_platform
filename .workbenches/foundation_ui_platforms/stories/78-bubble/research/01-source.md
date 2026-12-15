@@ -15,8 +15,6 @@ The Foundation outcome concerns the reply and its reaction count. The example pr
 
 [Example inventory](../../../checks/explorer-coverage/08-messages.md#bubble) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 09-bubble-page2](../../../design/explorer-review/reference/light/09-bubble-page2.jpg) · [light 09-bubble](../../../design/explorer-review/reference/light/09-bubble.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The reaction shows its selected state after one action.
@@ -25,5 +23,12 @@ What does the image establish? It shows the Bubble layout. It cannot establish t
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/09-bubble.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/09-bubble-page2.jpg)
 
 [Story](../STORY.md)

@@ -19,8 +19,9 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-[1320x1000-light Avatar](../../../design/explorer-review/foundation/1320x1000-light/components/Avatar.png) · [640x760-light Avatar](../../../design/explorer-review/foundation/640x760-light/components/Avatar.png)
+Shared example in the Avatar. No dedicated Kit capture exists for this story.
+The Group section shows the portrait group and overflow. The capture omits the Base initials example.
 
-These images show existing layouts. They do not establish acceptance.
+- [Light Kit capture](../../../design/explorer-review/reference/light/06-avatar.jpg)
 
 [Story](../STORY.md)

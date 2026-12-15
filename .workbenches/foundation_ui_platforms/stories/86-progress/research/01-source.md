@@ -17,8 +17,6 @@ The Foundation outcome concerns the upload and its reported value. The example p
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#progress) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 53-progress](../../../design/explorer-review/reference/light/53-progress.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The named status reports cancellation and the value stops advancing.
@@ -27,5 +25,11 @@ What does the image establish? It shows the Progress layout. It cannot establish
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/53-progress.jpg)
 
 [Story](../STORY.md)

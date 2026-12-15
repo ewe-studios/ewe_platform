@@ -17,5 +17,8 @@ The gallery registers [TableStory](https://github.com/longbridge/gpui-kit/blob/1
 - **What else should the check observe?** Changing size preserves the invoice order.
 - **What is the record status?** These source observations support proposed checks.
 
-- [74-table](../../../design/explorer-review/reference/light/74-table.jpg)
-- [Table](../../../design/explorer-review/foundation/1320x1000-light/components/Table.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/74-table.jpg)

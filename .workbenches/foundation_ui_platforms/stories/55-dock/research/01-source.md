@@ -17,5 +17,8 @@ The gallery registers [DockStory](https://github.com/longbridge/gpui-kit/blob/18
 - **What else should the check observe?** Lock the layout before attempting to move a pane.
 - **What is the record status?** These source observations support proposed checks.
 
-- [25-dock](../../../design/explorer-review/reference/light/25-dock.jpg)
-- [Dock](../../../design/explorer-review/foundation/1320x1000-light/components/Dock.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/25-dock.jpg)

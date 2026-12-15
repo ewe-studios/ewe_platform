@@ -18,4 +18,6 @@ The Kit gallery registers [ToggleStory](https://github.com/longbridge/gpui-kit/b
 
 ## Reference images
 
-- [Kit capture, light 80-toggle](../../../design/explorer-review/reference/light/80-toggle.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/80-toggle.jpg)

@@ -17,5 +17,8 @@ The gallery registers [SidebarStory](https://github.com/longbridge/gpui-kit/blob
 - **What else should the check observe?** Open a nested menu and verify its action does not select its parent route.
 - **What is the record status?** These source observations support proposed checks.
 
-- [66-sidebar](../../../design/explorer-review/reference/light/66-sidebar.jpg)
-- [Sidebar](../../../design/explorer-review/foundation/1320x1000-light/components/Sidebar.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/66-sidebar.jpg)

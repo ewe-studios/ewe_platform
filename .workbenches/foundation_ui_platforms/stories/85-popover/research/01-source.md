@@ -17,8 +17,6 @@ The Foundation outcome concerns the trigger and its temporary form. The example 
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#popover) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 52-popover](../../../design/explorer-review/reference/light/52-popover.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The form closes without submitting and Popup Form regains focus.
@@ -27,5 +25,11 @@ What does the image establish? It shows the Popover layout. It cannot establish 
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/52-popover.jpg)
 
 [Story](../STORY.md)

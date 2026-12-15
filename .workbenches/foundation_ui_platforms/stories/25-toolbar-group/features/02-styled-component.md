@@ -6,7 +6,7 @@ The themed control shows the Toolbar Group state with the active theme.
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 81-toolbar](../../../design/explorer-review/reference/light/81-toolbar.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

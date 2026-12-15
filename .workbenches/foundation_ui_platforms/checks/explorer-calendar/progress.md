@@ -42,7 +42,7 @@ The selector build uses English month headings in those locales.
 
 ## Reference comparison at the selector baseline
 
-Review the [upstream Calendar capture](../../design/explorer-review/baseline/reference/02-calendar.jpg).
+Review the [Kit Calendar](../../design/explorer-review/reference/light/11-calendar.jpg).
 It shows all three labeled examples down one page. The month grids are centered, about 248 points wide, with 32-point day spacing and plain day numbers.
 The disabled example uses muted dates. The three-month example shares previous and next arrows.
 The selector build shows one example at a time and uses the gallery day buttons.
@@ -78,12 +78,12 @@ The [final macOS regression](../desktop-detail-shell/progress.md#verification) p
 ## Compact desktop capture
 
 The [detail shell pixel diagnostic](../desktop-detail-shell/progress.md#rendered-evidence) shows the compact heading and the selected Calendar rail entry.
-The initial, scrolled, and end images follow the same page through all four examples.
-The capture opens no native window.
+The earlier Foundation run covers the initial, scrolled and final views.
+The Kit image supplies the visual standard.
 
-- [Initial view](../../design/explorer-review/foundation/1320x1000-light/components/Calendar.png)
-- [Three months and disabled dates](../../design/explorer-review/foundation/1320x1000-light/components/Calendar-scrolled.png)
-- [Final travel example](../../design/explorer-review/foundation/1320x1000-light/components/Calendar-end.png)
+- [Kit Calendar](../../design/explorer-review/reference/light/11-calendar.jpg)
+
+
 
 
 ## Month navigation and preview follow-up

@@ -29,4 +29,4 @@ Compare visible content, geometry and accessible names at both widths.
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Compare light and dark themes with the same content.
 
-[1320x1000-dark Badge](../../../design/explorer-review/corrections-2026-12-15/1320x1000-dark/components/Badge.png) · [640x760-light Badge](../../../design/explorer-review/foundation/640x760-light/components/Badge.png)
+[Kit visual references](../research/01-source.md#reference-images)

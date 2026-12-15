@@ -60,4 +60,4 @@ Rule: The first row becomes visible again
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 41-list](../../../design/explorer-review/reference/light/41-list.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

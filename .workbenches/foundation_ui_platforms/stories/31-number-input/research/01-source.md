@@ -13,5 +13,6 @@ The links use Kit revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`. Coverage 
 
 ## Reference images
 
-- [1320x1000-light capture](../../../design/explorer-review/foundation/1320x1000-light/components/NumberInput.png)
-- [640x760-light capture](../../../design/explorer-review/foundation/640x760-light/components/NumberInput.png)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/49-numberinput.jpg)

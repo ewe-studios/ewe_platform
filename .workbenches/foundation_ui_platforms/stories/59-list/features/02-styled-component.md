@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Display the section.
@@ -33,10 +31,8 @@ Rule: The row shows selection and the title stays above the row
     Then The row shows selection and the title stays above the row
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 41-list](../../../design/explorer-review/reference/light/41-list.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

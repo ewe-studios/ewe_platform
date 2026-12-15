@@ -32,4 +32,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Kit registers `AvatarStory` for this panel. Compare named and unnamed portraits. Fail the named image separately from removing it. Check the user and building symbols.
 
-[1320x1000-light Avatar](../../../design/explorer-review/foundation/1320x1000-light/components/Avatar.png) · [640x760-light Avatar](../../../design/explorer-review/foundation/640x760-light/components/Avatar.png)
+[Kit visual references](../research/01-source.md#reference-images)

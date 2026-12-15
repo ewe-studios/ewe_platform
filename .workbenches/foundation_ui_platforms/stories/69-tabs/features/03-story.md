@@ -57,5 +57,4 @@ Rule: One tab appears after the existing tabs
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 75-tabs-page2](../../../design/explorer-review/reference/light/75-tabs-page2.jpg)
-- [Reference image 75-tabs](../../../design/explorer-review/reference/light/75-tabs.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

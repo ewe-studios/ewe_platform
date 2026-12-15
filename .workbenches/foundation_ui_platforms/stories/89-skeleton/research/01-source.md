@@ -15,8 +15,6 @@ The Foundation outcome concerns the loading state and its replacement content. T
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#skeleton) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 67-skeleton](../../../design/explorer-review/reference/light/67-skeleton.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The loaded content appears once without any placeholder names.
@@ -25,5 +23,11 @@ What does the image establish? It shows the Skeleton layout. It cannot establish
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/67-skeleton.jpg)
 
 [Story](../STORY.md)

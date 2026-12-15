@@ -32,4 +32,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Kit registers `IconStory` for this panel. Activate Search and read “Search selected from the button.” Compare the copied symbol, button and custom size examples.
 
-[1320x1000-light Icon](../../../design/explorer-review/foundation/1320x1000-light/components/Icon.png) · [640x760-light Icon](../../../design/explorer-review/foundation/640x760-light/components/Icon.png)
+[Kit visual references](../research/01-source.md#reference-images)

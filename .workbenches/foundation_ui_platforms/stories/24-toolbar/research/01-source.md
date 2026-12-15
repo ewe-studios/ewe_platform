@@ -18,4 +18,6 @@ The Kit gallery registers [ToolbarStory](https://github.com/longbridge/gpui-kit/
 
 ## Reference images
 
-- [Kit capture, light 81-toolbar](../../../design/explorer-review/reference/light/81-toolbar.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/81-toolbar.jpg)

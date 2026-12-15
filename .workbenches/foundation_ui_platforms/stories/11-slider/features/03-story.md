@@ -6,9 +6,7 @@ The Kit gallery registers [SliderStory](https://github.com/longbridge/gpui-kit/b
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 68-slider-page2](../../../design/explorer-review/reference/light/68-slider-page2.jpg)
-
-[Kit capture, light 68-slider](../../../design/explorer-review/reference/light/68-slider.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

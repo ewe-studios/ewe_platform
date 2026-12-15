@@ -18,7 +18,7 @@ The integration binary passes 44 tests after the fixture recognizes the French U
 Neither suite skips tests.
 The desktop checks exercise Local and signed Server actions, including right-to-left Badge layout through the Arabic language route.
 
-The [correction captures](../../design/explorer-review/corrections-2026-12-15/README.md) cover 1320 by 1000 and 640 by 760 points in light and dark.
+The earlier Foundation review covers 1320 by 1000 and 640 by 760 points in light and dark.
 The 60 original images include enabled and disabled Button states, EditorDiff with and without line numbers, and both Badge reading directions.
 The window list reports zero visible windows during capture.
 The temporary diagnostic overlay is removed after the capture. Product source hashes match the pre-capture files.

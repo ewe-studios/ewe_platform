@@ -6,7 +6,7 @@ The themed control shows the Stepper state with the active theme.
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, light 72-stepper](../../../design/explorer-review/reference/light/72-stepper.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

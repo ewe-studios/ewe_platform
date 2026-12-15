@@ -18,4 +18,6 @@ The Kit gallery registers [StepperStory](https://github.com/longbridge/gpui-kit/
 
 ## Reference images
 
-- [Kit capture, light 72-stepper](../../../design/explorer-review/reference/light/72-stepper.jpg)
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/72-stepper.jpg)

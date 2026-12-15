@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Select Documents.
@@ -33,11 +31,8 @@ Rule: The underline moves to Documents
     Then The underline moves to Documents
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 75-tabs-page2](../../../design/explorer-review/reference/light/75-tabs-page2.jpg)
-- [Reference image 75-tabs](../../../design/explorer-review/reference/light/75-tabs.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

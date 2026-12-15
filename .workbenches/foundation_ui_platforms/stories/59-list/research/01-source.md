@@ -17,5 +17,8 @@ The gallery registers [ListStory](https://github.com/longbridge/gpui-kit/blob/18
 - **What else should the check observe?** Disable Selectable before clicking a row and check that selection stays unchanged.
 - **What is the record status?** These source observations support proposed checks.
 
-- [41-list](../../../design/explorer-review/reference/light/41-list.jpg)
-- [List](../../../design/explorer-review/foundation/1320x1000-light/components/List.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/41-list.jpg)

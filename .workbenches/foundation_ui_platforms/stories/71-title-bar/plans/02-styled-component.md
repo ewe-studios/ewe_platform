@@ -8,8 +8,9 @@ Status: proposed.
 2. Display the title bar with its title and controls.
 3. Verify the result. The title content stays clear of the system buttons.
 
-
 ## Implementation plan
 
 Render the configured variant. Compare the visible result in light and dark themes.
 Record the scenario evidence against [the feature](../features/02-styled-component.md).
+
+[Kit visual references](../research/01-source.md#reference-images)

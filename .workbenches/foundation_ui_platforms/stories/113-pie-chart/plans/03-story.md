@@ -30,4 +30,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 This example shares `ChartStory`. Kit has no separate PieChart registration. Compare Traffic Sources, Browser Share, Plan Mix and Revenue by Region. Check the gaps between the Plan Mix slices.
 
-[1320x1000-dark Chart-pie-label](../../../design/explorer-review/reference-followup/1320x1000-dark/components/Chart-pie-label.png) · [640x760-light Chart-pie-label](../../../design/explorer-review/reference-followup/640x760-light/components/Chart-pie-label.png)
+[Kit visual references](../research/01-source.md#reference-images)

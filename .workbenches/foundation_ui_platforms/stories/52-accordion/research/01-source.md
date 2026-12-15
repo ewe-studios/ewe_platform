@@ -17,5 +17,8 @@ The gallery registers [AccordionStory](https://github.com/longbridge/gpui-kit/bl
 - **What else should the check observe?** Keep the disabled section closed when I activate it.
 - **What is the record status?** These source observations support proposed checks.
 
-- [02-accordion](../../../design/explorer-review/reference/light/02-accordion.jpg)
-- [Accordion](../../../design/explorer-review/foundation/1320x1000-light/components/Accordion.png)
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/02-accordion.jpg)

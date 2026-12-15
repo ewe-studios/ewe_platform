@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Align row 25 to the center.
@@ -33,10 +31,8 @@ Rule: Row 25 appears in the middle of the viewport
     Then Row 25 appears in the middle of the viewport
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 84-virtuallist](../../../design/explorer-review/reference/light/84-virtuallist.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

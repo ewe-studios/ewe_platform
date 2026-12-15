@@ -32,4 +32,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare preview and 
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Kit registers `WelcomeStory` for this panel. Check the scrollable project introduction without a zoom button. Select text near the end.
 
-[1320x1000-light Welcome](../../../design/explorer-review/foundation/1320x1000-light/components/Welcome.png) · [640x760-light Welcome](../../../design/explorer-review/foundation/640x760-light/components/Welcome.png)
+[Kit visual references](../research/01-source.md#reference-images)

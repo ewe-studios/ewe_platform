@@ -18,8 +18,9 @@ This index links reference material for review. It records no owner approval or 
 
 ## Reference images
 
-[640x760-dark Chart-flows](../../../design/explorer-review/reference-followup/640x760-dark/components/Chart-flows.png) · [640x760-light Chart-flows](../../../design/explorer-review/reference-followup/640x760-light/components/Chart-flows.png)
+Shared example in the Chart. No dedicated Kit capture exists for this story.
+The last Chart capture shows both income statement flow diagrams.
 
-These images show existing layouts. They do not establish acceptance.
+- [Light Kit capture continuation 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
 
 [Story](../STORY.md)

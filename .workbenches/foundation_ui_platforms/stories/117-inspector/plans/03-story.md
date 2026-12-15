@@ -30,4 +30,4 @@ Repeat in Local and signed Server modes on supported hosts. Compare the selected
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Inspector is a desktop window tool. It has no separate Kit gallery registration. Use the desktop inspector on two named controls. Compare a valid edit with an invalid edit on the second control.
 
-Gallery context only. No inspector capture is available. [design gallery-desktop](../../../design/gallery/gallery-desktop.png)
+[Kit visual references](../research/01-source.md#reference-images)

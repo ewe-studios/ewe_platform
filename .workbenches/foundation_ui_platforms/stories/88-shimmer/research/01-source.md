@@ -15,8 +15,6 @@ The Foundation outcome concerns the label and its replay count. The example prov
 
 [Example inventory](../../../checks/explorer-coverage/07-dialogs.md#shimmer) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 65-shimmer](../../../design/explorer-review/reference/light/65-shimmer.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The highlight crosses the same label exactly once.
@@ -25,5 +23,11 @@ What does the image establish? It shows the Shimmer layout. It cannot establish 
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/65-shimmer.jpg)
 
 [Story](../STORY.md)

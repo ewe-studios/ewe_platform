@@ -15,8 +15,6 @@ The Foundation outcome concerns the file and its current changed range. The exam
 
 [Example inventory](../../../checks/explorer-coverage/08-messages.md#diff) · [Module inventory](../../../checks/explorer-coverage/reference-modules.md)
 
-[light 24-diff](../../../design/explorer-review/reference/light/24-diff.jpg)
-
 ## Questions and answers (Q&A)
 
 What should the reviewer observe? The copied text matches those source lines without gutter numbers.
@@ -25,5 +23,11 @@ What does the image establish? It shows the Diff layout. It cannot establish the
 ## Approval
 
 This source index makes no claim of owner approval or test success.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/24-diff.jpg)
 
 [Story](../STORY.md)

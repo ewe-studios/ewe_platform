@@ -6,9 +6,7 @@ The themed control shows the Checkbox state with the active theme.
 
 [Source evidence](../research/01-source.md)
 
-[Kit capture, dark 14-checkbox](../../../design/explorer-review/reference/dark/14-checkbox.jpg)
-
-[Kit capture, light 14-checkbox](../../../design/explorer-review/reference/light/14-checkbox.jpg)
+[Kit visual references](../research/01-source.md#reference-images)
 
 ## Scenarios
 

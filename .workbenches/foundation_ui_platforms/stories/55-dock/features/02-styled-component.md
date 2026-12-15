@@ -4,8 +4,6 @@
 
 Check the rendered layout and state.
 
-
-
 ## Verbs (actions)
 
 - Collapse the bottom dock.
@@ -33,10 +31,8 @@ Rule: The content retracts and the bottom tab strip stays available
     Then The content retracts and the bottom tab strip stays available
 ```
 
-
-
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
-- [Reference image 25-dock](../../../design/explorer-review/reference/light/25-dock.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

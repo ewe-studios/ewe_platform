@@ -17,4 +17,4 @@ Status: proposed.
 Open the example by its name. Use its visible controls and record each result.
 Record the scenario evidence against [the feature](../features/03-story.md).
 
-- [Reference image 61-separator](../../../design/explorer-review/reference/light/61-separator.jpg)
+- [Kit visual references](../research/01-source.md#reference-images)

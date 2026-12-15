@@ -29,4 +29,4 @@ Compare visible content, geometry and accessible names at both widths.
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Compare light and dark themes with the same content.
 
-Gallery context only. No inspector capture is available. [design gallery-desktop](../../../design/gallery/gallery-desktop.png)
+[Kit visual references](../research/01-source.md#reference-images)

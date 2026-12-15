@@ -13,5 +13,7 @@ The links use Kit revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`. Coverage 
 
 ## Reference images
 
-- [1320x1000-light capture](../../../design/explorer-review/foundation/1320x1000-light/components/Bubble.png)
-- [640x760-light capture](../../../design/explorer-review/foundation/640x760-light/components/Bubble.png)
+Shared example in the Bubble. No dedicated Kit capture exists for this story.
+The second Bubble capture shows the documentation and report links.
+
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/09-bubble-page2.jpg)
