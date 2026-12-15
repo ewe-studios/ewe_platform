@@ -1,5 +1,31 @@
 # Design evidence
 
+## Native storage bindings
+
+One directory name cannot detect an exchanged repository or filesystem.
+The first marker stored only the digest as identity evidence. It could not distinguish two identities with the same digest.
+Each half now binds the exact serialized personal key, its digest, the role, the project and the half name.
+The personal key includes the version, account, normalized owner email and plane name.
+A digest selects a directory. A matching digest and byte count cannot replace full key equality.
+A new manager compares both markers before it releases either handle.
+It reads only the expected marker length and rejects a different size.
+Provisioning stages both halves under one lock and publishes them with one rename.
+Reopening never creates a missing half or repairs a revoked marker.
+
+## Store pairing checks
+
+A shared Rust key type cannot prove that two handles belong to the same key value.
+The service adapter must verify both values and current authorization before returning a pair.
+The test adapter initially reopened a revoked binding. Checking authorization on every open fixes the fixture.
+
+## Database wrapper verification
+
+The old wrapper returned no tag after a write. It pulled the next upload byte before the backend consumed the first.
+A range or stream could trigger a whole read. Native R2 listing returned an unsupported error through the wrapper.
+The recording store rejects whole-object operations. A separate loopback R2 test exercises production backend selection.
+The first two-way progress fixture mistook the chunk length for body bytes. Its server now acknowledges decoded chunks.
+The caller withholds the upload tail until the server reads data. The server withholds the download tail until the caller reads data.
+
 ## Personal Cloudflare plane identity (2026-12-15)
 
 A client alias can differ from the provider plane name. The complete identity selects the plane record before credential access.
@@ -11,6 +37,15 @@ Cloudflare requires additional token metadata permission to read token policies.
 ## Deployment storage architecture (2026-12-15)
 
 Issue #2465 identifies wrapper defaults that collect uploads and read whole objects. Check each transfer direction separately.
+Native R2 overrides all six omitted methods. Worker R2 inherits the whole-object read.
+[Issue #2474](https://github.com/ewe-studios/ewe_platform/issues/2474) tracks that separate Worker limitation.
+A count of completed chunks cannot show when the first chunk arrives. Hold the tail until the receiver confirms progress.
+
+The Mac Worker testbed initially failed because `rust-lld` could not locate `libLLVM.dylib`.
+Setting the outer Cargo process library path did not resolve the failure.
+For the successful run, `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER` selects a temporary launcher named `rust-lld`.
+It sets `DYLD_LIBRARY_PATH` to the pinned Rust toolchain’s `lib` directory and runs that toolchain’s linker with unchanged arguments.
+No global settings changed.
 [Storage task and proposed checks](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md)
 
 The verified deployment identity must select both its record repository and virtual filesystem.
@@ -29,7 +64,7 @@ Keep concrete dependencies outside the generic core to prevent cycles.
 Apply the same identity isolation tests to service adapters.
 Do not claim that every adapter streams. Test bounded streaming for selected streaming adapters.
 Sandbox and AgentRPC can use the generic contract with separate keys, repositories, and orchestration.
-AgentRPC's precise key and exact Rust signatures remain open.
+Task 07 now defines the approved core signatures. The agent service key remains open.
 
 ## Cloudflare owner key decision (2026-12-15)
 
