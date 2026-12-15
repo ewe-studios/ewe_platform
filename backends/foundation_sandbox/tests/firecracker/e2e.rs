@@ -948,10 +948,11 @@ fn e2e_recover_published_services_after_operator_exit() {
         vec![first_port, second_port],
     );
 
+    eprintln!("published recovery phase: both guest listeners report ready");
     assert_published_port_bound(first_port);
     assert_published_port_bound(second_port);
-    assert_published_reply(first_port, &format!("first:{}", first_id));
-    assert_published_reply(second_port, &format!("second:{}", second_id));
+    assert_published_reply(first_port, &format!("first:{}", first_id), true);
+    assert_published_reply(second_port, &format!("second:{}", second_id), true);
 
     let status = helper.kill_hard();
     cleanup.active = true;
@@ -960,10 +961,11 @@ fn e2e_recover_published_services_after_operator_exit() {
         Some(libc::SIGKILL),
         "the original operator received a hard kill"
     );
+    eprintln!("published recovery phase: original operator received SIGKILL");
     assert_published_port_bound(first_port);
     assert_published_port_bound(second_port);
-    assert_published_reply(first_port, &format!("first:{}", first_id));
-    assert_published_reply(second_port, &format!("second:{}", second_id));
+    assert_published_reply(first_port, &format!("first:{}", first_id), false);
+    assert_published_reply(second_port, &format!("second:{}", second_id), false);
 
     crate::pool::block_on(cleanup.manager.restore()).expect("reattach to both guests");
     let first = crate::pool::block_on(cleanup.manager.get(first_id.clone()))
@@ -974,15 +976,17 @@ fn e2e_recover_published_services_after_operator_exit() {
     assert_eq!(second.id(), &second_id, "the second id is unchanged");
     assert_recovery_marker(&first);
     assert_recovery_marker(&second);
+    eprintln!("published recovery phase: replacement reattached to both guest ids");
     assert_published_port_bound(first_port);
     assert_published_port_bound(second_port);
-    assert_published_reply(first_port, &format!("first:{}", first_id));
-    assert_published_reply(second_port, &format!("second:{}", second_id));
+    assert_published_reply(first_port, &format!("first:{}", first_id), false);
+    assert_published_reply(second_port, &format!("second:{}", second_id), false);
 
     crate::pool::block_on(first.stop()).expect("stop only the first guest");
+    eprintln!("published recovery phase: first guest stopped");
     assert_published_port_available(first_port);
     assert_published_port_bound(second_port);
-    assert_published_reply(second_port, &format!("second:{}", second_id));
+    assert_published_reply(second_port, &format!("second:{}", second_id), false);
     crate::pool::block_on(second.stop()).expect("stop the second test guest");
     assert_published_port_available(second_port);
     cleanup.complete = true;
@@ -1114,27 +1118,56 @@ fn start_published_test_service(guest: &SandboxHandle, port: u16, reply: &str) {
         "import socket, sys\n",
         "port = int(sys.argv[1])\n",
         "reply = sys.argv[2].encode('ascii') + b'\\n'\n",
+        "ready_path = sys.argv[3]\n",
         "server = socket.socket()\n",
         "server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n",
         "server.bind(('0.0.0.0', port))\n",
         "server.listen(16)\n",
+        "with open(ready_path, 'w', encoding='ascii') as ready:\n",
+        "    ready.write('ready\\n')\n",
         "while True:\n",
         "    connection, _ = server.accept()\n",
         "    with connection:\n",
         "        connection.recv(128)\n",
         "        connection.sendall(reply)\n",
     );
+    const PROBE: &str = concat!(
+        "import socket, sys\n",
+        "expected = sys.argv[2].encode('ascii') + b'\\n'\n",
+        "with socket.create_connection(('127.0.0.1', int(sys.argv[1])), timeout=2) as connection:\n",
+        "    connection.sendall(b'probe\\n')\n",
+        "    actual = connection.recv(128)\n",
+        "if actual != expected:\n",
+        "    raise SystemExit(f'guest service identity mismatch: {actual!r}')\n",
+    );
     let command = Command::new(vec![
         "sh".to_string(),
         "-ec".to_string(),
-        "nohup python3 -c \"$1\" \"$2\" \"$3\" \
-         >/tmp/recovery-service.log 2>&1 </dev/null & \
-         echo $! > /tmp/recovery-service.pid"
+        "rm -f \"$4\" \"$6\"; \
+         nohup python3 -c \"$1\" \"$2\" \"$3\" \"$4\" \
+           >\"$5\" 2>&1 </dev/null & \
+         pid=$!; echo \"$pid\" > \"$6\"; \
+         for attempt in $(seq 1 100); do \
+           if [ -f \"$4\" ]; then \
+             if kill -0 \"$pid\" 2>/dev/null; then \
+               if python3 -c \"$7\" \"$2\" \"$3\"; then exit 0; fi; \
+               tail -c 4096 \"$5\" >&2 || true; exit 1; \
+             fi; \
+             break; \
+           fi; \
+           if ! kill -0 \"$pid\" 2>/dev/null; then break; fi; \
+           sleep 0.1; \
+         done; \
+         tail -c 4096 \"$5\" >&2 || true; exit 1"
             .to_string(),
         "start-recovery-service".to_string(),
         SERVER.to_string(),
         port.to_string(),
         reply.to_string(),
+        format!("/tmp/recovery-service-{port}.ready"),
+        format!("/tmp/recovery-service-{port}.log"),
+        format!("/tmp/recovery-service-{port}.pid"),
+        PROBE.to_string(),
     ]);
     let output = crate::pool::block_on(guest.run(command)).expect("start the guest TCP service");
     assert_eq!(
@@ -1183,11 +1216,12 @@ fn assert_published_port_available(port: u16) {
     }
 }
 
-fn assert_published_reply(port: u16, expected: &str) {
+fn assert_published_reply(port: u16, expected: &str, retry_during_startup: bool) {
     use std::io::{Read as _, Write as _};
     use std::net::{SocketAddr, TcpStream};
     let address = SocketAddr::from(([127, 0, 0, 1], port));
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let expected = format!("{expected}\n");
     loop {
         let response = (|| {
             let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(2))?;
@@ -1197,20 +1231,22 @@ fn assert_published_reply(port: u16, expected: &str) {
             stream.take(128).read_to_end(&mut reply)?;
             std::io::Result::Ok(reply)
         })();
-        let error = match response {
+        let retry_reason = match response {
             Ok(reply) => {
-                assert_eq!(
-                    String::from_utf8_lossy(&reply),
-                    format!("{expected}\n"),
-                    "port {port} reaches its original guest"
-                );
-                return;
+                let actual = String::from_utf8_lossy(&reply);
+                if actual.is_empty() && retry_during_startup {
+                    Some("empty startup response")
+                } else {
+                    assert_eq!(actual, expected, "port {port} reaches its original guest");
+                    return;
+                }
             }
-            Err(error) => error,
+            Err(_) if retry_during_startup => Some("connection or read error during startup"),
+            Err(error) => panic!("published port {port} did not answer: {error:?}"),
         };
         assert!(
-            std::time::Instant::now() < deadline,
-            "published port {port} did not answer: {error:?}"
+            retry_during_startup && std::time::Instant::now() < deadline,
+            "published port {port} did not become ready: {retry_reason:?}"
         );
         std::thread::sleep(Duration::from_millis(50));
     }
