@@ -1,15 +1,15 @@
 # Desktop headless migration inventory
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
-It now has 167 linked rows.
-Of these, 164 rows remain pending and three completed rows stay for traceability.
-Of the pending rows, 101 are mixed user outcome and integration evidence.
+It now has 165 linked rows.
+Of these, 162 rows remain pending and three completed rows stay for traceability.
+Of the pending rows, 99 are mixed user outcome and integration evidence.
 The three completed rows are the two Chart style checks and the invalid DataTable export check.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
 
-- **Both** means a simulated desktop runs the Local application and the Server application through an in-process service. It covers 211 cases.
+- **Both** means a simulated desktop runs the Local application and the Server application through an in-process service. It covered 211 cases before migration.
 - **Fixture** means a local host fixture supplies a specific action or view. It covers 4 cases.
 - **Draw** and **Service** mean a direct Rust component or service call runs without a desktop. Each covers one case.
 - **A** means a user outcome or a user-facing constraint. **I** means renderer, fixture, protocol, host, or service integration evidence.
@@ -24,7 +24,8 @@ This inventory records source evidence. Platform run results belong in the corre
 The historical revised Mac target discovered 1,029 tests in 0.03 seconds before retirement.
 That count included 655 replacement tests and 32 originals for Checkbox, Radio, Slider, Stepper, Tabs and Toggle.
 The historical compiled target discovered 997 tests after removing those 32 registrations.
-The current desktop target discovers 1,006 tests after the three completed moves, Badge migration, and GridLayout migration.
+The desktop target discovered 1,006 tests after the three completed moves and the Badge and GridLayout migrations.
+The desktop target discovers 1,024 tests after the Rating and Pagination migrations.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -46,7 +47,7 @@ The hosted runner needs a timing result to establish whether it reaches the job 
 - Tag in `assigned_visual_sample_outcomes` tests the existing style toggle and label. The color list and five groups need separate native evidence.
 - Dialog preview and detail overlap across `owned_outcomes` and `dialog_review`. Preserve file size, draft, access edit, focus, and hit targets as separate observations.
 - `desktop_review_details` and `button_variants` both check disabled input. Keep their distinct paint and variant action evidence.
-- `desktop_review_layout` overlaps with shared Rating and Pagination cases. Keep their geometry and live desktop input coverage separately. GridLayout now maps to [its acceptance and renderer checks](grid-layout.md).
+- [Rating](rating-navigation.md), [Pagination](pagination-navigation.md), and [GridLayout](grid-layout.md) have separate acceptance and renderer checks. Keep the live desktop input checks.
 - `settings_forms` repeats some panel outcomes from control-specific modules. Verify names, routes, initial values, reset, and input methods before retiring any check.
 - Native accessibility trees, real operating system input, and delivery over the external signed connection require their own evidence.
 - `sample_outcomes.rs` defines assertion and action helpers for `sample_routes.rs`. It registers no test functions.
@@ -139,9 +140,30 @@ It runs the simulated desktop integration tests in a separate module.
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`desktop_review_rating_keeps_both_final_choices_inside_the_panel`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_layout.rs#L33) | [12](../../stories/12-rating/STORY.md) | Both | **A** Both final choices fit and work. **I** Control and panel geometry |
-| [`desktop_review_pagination_keeps_next_visible_and_operable`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_layout.rs#L55) | [14](../../stories/14-pagination/STORY.md) | Both | **A** Next is visible and works. **I** Control and panel geometry |
+| Retired `desktop_review_rating_keeps_both_final_choices_inside_the_panel` | [12](../../stories/12-rating/STORY.md) | Both | Pointer activation, locked input, keyboard activation, and bounds map to the [Rating replacements](rating-navigation.md). |
+| Retired `desktop_review_pagination_keeps_next_visible_and_operable` | [14](../../stories/14-pagination/STORY.md) | Both | Pointer activation, locked focus, Enter, and bounds map to the [Pagination replacements](pagination-navigation.md). |
 | Retired `desktop_review_badge_pin_leaves_the_attached_text_readable` | [100](../../stories/100-badge/STORY.md) | Both | Historical **I** geometry evidence. Its bounds and separation checks moved to the Badge renderer test. The separate Document and Pinned user outcome is registered in the Badge acceptance module. |
+
+### Rating and Pagination verification on the Mac
+
+Both original functions passed before the migration.
+Both originals and all 20 replacements passed together in 50.69 seconds.
+The replacements include 18 acceptance registrations and two renderer tests.
+Each renderer test checks both delivery modes and both panel widths.
+
+All 20 controlled wrong observations reached their intended assertions.
+The renderer tests rejected a left overflow on the locked fifth star in Server mode.
+They also rejected a right overflow on editable Next in Local mode.
+Both overflow observations occurred at 640 pixels.
+Both Pagination Enter cases rejected a wrong editable Next focus result.
+
+With Enter suppressed, both Rating sequences still passed when the fifth star was already selected.
+Both four-to-five cases failed because the fifth star stayed clear.
+The migration keeps both Rating sequences.
+All 20 replacements passed in 68.69 seconds after source restoration and retirement.
+Test discovery found 1,024 distinct cases. It found no registrations from the retired module.
+The story coverage check reported zero problems across 118 stories.
+Scoped Rust formatting and `git diff --check` passed.
 
 ## detail_shell
 

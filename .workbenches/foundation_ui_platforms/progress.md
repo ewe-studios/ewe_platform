@@ -629,3 +629,12 @@ The original test and its seven replacements pass together on Mac.
 Five controlled faults cause eight expected failures. The clean rerun passes all seven replacements plus Rating and Pagination.
 The desktop runner lists 1,006 tests. The separate sample route still checks Reset.
 The inventory has 164 original checks left. Of these, 101 combine user outcomes and integration checks.
+
+## Rating and Pagination navigation
+
+The [Rating](checks/explorer-test-migration/rating-navigation.md) and [Pagination](checks/explorer-test-migration/pagination-navigation.md) checks separate pointer and keyboard outcomes from renderer measurements.
+Both original tests and all 20 replacements pass together on Mac.
+All 20 replacements reject incorrect observations. Both delivery modes detect the missing Enter action in the new Rating transition.
+The [verification record](checks/explorer-test-migration/headless.md#rating-and-pagination-verification-on-the-mac) includes the results after removal of the old layout module.
+All 20 replacements pass again. The runner lists 1,024 tests. The story check covers all 118 component stories.
+The inventory has 162 original tests left. Of these, 99 combine user outcomes and integration checks.

@@ -244,3 +244,11 @@ The seven GridLayout replacements preserve both modes and all original observati
 ## 49 · active
 
 GridLayout links and counts match the current tests. The sample route retains Reset. Continue the remaining 164 original checks under issue 2510.
+
+## 50 · active
+
+All 22 checks pass with both originals present. Continue controlled faults and verify discovery before publishing the replacements.
+
+## 51 · active
+
+The old layout module has no remaining checks. All 20 replacements pass. Continue the 162 original checks under issue 2510.

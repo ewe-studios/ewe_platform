@@ -498,3 +498,11 @@ The dashboard shows Ready before a drag and after a drop on an occupied cell.
 That message alone cannot prove that the cards stay separate.
 The desktop driver also reads the positions of both cards. The shared scenario checks their order and separation.
 The renderer check measures the available and occupied targets at two window widths.
+
+## Check a rating change with Enter
+
+The original Rating sequence selects five stars with a pointer before it checks Enter.
+Both simulated delivery modes keep five selected when the driver omits Enter.
+A second case starts at four stars and focuses the fifth star.
+Both modes reject the missing action because the fifth star stays clear.
+[Issue 2524](https://github.com/ewe-studios/ewe_platform/issues/2524) records the gap in the original check.

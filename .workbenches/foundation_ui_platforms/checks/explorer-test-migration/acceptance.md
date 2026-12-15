@@ -52,6 +52,19 @@ Page identity, request counts and rendering measurements are separate from the u
 | [visuals.rs], next, descriptions and recovery | 101 Carousel and 104 Image. Move through images, read the current description and recover from an unavailable image. | Browser load and decode state, image metadata and capture are separate checks. |
 | [workspace.rs], return, overflow and narrow | 69 Tabs and 22 Popup Menu. Return to the saved notes, select an overflow tab once and keep the current selection when the narrow layout moves it into overflow. | Retained draft identity and narrow layout are complementary checks. |
 
+## Simulated desktop navigation cases
+
+These cases exercise pointer and keyboard input in Local and in-process Server modes.
+Each mode registers six Rating cases and three Pagination cases.
+
+| Source | Numbered story | Observations and related evidence |
+| --- | --- | --- |
+| [Rating navigation] | 12 Rating | Select star five with the pointer. Check locked focus and the unchanged locked rating. Move focus right. Check Enter with the fifth star selected and with four stars selected. |
+| [Pagination navigation] | 14 Pagination | Click Next for page two. Check locked focus. Use Enter on Next for page three. |
+
+[Rating navigation]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/rating/navigation/mod.rs
+[Pagination navigation]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/navigation/mod.rs
+
 ## Shared desktop control cases
 
 The [shared control target] uses one specification per row.

@@ -22,7 +22,6 @@ mod collection_viewports;
 mod datatable_review;
 mod datepicker_review;
 mod desktop_review_details;
-mod desktop_review_layout;
 mod detail_shell;
 mod dialog_review;
 #[path = "../acceptance/controls/grid_layout/mod.rs"]
@@ -36,6 +35,10 @@ mod input_sizes;
 mod message_samples;
 mod number_input_review;
 mod owned_outcomes;
+#[path = "../integration/panels/pagination_simulated_desktop.rs"]
+mod pagination_integration;
+#[path = "../acceptance/controls/pagination/navigation/mod.rs"]
+mod pagination_navigation;
 mod popover_review;
 #[path = "../acceptance/controls/progress/mod.rs"]
 mod progress;
@@ -45,6 +48,10 @@ mod progress_integration;
 mod radio;
 #[path = "../integration/panels/radio_simulated_desktop.rs"]
 mod radio_integration;
+#[path = "../integration/panels/rating_simulated_desktop.rs"]
+mod rating_integration;
+#[path = "../acceptance/controls/rating/navigation/mod.rs"]
+mod rating_navigation;
 mod sample_outcomes;
 mod sample_routes;
 mod settings_forms;
@@ -57,10 +64,14 @@ mod simulated_badge;
 mod simulated_checkbox;
 #[path = "../infra/simulated_grid_layout.rs"]
 mod simulated_grid_layout;
+#[path = "../infra/simulated_pagination.rs"]
+mod simulated_pagination;
 #[path = "../infra/simulated_progress.rs"]
 mod simulated_progress;
 #[path = "../infra/simulated_radio.rs"]
 mod simulated_radio;
+#[path = "../infra/simulated_rating.rs"]
+mod simulated_rating;
 #[path = "../infra/simulated_slider.rs"]
 mod simulated_slider;
 #[path = "../infra/simulated_stepper.rs"]
