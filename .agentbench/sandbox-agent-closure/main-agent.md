@@ -134,3 +134,7 @@ Linux passes two import and five agent storage tests at 786ecc19f with 710 cache
 ## 31 · active
 
 Verified all 147 merged paths and the 15 local Worker tests. Task 07 now measures peak outstanding bytes and terminal source errors through both readers. Master verification continues for five local fixes.
+
+## 32 · active
+
+Verified the staged private runtime installation, repair and second boot on macOS. Windows returns to its stopped state. Hosted release and Cloudflare checks remain open. The owner approves native storage migration. Provider and command work continue.

@@ -3435,3 +3435,15 @@ The local Workerd and Kiri fixture verifies the command deadline and stored sand
 A separate local fixture verifies two image classes through one Worker endpoint.
 Each result applies to the tested Worker and fixture.
 The hosted image class check and public port forwarding check require independent evidence.
+
+## Separate staged runtime verification from release availability
+
+The staged macOS operator verifies its runtime and reports libkrun ready.
+The default install then requests the checksum for the version 0.0.10 catalog.
+The release draft does not serve this file through its public download path.
+Use the catalog and recipe assets from the same workflow for a staged check.
+Copy the recipe archives into the catalog directory. The installer rejects symbolic links.
+
+The staged Windows operator reports a failed Docker check without a configured Docker host.
+The default doctor exits 1 when no local driver is usable.
+The older version 0.0.9 baseline reported nested support.
