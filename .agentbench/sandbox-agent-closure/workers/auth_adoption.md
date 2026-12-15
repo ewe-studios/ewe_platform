@@ -2,15 +2,15 @@
 
 Workbench: sandbox-agent-closure
 
-**Worktree** `sandbox-recovery`
+**Worktree** `closure-integration`
 
-**Checkout path** `.worktrees/sandbox-recovery`
+**Checkout path** `.worktrees/closure-integration`
 
-**Assigned branch** `fix/2317-auth-adoption`
+**Shared branch** `integration/sandbox-agent-closure`
 
 ## Assignment
 
-Adopt published authentication dependencies for #2317 and verify the operator and Worker dependency trees.
+Hand off the tested authentication patch with the matching runtime pin. Verify the combined dependency graph.
 
 ## 1 · active
 
@@ -19,3 +19,15 @@ The workspace needs the matching foundation_ui_runtime test dependency for found
 ## 2 · waiting
 
 The worker reports that all 11 locked dependency checks, formatting and whitespace checks pass. The isolated snapshot includes the matching runtime dependency. The Rust test prior_signing_keys_verify_old_and_current_tokens remains pending due to high Mac load. Keep the source local until verification. The worker retains target/auth2317-final.patch in sandbox-recovery.
+
+## 3 · active
+
+The owner directs continued work. Resume the approved checks on the assigned branch. Keep local builds small and proceed with independent tasks when blocked.
+
+## 4 · active
+
+Hand off the tested authentication patch with the matching runtime pin. Verify the combined dependency graph.
+
+## 5 · waiting
+
+Use the shared worktree only after the integration owner releases the assigned files. Never change branches or commit independently.

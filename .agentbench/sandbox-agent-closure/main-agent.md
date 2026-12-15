@@ -28,3 +28,7 @@ The main worktree is ewe_platform. Each worker record now shows the checkout nam
 ## 4 · active
 
 The short documentation assignment ends at cafc9c324. Its merge with the identity integration at 00d43c319 has no conflicts. Verify the Worker tests using the Homebrew linker.
+
+## 5 · active
+
+The owner requests one shared checkout and branch. Use closure-integration on integration/sandbox-agent-closure. The storage owner controls Git and shared files. Start parallel edits only for independent files after an explicit handoff. Keep the timer and main records in ewe_platform.

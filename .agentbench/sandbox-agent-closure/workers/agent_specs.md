@@ -2,15 +2,15 @@
 
 Workbench: sandbox-agent-closure
 
-**Worktree** `fix-personal-grants`
+**Worktree** `closure-integration`
 
-**Checkout path** `.worktrees/fix-personal-grants`
+**Checkout path** `.worktrees/closure-integration`
 
-**Delivery branch** `fix/2462-personal-plane-identity`
+**Shared branch** `integration/sandbox-agent-closure`
 
 ## Assignment
 
-Implement #2462 on fix/2462-personal-plane-identity in the isolated source snapshot. Keep the existing checkout branch and edits intact.
+Finish Cloudflare identity and provisioning after the integration owner releases the sandbox files.
 
 ## 1 · active
 
@@ -23,3 +23,11 @@ Use local topic fix/2462-personal-plane-identity for the isolated snapshot. The 
 ## 3 · active
 
 Implement #2462 on fix/2462-personal-plane-identity in the isolated source snapshot. Keep the existing checkout branch and edits intact.
+
+## 4 · active
+
+Finish Cloudflare identity and provisioning after the integration owner releases the sandbox files.
+
+## 5 · waiting
+
+Use the shared worktree only after the integration owner releases the assigned files. Never change branches or commit independently.

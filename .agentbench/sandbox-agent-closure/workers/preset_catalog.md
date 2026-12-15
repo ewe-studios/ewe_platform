@@ -2,15 +2,15 @@
 
 Workbench: sandbox-agent-closure
 
-**Worktree** `release-producer`
+**Worktree** `closure-integration`
 
-**Checkout path** `.worktrees/release-producer`
+**Checkout path** `.worktrees/closure-integration`
 
-**Assigned branch** `fix/2076-catalog-closure`
+**Shared branch** `integration/sandbox-agent-closure`
 
 ## Assignment
 
-Complete the version 6 preset catalog producer for #2076 and verify release inputs without publishing.
+Verify release inputs against the integrated source. Keep production publication separate.
 
 ## 1 · active
 
@@ -19,3 +19,15 @@ The disk bundle duplicates the separate Worker archive. Four handoff tests pass 
 ## 2 · waiting
 
 Pull request #2488 delivers the producer fix at f11be3fbd. GitHub confirms six files. The worker reports 50 initial checks and 12 focused checks with simulated commands. Issue #2076 remains open. Verify same-revision disks, kernels, image digests, Worker archive, manifests, signed catalog, installation, cache and guest startup.
+
+## 3 · active
+
+The owner directs continued work. Resume the approved checks on the assigned branch. Keep local builds small and proceed with independent tasks when blocked.
+
+## 4 · active
+
+Verify release inputs against the integrated source. Keep production publication separate.
+
+## 5 · waiting
+
+Use the shared worktree only after the integration owner releases the assigned files. Never change branches or commit independently. On c857fd780, 22 release checks and 51 Python checks pass. Source-matched release artifacts remain unavailable.
