@@ -819,3 +819,9 @@ The separate encrypted archive remains unchanged.
 The native store creates the private workload directory with owner-only access.
 Dark Tower Windows passes the two upload checks and both directory access checks.
 The [verification record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#private-workload-staging-on-16-december-2026) covers issue 2534.
+
+## Private Docker Hub upload
+
+Both Linux builds pass the model check.
+The [verified image index](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#private-multi-platform-image-on-16-december-2026) contains both tested images.
+The protected Cloudflare upload and production release signature remain open.

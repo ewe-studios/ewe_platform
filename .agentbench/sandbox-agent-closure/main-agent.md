@@ -162,3 +162,7 @@ The isolated preview installation passes. Issue 2532 prevents full installation 
 ## 38 · active
 
 Native storage and paired transfer checks pass on all three systems. Local checks pass. Hosted jobs and live profiles remain separate. Continue private image verification.
+
+## 39 · active
+
+Both Linux images pass the startup probe. Docker Hub confirms the private index. The protected release needs matching inputs and owner publication authority. Hosted checks wait for runners. Local Access registrations remain unavailable.

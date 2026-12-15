@@ -2905,3 +2905,18 @@ The aggregate lock check passes all 46 declared manifests. No lock changes resul
 Git preserves the original line endings for two image manifests.
 The pinned class test passes on Windows with automatic line conversion enabled.
 Both digest checks remain unchanged. [Issue 2533](https://github.com/ewe-studios/ewe_platform/issues/2533) records the failure.
+
+## Private multi-platform image on 16 December 2026
+
+The Linux x86-64 and Arm64 builds use the same master revision `4ccd0f2fd640090bdf74ce93046aa4f9230b53d5`.
+Both images pass the Ubuntu 24.04 startup and model checks.
+Docker Hub confirms exactly two platforms for `docker.io/ewestudios/agent-rpc-preset:preset-4ccd0f2fd640-local-og2cncgo`.
+
+| Image | Digest |
+| --- | --- |
+| Index | `sha256:43589ac650cb7ea4b4e915e141228a36cb57595a874dad3a4ac4bef655cbb463` |
+| Linux x86-64 | `sha256:0439355a246884e71a9927223551d4252657c2f52310457152bfcc63c10f6de2` |
+| Linux Arm64 | `sha256:b0ed3df5d32aa33d1febc19eaeefd3f944635a72726ba970c4a978d987df6869` |
+
+The private image remains separate from the draft at `a69e6e61e`.
+The release still needs the version 6 catalog and the protected Cloudflare upload from one release run.

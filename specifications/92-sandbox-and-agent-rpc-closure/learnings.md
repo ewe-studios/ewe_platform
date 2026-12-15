@@ -1967,3 +1967,9 @@ The Mac build uses a command-specific compiler cache version. This lets the nati
 The container image digest includes each line ending.
 The Windows checkout added a carriage return before each line feed.
 The test now uses the same bytes on all systems.
+
+## Native image verification
+
+The native Arm64 builder in Kiri uses a Linux compiler cache wrapper.
+The Mac wrapper cannot run inside that container. A command-specific setting preserves the shared host configuration.
+Check each child digest in the remote image index after upload.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 233,
+  "revision": 235,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1086,8 +1086,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify the draft source, catalog and release files. Sign matching files with the existing trusted release key. Keep the release in draft.",
-      "status": "active",
-      "revision": 2,
+      "status": "blocked",
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1100,7 +1100,8 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "Specification 92 records the index and both image digests. The protected upload runs only on release tag push."
     }
   },
   "coordination": {
@@ -1115,10 +1116,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 77,
-    "last_event": 43,
-    "reviewed_through": 43,
-    "remaining_work": "ready",
+    "sequence": 78,
+    "last_event": 44,
+    "reviewed_through": 44,
+    "remaining_work": "blocked",
     "events": []
   },
   "main_agent": {
@@ -1128,7 +1129,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 38,
+    "revision": 39,
     "resume_required": true,
     "pending": false,
     "history": [
