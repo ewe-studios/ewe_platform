@@ -513,3 +513,11 @@ The Image panel can show the right description while it selects the wrong file.
 The shared scenarios read the visible position and description after each action.
 The renderer checks the source, file availability and accessible names throughout the original navigation sequence.
 The historical desktop fixture uses an in-process service. It cannot establish that signed delivery works.
+
+## Check all rejected Button inputs on one panel
+
+Separate input checks show which activation the control rejects.
+A second check must also preserve the accumulated count after the original sequence.
+The setup tries Enter on Locked and Finish. It then clicks Locked.
+The final click on Finish leaves the count at zero.
+The renderer measures each background after the same rejected inputs.

@@ -67,6 +67,18 @@ Each mode registers six Rating cases and three Pagination cases.
 [Rating navigation]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/rating/navigation/mod.rs
 [Pagination navigation]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/navigation/mod.rs
 
+## Simulated desktop detail cases
+
+Each scenario runs at 1320 and 640 pixels in both Local and in-process Server modes.
+
+| Source | Numbered story | Observations and related evidence |
+| --- | --- | --- |
+| [Button detail scenarios] | 02 Button | Check rejected Enter and pointer input, one accepted Save, the rejected repeat, completion and the accepted count. See the [Button detail migration](button-detail.md). |
+| [EditorDiff detail scenarios] | 34 EditorDiff | Check both headings and source rows. Show and hide line numbers. Scroll down and back with fixed headings and aligned rows. See the [EditorDiff migration](editor-diff.md). |
+
+[Button detail scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/spec.rs
+[EditorDiff detail scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs
+
 ## Shared desktop control cases
 
 The [shared control target] uses one specification per row.

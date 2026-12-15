@@ -260,3 +260,15 @@ The Image scenarios and renderer assertions match the original scope. Keep the o
 ## 53 · active
 
 The 51 Image replacements pass after removal of three originals. The remaining 159 original tests include 97 mixed cases. Continue test correction under issue 2510.
+
+## 54 · active
+
+The source mappings preserve the two original detail tests. Wait for the combined Mac checks and controlled faults before retirement.
+
+## 55 · active
+
+NumberInput now has 49 shared scenarios and two renderer checks. Verify them after Button and EditorDiff. Keep both batches separate.
+
+## 56 · active
+
+Button and EditorDiff preserve the original input sequences. All 50 replacements pass. Continue with NumberInput and DatePicker under issue 2510.

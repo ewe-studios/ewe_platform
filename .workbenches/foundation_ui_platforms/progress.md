@@ -648,3 +648,11 @@ All 54 checks pass together on Mac. This includes the three original tests.
 All 51 replacements reject incorrect observations. Two additional checks detect incorrect counts for accessible roles and names.
 All 51 Image checks pass again after removal of the originals. The desktop runner lists 1,072 tests.
 The inventory has 159 original tests left. Of these, 97 combine user outcomes and integration checks.
+
+## Button and EditorDiff detail checks
+
+The [Button checks](checks/explorer-test-migration/button-detail.md) cover disabled input, repeated Save and Finish.
+The [EditorDiff checks](checks/explorer-test-migration/editor-diff.md) cover headings, line numbers and scrolling.
+Twelve shared scenarios run at two widths in each delivery mode. Two renderer checks cover paint and column geometry.
+The original and replacement tests pass together on Mac. All 50 replacements pass after removal of the originals.
+The desktop runner lists 1,120 tests. The inventory has 157 original tests left, including 95 mixed cases.

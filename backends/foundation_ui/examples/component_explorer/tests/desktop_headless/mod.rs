@@ -8,6 +8,10 @@ mod avatar_integration;
 mod badge;
 #[path = "../integration/panels/badge_simulated_desktop.rs"]
 mod badge_integration;
+#[path = "../acceptance/controls/button/mod.rs"]
+mod button;
+#[path = "../integration/panels/button_simulated_desktop.rs"]
+mod button_integration;
 mod button_variants;
 #[path = "../infra/chart_desktop.rs"]
 mod chart_desktop;
@@ -21,9 +25,12 @@ mod checkbox_integration;
 mod collection_viewports;
 mod datatable_review;
 mod datepicker_review;
-mod desktop_review_details;
 mod detail_shell;
 mod dialog_review;
+#[path = "../acceptance/controls/editor_diff/mod.rs"]
+mod editor_diff;
+#[path = "../integration/panels/editor_diff_simulated_desktop.rs"]
+mod editor_diff_integration;
 #[path = "../acceptance/controls/grid_layout/mod.rs"]
 mod grid_layout;
 #[path = "../integration/panels/grid_layout_simulated_desktop.rs"]
@@ -63,8 +70,12 @@ mod sidebar_review;
 mod simulated_avatar;
 #[path = "../infra/simulated_badge.rs"]
 mod simulated_badge;
+#[path = "../infra/simulated_button.rs"]
+mod simulated_button;
 #[path = "../infra/simulated_checkbox.rs"]
 mod simulated_checkbox;
+#[path = "../infra/simulated_editor_diff.rs"]
+mod simulated_editor_diff;
 #[path = "../infra/simulated_grid_layout.rs"]
 mod simulated_grid_layout;
 #[path = "../infra/simulated_image.rs"]

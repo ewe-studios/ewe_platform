@@ -2,9 +2,9 @@
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
 It now has 162 linked rows.
-Of these, 159 rows remain pending and three completed rows stay for traceability.
-Of the pending rows, 97 are mixed user outcome and integration evidence.
-The three completed rows are the two Chart style checks and the invalid DataTable export check.
+Of these, 157 rows remain pending and five completed rows stay for traceability.
+Of the pending rows, 95 are mixed user outcome and integration evidence.
+The completed rows cover two Chart style checks, invalid DataTable export, Button detail and EditorDiff detail.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
@@ -26,7 +26,8 @@ That count included 655 replacement tests and 32 originals for Checkbox, Radio, 
 The historical compiled target discovered 997 tests after removing those 32 registrations.
 The desktop target discovered 1,006 tests after the three completed moves and the Badge and GridLayout migrations.
 The desktop target discovered 1,024 tests after the Rating and Pagination migrations.
-The desktop target discovers 1,072 tests after the Image migration.
+The desktop target discovered 1,072 tests after the Image migration.
+The desktop target discovers 1,120 tests after the Button and EditorDiff detail migrations.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -47,7 +48,8 @@ The hosted runner needs a timing result to establish whether it reaches the job 
   Keep the frame checks until a reviewer maps the visible outcome and the frame evidence to their replacements.
 - Tag in `assigned_visual_sample_outcomes` tests the existing style toggle and label. The color list and five groups need separate native evidence.
 - Dialog preview and detail overlap across `owned_outcomes` and `dialog_review`. Preserve file size, draft, access edit, focus, and hit targets as separate observations.
-- `desktop_review_details` and `button_variants` both check disabled input. Keep their distinct paint and variant action evidence.
+- Button detail and `button_variants` both exercise disabled input.
+  The [Button detail renderer](button-detail.md) keeps the face comparisons. The variant checks keep their own action evidence.
 - [Rating](rating-navigation.md), [Pagination](pagination-navigation.md), and [GridLayout](grid-layout.md) have separate acceptance and renderer checks. Keep the live desktop input checks.
 - `settings_forms` repeats some panel outcomes from control-specific modules. Verify names, routes, initial values, reset, and input methods before retiring any check.
 - Native accessibility trees, real operating system input, and delivery over the external signed connection require their own evidence.
@@ -132,10 +134,22 @@ It runs the simulated desktop integration tests in a separate module.
 
 ## desktop_review_details
 
-| Test | Story | Mode | Assertion groups |
+| Original test | Story | Mode | Verification record |
 | --- | --- | --- | --- |
-| [`desktop_review_disabled_button_paint_matches_its_activation_state`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_details.rs#L26) | [02](../../stories/02-button/STORY.md) | Both | **A** Disabled buttons ignore input and Save enables Finish. **I** Scaled paint bounds and background mapping |
-| [`desktop_review_editor_diff_keeps_labeled_columns_aligned`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_details.rs#L68) | [34](../../stories/34-editor-diff/STORY.md) | Both | **A** Read both labeled revisions. **I** Column and gutter alignment |
+| [`desktop_review_disabled_button_paint_matches_its_activation_state`](https://github.com/ewe-studios/ewe_platform/blob/1839c5803b7d98b71850664bbe81cc1c98e11350/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_details.rs#L26) | [02](../../stories/02-button/STORY.md) | Both | Retired. The [Button detail migration](button-detail.md) records the input, count and scaled paint coverage. |
+| [`desktop_review_editor_diff_keeps_labeled_columns_aligned`](https://github.com/ewe-studios/ewe_platform/blob/1839c5803b7d98b71850664bbe81cc1c98e11350/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_details.rs#L68) | [34](../../stories/34-editor-diff/STORY.md) | Both | Retired. The [EditorDiff migration](editor-diff.md) records the labels, gutter actions, wheel input and column geometry. |
+
+### Detail verification on the Mac
+
+Both original tests pass in 171.39 seconds on Apple Silicon.
+The 52-case co-run passes in 420.61 seconds. It includes both originals and all 50 replacements.
+The revised Button case checks the accumulated count across all four rejected inputs.
+Its four registrations pass with the correct observation and fail with the wrong observation.
+
+The controlled run rejects one wrong observation in each of the 50 replacement cases.
+It covers 24 Local cases, 24 in-process Server cases and two renderer cases.
+After retirement, the same 50 replacements pass in 132.88 seconds.
+Discovery lists 1,120 tests and no original detail registrations.
 
 ## desktop_review_layout
 
