@@ -177,8 +177,10 @@ The ConnectRPC 0.0.20 archive passes full package verification.
 The ConnectRPC overlay test passes on Apple Silicon.
 The archive of Authentication omits the two path-only cloud provider test dependencies.
 The Deployment Platform archive omits the path-only Sandbox test dependency.
+The Authentication 0.0.19 and Deployment Platform 0.2.0 archives pass full package verification.
 All six Deployment Platform sandbox provider tests pass on Apple Silicon.
 The [Amazon Web Services](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566518) and [Google Cloud](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566464) key management tests pass at `b22af4aa4`.
+Issue [#2290](https://github.com/ewe-studios/ewe_platform/issues/2290) is closed.
 
 For [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310), a fresh consumer with a Tasks 0.1.1 caret requirement selects Tasks 0.1.1 and Context 0.0.5.
 The registry lists Tasks 0.1.2 as withdrawn.
