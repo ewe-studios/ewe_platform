@@ -1,0 +1,15 @@
+# main-agent
+
+Workbench: sandbox-agent-closure
+
+## Assignment
+
+Coordinate sandbox-agent-closure.
+
+## 1 · active
+
+Adopt this conversation for sandbox and agent service closure. The owner approves implementation of pull request #2475. Use account, normalized owner email and control-plane name. Remove legacy lookup and migration support. Keep existing data. Each host manager coordinates its repository and virtual filesystem. The main checkout uses master with an unrelated local commit. Publish only session records and hooks on a dedicated branch. Story 04 has a goal. The root goal is missing. Earlier worker history is partial. Tasks #2437 and #2330 are closed. Review #2473 and #2482. Verify wrapper dispatch, bounded reads and identity isolation. Resolve account permission checks before provisioning. Agent service key remains open. Defer external WireGuard until last.
+
+## 2 · active
+
+All three workers confirm their identities. This session adds the missing goal and release summary. Stories 02 and 03 lack local story records. Stories 01 through 04 lack local plans. Use specification 100 for Story 04 features and plans. Publish on docs/sandbox-agent-closure-session. Preserve checkout branches. Candidate 9766640de passes the all-target check. The storage worker tests the generic crate next.
