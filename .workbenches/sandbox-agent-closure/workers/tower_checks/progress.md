@@ -86,3 +86,20 @@ Commit `ba21b6c20` adds the default guest network configuration to both publishe
 It reads the actual monitor process id from `network-owner.json` and verifies that record names the saved guest.
 The Kiri locked offline `--no-run` compile passes on this commit.
 The next hosted live run remains pending.
+
+## Issue #2428 published guest DNS repair
+
+Issue [#2428](https://github.com/ewe-studios/ewe_platform/issues/2428) reports DNS failure in the downloaded Firecracker demo on the earlier candidate.
+The failure occurs before the HTTPS request. The demo reads the host resolver from `/etc/resolv.conf` and passes it to the guest.
+
+The root cause is in the published guest path. The Firecracker handle stores its private link DNS proxy, but `SubstrateHandle::dns_proxy()` read only the in-process network runtime.
+The runtime is absent after published recovery. The guest then received the host resolver instead of the private link address.
+
+The fix returns the stored proxy and keeps the existing runtime fallback. One shared configuration check now detects both a configured DNS server and an explicit UDP forward for guest port 53.
+The published identity stores this address for recovery.
+The published-service regression checks both configuration forms before operator exit and after guest recovery.
+The approved [Task 03 acceptance](../../tasks/03-operator-and-runtime/task.md) and the [linked Firecracker guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md#recover-published-services) now include this check.
+
+The fix is in progress on `fix/2428-guest-dns`, based on master `b22af4aa4e412f4ad192b508faf9920f9029457f`.
+Formatting and whitespace checks pass. The locked offline `cargo check` with the `cli` feature is active.
+The current master Sandbox E2E run `49442566462` remains in progress. A corrected hosted Linux E2E run is pending.

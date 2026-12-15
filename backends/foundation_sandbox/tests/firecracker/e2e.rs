@@ -5,6 +5,7 @@
 //! The continuous integration (CI) job of feature 06 sets
 //! `EWE_SANDBOX_E2E_REQUIRED=1`, so a skipped run fails there.
 
+use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -940,7 +941,7 @@ fn e2e_recover_published_services_after_operator_exit() {
                 .expect("original monitor")
         })
         .collect();
-    let replacement = published_recovery_manager(&ctx, &host, store);
+    let replacement = published_recovery_manager(&ctx, &host, store, GuestNetworkConfig::default());
     let mut cleanup = PublishedRecoveryCleanup::new(
         replacement,
         vec![first_id.clone(), second_id.clone()],
@@ -976,6 +977,8 @@ fn e2e_recover_published_services_after_operator_exit() {
     assert_eq!(second.id(), &second_id, "the second id is unchanged");
     assert_recovery_marker(&first);
     assert_recovery_marker(&second);
+    assert_guest_resolver(&first, GuestNetworkConfig::default().host_ip);
+    assert_guest_resolver(&second, GuestNetworkConfig::default().host_ip);
     eprintln!("published recovery phase: replacement reattached to both guest ids");
     assert_published_port_bound(first_port);
     assert_published_port_bound(second_port);
@@ -1033,7 +1036,7 @@ fn recovery_operator_helper() {
 #[test]
 fn recovery_published_operator_helper() {
     use std::io::Read as _;
-    use std::net::{Ipv4Addr, SocketAddrV4};
+    use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
     let Some(state) = std::env::var_os("EWE_TEST_RECOVERY_STATE") else {
         return;
     };
@@ -1047,11 +1050,19 @@ fn recovery_published_operator_helper() {
 
     let (ctx, mut host) = usable_host().expect("the first operator can boot Firecracker");
     host = recovery_host(&ctx, host, &PathBuf::from(state));
-    let manager = published_recovery_manager(&ctx, &host, recovery_store(&ctx, &host));
+    let store = recovery_store(&ctx, &host);
     let root = ci_rootfs(&ctx, &host);
+    let mut _managers = Vec::new();
     let mut guests = OperatorGuestCleanup(Vec::new());
     for (index, (host_port, guest_port)) in ports.iter().copied().zip([8081, 8082]).enumerate() {
         let name = if index == 0 { "first" } else { "second" };
+        let network = if index == 0 {
+            GuestNetworkConfig::default().with_dns(Ipv4Addr::new(192, 0, 2, 53))
+        } else {
+            GuestNetworkConfig::default()
+                .with_udp_forward(53, SocketAddr::new(Ipv4Addr::new(192, 0, 2, 53).into(), 53))
+        };
+        let manager = published_recovery_manager(&ctx, &host, Arc::clone(&store), network.clone());
         let mut spec = SandboxSpec::new(RootFs::SquashfsImage(root.clone()));
         spec.driver = Some(foundation_sandbox::shared::ids::DriverId::Firecracker);
         spec.firecracker_launch = foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault;
@@ -1063,6 +1074,8 @@ fn recovery_published_operator_helper() {
             });
         spec.limits = spec.limits.with_rpc_timeout(Duration::from_secs(60));
         let guest = create_spec(&host, &manager, spec);
+        _managers.push(manager);
+        assert_guest_resolver(&guest, network.host_ip);
         let marker = format!("{name}:{}", guest.id());
         let output = crate::pool::block_on(guest.run(Command::new([
             "sh",
@@ -1111,6 +1124,17 @@ fn assert_recovery_marker(guest: &SandboxHandle) {
         .expect("run a command through the replacement operator");
     assert_eq!(output.status.exit_code(), Some(0));
     assert_eq!(output.stdout, format!("{}\n", guest.id()).as_bytes());
+}
+
+fn assert_guest_resolver(guest: &SandboxHandle, expected: Ipv4Addr) {
+    let output = crate::pool::block_on(guest.run(Command::new(["cat", "/etc/resolv.conf"])))
+        .expect("read the guest resolver configuration");
+    assert_eq!(output.status.exit_code(), Some(0));
+    assert_eq!(
+        output.stdout,
+        format!("nameserver {expected}\n").as_bytes(),
+        "the guest uses the private link DNS proxy"
+    );
 }
 
 fn start_published_test_service(guest: &SandboxHandle, port: u16, reply: &str) {
@@ -1292,13 +1316,12 @@ fn published_recovery_manager(
     ctx: &Ctx,
     host: &SandboxHost,
     store: Arc<foundation_sandbox::native::record::FileRecordStore>,
+    network: GuestNetworkConfig,
 ) -> SandboxManager {
     use foundation_sandbox::shared::control::DropPolicy;
     SandboxManager::new(
         ctx.clone(),
-        vec![Arc::new(
-            FirecrackerDriver::new().with_network(GuestNetworkConfig::default()),
-        )],
+        vec![Arc::new(FirecrackerDriver::new().with_network(network))],
         Arc::clone(&host.connector),
         store,
         ManagerConfig {
