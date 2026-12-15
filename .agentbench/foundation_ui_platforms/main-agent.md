@@ -1,0 +1,44 @@
+# main-agent
+
+Workbench: foundation_ui_platforms
+
+## Assignment
+
+Coordinate foundation_ui_platforms.
+
+## 1 · active
+
+## Shared checkout
+
+Use only `.worktrees/ui-component-coverage` in the main repository.
+The checkout root is the shared work directory for all eight assignments.
+The branch is `feature/ui-coverage-controls`. Pull request [2476](https://github.com/ewe-studios/ewe_platform/pull/2476) tracks delivery.
+Workers finish their changes in this checkout. Only the coordinator reviews, commits and pushes changes.
+Do not create a worker checkout. Leave sandbox work to its team.
+
+## Current work
+
+The owner prioritizes desktop components before story review, web, mobile and theme changes.
+Use the [workbench](../../.workbenches/foundation_ui_platforms/WORKBENCH.md) and [progress record](../../.workbenches/foundation_ui_platforms/progress.md).
+Use the Greeting example in `backends/foundation_ui_native/tests/acceptance/greeting`.
+Keep each scenario independent of its driver. Use the standard Cargo test runner.
+The Given step checks the initial state. The When step acts once and records the result.
+Each Then step checks a separate observation.
+Leave earlier tests unchanged until component work finishes.
+
+## Last checks
+
+The remote branch includes desktop specifications at `5c1b8c3ea`, accessibility changes at `1de54f8fb` and message recovery at `47edae588`.
+Both message integration tests pass on macOS.
+Cargo lists 56 cases in each delivery mode. The listing does not run the 112 cases.
+Seven control assignments and the shared runner await isolated desktop verification.
+The Select and Rating records use worker paths. Confirm their session identifiers before resuming them.
+The previous platform and accessibility checkouts no longer exist. Local recovery files remain under `.retired-ui.local`.
+Keep unrelated local workbench deletions outside the branch.
+
+## Next action
+
+Check the Dark Tower dependencies and the isolated display before the first desktop run.
+Dark Tower has 303 gibibytes free on EweStore after cleanup. Its Cargo configuration lacks sccache.
+Use the managed compiler cache for Mac builds. Collect actual behavior failures before changing components.
+No new feature approval accompanies this handover.
