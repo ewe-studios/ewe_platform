@@ -181,8 +181,8 @@ Use the same public control and the same day, month and focus styles for each ex
 Compare the Calendar detail with the [approved wide and narrow gallery layouts](../../../design/component-explorer.md#two-catalog-sections).
 The baseline shows the existing two-month Calendar detail at each window size. Local baseline captures follow.
 
-- 1320 × 1000 pixels. `/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/artefacts/native-settings-forms-kiri/explorer-phase3-final-candidate/1320x1000/components/Calendar.png`
-- 640 × 760 pixels. `/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/artefacts/native-settings-forms-kiri/explorer-phase3-final-candidate/640x760/components/Calendar.png`
+- 1320 × 1000 pixels. [Prior Calendar capture](../../../design/explorer-review/baseline/Calendar-1320x1000-dark.png)
+- 640 × 760 pixels. [Prior Calendar capture](../../../design/explorer-review/baseline/Calendar-640x760-dark.png)
 
 | Example | Acceptance check |
 | --- | --- |
@@ -203,12 +203,12 @@ Keep the rounded gallery cards and both catalog tabs. Keep the eight workflow gr
 Use the reference application only for comparison. Use Foundation controls for all examples.
 
 The native GPUI Kit Story application shows these examples at revision `18cbaf6b`.
-The local captures show the navigation and the example layouts.
+The local captures show the navigation and the example layouts. Open the [desktop capture review](../../../design/explorer-review/README.md) for current comparisons.
 
-- [Calendar sections](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/gpui-kit-design-review/02-calendar.jpg)
-- [Button groups](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/gpui-kit-design-review/03-button.jpg)
-- [Button groups after scrolling](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/gpui-kit-design-review/04-button-scrolled.jpg)
-- [Chart grid](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/gpui-kit-design-review/06-chart.jpg)
+- [Calendar sections](../../../design/explorer-review/baseline/reference/02-calendar.jpg)
+- [Button groups](../../../design/explorer-review/baseline/reference/03-button.jpg)
+- [Button groups after scrolling](../../../design/explorer-review/baseline/reference/04-button-scrolled.jpg)
+- [Chart grid](../../../design/explorer-review/baseline/reference/06-chart.jpg)
 
 1. Keep a searchable component list on the left when space permits. Mark the current component.
 2. Keep the title and short description visible when the examples scroll.

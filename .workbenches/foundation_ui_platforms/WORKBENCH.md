@@ -17,6 +17,8 @@ The owner approves the [two sections](stories/04-navigate/plans/01-outcome-explo
 
 [Explorer coverage checklist](checks/explorer-coverage/README.md) · Track every panel, reference variant, and workflow case.
 
+[Explorer desktop capture review](design/explorer-review/README.md) · Compare current Foundation captures with the GPUI Kit reference.
+
 [Full component list with named parts](catalog.md) · [Source map](source-map.md) · [Web component review](web-components.md) · [Verification status](handoff.md)
 
 Open a story number for its rules, source lines and validation steps. The columns list the exact Kit module names.

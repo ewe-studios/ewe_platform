@@ -42,7 +42,7 @@ The selector build uses English month headings in those locales.
 
 ## Reference comparison at the selector baseline
 
-Review the upstream capture at `/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/gpui-kit-design-review/02-calendar.jpg`.
+Review the [upstream Calendar capture](../../design/explorer-review/baseline/reference/02-calendar.jpg).
 It shows all three labeled examples down one page. The month grids are centered, about 248 points wide, with 32-point day spacing and plain day numbers.
 The disabled example uses muted dates. The three-month example shares previous and next arrows.
 The selector build shows one example at a time and uses the gallery day buttons.
@@ -81,6 +81,6 @@ The [detail shell pixel diagnostic](../desktop-detail-shell/progress.md#rendered
 The initial, scrolled, and end images follow the same page through all four examples.
 The capture opens no native window.
 
-- [Initial view](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/detail-shell/pixels-final-light/1320x1000-light/components/Calendar.png)
-- [Three months and disabled dates](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/detail-shell/pixels-final-light/1320x1000-light/components/Calendar-scrolled.png)
-- [Final travel example](/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/detail-shell/pixels-final-light/1320x1000-light/components/Calendar-end.png)
+- [Initial view](../../design/explorer-review/foundation/1320x1000-light/components/Calendar.png)
+- [Three months and disabled dates](../../design/explorer-review/foundation/1320x1000-light/components/Calendar-scrolled.png)
+- [Final travel example](../../design/explorer-review/foundation/1320x1000-light/components/Calendar-end.png)
