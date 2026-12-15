@@ -1,5 +1,12 @@
 # Design evidence
 
+## Independent Worker lockfiles
+
+A new optional dependency affects each nested package that enables its feature.
+The Worker reader enabled `web-sys` through `wasm-bindgen-storage`.
+The original wrapper check did not exercise every nested consumer.
+Compare the affected dependency lists and run locked metadata after combining the branches.
+
 ## Native storage bindings
 
 One directory name cannot detect an exchanged repository or filesystem.

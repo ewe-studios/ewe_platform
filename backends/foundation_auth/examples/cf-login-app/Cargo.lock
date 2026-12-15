@@ -930,6 +930,7 @@ dependencies = [
  "tracing",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "web-sys",
  "worker",
  "zeroize",
 ]

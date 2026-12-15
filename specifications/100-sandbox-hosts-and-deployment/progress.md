@@ -1,5 +1,12 @@
 # Progress
 
+## Worker reader dependency checks
+
+The integrated Worker reader for #2474 uses the existing `web-sys` package.
+Nine additional lockfiles now list it under `foundation_db`.
+Locked Cargo metadata passes for all 17 selected manifests on macOS.
+The checks include the 11 authentication locks, the Worker reader fixtures and other affected consumers.
+
 ## Native Sandbox store verification
 
 The [Task 07 manager](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#native-sandbox-adapter) uses the personal identity from `aff6d03ba` and the storage contract from `f49045279`.

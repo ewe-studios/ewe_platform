@@ -187,3 +187,10 @@ For #2462, the collision test keeps the saved digest and marker length unchanged
 It changes each identity field, role, project and half name independently in both stores.
 Both opening and provisioning must reject every mismatch. Neither operation may change the marker.
 These tests exercise the Rust storage interface. The [personal host guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) covers the separate command workflow.
+
+## Worker integration checks for #2474
+
+The shared branch combines the Worker reader with the authentication versions from #2317.
+Nine nested lockfiles need the same `web-sys` dependency for `foundation_db`.
+The Mac checks 17 manifests with `cargo metadata --locked --format-version 1 --manifest-path <manifest>`.
+All pass. Each lockfile change adds one dependency entry and keeps every package version.
