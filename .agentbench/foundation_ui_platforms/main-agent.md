@@ -340,3 +340,15 @@ Chart fixture reuse and guide triggers reviewed. Queue for Mac verification afte
 ## 73 · active
 
 Input verification and unit evidence reviewed. Start DataTable and prepare Chart verification.
+
+## 74 · active
+
+Reviewed Button variant inputs and parameter coverage. Verify after Chart.
+
+## 75 · active
+
+Reviewed the two collection routes and exact wheel inputs. Verify alongside Button after Chart.
+
+## 76 · active
+
+DataTable selection and export parity reviewed. Run Chart next.

@@ -27,7 +27,10 @@ mod checkbox;
 #[path = "../integration/panels/checkbox_simulated_desktop.rs"]
 mod checkbox_integration;
 mod collection_viewports;
-mod datatable_review;
+#[path = "../acceptance/controls/datatable/mod.rs"]
+mod datatable;
+#[path = "../integration/panels/datatable_simulated_desktop.rs"]
+mod datatable_integration;
 #[path = "../acceptance/controls/date_picker/mod.rs"]
 mod date_picker;
 #[path = "../integration/panels/date_picker_simulated_desktop.rs"]
@@ -96,6 +99,8 @@ mod simulated_button;
 mod simulated_calendar;
 #[path = "../infra/simulated_checkbox.rs"]
 mod simulated_checkbox;
+#[path = "../infra/simulated_datatable.rs"]
+mod simulated_datatable;
 #[path = "../infra/simulated_date_picker.rs"]
 mod simulated_date_picker;
 #[path = "../infra/simulated_dialog.rs"]

@@ -716,3 +716,10 @@ The [Input migration](checks/explorer-test-migration/input.md) replaces 18 origi
 All 190 checks pass together on Mac. The replacements detect 190 incorrect observations.
 All 172 replacements pass after removal of the originals. The desktop runner lists 2,105 tests.
 The inventory has 81 original tests left, including 46 mixed cases.
+
+## DataTable selection, navigation and export
+
+The [DataTable migration](checks/explorer-test-migration/datatable.md) replaces 13 originals with 156 acceptance cases and eight renderer tests.
+All 177 migration tests pass together on Mac. The replacements detect 196 incorrect observations.
+All 164 replacements and three existing export service tests pass after retirement. The runner lists 2,256 tests.
+The inventory has 68 original tests left, including 35 mixed cases.

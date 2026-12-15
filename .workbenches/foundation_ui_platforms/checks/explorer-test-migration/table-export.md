@@ -21,7 +21,7 @@ The positive control confirms that the recorder sees the service open and write 
 The checks call the public service directly. They open no window and have no delivery mode.
 The [desktop test target](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) supplies the required desktop feature.
 The [configured job](../../../../ci/packages.toml) runs that target with the desktop feature. The regular integration job uses default features.
-The [DataTable host checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs) still exercise configured export, missing destination and overwrite rejection.
+The [DataTable example checks](datatable.md) exercise configured export, missing destination and overwrite rejection.
 
 ## Mac verification
 
@@ -42,3 +42,6 @@ The three host tests exercise Local and in-process Server delivery.
 The clean test executable listed 998 tests and zero benchmarks.
 Discovery included the three new service cases and the three retained export host cases.
 The former invalid-export case is removed.
+
+After the [DataTable example migration](datatable.md#verification), all three export service checks pass again.
+Discovery retains the same three service registrations after the 13 desktop examples retire.

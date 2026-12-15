@@ -2,11 +2,12 @@
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
 It now has 162 linked rows.
-Of these, 81 rows remain pending and 81 completed rows stay for traceability.
-Of the pending rows, 46 are mixed user outcome and integration evidence.
+Of these, 68 rows remain pending and 94 completed rows stay for traceability.
+Of the pending rows, 35 are mixed user outcome and integration evidence.
 The completed rows cover two Chart style checks, invalid DataTable export, Button detail, and EditorDiff detail.
 They also cover seven NumberInput checks, seven Date Picker checks, eleven Tree checks, and eleven Calendar checks.
 They include eight Popover checks, eight Sidebar checks, and six Dialog checks.
+The completed rows include 13 DataTable checks.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
@@ -38,6 +39,7 @@ The desktop target discovers 1,711 tests after the Popover migration.
 The desktop target discovers 1,859 tests after the Sidebar migration.
 The desktop target discovers 1,951 tests after the Dialog migration.
 The desktop target discovers 2,105 tests after the Input migration.
+The desktop target discovers 2,256 tests after the DataTable migration.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -113,22 +115,26 @@ It runs the simulated desktop integration tests in a separate module.
 
 ## datatable_review
 
+The 13 original DataTable checks pass before retirement.
+The [DataTable migration record](datatable.md#assertion-map) maps their assertions to the shared cases and renderer checks.
+The separate export service cases stay registered.
+
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`datatable_sort_moves_the_key_and_scroll_appends_once`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L68) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable sort moves the key and scroll appends once. **I** bounds or layout |
-| [`datatable_preview_keeps_the_generated_file_name_in_detail_and_back`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L143) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable preview keeps the generated file name in detail and back |
-| [`datatable_stock_settings_keep_the_selected_record`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L161) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable stock settings keep the selected record |
-| [`datatable_navigation_selects_both_coordinates_and_wraps_only_on_request`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable navigation selects both coordinates and wraps only on request. **I** bounds or layout |
-| [`datatable_options_change_the_rendered_headers_rows_and_cells`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable options change the rendered headers rows and cells. **I** bounds or layout |
-| [`datatable_context_changes_size_and_lazy_loading_stops_at_completion`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L264) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable context changes size and lazy loading stops at completion. **I** bounds or layout |
-| [`datatable_no_export_destination_reports_an_error`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L291) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export reports a missing destination. **I** Error from the host surface |
-| [`datatable_export_writes_current_records_and_rejects_overwrite`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L350) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export honors available state and reports an existing file. **I** Row order, encoding and file contents |
+| [`datatable_sort_moves_the_key_and_scroll_appends_once`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L68) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable sort moves the key and scroll appends once. **I** bounds or layout |
+| [`datatable_preview_keeps_the_generated_file_name_in_detail_and_back`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L143) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable preview keeps the generated file name in detail and back |
+| [`datatable_stock_settings_keep_the_selected_record`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L161) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable stock settings keep the selected record |
+| [`datatable_navigation_selects_both_coordinates_and_wraps_only_on_request`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable navigation selects both coordinates and wraps only on request. **I** bounds or layout |
+| [`datatable_options_change_the_rendered_headers_rows_and_cells`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable options change the rendered headers rows and cells. **I** bounds or layout |
+| [`datatable_context_changes_size_and_lazy_loading_stops_at_completion`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L264) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable context changes size and lazy loading stops at completion. **I** bounds or layout |
+| [`datatable_no_export_destination_reports_an_error`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L291) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export reports a missing destination. **I** Error from the host surface |
+| [`datatable_export_writes_current_records_and_rejects_overwrite`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L350) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export honors available state and reports an existing file. **I** Row order, encoding and file contents |
 | [`unknown_export_cannot_create_a_file`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L63), [`export_above_row_limit_cannot_create_a_file`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L70), [`valid_export_creates_a_file_and_writes_rows`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L80) | [68](../../stories/68-data-table/STORY.md) | Service | **I** Reject unknown and oversized requests before destination creation; confirm valid output with a positive control |
-| [`datatable_record_fifty_survives_scroll_sort_and_keyboard_navigation`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L383) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable record fifty survives scroll sort and keyboard navigation. **I** bounds or layout |
-| [`datatable_all_size_height_and_capacity_choices_preserve_the_key`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L413) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable all size height and capacity choices preserve the key. **I** bounds or layout |
-| [`datatable_scrolling_one_viewport_keeps_the_other_range`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L470) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable scrolling one viewport keeps the other range. **I** bounds or layout |
-| [`datatable_wheel_moves_only_the_inner_rows_until_either_edge`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L497) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable wheel moves only the inner rows until either edge. **I** bounds or layout |
-| [`datatable_gallery_export_requires_a_destination_and_uses_the_shared_order`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L569) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export needs a destination and uses the displayed order. **I** Captured export contents and host errors |
+| [`datatable_record_fifty_survives_scroll_sort_and_keyboard_navigation`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L383) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable record fifty survives scroll sort and keyboard navigation. **I** bounds or layout |
+| [`datatable_all_size_height_and_capacity_choices_preserve_the_key`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L413) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable all size height and capacity choices preserve the key. **I** bounds or layout |
+| [`datatable_scrolling_one_viewport_keeps_the_other_range`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L470) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable scrolling one viewport keeps the other range. **I** bounds or layout |
+| [`datatable_wheel_moves_only_the_inner_rows_until_either_edge`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L497) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable wheel moves only the inner rows until either edge. **I** bounds or layout |
+| [`datatable_gallery_export_requires_a_destination_and_uses_the_shared_order`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L569) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export needs a destination and uses the displayed order. **I** Captured export contents and host errors |
 
 ## datepicker_review
 

@@ -138,6 +138,14 @@ Each mode runs 84 cases. The [Input migration record](input.md#desktop-behavior-
 
 [Input scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/input/desktop.rs
 
+## Simulated desktop DataTable cases
+
+The [DataTable scenarios] check file identity, stock selection, navigation, table settings, loading, and export.
+Local and in-process Server each run 78 cases.
+The [DataTable migration record](datatable.md#assertion-map) maps them to the original checks.
+
+[DataTable scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/datatable/desktop.rs
+
 ## Shared desktop control cases
 
 The [shared control target] uses one specification per row.

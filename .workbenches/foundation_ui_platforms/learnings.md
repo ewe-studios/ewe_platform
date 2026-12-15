@@ -569,3 +569,9 @@ The desktop integration test checks the host focus order separately.
 
 The older executable confirms the starting behavior. A single build runs the originals with their replacements to establish parity.
 The unit tests keep the decimal and pattern rules. Desktop tests check editing, focus, masking and layout.
+
+## Check the selected record after a sort
+
+Sorting moves a row. Its position cannot identify the selected record.
+The shared checks follow the selected name and mark. The desktop checks read the accessible row.
+The export tests use a memory destination. Native file selection still needs a device check.

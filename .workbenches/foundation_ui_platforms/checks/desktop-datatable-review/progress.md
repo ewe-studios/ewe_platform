@@ -42,23 +42,34 @@ All other DataTable checks use both delivery modes.
 
 | Test | Evidence |
 | --- | --- |
-| [File selection and loading](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L68) | A pointer selects Notes. Sorting moves the same selected key. Guide appears once. Reset restores loading. |
-| [Preview and Back](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L143) | The narrow preview and detail preserve Task file 3 and its full label. |
-| [Toolbar](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L161) | Size, header height, row count and new columns preserve the selected record. |
-| [Go To](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186) | Top, bottom, both cell coordinates, loop selection and Clear Selection use the expected targets. |
-| [Options](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215) | The check measures column width and order. It checks disabled commands, selection, headers, stripes, refresh and loading. |
-| [Row menu and batches](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L264) | Secondary click and keyboard actions reach the same row. Five batches add 200 rows each. The next request keeps 6,000 rows. |
-| [Missing destination](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L291) | A missing export directory reports an error. |
-| [Detail export](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L350) | The writer emits 100 ordered records and a header. It quotes a comma and rejects a second write. |
+| [File selection and loading](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L68) | A pointer selects Notes. Sorting moves the same selected key. Guide appears once. Reset restores loading. |
+| [Preview and Back](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L143) | The narrow preview and detail preserve Task file 3 and its full label. |
+| [Toolbar](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L161) | Size, header height, row count and new columns preserve the selected record. |
+| [Go To](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186) | Top, bottom, both cell coordinates, loop selection and Clear Selection use the expected targets. |
+| [Options](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215) | The check measures column width and order. It checks disabled commands, selection, headers, stripes, refresh and loading. |
+| [Row menu and batches](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L264) | Secondary click and keyboard actions reach the same row. Five batches add 200 rows each. The next request keeps 6,000 rows. |
+| [Missing destination](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L291) | A missing export directory reports an error. |
+| [Detail export](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L350) | The writer emits 100 ordered records and a header. It quotes a comma and rejects a second write. |
 | [Unknown export](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L63) | An unknown request does not create a destination or write bytes. |
 | [Oversized export](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L70) | A request above the row limit does not create a destination or write bytes. |
 | [Valid export control](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L80) | A valid 100-row request creates once and writes the header and expected rows. |
-| [Return to row 50](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L383) | After a return, Down selects 51. In reverse order, Down from 51 selects 50. |
-| [Setting choices](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L413) | The test measures all five sizes and three header settings. It checks counts through one million rows and 32 extra columns. |
-| [Two viewports](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L470) | Moving one list keeps the other list at its previous position. |
-| [Wheel and edges](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L497) | Horizontal motion leaves the rows still. Vertical movements of 56 and 1,024 pixels test both edges. |
-| [Gallery export](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L569) | The preview needs the same destination as the detail. Its output and detail share the reverse order. |
+| [Return to row 50](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L383) | After a return, Down selects 51. In reverse order, Down from 51 selects 50. |
+| [Setting choices](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L413) | The test measures all five sizes and three header settings. It checks counts through one million rows and 32 extra columns. |
+| [Two viewports](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L470) | Moving one list keeps the other list at its previous position. |
+| [Wheel and edges](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L497) | Horizontal motion leaves the rows still. Vertical movements of 56 and 1,024 pixels test both edges. |
+| [Gallery export](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L569) | The preview needs the same destination as the detail. Its output and detail share the reverse order. |
 | [Collection regressions](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs) | The original two checks exercise loading, row restoration, scrolling, search and file actions. |
+
+## 16 December 2026
+
+[Issue 2510](https://github.com/ewe-studios/ewe_platform/issues/2510) tracks the DataTable test migration.
+The [assertion map](../explorer-test-migration/datatable.md) links the original desktop checks to the shared examples and renderer checks.
+The migration defines 78 scenarios for each simulated desktop delivery mode and eight renderer checks.
+Scoped Rust formatting, type, source parity and link checks pass on the Mac.
+All 13 original checks, 164 replacements, and three export service checks pass in the same Cargo test build on macOS.
+Each shared case and renderer mode fails at its intended check when the captured result changes.
+The final build passes all replacements and the export service checks after the 13 originals retire.
+The [verification record](../explorer-test-migration/datatable.md#verification) lists the results and discovery counts.
 
 ## Open checks
 
