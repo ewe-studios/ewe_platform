@@ -3492,3 +3492,6 @@ The controlled prefix and all other ancestors still require mode 0755 and root o
 
 The reduced operator omits Cloudflare deployment. Compile the deployment fields only with that feature.
 Keep the preset payloads on the heap to reduce the size of the selection value.
+
+Compare the credential objects directly in tests. Their debug output hides the contents if an assertion fails.
+Reopen the named host registry with a fresh context to exercise the restart path.

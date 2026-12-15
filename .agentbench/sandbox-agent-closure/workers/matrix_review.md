@@ -43,3 +43,9 @@ Evidence: Release run 49664915875 follows the signed tag. Pull request 2518 has 
 Hosted checks remain queued. Review scoped lint corrections.
 
 Evidence: Linux passes 258 checks together and three focused reruns. Windows links the target with 346 compiler cache requests.
+
+## 7 · verifying
+
+The reduced operator passes strict lint for all targets. Hosted checks remain queued.
+
+Evidence: Dark Tower passes 48 tests. macOS passes 17 container tests and strict Clippy without dependencies.

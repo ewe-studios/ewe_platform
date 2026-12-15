@@ -37,3 +37,9 @@ Evidence: Release run 49664915875 follows the signed tag. Pull request 2518 has 
 Wait for all packages and the protected image upload.
 
 Evidence: The signed tag selects 4ccd0f2fd. Run 49664915875 passes the plan and Linux Arm64 package.
+
+## 6 · waiting
+
+Both Linux packages pass. Wait for the remaining platforms and the protected upload.
+
+Evidence: Release run 49664915875 uses the signed tag at 4ccd0f2fd.

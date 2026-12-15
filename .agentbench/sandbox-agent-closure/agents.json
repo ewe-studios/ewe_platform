@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 252,
+  "revision": 254,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1060,7 +1060,7 @@
       "role": "worker",
       "assignment": "Verify the current aggregate plan, hosted matrix and dependency status for specification 92 features 11, 12 and 15.",
       "status": "verifying",
-      "revision": 6,
+      "revision": 7,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1082,7 +1082,7 @@
       "role": "worker",
       "assignment": "Verify the draft source, catalog and release files. Sign matching files with the existing trusted release key. Keep the release in draft.",
       "status": "waiting",
-      "revision": 5,
+      "revision": 6,
       "resume_required": true,
       "pending": false,
       "history": [],

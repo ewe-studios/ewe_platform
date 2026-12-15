@@ -15,7 +15,7 @@ fn image_and_artifact_caches_require_the_configured_native_pair() {
     use foundation_sandbox::native::{artifacts::ArtifactStore, images::ImageStore};
 
     let dir = support::TempDir::new("bound-cache");
-    let host = support::host(&dir, Default::default());
+    let host = support::host(&dir, foundation_sandbox::shared::limits::ImageLimits::default());
     let ctx = crate::control::support::ctx(93).0;
     support::inject_files(&ctx, &dir);
     ctx.store(host.clone());

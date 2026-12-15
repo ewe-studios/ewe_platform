@@ -2658,3 +2658,22 @@ The [test target warnings](https://github.com/ewe-studios/ewe_platform/issues/25
 
 The final Linux run passes all 23 selected tests with the same ten source and test files as macOS.
 The compiler cache reports 73 requests and no errors. The run covers both image policies and storage migration.
+
+## Sandbox test checks on 16 December 2026
+
+Dark Tower Linux passes all 48 affected tests after the fixture changes.
+The tests cover named host restart, owner isolation, image import cancellation, image storage and workload transfer limits.
+The test fixtures use the shared clock and compare credentials without displaying their contents.
+
+### Cloudflare class and private service checks
+
+The offline macOS run passes 17 container tests. Three cleanup tests pass.
+The tests check distinct replies for pinned images and reject ambiguous image selection.
+The private service checks the saved owner before it sends a request.
+The standard hosted job omits the two dedicated fixtures. Use the [hosted checks](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/hosted-acceptance.md) for provider evidence.
+
+### Strict lint verification
+
+The reduced operator passes strict Clippy on macOS for all targets, including the tests.
+The check excludes dependencies. The four test files match the files in the Linux run.
+[Issue 2556](https://github.com/ewe-studios/ewe_platform/issues/2556) awaits integration.

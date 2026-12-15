@@ -11,7 +11,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use futures::FutureExt as _;
 
@@ -645,10 +645,9 @@ fn import_disconnect_discards_incomplete_docker_input() {
     wait_for_import("the temporary container and spool are removed", || {
         import_cleaned_up(&harness, &work)
     });
-    assert!(
-        crate::pool::block_on(harness.store.list())
-            .expect("the image store lists")
-            .is_empty()
+    assert_eq!(
+        crate::pool::block_on(harness.store.list()).expect("the image store lists"),
+        [] as [foundation_sandbox::shared::images::ImageManifest; 0]
     );
     assert_eq!(harness.export_calls(), 1);
 }
@@ -717,9 +716,10 @@ fn gate_export(harness: &Harness, bytes: Vec<u8>) -> Arc<ExportGate> {
 }
 
 fn wait_for_import(description: &str, mut condition: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let clock = foundation_context::Ctx::host().clock();
+    let deadline = clock.now() + Duration::from_secs(10);
     while !condition() {
-        assert!(Instant::now() < deadline, "{description}");
+        assert!(clock.now() < deadline, "{description}");
         std::thread::sleep(Duration::from_millis(1));
     }
 }

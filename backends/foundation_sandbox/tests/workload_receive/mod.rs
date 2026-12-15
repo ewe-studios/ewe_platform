@@ -199,19 +199,18 @@ pub(super) async fn check_bounded_paired_upload<F: AsyncVfsFileSystem + 'static>
         let receiver = host.as_ref();
         let input =
             futures::stream::unfold((0_u64, None::<String>), move |(sent, archive)| async move {
-                let archive = match archive {
-                    Some(archive) => archive,
-                    None => {
-                        let root = receiver.open_directory_async("/".into()).await.unwrap();
-                        let stage = root
-                            .list_async()
-                            .await
-                            .unwrap()
-                            .into_iter()
-                            .find(|entry| entry.name.starts_with("upload-"))
-                            .expect("the receiver opens a private staging directory");
-                        format!("/{}/archive.tar.gz", stage.name)
-                    }
+                let archive = if let Some(archive) = archive {
+                    archive
+                } else {
+                    let root = receiver.open_directory_async("/".into()).await.unwrap();
+                    let stage = root
+                        .list_async()
+                        .await
+                        .unwrap()
+                        .into_iter()
+                        .find(|entry| entry.name.starts_with("upload-"))
+                        .expect("the receiver opens a private staging directory");
+                    format!("/{}/archive.tar.gz", stage.name)
                 };
                 let staged = receiver.stat_async(archive.clone()).await.unwrap().size;
                 assert_eq!(
@@ -221,7 +220,7 @@ pub(super) async fn check_bounded_paired_upload<F: AsyncVfsFileSystem + 'static>
                 if sent == length {
                     return None;
                 }
-                let next_size = (length - sent).min(CHUNK_BYTES as u64) as usize;
+                let next_size = usize::try_from((length - sent).min(CHUNK_BYTES as u64)).unwrap();
                 let bytes = source.read_at_async(next_size, sent).await.unwrap();
                 assert_eq!(bytes.len(), next_size);
                 let end = sent + bytes.len() as u64;
@@ -290,7 +289,7 @@ pub(super) async fn reject_over_limit_paired_upload<F: AsyncVfsFileSystem + 'sta
     let input = futures::stream::once(async {
         body_polled.store(true, Ordering::Relaxed);
         let bytes = source
-            .read_at_async(begin.length as usize, 0)
+            .read_at_async(usize::try_from(begin.length).unwrap(), 0)
             .await
             .unwrap();
         Ok(WorkloadUpload::Chunk(bytes))

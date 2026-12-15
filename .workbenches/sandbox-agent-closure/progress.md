@@ -872,3 +872,7 @@ The [native recovery lint check](../../specifications/77-foundation-platform-san
 The broader test target still reports warnings.
 
 Both [separate provider builds](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#separate-provider-builds) pass the recovery check on Linux and macOS.
+
+The [sandbox regression checks](../../specifications/77-foundation-platform-sandbox/progress.md#sandbox-test-checks-on-16-december-2026) pass 48 Linux tests.
+The macOS run passes 17 offline container tests. Three cleanup checks pass.
+Both Linux packages pass in [release run 49664915875](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875).
