@@ -3408,3 +3408,11 @@ The persistent Firecracker helper owns the network runtime for a published guest
 The operator handle stores the proxy address. Its resolver accessor reads the local runtime field and returns no address on this path.
 Guest preparation then writes the supplied upstream resolver address into the guest.
 The downloaded demo reproduces a resolver failure on master. [#2428](https://github.com/ewe-studios/ewe_platform/issues/2428) tracks the repair.
+
+## Registry layer bytes must match their media type
+
+The Sandboxfile test labels plain text as a tar layer.
+The registry accepts its digest and length because they match the supplied bytes.
+The image reader then rejects the missing tar header.
+Use the same tar builder as the registry tests and calculate the digest from the archive.
+Use a small test disk to limit work when the build reads and hashes the image.

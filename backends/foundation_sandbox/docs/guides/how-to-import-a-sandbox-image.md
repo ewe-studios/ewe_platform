@@ -31,7 +31,7 @@ The same command accepts a gzip-compressed tar archive. It also accepts a Docker
 
 The build command writes portable guest files to a `builds` directory inside its context.
 The context can use a relative or absolute path.
-The image store must contain the base image named by the `FROM` step.
+The image store must contain the local base image named in this example.
 
 Run these commands on the operator host from a directory outside the build context.
 
@@ -57,6 +57,15 @@ ewe_sandbox image rm app
 
 The command-line regression test builds from both relative and absolute contexts while its file provider uses a separate working directory.
 It checks that both exports stay inside the selected context.
+
+## Build from a registry image
+
+Use the same build command and cleanup steps on the operator host.
+In the Sandboxfile, use `FROM oci:<registry>/<image>@sha256:<digest>` for an image available to the operator.
+The build imports the registry layers into the local guest disk.
+The simulation check serves a valid tar layer from a local test registry.
+It checks that the build publishes an ext4 image and keeps the command and port from the Sandboxfile.
+[Verification record](../../../../specifications/77-foundation-platform-sandbox/progress.md#registry-base-fixture-verification)
 
 ## Boot the image on Linux
 
