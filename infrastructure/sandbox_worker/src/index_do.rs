@@ -9,7 +9,7 @@ pub struct SandboxIndexDo {
 }
 
 enum IndexInstance {
-    Index(SandboxIndexObject),
+    Index(Box<SandboxIndexObject>),
     #[cfg(feature = "entry")]
     Grants(foundation_sandbox::cloudflare::grants::PersonalGrantObject),
 }
@@ -27,12 +27,12 @@ impl worker::DurableObject for SandboxIndexDo {
             };
         }
         Self {
-            instance: IndexInstance::Index(SandboxIndexObject::new(
+            instance: IndexInstance::Index(Box::new(SandboxIndexObject::new(
                 state,
                 crate::limits(),
                 crate::ctx(),
                 env,
-            )),
+            ))),
         }
     }
 

@@ -17,7 +17,14 @@ mod address_reporter;
         any(feature = "docker", feature = "libkrun")
     ),
     all(feature = "control", feature = "testing"),
-    all(target_os = "linux", feature = "slave")
+    all(target_os = "linux", feature = "slave"),
+    all(
+        not(target_family = "wasm"),
+        any(
+            feature = "deployment-registry-files",
+            feature = "deployment-registry-db-tests"
+        )
+    )
 ))]
 mod pool;
 
