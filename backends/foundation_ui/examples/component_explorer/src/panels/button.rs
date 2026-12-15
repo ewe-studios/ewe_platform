@@ -10,6 +10,11 @@ use foundation_ui_runtime::{
 };
 
 use super::Site;
+use foundation_ui_wire::{
+    vocab::vocab_version, writer::ClientCaps, MountSurface, Platform, PropId,
+};
+
+mod gallery;
 
 use crate::document::{input_error, render_context, with_state};
 
@@ -26,10 +31,19 @@ pub(super) struct State {
     loading: bool,
     cancel_selected: bool,
     activations: usize,
+    gallery: gallery::State,
 }
 
 pub(super) fn title(ctx: &Ctx) -> Cow<'static, str> {
     foundation_i18n::text!(ctx, "Button")
+}
+
+fn action_ref<const SERVER: bool>() -> String {
+    if SERVER {
+        typed_action_reference::<ServerActivate, String>()
+    } else {
+        typed_action_reference::<LocalActivate, String>()
+    }
 }
 
 fn sample_button<const SERVER: bool>(
@@ -38,12 +52,7 @@ fn sample_button<const SERVER: bool>(
     enabled: bool,
     selected: Option<bool>,
 ) -> Html {
-    let action = if SERVER {
-        typed_action_reference::<ServerActivate, String>()
-    } else {
-        typed_action_reference::<LocalActivate, String>()
-    };
-    let button = Button::new(id, label, action);
+    let button = Button::new(id, label, action_ref::<SERVER>());
     let button = if let Some(selected) = selected {
         button.with_selected(selected)
     } else {
@@ -95,6 +104,58 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     }
 }
 
+pub(super) fn detail<const SERVER: bool>(state: &State, ctx: &Ctx, surface: MountSurface) -> Html {
+    let save = render::<SERVER>(state, ctx);
+    let supports_drawing = ctx.get::<ClientCaps>().is_none_or(|caps| {
+        vocab_version(caps.vocabulary_version)
+            .is_some_and(|version| PropId::DRAWING.0 <= version.max_prop_id)
+    });
+    if surface != MountSurface::Native
+        || !ctx
+            .get::<Platform>()
+            .is_some_and(|platform| *platform == Platform::Desktop)
+        || !supports_drawing
+    {
+        return save;
+    }
+    let examples = gallery::render::<SERVER>(&state.gallery, ctx);
+    foundation_ui_runtime::html! { <Stack spacing="20">{save}{examples}</Stack> }
+}
+
+fn apply_gallery_action<const SERVER: bool>(
+    ctx: &Context,
+    document: &mut crate::document::Document,
+    name: &str,
+) -> ActionResult {
+    match document.panel_state.button.gallery.activate(name) {
+        Some(gallery::Change::Receipt) => Site::Detail.refresh::<SERVER>(
+            ctx,
+            document,
+            "Button",
+            &[gallery::STATUS, gallery::COUNT],
+        ),
+        Some(gallery::Change::Replace) => {
+            let render_ctx = render_context(ctx, document);
+            let mut examples =
+                gallery::render::<SERVER>(&document.panel_state.button.gallery, render_ctx.inner());
+            crate::catalog::native_sample_style(&mut examples, true);
+            let signed = SERVER.then(|| document.action_value(""));
+            let mount = document
+                .mount
+                .as_mut()
+                .ok_or_else(|| input_error("The button view is no longer active"))?;
+            mount.replace_named(
+                &render_ctx,
+                ctx.receiver(),
+                gallery::ROOT,
+                &examples,
+                signed.as_ref(),
+            )
+        }
+        None => Err(input_error("Activate an enabled Button example")),
+    }
+}
+
 pub(super) fn preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let mut view = render::<SERVER>(state, ctx);
     view.children.truncate(2);
@@ -115,6 +176,15 @@ fn activate<const SERVER: bool, T>(
         let owns_save = site.owns(document, SAVE, event);
         let owns_cancel = site.owns(document, CANCEL, event);
         let owns_finish = site.owns(document, FINISH, event);
+        if !owns_save
+            && !owns_cancel
+            && !owns_finish
+            && matches!(site, Site::Detail)
+            && ctx.platform() == Platform::Desktop
+            && site.owns(document, &event.input_value, event)
+        {
+            return apply_gallery_action::<SERVER>(ctx, document, &event.input_value);
+        }
         let state = &mut document.panel_state.button;
         if owns_save && !state.loading {
             state.loading = true;
@@ -132,9 +202,12 @@ fn activate<const SERVER: bool, T>(
             let render_ctx = render_context(ctx, document);
             let mut sample = match site {
                 Site::Detail => {
-                    let panel = super::by_key("Button")
-                        .ok_or_else(|| input_error("The Button sample is unavailable"))?;
-                    crate::catalog::detail_sample::<SERVER>(panel, document, &render_ctx)
+                    let mut save =
+                        render::<SERVER>(&document.panel_state.button, render_ctx.inner());
+                    if ctx.surface() == MountSurface::Native {
+                        crate::catalog::native_sample_style(&mut save, true);
+                    }
+                    save
                 }
                 Site::Preview => {
                     preview::<SERVER>(&document.panel_state.button, render_ctx.inner())

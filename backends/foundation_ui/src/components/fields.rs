@@ -49,6 +49,24 @@ impl CalendarDate {
         Some(Self { year, month, day })
     }
 
+    /// Return the Gregorian year.
+    #[must_use]
+    pub const fn year(self) -> u16 {
+        self.year
+    }
+
+    /// Return the month number from 1 through 12.
+    #[must_use]
+    pub const fn month(self) -> u8 {
+        self.month
+    }
+
+    /// Return the day of the month.
+    #[must_use]
+    pub const fn day(self) -> u8 {
+        self.day
+    }
+
     /// Count the days since the first Gregorian calendar date.
     #[must_use]
     pub const fn day_number(self) -> u32 {

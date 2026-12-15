@@ -666,6 +666,164 @@ fn reveal_calendar_example(desktop: &mut HeadlessDesktop, heading: &str) {
     });
 }
 
+// WHY: A travel choice stays visible when the reader returns to its card.
+// WHAT: Select in the preview, change the date in detail, and inspect the returned card.
+#[valtron_test]
+async fn calendar_travel_preview_retains_the_latest_detail_date() {
+    for server in [false, true] {
+        let mut desktop = explorer(server).await;
+        activate(&mut desktop, "catalog-components");
+        type_into(&mut desktop, "component-search", "calendar");
+        let preview_date = "gallery-calendar-days-2028-03-03";
+        activate(&mut desktop, preview_date);
+        assert_eq!(desktop.selected_flag(preview_date), Some(true));
+
+        activate(&mut desktop, "Calendar");
+        assert_eq!(
+            desktop.selected_flag("calendar-days-2028-03-03"),
+            Some(true)
+        );
+        reveal_calendar_example(&mut desktop, "calendar-travel-heading");
+        let detail_date = "calendar-days-2028-03-05";
+        activate(&mut desktop, detail_date);
+        assert_eq!(desktop.selected_flag(detail_date), Some(true));
+        assert_eq!(
+            desktop.selected_flag("calendar-single-2028-02-01"),
+            Some(false)
+        );
+        activate(&mut desktop, "panel-back");
+        assert_eq!(desktop.focused_name().as_deref(), Some("Calendar"));
+        assert_eq!(
+            desktop.named_value("component-search").as_deref(),
+            Some("calendar")
+        );
+        assert_eq!(
+            desktop.selected_flag("gallery-calendar-days-2028-03-05"),
+            Some(true),
+            "The compact preview represents the selected travel date, server={server}"
+        );
+    }
+}
+
+// WHY: Browsing to another month keeps the date the reader selected.
+// WHAT: Use the named keyboard month actions and revisit the original selected date.
+#[valtron_test]
+async fn calendar_month_navigation_keeps_the_selected_date() {
+    for server in [false, true] {
+        let mut desktop = open_panel(server, "Calendar").await;
+        let selected = "calendar-single-2028-02-29";
+        activate(&mut desktop, selected);
+        assert_eq!(desktop.selected_flag(selected), Some(true));
+
+        activate(&mut desktop, "calendar-single-previous");
+        assert!(desktop.named_bounds("calendar-single-2028-01-31").is_some());
+        assert!(desktop.named_bounds(selected).is_none());
+
+        activate(&mut desktop, "calendar-single-next");
+        assert!(desktop.named_bounds("calendar-single-2028-01-31").is_none());
+        assert_eq!(desktop.selected_flag(selected), Some(true));
+        assert_eq!(
+            desktop.named_text("calendar-single-month").as_deref(),
+            Some("February")
+        );
+    }
+}
+
+// WHY: Month and year selection change the visible period, not the chosen date.
+// WHAT: Enter both pickers, page years, and return to the original leap day.
+#[valtron_test]
+async fn calendar_month_navigation_pickers_keep_selection() {
+    for server in [false, true] {
+        let mut desktop = open_panel(server, "Calendar").await;
+        let chosen = "calendar-single-2028-02-29";
+        activate(&mut desktop, chosen);
+        assert_eq!(desktop.selected_flag(chosen), Some(true));
+
+        activate(&mut desktop, "calendar-single-month");
+        assert!(desktop
+            .named_bounds("calendar-single-pick-month-1")
+            .is_some());
+        assert!(desktop
+            .named_bounds("calendar-single-pick-month-12")
+            .is_some());
+        assert!(desktop.named_bounds(chosen).is_none());
+        assert!(!desktop.enter_named("calendar-single-next"));
+        activate(&mut desktop, "calendar-single-pick-month-1");
+        assert_eq!(
+            desktop.focused_name().as_deref(),
+            Some("calendar-single-month")
+        );
+        assert!(desktop.named_bounds("calendar-single-2028-01-31").is_some());
+
+        activate(&mut desktop, "calendar-single-year");
+        assert!(desktop
+            .named_bounds("calendar-single-pick-year-2028")
+            .is_some());
+        activate(&mut desktop, "calendar-single-next");
+        assert!(desktop
+            .named_bounds("calendar-single-pick-year-2040")
+            .is_some());
+        assert!(desktop
+            .named_bounds("calendar-single-pick-year-2028")
+            .is_none());
+        activate(&mut desktop, "calendar-single-previous");
+        activate(&mut desktop, "calendar-single-pick-year-2029");
+        assert_eq!(
+            desktop.focused_name().as_deref(),
+            Some("calendar-single-year")
+        );
+        assert!(desktop.named_bounds("calendar-single-2029-01-31").is_some());
+
+        activate(&mut desktop, "calendar-single-month");
+        activate(&mut desktop, "calendar-single-pick-month-2");
+        assert!(desktop.named_bounds("calendar-single-2029-02-28").is_some());
+        assert!(desktop.named_bounds("calendar-single-2029-02-29").is_none());
+        activate(&mut desktop, "calendar-single-year");
+        activate(&mut desktop, "calendar-single-pick-year-2028");
+        assert_eq!(desktop.selected_flag(chosen), Some(true));
+    }
+}
+
+// WHY: Each reference Calendar keeps its own period and unavailable weekday rules.
+// WHAT: Move the common three-month window, then check a blocked date in a different month.
+#[valtron_test]
+async fn calendar_month_navigation_keeps_reference_examples_independent() {
+    for server in [false, true] {
+        let mut desktop = open_panel(server, "Calendar").await;
+        reveal_calendar_example(&mut desktop, "calendar-multiple-heading");
+        activate(&mut desktop, "calendar-multiple-next");
+        assert!(desktop.named_bounds("calendar-multiple-february").is_none());
+        for month in ["march", "april", "may"] {
+            assert!(desktop
+                .named_bounds(&format!("calendar-multiple-{month}"))
+                .is_some());
+        }
+
+        reveal_calendar_example(&mut desktop, "calendar-disabled-heading");
+        activate(&mut desktop, "calendar-disabled-next");
+        assert!(desktop
+            .named_bounds("calendar-disabled-2028-03-01")
+            .is_some());
+        assert!(!desktop.focus_named("calendar-disabled-2028-03-01"));
+        click(&mut desktop, "calendar-disabled-2028-03-02");
+        assert_eq!(
+            desktop.selected_flag("calendar-disabled-2028-03-02"),
+            Some(true)
+        );
+        assert!(desktop.named_bounds("calendar-single-2028-02-29").is_some());
+        assert!(desktop.named_bounds("calendar-days-2028-03-31").is_some());
+
+        activate(&mut desktop, "calendar-reset-disabled");
+        assert!(desktop
+            .named_bounds("calendar-disabled-2028-03-01")
+            .is_none());
+        assert!(desktop
+            .named_bounds("calendar-disabled-2028-02-29")
+            .is_some());
+        assert!(desktop.named_bounds("calendar-multiple-may").is_some());
+    }
+}
+
 #[valtron_test]
 async fn calendar_shows_four_ordered_examples_inline() {
     use gpui::size;

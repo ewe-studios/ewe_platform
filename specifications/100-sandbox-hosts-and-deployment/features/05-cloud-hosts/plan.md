@@ -72,38 +72,57 @@ Use the existing prepared bundle parser to retain module names, types, and allow
 Keep the pinned WebAssembly module as a separate module.
 Record the Sandboxfile identity, selected tool version, and digests of the prepared modules.
 Verify the bundle and module digests during staging for both selectors.
-The Cloudflare Worker activates prepared modules. It does not run Wrangler or Cargo.
+The native client prepares the modules. The control plane never runs Wrangler or Cargo.
 
-Resolve the saved endpoint to the registered project and deployment plan.
-Authorize the scoped control-plane caller against that project and workload name.
-Inject a publication authority for each project.
-Use the existing native Rust provider and its generated Cloudflare operations.
-The standalone Worker delegates to the registered authority.
-The authority can run in a project-controlled Cloudflare Container or a remote native service.
-The project must configure the authority before a Worker-only endpoint accepts a Worker upload.
-A missing authority or unsupported workload format fails preflight.
-The provider resolves its project credential reference inside its own environment.
-Constrain the provider account, script namespace, bindings, and route to the registered plan.
-Keep provider credentials outside the CLI, request body, and diagnostics.
-Keep the control plane and other named workloads available when publication fails or retries.
-Return the authorized workload endpoint and save the route through the same deployment library.
+### Personal deployment through the existing control plane
+
+This revision replaces the separate publication service requirement.
+Keep the service source and its tests. Exclude it from normal builds for deployment and from provisioning.
+Do not add a publisher Worker, Durable Object, container, or listener.
+Remove the required publisher address and publisher credential from the ordinary path.
+Keep the existing Python container workflow unchanged.
+
+Share the publication rules in a Rust library that the native client and the control plane can call.
+Use the existing Deployer for provider operations. Keep compilation and provider credentials on the native side.
+Use the existing control plane to manage the authenticated request and its deployment state.
+
+- Resolve the saved alias to one verified account, owner and plane before selecting the caller’s credential.
+- Check the saved endpoint, application, account, and owner together. Reject ambiguous or conflicting records before transmission.
+- Never follow a redirect with a credential. Reject a mismatched reply before changing local state.
+- Accept an authenticated owner at that owner's control plane. Derive caller identity from the verified session. Read plane ownership from the verified binding.
+- Treat a target email as a selector. Never use that text as evidence of authority.
+- An administrator can target an owner only through an authorized administrator operation for that account and project.
+- Keep the administrator identity distinct from the target owner. Never borrow another owner's session.
+- Use the same rules for different Cloudflare accounts and for owners who share one account.
+- Bind the request to the project, owner, caller, workload name, provider script, module digests, and receipt.
+- Resolve the provider destination from the trusted project configuration. Reject a conflicting destination before upload.
+- Use the caller's existing local provider authorization for upload, replacement, and removal.
+- Never send a Cloudflare management credential to the control plane or the workload.
+- Check the expected resource and its readiness before selecting it. Reject arbitrary client routes and stale receipts.
+- On failure, retain the previous workload. Remove only the matching candidate through the Deployer.
+- Keep incomplete cleanup visible for an authorized retry after interruption.
+
+The control plane manages each request. The local Deployer publishes only the approved workload.
 
 ```mermaid
 sequenceDiagram
-    participant C as Client
-    participant W as Registered Worker
-    participant S as Deployment storage
-    participant A as Authorized runtime or publisher
-    C->>W: Authenticate and check format and name
-    C->>W: Stream bounded typed chunks
-    W->>S: Store verified chunks and issue receipt
-    C->>W: Activate the owned receipt
-    W->>A: Start or publish within the registered project
-    A-->>W: Report readiness
-    W-->>C: Return the workload endpoint
+    participant C as Native client
+    participant W as Owner control plane
+    participant D as Local Deployer
+    participant P as Cloudflare
+    C->>C: Check the selected owner and saved session
+    C->>W: Request deployment for the selected project
+    W->>W: Verify caller and reserve the scoped request
+    W-->>C: Return the bound receipt and expected destination
+    C->>C: Check identity, destination and module digests
+    C->>D: Publish the approved bundle
+    D->>P: Upload using local authorization
+    P-->>D: Return the provider result
+    D-->>C: Return the checked result
+    C->>W: Complete the matching request
+    W->>W: Verify the bound candidate and readiness
+    W-->>C: Return the selected service
 ```
-
-The registered Worker owns authentication and routes verified input to the selected authority.
 
 ## Verification
 
@@ -114,34 +133,20 @@ Reject a Linux program on a Worker-only host without starting upload.
 Exercise a canceled upload, a changed digest, a foreign receipt, and a failed replacement.
 Deploy plain JavaScript and JavaScript with a separate WebAssembly module.
 Deploy a supported Rust Worker through the native selector.
-Verify distinct project authority and receive an expected response from each workload.
+Verify each first response through the ordinary named host command.
+Run all three Worker formats for two owners with identical workload names.
+Check that normal routing sends zero requests with one owner's credential to another owner's endpoint.
+Use a separate negative test to confirm rejection of a foreign credential.
+Test a wrong owner reply, an ambiguous account, a forged route, and an unauthorized administrator request.
+Test a permitted administrator request and verify the selected owner retains the workload.
+Verify no publisher service or publisher credential exists in either deployment.
 Verify that the existing control plane still serves the old workloads.
 Tie each automated or manual check to its corresponding operator guide.
 
-# Run a client-streaming publication in the active Worker request
+### Retained service tests
 
-The ordinary CLI receives a deadline while the Worker publishes a prepared bundle.
-The measured authority received Publish and Cleanup together after ten seconds.
-The authority responded within 547 milliseconds. Both provider prefixes were empty after cleanup.
-The response budget does not account for time spent before the streamed request reaches the authority.
-
-## Proposed implementation
-
-- Keep the generated publication client and its existing request and response formats.
-- In the Worker H1 transport, start Fetch through the currently active request.
-- Keep the existing bounded request sink and asynchronous ReadableStream.
-- Drive the client-stream protocol reader and writer while its operation sends and receives messages.
-- Reuse the existing cancellation signal. Drop owned operations on deadline or caller exit.
-- Keep fixed-body requests and native transport behavior.
-
-## Verification
-
-Use real Workerd and a native typed ConnectRPC protocol fixture.
-Send enough messages to exceed the bounded request queue, then verify the unary typed response and terminal status.
-Run two requests independently. Cancel one while sending and verify its authority receives no successful commit.
-Run the existing fixed-body stream and native client-stream checks.
-Run the ordinary paired CLI against the approved disposable hosted provider.
-Verify distinct replies, rejection of an unapproved replacement, and provider removal of both test scopes.
+Keep the existing streaming transport, cancellation, and isolation tests for the library service adapter.
+Do not start this service for a named deployment. Do not require a service address in a project plan.
 
 ## Preserve the selected Worker when replacement is interrupted
 
@@ -163,8 +168,8 @@ An instance can manage a container that runs a slave.
 
 ```mermaid
 flowchart LR
-    Client[Native client] --> Access[Cloudflare Access]
-    Access --> Worker[Personal control plane Worker]
+    Client[Native client] --> Worker[Personal control plane Worker]
+    Client -. optional sign-in .-> Access[Cloudflare Access]
     Worker --> Object[Durable Object for the selected type]
     Object --> Container[Container with a slave]
 ```
@@ -172,14 +177,17 @@ flowchart LR
 The diagram shows the path for a container sandbox.
 
 1. Accept `ewe_sandbox create cloudflare --name alice` for personal provisioning.
-2. Add `--email alice@example.com` only with `--with-cf-access`. The default uses the control-plane token.
-3. Use the public deployment library and the project plan. Keep application topology in the project.
-4. Create an isolated deployment, registry, and bindings.
-5. With `--with-cf-access`, attach an exact-email allow policy covering production and preview traffic.
-6. With `--with-cf-access`, enable Managed OAuth for the Access application and configure an allowed local callback.
-7. With `--with-cf-access`, fail closed. Confirm Access coverage before reporting success or registering the host as ready.
-8. On retry, reuse the recorded deployment. Preserve the current Access policy on redeploy.
-9. Register the verified endpoint in the calling client's host registry. Another client can register the same endpoint separately.
+2. Require `--email alice@example.com` when this command creates a personal plane, with or without Access.
+3. Resolve the account from `CLOUDFLARE_ACCOUNT_ID`. Allow `--account-id ID` to override it for this command only.
+4. Verify the selected credentials can access that account and perform every required operation. Fail before mutation on a missing or ambiguous account, denied operation, plan conflict, or mismatch.
+5. Save the versioned, length-prefixed identity `(Cloudflare account identifier, normalized owner email, control-plane name)` in that order.
+6. Use separate credentials and state for each account-owner-plane identity. Never change the environment or silently choose another account.
+7. Use the public deployment library and the project plan. Keep application topology in the project.
+8. Create an isolated deployment, registry, and bindings.
+9. With `--with-cf-access`, preserve the existing exact-email policy and Managed OAuth checks. Verify the authenticated subject, owner, plane, expected host, issuer, audience, and resource before saving credentials or marking the plane ready.
+10. In token mode, keep the owner metadata and use credentials scoped to this plane.
+11. On retry, reuse the recorded deployment. Preserve the current Access policy on redeploy.
+12. Register the verified endpoint in the calling client's host registry. Another client can register the same endpoint separately and read its authenticated owner binding.
 
 For a container inside an existing deployment, retain `create cloudflare container`.
 After registration, `ewe_sandbox create --host alice --name web` addresses Alice's control plane.
@@ -190,6 +198,7 @@ It opens the system browser and receives the authorization code through a local 
 Use the existing credential store for tokens. Refresh the session under the provider's policy.
 With `--with-cf-access`, the Worker accepts only identity verified by Access for its application.
 Without the flag, the Worker accepts the control-plane token. Ignore caller-supplied identity headers.
+Access remains optional and does not change the account-owner-plane identity.
 Keep any upstream service credential private to its deployment. Public clients need no account management credential.
 
 ```gherkin
@@ -243,7 +252,10 @@ Cloudflare Access is opt-in with `--with-cf-access`.
 The default Cloudflare deployment makes zero Access management requests.
 Without the flag, the control-plane token controls access.
 The client does not coordinate who is allowed.
-With the flag, provisioning and registration use Access and the identity key `(control plane, email)`.
+The flag changes access policy and sign-in only. It does not change the owner identity.
+Creation requires `--email` in both modes. Use the configured account by default or a command-only `--account-id` override.
+The identity key is the versioned, length-prefixed tuple `(Cloudflare account identifier, normalized owner email, control-plane name)`.
+Registration authenticates to an existing plane and reads its owner binding. Later commands resolve the saved host alias without asking for owner email again.
 Keep account deployment credentials separate from client sign-in credentials.
 
 The public library returns typed errors. The command prints the failed operation and a recovery step.
@@ -258,9 +270,16 @@ Keep credentials, callback addresses with query parameters, and authorization he
 - Given a Cloudflare deployment and no `--with-cf-access`, the control-plane token rejects a request without the token.
 - Given a personal Worker with Access and no valid session, its client cannot manage sandboxes.
 - Given `--with-cf-access` and a signed-in invited user, a grant request is denied and the policy remains unchanged.
+- Given Access returns the wrong owner, plane, host, issuer, audience, or resource, save no credential and mark no plane ready.
 - Given insufficient Access permissions, provisioning identifies the rejected Access operation and explains how to update the account token.
 - Given an existing protected deployment, a failed update preserves its policy and its working route.
-- Given an existing host, registration uses only its endpoint and client credential.
+- Given an existing host, registration authenticates to its endpoint and reads the owner binding.
+- Given `CLOUDFLARE_ACCOUNT_ID`, creation uses that account unless the command supplies `--account-id`.
+- Given an explicit `--account-id`, creation verifies access to that account and changes no environment setting.
+- Given a missing or ambiguous account, denied operation, plan conflict, or identity mismatch, creation fails before mutation.
+- Given identical owner and plane names in different accounts, storage and credentials remain separate.
+- Given any obsolete key, reject it even when the caller authenticates to the same endpoint.
+- Given a valid current alias, resolve only its verified binding. Never search a previous location on a miss.
 
 ### Register a Cloudflare host
 
@@ -299,24 +318,47 @@ The command calls the public library operation. It never requests or prints the 
 Verify that the new user can sign in to the selected Worker through an independent client profile.
 Verify that the original user retains access and another Worker's policy remains unchanged.
 
+### Remove obsolete Cloudflare identity paths
+
+The owner requires removal. Implementation of this revision awaits explicit approval.
+Use this source inventory at `355ef9bc0`. Paths start in `backends/foundation_sandbox` unless specified.
+
+| Source | Required change |
+| --- | --- |
+| `src/shared/personal_host.rs` | Replace the two-field constructor, decoder and `ewe-sandbox-personal-host-v1` digest. Accept only the current three fields and version. |
+| `src/project_deploy/files/personal.rs` | Remove optional receipt ownership, `ewe-sandbox-personal-token-v1`, and the Access-only email restriction. Use the same full identity for reservations, paths and bindings. |
+| `src/host_client/personal_access.rs` | Remove the name-only registration search, credential transfer and previous credential deletion. Keep authenticated enrollment, renewal and grants. |
+| `src/host_client/{operations,files,database}.rs` | Delete `migrate_personal_host` and personal fallback lookups. Scope indexes, routes and credential references by the verified current identity. Preserve other host types. |
+| `src/cloudflare/grants.rs`, `src/shared/cloudflare/personal_grants.rs`, repository path `infrastructure/sandbox_worker/src/access.rs` | Require the account in the bound identity. Preserve authentication checks and separate the invited caller from the owner. |
+| `tests/host_client/{contract,files,mod}.rs`, `tests/cli/entry.rs`, `tests/cloudflare/personal_grants.rs` | Remove successful adoption cases, including `migration_contract` and `migration_checks_the_old_worker_and_preserves_the_route`. Use current identities for successful tests. |
+
+Search production code for both old digest labels, the migration method, optional personal keys and name-only lookups.
+Require zero obsolete personal paths. Use invalid input bytes only for negative tests. Keep no old encoder or decoder for tests.
+Instrument discovery, store opens, credential access and outgoing commands. Exercise each rejection in both authentication modes.
+Allow only current registration lookup during saved alias resolution. Verify zero old path probes and zero downstream calls on rejection.
+Compare existing files and database records before and after rejection. Preserve user data and unrelated hosts.
+Keep Durable Object class migrations and non-Cloudflare enrollment behavior unchanged.
+See [Feature 05 rejection cases](feature.md) and [the storage contract](../../deployment-storage.md).
+
 ### Personal host identity on the client and Cloudflare
 
-A personal host key contains the registered host name and the verified owner email.
-Here, the host name is the registration name, such as `personal`.
-Both sides use the same versioned encoding with a byte length for each field.
-Use Secure Hash Algorithm 256 (SHA-256) on that encoding.
-The native client stores each personal host record and credential reference under a directory named for the digest.
-Within the selected Cloudflare account, bind that key to one Worker and its sandbox resources.
-Store the full key with the record. Compare it before reuse, update, or deletion.
-Reject an occupied path or provider name if ownership differs. Preserve the existing record.
-Reserve each key atomically. Repeated provisioning of the same key returns the same owned Worker.
-An existing name-only record needs verified ownership before migration.
+The full identity is `(Cloudflare account identifier, normalized owner email, control-plane name)`.
+Encode each field with a byte length in a new versioned format, in that exact order.
+Use Secure Hash Algorithm 256 (SHA-256) on that encoding for local directory names.
+Store and compare the full identity before reuse, update, or deletion.
+Bind each identity to one Worker and its sandbox resources within the selected account.
+Reject an occupied path or provider name when its full identity differs. Preserve the existing resource.
+Reserve each full identity atomically. Repeated creation returns the same owned Worker.
+Require the complete current key in token and Access modes. Resolve a saved alias only through a verified current registration.
+Reject incomplete, ambiguous, obsolete or mismatched identities before opening plane storage or credentials or sending a command.
+Never discover a plane by alias alone. Remove old key readers, writers, fallback searches, migrations and compatibility branches.
+Do not adopt, rewrite or delete old records or rename existing provider resources.
 An explicit guest grant does not transfer deployment ownership.
 
-Verify two owners using the same host name, account, and client configuration directory.
-Each owner creates a sandbox with the same name and receives only their own sandbox from their personal host.
-Verify that concurrent provisioning cannot overwrite either registration.
-Inject a digest collision and verify that neither side changes the other owner's resources.
+Verify Alice's `dev` and `prod` planes in one account and Bob's `dev` plane in that account.
+Verify that Alice can also create `dev` in another account with separate state and credentials.
+Verify that different accounts, owners, and planes cannot select or overwrite each other's resources.
+Verify same-key retries, concurrent creation, and a digest collision without cross-owner changes.
 
 ### Explicit invitations and credential renewal
 

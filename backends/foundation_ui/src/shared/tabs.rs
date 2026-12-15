@@ -44,3 +44,73 @@ impl<T: Eq + Copy> TabState<T> {
         open_tabs.split_at(visible.min(open_tabs.len()))
     }
 }
+
+/// Visual treatment of a tab. The host keeps its normal selection and keyboard rules.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TabStyle {
+    /// A raised choice on the strip.
+    Standard,
+    /// A line under the active label.
+    Underline,
+    /// A solid rounded choice.
+    Pill,
+    /// A rounded border around each label.
+    Outline,
+    /// A choice on a shared background.
+    Segmented,
+    /// A document with rounded upper corners.
+    Folder,
+}
+
+impl TabStyle {
+    /// Return the class that identifies this style on the receiving host.
+    #[must_use]
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::Standard => "tab-standard",
+            Self::Underline => "tab-underline",
+            Self::Pill => "tab-pill",
+            Self::Outline => "tab-outline",
+            Self::Segmented => "tab-segmented",
+            Self::Folder => "tab-folder",
+        }
+    }
+
+    /// Read the style of a tab with an explicit presentation.
+    #[must_use]
+    pub fn from_classes(classes: &str) -> Option<Self> {
+        [
+            Self::Standard,
+            Self::Underline,
+            Self::Pill,
+            Self::Outline,
+            Self::Segmented,
+            Self::Folder,
+        ]
+        .into_iter()
+        .find(|style| {
+            classes
+                .split_ascii_whitespace()
+                .any(|class| class == style.class())
+        })
+    }
+}
+
+/// The height of a choice in a strip.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TabSize {
+    /// Use the smallest spacing.
+    XSmall,
+    /// Use compact spacing.
+    Small,
+    /// Use regular spacing.
+    #[default]
+    Medium,
+    /// Use extra spacing.
+    Large,
+}
+
+/// A tab with a context menu and drag support.
+pub const EDITABLE_TAB_CLASS: &str = "tab-editable";
+/// Track the selected tab in a horizontally scrolling strip.
+pub const TAB_SCROLL_CLASS: &str = "tab-scroll";

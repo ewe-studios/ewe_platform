@@ -8,13 +8,89 @@ pub(super) enum TreeKey<'a> {
     Activate(&'a str, EventInput),
 }
 
+// A row with an icon wraps its named trigger and its passive content.
+fn branch_parent<'a>(root: &'a DesktopNode, node: &DesktopNode) -> Option<&'a DesktopNode> {
+    let parent = find_node_id(root, node.parent())?;
+    if super::content_button(parent).is_some() {
+        find_node_id(root, parent.parent())
+    } else {
+        Some(parent)
+    }
+}
+
+fn branch_row(branch: &DesktopNode) -> Option<&DesktopNode> {
+    let first = branch.children().first()?;
+    Some(super::content_button(first).map_or(first, |(trigger, _)| trigger))
+}
+
+pub(super) fn file_menu_return(surface: &super::Surface, id: u32) -> Option<(String, String)> {
+    if surface.popups.is_empty() {
+        return None;
+    }
+    let root = surface.view.root();
+    let trigger = find_node_id(root, id)?;
+    if !has_class(trigger, "menu-item")
+        && trigger.kind() != foundation_ui_wire::NodeKind::CANCEL_BUTTON
+    {
+        return None;
+    }
+    let (anchor, pane, _, _) = super::overlay_input::dismiss_action(root, &surface.popups, id)?;
+    let row = super::tabs_focus::find_control(root, &anchor)?;
+    has_class(row, "tree-file-row").then_some((anchor, pane))
+}
+
+pub(super) fn file_row_depth(node: &DesktopNode) -> Option<f32> {
+    node.classes()
+        .split_ascii_whitespace()
+        .find_map(|class| class.strip_prefix("tree-depth-")?.parse().ok())
+}
+
+/// Visit direct commands in a file popup after the nested menu handles its own keys.
+pub(super) fn file_menu_target(
+    root: &DesktopNode,
+    focused: u32,
+    key: DesktopControlKey,
+) -> Option<u32> {
+    if !matches!(key, DesktopControlKey::Up | DesktopControlKey::Down) {
+        return None;
+    }
+    let node = find_node_id(root, focused)?;
+    let parent = find_node_id(root, node.parent())?;
+    let group = if has_class(node, "menu-trigger") {
+        find_node_id(root, parent.parent())?
+    } else {
+        parent
+    };
+    if !has_class(group, "tree-file-commands") {
+        return None;
+    }
+    let entries = group
+        .children()
+        .iter()
+        .filter_map(|entry| {
+            let command = if has_class(entry, "menu") {
+                entry.children().first()?
+            } else {
+                entry
+            };
+            (command.is_enabled() && !command.is_hidden() && command.tap_action().is_some())
+                .then_some(command.id())
+        })
+        .collect::<Vec<_>>();
+    let index = entries.iter().position(|&id| id == focused)?;
+    let next = if key == DesktopControlKey::Down {
+        index.checked_add(1)?
+    } else {
+        index.checked_sub(1)?
+    };
+    entries.get(next).copied()
+}
+
 pub(super) fn tree_key(root: &DesktopNode, id: u32, key: DesktopControlKey) -> Option<TreeKey<'_>> {
     let node = find_node_id(root, id).filter(|node| has_class(node, "tree-item"))?;
     let tree = tree_root(root, node)?;
-    let parent = find_node_id(root, node.parent())?;
-    let own_branch = parent
-        .children()
-        .first()
+    let parent = branch_parent(root, node)?;
+    let own_branch = branch_row(parent)
         .filter(|first| first.id() == id && has_class(parent, "tree-branch"))
         .map(|_| parent);
     match key {
@@ -44,7 +120,7 @@ pub(super) fn tree_key(root: &DesktopNode, id: u32, key: DesktopControlKey) -> O
                 None => parent,
             };
             if has_class(ancestor, "tree-branch") {
-                let row = ancestor.children().first().filter(|row| row.is_enabled())?;
+                let row = branch_row(ancestor).filter(|row| row.is_enabled())?;
                 Some(TreeKey::Focus(row.id()))
             } else {
                 None
@@ -57,8 +133,8 @@ pub(super) fn tree_key(root: &DesktopNode, id: u32, key: DesktopControlKey) -> O
 pub(super) fn tree_context(root: &DesktopNode, id: u32) -> Option<(&str, EventInput)> {
     let node =
         find_node_id(root, id).filter(|node| has_class(node, "tree-item") && node.is_enabled())?;
-    let branch = find_node_id(root, node.parent())?;
-    if branch.children().first()?.id() != id || !has_class(branch, "tree-branch") {
+    let branch = branch_parent(root, node)?;
+    if branch_row(branch)?.id() != id || !has_class(branch, "tree-branch") {
         return None;
     }
     branch

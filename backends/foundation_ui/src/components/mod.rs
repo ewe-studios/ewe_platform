@@ -5,7 +5,7 @@ mod switch;
 pub use switch::Switch;
 
 mod checkbox;
-pub use checkbox::Checkbox;
+pub use checkbox::{Checkbox, CheckboxSize};
 
 mod button;
 pub use button::Button;

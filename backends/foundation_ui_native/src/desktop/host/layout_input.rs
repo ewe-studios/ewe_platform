@@ -52,6 +52,147 @@ pub(super) fn is_fixed_pane(node: &DesktopNode) -> bool {
     has_class(node, RESIZABLE_FIXED_PANE_CLASS)
 }
 
+fn bind_context(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    rtl: bool,
+    cx: &Context<Surface>,
+) -> Stateful<Div> {
+    let id = node.id();
+    let view = view.on_mouse_down(
+        MouseButton::Right,
+        cx.listener(move |surface, _: &MouseDownEvent, window, cx| {
+            let root = surface.view.root();
+            let command =
+                super::collection_input::tree_context(root, id).or_else(|| tab_context(root, id));
+            if let Some((action, event)) = command {
+                let action = action.to_owned();
+                surface.focus_node(id, window, cx);
+                surface.activate(action, event, window, cx);
+                cx.stop_propagation();
+            }
+        }),
+    );
+    if !has_class(node, "tab-editable") {
+        return view;
+    }
+    view.on_key_down(cx.listener(move |surface, key: &KeyDownEvent, window, cx| {
+        let stroke = &key.keystroke;
+        if key.is_held || stroke.modifiers.number_of_modifiers() != 1 {
+            return;
+        }
+        let command = match stroke.key.as_str() {
+            "f10" if stroke.modifiers.shift => "context",
+            "left" | "right" if stroke.modifiers.alt => {
+                if (stroke.key == "right") != rtl {
+                    "next"
+                } else {
+                    "previous"
+                }
+            }
+            _ => return,
+        };
+        if let Some((action, mut event)) = find_node_id(surface.view.root(), id)
+            .filter(|node| has_class(node, "tab-editable"))
+            .and_then(DesktopNode::tap_action)
+        {
+            event.value = format!("{command}:{}", event.value);
+            surface.activate(action.to_owned(), event, window, cx);
+            cx.stop_propagation();
+        }
+    }))
+}
+
+fn tab_context(root: &DesktopNode, id: u32) -> Option<(&str, crate::EventInput)> {
+    let tab = find_node_id(root, id).filter(|node| has_class(node, "tab-editable"))?;
+    let (action, mut event) = tab.tap_action()?;
+    event.value = format!("context:{}", event.value);
+    Some((action, event))
+}
+
+fn tab_parent(root: &DesktopNode, node: &DesktopNode) -> u32 {
+    find_node_id(root, node.parent())
+        .filter(|parent| has_class(parent, "button-with-content"))
+        .map_or_else(|| node.parent(), DesktopNode::parent)
+}
+
+struct TabDrag {
+    drop_side: std::cell::Cell<Option<(u32, bool)>>,
+    parent: u32,
+    source: u32,
+    value: String,
+}
+
+fn bind_tab_move(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    parent: u32,
+    rtl: bool,
+    cx: &Context<Surface>,
+) -> Stateful<Div> {
+    let Some((_, event)) = node
+        .tap_action()
+        .filter(|(_, event)| !event.value.is_empty())
+    else {
+        return view;
+    };
+    let target = node.id();
+    let label = node.label().unwrap_or(&event.value).to_owned();
+    let surface = cx.entity().downgrade();
+    view.on_drag(
+        TabDrag {
+            drop_side: std::cell::Cell::new(None),
+            parent,
+            source: target,
+            value: event.value,
+        },
+        move |_, _, _, cx| cx.new(|_| DragPreview(label.clone())),
+    )
+    .on_drag_move::<TabDrag>(move |event, _, cx| {
+        if event.bounds.contains(&event.event.position) {
+            let after = (event.event.position.x >= event.bounds.center().x) != rtl;
+            event.drag(cx).drop_side.set(Some((target, after)));
+        }
+    })
+    .can_drop(move |value, _, _| {
+        value
+            .downcast_ref::<TabDrag>()
+            .is_some_and(|drag| drag.parent == parent && drag.source != target)
+    })
+    .on_drop(move |drag: &TabDrag, window, cx| {
+        if let Some(surface) = surface.upgrade() {
+            surface.update(cx, |surface, cx| {
+                let root = surface.view.root();
+                let editable = |id| {
+                    find_node_id(root, id).filter(|node| {
+                        tab_parent(root, node) == parent
+                            && node.is_enabled()
+                            && !node.is_hidden()
+                            && has_class(node, "tab-editable")
+                    })
+                };
+                if drag.source == target
+                    || drag.parent != parent
+                    || editable(drag.source).and_then(DesktopNode::value) != Some(&drag.value)
+                {
+                    return;
+                }
+                if let Some((action, mut event)) =
+                    editable(target).and_then(DesktopNode::tap_action)
+                {
+                    let Some((_, after)) = drag.drop_side.get().filter(|(id, _)| *id == target)
+                    else {
+                        return;
+                    };
+                    let position = if after { "after" } else { "before" };
+                    event.value = format!("{position}:{}", drag.value);
+                    surface.activate(action.to_owned(), event, window, cx);
+                }
+            });
+        }
+    })
+}
+
 pub(super) fn bind_drag_and_drop(
     mut view: Stateful<Div>,
     node: &DesktopNode,
@@ -60,6 +201,15 @@ pub(super) fn bind_drag_and_drop(
 ) -> Stateful<Div> {
     if !node.is_enabled() || surface.core.is_none() {
         return view;
+    }
+    if has_class(node, "tree-item") || has_class(node, "tab-editable") {
+        let root = surface.view.root();
+        let rtl = super::match_node_direction(root, node.id(), super::DesktopDirection::default())
+            .is_some_and(|(_, direction)| direction == super::DesktopDirection::RightToLeft);
+        view = bind_context(view, node, rtl, cx);
+        if has_class(node, "tab-editable") {
+            return bind_tab_move(view, node, tab_parent(root, node), rtl, cx);
+        }
     }
     for (kind, handle, target) in [
         (DragKind::Dock, DOCK_PANEL_DRAG_CLASS, DOCK_SPLIT_DROP_CLASS),

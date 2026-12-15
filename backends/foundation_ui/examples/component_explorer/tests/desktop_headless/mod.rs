@@ -1,14 +1,24 @@
 //! Verify public Explorer routes through the simulated desktop host.
 
+mod button_variants;
+mod chart_review;
+mod checkbox_review;
 mod collection_viewports;
+mod datepicker_review;
 mod desktop_review_details;
 mod desktop_review_layout;
 mod detail_shell;
+mod dialog_review;
+mod image_review;
+mod input_examples;
+mod input_review;
 mod message_samples;
 mod owned_outcomes;
 mod sample_outcomes;
 mod sample_routes;
 mod settings_forms;
+mod tabs_review;
+mod tree_review;
 
 use std::sync::Arc;
 
@@ -21,7 +31,13 @@ use foundation_ui_native::{
 use foundation_ui_runtime::action::ActionRegistry;
 
 async fn catalog(server: bool) -> (DesktopView, Arc<NativeCore>) {
-    let ctx = foundation_core::env::host();
+    catalog_with_context(server, foundation_core::env::host()).await
+}
+
+async fn catalog_with_context(
+    server: bool,
+    ctx: foundation_context::Ctx,
+) -> (DesktopView, Arc<NativeCore>) {
     let core = if server {
         component_explorer::server::app(ctx.clone()).expect("Install the Explorer server");
         NativeCore::builder(

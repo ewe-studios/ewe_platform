@@ -432,6 +432,8 @@ dependencies = [
  "foundation_ui",
  "foundation_ui_runtime",
  "foundation_ui_wire",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -35,6 +35,33 @@ Link Firecracker and libkrun into the operator on supported targets. Use the ope
 Keep host drivers and installation code out of the guest. Reject additional driver executables in release packages.
 Release builds compile and link code. Installation downloads and verifies prebuilt packages for the host platform.
 
+## Permanent Cloudflare control-plane owner identity
+
+A Cloudflare account can contain many personal control planes. Each control plane has one immutable owner email.
+Use the versioned, length-prefixed key `(Cloudflare account identifier, normalized owner email, control-plane name)` in that order.
+The account identifier is the first field. Never use a local alias as provider identity.
+Keep separate state and credentials for each control plane, even when one owner creates several planes.
+Different owners can use the same plane name in one account. One owner can use the same name in different accounts.
+
+Require `--email` only when an operation creates a personal control plane. This includes direct provisioning and project apply when they create a plane.
+Use `CLOUDFLARE_ACCOUNT_ID` by default. An optional `--account-id` overrides it for that command only.
+Do not change the environment. Verify the selected credentials can access the selected account and perform each required operation.
+Fail on a missing or ambiguous account, denied operation, plan conflict, or identity mismatch.
+Require the email in token mode and Access mode. Keep Cloudflare Access optional.
+In Access mode, verify the normalized creation email against the authenticated subject, owner, plane, expected host, issuer, audience, and resource.
+Verify these values before saving credentials or marking the plane ready.
+In token mode, keep the owner email as immutable metadata and authenticate with credentials scoped separately to that plane.
+
+For an existing plane, authenticate to it and read its owner binding during host registration.
+Later deploy, redeploy, list, stop, cleanup, and refresh operations use the saved local `--host` alias.
+They do not ask for the owner email again. Do not choose a plane by name or use a default fallback.
+Reject a mismatched account-owner-plane identity before client transmission. Reject a replay at the wrong plane.
+Treat an invitation email as a grantee, never as the owner. Keep provider management credentials out of the control plane.
+Require the complete current key in token and Access modes. Resolve a saved alias only through a verified current registration.
+Reject incomplete, ambiguous, obsolete or mismatched identities before opening plane storage or credentials or sending a command.
+Never discover a plane by alias alone. Remove old key readers, writers, fallback searches, migrations and compatibility branches.
+Do not adopt, rewrite or delete old records or rename existing provider resources.
+
 ## Worker hosts and Mac containers
 
 Use Dark Tower by default for Linux and Windows builds, tests and diagnostics.

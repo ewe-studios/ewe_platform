@@ -266,14 +266,22 @@ fn controls<'a>(
         .filter(move |child| !child.is_hidden() && child.is_enabled() && has_class(child, class))
 }
 
-pub(super) fn requested_focus(node: &DesktopNode) -> Option<u32> {
+pub(super) fn requested_focus(node: &DesktopNode) -> Vec<u32> {
+    let mut targets = Vec::new();
+    collect_requested_focus(node, &mut targets);
+    targets
+}
+
+fn collect_requested_focus(node: &DesktopNode, targets: &mut Vec<u32>) {
     if node.is_hidden() || !node.is_enabled() {
-        return None;
+        return;
     }
     if has_class(node, FOCUS_ON_UPDATE_CLASS)
         && (node.is_text_field() || node.tap_action().is_some())
     {
-        return Some(node.id());
+        targets.push(node.id());
     }
-    node.children().iter().find_map(requested_focus)
+    for child in node.children() {
+        collect_requested_focus(child, targets);
+    }
 }

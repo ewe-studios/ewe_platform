@@ -3,6 +3,7 @@ use alloc::{borrow::Cow, vec};
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::button::button_content_layout;
+use crate::shared::tabs::{TabSize, TabStyle, EDITABLE_TAB_CLASS};
 
 /// A named choice in a tab strip or its overflow menu.
 #[derive(Clone, Debug)]
@@ -11,6 +12,12 @@ pub struct Tab {
     title: HtmlText,
     action: Cow<'static, str>,
     attach_state: bool,
+    style: Option<TabStyle>,
+    size: TabSize,
+    max_width: Option<u16>,
+    fill: bool,
+    editable: bool,
+    content: Option<Html>,
 }
 
 impl Tab {
@@ -26,7 +33,57 @@ impl Tab {
             title: title.into(),
             action: action.into(),
             attach_state: false,
+            style: None,
+            size: TabSize::default(),
+            max_width: None,
+            fill: false,
+            editable: false,
+            content: None,
         }
+    }
+
+    /// Select the visual treatment of this choice.
+    #[must_use]
+    pub fn with_style(mut self, style: TabStyle) -> Self {
+        self.style = Some(style);
+        self
+    }
+
+    /// Set the height of this choice.
+    #[must_use]
+    pub fn with_size(mut self, size: TabSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Limit the label width in pixels. Keep the full accessible name.
+    #[must_use]
+    pub fn with_max_width(mut self, width: u16) -> Self {
+        self.max_width = Some(width);
+        self
+    }
+
+    /// Share the available width equally with other filling choices.
+    #[must_use]
+    pub fn with_equal_width(mut self) -> Self {
+        self.fill = true;
+        self
+    }
+
+    /// Use an icon or custom face. Keep the title as the accessible name.
+    #[must_use]
+    pub fn with_content(mut self, content: Html) -> Self {
+        self.content = Some(content);
+        self
+    }
+
+    /// Send `context:<value>` on secondary click or Shift+F10.
+    /// A sibling drop sends `before:<source-value>` or `after:<source-value>` to the target.
+    /// Alt and an arrow key send `previous:<value>` or `next:<value>` to the focused tab.
+    #[must_use]
+    pub fn with_editing(mut self) -> Self {
+        self.editable = true;
+        self
     }
 
     /// Attach signed view state to the activation action.
@@ -57,6 +114,33 @@ impl Tab {
             ("checked".into(), selected.into()),
             ("value".into(), value.into()),
         ];
+        let mut classes = alloc::vec::Vec::new();
+        if let Some(style) = self.style {
+            classes.push(style.class());
+        }
+        match self.size {
+            TabSize::XSmall => classes.push("tab-xsmall"),
+            TabSize::Small => classes.push("tab-small"),
+            TabSize::Medium => {}
+            TabSize::Large => classes.push("tab-large"),
+        }
+        if self.fill {
+            classes.push("tab-fill");
+        }
+        if self.editable {
+            classes.push(EDITABLE_TAB_CLASS);
+        }
+        if self.content.is_some() {
+            classes.push("button-with-content-trigger");
+        }
+        let width;
+        if let Some(limit) = self.max_width {
+            width = alloc::format!("tab-limit-{limit}");
+            classes.push(&width);
+        }
+        if !classes.is_empty() {
+            attributes.push(("class".into(), classes.join(" ").into()));
+        }
         if enabled {
             attributes.push(("ewe:on:tap".into(), self.action.clone().into()));
         } else {
@@ -66,7 +150,29 @@ impl Tab {
         let mut text = Html::new();
         text.text = Some(self.title.clone());
         item.children.push(text);
-        item
+        if let Some(content) = &self.content {
+            button_content_layout(item, content.clone())
+        } else {
+            item
+        }
+    }
+
+    pub(super) fn menu_choice(
+        &self,
+        name: alloc::string::String,
+        key: Cow<'static, str>,
+        selected: bool,
+        enabled: bool,
+    ) -> Html {
+        let choice = super::Button::new(name, self.title.clone(), self.action.clone())
+            .with_value(key)
+            .with_selected(selected)
+            .with_utility_classes("menu-item");
+        if self.attach_state {
+            choice.with_action_state().render(enabled)
+        } else {
+            choice.render(enabled)
+        }
     }
 
     pub(super) fn render_compact(

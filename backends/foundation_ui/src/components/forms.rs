@@ -6,6 +6,7 @@ use core::{num::NonZeroU64, ops::RangeInclusive};
 use foundation_ui_traits::{Html, HtmlText};
 
 use crate::shared::{
+    input_format::CLEAR_FIELD,
     phone_mask::SELECT_ALL_INPUT_CLASS,
     whole_number::{WholeNumberError, WholeNumberFormat},
 };
@@ -136,6 +137,18 @@ impl InputGroup {
     #[must_use]
     pub fn with_addon(mut self, button: Button) -> Self {
         self.addons.push(button);
+        self
+    }
+
+    /// Clear this field and return focus to it on desktop.
+    /// The supplied button action handles the same operation on other hosts.
+    #[must_use]
+    pub fn with_clear_action(mut self, button: Button) -> Self {
+        self.addons.push(
+            button
+                .with_value(self.field.name().to_string())
+                .append_class(CLEAR_FIELD),
+        );
         self
     }
 

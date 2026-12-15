@@ -1,6 +1,6 @@
 # Named sandbox hosts and project deployment
 
-**Status:** Approved for implementation. Runtime acceptance is pending.
+**Status:** The original scope has implementation approval. The revised Cloudflare identity plan awaits explicit implementation approval. Runtime acceptance is pending.
 
 ## Terms
 
@@ -62,6 +62,80 @@ Keep credentials in the credential store. Registry records hold credential refer
 Store the sandbox identifier with its name and host identity. Host adapters publish supported workloads, artifact formats, architectures, and drivers.
 Reuse the existing deployment provider and project plans for infrastructure changes.
 
+### Deployment storage contract
+
+Each service or host type uses a `DeploymentManager` to select stores for its verified deployment identity.
+The manager exposes `get_cloudflare_store`, `get_local_store`, and `get_remote_store` where those providers apply.
+Each `DeploymentStoreProvider` has an associated typed `Key` and returns one paired repository and virtual filesystem (VFS).
+The key carries the verified identity. For Cloudflare, it uses the account-first key defined below.
+The repository and VFS use the same key and remain isolated from other identities.
+The client and control plane use the same provider contract. They use separate data stores.
+Define the generic provider and paired-store contract in `foundation_storage`.
+Keep deployment operations out of that generic contract.
+Prefer reusable capabilities from `foundation_db` and `foundation_nativeapis`, and reuse `foundation_vfs` traits.
+Extend those crates when a reusable capability is missing.
+Sandbox and AgentRPC adapters wrap those capabilities to implement the `foundation_storage` interfaces.
+Keep the core backend-neutral. Do not require a concrete backend or create a dependency cycle.
+Apply the same isolation tests to each adapter.
+Provider-owned configuration selects storage roots. Callers cannot choose arbitrary roots.
+Do not fall back to a global store or another identity's store.
+Store secrets through the existing scoped credential store. Discovery keeps only a local alias and verified identity.
+Each host type's deployment manager coordinates its paired repository and VFS.
+That manager chooses whether files are staged first or streamed directly.
+It owns operation order, recovery, and cleanup for its host type.
+The generic pairing contract defines no universal deployment workflow.
+Sandbox and AgentRPC can use this contract. Each service defines its own verified keys, repositories, and orchestration.
+The shared contract does not imply shared data. AgentRPC's precise key remains open.
+
+```mermaid
+flowchart LR
+    M[DeploymentManager] --> C[get_cloudflare_store]
+    M --> L[get_local_store]
+    M --> R[get_remote_store]
+    C --> P[DeploymentStoreProvider]
+    L --> P
+    R --> P
+    P --> I[Typed verified identity key]
+    I --> S[One isolated repository and VFS]
+```
+
+Each provider returns one isolated repository and VFS for the selected identity.
+
+Give each Cloudflare plane a separate logical repository by default.
+A provider may share physical storage only when it enforces identity isolation for every read and write.
+Do not add a Durable Object or service for this contract.
+Keep domain records, such as guest names and identifiers, inside the existing repository model.
+The same relative path and record name under different identities must not expose or replace each other's data.
+A restart reopens the store with the same verified key and finds the same records.
+It must never create an empty global store or switch to another key.
+
+See the [deployment storage plan](deployment-storage.md) and the [owner story](../../.workbenches/sandbox-agent-closure/stories/04-deploy-to-a-named-host/STORY.md).
+
+### Cloudflare personal control-plane identity
+
+Identify a plane with the versioned, length-prefixed tuple `(Cloudflare account identifier, normalized owner email, control-plane name)`, in that order.
+Each plane has one immutable owner. One owner can have several planes, and different owners can use the same plane name.
+The same owner and plane name in different accounts are separate identities. Keep separate state and credentials for every tuple.
+Never use a plane name, local alias, or two-field legacy key as the identity key.
+
+Require `--email` when creating a personal control plane, in both token and Access modes.
+This includes direct Cloudflare provisioning and project apply when they create the plane.
+Keep Access optional. Token mode records immutable owner metadata and uses a plane-specific token.
+Use `CLOUDFLARE_ACCOUNT_ID` by default. Optional `--account-id` overrides it for that command only.
+Verify selected credentials can access the account and perform required operations. Fail on missing or ambiguous account, denial, plan conflict, or mismatch.
+When creation selects Access, require the authenticated subject to match the normalized owner email.
+Before saving credentials or marking the plane ready, verify the owner, plane, expected host, issuer, application audience, and resource.
+
+Registration of an existing plane authenticates to the selected endpoint and reads its owner binding.
+Later operations use a saved client-local host alias and the complete account-owner-plane tuple.
+They do not ask for owner email again. Reject ambiguous aliases and mismatched pairs before transmission.
+The server rejects direct replay at another plane. Never change the owner through a flag, grantee email, or signed-in user.
+Keep invitation identity separate from ownership. Keep Cloudflare provider management credentials out of the plane.
+Require the complete current key in token and Access modes. Resolve a saved alias only through a verified current registration.
+Reject incomplete, ambiguous, obsolete or mismatched identities before opening plane storage or credentials or sending a command.
+Never discover a plane by alias alone. Remove old key readers, writers, fallback searches, migrations and compatibility branches.
+Do not adopt, rewrite or delete old records or rename existing provider resources.
+
 ## Example session
 
 Any supported client can run these proposed commands after installation and enrollment.
@@ -95,6 +169,14 @@ Restart the client and move the Mac to an outside network. Reach both existing s
 Repeat the service request using a built guest disk and explicit kernel.
 Record the actual host, driver, architecture, artifact digest, and returned response.
 Check name collisions and incompatible workloads before sending commands or artifact bytes.
+
+Verify that one owner can create separate `dev` and `prod` planes in one account.
+Verify that another owner can create a separate plane named `dev` in that account.
+Verify that the same owner and plane name stay separate across two accounts.
+Verify that later registration and deployment use saved host aliases without repeating owner email.
+Reject wrong account-owner-plane tuples in token and Access modes. Reject direct replay at the wrong plane.
+Verify configured-account defaulting and the command-only `--account-id` override without changing the environment.
+Verify that invitations preserve ownership. Reject every obsolete key, even after a successful sign-in.
 
 ## Decisions to record during delivery
 

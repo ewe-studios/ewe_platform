@@ -1,6 +1,11 @@
 # Register and pair a host
 
-**Status:** Approved for implementation. Acceptance is pending.
+**Status:** The original scope has implementation approval. The revised Cloudflare identity plan awaits explicit implementation approval. Acceptance is pending.
+
+Host registration uses the shared [deployment storage plan](../../deployment-storage.md).
+Discovery saves a local alias and verified identity. It does not save secrets.
+For Cloudflare, authenticate to the endpoint and read the full current account, owner and plane binding.
+An alias alone cannot discover a plane or authorize adoption of an old record.
 
 The [direct LAN plan](direct-lan.md) covers native HTTPS registration on the local network.
 

@@ -72,11 +72,21 @@ fn is_tabs_strip(node: &DesktopNode) -> bool {
     has_class(node, "tabs-strip")
 }
 
-fn enabled_tabs(strip: &DesktopNode) -> impl Iterator<Item = &DesktopNode> {
+pub(super) fn tab_choice(child: &DesktopNode) -> Option<&DesktopNode> {
+    let button = if has_class(child, "button-with-content") {
+        child.children().first()?
+    } else {
+        child
+    };
+    (button.kind() == NodeKind::BUTTON).then_some(button)
+}
+
+fn enabled_tabs(strip: &DesktopNode) -> impl Iterator<Item = &DesktopNode> + Clone {
     strip
         .children()
         .iter()
-        .filter(|tab| tab.kind() == NodeKind::BUTTON && tab.is_enabled() && !tab.is_hidden())
+        .filter_map(tab_choice)
+        .filter(|tab| tab.is_enabled() && !tab.is_hidden())
 }
 
 fn is_picker(node: &DesktopNode) -> bool {
@@ -168,13 +178,17 @@ impl DesktopView {
         if let Some((tabs, direction)) = self.responsive_tabs(focused) {
             use super::responsive_tabs::preferred;
             if focused == tabs.more.id() {
-                return (narrow
+                return ((narrow || tabs.menu.is_some())
                     && tabs.is_open()
                     && key.forward(Axis::Vertical, direction) == Some(true))
-                .then(|| preferred(tabs.overflow.children().iter()).map(DesktopNode::id))
+                .then(|| {
+                    preferred(enabled_tabs(tabs.menu.unwrap_or(tabs.overflow))).map(DesktopNode::id)
+                })
                 .flatten();
             }
-            let (choices, axis): (Vec<_>, _) = if !narrow {
+            let (choices, axis): (Vec<_>, _) = if tabs.menu_contains(focused) && tabs.is_open() {
+                (enabled_tabs(tabs.menu?).collect(), Axis::Vertical)
+            } else if !narrow {
                 (
                     tabs.wide_choices().filter(|tab| tab.is_enabled()).collect(),
                     Axis::Horizontal,
@@ -200,21 +214,21 @@ impl DesktopView {
     pub(super) fn tab_group_tab_stop(&self, id: u32, narrow: bool) -> Option<bool> {
         if let Some((tabs, _)) = self.responsive_tabs(id) {
             use super::responsive_tabs::preferred;
-            if id == tabs.more.id() {
+            if id == tabs.more.id() || tabs.menu_contains(id) {
                 return None;
             }
             let selected = if !narrow {
                 preferred(tabs.wide_choices())
             } else if tabs.is_overflow(id) {
-                preferred(tabs.overflow.children().iter())
+                preferred(enabled_tabs(tabs.overflow))
             } else {
-                preferred(tabs.strip.children().iter())
+                preferred(enabled_tabs(tabs.strip))
             };
             return Some(selected.is_some_and(|tab| tab.id() == id));
         }
         let (strip, target, _) =
             find_scope(self.root(), id, DesktopDirection::default(), is_tabs_strip)?;
-        if target.kind() != NodeKind::BUTTON {
+        if tab_choice(target).is_none() {
             return None;
         }
         let selected = enabled_tabs(strip)
@@ -223,10 +237,15 @@ impl DesktopView {
         Some(selected.is_some_and(|tab| tab.id() == id))
     }
 
-    pub(super) fn responsive_tab_focus(&self, focused: u32, narrow: bool) -> Option<u32> {
+    pub(super) fn responsive_tab_focus(
+        &self,
+        focused: u32,
+        narrow: bool,
+        widened: bool,
+    ) -> Option<u32> {
         self.responsive_tabs(focused)?
             .0
-            .focus_replacement(focused, narrow)
+            .focus_replacement(focused, narrow, widened)
     }
 
     fn responsive_tabs(
@@ -246,6 +265,13 @@ impl DesktopView {
         focused: u32,
         key: DesktopControlKey,
     ) -> Option<(&str, EventInput)> {
+        if key == DesktopControlKey::Escape {
+            if let Some((tabs, _)) = self.responsive_tabs(focused) {
+                if tabs.menu.is_some() && tabs.is_open() {
+                    return tabs.more.tap_action();
+                }
+            }
+        }
         let scope = if key == DesktopControlKey::Escape {
             is_open_menu
         } else {

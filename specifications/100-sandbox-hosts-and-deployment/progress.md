@@ -1,5 +1,66 @@
 # Progress
 
+## Deployment storage contract review (2026-12-15)
+
+[Task 07](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#proposed-rust-contract) proposes an asynchronous provider and a paired store.
+The storage worker owns wrapper issue #2465 and separate Worker read issue #2474.
+The owner has not approved implementation of these proposals. The agent service key remains open.
+
+On Apple Silicon macOS at `cb2efad8a`, all 15 existing native blob contract tests pass.
+The command uses the assigned target and shared compiler cache.
+
+```sh
+mise exec -- cargo test --locked -p foundation_db --profile uat --no-default-features --features r2 --test blob_contract_tests -j 3
+```
+
+These tests exercise concrete stores. They do not prove wrapper dispatch or peak memory use.
+On the same Mac, all eight local Worker tests pass with `wasm-bindgen` 0.2.130 and local Wrangler.
+The suite includes the direct R2 contract, conditional writes and multipart upload.
+The nested test package uses a temporary link to the assigned MacSSD target.
+The command below needs the local linker setup in [#2478](https://github.com/ewe-studios/ewe_platform/issues/2478) on this Mac.
+
+```sh
+mise exec -- cargo run --locked -p foundation_testbed --no-default-features --features wasm \
+  --profile uat --bin wasm-testbed -- test bindgen-wrangler backends/foundation_db/integration/wasm_cf
+```
+
+[Issue #2479](https://github.com/ewe-studios/ewe_platform/issues/2479) tracks the two build warnings.
+The Worker tests do not prove bounded reads or wrapper behavior. Both issues #2465 and #2474 remain open.
+
+## Remove obsolete personal plane keys (2026-12-15)
+
+The owner removes migration and compatibility from the Cloudflare identity plan.
+Both authentication modes require the current account, normalized owner email and plane name.
+The [removal inventory](features/05-cloud-hosts/plan.md#remove-obsolete-cloudflare-identity-paths) covers production paths and successful adoption fixtures.
+Keep existing data untouched. The revised plan awaits explicit implementation approval. No runtime removal or test run has occurred.
+
+## Cloudflare owner identity specification update (2026-12-15)
+
+The owner approved an account-first identity for personal Cloudflare control planes.
+Feature 05 now defines a versioned, length-prefixed key with account, normalized owner email, and plane name.
+The configured account is the default. A command-only account override does not change the environment.
+Access remains optional. Owner email is required only when creation makes a personal plane.
+Runtime implementation and acceptance remain pending under issue #2462.
+
+## Deployment storage architecture plan (2026-12-15)
+
+The storage worker owns `foundation_storage` and issue #2465 in `foundation_db`. Implementation awaits explicit approval.
+[Storage task and proposed checks](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md)
+
+The owner approved one storage contract for local, Cloudflare, and remote deployments.
+The plan defines host-specific `DeploymentManager` selection and typed `DeploymentStoreProvider` pairing.
+Each verified identity receives a paired repository and virtual filesystem.
+The client and control plane use separate data stores under the same contract.
+Each host manager owns its staging or streaming choice, operation order, recovery, and cleanup.
+The plan includes equal-path isolation, restart, and selected-adapter bounded-streaming acceptance.
+The owner selected `foundation_storage` for the generic contract.
+Sandbox and AgentRPC adapters use capabilities from `foundation_db` and `foundation_nativeapis` and reuse `foundation_vfs` traits.
+The generic core stays backend-neutral without a dependency cycle or required concrete backend.
+Sandbox and AgentRPC can use the contract with separate keys, repositories, and orchestration.
+AgentRPC's precise key and exact Rust signatures remain open. Runtime implementation remains pending.
+
+[Deployment storage plan](deployment-storage.md)
+
 ## Approval and assignment
 
 The owner approves implementation of all seven features on December 9, 2026.
@@ -1911,11 +1972,11 @@ An independent memory registry and credential store completed sign-in and renewa
 A failed second renewal preserved the last sign-in and the host record.
 The native registry separated two owners with the same name and a guest with access to both hosts.
 Both command forms rejected an insecure endpoint and an obsolete bearer-token option.
-The runtime check built the Worker for WebAssembly. Hosted provisioning, legacy receipt recovery, and coordinated remote policy edits still need verification.
+The runtime check built the Worker for WebAssembly. Hosted provisioning and coordinated remote policy edits still need verification.
 
-### Legacy registration and the grant provider
+### Earlier registration and grant provider checks
 
-A native migration test verified the original Worker identity before adopting the new registration. The sandbox route remained available.
+The earlier registration adoption test no longer applies. Remove that fixture and verify rejection without modifying saved routes.
 The Access policy client builds for WebAssembly. Three Linux tests confirmed policy preservation, application ownership, and repeat grants.
 The generated client also builds for WebAssembly after the repair in issue #1944.
 
@@ -1985,7 +2046,9 @@ The owner approved the target-namespaced preset feature and answered its open qu
 The catalog uses five keys: firecracker, libkrun, docker, cloudflareworker and cloudflarecontainer.
 Versions 4 and 5 are rejected. Version 6 always requires the agent preset.
 Version 6 also requires libkrun presets for both architectures. The external producer must supply them.
-The Access identity key is `(control plane, email)`.
+The Cloudflare owner identity is the versioned, length-prefixed tuple `(account identifier, normalized owner email, control-plane name)`.
+Access is optional. Creating a personal control plane requires owner email in both token and Access modes.
+Registration reads the existing plane's authenticated owner binding. Later commands use the saved host alias without asking for owner email again.
 Access is opt-in with `--with-cf-access`. No `--no-cloudflare-access` flag exists.
 A libkrun-only install stages the libkrun preset images.
 A container preset needs no `program` recipe.

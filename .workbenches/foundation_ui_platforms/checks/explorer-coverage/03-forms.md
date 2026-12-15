@@ -68,43 +68,42 @@ Catalog outcome. Choose a color in each variant → each control shows its selec
 
 Catalog outcome. Select one end of an empty range → range stays incomplete. Select a valid second end → complete range.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+**Desktop behavior.** [Eight checks pass on macOS](../desktop-datepicker-review/progress.md#results) in Local and signed Server modes.
+The [reference findings](../desktop-datepicker-review/learnings.md) explain the fixed sample date and shared results.
+Each section stays open for comparison at both widths in light and dark themes.
 
-- [ ] **Default** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [date_picker_story.rs:197](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L197-L214)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [date_picker_story.rs:204](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L204)
-- [ ] **Date and time** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [date_picker_story.rs:217](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L217-L248)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)` (3 sites). [date_picker_story.rs:226](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L226)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `With seconds` [date_picker_story.rs:233](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L233) · `12-hour clock` [date_picker_story.rs:240](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L240)
-- [ ] **Disabled dates** (Needs audit). Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [date_picker_story.rs:251](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L251-L270)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)` (3 sites). [date_picker_story.rs:258](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L258)
-- [ ] **Date range** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [date_picker_story.rs:273](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L273-L283)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [date_picker_story.rs:278](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L278)
-    - `number_of_months(2)`. [date_picker_story.rs:280](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L280)
-- [ ] **Empty range** (Needs audit). Trigger the state, verify explanatory text and semantics, then run recovery or clear the state where supported. [date_picker_story.rs:286](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L286-L296)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [date_picker_story.rs:291](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L291)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Range mode picker` [date_picker_story.rs:293](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L293)
-- [ ] **Year range** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [date_picker_story.rs:299](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L299-L309)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [date_picker_story.rs:304](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L304)
-    - `number_of_months(1)`. [date_picker_story.rs:306](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L306)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Select birthday` [date_picker_story.rs:308](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L308)
-- [ ] **Custom style** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [date_picker_story.rs:312](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L312-L323)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [date_picker_story.rs:318](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L318)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Without appearance` [date_picker_story.rs:321](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L321)
-
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-
-- [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
+- [ ] **Default**. Compare the initial date and clear control with the reference. [date_picker_story.rs:197](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L197-L214)
+  - [x] Yesterday, Last Week and Last Month select 7 March, 1 March and 7 February 2028. Clear restores the prompt.
+  - [x] Saturday and Sunday reject focus and clicks. Friday accepts a click.
+  - [ ] Check the initial Medium state and the 280-pixel width. [date_picker_story.rs:204](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L204)
+- [ ] **Date and time**. Check the position and appearance of all three time fields. [date_picker_story.rs:217](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L217-L248)
+  - [x] Advance one minute. The shared result includes seconds.
+  - [x] With seconds starts at nine in the morning after date selection. Advance one second and clear the field. [date_picker_story.rs:233](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L233)
+  - [x] Advance the 12-hour clock through noon. Clear it without changing the minute example. [date_picker_story.rs:240](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L240)
+  - [ ] Compare all three fields at each toolbar setting. Check time input with the calendar open. [date_picker_story.rs:226](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L226)
+- [ ] **Disabled dates**. Check the inactive appearance and accessible disabled flag on all three controls. [date_picker_story.rs:251](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L251-L270) · [date_picker_story.rs:258](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L258)
+  - [x] The interval rejects 7 and 14 March and accepts 13 March.
+  - [x] The excluded range rejects 8 and 15 March and accepts 16 March.
+  - [x] The custom rule rejects 1 and 5 March and accepts 6 March.
+  - [x] Each blocked day keeps its unselected state. The accepted change count stays unchanged.
+  - [ ] Count dispatched actions for rejected input.
+- [ ] **Date range**. Compare the two visible months and the opener size. [date_picker_story.rs:273](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L273-L283) · [date_picker_story.rs:278](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L278) · [date_picker_story.rs:280](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L280)
+  - [x] The prefilled range stays at 8 through 12 March when the user edits the other range.
+  - [x] Check the 7, 14, 30 and 90 day presets. Clear the range and select 29 February through 8 March.
+- [ ] **Empty range**. Check the initial prompt, size and incomplete state with a screen reader. [date_picker_story.rs:286](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L286-L296) · [date_picker_story.rs:291](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L291)
+  - [x] A click on 29 February selects only the first date. A click on 2 March leaves Confirm unavailable.
+  - [x] Select 3 March and confirm once. Cancel another draft with Escape. Focus returns to the opener.
+  - [x] Apply each of the four presets and clear the range. The prompt reads “Range mode picker”. [date_picker_story.rs:293](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L293)
+- [ ] **Year range**. Compare the single month and check birthday selection with a pointer. [date_picker_story.rs:299](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L299-L309) · [date_picker_story.rs:304](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L304) · [date_picker_story.rs:306](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L306)
+  - [x] Select birthday accepts 1 January 1927 and 31 December 2028. [date_picker_story.rs:308](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L308)
+  - [x] Confirm rejects focus for 31 December 1926 and 1 January 2029.
+  - [ ] Clear the birthday and verify the restored prompt.
+- [ ] **Custom style**. Compare the border, background, focus indicator and hit target. [date_picker_story.rs:312](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L312-L323) · [date_picker_story.rs:318](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L318)
+  - [x] Without appearance accepts 10 March by keyboard at both widths. [date_picker_story.rs:321](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L321)
+- [ ] **Panel controls**. Compare all eleven openers with the [size menu](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L580-L614).
+  - [x] XSmall, Small, Medium and Large increase the measured default and plain opener heights together at both widths.
+  - [x] A range selected in the filtered preview remains in the detail in both modes.
+  - [ ] Check Back, reset, retained scroll position and spoken announcements. Apply the [finish rule](README.md#finish-rule).
 
 ### Form
 
@@ -139,23 +138,25 @@ Directly composed examples and controls.
 
 Catalog outcome. Type digits into the phone field → the formatted readout adds punctuation and the raw readout contains only digits.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+**Desktop behavior on 15 December 2026.** The [Input checks](../desktop-input-review/check.md) pass in Local and signed Server modes.
+The [result record](../desktop-input-review/progress.md) distinguishes behavior from layout and size checks.
+The size control and the other open examples still need verification.
 
-- [ ] **Default** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:480](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L480-L492)
+- [x] **Default** (Verified desktop behavior). Clear the prefilled text. Return focus to the example. Keep the typed email address and announce the email role. [input_story.rs:480](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L480-L492)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)` (2 sites). [input_story.rs:485](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L485)
-- [ ] **States** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:495](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L495-L514)
+- [x] **States** (Verified desktop behavior). Reject focus on the disabled input. Keep the read-only value. Reveal and mask the sample password without losing text. [input_story.rs:495](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L495-L514)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)` (3 sites). [input_story.rs:500](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L500)
     - `disabled(true)`. [input_story.rs:501](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L501)
     - `readonly(true)`. [input_story.rs:506](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L506)
-- [ ] **Content type** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:517](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L517-L524)
+- [x] **Content type** (Verified desktop behavior). Edit twelve named fields independently. Verify email, telephone and address roles. Check masked passwords and card security codes before and after editing. [input_story.rs:517](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L517-L524)
   - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
     - option-or-generator (1) [input_story.rs:523](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L523)
-- [ ] **Alignment** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [input_story.rs:527](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L527-L547)
+- [ ] **Alignment** (Partial desktop evidence). Both fields accept edits and reset. Compare the centered and right-aligned text at each size. [input_story.rs:527](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L527-L547)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)` (2 sites). [input_story.rs:537](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L537)
-- [ ] **Prefix and suffix** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:550](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L550-L571)
+- [ ] **Prefix and suffix** (Partial desktop evidence). Verify filtering and a separate search draft. Compare leading icons and each trailing action in the captures. [input_story.rs:550](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L550-L571)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)` (3 sites). [input_story.rs:555](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L555)
     - `prefix(Icon::new(IconName::Search).small())`. [input_story.rs:557](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L557)
@@ -166,7 +167,7 @@ Catalog outcome. Type digits into the phone field → the formatted readout adds
     - `xsmall()` (2 sites). [input_story.rs:564](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L564)
   - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
     - dynamic-label-or-id (2) [input_story.rs:564](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L564)
-- [ ] **Composed states** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:574](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L574-L601)
+- [x] **Composed states** (Verified desktop behavior). Clear the editable example. Keep focus there. The locked example rejects focus and its clear command. [input_story.rs:574](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L574-L601)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)` (2 sites). [input_story.rs:579](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L579)
     - `prefix(Icon::new(IconName::Search).small())` (2 sites). [input_story.rs:581](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L581)
@@ -177,42 +178,42 @@ Catalog outcome. Type digits into the phone field → the formatted readout adds
     - `disabled(true)`. [input_story.rs:593](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L593)
   - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
     - dynamic-label-or-id (2) [input_story.rs:584](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L584) · computed configuration (1) [input_story.rs:595](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L595)
-- [ ] **Currency** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:604](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L604-L610)
+- [x] **Currency** (Verified desktop behavior). Type 12345.6789. Keep 12345.678 as the draft and show 12,345.678. [input_story.rs:604](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L604-L610)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)`. [input_story.rs:607](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L607)
-- [ ] **Phone mask** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:613](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L613-L624)
+- [x] **Phone mask** (Verified desktop behavior). Ignore letters and extra digits. Replace the last digit. Verify both the raw and formatted values. [input_story.rs:613](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L613-L624)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)`. [input_story.rs:616](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L616)
-- [ ] **Mask pattern** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:627](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L627-L638)
+- [x] **Mask pattern** (Verified desktop behavior). Keep letters in the outside groups. Accept digits and letters in the middle group. Ignore invalid edits and preserve partial groups. [input_story.rs:627](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L627-L638)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)`. [input_story.rs:630](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L630)
-- [ ] **Validation** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:641](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L641-L644)
+- [x] **Validation** (Verified desktop behavior). Reject the letter in 12x.5. Keep 12.5 without changing the currency draft. [input_story.rs:641](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L641-L644)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)`. [input_story.rs:644](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L644)
-- [ ] **Clear on Escape** (Needs audit). Run the documented key sequence. Check focus, the action count, and focus restoration. [input_story.rs:647](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L647-L654)
+- [x] **Clear on Escape** (Verified desktop behavior). Submit once, edit and press Escape. Repeat with keyboard and pointer actions. Keep focus, the saved text and the phone number. [input_story.rs:647](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L647-L654)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)`. [input_story.rs:652](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L652)
-- [ ] **Focused value** (Needs audit). Run the documented key sequence. Check focus, the action count, and focus restoration. [input_story.rs:657](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L657-L665)
+- [x] **Focused value** (Verified desktop behavior). Follow the draft and phone fields before submission. Hide private text when the password or a button has focus. [input_story.rs:657](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L657-L665)
   - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
     - option-or-generator (1) [input_story.rs:664](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L664)
-- [ ] **Custom appearance** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:668](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L668-L686)
+- [ ] **Custom appearance** (Partial desktop evidence). The custom input accepts edits and resets. Compare the font, border and background. [input_story.rs:668](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L668-L686)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)`. [input_story.rs:683](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L683)
-- [ ] **Context menu** (Needs audit). Run each supported input path. Check the named action, accepted state, disabled behavior, and resulting panel content. [input_story.rs:689](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L689-L701)
+- [x] **Context menu** (Verified desktop behavior). Press Shift+F10. Run the custom command, copy the draft and paste after a new letter. Escape dismisses the menu. [input_story.rs:689](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L689-L701)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)`. [input_story.rs:694](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L694)
-  - [ ] **Named choices.** Exercise each choice that is interactive. Record its selected value, dismissal, or disabled state.
-    - [ ] `Custom Action` (`menu`). [input_story.rs:696](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L696)
-    - [ ] `Copy` (`menu`). [input_story.rs:698](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L698)
-    - [ ] `Paste` (`menu`). [input_story.rs:699](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L699)
-- [ ] **Text color** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [input_story.rs:704](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L704-L711)
+  - [x] **Named choices.** The [menu check](../desktop-input-review/check.md#additional-field-examples) verifies each action and focus return.
+    - [x] `Custom Action` (`menu`). [input_story.rs:696](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L696)
+    - [x] `Copy` (`menu`). [input_story.rs:698](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L698)
+    - [x] `Paste` (`menu`). [input_story.rs:699](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L699)
+- [ ] **Text color** (Partial desktop evidence). The accent field accepts edits and resets. Compare color and contrast in both themes. [input_story.rs:704](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L704-L711)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)`. [input_story.rs:709](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L709)
-- [ ] **Atomic inline tokens** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:713](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L713-L715)
-- [ ] **List** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:717](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L717-L729)
+- [x] **Atomic inline tokens** (Verified desktop behavior). Select the full image reference. Copy its text, delete it and undo. Save and restore both identifiers. Check locked modes. [input_story.rs:713](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L713-L715)
+- [ ] **List** (Partial desktop evidence). Filter and choose suggestions. Check Down, Up, Enter, Escape and free text. Simulated remote lookup remains open. [input_story.rs:717](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L717-L729)
   - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
     - `with_size(self.size)`. [input_story.rs:727](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L727)
-- [ ] **Completion** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [input_story.rs:732](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L732-L735)
+- [x] **Completion** (Verified desktop behavior). Type a dollar sign to show variable choices. Enter accepts a choice. With no menu, Enter submits the text. [input_story.rs:732](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L732-L735)
 
 - [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
   - 2 candidate sites. [input_story.rs:11](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L11)
@@ -659,7 +660,8 @@ Catalog outcome. Open the seconds variant → seconds are editable. Edit a disab
 ## Story routes
 
 - [ ] **quantity-range.** Submit a quantity outside the range. Retain the edit and show the allowed range and unit. [Explorer case](../../../../backends/foundation_ui/examples/component_explorer/src/order.rs#L44)
-- [ ] **quantity-correction.** Submit invalid text, correct it, and submit once. Clear the error and keep the accepted value. [Explorer case](../../../../backends/foundation_ui/examples/component_explorer/src/order.rs#L48)
+- [x] **quantity-correction.** Submit invalid text, correct it, and submit once. Clear the error and keep the accepted value. [Explorer case](../../../../backends/foundation_ui/examples/component_explorer/src/order.rs#L48)
+  - [x] The [desktop check](../desktop-input-review/check.md) rejects 2001. It accepts 200 once and keeps the typed name through both submissions.
 - [ ] **quantity-trailing-text.** Submit a number followed by extra text. Keep the full draft and show the error. [Explorer case](../../../../backends/foundation_ui/examples/component_explorer/src/order.rs#L52)
 
 - [ ] For each route, open its card, run its outcome, and use Back. Check the retained filter, scroll, and focus in both modes.

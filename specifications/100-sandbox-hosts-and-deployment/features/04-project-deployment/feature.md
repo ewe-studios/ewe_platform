@@ -2,6 +2,9 @@
 
 **Status:** Approved for implementation. Acceptance is pending.
 
+Project files and deployment records use the shared [deployment storage plan](../../deployment-storage.md).
+The client and control plane each open their own repository and virtual filesystem for the verified identity.
+
 ## Command contract
 
 | Proposed command | Input and action |

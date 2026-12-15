@@ -1,5 +1,46 @@
 # Design evidence
 
+## Deployment storage architecture (2026-12-15)
+
+Issue #2465 identifies wrapper defaults that collect uploads and read whole objects. Check each transfer direction separately.
+Native R2 overrides all six omitted methods. Worker R2 inherits the whole-object read.
+[Issue #2474](https://github.com/ewe-studios/ewe_platform/issues/2474) tracks that separate Worker limitation.
+A count of completed chunks cannot show when the first chunk arrives. Hold the tail until the receiver confirms progress.
+
+The Mac Worker testbed initially failed because `rust-lld` could not locate `libLLVM.dylib`.
+Setting the outer Cargo process library path did not resolve the failure.
+For the successful run, `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER` selects a temporary launcher named `rust-lld`.
+It sets `DYLD_LIBRARY_PATH` to the pinned Rust toolchain’s `lib` directory and runs that toolchain’s linker with unchanged arguments.
+No global settings changed.
+[Storage task and proposed checks](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md)
+
+The verified deployment identity must select both its record repository and virtual filesystem.
+Using one contract does not mean the client and control plane share one data store.
+They use separate data with the same identity boundary.
+The Cloudflare account-owner-plane key remains account-first and versioned.
+Same paths and names remain isolated when owner or account differs.
+On restart, each side must reopen through the saved verified identity.
+Provider-owned roots prevent a caller from selecting another identity's files.
+Each host type's manager owns whether it stages or streams and its ordering, recovery, and cleanup.
+The generic pairing contract has no universal deployment workflow.
+The owner selected `foundation_storage` for the backend-neutral generic contract.
+Sandbox and AgentRPC adapters wrap `foundation_db` and `foundation_nativeapis` capabilities.
+They reuse `foundation_vfs` traits and extend reusable foundation capabilities when needed.
+Keep concrete dependencies outside the generic core to prevent cycles.
+Apply the same identity isolation tests to service adapters.
+Do not claim that every adapter streams. Test bounded streaming for selected streaming adapters.
+Sandbox and AgentRPC can use the generic contract with separate keys, repositories, and orchestration.
+AgentRPC's precise key and exact Rust signatures remain open.
+
+## Cloudflare owner key decision (2026-12-15)
+
+The owner identity must include the provider account because owner and plane names can repeat across accounts.
+Its canonical fields are account identifier, normalized owner email, then control-plane name.
+Use a new versioned, length-prefixed encoding. Reject every previous encoding. Authentication cannot restore an obsolete identity.
+The configured account is the default, and a command override must not change the environment.
+Access is optional and does not define ownership. A saved host alias selects a registered identity.
+Creation requires owner email in either authentication mode. Existing-plane registration reads its authenticated owner binding.
+
 The existing demo exports a guest disk and checksum. [Guest build guide](../../examples/sandbox-agent-demo/README.md)
 
 The separate Python example runs ordinary web services. [Python service](../../examples/firecracker-sandbox-demo/server.py)
@@ -1240,6 +1281,12 @@ The provider returns the Access audience after the Worker exists.
 The initial Worker version therefore needs a closed authentication gate before the final version can serve.
 The Worker verifies the assertion independently of the opaque native OAuth access token.
 The initial policy address stays with Access. It is absent from the Worker configuration.
+The permanent owner identity includes the Cloudflare account identifier, normalized owner email, and control-plane name, in that order.
+The key uses a versioned, length-prefixed encoding. A local host alias is only a selector.
+Owner email is required when creation makes a personal plane in either token or Access mode. Access stays optional.
+Existing-host registration reads its authenticated owner binding. Later commands use the saved alias and do not ask for owner email again.
+The configured `CLOUDFLARE_ACCOUNT_ID` is the default. A command-only `--account-id` override does not change the environment.
+Verify account access and required operations before mutation. Do not read, write or migrate old personal keys.
 
 ### Keep provider budgets in the shared native setup
 
@@ -1317,10 +1364,10 @@ The protected Worker supplies the owner binding. Both emails differ when a guest
 Compare the host key, signed-in email, application identifier, and audience before saving a renewed credential.
 The same test can inject a memory credential store. A file path in the OAuth exchange would prevent that substitution.
 
-### Upgrade a legacy host record
+### Reject obsolete personal registrations
 
-A new sign-in must prove the same Worker endpoint and control-plane identity before migrating a name-only record.
-Publish the verified registration index after saving the scoped record. A failed identity check preserves the original route.
+A name-only record cannot distinguish owners or accounts. Signing in does not make it a current binding.
+Only a verified current registration can resolve a saved alias. Leave previous routes and credentials untouched.
 The Worker can reuse the native policy client after its generated dependencies build for WebAssembly.
 
 ### Select saved routes by host identity
@@ -1375,7 +1422,7 @@ The archive source still uses the release tag, so the embedded catalog verifies 
 The file registry keeps personal hosts in one record for each host name and owner digest.
 The database schema uses the same fields in its primary key. Two owners can share one host name.
 A non-personal host and a personal host cannot share a name. The insert checks enforce this rule.
-A conditional SQL update preserves the route revision check and the personal host migration.
+Preserve the conditional route revision check when removing the personal host migration.
 
 ## Target-namespaced presets
 

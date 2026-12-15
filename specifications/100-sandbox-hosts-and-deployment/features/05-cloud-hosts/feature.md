@@ -1,6 +1,9 @@
 # Register a cloud control plane
 
-**Status:** Approved for implementation. Acceptance is pending.
+**Status:** The original scope has implementation approval. The revised Cloudflare identity plan awaits explicit implementation approval. Acceptance is pending.
+
+Cloud host state follows the shared [deployment storage plan](../../deployment-storage.md).
+Each plane gets a separate logical repository by default, scoped by the full verified identity.
 
 ## Contract
 
@@ -13,6 +16,36 @@ A hosted control plane can use authenticated web transport. Its provider determi
 
 Registration records an existing deployment and checks its identity. Provisioning creates or updates infrastructure through the project's deployment task.
 The same account can own multiple named hosts with different plans.
+
+## Immutable control-plane owner
+
+One Cloudflare account can contain many personal control planes. Each plane has exactly one immutable owner email.
+Use the versioned, length-prefixed identity `(Cloudflare account identifier, normalized owner email, control-plane name)` in that order.
+Never use a local host alias as provider identity. Separate accounts can use the same owner and plane name.
+Keep separate state and credentials for each plane. One owner can own `dev` and `prod` planes.
+Different owners can each own a plane named `dev`.
+
+Require `--email` for any initial provisioning operation that creates a personal plane.
+This includes direct Cloudflare provisioning and project apply when that operation creates the plane.
+Require it in token mode and Access mode. Access remains optional.
+Use `CLOUDFLARE_ACCOUNT_ID` as the default account. Optional `--account-id` overrides it for this command only.
+Verify that the selected credentials can access that account and perform each requested operation.
+Fail on a missing or ambiguous account, denied operation, plan conflict, or identity mismatch.
+Token mode records the owner email and authenticates with credentials scoped separately to that plane.
+Access mode must verify the authenticated subject matches the normalized creation email.
+Before saving credentials or marking the plane ready, verify the immutable owner, expected plane and host, issuer, application audience, and resource.
+
+Register an existing plane by authenticating to it and reading its immutable owner binding.
+Do not ask for owner email again during registration, deployment, redeployment, list, stop, cleanup, or refresh.
+Save the plane under a client-local `--host` alias. Use that alias for later commands.
+Never select a plane by name, prompt for owner email, or fall back to a first matching record.
+The client rejects a wrong account-owner-plane identity before transmission. The server rejects direct replay at another plane.
+An invitation email identifies a grantee. It never changes the plane owner.
+Provider management credentials remain local to the Deployer and never enter the control plane.
+Require the complete current key in token and Access modes. Resolve a saved alias only through a verified current registration.
+Reject incomplete, ambiguous, obsolete or mismatched identities before opening plane storage or credentials or sending a command.
+Never discover a plane by alias alone. Remove old key readers, writers, fallback searches, migrations and compatibility branches.
+Do not adopt, rewrite or delete old records or rename existing provider resources.
 
 ### Container image variants
 
@@ -87,6 +120,80 @@ Scenario: Use the registry from a central Worker
   Given the Worker supplies its registry and credential store to foundation_sandbox
   When it registers a remote host and requests creation
   Then the selected remote control plane receives the request
+
+Scenario: Keep owner identity separate across personal control planes
+  Given Alice creates `dev` and `prod` in one Cloudflare account
+  And Bob creates another plane named `dev` in that account
+  When the client saves each verified plane under a local host alias
+  Then Alice's planes keep separate state and credentials
+  And Bob's plane stays separate from Alice's `dev` plane
+  And a later command uses the saved alias without asking for owner email
+  And the key keeps account, normalized owner email, and plane name in that order
+
+Scenario: Keep identical owner and plane names separate across accounts
+  Given Alice owns a `dev` plane in two Cloudflare accounts
+  When each command selects its configured or explicit account
+  Then each plane has separate state and credentials
+  And the client rejects credentials for the other account before transmission
+
+Scenario: Require owner email only when a plane is created
+  Given a command creates a personal Cloudflare control plane
+  When the owner chooses token authentication
+  Then the command requires `--email` and saves it as immutable owner metadata
+  And the command uses a token scoped to that control plane
+  When the owner also selects `--with-cf-access`
+  Then creation verifies the authenticated subject matches that email
+  And the command checks plane, expected host, issuer, audience, and resource before saving credentials
+
+Scenario: Register an existing plane without changing its owner
+  Given an existing control plane returns its authenticated owner binding
+  When another client registers it under a local alias
+  Then the client saves the returned owner and plane identity
+  And it does not request owner email again
+  And Access remains optional for token-authenticated planes
+
+Scenario: Select an account for plane creation
+  Given `CLOUDFLARE_ACCOUNT_ID` selects the default account
+  When the owner supplies `--account-id` for one creation command
+  Then the command verifies access and required operations on that account
+  And it does not change the environment or later command defaults
+  And it fails before creating resources when account selection is missing or ambiguous
+
+Scenario: Reject a wrong account-owner-plane identity
+  Given the registry contains Alice's `dev` plane and Bob's `dev` plane
+  When a client selects credentials for one plane and targets the other
+  Then the client rejects the pair before transmission
+  And the other plane rejects a direct replay
+
+Scenario Outline: Reject obsolete personal plane identities in both authentication modes
+  Given a saved selector supplies <identity>
+  And the caller has valid credentials
+  When the client resolves the selector in token or Access mode
+  Then the client rejects it before opening any plane store or credential or sending a command
+  And it does not search old locations, migrate records or change provider resources
+
+  Examples:
+    | identity                             |
+    | an alias without a verified binding  |
+    | a name and owner without an account  |
+    | an account, project and name only    |
+    | a key without a plane name           |
+    | a complete tuple with an old version |
+    | two conflicting current bindings     |
+
+Scenario: Keep unrelated records intact
+  Given an old personal registration and a current registration share a plane name
+  And the client also has a local host and a remote host
+  When the client restarts and selects the verified current alias
+  Then only the current plane receives its authenticated command
+  And the local and remote hosts remain usable
+  And the previous data, credentials and resources remain unchanged
+
+Scenario: Keep an invited user separate from the owner
+  Given Alice owns a control plane and invites Bob to its Access application
+  When Bob signs in and uses the granted operations
+  Then the owner binding remains Alice and the same control plane
+  And Bob's email remains a grantee identity
 ```
 
 [Specification](../../requirements.md)
