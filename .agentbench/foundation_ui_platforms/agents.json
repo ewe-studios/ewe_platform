@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 67,
+  "revision": 74,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -491,6 +491,64 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "test_boundaries": {
+      "name": "test_boundaries",
+      "record": "workers/test_boundaries.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Classify concrete Explorer checks by outcome and identify reusable host boundaries.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/test_boundaries",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "component_map": {
+      "name": "component_map",
+      "record": "workers/component_map.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Check existing component module and composition boundaries before restructuring the story plan.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/component_map",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -500,7 +558,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 13,
+    "revision": 14,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -535,9 +593,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 19,
-    "last_event": 8,
-    "reviewed_through": 8,
+    "sequence": 23,
+    "last_event": 10,
+    "reviewed_through": 10,
     "remaining_work": "blocked",
     "events": []
   }

@@ -125,9 +125,16 @@ Use browser elements, SwiftUI or UIKit, Android Compose or platform controls, an
 Prefer the native capability that supplies the required semantics. Document missing behavior and test any substitute.
 Keep Kit types out of shared libraries. Check existing Foundation capabilities before adding a type.
 
+## Component stories
+
+Use [one story per component](stories/04-navigate/plans/01-outcome-explorer.md#one-story-per-component).
+Each component owns all its features. Composite controls reuse the public components from their child stories.
+See [NumberInput](stories/components/number_input/STORY.md) for a composite example.
+Keep component code and tests in `backends/foundation_ui/`. Assign one component folder per worker in the shared checkout.
+
 ## Order
 
-The [delivery index](source-map.md) assigns every Base and Component module to one primary story.
+The [delivery index](source-map.md) maps the original modules to the eight workflows below. Component stories own individual control behavior.
 Read the story catalog before changing a control. It pairs each rule with source evidence and a validation step.
 The feature files describe the user outcomes. The plans describe implementation. The handoff records actual results.
 
@@ -176,6 +183,10 @@ Review the [correction plan](stories/04-navigate/plans/01-outcome-explorer.md#co
 10. Check the visible result. A stored identifier alone does not prove that the user sees the right label.
 
 ### Run the same scenarios on each host
+
+Use the [test classification](stories/04-navigate/plans/01-outcome-explorer.md#one-scenario-per-user-outcome).
+Share each acceptance scenario across applicable hosts. Treat the headless desktop as a driver.
+Separate isolated rules and integration contracts from user outcomes.
 
 Use the standard Cargo test harness for each new acceptance target. Do not add a custom main function.
 Cargo must discover each scenario as an individual test.

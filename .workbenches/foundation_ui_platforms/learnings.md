@@ -1,6 +1,15 @@
 # Findings
 
+## Component ownership
+
+The current forms module contains several controls. NumberInput already uses TextInput and two Button instances.
+Count public components separately from source files and demonstration panels.
+
 ## Test evidence
+
+The Button check combines disabled behavior with desktop paint checks.
+The input check combines a formatting rule with field property decoding.
+Classify assertions separately. A simulated host can exercise the same user outcome as a phone.
 
 A search check can miss an extra choice when the driver only requests known results.
 Read the complete visible list before checking its contents.

@@ -3,8 +3,13 @@
 ## Correct existing tests first
 
 The owner requests ten assignments for test corrections before component work.
+Each component gets a story, features and a module in `foundation_ui`.
+The [NumberInput example](stories/components/number_input/STORY.md) maps existing evidence. The other component stories still need mapping.
+The eight existing workflow stories retain their agreed outcomes.
 The [updated plan](stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) awaits approval.
 The inventory includes five Cargo targets and the Apple mobile test target.
+The owner requests one shared specification across surfaces. The revised plan classifies each assertion before migration.
+The read-only review counts 217 headless test declarations. No test files move during planning.
 The first Linux run stops at the isolated display check. It gives no component result.
 The retry uses the required marker. A concurrent check shares the accessibility service and invalidates the full results.
 Two clean Linux runs use separate runtime directories and displays. Each runs one Alert example.

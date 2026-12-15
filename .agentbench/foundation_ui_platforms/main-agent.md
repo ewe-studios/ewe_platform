@@ -100,3 +100,7 @@ Issue #2498 blocks the desktop run. The shared test support assignment starts wi
 ## 13 · active
 
 The headless target mixes acceptance behavior and rendering evidence. The owner asks about its checks. No architecture decision or plan approval follows from the question.
+
+## 14 · active
+
+The owner places all component code in foundation_ui. Each component has one story, its own features and a module directory. Composite controls reuse their child components. Shared scenarios use host drivers. The revised plan awaits approval. NumberInput illustrates the structure.

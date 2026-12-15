@@ -20,11 +20,103 @@ flowchart LR
   E --> F[Repeat the same checks]
 ```
 
+### One story per component
+
+The owner assigns all components to `backends/foundation_ui/`.
+Each public component has one story with its own features, examples, plans and evidence.
+A composite component uses other components through their public interfaces.
+A workflow story links the components that a person uses together. It describes only the additional outcome.
+Keep the eight existing user stories as workflow records. Preserve their examples and links during the transition.
+The 84 demonstrations help locate examples. Do not use that count to determine the number of components.
+
+The diagram shows how NumberInput reuses two controls.
+
+```mermaid
+flowchart TD
+  N[NumberInput] -->|Edits the value| T[TextInput]
+  N -->|Increases or decreases the value| B[Button]
+  W[Correct a value] -->|Uses| N
+```
+
+See the [NumberInput story](../../components/number_input/STORY.md) and its [reference](../../../design/explorer-review/reference/light/49-numberinput.jpg).
+The story owns step sizes, limits and recovery. It links to the controls that supply editing and activation.
+The Explorer demonstrates the public components. It must not implement a replacement control.
+
+| Owner | Location |
+| --- | --- |
+| Component story | `.workbenches/foundation_ui_platforms/stories/components/<component>/STORY.md` |
+| Features and plans | Sibling `features/` and `plans/` folders inside the component story |
+| Component code | `backends/foundation_ui/src/components/<component>/mod.rs` and its child modules |
+| Component acceptance | `backends/foundation_ui/tests/acceptance/<component>/mod.rs` and shared scenarios for its features |
+| Isolated rules | `backends/foundation_ui/tests/units/<component>/mod.rs` |
+| Boundary checks | `backends/foundation_ui/tests/integration/<component>/mod.rs` |
+| Shared host support | `backends/foundation_ui/tests/infra/` |
+
+Assign one component folder and its test folders to one worker in the same worktree.
+Give one worker exclusive ownership of shared module lists, target registrations and files that currently contain multiple controls.
+Extract each existing control once. Preserve public imports. Never keep both `<component>.rs` and `<component>/mod.rs` for one module.
+Review child contracts before assigning dependent implementation. Independent components can proceed together.
+Map existing tests before changing components. Preserve the test-first order below.
+Keep one source for component scenarios. Explorer workflows reuse public controls and check only the combined result.
+
+### One scenario per user outcome
+
+Classify each assertion by what it proves. Split mixed tests before moving them.
+A test target tells the build tool what to run. It does not define the test category.
+The six existing entry points below describe the inventory. They do not require six acceptance suites.
+
+| Category | Location in the owning crate | Example |
+| --- | --- | --- |
+| Acceptance | `tests/acceptance/` | A disabled button rejects activation. The displayed count stays at zero. |
+| Integration | `tests/integration/` | The desktop renderer maps disabled state to the correct painted background at each scale. |
+| Unit | `tests/units/` | The decimal formatter converts `-2345.00` to `-2,345.00` and rejects invalid input. |
+
+Keep shared test support in `tests/infra/`. A fixture creates one driver and owns its lifetime.
+A driver translates a user action into host input. It returns observations without deciding the expected result.
+The domain language defines the steps, test values and expectations once.
+
+The same specification uses each applicable driver.
+
+```mermaid
+flowchart TD
+  S[Shared scenario] --> L[Shared steps and expectations]
+  L --> P[Typed actions and observations]
+  P --> H[Headless desktop driver]
+  P --> D[Native desktop driver]
+  P --> A[Android driver]
+  P --> I[Apple mobile driver]
+  P --> W[Browser driver]
+```
+
+Use one scenario definition, one set of steps and one protocol per behavior across hosts.
+Put only host registration, input, observation and setup in host files.
+Use a pointer click or a touch gesture for the same activation when the input method does not change the outcome.
+Keep keyboard access and hover as explicit scenarios where the input method matters.
+Record missing capabilities. Never count a simulated result as a native device result.
+Select Local or signed Server delivery in the fixture. Keep delivery and host choices outside the scenario.
+Keep the [reference images](../../../design/component-explorer.md#test-correction-references) with the shared outcomes. Do not copy them into driver folders.
+
+### Split the current checks
+
+| Existing check | Shared acceptance evidence | Separate evidence |
+| --- | --- | --- |
+| Button in `desktop_review_details.rs` | Disabled actions leave the count unchanged. Save enables Finish. | Desktop integration checks scaled paint bounds and background mapping. |
+| Share in `owned_outcomes.rs` | The dialog shows the file size. Cancel closes it. Focus returns to the opener. | Each driver reads the actual dialog and focus. |
+| Switch in `integration/settings.rs` | One change updates the displayed state once. A locked switch rejects input. | Integration checks duplicate request handling, node identity and action registration. |
+| Input in `integration/panels/input.rs` | A person sees the agreed formatted value. | Unit tests check formatting rules. Integration tests recover the format from rendered field properties. |
+
+Keep a visible requirement in acceptance even when a driver needs measurements to verify it.
+For example, check that Next remains visible and usable. Keep the renderer calculation separate.
+Review each existing assertion against the agreed examples. Do not add new behavior during migration.
+Record the old assertion, category, replacement path, applicable hosts and evidence before retiring a duplicate.
+Keep host entry points only where the platform needs them. Do not copy scenario bodies into those entry points.
+Use the standard test runner. Run each applicable scenario independently for each driver and delivery mode.
+
 ### Ten assignments
 
 Use the existing shared checkout. Run up to three workers together. Give each shared file one editor.
 Use the [reference sheet](../../../design/component-explorer.md#test-correction-references) and the [coverage list](../../../checks/explorer-coverage/README.md).
-The seven control workers own their folders under `tests/acceptance/controls/`.
+The seven control workers own their respective Foundation component stories and test folders. Map the current Explorer checks to these owners.
 The final three workers cover all remaining Explorer tests and shared files.
 
 | Worker | Scope and required evidence |
@@ -37,13 +129,14 @@ The final three workers cover all remaining Explorer tests and shared files.
 | 6. Rating | Check the selected value, accessible state and count. Keep visual fill evidence separate. |
 | 7. Tooltip | Cover hover, focus, timing and dismissal from the agreed examples. Button replacement alone cannot prove a tooltip. |
 | 8. Earlier acceptance tests | Map every remaining acceptance case, including desktop, browser, Android and Apple mobile tests. Replace custom scenario dispatch with standard registration. |
-| 9. Headless and integration tests | Review every test in both targets. Preserve lower-level contracts. Move user outcomes to shared scenarios without losing coverage. |
+| 9. Headless and integration tests | Split mixed tests by assertion. Move isolated rules to unit tests and boundary checks to integration tests. Route user outcomes to their shared owners. |
 | 10. Shared test support | Own fixtures, drivers, test entry points, build settings and job registration. Run one case per isolated display at a time. |
 
 ### Correction and verification
 
 1. Map every existing test to its target, agreed example, expected outcome, host and delivery mode.
-2. Include `acceptance`, `integration`, `desktop_acceptance`, `desktop_headless`, `controls_spec` and the Apple mobile test target.
+2. Inventory `acceptance`, `integration`, `desktop_acceptance`, `desktop_headless`, `controls_spec` and the Apple mobile test target.
+   Include Foundation component tests, shared tests and existing host checks. Identify duplicate assertions across these sources.
 3. Keep each old check until its replacement proves the same outcome. Record every retained, moved or replaced case.
 4. Use the [workbench steps](../../../WORKBENCH.md#existing-and-new-acceptance-tests). Compare the Hello and Greeting examples.
 5. Check the starting state in Given. Perform the action once in When. Check each retained observation separately in Then.
@@ -199,7 +292,7 @@ A headless test runs without a visible application window.
 ### Phase 1. Test and implement each desktop control
 
 1. Read the reference demonstration and its catalog row. List the applicable variants, states, inputs and expected results.
-2. Write a headless acceptance test in the crate tests directory. Use the public control and named actions.
+2. Write one shared acceptance scenario. Run it through the headless driver using public controls and named actions.
 3. Run the test before implementation. Verify that the missing behavior causes the failure.
 4. For existing behavior, confirm that the test detects an incorrect result. Keep working code intact.
 5. Implement the public control and any required desktop support. Run the acceptance test and related regression tests.
