@@ -1618,3 +1618,10 @@ The operator attempts renewal when a saved access token is too old.
 A read-only proof must disable the renewal request before credential resolution.
 Use the normal authorized sign-in or renewal path before the proof if a grant has expired.
 A project identifier check cannot replace a signed request to the foreign endpoint.
+
+### The Access challenge rejects a grant for the other project
+
+The direct foreign-subject requests receive the same status and authentication challenge as anonymous requests.
+The project mismatch is visible before a successful workload response.
+The signed positive controls show that both grants still work on their original projects.
+The read-only fixture needs the native executor pool to send the remote requests.

@@ -82,6 +82,11 @@ Before a direct foreign-subject check, confirm that both owner grants are usable
 Use the approved registration or renewal step if a grant expires.
 A read-only check cannot renew a saved grant.
 
+For the direct check, confirm that each owner can fetch the expected reply before and after the denial requests.
+Check the same fetch method without credentials. Then check it with the grant from the other project.
+Both attempts must be refused. The hosted proof receives status 401 with an authentication challenge in each direction.
+Use only the two verified project addresses and keep both grants in private client storage.
+
 Create `my-app/` separately from the provisioning directory. Put this `Sandboxfile` in it.
 
 ```dockerfile

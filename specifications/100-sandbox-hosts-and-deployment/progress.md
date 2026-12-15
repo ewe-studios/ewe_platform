@@ -2427,3 +2427,18 @@ Both saved grants required renewal at the preflight check. The fixture made no l
 Pinned Wrangler 4.170.0 builds both JavaScript and split WebAssembly fixtures for both owners in four local dry runs.
 Locked offline Cargo metadata checks pass for both Rust fixtures.
 Hosted Worker publication and direct foreign-subject Fetch remain open.
+
+### Direct hosted owner Fetch denial
+
+Both owners renew their saved sessions through ordinary authenticated list commands.
+The macOS operator is master `b22af4aa4`. The hosted Worker uses approved fallback `71e98c34d`.
+Each owner deploys the same Python name. Both owners get their distinct expected replies.
+An anonymous workload fetch gets Hypertext Transfer Protocol (HTTP) status 401 from each project.
+A signed request with the first owner's grant gets HTTP 401 from the second project's exact endpoint.
+The reverse signed request also gets HTTP 401. All four replies include an authentication challenge.
+The requests use only the two verified endpoints and follow no redirects.
+After the denial checks, both owners still get their expected replies.
+Both test workloads stop. Both authenticated lists are empty.
+The protected projects remain available for hosted Worker publication checks.
+
+[Owner routing #2167](https://github.com/ewe-studios/ewe_platform/issues/2167)

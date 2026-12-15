@@ -647,3 +647,13 @@ The read-only fixture links against the exact master operator libraries without 
 Both owner grants require renewal. No signed or anonymous request from this fixture went to the projects.
 Local JavaScript and split WebAssembly builds pass for both owners.
 The hosted Worker formats remain open.
+
+### Direct hosted Fetch checks pass
+
+Both ordinary list commands renew the saved grants before the read-only test.
+The fixture uses each resolved grant in memory and checks only the two verified HTTPS origins.
+Both direct foreign-owner requests and both anonymous requests return status 401 with an authentication challenge.
+Both owners still read their own replies. Both test workloads stop and both authenticated lists are empty.
+The hosted Worker publication cases remain open.
+
+[Spec 100 result](../../specifications/100-sandbox-hosts-and-deployment/progress.md#direct-hosted-owner-fetch-denial)
