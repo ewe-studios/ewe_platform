@@ -540,3 +540,7 @@ The [independent inventory review](checks/explorer-test-migration/review.md) con
 It identifies mixed assertions and grouped host cases. The [acceptance](checks/explorer-test-migration/acceptance.md) and [integration](checks/explorer-test-migration/integration.md) records identify their current owners.
 The Mac compile check passes for [Select](checks/desktop-select-review/check.md), [Alert and Tag](checks/desktop-alert-tag-review/check.md).
 Eleven controlled comparisons pass. Live examples remain incomplete.
+
+The desktop jobs now include `controls_spec`. Each job runs one test thread.
+The Linux runner marks the isolated display after setup. Shell fixtures and 24 planner tests pass.
+The plan includes Linux, macOS and Windows. Hosted execution remains open under [issue 2493](https://github.com/ewe-studios/ewe_platform/issues/2493).
