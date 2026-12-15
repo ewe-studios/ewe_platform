@@ -237,7 +237,6 @@ pub(super) async fn check_bounded_paired_upload<F: AsyncVfsFileSystem + 'static>
             &ArtifactLimits::default(),
         )
         .await;
-        assert_eq!(peak.load(Ordering::Relaxed), CHUNK_BYTES as u64);
         if complete {
             let stage = staged.expect("the complete large upload is verified");
             let (disk, _) = stage.guest_files();
@@ -257,6 +256,7 @@ pub(super) async fn check_bounded_paired_upload<F: AsyncVfsFileSystem + 'static>
             ));
             assert!(error.to_string().contains("before its declared length"));
         }
+        assert_eq!(peak.load(Ordering::Relaxed), CHUNK_BYTES as u64);
         assert_clean(ctx, host.as_ref(), &[".binding"]).await;
     }
     client.remove_async(SOURCE.into()).await.unwrap();

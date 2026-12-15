@@ -25,3 +25,9 @@ Evidence: The local plan and all 46 locks pass. Clippy passes for issues 2530 an
 Windows verifies both image digests with automatic line conversion enabled.
 
 Evidence: Issue 2533 passes on Windows. Issue 2534 blocks staging before the first chunk.
+
+## 4 · blocked
+
+Local plan and all 46 locks pass. The two test target corrections and Windows image fix pass.
+
+Evidence: Hosted jobs remain queued. The local results appear in specification 92.

@@ -1784,3 +1784,10 @@ The archive size limit determines whether the receiver can start the transfer.
 The personal agent service opens both stores and uses the repository.
 The service has no persistent file command. Provider tests exercise the filesystem.
 Encrypted history continues to use the separate archive service.
+
+## Private staging on Windows
+
+Windows rejects the Unix permission operation before the first read.
+Check the staging result before measuring the largest chunk. This reports the cause of a failed upload.
+Native stores now set owner access when they create the directory.
+The staging task keeps responsibility for cleanup when a caller cancels the request.

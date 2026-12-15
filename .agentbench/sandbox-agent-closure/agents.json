@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 229,
+  "revision": 233,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -434,8 +434,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify named Cloudflare workloads and Access for issues 1784 and 2167 using the existing checks and proof records.",
-      "status": "active",
-      "revision": 4,
+      "status": "blocked",
+      "revision": 5,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -455,7 +455,8 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "The two-project guide records local coverage. Do not place personal Access sign-ins in hosted jobs."
     },
     "owner_deploy": {
       "name": "owner_deploy",
@@ -973,9 +974,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own Task 07 through production integration and verification. Check the native control plane, agent file use, transfer limits, restart, isolation and cleanup. Preserve existing identities and data. Report each uncovered service path.",
-      "status": "active",
-      "revision": 4,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 5,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-workstream",
@@ -1062,8 +1063,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify the current aggregate plan, hosted matrix and dependency status for specification 92 features 11, 12 and 15.",
-      "status": "active",
-      "revision": 3,
+      "status": "blocked",
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1076,7 +1077,8 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "Hosted jobs remain queued. The local results appear in specification 92."
     },
     "release_signing": {
       "name": "release_signing",
@@ -1113,9 +1115,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 74,
-    "last_event": 40,
-    "reviewed_through": 40,
+    "sequence": 77,
+    "last_event": 43,
+    "reviewed_through": 43,
     "remaining_work": "ready",
     "events": []
   },
@@ -1126,7 +1128,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 37,
+    "revision": 38,
     "resume_required": true,
     "pending": false,
     "history": [

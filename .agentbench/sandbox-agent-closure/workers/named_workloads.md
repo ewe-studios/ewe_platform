@@ -29,3 +29,9 @@ The owner confirms earlier sign-ins. Verify supported client registrations and t
 The local Worker and four-format registry checks pass. Keep real client sign-ins local.
 
 Evidence: The check verifies separate registries, interrupted cleanup, failed final queries and duplicate directory rejection.
+
+## 5 · blocked
+
+Local preparation, Python services, signed authorization and cleanup tests pass. Both approved client registrations remain unavailable locally.
+
+Evidence: The two-project guide records local coverage. Do not place personal Access sign-ins in hosted jobs.

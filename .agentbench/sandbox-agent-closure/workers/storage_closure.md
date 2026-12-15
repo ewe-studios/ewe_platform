@@ -29,3 +29,9 @@ Evidence: Mac passes 13 reduced and 16 operator tests. Linux passes 15 tests. Wi
 Native migration and paired upload checks pass. Verify the paired transfer on Windows.
 
 Evidence: Issue 2529 tests pass on Linux and macOS. The agent service exposes no persistent file command.
+
+## 5 · completed
+
+All enrolled host migration cases and paired transfers pass across the three systems. Agent provider tests cover files. The service exposes no persistent file command.
+
+Evidence: The guide and specification 100 record private staging, restart, client trust and transfer results for issues 2517, 2529 and 2534.

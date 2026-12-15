@@ -813,3 +813,9 @@ The registry identity selects storage. The managed listener keeps the trusted en
 The paired transfer checks pass on Linux and macOS. Both stores preserve earlier data after rejection.
 The personal agent service has no persistent file command. The provider tests cover its paired filesystem.
 The separate encrypted archive remains unchanged.
+
+## Windows storage verification
+
+The native store creates the private workload directory with owner-only access.
+Dark Tower Windows passes the two upload checks and both directory access checks.
+The [verification record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#private-workload-staging-on-16-december-2026) covers issue 2534.

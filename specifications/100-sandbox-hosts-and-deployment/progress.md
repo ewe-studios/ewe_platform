@@ -2686,3 +2686,12 @@ The [transfer checks](../../backends/foundation_sandbox/docs/guides/how-to-deplo
 The host streams a large permitted archive in bounded chunks and removes interrupted staging files.
 It rejects an oversized archive before reading the body. Both stores reopen with their original records and files.
 These checks cover [issue 2529](https://github.com/ewe-studios/ewe_platform/issues/2529).
+
+## Private workload staging on 16 December 2026
+
+The [workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) records the Windows transfer checks.
+The operator creates a private staging directory before it reads the first chunk.
+Windows passes both upload tests and both directory access tests. The child files inherit owner-only access.
+Linux passes three sandbox checks and the directory check. The Mac passes all 43 native filesystem checks.
+[Issue 2534](https://github.com/ewe-studios/ewe_platform/issues/2534) tracks the original Windows failure.
+The Mac also passes four workload checks for paired transfer, rejection, corruption and separate filesystems.

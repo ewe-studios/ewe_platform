@@ -271,6 +271,9 @@ It passes on Apple Silicon macOS and on Dark Tower Linux.
 The paired storage rejection check uses a valid archive larger than the configured host limit.
 The host rejects the archive before it reads the body or creates a staging directory.
 Both stores retain their saved deployment records and files after reopening.
+The Windows checks on Dark Tower also verify owner-only access to the staging directory and its child files.
+A second creation request leaves the existing directory unchanged.
+Both paired transfer checks pass on Windows, including the 32-kilobyte chunk limit.
 The rejection check passes on Apple Silicon macOS and Dark Tower Linux.
 
 A physical Firecracker check on Dark Tower used independent client and host
