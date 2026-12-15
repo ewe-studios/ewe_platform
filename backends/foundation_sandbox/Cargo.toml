@@ -30,7 +30,7 @@ foundation_macros = { path = "../foundation_macros", version = "0.0.28" }
 # `Secret` and `extract_bearer_token` (spec 86). The crate never defines a
 # second secret type. `default-features = false` keeps the database, JWT and
 # signed-secret providers out of this crate.
-foundation_auth = { path = "../foundation_auth", version = "0.0.19", default-features = false }
+foundation_auth = { path = "../foundation_auth", version = "0.0.20", default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
 async-trait = { workspace = true }
@@ -60,7 +60,7 @@ foundation_logging = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true }
 foundation_tasks = { workspace = true, features = ["multi"], optional = true }
 ml-dsa = { version = "0.1.3", optional = true, default-features = false, features = ["alloc", "pkcs8"] }
-foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.3.0", default-features = false, features = ["cloudflare"], optional = true }
+foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.4.0", default-features = false, features = ["cloudflare"], optional = true }
 foundation_cloudflare_zones = { workspace = true, optional = true }
 # The control plane runs its tasks and its watchers on the shared thread pool.
 # The feature is native only: single-threaded wasm keeps the one-thread executor.
@@ -107,7 +107,7 @@ foundation_diskimage = { path = "../foundation_diskimage", version = "0.0.1", op
 ext4-view = { workspace = true, optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
-foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.3.0", default-features = false, features = ["cloudflare_access"], optional = true }
+foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.4.0", default-features = false, features = ["cloudflare_access"], optional = true }
 # The Connect client transport (`H1Transport`) and the shared HTTP types.
 # `wasm-fetch` adds the browser/Worker fetch client that `H1Transport` needs on
 # wasm; the Cloudflare build is the only wasm consumer of this crate.

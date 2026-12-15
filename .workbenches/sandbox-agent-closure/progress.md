@@ -677,6 +677,15 @@ The native disk image suite passes 14 acceptance tests at master `b22af4aa4`, in
 See the [Windows guide and evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification).
 The public current-package and physical-client checks remain open. The owner defers the offsite WireGuard repeat.
 
+### Authentication integration for issue 2317
+
+All 11 locks select the patched authentication dependencies.
+The linked operator, Worker, sandbox demo and remaining dependency tree checks pass.
+OpenSSL verifies all three old signatures and three new signatures.
+The Rust compatibility test verifies old tokens and signs and verifies new tokens with the same keys.
+The combined patch includes the runtime test dependency and authentication update.
+Keep issues #2317 and #447 open for master verification.
+
 ## Registry base and Linux guest verification
 
 The #2459 fixture now serves a tar archive that matches its declared media type.

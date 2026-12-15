@@ -4,6 +4,7 @@ pub mod auth_token;
 pub mod discovery;
 pub mod introspection;
 pub mod jwks;
+mod jwt_release_compatibility;
 pub mod middleware;
 pub mod session;
 pub mod two_factor;

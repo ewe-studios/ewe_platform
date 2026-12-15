@@ -511,3 +511,9 @@ The fourth hosted attempt passes the named recovery test at source `dc27cde5182d
 The guest now confirms each expected reply before the helper announces readiness.
 The host retries empty or failed probes only during startup.
 An unexpected non-empty identity remains fatal. The hosted log confirms both guests reattach after operator exit.
+
+### Authentication integration for issue 2317
+
+Cargo checks the interface runtime test dependency even when it selects only the authentication package.
+The runtime requires version 0.0.19. Cargo rejects the local 0.0.20 package until both versions change together.
+The isolated integration check confirms that the existing one-line update from `0c58bb8e7` resolves this conflict.
