@@ -10,7 +10,7 @@ type BoxedError = Box<dyn std::error::Error + Send + Sync>;
 
 fn resolve_profile(name: &str) -> std::result::Result<config::VmProfile, BoxedError> {
     get_profile(name)
-        .map(|p| p.clone())
+        .cloned()
         .map_err(|e| Box::new(e) as BoxedError)
 }
 
@@ -35,7 +35,7 @@ pub fn cmd_start(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), BoxedE
     let handle = provider.launch(&profile, display)?;
 
     // Save VM state to disk so bootstrap/stop commands can find it
-    let pid = handle.pid().map(|p| p as u32);
+    let pid = handle.pid().map(i32::cast_unsigned);
     let vm_state = state::VmState {
         profile_name: profile.name.to_string(),
         disk_path: profile.image_cache_path().to_string_lossy().to_string(),
@@ -75,7 +75,7 @@ pub fn cmd_stop(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), BoxedEr
     let vm_state = state::load(name)?;
     let _pid = vm_state
         .pid
-        .ok_or_else(|| format!("VM '{}' is not running (no PID in state)", name))?;
+        .ok_or_else(|| format!("VM '{name}' is not running (no PID in state)"))?;
 
     let provider = default_provider(ctx.clone())?;
 
@@ -95,7 +95,7 @@ pub fn cmd_stop(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), BoxedEr
     };
 
     provider.stop(&handle)?;
-    println!("VM '{}' stopped.", name);
+    println!("VM '{name}' stopped.");
     Ok(())
 }
 
@@ -106,10 +106,10 @@ pub fn cmd_import(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), Boxed
     let provider = default_provider(ctx.clone())?;
     let path = provider.ensure_image(&profile)?;
 
-    println!("Image available at {:?}", path);
+    println!("Image available at {}", path.display());
     let meta = std::fs::metadata(&path)?;
-    let size_gb = meta.len() as f64 / 1_073_741_824.0;
-    println!("  Size: {:.2} GB", size_gb);
+    let size_gb = crate::cli::format::scaled_bytes(meta.len(), 1_073_741_824, 2);
+    println!("  Size: {size_gb} GB");
     Ok(())
 }
 
@@ -144,8 +144,7 @@ pub fn cmd_ls() -> std::result::Result<(), BoxedError> {
     for (name, vm_state) in &vms {
         let pid = vm_state
             .pid
-            .map(|p| p.to_string())
-            .unwrap_or_else(|| "stopped".to_string());
+            .map_or_else(|| "stopped".to_string(), |p| p.to_string());
         let bootstrap = if vm_state.bootstrapped { "yes" } else { "no" };
         println!(
             "{:<20} {:<10} {:<8} {:<8} {:<8}",
@@ -156,16 +155,16 @@ pub fn cmd_ls() -> std::result::Result<(), BoxedError> {
 }
 
 pub fn cmd_init(args: &ArgMatches) -> std::result::Result<(), BoxedError> {
-    let vms: Vec<String> = args
-        .get_many::<String>("vms")
-        .map(|vals| vals.cloned().collect())
-        .unwrap_or_else(|| {
+    let vms: Vec<String> = args.get_many::<String>("vms").map_or_else(
+        || {
             vec![
                 "windows-build".to_string(),
                 "linux-build".to_string(),
                 "macos-build".to_string(),
             ]
-        });
+        },
+        |vals| vals.cloned().collect(),
+    );
 
     crate::init::init(std::path::Path::new("."), &vms)?;
     println!("Scaffolded .testbed/ directory with:");

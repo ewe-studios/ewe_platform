@@ -112,3 +112,16 @@ The same run passed `sandbox-cloudflare` and the downloaded-demo job. Both guest
 The linked Audit run [49446927960](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927960) found Clippy blockers in Docker image builds, proxy TLS, Worker index state, and sandbox tests. Commits `5f1d30e93` and `56de90f79` fix these findings on the follow-up branch.
 The exact local platform, proxy, Worker WebAssembly, Firecracker, deployment registry, and Docker test Clippy profiles pass. Hosted verification of the follow-up commits is pending.
 Keep #2428 open until the DNS and HTTPS check passes on master.
+
+## Issue #2454 deployment platform CLI audit
+
+Issue [#2454](https://github.com/ewe-studios/ewe_platform/issues/2454) tracks strict Clippy failures in `foundation_deployment_platform` CLI targets.
+The failing hosted job [152272531132](https://github.com/ewe-studios/ewe_platform/actions/runs/49461136394/job/152272531132) ran from PR #2438 revision `f562fe292305b26aea6eea66981bd87b96274c98`.
+It reported 129 denied diagnostics across eight CLI files and one rustfmt difference.
+
+The fix removes mechanical Clippy warnings and extracts helpers from long command handlers.
+It keeps command order and user-visible diagnostic text.
+The exact locked `uat` Clippy command now passes locally with `cli`, `--all-targets`, `--no-deps`, and `-D warnings`.
+Package rustfmt check and `git diff --check` pass.
+The assigned Cargo home uses the managed MacSSD compiler wrapper and disables `uat` incremental compilation.
+The scoped fix is on `fix/2454-platform-cli-audit`; hosted verification and integration remain pending.

@@ -14,7 +14,7 @@ type BoxedError = Box<dyn std::error::Error + Send + Sync>;
 
 fn resolve_profile(name: &str) -> std::result::Result<crate::config::VmProfile, BoxedError> {
     get_profile(name)
-        .map(|p| p.clone())
+        .cloned()
         .map_err(|e| Box::new(e) as BoxedError)
 }
 
@@ -23,8 +23,7 @@ pub fn cmd_exec(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), BoxedEr
     let cmd = args.get_one::<String>("cmd").unwrap();
     let method = args
         .get_one::<String>("method")
-        .map(|s| s.as_str())
-        .unwrap_or("ssh");
+        .map_or("ssh", std::string::String::as_str);
     let profile = resolve_profile(name)?;
 
     match method {
@@ -53,7 +52,7 @@ pub fn cmd_exec(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), BoxedEr
         "ssh" => {
             let mut session = ssh::connect(&profile)?;
             let output = ssh::exec(&mut session, cmd)?;
-            print!("{}", output);
+            print!("{output}");
         }
         _ => unreachable!(),
     }
@@ -70,7 +69,9 @@ pub fn cmd_shell(args: &ArgMatches) -> std::result::Result<(), BoxedError> {
 
 pub fn cmd_run(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), BoxedError> {
     let name = args.get_one::<String>("profile").unwrap();
-    let bin = args.get_one::<String>("bin").map(|s| s.as_str());
+    let bin = args
+        .get_one::<String>("bin")
+        .map(std::string::String::as_str);
     let profile = resolve_profile(name)?;
 
     let mut session = ssh::connect(&profile)?;
@@ -116,7 +117,7 @@ pub fn cmd_screenshot(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), B
     };
 
     runner::screenshot::capture(&profile, &mut session, winrm.as_ref(), Path::new(out))?;
-    println!("Screenshot saved to {}", out);
+    println!("Screenshot saved to {out}");
     Ok(())
 }
 
@@ -126,11 +127,10 @@ pub fn cmd_logs(args: &ArgMatches) -> std::result::Result<(), BoxedError> {
 
     let kind_str = args
         .get_one::<String>("kind")
-        .map(|s| s.as_str())
-        .unwrap_or("build");
+        .map_or("build", std::string::String::as_str);
     let kind = kind_str
         .parse::<logs::LogKind>()
-        .map_err(|e| format!("Invalid log kind: {}", e))?;
+        .map_err(|e| format!("Invalid log kind: {e}"))?;
 
     let mode = if args.get_flag("follow") {
         logs::LogMode::Follow
@@ -146,7 +146,7 @@ pub fn cmd_logs(args: &ArgMatches) -> std::result::Result<(), BoxedError> {
 
     let mut session = ssh::connect(&profile)?;
     let output = logs::get_logs(&profile, &mut session, &opts)?;
-    print!("{}", output);
+    print!("{output}");
     Ok(())
 }
 
@@ -158,7 +158,7 @@ pub fn cmd_push(args: &ArgMatches) -> std::result::Result<(), BoxedError> {
 
     let mut session = ssh::connect(&profile)?;
     runner::transfer::push(&mut session, Path::new(from), to)?;
-    println!("Pushed {} -> {}", from, to);
+    println!("Pushed {from} -> {to}");
     Ok(())
 }
 
@@ -170,6 +170,6 @@ pub fn cmd_pull(args: &ArgMatches) -> std::result::Result<(), BoxedError> {
 
     let mut session = ssh::connect(&profile)?;
     runner::transfer::pull(&mut session, from, Path::new(to))?;
-    println!("Pulled {} -> {}", from, to);
+    println!("Pulled {from} -> {to}");
     Ok(())
 }
