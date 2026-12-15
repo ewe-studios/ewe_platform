@@ -1,6 +1,6 @@
-# Proposed plan for Styled Toolbar Group
+# Plan for Styled Toolbar Group
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

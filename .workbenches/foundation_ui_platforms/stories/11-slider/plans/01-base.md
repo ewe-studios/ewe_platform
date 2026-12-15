@@ -1,6 +1,6 @@
-# Proposed plan for Slider behavior
+# Plan for Slider behavior
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

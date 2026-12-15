@@ -1,6 +1,6 @@
 # Separator — Base plan
 
-Status: proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Test plan
 

@@ -1,6 +1,6 @@
-# Proposed plan for Native Menu gallery example
+# Plan for Native Menu gallery example
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

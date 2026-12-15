@@ -1,6 +1,6 @@
-# Proposed plan for App Menu Bar behavior
+# Plan for App Menu Bar behavior
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

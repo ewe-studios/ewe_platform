@@ -1,6 +1,6 @@
-# Proposed plan for Dropdown Button gallery example
+# Plan for Dropdown Button gallery example
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

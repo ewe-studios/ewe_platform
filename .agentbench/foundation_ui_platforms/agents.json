@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 119,
+  "revision": 130,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -926,6 +926,151 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "desktop_observer": {
+      "name": "desktop_observer",
+      "record": "workers/desktop_observer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Resolve issue 2498 in the shared desktop test driver and verify both delivery modes on Dark Tower.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/desktop_observer",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "select_tests": {
+      "name": "select_tests",
+      "record": "workers/select_tests.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Correct Select acceptance evidence for issue 2494 and identify any required shared observer changes.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/select_tests",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "alert_tag_tests": {
+      "name": "alert_tag_tests",
+      "record": "workers/alert_tag_tests.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Correct Alert and Tag acceptance evidence for issue 2495 without changing the product.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/alert_tag_tests",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "collection_observer": {
+      "name": "collection_observer",
+      "record": "workers/collection_observer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Collect complete desktop test observations across native hosts.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a3d-7432-7880-b96e-208223d1f4cf",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "desktop_jobs": {
+      "name": "desktop_jobs",
+      "record": "workers/desktop_jobs.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Register isolated desktop tests for issue 2493.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a3d-acca-7c41-b0ea-6d149197b6a3",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -935,7 +1080,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 20,
+    "revision": 21,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -970,10 +1115,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 46,
+    "sequence": 51,
     "last_event": 20,
     "reviewed_through": 20,
-    "remaining_work": "blocked",
+    "remaining_work": "ready",
     "events": []
   }
 }

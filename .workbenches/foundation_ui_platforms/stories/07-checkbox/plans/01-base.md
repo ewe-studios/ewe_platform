@@ -1,6 +1,6 @@
-# Proposed plan for Checkbox behavior
+# Plan for Checkbox behavior
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

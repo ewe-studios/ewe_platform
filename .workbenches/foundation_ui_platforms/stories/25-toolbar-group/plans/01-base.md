@@ -1,6 +1,6 @@
-# Proposed plan for Toolbar Group behavior
+# Plan for Toolbar Group behavior
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

@@ -1,10 +1,10 @@
-# Progress — proposed gallery acceptance plan
+# Progress — gallery acceptance plan
 
-This proposal needs owner approval before implementation.
+The owner approves this plan on 15 December 2026.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
-## Proposed test plan
+## test plan
 
 1. Write all acceptance scenarios first. Give each case separate data.
 2. Prepare the first case. The design-assets.zip upload is running.
@@ -15,7 +15,7 @@ This proposal needs owner approval before implementation.
 Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
 Use a fixture to own the host driver and reset each case. Keep host operations outside the scenario.
 
-## Proposed implementation plan
+## implementation plan
 
 1. Compose the Progress example with named targets. Use the same actions on each supported host.
 2. Preserve this rule. A task without a known value exposes no percentage.

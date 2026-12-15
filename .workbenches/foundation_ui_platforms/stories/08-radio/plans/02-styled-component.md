@@ -1,6 +1,6 @@
-# Proposed plan for Styled Radio
+# Plan for Styled Radio
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

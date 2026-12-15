@@ -1,6 +1,6 @@
-# Proposed plan for Styled App Menu Bar
+# Plan for Styled App Menu Bar
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

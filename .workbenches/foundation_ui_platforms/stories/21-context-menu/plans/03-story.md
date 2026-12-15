@@ -1,6 +1,6 @@
-# Proposed plan for Context Menu gallery example
+# Plan for Context Menu gallery example
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

@@ -1,6 +1,6 @@
-# Proposed plan for Styled Command
+# Plan for Styled Command
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

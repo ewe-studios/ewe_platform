@@ -1,6 +1,6 @@
-# Proposed plan for Toolbar Group gallery example
+# Plan for Toolbar Group gallery example
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

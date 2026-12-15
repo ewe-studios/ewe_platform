@@ -128,3 +128,7 @@ The owner requests removal of Foundation Explorer screenshots. Use Kit reference
 ## 20 · active
 
 The owner uses Kit captures as the visual standard. Remove 632 Foundation screenshots. All 118 component stories have individual reference lists and visual checks. Eight lack a matching screenshot. Implementation awaits plan approval.
+
+## 21 · active
+
+The owner approves the component plans and implementation on 15 December 2026. Five workers correct the desktop observer, isolated jobs, collection evidence, Select and Alert and Tag checks. Finish the test review before component implementation.

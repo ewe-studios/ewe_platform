@@ -1,6 +1,6 @@
-# Proposed plan for Rating behavior
+# Plan for Rating behavior
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

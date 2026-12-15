@@ -1,5 +1,13 @@
 # Findings
 
+## Desktop route verification
+
+A search field can display the final text while the gallery keeps the old list.
+The native driver needs evidence that the requested card enters the visible window before activation.
+Waiting for each edit helps diagnose the route. It cannot prove that rapid typing works.
+[Issue 2505](https://github.com/ewe-studios/ewe_platform/issues/2505) records the rapid typing failure.
+[Issue 2506](https://github.com/ewe-studios/ewe_platform/issues/2506) records missing examples separately.
+
 ## Expected appearance
 
 A valid image link can point to the product under test. The original story check only verifies the path.

@@ -1,8 +1,8 @@
-# Proposed Plot plan — Styled component
+# Plot plan — Styled component
 
 [Story](../STORY.md) · [Feature](../features/02-styled-component.md) · [Source index](../research/01-source.md)
 
-This proposal awaits owner approval. It records no test result.
+The owner approves this plan on 15 December 2026. Verification remains separate.
 
 ## Acceptance tests first
 
@@ -11,7 +11,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 
 - B3. Start with this condition. Two points have different values. I move from one point to another. Confirm that the guide and floating value move to the second point together.
 
-## Implementation after approval
+## Implementation
 
 1. Write the acceptance cases and confirm that each detects an incorrect result.
 2. Read the base result and apply theme values. Keep the accessible content synchronized with the visible result.
@@ -20,7 +20,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 5. Check interactions across module boundaries in `tests/integration/` where applicable.
 
 The themed component owns visible layout and color. The base behavior owns the result.
-Use `backends/foundation_ui/src/` for the proposed changes.
+Use `backends/foundation_ui/src/` for these changes.
 Keep fixtures in `tests/infra/fixtures/` under the corresponding package.
 
 ## Verification and evidence

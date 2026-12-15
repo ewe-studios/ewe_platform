@@ -1,6 +1,6 @@
-# Proposed plan for Context Menu behavior
+# Plan for Context Menu behavior
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

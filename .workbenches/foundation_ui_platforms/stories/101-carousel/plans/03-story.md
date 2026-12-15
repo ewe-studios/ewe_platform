@@ -1,8 +1,8 @@
-# Proposed Carousel plan — Story
+# Carousel plan — Story
 
 [Story](../STORY.md) · [Feature](../features/03-story.md) · [Source index](../research/01-source.md)
 
-This proposal awaits owner approval. It records no test result.
+The owner approves this plan on 15 December 2026. Verification remains separate.
 
 ## Acceptance tests first
 
@@ -12,7 +12,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 - B4. Start with this condition. The Basic example starts on the first item. I press Right on the first item. Confirm that the second item and its caption appear together.
 - B5. Start with this condition. The second item is current. I choose Previous on the second item. Confirm that the first item returns.
 
-## Implementation after approval
+## Implementation
 
 1. Write the acceptance cases and confirm that each detects an incorrect result.
 2. Use the component in the Explorer example. Give each action a named target. Keep demonstration data outside production state.
@@ -21,7 +21,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 5. Check interactions across module boundaries in `tests/integration/` where applicable.
 
 The gallery owns the example data and navigation. The component supplies the visible result.
-Use `backends/foundation_ui/examples/component_explorer/src/` for the proposed changes.
+Use `backends/foundation_ui/examples/component_explorer/src/` for these changes.
 Keep fixtures in `tests/infra/fixtures/` under the corresponding package.
 
 ## Verification and evidence

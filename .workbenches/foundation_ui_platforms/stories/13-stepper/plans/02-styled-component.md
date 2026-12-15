@@ -1,6 +1,6 @@
-# Proposed plan for Styled Stepper
+# Plan for Styled Stepper
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

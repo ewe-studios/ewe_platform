@@ -1,6 +1,6 @@
-# Proposed plan for ColorPicker · Base behavior
+# Plan for ColorPicker · Base behavior
 
-This plan describes proposed tests and implementation steps. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
+The owner approves this plan on 15 December 2026. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -14,4 +14,4 @@ Drive the component through a headless test. Use an injected effect recorder for
 
 1. Identify the public behavior or example in the linked Kit source.
 2. Connect the base behavior to the outcome in the feature.
-3. Run the proposed case and record the observed result.
+3. Run the case and record the observed result.

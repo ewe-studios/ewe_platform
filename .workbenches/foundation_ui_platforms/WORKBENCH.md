@@ -52,7 +52,10 @@ An image checksum verifies file identity. A person must still compare the render
 ## Purpose
 
 [Give people the same application outcomes on each platform](GOAL.md).
-The owner approves the three-feature structure for writing. Implementation requires separate approval.
+The owner approves the component plans and implementation on 15 December 2026.
+Correct the existing tests before changing product behavior. Use the [test plan](plans/component-explorer.md#correct-existing-tests-first).
+The [specification lock](spec-lock.json) records the 354 agreed feature documents at revision `6f5ccc749`.
+Run the [lock check](checks/06-spec-lock/check.md) before delivery. The lock covers documents only at this stage.
 
 ## Terms
 

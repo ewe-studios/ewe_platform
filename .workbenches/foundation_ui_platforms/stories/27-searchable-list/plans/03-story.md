@@ -1,6 +1,6 @@
-# Proposed plan for Searchable List gallery example
+# Plan for Searchable List gallery example
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

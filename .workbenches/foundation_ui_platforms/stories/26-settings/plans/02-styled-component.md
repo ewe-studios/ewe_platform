@@ -1,6 +1,6 @@
-# Proposed plan for Styled Settings
+# Plan for Styled Settings
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

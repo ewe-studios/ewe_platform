@@ -1,6 +1,6 @@
-# Proposed plan for Styled Button
+# Plan for Styled Button
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

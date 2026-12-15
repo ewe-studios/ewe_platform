@@ -1,6 +1,6 @@
 # Build one Foundation component at a time
 
-The owner approves the story structure and the writing work. Implementation awaits approval.
+The owner approves the component plans and implementation on 15 December 2026.
 Preserve [Story 01](../stories/01-read-in-my-language/STORY.md). Replace the other stories with [numbered component stories](../WORKBENCH.md#order).
 The [assignment plan](../tasks/01-component-stories/task.md) divides complete components among five workers in one worktree.
 Use the [source map](../source-map.md) to trace Base, Component, showcase and gallery entries.
@@ -46,7 +46,7 @@ Gallery registration proves source coverage only. It cannot prove that a host ru
 
 ## Correct existing tests first
 
-**Status** — The owner sets the order. The revised plan awaits approval.
+The owner approves this order on 15 December 2026.
 This section replaces the earlier order for test and component changes.
 A scenario describes one result a person can observe.
 A driver operates the application and returns observations. A fixture owns the driver and its test data.
@@ -136,7 +136,7 @@ Use the standard test runner. Run each applicable scenario independently for eac
 14. Freeze the reviewed specifications. Implement each missing behavior against its failing example. Repeat the checks without weakening expectations.
 
 Use the existing desktop design. Keep visual comparisons separate from behavior checks.
-Earlier layout approval does not approve this test revision.
+Keep the visual review separate from the test correction results.
 
 ## Historical design evidence
 

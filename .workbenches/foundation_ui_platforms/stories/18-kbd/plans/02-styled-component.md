@@ -1,6 +1,6 @@
-# Proposed plan for Styled Kbd
+# Plan for Styled Kbd
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

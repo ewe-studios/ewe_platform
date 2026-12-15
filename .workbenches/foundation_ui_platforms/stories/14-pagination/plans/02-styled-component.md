@@ -1,6 +1,6 @@
-# Proposed plan for Styled Pagination
+# Plan for Styled Pagination
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

@@ -1,6 +1,6 @@
-# Proposed plan for Command behavior
+# Plan for Command behavior
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

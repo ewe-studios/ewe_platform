@@ -1,6 +1,6 @@
-# Proposed plan for Styled Searchable List
+# Plan for Styled Searchable List
 
-Status: Proposed.
+The owner approves this plan on 15 December 2026.
 
 ## Implementation
 

@@ -1,8 +1,8 @@
-# Proposed Image plan — Story
+# Image plan — Story
 
 [Story](../STORY.md) · [Feature](../features/03-story.md) · [Source index](../research/01-source.md)
 
-This proposal awaits owner approval. It records no test result.
+The owner approves this plan on 15 December 2026. Verification remains separate.
 
 ## Acceptance tests first
 
@@ -12,7 +12,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 - B4. Start with this condition. The second image is unavailable. I choose Next after image two fails. Confirm that image three and its description appear.
 - B5. Start with this condition. Image three is current. I return to image one. Confirm that the first image and its own description return.
 
-## Implementation after approval
+## Implementation
 
 1. Write the acceptance cases and confirm that each detects an incorrect result.
 2. Use the component in the Explorer example. Give each action a named target. Keep demonstration data outside production state.
@@ -21,7 +21,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 5. Check interactions across module boundaries in `tests/integration/` where applicable.
 
 The gallery owns the example data and navigation. The component supplies the visible result.
-Use `backends/foundation_ui/examples/component_explorer/src/` for the proposed changes.
+Use `backends/foundation_ui/examples/component_explorer/src/` for these changes.
 Keep fixtures in `tests/infra/fixtures/` under the corresponding package.
 
 ## Verification and evidence

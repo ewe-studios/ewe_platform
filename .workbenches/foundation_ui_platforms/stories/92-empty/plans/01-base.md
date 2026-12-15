@@ -1,10 +1,10 @@
-# Empty — proposed base behavior plan
+# Empty — base behavior plan
 
-This proposal needs owner approval before implementation.
+The owner approves this plan on 15 December 2026.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
-## Proposed test plan
+## test plan
 
 1. Write all acceptance scenarios first. Give each case separate data.
 2. Prepare the first case. A list has a selected project.
@@ -15,7 +15,7 @@ This proposal needs owner approval before implementation.
 Read the public state and action count after each step. Use no theme.
 Use a fixture to own the host driver and reset each case. Keep host operations outside the scenario.
 
-## Proposed implementation plan
+## implementation plan
 
 1. Keep the query and the matching projects together in the public state transition.
 2. Preserve this rule. An empty result cannot retain a selected project.

@@ -1,6 +1,6 @@
-# Proposed plan for Link · Themed component
+# Plan for Link · Themed component
 
-This plan describes proposed tests and implementation steps. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
+The owner approves this plan on 15 December 2026. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -14,6 +14,6 @@ Inspect the themed rendering against the source record. Repeat at both review wi
 
 1. Identify the public behavior or example in the linked Kit source.
 2. Connect the themed component to the outcome in the feature.
-3. Run the proposed case and record the observed result.
+3. Run the case and record the observed result.
 
 [Kit visual references](../research/01-source.md#reference-images)

@@ -1,8 +1,8 @@
-# Proposed Badge plan — Base
+# Badge plan — Base
 
 [Story](../STORY.md) · [Feature](../features/01-base.md) · [Source index](../research/01-source.md)
 
-This proposal awaits owner approval. It records no test result.
+The owner approves this plan on 15 December 2026. Verification remains separate.
 
 ## Acceptance tests first
 
@@ -12,7 +12,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 - B1. Start with this condition. The inbox contains 103 unread messages. I read the exact count. Confirm that the count is 103.
 - B2. Start with this condition. The inbox has unread messages. I clear the unread messages. Confirm that the numeric indicator disappears and the inbox remains available.
 
-## Implementation after approval
+## Implementation
 
 1. Write the acceptance cases and confirm that each detects an incorrect result.
 2. Keep the input rules independent of the theme. Expose the observed result through the public component contract.
@@ -21,7 +21,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 5. Check interactions across module boundaries in `tests/integration/` where applicable.
 
 The headless behavior owns the result without drawing it. The caller owns the source values.
-Use `backends/foundation_ui/src/` for the proposed changes.
+Use `backends/foundation_ui/src/` for these changes.
 Keep fixtures in `tests/infra/fixtures/` under the corresponding package.
 
 ## Verification and evidence

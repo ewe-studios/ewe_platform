@@ -1,8 +1,8 @@
-# Proposed Inspector plan — Story
+# Inspector plan — Story
 
 [Story](../STORY.md) · [Feature](../features/03-story.md) · [Source index](../research/01-source.md)
 
-This proposal awaits owner approval. It records no test result.
+The owner approves this plan on 15 December 2026. Verification remains separate.
 
 ## Acceptance tests first
 
@@ -12,7 +12,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 - B4. Start with this condition. The desktop inspector is open. I switch selection between two named elements. Confirm that the inspector shows the second element and its style.
 - B5. Start with this condition. The second element is selected. I submit an invalid edit. Confirm that the diagnostic appears without changing either element.
 
-## Implementation after approval
+## Implementation
 
 1. Write the acceptance cases and confirm that each detects an incorrect result.
 2. Open the desktop inspector over two named Explorer controls. Apply valid changes only to the selection.
@@ -21,7 +21,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 5. Check interactions across module boundaries in `tests/integration/` where applicable.
 
 The desktop window supplies the named elements. The inspector owns the selection and edit diagnostics.
-Use `backends/foundation_ui/examples/component_explorer/src/` for the proposed changes.
+Use `backends/foundation_ui/examples/component_explorer/src/` for these changes.
 Keep fixtures in `tests/infra/fixtures/` under the corresponding package.
 
 ## Verification and evidence

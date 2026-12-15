@@ -1,5 +1,11 @@
 # Progress
 
+## Implementation approval on 15 December 2026
+
+The owner approves the component plans at `6f5ccc749`. The agreed order starts with existing test corrections.
+The first assignments cover the desktop route, collection observations, Select, Alert, Tag and isolated job registration.
+Check the 354 feature documents against the lock before delivery. Keep the product changes behind the test review.
+
 ## Kit visual standard
 
 Use only the [Kit reference set](design/explorer-review/reference/) for expected component appearance.
@@ -20,7 +26,7 @@ Run `python3 -B checks/story-coverage/check.py` from this workbench.
 The check covers 82 Base modules, 87 Component modules, 45 showcase examples and 84 gallery registrations.
 The Component count includes inline actions. Shared examples do not require a separate gallery registration.
 The local document links resolve. Source coverage does not establish host behavior.
-Review the proposed plans before implementation. The earlier desktop observation failure remains open.
+The earlier desktop observation failure remains open.
 
 ## One story per component
 
@@ -28,7 +34,7 @@ Story 01 keeps the original internationalization requirements.
 The owner requests a separate numbered story for each component. Five writers share the same checkout.
 The three features cover Base behavior, the styled component and the gallery example.
 Use the [assignment plan](tasks/01-component-stories/task.md) and the [source map](source-map.md).
-The current scope covers story records and checks. Implementation awaits approval.
+The owner approves implementation after this writing phase.
 The [test plan](plans/component-explorer.md#correct-existing-tests-first) keeps existing test corrections ahead of product changes.
 The inventory includes five Cargo targets and the Apple mobile test target.
 The owner requests one shared specification across surfaces. The revised plan classifies each assertion before migration.
