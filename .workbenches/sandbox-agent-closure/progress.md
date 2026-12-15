@@ -645,4 +645,6 @@ The public current-package and physical-client checks remain open. The owner def
 Both strict Apple Silicon sandbox package profiles pass on master `b22af4aa4`.
 GitHub records [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) as completed.
 [The strict check record](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-11-strict-checks-after-pull-request-2361) lists the flags and results.
-[The exact master Audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566495) remains pending for [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581).
+All seven named Linux AMD64 profiles pass on master `1b5ba1e85` after #2438.
+GitHub records [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) as completed.
+[The Linux check record](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-11-strict-linux-checks-after-pull-request-2438) lists the earlier Firecracker failures and final results.

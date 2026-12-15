@@ -1925,3 +1925,19 @@ Existing [#1257](https://github.com/ewe-studios/ewe_platform/issues/1257) tracks
 
 Kiri times out before the Linux container can verify the external build volume.
 Cargo does not start there. The isolated Dark Tower test volume has insufficient space for a fresh build.
+
+The new Kiri preflight verifies the assigned MacSSD mounts from inside the Linux AMD64 container.
+The Linux container uses the compiler cache from the pinned CI image and separate Linux cache storage.
+The [managed shared cache](../../.workbenches/sccache/guide.md) on the Mac applies to native macOS builds.
+
+The ordinary Audit does not run three of the seven named strict Linux profiles.
+The two combined image profiles run as tests, and the feature powerset omits the no-default `slave,cli` combination.
+Run the seven named commands to verify all combinations.
+
+The Firecracker recovery test fails strict Clippy in four default-feature profiles at `b22af4aa4`.
+The no-default Firecracker profile passes because its test build does not include the recovery test.
+[Pull request #2438](https://github.com/ewe-studios/ewe_platform/pull/2438) resolves the recovery test errors from #2442.
+
+The macOS Sandboxfile test marks plain text as a tar layer in its registry fixture.
+The image reader reports a short read in both macOS image test profiles.
+Track this fixture under [#2459](https://github.com/ewe-studios/ewe_platform/issues/2459).

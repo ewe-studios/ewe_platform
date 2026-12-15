@@ -2854,5 +2854,27 @@ Both checks use nightly `2026-09-20`, all targets, and the locked dependency gra
 They use the `uat` profile, offline mode, and `--no-deps -- -D warnings`.
 GitHub records [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) as completed.
 
-The [exact master Audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566495) is pending.
-Keep [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) open until all seven named profiles pass on master.
+## Feature 11 strict Linux checks after pull request 2438
+
+All seven named sandbox package profiles pass on master `1b5ba1e85bdd8cb1db1e35d1d99490104581e090`.
+The run uses the Kiri Linux AMD64 container and the repository continuous integration (CI) image.
+It uses nightly `2026-09-20`, the locked dependency graph, and offline mode.
+Every command uses `--profile uat --target x86_64-unknown-linux-gnu --all-targets --no-deps -- -D warnings`.
+
+| Profile | Master `b22af4aa4` | Master `1b5ba1e85` |
+| --- | --- | --- |
+| No default features | Pass | Pass |
+| No default features with `slave,cli` | Pass | Pass |
+| No default features with `firecracker` | Pass | Pass |
+| `cloudflare,testing` | Fails under #2442 | Pass |
+| `slave,cli,testing` | Fails under #2442 | Pass |
+| `images,docker,testing,slave` | Fails under #2442 | Pass |
+| `images,docker,testing,slave,cli` | Fails under #2442 | Pass |
+
+GitHub records [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) as completed.
+The passing log has SHA-256 digest `bfa8cf29b4f42bc67419a87634900f62accf9c52f39d8b44f397f5b68c2122c1`.
+The earlier log has SHA-256 digest `32f5c0d381b08e920f77559d2aa2b9be064456ff0ae9527a01653b4098822cc1`.
+
+The [b22af4aa4 Audit Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566495/job/152247016249) passes.
+Its [macOS sandbox test shard](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566495/job/152249710460) reports a separate image test failure under [#2459](https://github.com/ewe-studios/ewe_platform/issues/2459).
+Both strict Apple Silicon package profiles pass on that revision, and #2132 remains closed.

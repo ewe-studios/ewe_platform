@@ -109,5 +109,8 @@ Both Apple Silicon package profiles pass on master `b22af4aa4`.
 Issue [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) is complete.
 [The progress record](../../progress.md#feature-11-strict-checks-after-pull-request-2361) lists the flags and results.
 
-The [master Audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566495) is pending.
-Issue [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) remains open for the seven named Linux profiles.
+## Master acceptance after pull request 2438
+
+All seven named Linux AMD64 profiles pass on master `1b5ba1e85`.
+Issue [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) is complete.
+[The progress record](../../progress.md#feature-11-strict-linux-checks-after-pull-request-2438) lists each profile and its result.
