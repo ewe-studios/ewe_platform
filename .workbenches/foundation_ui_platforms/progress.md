@@ -544,3 +544,19 @@ Eleven controlled comparisons pass. Live examples remain incomplete.
 The desktop jobs now include `controls_spec`. Each job runs one test thread.
 The Linux runner marks the isolated display after setup. Shell fixtures and 24 planner tests pass.
 The plan includes Linux, macOS and Windows. Hosted execution remains open under [issue 2493](https://github.com/ewe-studios/ewe_platform/issues/2493).
+
+## Follow-up after pull request 2476
+
+[Pull request 2476](https://github.com/ewe-studios/ewe_platform/pull/2476) merged into master.
+[Pull request 2496](https://github.com/ewe-studios/ewe_platform/pull/2496) has the same tree as master at `54707d037`.
+[Issue 2510](https://github.com/ewe-studios/ewe_platform/issues/2510) tracks the remaining test separation.
+The [signed Select comparison](checks/desktop-select-review/signed.md) reproduces stale results on Linux.
+
+[Pull request 2496](https://github.com/ewe-studios/ewe_platform/pull/2496) merged at `53da58b0d`.
+[Pull request 2512](https://github.com/ewe-studios/ewe_platform/pull/2512) carries the remaining test corrections.
+The [Input split](checks/explorer-test-migration/input.md) preserves 18 examples.
+Two unit tests and three integration tests pass on Mac. Three wrong expectations fail at the intended assertions.
+
+[Badge](checks/explorer-test-migration/badge.md) now has 17 shared scenarios and four renderer checks.
+The Mac filter passes 39 cases. Each of the 38 migrated cases rejects its controlled error.
+The remaining mixed cases still need separation before component implementation.
