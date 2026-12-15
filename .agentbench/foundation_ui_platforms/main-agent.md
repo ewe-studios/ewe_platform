@@ -392,3 +392,7 @@ Reviewed frame classification and preserved Share focus. Verify final route modu
 ## 86 · active
 
 Reviewed 14 shared actions, same-session evidence, and retries. Continue route and Apple checks.
+
+## 87 · active
+
+Verified search fixture correction, preserved Backspace, navigation and focus. Continue desktop and Apple checks.

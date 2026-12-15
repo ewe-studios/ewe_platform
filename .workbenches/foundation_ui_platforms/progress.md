@@ -776,3 +776,8 @@ The [review](checks/explorer-test-migration/review.md) accounts for all 217 orig
 It links 164 individually and maps 53 through migration records. The published desktop runner lists 2,904 tests.
 The default browser target lists 50 live Chromium checks and one registration check.
 The integration target lists 47 default cases. The desktop feature adds two more.
+
+## Browser catalog filters
+
+The [catalog checks](checks/explorer-test-migration/browser-catalog.md) pass together and separately in Local and signed Server Chromium.
+Both checks reject an incorrect empty message. Stories retains its original search and return checks.

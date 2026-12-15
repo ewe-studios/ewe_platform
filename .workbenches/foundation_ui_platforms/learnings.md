@@ -612,3 +612,8 @@ The isolation test needs two documents in the same service. A successful retry c
 
 An integration helper can run from the browser acceptance target. Its directory alone cannot establish which command runs it.
 The review separates the 142 frame registrations from simulated input. It checks the actual feature gates.
+
+## Choose search inputs that still match the intended rows
+
+The component catalog now matches several descriptions for `z`. The term `check` matches Checkbox and Spinner.
+The empty query example uses `~` so one Backspace clears it. The single result example uses `checkbox`.

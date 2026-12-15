@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 416,
+  "revision": 418,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -3108,9 +3108,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Verify issue 2545 with separate story and component queries and both Chromium deliveries.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -3139,7 +3139,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 86,
+    "revision": 87,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -3174,9 +3174,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 195,
-    "last_event": 93,
-    "reviewed_through": 93,
+    "sequence": 196,
+    "last_event": 94,
+    "reviewed_through": 94,
     "remaining_work": "ready",
     "events": []
   }

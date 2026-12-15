@@ -23,13 +23,13 @@ fn check_catalog(page: &Page<'_>, address: &str, mode: &str) {
     read(page, "catalog-section-title", "Components");
 
     let search = page.locator("#component-search");
-    search.fill("z").unwrap();
+    search.fill("~").unwrap();
     read(page, "no-matching-components", "No matching components");
     assert_focused(page, "component-search");
     search.press("Backspace").unwrap();
     read(page, "gallery-title-Checkbox", "Checkbox");
     let previous_row = page.locator("#Checkbox").attribute("primal-id").unwrap();
-    search.fill("check").unwrap();
+    search.fill("checkbox").unwrap();
     block_on_future_scoped(page.wait_for_observation("filtered components", TIMEOUT, POLL, || {
         let id = page.locator("#Checkbox").attribute("primal-id")?;
         page.eval("Array.from(document.querySelectorAll('#component-results-scroll button.explorer-card-open'), row => row.id).join(',')")
@@ -108,7 +108,7 @@ fn check_checkbox_workflow(page: &Page<'_>, mode: &str) {
     assert_eq!(
         page.eval("document.getElementById('component-search').value")
             .unwrap(),
-        "check"
+        "checkbox"
     );
     let restored_focus = page.eval("document.activeElement.id").unwrap();
     capture(page, mode, "checkbox-return");
