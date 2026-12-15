@@ -452,7 +452,7 @@ vfs-object-netio = ["vfs-object-http", "dep:foundation_netio", "foundation_netio
 vfs-object-wasm = [
     "vfs",
     "dep:foundation_db",
-    "foundation_db/wasm-bindgen-bindings",
+    "foundation_db/wasm-bindgen-storage",
     "dep:wasm-bindgen",
     "dep:wasm-bindgen-futures",
     "dep:js-sys",

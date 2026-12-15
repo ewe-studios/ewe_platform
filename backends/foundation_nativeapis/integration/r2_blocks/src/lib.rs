@@ -11,13 +11,14 @@
 
 use foundation_context::Ctx;
 use foundation_core::durable::sql::{
-    BlockStore, SqlExecutor, SqlStatement, SqlVfs, SqlVfsConfig,
+    BlockError, BlockStore, SqlExecutor, SqlStatement, SqlVfs, SqlVfsConfig,
 };
 use foundation_core::durable::{
     ContentType, DurableStreamVfs, StreamName, VfsMeta, VfsOffset, WriterState,
 };
-use foundation_db::wasm::bindgen::{R2Bucket, R2Object};
 use foundation_db::D1Executor;
+use foundation_db::wasm::bindgen::{R2Bucket, R2Object, R2ObjectBody};
+use foundation_db::wasm::wasm_storage::R2WasmStorage;
 use foundation_nativeapis::wasm::vfs::r2_blocks::R2BlockStore;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -56,10 +57,8 @@ async fn put_if_etag(
     etag: &str,
 ) -> std::result::Result<bool, String> {
     let body = bytes(value.as_bytes());
-    let options = js_sys::JSON::parse(&format!(
-        "{{\"onlyIf\":{{\"etagMatches\":\"{etag}\"}}}}"
-    ))
-    .map_err(|error| format!("R2 conditional options failed: {error:?}"))?;
+    let options = js_sys::JSON::parse(&format!("{{\"onlyIf\":{{\"etagMatches\":\"{etag}\"}}}}"))
+        .map_err(|error| format!("R2 conditional options failed: {error:?}"))?;
     let result = JsFuture::from(bucket.put_with_options(key, &body.into(), &options))
         .await
         .map_err(|error| format!("R2 conditional put {key} failed: {error:?}"))?;
@@ -74,14 +73,15 @@ async fn get(bucket: &R2Bucket, key: &str) -> std::result::Result<Option<String>
     if result.is_null() || result.is_undefined() {
         return Ok(None);
     }
-    let object: R2Object = result.unchecked_into();
-    let buffer = JsFuture::from(object.array_buffer())
-        .await
-        .map_err(|error| format!("R2 arrayBuffer {key} failed: {error:?}"))?;
-    let buffer = buffer
-        .dyn_into::<js_sys::ArrayBuffer>()
-        .map_err(|_| String::from("R2 arrayBuffer returned a value that is not an ArrayBuffer"))?;
-    let text = String::from_utf8(js_sys::Uint8Array::new(&buffer).to_vec())
+    let object: R2ObjectBody = result.unchecked_into();
+    // This receipt reads the fixed-size fixture values written below.
+    let mut body =
+        R2WasmStorage::bounded_body_stream(object.body(), "second".len(), "second".len());
+    let mut bytes = Vec::new();
+    while let Some(chunk) = std::future::poll_fn(|cx| body.as_mut().poll_next(cx)).await {
+        bytes.extend(chunk.map_err(|error| format!("R2 read {key} failed: {error}"))?);
+    }
+    let text = String::from_utf8(bytes)
         .map_err(|error| format!("R2 object {key} is not text: {error}"))?;
     Ok(Some(text))
 }
@@ -154,6 +154,19 @@ async fn run(env: Env) -> std::result::Result<Value, String> {
             "the R2 range read returned {:?}, not \"3456\"",
             String::from_utf8_lossy(&range)
         ));
+    }
+
+    if !matches!(
+        store.get_range("absent", 0, 1).await,
+        Err(BlockError::NotFound)
+    ) {
+        return Err("the R2 block store did not report the absent block".to_string());
+    }
+    if !matches!(
+        store.get_range("retry", 8, 4).await,
+        Err(BlockError::Invalid("short block range"))
+    ) {
+        return Err("the R2 block store did not report the short range".to_string());
     }
 
     // The SQL VFS on local D1, with R2 as the block tier.

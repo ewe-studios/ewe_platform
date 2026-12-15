@@ -1973,3 +1973,9 @@ The test now uses the same bytes on all systems.
 The native Arm64 builder in Kiri uses a Linux compiler cache wrapper.
 The Mac wrapper cannot run inside that container. A command-specific setting preserves the shared host configuration.
 Check each child digest in the remote image index after upload.
+
+## Block range reads
+
+The Cloudflare object metadata does not carry the response body.
+Use the object body stream after checking for a missing object.
+Limit the stream to the requested length. Report a short range separately from a missing object.
