@@ -1,6 +1,6 @@
 # Named sandbox hosts and project deployment
 
-**Status:** Approved for implementation. Runtime acceptance is pending.
+**Status:** The original scope has implementation approval. The revised Cloudflare identity plan awaits explicit implementation approval. Runtime acceptance is pending.
 
 ## Terms
 
@@ -131,8 +131,10 @@ Later operations use a saved client-local host alias and the complete account-ow
 They do not ask for owner email again. Reject ambiguous aliases and mismatched pairs before transmission.
 The server rejects direct replay at another plane. Never change the owner through a flag, grantee email, or signed-in user.
 Keep invitation identity separate from ownership. Keep Cloudflare provider management credentials out of the plane.
-Legacy records without a verified owner fail closed until a verified recovery binds them.
-Keep the old encoding only for verified migration. Verify account, owner, and provider identity before mapping a record.
+Require the complete current key in token and Access modes. Resolve a saved alias only through a verified current registration.
+Reject incomplete, ambiguous, obsolete or mismatched identities before opening plane storage or credentials or sending a command.
+Never discover a plane by alias alone. Remove old key readers, writers, fallback searches, migrations and compatibility branches.
+Do not adopt, rewrite or delete old records or rename existing provider resources.
 
 ## Example session
 
@@ -174,7 +176,7 @@ Verify that the same owner and plane name stay separate across two accounts.
 Verify that later registration and deployment use saved host aliases without repeating owner email.
 Reject wrong account-owner-plane tuples in token and Access modes. Reject direct replay at the wrong plane.
 Verify configured-account defaulting and the command-only `--account-id` override without changing the environment.
-Verify that invitations do not change the owner and legacy records without an owner fail closed.
+Verify that invitations preserve ownership. Reject every obsolete key, even after a successful sign-in.
 
 ## Decisions to record during delivery
 

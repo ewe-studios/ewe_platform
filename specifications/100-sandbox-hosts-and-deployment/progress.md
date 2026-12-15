@@ -1,5 +1,12 @@
 # Progress
 
+## Remove obsolete personal plane keys (2026-12-15)
+
+The owner removes migration and compatibility from the Cloudflare identity plan.
+Both authentication modes require the current account, normalized owner email and plane name.
+The [removal inventory](features/05-cloud-hosts/plan.md#remove-obsolete-cloudflare-identity-paths) covers production paths and successful adoption fixtures.
+Keep existing data untouched. The revised plan awaits explicit implementation approval. No runtime removal or test run has occurred.
+
 ## Cloudflare owner identity specification update (2026-12-15)
 
 The owner approved an account-first identity for personal Cloudflare control planes.
@@ -1938,11 +1945,11 @@ An independent memory registry and credential store completed sign-in and renewa
 A failed second renewal preserved the last sign-in and the host record.
 The native registry separated two owners with the same name and a guest with access to both hosts.
 Both command forms rejected an insecure endpoint and an obsolete bearer-token option.
-The runtime check built the Worker for WebAssembly. Hosted provisioning, legacy receipt recovery, and coordinated remote policy edits still need verification.
+The runtime check built the Worker for WebAssembly. Hosted provisioning and coordinated remote policy edits still need verification.
 
-### Legacy registration and the grant provider
+### Earlier registration and grant provider checks
 
-A native migration test verified the original Worker identity before adopting the new registration. The sandbox route remained available.
+The earlier registration adoption test no longer applies. Remove that fixture and verify rejection without modifying saved routes.
 The Access policy client builds for WebAssembly. Three Linux tests confirmed policy preservation, application ownership, and repeat grants.
 The generated client also builds for WebAssembly after the repair in issue #1944.
 

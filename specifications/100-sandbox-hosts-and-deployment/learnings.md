@@ -27,7 +27,7 @@ AgentRPC's precise key and exact Rust signatures remain open.
 
 The owner identity must include the provider account because owner and plane names can repeat across accounts.
 Its canonical fields are account identifier, normalized owner email, then control-plane name.
-Use a new versioned, length-prefixed encoding. Keep the old encoding only for verified migration.
+Use a new versioned, length-prefixed encoding. Reject every previous encoding. Authentication cannot restore an obsolete identity.
 The configured account is the default, and a command override must not change the environment.
 Access is optional and does not define ownership. A saved host alias selects a registered identity.
 Creation requires owner email in either authentication mode. Existing-plane registration reads its authenticated owner binding.
@@ -1277,7 +1277,7 @@ The key uses a versioned, length-prefixed encoding. A local host alias is only a
 Owner email is required when creation makes a personal plane in either token or Access mode. Access stays optional.
 Existing-host registration reads its authenticated owner binding. Later commands use the saved alias and do not ask for owner email again.
 The configured `CLOUDFLARE_ACCOUNT_ID` is the default. A command-only `--account-id` override does not change the environment.
-Verify account access and required operations before mutation. Legacy keys require verified account, owner, and provider identity before migration.
+Verify account access and required operations before mutation. Do not read, write or migrate old personal keys.
 
 ### Keep provider budgets in the shared native setup
 
@@ -1355,10 +1355,10 @@ The protected Worker supplies the owner binding. Both emails differ when a guest
 Compare the host key, signed-in email, application identifier, and audience before saving a renewed credential.
 The same test can inject a memory credential store. A file path in the OAuth exchange would prevent that substitution.
 
-### Upgrade a legacy host record
+### Reject obsolete personal registrations
 
-A new sign-in must prove the same Worker endpoint and control-plane identity before migrating a name-only record.
-Publish the verified registration index after saving the scoped record. A failed identity check preserves the original route.
+A name-only record cannot distinguish owners or accounts. Signing in does not make it a current binding.
+Only a verified current registration can resolve a saved alias. Leave previous routes and credentials untouched.
 The Worker can reuse the native policy client after its generated dependencies build for WebAssembly.
 
 ### Select saved routes by host identity
@@ -1413,7 +1413,7 @@ The archive source still uses the release tag, so the embedded catalog verifies 
 The file registry keeps personal hosts in one record for each host name and owner digest.
 The database schema uses the same fields in its primary key. Two owners can share one host name.
 A non-personal host and a personal host cannot share a name. The insert checks enforce this rule.
-A conditional SQL update preserves the route revision check and the personal host migration.
+Preserve the conditional route revision check when removing the personal host migration.
 
 ## Target-namespaced presets
 

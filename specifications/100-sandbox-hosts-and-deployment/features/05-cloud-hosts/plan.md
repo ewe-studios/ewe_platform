@@ -86,10 +86,10 @@ Share the publication rules in a Rust library that the native client and the con
 Use the existing Deployer for provider operations. Keep compilation and provider credentials on the native side.
 Use the existing control plane to manage the authenticated request and its deployment state.
 
-- Resolve one registration by host, verified owner, and signed-in identity before selecting a credential.
+- Resolve the saved alias to one verified account, owner and plane before selecting the caller’s credential.
 - Check the saved endpoint, application, account, and owner together. Reject ambiguous or conflicting records before transmission.
 - Never follow a redirect with a credential. Reject a mismatched reply before changing local state.
-- Accept an authenticated owner at that owner's control plane. Derive identity from the verified session.
+- Accept an authenticated owner at that owner's control plane. Derive caller identity from the verified session. Read plane ownership from the verified binding.
 - Treat a target email as a selector. Never use that text as evidence of authority.
 - An administrator can target an owner only through an authorized administrator operation for that account and project.
 - Keep the administrator identity distinct from the target owner. Never borrow another owner's session.
@@ -278,8 +278,8 @@ Keep credentials, callback addresses with query parameters, and authorization he
 - Given an explicit `--account-id`, creation verifies access to that account and changes no environment setting.
 - Given a missing or ambiguous account, denied operation, plan conflict, or identity mismatch, creation fails before mutation.
 - Given identical owner and plane names in different accounts, storage and credentials remain separate.
-- Given an old two-field key without verified account, owner, and provider identity, migration fails closed.
-- Given a valid old record, migration preserves the provider resource and records the verified three-field identity.
+- Given any obsolete key, reject it even when the caller authenticates to the same endpoint.
+- Given a valid current alias, resolve only its verified binding. Never search a previous location on a miss.
 
 ### Register a Cloudflare host
 
@@ -318,6 +318,28 @@ The command calls the public library operation. It never requests or prints the 
 Verify that the new user can sign in to the selected Worker through an independent client profile.
 Verify that the original user retains access and another Worker's policy remains unchanged.
 
+### Remove obsolete Cloudflare identity paths
+
+The owner requires removal. Implementation of this revision awaits explicit approval.
+Use this source inventory at `355ef9bc0`. Paths start in `backends/foundation_sandbox` unless specified.
+
+| Source | Required change |
+| --- | --- |
+| `src/shared/personal_host.rs` | Replace the two-field constructor, decoder and `ewe-sandbox-personal-host-v1` digest. Accept only the current three fields and version. |
+| `src/project_deploy/files/personal.rs` | Remove optional receipt ownership, `ewe-sandbox-personal-token-v1`, and the Access-only email restriction. Use the same full identity for reservations, paths and bindings. |
+| `src/host_client/personal_access.rs` | Remove the name-only registration search, credential transfer and previous credential deletion. Keep authenticated enrollment, renewal and grants. |
+| `src/host_client/{operations,files,database}.rs` | Delete `migrate_personal_host` and personal fallback lookups. Scope indexes, routes and credential references by the verified current identity. Preserve other host types. |
+| `src/cloudflare/grants.rs`, `src/shared/cloudflare/personal_grants.rs`, repository path `infrastructure/sandbox_worker/src/access.rs` | Require the account in the bound identity. Preserve authentication checks and separate the invited caller from the owner. |
+| `tests/host_client/{contract,files,mod}.rs`, `tests/cli/entry.rs`, `tests/cloudflare/personal_grants.rs` | Remove successful adoption cases, including `migration_contract` and `migration_checks_the_old_worker_and_preserves_the_route`. Use current identities for successful tests. |
+
+Search production code for both old digest labels, the migration method, optional personal keys and name-only lookups.
+Require zero obsolete personal paths. Use invalid input bytes only for negative tests. Keep no old encoder or decoder for tests.
+Instrument discovery, store opens, credential access and outgoing commands. Exercise each rejection in both authentication modes.
+Allow only current registration lookup during saved alias resolution. Verify zero old path probes and zero downstream calls on rejection.
+Compare existing files and database records before and after rejection. Preserve user data and unrelated hosts.
+Keep Durable Object class migrations and non-Cloudflare enrollment behavior unchanged.
+See [Feature 05 rejection cases](feature.md) and [the storage contract](../../deployment-storage.md).
+
 ### Personal host identity on the client and Cloudflare
 
 The full identity is `(Cloudflare account identifier, normalized owner email, control-plane name)`.
@@ -327,8 +349,10 @@ Store and compare the full identity before reuse, update, or deletion.
 Bind each identity to one Worker and its sandbox resources within the selected account.
 Reject an occupied path or provider name when its full identity differs. Preserve the existing resource.
 Reserve each full identity atomically. Repeated creation returns the same owned Worker.
-Keep the old two-field encoding only for verified migration. Confirm account, owner, and provider identity before mapping a legacy record.
-Fail closed when a legacy record cannot be verified. Do not silently reuse its key or rename its resource.
+Require the complete current key in token and Access modes. Resolve a saved alias only through a verified current registration.
+Reject incomplete, ambiguous, obsolete or mismatched identities before opening plane storage or credentials or sending a command.
+Never discover a plane by alias alone. Remove old key readers, writers, fallback searches, migrations and compatibility branches.
+Do not adopt, rewrite or delete old records or rename existing provider resources.
 An explicit guest grant does not transfer deployment ownership.
 
 Verify Alice's `dev` and `prod` planes in one account and Bob's `dev` plane in that account.

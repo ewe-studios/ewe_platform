@@ -16,8 +16,15 @@ Use one storage contract for local, Cloudflare, and remote deployments.
 | Provider | The component that selects and opens storage for one identity. |
 
 The Cloudflare identity key uses the versioned, length-prefixed fields `(account, normalized owner email, control-plane name)` in that order.
-Other providers use their existing verified identity types.
-A local host alias selects an identity. It is not the identity key.
+
+Require the complete current key in token and Access modes. Resolve a saved alias only through a verified current registration.
+Reject incomplete, ambiguous, obsolete or mismatched identities before opening plane storage or credentials or sending a command.
+Never discover a plane by alias alone. Remove old key readers, writers, fallback searches, migrations and compatibility branches.
+Do not adopt, rewrite or delete old records or rename existing provider resources.
+Registration first authenticates to the specified endpoint and reads its current owner binding.
+Registration never adopts previous records. A missing current store cannot trigger an old path lookup.
+This rule covers personal Cloudflare identities only. Other host types retain their identity and authentication rules.
+[Removal inventory and verification](features/05-cloud-hosts/plan.md#remove-obsolete-cloudflare-identity-paths)
 
 ## Contract
 
