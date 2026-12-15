@@ -2624,3 +2624,15 @@ All seven paired storage checks pass on Apple Silicon macOS and Dark Tower Linux
 The receiver stages more than one mebibyte from the client store under a 32-kibibyte chunk limit.
 The test checks cleanup after successful and interrupted transfers.
 See the [remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).
+
+## Native host migration on 16 December 2026
+
+The native manager checks the registry identity, state directory and cache directory together.
+New hosts bind empty directories. Existing hosts use the [upgrade command](../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md).
+The operator rejects a different saved enrollment identity before it publishes any binding.
+The operator keeps the credentials and data in place. Migration of hosts with different enrollment identities remains open.
+
+The Apple Silicon operator passes 23 checks for storage, records, commands, enrollment, cancellation, staging and restart.
+All 12 image and release checks pass on the same Mac.
+The smaller native command build passes all four migration checks.
+The Linux guest build still compiles without the host operator.

@@ -444,7 +444,12 @@ async fn run_host(
         let installing = matches!(&command, HostCommand::Install(_));
         #[cfg(not(feature = "installer"))]
         let installing = false;
-        if !installing {
+        let migrating = matches!(
+            &command,
+            HostCommand::Sandbox(command)
+                if matches!(command.as_ref(), SandboxCommand::MigrateNativeStorage(_))
+        );
+        if !installing && !migrating {
             if let Err(error) = package::use_private_runtime(&ctx).await {
                 eprintln!("ewe_sandbox: {error}");
                 return 125;

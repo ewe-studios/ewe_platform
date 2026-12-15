@@ -15,19 +15,19 @@ use std::sync::Arc;
 use foundation_compact::rng::Rng as _;
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
-use futures::future::{select, Either};
+use futures::future::{Either, select};
 
 use crate::native::driver_files::{files, path_exists};
 use crate::native::publication::{
-    file_error, hash_output, publication_lease, write_output, FilePublication,
+    FilePublication, file_error, hash_output, publication_lease, write_output,
 };
+use crate::shared::BoxFuture;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{ProcessSpec, SandboxHost};
+use crate::shared::images::{IMAGE_SCHEMA, ImageManifest, ImageResolver, check_arch, is_image_key};
 use crate::shared::limits::ImageVerification;
-use crate::shared::images::{check_arch, is_image_key, ImageManifest, ImageResolver, IMAGE_SCHEMA};
 use crate::shared::release_name::ReleaseGuestName;
 use crate::shared::spec::{GuestArch, ImageRef};
-use crate::shared::BoxFuture;
 
 mod verification;
 
@@ -77,6 +77,7 @@ pub struct ImageStore {
     ctx: Ctx,
     host: SandboxHost,
     root: PathBuf,
+    cache: Option<NativeFs>,
     ready: Arc<futures::lock::Mutex<bool>>,
     #[cfg(feature = "testing")]
     verification_reads: Arc<std::sync::atomic::AtomicUsize>,
@@ -92,16 +93,34 @@ impl std::fmt::Debug for ImageStore {
 }
 
 impl ImageStore {
-    /// The store below the cache directory of `host`.
+    /// Open the image store in the verified native host cache.
     ///
-    /// The first write creates the store directories.
+    /// # Errors
+    /// Returns an error if the native storage binding cannot be verified.
+    pub async fn open(ctx: Ctx) -> SandboxResult<Self> {
+        let host = SandboxHost::from_ctx(&ctx)?;
+        let pair = crate::native::storage::NativeDeploymentManager::from_ctx(&ctx)?
+            .open()
+            .await?;
+        let cache = pair.cache_files().clone();
+        let root = cache.root().join(IMAGES);
+        Ok(Self::at_root(ctx, host, root, Some(cache)))
+    }
+
+    /// Create a store for an isolated image fixture.
+    #[cfg(feature = "testing")]
     #[must_use]
     pub fn new(ctx: Ctx, host: SandboxHost) -> Self {
         let root = host.config.cache_dir.join(IMAGES);
+        Self::at_root(ctx, host, root, None)
+    }
+
+    fn at_root(ctx: Ctx, host: SandboxHost, root: PathBuf, cache: Option<NativeFs>) -> Self {
         Self {
             ctx,
             host,
             root,
+            cache,
             ready: Arc::new(futures::lock::Mutex::new(false)),
             #[cfg(feature = "testing")]
             verification_reads: Arc::default(),
@@ -124,11 +143,11 @@ impl ImageStore {
         if *ready {
             return Ok(());
         }
-        let files = files(&self.ctx)?;
+        let files = self.cache_files()?;
         for directory in [STORE, TAGS, RELEASE_TAGS, WORK] {
             let path = self.root.join(directory);
             files
-                .create_directory_tree_async(path.clone(), 0o755)
+                .create_directory_tree_async(self.cache_path(&path).to_owned(), 0o755)
                 .await
                 .map_err(|error| file_error("create the image store", &path, error))?;
         }
@@ -139,6 +158,35 @@ impl ImageStore {
 
     fn store_dir(&self) -> PathBuf {
         self.root.join(STORE)
+    }
+
+    fn cache_dir(&self) -> &Path {
+        self.root
+            .parent()
+            .expect("the image store has a cache root")
+    }
+
+    fn cache_files(&self) -> SandboxResult<NativeFs> {
+        if let Some(cache) = &self.cache {
+            return Ok(cache.clone());
+        }
+        #[cfg(feature = "testing")]
+        {
+            Ok(files(&self.ctx)?.as_ref().clone())
+        }
+        #[cfg(not(feature = "testing"))]
+        {
+            Err(SandboxError::HostNotConfigured.into())
+        }
+    }
+
+    fn cache_path<'a>(&self, path: &'a Path) -> &'a Path {
+        match &self.cache {
+            Some(cache) => path
+                .strip_prefix(cache.root())
+                .expect("an image cache path"),
+            None => path,
+        }
     }
 
     fn tags_dir(&self) -> PathBuf {
@@ -215,10 +263,13 @@ impl ImageStore {
     )> {
         self.initialize().await?;
         let directory = self.work_dir().join(format!("{}.run", self.random_name()?));
-        let stage = files(&self.ctx)?
-            .create_staging_directory_async(directory.clone(), 0o700)
+        let stage = self
+            .cache_files()?
+            .create_staging_directory_async(self.cache_path(&directory).to_owned(), 0o700)
             .await
-            .map_err(|error| file_error("reserve a private image build directory", &directory, error))?;
+            .map_err(|error| {
+                file_error("reserve a private image build directory", &directory, error)
+            })?;
         Ok((directory.join("rootfs.ext4"), stage))
     }
 
@@ -291,15 +342,16 @@ impl ImageStore {
         let (path, mode) = match private_directory {
             Some(directory) => (directory.join("rootfs.ext4"), 0o600),
             None => (
-                self.work_dir().join(format!("{}.ext4", self.random_name()?)),
+                self.work_dir()
+                    .join(format!("{}.ext4", self.random_name()?)),
                 0o644,
             ),
         };
         // Make the file before the program runs. `mkfs.ext4` writes only
         // metadata, so the file stays sparse.
         drop(
-            files
-                .replace_path_async(path.clone(), mode)
+            self.cache_files()?
+                .replace_path_async(self.cache_path(&path).to_owned(), mode)
                 .await
                 .map_err(|error| file_error("create the work image", &path, error))?,
         );
@@ -511,25 +563,37 @@ impl ImageStore {
         let temporary =
             self.store_dir()
                 .join(format!("{}.tmp-{}", manifest.key, self.random_name()?));
-        let stage = files
-            .create_staging_directory_async(temporary.clone(), 0o755)
+        let cache = self.cache_files()?;
+        let relative = self.cache_path(&temporary);
+        let stage = cache
+            .create_staging_directory_async(relative.to_owned(), 0o755)
             .await
             .map_err(|error| file_error("stage the image", &temporary, error))?;
-        let staged_files = files.with_staging_lifetime(&stage);
+        let staged_files = cache.with_staging_lifetime(&stage);
         let json = serde_json::to_vec_pretty(manifest).map_err(|error| SandboxError::Io {
             op: "encode the image manifest".to_string(),
             message: error.to_string(),
         })?;
-        write_output(&staged_files, &temporary.join("manifest.json"), json).await?;
-        staged_files
-            .rename_entry_async(work.to_owned(), temporary.join("rootfs.ext4"))
-            .await
-            .map_err(|error| file_error("stage the image disk", work, error))?;
+        write_output(&staged_files, &relative.join("manifest.json"), json).await?;
+        let moved = if work.starts_with(self.cache_dir()) {
+            staged_files
+                .rename_entry_async(
+                    self.cache_path(work).to_owned(),
+                    relative.join("rootfs.ext4"),
+                )
+                .await
+        } else {
+            files
+                .with_staging_lifetime(&stage)
+                .rename_entry_async(work.to_owned(), temporary.join("rootfs.ext4"))
+                .await
+        };
+        moved.map_err(|error| file_error("stage the image disk", work, error))?;
         if let Err(error) = staged_files
-            .publish_staging_directory_async(&stage, store.clone())
+            .publish_staging_directory_async(&stage, self.cache_path(&store).to_owned())
             .await
         {
-            if !path_exists(files, &store.join("manifest.json")).await {
+            if !path_exists(&cache, self.cache_path(&store.join("manifest.json"))).await {
                 return Err(file_error("publish the image", &store, error).into());
             }
         }
@@ -545,8 +609,8 @@ impl ImageStore {
             return None;
         }
         let store = self.store_dir().join(key);
-        let files = files(&self.ctx).ok()?;
-        read_manifest(&files, &store).await.ok()
+        let files = self.cache_files().ok()?;
+        read_manifest(&files, self.cache_path(&store)).await.ok()
     }
 
     /// Points `tag` at the existing image `key`.
@@ -555,8 +619,10 @@ impl ImageStore {
     /// [`SandboxError::NotFound`] when the store has no image `key`, and
     /// [`SandboxError::InvalidSpec`] when `tag` is not a plain file name.
     pub async fn set_tag(&self, key: &str, tag: &str) -> SandboxResult<()> {
-        let files = files(&self.ctx)?;
-        if !is_image_key(key) || !path_exists(&files, &self.store_dir().join(key)).await {
+        let files = self.cache_files()?;
+        if !is_image_key(key)
+            || !path_exists(&files, self.cache_path(&self.store_dir().join(key))).await
+        {
             return Err(SandboxError::NotFound {
                 what: format!("image key {key}"),
             }
@@ -567,10 +633,10 @@ impl ImageStore {
 
     /// Checks if the reference names an image in this store.
     pub async fn has(&self, image: &ImageRef) -> bool {
-        let (Ok(files), Ok(key)) = (files(&self.ctx), self.key_of(image).await) else {
+        let (Ok(files), Ok(key)) = (self.cache_files(), self.key_of(image).await) else {
             return false;
         };
-        path_exists(&files, &self.store_dir().join(key)).await
+        path_exists(&files, self.cache_path(&self.store_dir().join(key))).await
     }
 
     /// Resolves one reference to its root file and manifest.
@@ -593,20 +659,22 @@ impl ImageStore {
     /// Returns an error if the disk is missing, changes, or fails its integrity check.
     pub async fn verify(&self, image: &ImageRef) -> SandboxResult<()> {
         let (disk, manifest) = self.resolve_entry(image).await?;
-        self.verify_disk(&disk, &manifest, ImageVerification::Always).await
+        self.verify_disk(&disk, &manifest, ImageVerification::Always)
+            .await
     }
 
     async fn resolve_entry(&self, image: &ImageRef) -> SandboxResult<(PathBuf, ImageManifest)> {
         let key = self.key_of(image).await?;
-        let files = files(&self.ctx)?;
+        let files = self.cache_files()?;
         let store = self.store_dir().join(&key);
-        if !path_exists(&files, &store).await {
+        let path = self.cache_path(&store);
+        if !path_exists(&files, path).await {
             return Err(SandboxError::NotFound {
                 what: image_name(image),
             }
             .into());
         }
-        let manifest = read_manifest(&files, &store).await?;
+        let manifest = read_manifest(&files, path).await?;
         manifest.check_schema()?;
         check_arch(&manifest)?;
         Ok((store.join("rootfs.ext4"), manifest))
@@ -754,8 +822,9 @@ impl ImageStore {
     /// [`SandboxError::Io`] when the store cannot be listed.
     pub async fn list(&self) -> SandboxResult<Vec<ImageManifest>> {
         let mut manifests = Vec::new();
-        let files = files(&self.ctx)?;
-        for entry in list_cache_paths(&files, self.store_dir()).await? {
+        let files = self.cache_files()?;
+        for entry in list_cache_paths(&files, self.cache_path(&self.store_dir()).to_owned()).await?
+        {
             if !is_image_key(
                 entry
                     .file_name()
@@ -779,8 +848,8 @@ impl ImageStore {
     /// [`SandboxError::Io`] when a file cannot be removed.
     pub async fn remove(&self, image: &ImageRef) -> SandboxResult<()> {
         let key = self.key_of(image).await?;
-        let files = files(&self.ctx)?;
-        let store = self.store_dir().join(&key);
+        let files = self.cache_files()?;
+        let store = self.cache_path(&self.store_dir().join(&key)).to_owned();
         if !path_exists(&files, &store).await {
             return Err(SandboxError::NotFound {
                 what: image_name(image),
@@ -792,7 +861,7 @@ impl ImageStore {
             .await
             .map_err(|error| file_error("remove the image", &store, error))?;
         for directory in [self.tags_dir(), self.root.join(RELEASE_TAGS)] {
-            for tag in list_cache_paths(&files, directory).await? {
+            for tag in list_cache_paths(&files, self.cache_path(&directory).to_owned()).await? {
                 let names_key = files
                     .read_file_prefix_async(tag.clone(), 64)
                     .await
@@ -838,8 +907,9 @@ impl ImageStore {
                     }
                     .into());
                 };
-                let body = files(&self.ctx)?
-                    .read_file_prefix_async(path, 64)
+                let body = self
+                    .cache_files()?
+                    .read_file_prefix_async(self.cache_path(&path).to_owned(), 64)
                     .await
                     .map_err(|_| SandboxError::NotFound {
                         what: format!("image tag {name}"),
@@ -867,15 +937,14 @@ impl ImageStore {
             }
             .into());
         }
-        let files = files(&self.ctx)?;
-        let target = self.tags_dir().join(name);
+        let files = self.cache_files()?;
+        let directory = self.cache_path(&self.tags_dir()).to_owned();
+        let target = directory.join(name);
         files
-            .create_directory_tree_async(self.tags_dir(), 0o755)
+            .create_directory_tree_async(directory.clone(), 0o755)
             .await
             .map_err(|error| file_error("create image tags", &target, error))?;
-        let temporary = self
-            .tags_dir()
-            .join(format!(".{name}.tmp-{}", self.random_name()?));
+        let temporary = directory.join(format!(".{name}.tmp-{}", self.random_name()?));
         let stage = files
             .create_staging_directory_async(temporary.clone(), 0o700)
             .await
@@ -903,12 +972,13 @@ impl ImageStore {
     async fn sweep_work(&self, files: &NativeFs) {
         let max_age = self.limits().work_max_age;
         let now = self.ctx.clock().wall_now();
-        for directory in [self.work_dir(), self.store_dir()] {
-            let Ok(entries) = list_cache_paths(files, directory.clone()).await else {
+        for (directory, work) in [(self.work_dir(), true), (self.store_dir(), false)] {
+            let Ok(entries) = list_cache_paths(files, self.cache_path(&directory).to_owned()).await
+            else {
                 continue;
             };
             for entry in entries {
-                if !is_work_entry(&entry, directory == self.work_dir()) {
+                if !is_work_entry(&entry, work) {
                     continue;
                 }
                 let Ok(metadata) = files.inspect_path_async(entry.clone()).await else {

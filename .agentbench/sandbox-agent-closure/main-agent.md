@@ -138,3 +138,7 @@ Verified all 147 merged paths and the 15 local Worker tests. Task 07 now measure
 ## 32 · active
 
 Verified the staged private runtime installation, repair and second boot on macOS. Windows returns to its stopped state. Hosted release and Cloudflare checks remain open. The owner approves native storage migration. Provider and command work continue.
+
+## 33 · active
+
+The Mac operator passes all 23 focused checks. All Windows migration cases pass. Repeat the Windows listener test and the broad Linux suite. Preserve existing trust when enrollment identities differ.

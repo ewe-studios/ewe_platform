@@ -229,3 +229,13 @@ Replace all native sandbox manager paths that select state and cache independent
 Test the upgrade with existing data. Require one explicit confirmation before binding existing directories.
 Keep the personal Cloudflare store and encrypted agent archives separate.
 [Issue #2517](https://github.com/ewe-studios/ewe_platform/issues/2517) tracks the path-only storage defect.
+
+### Native upgrade checks
+
+Use the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) to confirm existing storage.
+The test host uses separate registry, state and cache directories.
+The [provider checks](../../../../backends/foundation_sandbox/tests/native_storage.rs) exercise the saved identity and both directory bindings.
+The [command checks](../../../../backends/foundation_sandbox/tests/cli/storage.rs) exercise the operator interface.
+Reject foreign or stale approvals before changing the binding.
+Check a second startup against the same registry. Verify that previous files and records survive.
+Exercise the same provider through native image selection and workload recovery.

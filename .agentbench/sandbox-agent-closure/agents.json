@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 205,
+  "revision": 207,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -996,9 +996,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Integrate the approved native storage migration into operator commands. Verify the selected host before recovery. Cover the one-time confirmation in tests and the operator guide.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-workstream",
@@ -1025,9 +1025,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 69,
-    "last_event": 35,
-    "reviewed_through": 35,
+    "sequence": 70,
+    "last_event": 36,
+    "reviewed_through": 36,
     "remaining_work": "ready",
     "events": []
   },
@@ -1038,7 +1038,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 32,
+    "revision": 33,
     "resume_required": true,
     "pending": false,
     "history": [

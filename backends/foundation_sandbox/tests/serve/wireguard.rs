@@ -187,6 +187,7 @@ async fn tls_control(
 ) -> (Running, TlsControl) {
     let files = NativeFs::new(state).expect("open the test registry");
     if enroll {
+        super::enrollment::bind_enrollment_storage(ctx, state).await;
         let server = Arc::new(
             EnrollmentServer::open(ctx.clone(), state, endpoint, EnrollmentConfig::default())
                 .await

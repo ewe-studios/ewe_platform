@@ -22,6 +22,9 @@ pub mod install;
 #[cfg(feature = "control")]
 pub mod sandbox;
 
+#[cfg(feature = "control")]
+pub mod storage;
+
 #[cfg(feature = "deploy-cloudflare-cli")]
 mod personal_worker;
 

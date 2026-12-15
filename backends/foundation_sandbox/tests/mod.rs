@@ -142,6 +142,9 @@ mod e2e_cf_product;
 #[cfg(all(unix, feature = "control"))]
 mod native_host;
 
+#[cfg(all(not(target_family = "wasm"), feature = "control"))]
+mod native_storage;
+
 /// The libkrun driver tests (feature 09). They need the simulation helpers and
 /// a Unix host.
 #[cfg(all(unix, feature = "libkrun", feature = "testing"))]

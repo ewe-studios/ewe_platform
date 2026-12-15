@@ -119,6 +119,7 @@ fn host_config() -> foundation_sandbox::shared::host::HostConfig {
     foundation_sandbox::shared::host::HostConfig {
         state_dir: PathBuf::from("/state"),
         cache_dir: PathBuf::from("/cache"),
+        registry_dir: PathBuf::from("/registry"),
         slave_path: Some(PathBuf::from("/bin/agent_sandbox-x86_64")),
         firecracker_path: Some(PathBuf::from("/bin/firecracker")),
         firecracker_net_path: None,
@@ -445,13 +446,16 @@ fn vmm_exit_early() {
     let _guard = serial();
     let (ctx, _clock, _timer) = sim_ctx(10, Duration::from_millis(1));
     let fs = seeded_fs();
+    let spawner = FakeProcessSpawner::new();
+    spawner.exit_next_with(152);
+    install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
+    let storage = foundation_sandbox::native::storage::NativeDeploymentManager::from_ctx(&ctx)
+        .expect("configure the test storage");
+    crate::pool::block_on(storage.open()).expect("bind the roots before adding the console log");
     fs.insert_file(
         run_dir().join("console.log"),
         b"agent_sandbox slave: no listen address\n",
     );
-    let spawner = FakeProcessSpawner::new();
-    spawner.exit_next_with(152);
-    install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
     let api = FakeFirecrackerApi::with_describe_pending();
     let driver = driver(&api);
     let deadline = ctx.clock().now() + Duration::from_secs(10);
@@ -1221,7 +1225,6 @@ fn script_native_probe(
 #[test]
 fn recover_only_the_monitor_that_owns_the_saved_endpoint() {
     use foundation_sandbox::native::firecracker::generated::default::InstanceInfoState;
-    use foundation_sandbox::native::record::FileRecordStore;
     use foundation_sandbox::shared::control::testing::{in_memory_connector, ScriptedSlave};
     use foundation_sandbox::shared::control::{
         ManagerConfig, RecordStore, SandboxManager, SandboxProvider, SandboxState,
@@ -1289,20 +1292,13 @@ fn recover_only_the_monitor_that_owns_the_saved_endpoint() {
 
     let slave = Arc::new(ScriptedSlave::new());
     slave.with_info_prepared(true);
-    let open_store = || {
-        crate::pool::block_on(FileRecordStore::new(
-            &ctx,
-            &fs.native(),
-            Path::new("/state"),
-        ))
-        .expect("open saved records")
-    };
+    let open_store = || crate::pool::block_on(crate::native_storage::configured_records(&ctx));
     crate::pool::block_on(open_store().put(record)).expect("save record");
     let manager = SandboxManager::new(
         ctx.clone(),
         vec![Arc::new(restarted)],
         in_memory_connector(Arc::clone(&slave)),
-        Arc::new(open_store()),
+        open_store(),
         ManagerConfig::default(),
     );
     crate::pool::block_on(manager.restore()).expect("restore");

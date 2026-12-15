@@ -122,18 +122,24 @@ impl ControlService {
 
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
     pub(crate) fn with_workloads(mut self, ctx: &Ctx) -> Self {
+        use crate::native::storage::NativeDeploymentStore;
         use crate::native::workload_receive::{NativeWorkloads, WorkloadCaller};
         use crate::shared::host::SandboxHost;
 
         self.workload_caller = ctx.get::<WorkloadCaller>().map(|caller| (*caller).clone());
-        let storage = ctx.get::<NativeWorkloads>().map_or_else(
-            || {
-                let host = SandboxHost::from_ctx(ctx)?;
-                NativeWorkloads::open(&host.config.cache_dir, host.config.artifact_limits.clone())
-                    .map(Arc::new)
-            },
-            Ok,
-        );
+        let storage = NativeDeploymentStore::from_ctx(ctx).and_then(|pair| {
+            if let Some(workloads) = ctx.get::<NativeWorkloads>() {
+                if workloads.cache_root() != pair.cache_files().root() {
+                    return Err(SandboxError::Unauthorized.into());
+                }
+                return Ok(workloads);
+            }
+            let host = SandboxHost::from_ctx(ctx)?;
+            Ok(Arc::new(NativeWorkloads::new(
+                pair.cache_files().clone(),
+                host.config.artifact_limits.clone(),
+            )))
+        });
         match storage {
             Ok(storage) => {
                 storage.attach_reservations(ctx);

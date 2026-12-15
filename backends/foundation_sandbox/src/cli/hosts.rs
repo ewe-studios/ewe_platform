@@ -202,14 +202,12 @@ pub(super) async fn run(ctx: Ctx, args: HostsArgs, limits: SandboxLimits) -> i32
 
 #[cfg(all(unix, feature = "native-wireguard"))]
 async fn wireguard_state_files(ctx: &Ctx) -> Result<NativeFs, NamedHostError> {
-    let host = SandboxHost::from_ctx(ctx)?;
-    let files = ctx
-        .get::<NativeFs>()
-        .ok_or(NamedHostError::ServicesMissing)?;
-    files
-        .scope_directory_async(host.config.state_dir.clone())
-        .await
-        .map_err(|_| NamedHostError::RegistryFailure)
+    crate::cli::storage::open(ctx).await?;
+    Ok(
+        crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?
+            .state_files()
+            .clone(),
+    )
 }
 
 #[cfg(all(unix, feature = "native-wireguard"))]

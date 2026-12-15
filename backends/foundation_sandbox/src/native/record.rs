@@ -33,14 +33,9 @@ impl std::fmt::Debug for FileRecordStore {
 }
 
 impl FileRecordStore {
-    /// Opens a store under `<state_dir>/records/` through the host filesystem.
-    ///
-    /// # Errors
-    /// Returns an error if the directory cannot be opened or created.
-    pub async fn new(ctx: &Ctx, host_files: &NativeFs, state_dir: &Path) -> SandboxResult<Self> {
-        let directory = state_dir.join("records");
-        let files = host_files
-            .open_owned_directory_async(directory, true, 0o022)
+    pub(crate) async fn from_bound_state(ctx: &Ctx, state: &NativeFs) -> SandboxResult<Self> {
+        let files = state
+            .open_owned_directory_async("records", true, 0o022)
             .await
             .map_err(|error| storage_error("open record directory", error))?
             .ok_or_else(|| storage_error("open record directory", "the directory is missing"))?;

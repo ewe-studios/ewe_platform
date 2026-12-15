@@ -31,7 +31,19 @@ impl Drop for StateDirectory {
     }
 }
 
+pub(super) async fn bind_enrollment_storage(ctx: &Ctx, state: &Path) {
+    ctx.store(SandboxHost::native(HostConfig {
+        state_dir: state.to_path_buf(),
+        registry_dir: state.join("fixture-registry"),
+        cache_dir: state.join("fixture-cache"),
+        ..HostConfig::default()
+    }));
+    crate::native_storage::bind_fixture(ctx).await;
+}
+
 async fn open(ctx: &Ctx, state: &Path) -> EnrollmentServer {
+    bind_enrollment_storage(ctx, state).await;
+
     EnrollmentServer::open(
         ctx.clone(),
         state,
@@ -327,9 +339,14 @@ fn activation_receipt_requires_the_same_certificate_after_reconnect() {
             ..HostConfig::default()
         };
         ctx.store(SandboxHost::native(config));
-        ctx.store(NativeWorkloads::open(&root.0, ArtifactLimits::default()).unwrap());
         crate::pool::block_on(async {
             let enrollment = Arc::new(open(&ctx, &root.0.join("auth")).await);
+            let pair =
+                foundation_sandbox::native::storage::NativeDeploymentStore::from_ctx(&ctx).unwrap();
+            ctx.store(NativeWorkloads::new(
+                pair.cache_files().clone(),
+                ArtifactLimits::default(),
+            ));
             let first = test_certificate(&ctx, &enrollment).await;
             let other = test_certificate(&ctx, &enrollment).await;
             let shutdown = Arc::new(ShutdownSignal::new());

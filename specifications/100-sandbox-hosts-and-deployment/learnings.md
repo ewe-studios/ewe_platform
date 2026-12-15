@@ -1749,3 +1749,11 @@ The peak counts outstanding payload bytes. It excludes memory that the runtime u
 The test reads the staged file length before the source sends each chunk.
 The difference between bytes sent and bytes written never exceeds one chunk.
 The measurement covers the staging interface. It does not measure the memory of the whole process.
+
+## Native directory validation on 16 December 2026
+
+Use absolute paths to select host directories. Use relative paths inside an already scoped filesystem.
+Passing the host path again adds the same directory twice and prevents workload recovery.
+The registry records the identity and both canonical directories before the manager writes the directory bindings.
+A pending record permits recovery for that exact pair. A complete record requires both directory bindings.
+An older enrollment can have its own trusted identity. Replacing that identity can break existing client registrations.

@@ -85,6 +85,7 @@ pub fn host_config() -> HostConfig {
     HostConfig {
         state_dir: PathBuf::from("/state"),
         cache_dir: PathBuf::from("/cache"),
+        registry_dir: PathBuf::from("/registry"),
         slave_path: Some(PathBuf::from("/bin/agent_sandbox-x86_64")),
         firecracker_path: None,
         firecracker_net_path: None,

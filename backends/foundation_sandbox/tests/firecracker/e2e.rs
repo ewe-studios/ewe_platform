@@ -12,9 +12,9 @@ use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_core::env;
-use foundation_sandbox::native::artifacts::{ArtifactStore, sha256_hex};
+use foundation_sandbox::native::artifacts::{sha256_hex, ArtifactStore};
+use foundation_sandbox::native::firecracker::driver::{boot_args, FirecrackerDriver};
 use foundation_sandbox::native::firecracker::GuestNetworkConfig;
-use foundation_sandbox::native::firecracker::driver::{FirecrackerDriver, boot_args};
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::{
     ManagerConfig, MemoryRecordStore, RecordStore as _, SandboxHandle, SandboxManager,
@@ -26,7 +26,7 @@ use foundation_sandbox::shared::host::{
     ChildProcess, HostConfig, ProcessSpawner, ProcessSpec, SandboxHost,
 };
 use foundation_sandbox::shared::spec::{GuestArch, NetworkMode, RootFs, RootMode, SandboxSpec};
-use foundation_sandbox::shared::{BoxFuture, error::SandboxResult};
+use foundation_sandbox::shared::{error::SandboxResult, BoxFuture};
 
 /// A host that can run a microVM, or `None` with the reason.
 fn usable_host() -> Option<(Ctx, SandboxHost)> {
@@ -791,12 +791,10 @@ fn e2e_recover_surviving_guests_after_operator_exit() {
         .expect("request the first operator to exit");
     drop(input);
     assert!(helper.wait().expect("collect operator exit").success());
-    assert!(
-        cleanup
-            .0
-            .iter()
-            .all(|process| process.try_wait().expect("monitor status").is_none())
-    );
+    assert!(cleanup
+        .0
+        .iter()
+        .all(|process| process.try_wait().expect("monitor status").is_none()));
 
     let replacement = recovery_manager(&ctx, &host, store);
     crate::pool::block_on(replacement.restore()).expect("reconnect to both guests");
@@ -806,18 +804,14 @@ fn e2e_recover_surviving_guests_after_operator_exit() {
     assert_recovery_marker(&first);
     assert_recovery_marker(&second);
     crate::pool::block_on(first.stop()).expect("stop the selected guest");
-    assert!(
-        cleanup.0[0]
-            .try_wait()
-            .expect("first monitor status")
-            .is_some()
-    );
-    assert!(
-        cleanup.0[1]
-            .try_wait()
-            .expect("second monitor status")
-            .is_none()
-    );
+    assert!(cleanup.0[0]
+        .try_wait()
+        .expect("first monitor status")
+        .is_some());
+    assert!(cleanup.0[1]
+        .try_wait()
+        .expect("second monitor status")
+        .is_none());
     assert_recovery_marker(&second);
     crate::pool::block_on(second.stop()).expect("stop the second test guest");
 }
@@ -1354,12 +1348,10 @@ fn recovery_store(
     ctx: &Ctx,
     host: &SandboxHost,
 ) -> Arc<foundation_sandbox::native::record::FileRecordStore> {
-    use foundation_sandbox::native::{host::native_host_file_system, record::FileRecordStore};
-    let fs = native_host_file_system().expect("open the record filesystem");
-    Arc::new(
-        crate::pool::block_on(FileRecordStore::new(ctx, &fs, &host.config.state_dir))
-            .expect("open the operator record store"),
-    )
+    crate::pool::block_on(crate::native_storage::record_fixture(
+        ctx,
+        &host.config.state_dir,
+    ))
 }
 
 fn recovery_manager(

@@ -8,8 +8,8 @@
 use std::sync::Arc;
 
 use foundation_sandbox::native::images::ImageStore;
-use foundation_sandbox::shared::control::testing::{ScriptedSlave, SimDriver};
 use foundation_sandbox::shared::control::SandboxProvider;
+use foundation_sandbox::shared::control::testing::{ScriptedSlave, SimDriver};
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
@@ -27,6 +27,7 @@ fn fake_store(directory: &support::TempDir, executable: Option<&str>) -> ImageSt
     let config = HostConfig {
         state_dir: directory.path().join("state"),
         cache_dir: directory.path().join("cache"),
+        registry_dir: directory.path().join("registry"),
         slave_path: None,
         firecracker_path: None,
         firecracker_net_path: None,

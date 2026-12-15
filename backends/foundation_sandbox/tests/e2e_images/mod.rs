@@ -31,14 +31,14 @@ mod real {
     use foundation_deployment_docker::DockerClient;
     use foundation_sandbox::native::docker::api::DockerApi;
     use foundation_sandbox::native::firecracker::driver::FirecrackerDriver;
+    use foundation_sandbox::native::images::ImageStore;
+    use foundation_sandbox::native::images::build::BuildOptions;
     use foundation_sandbox::native::images::build::executor::{
         BuildEvent, BuildProgress, ImageBuilder,
     };
-    use foundation_sandbox::native::images::build::BuildOptions;
     use foundation_sandbox::native::images::import::{ImageImporter, ImageSource, ImportOptions};
     use foundation_sandbox::native::images::registry::RegistryOptions;
     use foundation_sandbox::native::images::sandboxfile::Sandboxfile;
-    use foundation_sandbox::native::images::ImageStore;
     use foundation_sandbox::shared::command::Command;
     use foundation_sandbox::shared::control::{
         ManagerConfig, MemoryRecordStore, SandboxHandle, SandboxManager, SandboxProvider,
@@ -174,7 +174,8 @@ mod real {
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, None);
         let options = ImportOptions {
@@ -283,7 +284,8 @@ mod real {
                     WORKDIR /opt/app\n\
                     ADD ./app /opt/app\n\
                     CMD [\"/bin/sh\", \"/opt/app/main.sh\"]\n";
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let image = build_file(&ctx, &host, &store, text, &directory, "e2e-build-app");
         assert_eq!(image, ImageRef::Tag("e2e-build-app".to_string()));
         let (stdout, code) = run_start_cmd(&ctx, &host, &store, "e2e-build-app");
@@ -311,7 +313,8 @@ mod real {
         let text = "FROM alpine:3.22\n\
                     ADD ./tool /usr/local/bin/tool\n\
                     CMD [\"/bin/sh\", \"-c\", \"stat -c '%u %a' /usr/local/bin/tool\"]\n";
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         build_file(&ctx, &host, &store, text, &directory, "e2e-build-owners");
         let (stdout, code) = run_start_cmd(&ctx, &host, &store, "e2e-build-owners");
         assert_eq!(stdout, "0 755\n");
@@ -341,7 +344,8 @@ mod real {
         let directory = super::temp_dir(&ctx, "build-network");
         let text = "FROM alpine:3.22\n\
                     RUN --network host wget -q -T 5 -O /dev/null http://127.0.0.1:9\n";
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = ImageImporter::new(
             ctx.clone(),
@@ -386,7 +390,8 @@ mod real {
                      RUN touch /a\n\
                      RUN touch /b\n\
                      CMD [\"/bin/sh\", \"-c\", \"ls /a /b\"]\n";
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         build_file(&ctx, &host, &store, first, &directory, "e2e-build-resume-1");
 
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
@@ -445,8 +450,14 @@ mod real {
         };
         let directory = crate::image_directory::TempDir::new("image-python");
         let mut image_host = host.clone();
-        Arc::make_mut(&mut image_host.config).cache_dir = directory.path().join("cache");
-        let store = ImageStore::new(ctx.clone(), image_host);
+        let config = Arc::make_mut(&mut image_host.config);
+        config.cache_dir = directory.path().join("cache");
+        config.state_dir = directory.path().join("state");
+        config.registry_dir = directory.path().join("registry");
+        let image_ctx = ctx.fork();
+        image_ctx.store(image_host);
+        let store = crate::pool::block_on(ImageStore::open(image_ctx))
+            .expect("open the private image store");
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, Some(docker));
         let options = ImportOptions {
@@ -488,7 +499,8 @@ mod real {
         if !build_owner_image(&ctx) {
             return;
         }
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, Some(docker));
         let options = ImportOptions {
@@ -529,8 +541,14 @@ mod real {
         let tar = directory.path().join("big.tar");
         make_sparse_tar(&tar, 64 * 1024 * 1024);
         let mut image_host = host.clone();
-        Arc::make_mut(&mut image_host.config).cache_dir = directory.path().join("cache");
-        let store = ImageStore::new(ctx.clone(), image_host);
+        let config = Arc::make_mut(&mut image_host.config);
+        config.cache_dir = directory.path().join("cache");
+        config.state_dir = directory.path().join("state");
+        config.registry_dir = directory.path().join("registry");
+        let image_ctx = ctx.fork();
+        image_ctx.store(image_host);
+        let store = crate::pool::block_on(ImageStore::open(image_ctx))
+            .expect("open the private image store");
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, None);
         let options = ImportOptions {
@@ -676,7 +694,8 @@ find / -xdev \
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, None);
         let options = ImportOptions {
@@ -689,7 +708,9 @@ find / -xdev \
         )) {
             Ok(report) => report,
             Err(error) => {
-                eprintln!("skip: the Docker Hub pull failed, perhaps the network is not available: {error}");
+                eprintln!(
+                    "skip: the Docker Hub pull failed, perhaps the network is not available: {error}"
+                );
                 return;
             }
         };
@@ -726,7 +747,8 @@ find / -xdev \
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control = manager(&ctx, &host, &store);
         let importer =
             importer(&ctx, &host, &store, control, None).with_registry(RegistryOptions {
@@ -877,7 +899,8 @@ find / -xdev \
         let Some(source) = registry_source() else {
             return;
         };
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control = manager(&ctx, &host, &store);
         let importer =
             importer(&ctx, &host, &store, control, Some(docker)).with_registry(RegistryOptions {
@@ -944,11 +967,11 @@ mod krun {
 
     use foundation_context::Ctx;
     use foundation_core::env;
-    use foundation_sandbox::native::images::build::executor::ImageBuilder;
+    use foundation_sandbox::native::images::ImageStore;
     use foundation_sandbox::native::images::build::BuildOptions;
+    use foundation_sandbox::native::images::build::executor::ImageBuilder;
     use foundation_sandbox::native::images::import::ImageImporter;
     use foundation_sandbox::native::images::sandboxfile::Sandboxfile;
-    use foundation_sandbox::native::images::ImageStore;
     use foundation_sandbox::native::libkrun::driver::LibkrunDriver;
     use foundation_sandbox::shared::control::{
         ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider,
@@ -1057,7 +1080,8 @@ mod krun {
         };
         let text =
             format!("FROM alpine:3.22\nRUN --network host wget -q -T 10 -O /dev/null {url}\n");
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host);
         let importer = ImageImporter::new(
             ctx.clone(),
@@ -1167,11 +1191,10 @@ fn e2e_build_network() {
     {
         real::build_network();
     }
-    #[cfg(not(any(
-        feature = "libkrun",
-        all(target_os = "linux", feature = "firecracker")
-    )))]
-    skip("this test needs a libkrun host with block support, or a Linux host with the firecracker feature");
+    #[cfg(not(any(feature = "libkrun", all(target_os = "linux", feature = "firecracker"))))]
+    skip(
+        "this test needs a libkrun host with block support, or a Linux host with the firecracker feature",
+    );
 }
 
 e2e_test!(

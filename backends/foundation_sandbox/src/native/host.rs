@@ -79,9 +79,10 @@ pub async fn local_manager_configured(
 ) -> SandboxResult<Arc<crate::shared::control::SandboxManager>> {
     #[cfg(all(unix, feature = "images"))]
     use crate::native::images::ImageStore;
-    use crate::native::record::FileRecordStore;
+    use crate::native::storage::NativeDeploymentManager;
     use crate::shared::control::SandboxManager;
     use crate::shared::driver::SandboxDriver;
+    use foundation_storage::DeploymentStore;
 
     let host = SandboxHost::from_ctx(ctx)?;
     let order = if config.only_driver.is_some() {
@@ -135,10 +136,9 @@ pub async fn local_manager_configured(
     if let Some(driver) = ctx.get::<crate::native::host_slave::HostSlaveDriver>() {
         drivers.push(driver);
     }
-    let files = ctx
-        .get::<FoundationNativeFs>()
-        .ok_or(SandboxError::HostNotConfigured)?;
-    let store = FileRecordStore::new(ctx, &files, &host.config.state_dir).await?;
+    let store = NativeDeploymentManager::from_ctx(ctx)?.open().await?;
+    let records = Arc::clone(store.repository());
+    ctx.store(store);
     if let Some(driver) = config.only_driver {
         if !drivers.iter().any(|registered| registered.id() == driver) {
             return Err(SandboxError::DriverUnavailable {
@@ -152,13 +152,13 @@ pub async fn local_manager_configured(
         ctx.clone(),
         drivers,
         host.connector.clone(),
-        Arc::new(store),
+        records,
         config,
     );
     // A local `run --image` needs the image store to resolve the reference
     // (feature 13, section 6.5).
     #[cfg(all(unix, feature = "images"))]
-    let manager = manager.with_image_resolver(Arc::new(ImageStore::new(ctx.clone(), host.clone())));
+    let manager = manager.with_image_resolver(Arc::new(ImageStore::open(ctx.clone()).await?));
     Ok(Arc::new(manager))
 }
 
@@ -855,6 +855,9 @@ impl SandboxPaths {
                 installed_path(root.join("state"), legacy_state, |dir| {
                     is_directory(fs, &dir.join("records"))
                         || is_directory(fs, &dir.join("sandbox-enrollment"))
+                        || fs
+                            .stat(&dir.join(".native-storage-state.toml").to_string_lossy())
+                            .is_ok()
                 })
             });
         let cache = path("EWE_SANDBOX_CACHE_DIR")
@@ -931,6 +934,7 @@ impl HostConfig {
     /// | Field | Sources |
     /// |---|---|
     /// | `state_dir` | `EWE_SANDBOX_STATE_DIR`; existing state; `config/ewe_sandbox/state` under the home directory |
+    /// | `registry_dir` | `EWE_SANDBOX_REGISTRY_DIR`; the configured local registry |
     /// | `cache_dir` | `EWE_SANDBOX_CACHE_DIR`; existing cache; `config/ewe_sandbox/cache` under the home directory |
     /// | `slave_path` | `EWE_SANDBOX_SLAVE`; managed guest; legacy guest; `<exe_dir>/agent_sandbox-<guest_arch>` |
     /// | `firecracker_path` | `EWE_FIRECRACKER`; managed runtime; `firecracker` on `PATH` |
@@ -944,6 +948,7 @@ impl HostConfig {
         let SandboxPaths {
             state: state_dir,
             cache: cache_dir,
+            registry: registry_dir,
             ..
         } = SandboxPaths::discover(fs, &env);
         let arch = GuestArch::host();
@@ -1000,6 +1005,7 @@ impl HostConfig {
         Self {
             state_dir,
             cache_dir,
+            registry_dir,
             slave_path: Some(slave_path),
             firecracker_path,
             firecracker_net_path,

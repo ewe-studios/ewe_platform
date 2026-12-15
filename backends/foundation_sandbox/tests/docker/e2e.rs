@@ -21,7 +21,6 @@ use foundation_deployment_docker::DockerClient;
 use foundation_sandbox::native::docker::driver::{
     container_name, DockerDriver, DockerDriverConfig, DockerLink, SlaveMode,
 };
-use foundation_sandbox::native::record::FileRecordStore;
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::container::ContainerStatus;
 use foundation_sandbox::shared::control::{
@@ -438,14 +437,10 @@ fn e2e_docker_restore() {
     if skip_without_images(&[&image()]) {
         return;
     }
-    let store = Arc::new(
-        foundation_core::valtron::block_on_future_scoped(FileRecordStore::new(
-            &ctx,
-            &foundation_sandbox::native::host::native_host_file_system().unwrap(),
-            &host.config.state_dir,
-        ))
-        .expect("the record store"),
-    );
+    let store = crate::pool::block_on(crate::native_storage::record_fixture(
+        &ctx,
+        &host.config.state_dir,
+    ));
     let first: Arc<dyn foundation_sandbox::shared::control::RecordStore> = store.clone();
     let manager_one = manager(&ctx, &host, SlaveMode::Main, first, DropPolicy::Detach);
     let sandbox = crate::pool::block_on(manager_one.create(e2e_spec(&image(), default_network())))

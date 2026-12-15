@@ -8,6 +8,50 @@ use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
 
 use super::support;
 
+/// See the [native storage guide](../../docs/guides/how-to-migrate-native-storage.md).
+#[cfg(feature = "artifacts")]
+#[test]
+fn image_and_artifact_caches_require_the_configured_native_pair() {
+    use foundation_sandbox::native::{artifacts::ArtifactStore, images::ImageStore};
+
+    let dir = support::TempDir::new("bound-cache");
+    let host = support::host(&dir, Default::default());
+    let ctx = crate::control::support::ctx(93).0;
+    support::inject_files(&ctx, &dir);
+    ctx.store(host.clone());
+    let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+        .expect("bind the empty native storage pair");
+    crate::pool::block_on(store.initialize()).expect("initialize the bound cache");
+
+    let artifact = crate::pool::block_on(ArtifactStore::for_host(ctx.clone()))
+        .expect("select the same bound cache");
+    assert_eq!(
+        artifact.cache_dir(),
+        host.config.cache_dir.canonicalize().unwrap()
+    );
+    assert!(artifact.cache_dir().join("images/store").is_dir());
+
+    let mut foreign = host;
+    let foreign_cache = dir.path().join("foreign-cache");
+    std::fs::create_dir(&foreign_cache).expect("create the unbound alternate cache");
+    std::fs::write(foreign_cache.join("receipt"), b"preserve").unwrap();
+    let image_root = artifact.cache_dir().join("images/store");
+    std::fs::remove_dir(&image_root).expect("remove the empty image directory");
+    std::os::unix::fs::symlink(&foreign_cache, &image_root)
+        .expect("substitute the image directory");
+    assert!(crate::pool::block_on(store.list()).is_err());
+    std::sync::Arc::make_mut(&mut foreign.config).cache_dir = foreign_cache.clone();
+    let reopened = ctx.fork();
+    reopened.store(foreign);
+    assert!(crate::pool::block_on(ImageStore::open(reopened.clone())).is_err());
+    assert!(crate::pool::block_on(ArtifactStore::for_host(reopened)).is_err());
+    assert_eq!(
+        std::fs::read(foreign_cache.join("receipt")).unwrap(),
+        b"preserve"
+    );
+    assert!(!foreign_cache.join("images").exists());
+}
+
 #[test]
 fn manifest_roundtrip() {
     let manifest = support::manifest(GuestArch::host());
