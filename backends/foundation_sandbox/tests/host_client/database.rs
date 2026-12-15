@@ -5,7 +5,8 @@ use std::sync::Arc;
 use foundation_context::Ctx;
 use foundation_db::SqliteDoSql;
 use foundation_sandbox::host_client::{
-    DatabaseHostCredentials, DatabaseHostRegistry, HostCredentials, HostRegistry,
+    DatabaseHostCredentials, DatabaseHostRegistry, HostCredentialStore, HostCredentials,
+    HostRegistry,
 };
 use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::Secret;

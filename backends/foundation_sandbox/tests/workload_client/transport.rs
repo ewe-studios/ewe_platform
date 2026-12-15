@@ -126,6 +126,7 @@ impl HostTransport for Transport {
             probe: ProbeResponse {
                 reports: vec![Receiver::report()],
                 host_identity: Some(identity),
+                personal_host: None,
                 guest_arch: self.arch,
             },
             provider: self.receiver.clone(),

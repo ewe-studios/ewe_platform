@@ -22,8 +22,9 @@ fn binding(env: &Env, name: &str) -> worker::Result<String> {
 
 fn host(env: &Env) -> worker::Result<PersonalHostKey> {
     PersonalHostKey::new(
-        &binding(env, "EWE_SANDBOX_HOST_NAME")?,
+        &binding(env, "EWE_SANDBOX_ACCOUNT_ID")?,
         &binding(env, "EWE_SANDBOX_OWNER_EMAIL")?,
+        &binding(env, "EWE_SANDBOX_HOST_NAME")?,
     )
     .map_err(|_| worker::Error::RustError("invalid personal host bindings".into()))
 }
@@ -106,6 +107,10 @@ impl PersonalGrantObject {
         let Some(user) = req.headers().get(VERIFIED_USER)? else {
             return Response::error("missing verified owner", 403);
         };
+        let owner = host(&self.env)?;
+        if !user.eq_ignore_ascii_case(owner.owner()) {
+            return Response::error("only the personal Worker owner can grant access", 403);
+        }
         let Ok(bytes) = super::read_bounded_body(&mut req, limit).await else {
             return Response::error("invalid grant payload", 400);
         };
@@ -117,7 +122,7 @@ impl PersonalGrantObject {
             return Response::error("configure the scoped policy credential", 503);
         };
         let client = PersonalPolicyClient {
-            account: &binding(&self.env, "EWE_SANDBOX_GRANT_ACCOUNT")?,
+            account: owner.account(),
             application: &binding(&self.env, "EWE_SANDBOX_ACCESS_APPLICATION")?,
             audience: &binding(&self.env, "EWE_SANDBOX_ACCESS_AUDIENCE")?,
             worker_tag: &binding(&self.env, "EWE_SANDBOX_GRANT_WORKER_TAG")?,
@@ -128,7 +133,7 @@ impl PersonalGrantObject {
         };
         match self
             .coordinator
-            .grant(&host(&self.env)?, &user, &grant.email, &client)
+            .grant(&owner, &user, &grant.email, &client)
             .await
         {
             Ok(()) => Response::from_json(&grant),

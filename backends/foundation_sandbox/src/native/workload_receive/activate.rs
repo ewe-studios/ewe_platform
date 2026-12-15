@@ -262,6 +262,7 @@ impl NativeWorkloads {
                 target.confirm(&ProbeResponse {
                     reports: control.probe().await?,
                     host_identity: None,
+                    personal_host: None,
                     guest_arch: Some(guest_arch),
                 })?;
                 if existing

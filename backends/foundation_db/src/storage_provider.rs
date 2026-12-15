@@ -35,8 +35,8 @@ use crate::wasm::wasm_storage::{D1WasmStorage, KVWasmStorage, R2WasmStorage};
 use crate::core::errors::StorageError;
 use crate::core::errors::StorageResult;
 use crate::core::storage_provider::{
-    AsyncListStream, AsyncQueryStream, BlobStore, DataValue, KeyValueStore, QueryStore,
-    RateLimiterStore,
+    AsyncListStream, AsyncQueryStream, BlobListStream, BlobPutCondition, BlobRange, BlobStore,
+    BlobStream, DataValue, KeyValueStore, QueryStore, RateLimiterStore,
 };
 
 /// The [`Ctx`] a SQL backend reads its clock from, with a `Debug` impl.
@@ -107,6 +107,8 @@ pub enum StorageBackend {
 /// Unified storage provider that wraps all backends.
 pub struct StorageProvider {
     inner: StorageProviderInner,
+    #[cfg(feature = "test-hooks")]
+    test_blobs: Option<Box<dyn BlobStore>>,
 }
 
 enum StorageProviderInner {
@@ -138,6 +140,29 @@ impl Default for StorageProvider {
 }
 
 impl StorageProvider {
+    fn from_inner(inner: StorageProviderInner) -> Self {
+        Self {
+            inner,
+            #[cfg(feature = "test-hooks")]
+            test_blobs: None,
+        }
+    }
+
+    /// Use an instrumented blob store for provider contract tests.
+    #[cfg(feature = "test-hooks")]
+    #[must_use]
+    pub fn with_blob_store(mut self, store: impl BlobStore + 'static) -> Self {
+        self.test_blobs = Some(Box::new(store));
+        self
+    }
+
+    /// Wrap a configured native R2 store without reading process settings.
+    #[cfg(all(feature = "r2", not(target_family = "wasm")))]
+    #[must_use]
+    pub fn from_r2(store: R2Store) -> Self {
+        Self::from_inner(StorageProviderInner::R2(store))
+    }
+
     /// Create a new storage provider with the specified backend.
     ///
     /// # Errors
@@ -160,24 +185,22 @@ impl StorageProvider {
             StorageBackend::Turso { url, ctx } => {
                 let storage = TursoStorage::new(&url, ctx.0).await?;
                 storage.init_schema().await?;
-                Ok(Self {
-                    inner: StorageProviderInner::Turso(Box::new(storage)),
-                })
+                Ok(Self::from_inner(StorageProviderInner::Turso(Box::new(
+                    storage,
+                ))))
             }
             #[cfg(all(feature = "libsql-local", not(target_family = "wasm")))]
             StorageBackend::Libsql { url, ctx } => {
                 let storage = LibsqlStore::new_kv(&url, None, ctx.0).await?;
                 storage.init_kv().await?;
-                Ok(Self {
-                    inner: StorageProviderInner::Libsql(Box::new(storage)),
-                })
+                Ok(Self::from_inner(StorageProviderInner::Libsql(Box::new(
+                    storage,
+                ))))
             }
             #[cfg(all(feature = "d1", not(target_family = "wasm")))]
             StorageBackend::D1 => {
                 let storage = D1Store::from_env()?;
-                Ok(Self {
-                    inner: StorageProviderInner::D1(storage),
-                })
+                Ok(Self::from_inner(StorageProviderInner::D1(storage)))
             }
             #[cfg(all(feature = "r2", not(target_family = "wasm")))]
             StorageBackend::R2 { bucket } => {
@@ -191,51 +214,37 @@ impl StorageProvider {
                         "blobs",
                     )
                 };
-                Ok(Self {
-                    inner: StorageProviderInner::R2(storage),
-                })
+                Ok(Self::from_r2(storage))
             }
             #[cfg(json_file_backend)]
             StorageBackend::JsonFile { path } => {
                 let storage = JsonFileStorage::new(&path)?;
-                Ok(Self {
-                    inner: StorageProviderInner::JsonFile(storage),
-                })
+                Ok(Self::from_inner(StorageProviderInner::JsonFile(storage)))
             }
             StorageBackend::Memory => {
                 let storage = MemoryStorage::new();
-                Ok(Self {
-                    inner: StorageProviderInner::Memory(storage),
-                })
+                Ok(Self::from_inner(StorageProviderInner::Memory(storage)))
             }
             StorageBackend::MemoryJson => {
                 let storage = MemoryJsonStore::new();
-                Ok(Self {
-                    inner: StorageProviderInner::MemoryJson(storage),
-                })
+                Ok(Self::from_inner(StorageProviderInner::MemoryJson(storage)))
             }
             #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
             StorageBackend::D1Wasm { db, table_prefix } => {
                 let storage = D1WasmStorage::new(db, &table_prefix);
                 // Schema init is the caller's responsibility — the Workers
                 // entry point drives `init_schema_async` with `.await`.
-                Ok(Self {
-                    inner: StorageProviderInner::D1Wasm(storage),
-                })
+                Ok(Self::from_inner(StorageProviderInner::D1Wasm(storage)))
             }
             #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
             StorageBackend::R2Wasm { bucket, prefix } => {
                 let storage = R2WasmStorage::new(bucket, &prefix);
-                Ok(Self {
-                    inner: StorageProviderInner::R2Wasm(storage),
-                })
+                Ok(Self::from_inner(StorageProviderInner::R2Wasm(storage)))
             }
             #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
             StorageBackend::KVWasm { kv, prefix } => {
                 let storage = KVWasmStorage::new(kv, &prefix);
-                Ok(Self {
-                    inner: StorageProviderInner::KVWasm(storage),
-                })
+                Ok(Self::from_inner(StorageProviderInner::KVWasm(storage)))
             }
         }
     }
@@ -243,17 +252,13 @@ impl StorageProvider {
     /// Create an in-memory byte-buffer storage provider.
     #[must_use]
     pub fn memory() -> Self {
-        Self {
-            inner: StorageProviderInner::Memory(MemoryStorage::new()),
-        }
+        Self::from_inner(StorageProviderInner::Memory(MemoryStorage::new()))
     }
 
     /// Create an in-memory JSON storage provider (inspectable).
     #[must_use]
     pub fn memory_json() -> Self {
-        Self {
-            inner: StorageProviderInner::MemoryJson(MemoryJsonStore::new()),
-        }
+        Self::from_inner(StorageProviderInner::MemoryJson(MemoryJsonStore::new()))
     }
 
     /// Create a JSON file storage provider (native and WASI targets).
@@ -264,9 +269,7 @@ impl StorageProvider {
     #[cfg(json_file_backend)]
     pub fn json_file<P: AsRef<std::path::Path>>(path: P) -> StorageResult<Self> {
         let storage = JsonFileStorage::new(path)?;
-        Ok(Self {
-            inner: StorageProviderInner::JsonFile(storage),
-        })
+        Ok(Self::from_inner(StorageProviderInner::JsonFile(storage)))
     }
     /// Initialize the D1-backed key-value schema (creates the `kv_store`
     /// table if it does not exist). Must be called once before any
@@ -788,97 +791,94 @@ impl RateLimiterStore for StorageProvider {
     }
 }
 
+impl StorageProvider {
+    // Select the same backend for every blob operation, including its overrides.
+    fn blob_store(&self) -> &dyn BlobStore {
+        #[cfg(feature = "test-hooks")]
+        if let Some(store) = &self.test_blobs {
+            return store.as_ref();
+        }
+        match &self.inner {
+            #[cfg(all(feature = "turso", not(target_family = "wasm")))]
+            StorageProviderInner::Turso(storage) => storage.as_ref(),
+            #[cfg(all(feature = "libsql-local", not(target_family = "wasm")))]
+            StorageProviderInner::Libsql(storage) => storage.as_ref(),
+            #[cfg(json_file_backend)]
+            StorageProviderInner::JsonFile(storage) => storage,
+            StorageProviderInner::Memory(storage) => storage,
+            StorageProviderInner::MemoryJson(storage) => storage,
+            #[cfg(all(feature = "d1", not(target_family = "wasm")))]
+            StorageProviderInner::D1(storage) => storage,
+            #[cfg(all(feature = "r2", not(target_family = "wasm")))]
+            StorageProviderInner::R2(storage) => storage,
+            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
+            StorageProviderInner::D1Wasm(storage) => storage,
+            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
+            StorageProviderInner::R2Wasm(storage) => storage,
+            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
+            StorageProviderInner::KVWasm(storage) => storage,
+        }
+    }
+}
+
 #[async_trait::async_trait]
 impl BlobStore for StorageProvider {
     async fn put_blob(&self, key: &str, data: &[u8]) -> StorageResult<()> {
-        match &self.inner {
-            #[cfg(all(feature = "turso", not(target_family = "wasm")))]
-            StorageProviderInner::Turso(storage) => storage.put_blob(key, data).await,
-            #[cfg(all(feature = "libsql-local", not(target_family = "wasm")))]
-            StorageProviderInner::Libsql(storage) => storage.put_blob(key, data).await,
-            #[cfg(json_file_backend)]
-            StorageProviderInner::JsonFile(storage) => storage.put_blob(key, data).await,
-            StorageProviderInner::Memory(storage) => storage.put_blob(key, data).await,
-            StorageProviderInner::MemoryJson(storage) => storage.put_blob(key, data).await,
-            #[cfg(all(feature = "d1", not(target_family = "wasm")))]
-            StorageProviderInner::D1(storage) => storage.put_blob(key, data).await,
-            #[cfg(all(feature = "r2", not(target_family = "wasm")))]
-            StorageProviderInner::R2(storage) => storage.put_blob(key, data).await,
-            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
-            StorageProviderInner::D1Wasm(storage) => storage.put_blob(key, data).await,
-            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
-            StorageProviderInner::R2Wasm(storage) => storage.put_blob(key, data).await,
-            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
-            StorageProviderInner::KVWasm(storage) => storage.put_blob(key, data).await,
-        }
+        self.blob_store().put_blob(key, data).await
     }
 
     async fn get_blob(&self, key: &str) -> StorageResult<Option<Vec<u8>>> {
-        match &self.inner {
-            #[cfg(all(feature = "turso", not(target_family = "wasm")))]
-            StorageProviderInner::Turso(storage) => storage.get_blob(key).await,
-            #[cfg(all(feature = "libsql-local", not(target_family = "wasm")))]
-            StorageProviderInner::Libsql(storage) => storage.get_blob(key).await,
-            #[cfg(json_file_backend)]
-            StorageProviderInner::JsonFile(storage) => storage.get_blob(key).await,
-            StorageProviderInner::Memory(storage) => storage.get_blob(key).await,
-            StorageProviderInner::MemoryJson(storage) => storage.get_blob(key).await,
-            #[cfg(all(feature = "d1", not(target_family = "wasm")))]
-            StorageProviderInner::D1(storage) => storage.get_blob(key).await,
-            #[cfg(all(feature = "r2", not(target_family = "wasm")))]
-            StorageProviderInner::R2(storage) => storage.get_blob(key).await,
-            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
-            StorageProviderInner::D1Wasm(storage) => storage.get_blob(key).await,
-            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
-            StorageProviderInner::R2Wasm(storage) => storage.get_blob(key).await,
-            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
-            StorageProviderInner::KVWasm(storage) => storage.get_blob(key).await,
-        }
+        self.blob_store().get_blob(key).await
     }
 
     async fn delete_blob(&self, key: &str) -> StorageResult<()> {
-        match &self.inner {
-            #[cfg(all(feature = "turso", not(target_family = "wasm")))]
-            StorageProviderInner::Turso(storage) => storage.delete_blob(key).await,
-            #[cfg(all(feature = "libsql-local", not(target_family = "wasm")))]
-            StorageProviderInner::Libsql(storage) => storage.delete_blob(key).await,
-            #[cfg(json_file_backend)]
-            StorageProviderInner::JsonFile(storage) => storage.delete_blob(key).await,
-            StorageProviderInner::Memory(storage) => storage.delete_blob(key).await,
-            StorageProviderInner::MemoryJson(storage) => storage.delete_blob(key).await,
-            #[cfg(all(feature = "d1", not(target_family = "wasm")))]
-            StorageProviderInner::D1(storage) => storage.delete_blob(key).await,
-            #[cfg(all(feature = "r2", not(target_family = "wasm")))]
-            StorageProviderInner::R2(storage) => storage.delete_blob(key).await,
-            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
-            StorageProviderInner::D1Wasm(storage) => storage.delete_blob(key).await,
-            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
-            StorageProviderInner::R2Wasm(storage) => storage.delete_blob(key).await,
-            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
-            StorageProviderInner::KVWasm(storage) => storage.delete_blob(key).await,
-        }
+        self.blob_store().delete_blob(key).await
     }
 
     async fn blob_exists(&self, key: &str) -> StorageResult<bool> {
-        match &self.inner {
-            #[cfg(all(feature = "turso", not(target_family = "wasm")))]
-            StorageProviderInner::Turso(storage) => storage.blob_exists(key).await,
-            #[cfg(all(feature = "libsql-local", not(target_family = "wasm")))]
-            StorageProviderInner::Libsql(storage) => storage.blob_exists(key).await,
-            #[cfg(json_file_backend)]
-            StorageProviderInner::JsonFile(storage) => storage.blob_exists(key).await,
-            StorageProviderInner::Memory(storage) => storage.blob_exists(key).await,
-            StorageProviderInner::MemoryJson(storage) => storage.blob_exists(key).await,
-            #[cfg(all(feature = "d1", not(target_family = "wasm")))]
-            StorageProviderInner::D1(storage) => storage.blob_exists(key).await,
-            #[cfg(all(feature = "r2", not(target_family = "wasm")))]
-            StorageProviderInner::R2(storage) => storage.blob_exists(key).await,
-            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
-            StorageProviderInner::D1Wasm(storage) => storage.blob_exists(key).await,
-            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
-            StorageProviderInner::R2Wasm(storage) => storage.blob_exists(key).await,
-            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
-            StorageProviderInner::KVWasm(storage) => storage.blob_exists(key).await,
-        }
+        self.blob_store().blob_exists(key).await
+    }
+
+    async fn blob_etag(&self, key: &str) -> StorageResult<Option<String>> {
+        self.blob_store().blob_etag(key).await
+    }
+
+    async fn put_blob_conditionally(
+        &self,
+        key: &str,
+        data: &[u8],
+        condition: BlobPutCondition,
+    ) -> StorageResult<()> {
+        self.blob_store()
+            .put_blob_conditionally(key, data, condition)
+            .await
+    }
+
+    async fn put_blob_stream(
+        &self,
+        key: &str,
+        length: Option<u64>,
+        chunks: BlobStream,
+    ) -> StorageResult<()> {
+        self.blob_store().put_blob_stream(key, length, chunks).await
+    }
+
+    async fn get_blob_stream(&self, key: &str) -> StorageResult<BlobStream> {
+        self.blob_store().get_blob_stream(key).await
+    }
+
+    async fn get_blob_range(&self, key: &str, range: BlobRange) -> StorageResult<BlobStream> {
+        self.blob_store().get_blob_range(key, range).await
+    }
+
+    async fn list_blobs_after(
+        &self,
+        prefix: &str,
+        start_after: Option<&str>,
+        limit: Option<usize>,
+    ) -> StorageResult<BlobListStream> {
+        self.blob_store()
+            .list_blobs_after(prefix, start_after, limit)
+            .await
     }
 }

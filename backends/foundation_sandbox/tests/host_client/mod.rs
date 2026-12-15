@@ -61,16 +61,48 @@ mod database;
 #[test]
 fn personal_identity_hashes_versioned_fields_and_checks_persisted_values() {
     use foundation_sandbox::shared::personal_host::PersonalHostKey;
-    let alice = PersonalHostKey::new("Personal", "Alice@example.test").unwrap();
-    let bob = PersonalHostKey::new("personal", "bob@example.test").unwrap();
+    let alice = PersonalHostKey::new(
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "Alice@example.test",
+        "Personal",
+    )
+    .unwrap();
+    let bob = PersonalHostKey::new(
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bob@example.test",
+        "personal",
+    )
+    .unwrap();
+    let other_account = PersonalHostKey::new(
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "alice@example.test",
+        "personal",
+    )
+    .unwrap();
+    let other_plane = PersonalHostKey::new(
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "alice@example.test",
+        "prod",
+    )
+    .unwrap();
     assert_ne!(alice.digest(), bob.digest());
+    assert_ne!(alice.digest(), other_account.digest());
+    assert_ne!(alice.digest(), other_plane.digest());
+    assert_eq!(alice.account(), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     assert_eq!(
         alice.digest(),
-        "b736ab1c408ea7a2801aaf30c2ea00ce68533d9a779db78fbefa025688ca4038"
+        "e25cd20b2d069d7d78e9242a7402d1dfd42ab96da68877c3629d32f310f3348a"
     );
     assert_eq!(
         serde_json::from_value::<PersonalHostKey>(serde_json::to_value(&alice).unwrap()).unwrap(),
         alice
     );
-    assert!(serde_json::from_str::<PersonalHostKey>(r#"{"name":"local","owner":"*"}"#).is_err());
+    let mut previous = serde_json::to_value(&alice).unwrap();
+    previous["version"] = serde_json::json!(1);
+    assert!(serde_json::from_value::<PersonalHostKey>(previous).is_err());
+    assert!(PersonalHostKey::new("unverified", "alice@example.test", "personal").is_err());
+    assert!(serde_json::from_str::<PersonalHostKey>(
+        r#"{"name":"personal","owner":"alice@example.test"}"#
+    )
+    .is_err());
 }

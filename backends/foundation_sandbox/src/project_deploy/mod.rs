@@ -10,6 +10,9 @@ pub use database::DatabaseRegistry;
 mod files;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
+pub mod storage;
+
+#[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
 pub use files::{DeploymentFileLocks, FileRegistry};
 #[cfg(all(
     not(target_family = "wasm"),

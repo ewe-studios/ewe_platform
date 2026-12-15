@@ -1,27 +1,33 @@
 //! Provision a personal Worker from a project plan and its prepared modules.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::shared::personal_host::PersonalHostKey;
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::generated_api::PersonalAccessApplication;
+use foundation_deployment_cloudflare::deploy::wrangler::{
+    prepare_wrangler_output, WranglerOutputLimits,
+};
 use foundation_deployment_cloudflare::deploy::{
     validate, Binding, ContainerImage, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
-    PreparedWorkerBundle, SecretSource, SecretStore,
+    SecretSource, SecretStore,
 };
 use foundation_deployment_docker::client::DockerClient;
-use foundation_nativeapis::shared::vfs::AsyncVfsFileSystem;
+use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_netio::DynNetClient;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
-use super::{ensure_dir, DeploymentFileLocks, FileRegistry, REGISTRY};
+use super::{ensure_dir, FileRegistry, REGISTRY};
 use crate::host_client::HOST_IDENTITY_BINDING;
 use crate::native::deploy::{
     cloudflare_project_host, worker_host_identity, CloudflareAccount, CloudflareDeploymentError,
 };
-use crate::project_deploy::{DeploymentKey, RegistryError};
-use crate::shared::limits::SandboxLimits;
+use crate::project_deploy::{
+    storage::{DeploymentManager, DeploymentStore, DeploymentStoreProvider},
+    DeploymentKey, RegistryError,
+};
+use crate::shared::{ids::SandboxId, limits::SandboxLimits};
 
 const RECEIPT_FILE: &str = "personal.toml";
 
@@ -29,8 +35,8 @@ const RECEIPT_FILE: &str = "personal.toml";
 pub struct PersonalWorkerRequest<'a> {
     /// Local project and deployment alias.
     pub key: &'a DeploymentKey,
-    /// Exact owner email when Cloudflare Access is on.
-    pub email: Option<&'a str>,
+    /// Immutable identity in both authentication modes.
+    pub host: &'a PersonalHostKey,
     /// Protect the deployment with Cloudflare Access.
     pub with_cf_access: bool,
     /// An endpoint already saved under this alias on this client, if present.
@@ -41,8 +47,8 @@ pub struct PersonalWorkerRequest<'a> {
     pub account: CloudflareAccount,
     /// Project-owned plan. The operation assigns isolated resource names.
     pub plan: DeploymentPlan,
-    /// Completed Worker bundle with the Access gate.
-    pub bundle: PreparedWorkerBundle,
+    /// Verified path to the prepared Worker upload in the project.
+    pub worker_upload: PathBuf,
     /// Project secret resolver.
     pub secrets: Arc<dyn SecretStore>,
     /// Docker Engine that holds the prepared guest image.
@@ -68,43 +74,23 @@ pub enum PersonalWorkerError {
 }
 
 #[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 struct PersonalRecord {
-    /// The Access identity. It is absent when the deployment uses the token.
-    #[serde(default)]
-    host: Option<PersonalHostKey>,
+    host: PersonalHostKey,
     key: DeploymentKey,
-    account: String,
     team: String,
+    with_cf_access: bool,
     worker_name: String,
     worker_tag: Option<String>,
     access: Option<PersonalAccessApplication>,
     managed_policy_id: Option<String>,
 }
 
-/// The receipt directory for the selected identity.
-///
-/// With Access the key is `(control plane, email)`. Without Access the key is
-/// the account and the deployment key, because the token controls access.
-fn identity_digest(key: &DeploymentKey, account: &str, owner: Option<&PersonalHostKey>) -> String {
-    owner.map_or_else(
-        || {
-            let mut digest = Sha256::new();
-            digest.update(b"ewe-sandbox-personal-token-v1");
-            for field in [account, key.project(), key.name()] {
-                digest.update((field.len() as u64).to_be_bytes());
-                digest.update(field.as_bytes());
-            }
-            format!("{:x}", digest.finalize())
-        },
-        PersonalHostKey::digest,
-    )
+fn record_directory(owner: &PersonalHostKey) -> String {
+    format!("{REGISTRY}/{}", owner.digest())
 }
 
-fn record_directory(key: &DeploymentKey, account: &str, owner: Option<&PersonalHostKey>) -> String {
-    format!("{REGISTRY}/{}", identity_digest(key, account, owner))
-}
-
-impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
+impl FileRegistry<NativeFs> {
     /// Provision or update one reserved personal Worker and return its Access endpoint.
     ///
     /// The caller authenticates and registers this endpoint after the provider check.
@@ -122,103 +108,24 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
     ) -> Result<String, PersonalWorkerError> {
         let PersonalWorkerRequest {
             key,
-            email,
+            host: owner,
             with_cf_access,
             expected_endpoint,
             team,
             account,
             mut plan,
-            bundle,
+            worker_upload,
             secrets,
             engine,
             http,
             limits,
         } = request;
-        validate_personal_inputs(with_cf_access, email, team, &account.id, &plan)?;
-        let _lock = self.lock(key).await?;
-        let owner = if with_cf_access {
-            let email =
-                email.ok_or_else(|| invalid("--with-cf-access needs an exact owner email"))?;
-            Some(
-                PersonalHostKey::new(key.name(), email)
-                    .map_err(|_| invalid("the personal host identity is invalid"))?,
-            )
-        } else {
-            None
-        };
-        let directory = record_directory(key, &account.id, owner.as_ref());
-        ensure_dir(&self.storage.files, &directory).await?;
-        let mut record = self
-            .reserve_personal_worker(
-                key,
-                owner.as_ref(),
-                &account.id,
-                team,
-                expected_endpoint,
-                &directory,
-            )
-            .await?;
-        plan.worker.name.clone_from(&record.worker_name);
-        let [container] = plan.containers.as_mut_slice() else {
+        if owner.account() != account.id || owner.name() != key.name() {
             return Err(invalid(
-                "a personal Worker plan must name one sandbox container",
-            ));
-        };
-        container.name.clone_from(&record.worker_name);
-        let ContainerImage::LocalImage(image) = &container.image else {
-            return Err(invalid("the personal Worker needs a prepared Docker image"));
-        };
-        let verify_http = http.clone();
-        let host = cloudflare_project_host(engine, http, account, &record.worker_name, image)
-            .await
-            .map_err(Box::new)?;
-        if expected_endpoint.is_some_and(|expected| expected != host.worker_url) {
-            return Err(invalid(
-                "this client alias belongs to a different control plane",
+                "the selected account or plane differs from the personal identity",
             ));
         }
-        add_deployment_identity(&mut plan, &record, &host.worker_url, with_cf_access);
-
-        let access = if with_cf_access {
-            let observed = host.api.worker_tag(&record.worker_name).await?;
-            let tag = match (&record.worker_tag, observed) {
-                (Some(saved), Some(current)) if saved == &current => current,
-                (Some(_), _) => return Err(invalid("the saved Worker identity changed")),
-                (None, Some(_)) => {
-                    return Err(invalid(
-                        "the provider name exists without a verified Worker receipt",
-                    ))
-                }
-                (None, None) => host.api.stage_personal_worker(ctx, &plan, &bundle).await?,
-            };
-            if record.worker_tag.is_none() {
-                record.worker_tag = Some(tag.clone());
-                self.storage
-                    .write_file(&directory, RECEIPT_FILE, &record)
-                    .await?;
-            }
-
-            let email = email.ok_or_else(|| invalid("--with-cf-access needs an exact email"))?;
-            let (access, policy) = self
-                .access_for_worker(&host.api, &directory, &mut record, &tag, email)
-                .await?;
-            set_plain_binding(
-                &mut plan,
-                "EWE_SANDBOX_ACCESS_APPLICATION",
-                access.app_id.clone(),
-            );
-            for (name, value) in [
-                ("EWE_SANDBOX_GRANT_ACCOUNT", record.account.clone()),
-                ("EWE_SANDBOX_GRANT_WORKER_TAG", tag.clone()),
-                ("EWE_SANDBOX_GRANT_POLICY", policy),
-            ] {
-                set_plain_binding(&mut plan, name, value);
-            }
-            plan = host.api.personal_plan(plan, team, &access).await?;
-            Some(access)
-        } else {
-            None
-        };
+        validate_personal_inputs(with_cf_access, owner.owner(), team, &plan)?;
         let control_token = if with_cf_access {
             None
         } else {
@@ -230,6 +137,123 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
                         invalid("the project must supply SANDBOX_TOKEN without --with-cf-access")
                     })?,
             )
+        };
+        let digest = owner.digest();
+        let worker_name = format!("ewe-ph-{}", &digest[..56]);
+        plan.worker.name.clone_from(&worker_name);
+        let [container] = plan.containers.as_mut_slice() else {
+            return Err(invalid(
+                "a personal Worker plan must name one sandbox container",
+            ));
+        };
+        container.name.clone_from(&worker_name);
+        let ContainerImage::LocalImage(image) = &container.image else {
+            return Err(invalid("the personal Worker needs a prepared Docker image"));
+        };
+        let verify_http = http.clone();
+        let host = cloudflare_project_host(engine, http, account, &worker_name, image)
+            .await
+            .map_err(Box::new)?;
+        if expected_endpoint.is_some_and(|expected| expected != host.worker_url) {
+            return Err(invalid(
+                "this client alias belongs to a different control plane",
+            ));
+        }
+        add_deployment_identity(
+            &mut plan,
+            owner,
+            &worker_name,
+            &host.worker_url,
+            with_cf_access,
+        )?;
+
+        self.check_key(key)?;
+        let observed = host.api.worker_tag(&worker_name).await?;
+        if expected_endpoint.is_some() && observed.is_none() {
+            return Err(invalid("the saved Worker identity changed"));
+        }
+        let manager = DeploymentManager::client(
+            ctx,
+            key.project(),
+            self.storage.files.clone(),
+            owner.clone(),
+        )?;
+        let paired = if expected_endpoint.is_some() || observed.is_some() {
+            manager.open(owner.clone()).await?
+        } else {
+            manager.initialize().await?
+        };
+        let repository = paired.repository();
+        let directory = record_directory(owner);
+        for parent in ["/deploy", "/deploy/cf", REGISTRY] {
+            ensure_dir(&repository.storage.files, parent).await?;
+        }
+        let _lock = repository.storage.lock(&directory, ".lock").await?;
+        let observed = host.api.worker_tag(&worker_name).await?;
+        let (mut record, first_record) = repository
+            .prepare_personal_receipt(
+                key,
+                owner,
+                team,
+                with_cf_access,
+                expected_endpoint,
+                &directory,
+                &worker_name,
+                observed.as_deref(),
+            )
+            .await?;
+
+        let stage_name = format!(".worker-upload-{}", SandboxId::generate(ctx));
+        let stage = paired
+            .files()
+            .create_staging_directory_async(stage_name.clone().into(), 0o700)
+            .await
+            .map_err(|_| RegistryError::Storage)?;
+        let bundle = prepare_wrangler_output(
+            &worker_upload,
+            &paired.files().root().join(stage_name),
+            &plan,
+            WranglerOutputLimits::default(),
+        )
+        .await?;
+        if first_record {
+            repository
+                .storage
+                .write_file(&directory, RECEIPT_FILE, &record)
+                .await?;
+        }
+
+        let access = if with_cf_access {
+            let tag = match &record.worker_tag {
+                Some(saved) => saved.clone(),
+                None => host.api.stage_personal_worker(ctx, &plan, &bundle).await?,
+            };
+            if record.worker_tag.is_none() {
+                record.worker_tag = Some(tag.clone());
+                repository
+                    .storage
+                    .write_file(&directory, RECEIPT_FILE, &record)
+                    .await?;
+            }
+
+            let (access, policy) = repository
+                .access_for_worker(&host.api, &directory, &mut record, &tag, owner.owner())
+                .await?;
+            set_plain_binding(
+                &mut plan,
+                "EWE_SANDBOX_ACCESS_APPLICATION",
+                access.app_id.clone(),
+            );
+            for (name, value) in [
+                ("EWE_SANDBOX_GRANT_WORKER_TAG", tag.clone()),
+                ("EWE_SANDBOX_GRANT_POLICY", policy),
+            ] {
+                set_plain_binding(&mut plan, name, value);
+            }
+            plan = host.api.personal_plan(plan, team, &access).await?;
+            Some(access)
+        } else {
+            None
         };
         let deployment_ctx = ctx.fork();
         deployment_ctx.store(host.deployment.clone().with_secrets(secrets));
@@ -248,6 +272,18 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
                 .enable_personal_worker(&record.worker_name, &access)
                 .await?;
         } else if let Some(token) = control_token {
+            if record.worker_tag.is_none() {
+                let tag = host
+                    .api
+                    .worker_tag(&record.worker_name)
+                    .await?
+                    .ok_or_else(|| invalid("the deployed Worker has no immutable tag"))?;
+                record.worker_tag = Some(tag);
+                repository
+                    .storage
+                    .write_file(&directory, RECEIPT_FILE, &record)
+                    .await?;
+            }
             if !crate::native::deploy::verify_control_plane(
                 ctx,
                 verify_http,
@@ -263,6 +299,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
                 ));
             }
         }
+        drop(stage);
         Ok(outcome.worker_url)
     }
     async fn access_for_worker(
@@ -309,30 +346,41 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
         Ok((access, policy))
     }
 
-    async fn reserve_personal_worker(
+    async fn prepare_personal_receipt(
         &self,
         key: &DeploymentKey,
-        owner: Option<&PersonalHostKey>,
-        account: &str,
+        owner: &PersonalHostKey,
         team: &str,
+        with_cf_access: bool,
         expected_endpoint: Option<&str>,
         directory: &str,
-    ) -> Result<PersonalRecord, PersonalWorkerError> {
+        worker_name: &str,
+        observed_tag: Option<&str>,
+    ) -> Result<(PersonalRecord, bool), PersonalWorkerError> {
         if let Some(record) = self
             .storage
             .read_file::<PersonalRecord>(format!("{directory}/{RECEIPT_FILE}"))
             .await?
         {
             if record.key != *key
-                || record.account != account
+                || record.with_cf_access != with_cf_access
+                || record.worker_name != worker_name
                 || record.team != team
-                || record.host.as_ref() != owner
+                || record.host != *owner
             {
                 return Err(invalid(
                     "the saved personal deployment identity does not match",
                 ));
             }
-            return Ok(record);
+            if record.worker_tag.as_deref() != observed_tag {
+                return Err(invalid("the saved Worker identity changed"));
+            }
+            return Ok((record, false));
+        }
+        if observed_tag.is_some() {
+            return Err(invalid(
+                "the provider name exists without a verified Worker receipt",
+            ));
         }
         if expected_endpoint.is_some() {
             return Err(invalid(
@@ -340,50 +388,49 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
             ));
         }
         // The full key remains in the receipt and the protected Worker bindings.
-        let digest = identity_digest(key, account, owner);
         let record = PersonalRecord {
-            host: owner.cloned(),
+            host: owner.clone(),
             key: key.clone(),
-            account: account.into(),
             team: team.into(),
-            worker_name: format!("ewe-ph-{}", &digest[..56]),
+            with_cf_access,
+            worker_name: worker_name.into(),
             worker_tag: None,
             access: None,
             managed_policy_id: None,
         };
-        self.storage
-            .write_file(directory, RECEIPT_FILE, &record)
-            .await?;
-        Ok(record)
+        Ok((record, true))
     }
 }
 
 fn add_deployment_identity(
     plan: &mut DeploymentPlan,
-    record: &PersonalRecord,
+    host: &PersonalHostKey,
+    worker: &str,
     address: &str,
     with_cf_access: bool,
-) {
-    let identity = worker_host_identity(&record.account, &record.worker_name).to_string();
-    let host_name = record.host.as_ref().map_or_else(
-        || record.key.name().to_owned(),
-        |host| host.name().to_owned(),
-    );
+) -> Result<(), PersonalWorkerError> {
+    let identity = worker_host_identity(host.account(), worker).to_string();
     for (name, value) in [
         (HOST_IDENTITY_BINDING, identity),
-        ("EWE_SANDBOX_HOST_NAME", host_name),
-        ("AGENT_RPC_LOCAL_PRINCIPAL", record.worker_name.clone()),
-        ("AGENT_RPC_PUBLIC_URL", address.to_string()),
+        ("EWE_SANDBOX_ACCOUNT_ID", host.account().to_owned()),
+        ("EWE_SANDBOX_HOST_NAME", host.name().to_owned()),
+        ("EWE_SANDBOX_OWNER_EMAIL", host.owner().to_owned()),
+        ("AGENT_RPC_LOCAL_PRINCIPAL", worker.to_owned()),
+        ("AGENT_RPC_PUBLIC_URL", address.to_owned()),
     ] {
+        if plan.bindings.iter().any(|binding| {
+            binding.name() == name
+                && !matches!(binding, Binding::PlainText { value: supplied, .. } if supplied == &value)
+        }) {
+            return Err(invalid("the project plan has a conflicting Worker identity binding"));
+        }
         set_plain_binding(plan, name, value);
-    }
-    if let Some(owner) = record.host.as_ref() {
-        set_plain_binding(plan, "EWE_SANDBOX_OWNER_EMAIL", owner.owner().to_owned());
     }
     if with_cf_access {
         // Access protects the Worker. Do not send the control-plane token.
         plan.secrets.retain(|secret| secret.name != "SANDBOX_TOKEN");
     }
+    Ok(())
 }
 
 fn set_plain_binding(plan: &mut DeploymentPlan, name: &str, value: String) {
@@ -396,14 +443,11 @@ fn set_plain_binding(plan: &mut DeploymentPlan, name: &str, value: String) {
 
 fn validate_personal_inputs(
     with_cf_access: bool,
-    email: Option<&str>,
+    email: &str,
     team: &str,
-    account: &str,
     plan: &DeploymentPlan,
 ) -> Result<(), PersonalWorkerError> {
     if with_cf_access {
-        let email =
-            email.ok_or_else(|| invalid("an exact email address is required with Access"))?;
         if !foundation_deployment_cloudflare::GeneratedCloudflareApi::is_exact_personal_email(email)
             || team.is_empty()
             || team.starts_with('-')
@@ -416,11 +460,6 @@ fn validate_personal_inputs(
                 "an exact email address and an Access team are required",
             ));
         }
-    } else if email.is_some() {
-        return Err(invalid("--email requires --with-cf-access"));
-    }
-    if account.len() != 32 || !account.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Err(invalid("the Cloudflare account identifier is invalid"));
     }
     if !plan.routes.is_empty()
         || plan.bindings.iter().any(|binding| {

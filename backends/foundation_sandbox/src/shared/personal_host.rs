@@ -4,10 +4,14 @@ use super::{error::SandboxError, ids::SlaveName};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-/// A registered host name and the email of its owner.
+const PERSONAL_HOST_VERSION: u8 = 2;
+
+/// The immutable account, owner, and plane of a personal Worker.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "PersonalHostFields")]
 pub struct PersonalHostKey {
+    version: u8,
+    account: String,
     name: SlaveName,
     owner: String,
 }
@@ -15,6 +19,8 @@ pub struct PersonalHostKey {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PersonalHostFields {
+    version: u8,
+    account: String,
     name: String,
     owner: String,
 }
@@ -23,16 +29,28 @@ impl TryFrom<PersonalHostFields> for PersonalHostKey {
     type Error = SandboxError;
 
     fn try_from(fields: PersonalHostFields) -> Result<Self, Self::Error> {
-        Self::new(&fields.name, &fields.owner)
+        if fields.version != PERSONAL_HOST_VERSION {
+            return Err(SandboxError::InvalidSpec {
+                field: "personal host".into(),
+                reason: "unsupported identity version".into(),
+            });
+        }
+        Self::new(&fields.account, &fields.owner, &fields.name)
     }
 }
 
 impl PersonalHostKey {
-    /// Construct a key from the host name and the exact email verified for its owner.
+    /// Construct a key from the verified account, owner email, and plane name.
     ///
     /// # Errors
-    /// Returns an error for the reserved local host, an invalid name, or an invalid email.
-    pub fn new(name: &str, owner: &str) -> Result<Self, SandboxError> {
+    /// Returns an error if the account, owner email, or remote host name is invalid.
+    pub fn new(account: &str, owner: &str, name: &str) -> Result<Self, SandboxError> {
+        if account.len() != 32 || !account.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err(SandboxError::InvalidSpec {
+                field: "personal host account".into(),
+                reason: "select a 32-digit hexadecimal Cloudflare account identifier".into(),
+            });
+        }
         let name: SlaveName = name.to_ascii_lowercase().parse()?;
         if name.as_str() == "local" || !valid_email(owner) {
             return Err(SandboxError::InvalidSpec {
@@ -41,9 +59,17 @@ impl PersonalHostKey {
             });
         }
         Ok(Self {
+            version: PERSONAL_HOST_VERSION,
+            account: account.to_ascii_lowercase(),
             name,
             owner: owner.to_ascii_lowercase(),
         })
+    }
+
+    /// Return the Cloudflare account identifier.
+    #[must_use]
+    pub fn account(&self) -> &str {
+        &self.account
     }
 
     /// Return the registered host name.
@@ -58,12 +84,12 @@ impl PersonalHostKey {
         &self.owner
     }
 
-    /// Hash the format identifier and both fields with big-endian 64-bit byte lengths.
+    /// Hash the format identifier and all three fields with big-endian 64-bit byte lengths.
     #[must_use]
     pub fn digest(&self) -> String {
         let mut digest = Sha256::new();
-        digest.update(b"ewe-sandbox-personal-host-v1");
-        for field in [self.name.as_str(), self.owner()] {
+        digest.update(b"ewe-sandbox-personal-host-v2");
+        for field in [self.account(), self.owner(), self.name()] {
             digest.update((field.len() as u64).to_be_bytes());
             digest.update(field.as_bytes());
         }
