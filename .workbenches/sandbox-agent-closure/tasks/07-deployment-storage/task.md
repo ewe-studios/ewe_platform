@@ -56,13 +56,17 @@ Use the Mac for macOS, Dark Tower for Linux and Windows, and a local Worker fixt
   Use an object larger than the configured bound. Check that outstanding bytes stay within the configured bound during stalls in both directions.
   Check declared length, final digest, midstream errors and cancellation.
   Check exact range, tag, failed precondition and listing prefix, cursor and limit.
-  Repeat both directions through native R2 and check Worker multipart upload separately.
+  Repeat both directions through native R2. Test Worker multipart upload and bounded Worker reads separately.
 - **Isolation.** Run the same checks on every service adapter.
   Save distinct replies and files under guest `web` and path `projects/web/config.toml`.
   Compare Alice and Bob in account A on plane `dev`, Alice in account B and Alice on plane `prod`.
   Change one pair. Verify all other records and files remain unchanged.
   Check separate client and control-plane stores and separate service stores.
-- **Rejection.** Reject missing, ambiguous, mismatched and unverified legacy identities before data access.
+- **Rejection.** Reject missing, ambiguous, mismatched and obsolete identities before data access.
+  Require the current account, normalized owner email and plane name in token and Access modes.
+  Resolve only verified current aliases. Test zero old path probes, credential access and outgoing commands on rejection.
+  Remove legacy-only readers, writers, migration code, fallback paths and successful adoption fixtures. Leave user data unchanged.
+  [Feature 05 removal inventory](../../../../specifications/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#remove-obsolete-cloudflare-identity-paths)
   Reject traversal and caller-selected roots. Force either half to fail opening.
   Return no pair and never try a default or different store.
 - **Restart.** Recreate both managers independently. Resolve the saved alias to the same verified identity.

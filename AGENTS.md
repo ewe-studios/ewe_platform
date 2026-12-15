@@ -57,9 +57,10 @@ Later deploy, redeploy, list, stop, cleanup, and refresh operations use the save
 They do not ask for the owner email again. Do not choose a plane by name or use a default fallback.
 Reject a mismatched account-owner-plane identity before client transmission. Reject a replay at the wrong plane.
 Treat an invitation email as a grantee, never as the owner. Keep provider management credentials out of the control plane.
-Fail closed for legacy records without a verified owner until a verified recovery binds them.
-Keep the previous key encoding only for verified migration. Verify account, owner, and provider identity before mapping a legacy record.
-Do not silently reuse a two-field key or rename an existing provider resource.
+Require the complete current key in token and Access modes. Resolve a saved alias only through a verified current registration.
+Reject incomplete, ambiguous, obsolete or mismatched identities before opening plane storage or credentials or sending a command.
+Never discover a plane by alias alone. Remove old key readers, writers, fallback searches, migrations and compatibility branches.
+Do not adopt, rewrite or delete old records or rename existing provider resources.
 
 ## Worker hosts and Mac containers
 

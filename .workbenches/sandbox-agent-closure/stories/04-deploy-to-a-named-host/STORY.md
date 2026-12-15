@@ -59,7 +59,9 @@ I can also own `dev` in another account without sharing state or credentials.
 When another client registers an existing plane, it reads the owner binding from that plane.
 Later commands use the saved local host alias. They do not ask for the owner email again.
 An invitation lets another person use a grant. It does not change the control-plane owner.
-Old keys migrate only after the account, owner, and provider identity are verified.
+My saved alias selects a verified current identity. An alias alone cannot discover a plane.
+The client rejects incomplete and obsolete keys even after sign-in. It leaves existing data untouched.
+It never searches old storage or converts an earlier registration.
 
 ## Deployment storage isolation
 

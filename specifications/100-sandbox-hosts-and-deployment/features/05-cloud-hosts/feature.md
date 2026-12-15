@@ -1,6 +1,6 @@
 # Register a cloud control plane
 
-**Status:** Approved for implementation. Acceptance is pending.
+**Status:** The original scope has implementation approval. The revised Cloudflare identity plan awaits explicit implementation approval. Acceptance is pending.
 
 Cloud host state follows the shared [deployment storage plan](../../deployment-storage.md).
 Each plane gets a separate logical repository by default, scoped by the full verified identity.
@@ -42,9 +42,10 @@ Never select a plane by name, prompt for owner email, or fall back to a first ma
 The client rejects a wrong account-owner-plane identity before transmission. The server rejects direct replay at another plane.
 An invitation email identifies a grantee. It never changes the plane owner.
 Provider management credentials remain local to the Deployer and never enter the control plane.
-Legacy records without a verified owner fail closed until a verified recovery binds them.
-Keep the old key encoding only for verified migration. Verify the full account, owner, and provider identity before mapping a legacy record.
-Do not silently reuse old keys or rename provider resources.
+Require the complete current key in token and Access modes. Resolve a saved alias only through a verified current registration.
+Reject incomplete, ambiguous, obsolete or mismatched identities before opening plane storage or credentials or sending a command.
+Never discover a plane by alias alone. Remove old key readers, writers, fallback searches, migrations and compatibility branches.
+Do not adopt, rewrite or delete old records or rename existing provider resources.
 
 ### Container image variants
 
@@ -164,11 +165,29 @@ Scenario: Reject a wrong account-owner-plane identity
   Then the client rejects the pair before transmission
   And the other plane rejects a direct replay
 
-Scenario: Reject an unverified legacy owner key
-  Given a saved record uses the old two-field identity encoding
-  When account, owner, and provider identity cannot be verified
-  Then the client does not reuse the key or rename a provider resource
-  And the operation fails closed with a recovery instruction
+Scenario Outline: Reject obsolete personal plane identities in both authentication modes
+  Given a saved selector supplies <identity>
+  And the caller has valid credentials
+  When the client resolves the selector in token or Access mode
+  Then the client rejects it before opening any plane store or credential or sending a command
+  And it does not search old locations, migrate records or change provider resources
+
+  Examples:
+    | identity                             |
+    | an alias without a verified binding  |
+    | a name and owner without an account  |
+    | an account, project and name only    |
+    | a key without a plane name           |
+    | a complete tuple with an old version |
+    | two conflicting current bindings     |
+
+Scenario: Keep unrelated records intact
+  Given an old personal registration and a current registration share a plane name
+  And the client also has a local host and a remote host
+  When the client restarts and selects the verified current alias
+  Then only the current plane receives its authenticated command
+  And the local and remote hosts remain usable
+  And the previous data, credentials and resources remain unchanged
 
 Scenario: Keep an invited user separate from the owner
   Given Alice owns a control plane and invites Bob to its Access application
