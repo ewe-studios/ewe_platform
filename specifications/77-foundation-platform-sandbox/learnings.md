@@ -3498,3 +3498,7 @@ Reopen the named host registry with a fresh context to exercise the restart path
 
 A package checksum covers the archive. Compare the standalone guest with the embedded bytes to check that both deliver the same guest.
 Verify the signed catalog and installed behavior separately.
+
+A successful lookup cannot show whether the operator reads the full disk.
+Count full reads and check the saved record after each repeated lookup.
+Use the explicit verification command to detect damage in manual mode.

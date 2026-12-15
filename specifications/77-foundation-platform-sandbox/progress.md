@@ -2693,3 +2693,11 @@ The offline checks on macOS cover both Linux architectures.
 
 The inspection runs no downloaded program. It does not verify guest filesystem contents or runtime behavior.
 The signed catalog and installed agent check remain open.
+
+## Stored image verification on 16 December 2026
+
+Four Dark Tower Linux tests pass for [stored image verification](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image).
+Three unchanged lookups reuse the record without a full read or rewrite.
+The explicit command detects same-length damage and exits with status 125.
+A failed staged export preserves all previous files and removes the temporary copy.
+The offline macOS Cloudflare suite passes 133 tests. This run excludes hosted tests.

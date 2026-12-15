@@ -27,6 +27,41 @@ An invalid timestamp prevents image publication.
 
 The same command accepts a gzip-compressed tar archive. It also accepts a Docker image when the local Docker Engine has that image.
 
+## Verify a stored image
+
+Run the checks on the operator host that stores the image. Use a tag or image key from `ewe_sandbox image list`.
+
+| `EWE_SANDBOX_IMAGE_VERIFICATION` | What the operator checks |
+| --- | --- |
+| `on-change` (default) | Reads and hashes the disk on first use, after a file identity, size, or timestamp change, or when the verification record is missing. |
+| `always` | Reads and hashes the disk before every use. |
+| `manual` | Skips automatic disk verification. The explicit verify command and import and export integrity checks still run. |
+
+The default can reuse a prior result when the file metadata and recorded digest match.
+Matching metadata cannot prove that the bytes remain intact. Use `always` when each use needs a fresh digest.
+
+Run an explicit check with any policy. This example uses the image from the archive import above.
+
+```sh
+EWE_SANDBOX_IMAGE_VERIFICATION=manual ewe_sandbox image verify imported-root
+```
+
+The command prints `Verified image imported-root` on success.
+If the bytes differ from the recorded digest, it exits with status 125.
+The error reports `artifact hash mismatch` and shows the expected and actual digests.
+A failed check keeps the previous verification record.
+Export checks the staged copy before it replaces the exported disk.
+If this check fails, the previous export remains in place.
+
+On Dark Tower Linux AMD64, four [verification checks](../../tests/images/store.rs) pass.
+They include repeated default cache hits, the [manual command](../../tests/cli/entry.rs), and staged export cleanup.
+
+Remove the test image after the check when you no longer need it.
+
+```sh
+ewe_sandbox image rm imported-root
+```
+
 ## Build from a context outside the working directory
 
 The build command writes portable guest files to a `builds` directory inside its context.

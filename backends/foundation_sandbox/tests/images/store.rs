@@ -291,6 +291,7 @@ fn sparse_copy_keeps_holes() {
 fn portable_image_export_checks_the_disk_and_preserves_the_kernel() {
     use foundation_sandbox::native::images::ImageStore;
     use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+    use foundation_sandbox::shared::limits::{ImageLimits, ImageVerification};
 
     let directory = support::TempDir::new("portable-export");
     let ctx = foundation_context::Ctx::host();
@@ -298,6 +299,7 @@ fn portable_image_export_checks_the_disk_and_preserves_the_kernel() {
     ctx.store(system);
     let host = SandboxHost::native(HostConfig {
         cache_dir: directory.path().join("cache"),
+        image_limits: ImageLimits::default().with_verification(ImageVerification::Manual),
         ..HostConfig::default()
     });
     support::inject_files(&ctx, &directory);
@@ -323,8 +325,9 @@ fn portable_image_export_checks_the_disk_and_preserves_the_kernel() {
         std::fs::read(output.join("guest.ext4")).expect("the exported disk"),
         std::fs::read(&cached).expect("the cached disk")
     );
+    let checksum = std::fs::read_to_string(output.join("guest.sha256")).expect("the checksums");
     assert_eq!(
-        std::fs::read_to_string(output.join("guest.sha256")).expect("the checksums"),
+        checksum,
         format!("{}  guest.ext4\n", record.rootfs_sha256)
     );
     let manifest = std::fs::read(output.join("guest.json")).expect("the build record");
@@ -356,6 +359,18 @@ fn portable_image_export_checks_the_disk_and_preserves_the_kernel() {
         std::fs::read(kernel).expect("kernel survives"),
         b"independent kernel"
     );
+    assert_eq!(
+        std::fs::read_to_string(output.join("guest.sha256")).expect("previous checksum"),
+        checksum
+    );
+    for entry in std::fs::read_dir(output).expect("export directory") {
+        let entry = entry.expect("export directory entry");
+        assert!(
+            !entry.file_name().to_string_lossy().contains(".tmp-"),
+            "failed export must remove its staging files: {:?}",
+            entry.file_name()
+        );
+    }
 }
 
 #[test]
@@ -379,9 +394,11 @@ fn verification_policies_check_the_current_disk() {
     let receipt_inode = || std::fs::metadata(&receipt).expect("receipt exists").ino();
     let first = receipt_inode();
     let reopened = ImageStore::new(ctx.clone(), support::host(&dir, ImageLimits::default()));
-    crate::pool::block_on(reopened.resolve(&image)).expect("verified cache hit");
-    assert_eq!(first, receipt_inode(), "cache hit does not write a receipt");
-    assert_eq!(reopened.verification_reads(), 0);
+    for _ in 0..3 {
+        crate::pool::block_on(reopened.resolve(&image)).expect("verified cache hit");
+        assert_eq!(first, receipt_inode(), "cache hit does not write a receipt");
+        assert_eq!(reopened.verification_reads(), 0);
+    }
 
     let limits = ImageLimits::default().with_verification(ImageVerification::Always);
     let always = ImageStore::new(ctx.clone(), support::host(&dir, limits));
@@ -394,6 +411,7 @@ fn verification_policies_check_the_current_disk() {
 
     std::fs::remove_file(&receipt).expect("remove receipt");
     crate::pool::block_on(reopened.resolve(&image)).expect("rebuild missing receipt");
+    assert_eq!(reopened.verification_reads(), 1);
     let previous = std::fs::read(&receipt).expect("verified receipt");
     std::fs::write(&disk, b"other bytes").expect("same-size edit");
     let error = crate::pool::block_on(reopened.resolve(&image)).expect_err("edited disk rejected");
@@ -403,21 +421,34 @@ fn verification_policies_check_the_current_disk() {
     ));
     assert_eq!(std::fs::read(&receipt).expect("receipt"), previous);
 
+    assert_eq!(reopened.verification_reads(), 2);
+    let error = crate::pool::block_on(always.resolve(&image)).expect_err("always rejects damage");
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::ArtifactHashMismatch { .. }
+    ));
+    assert_eq!(always.verification_reads(), 3);
+    assert_eq!(std::fs::read(&receipt).expect("receipt"), previous);
+
     let limits = ImageLimits::default().with_verification(ImageVerification::Manual);
     let manual = ImageStore::new(ctx, support::host(&dir, limits));
     crate::pool::block_on(manual.resolve(&image)).expect("policy permits manual checking");
+    crate::pool::block_on(manual.resolve(&image)).expect("manual skips each automatic check");
     assert_eq!(manual.verification_reads(), 0);
     assert!(crate::pool::block_on(manual.verify(&image)).is_err());
     assert_eq!(manual.verification_reads(), 1);
     std::fs::write(&disk, b"wrong size").expect("size change");
     assert!(crate::pool::block_on(reopened.resolve(&image)).is_err());
+    assert_eq!(reopened.verification_reads(), 2, "size mismatch needs no hash");
 
     let replacement = disk.with_file_name("replacement");
     std::fs::write(&replacement, b"known bytes").expect("replacement disk");
     std::fs::rename(replacement, &disk).expect("replace image inode");
     crate::pool::block_on(reopened.resolve(&image)).expect("verify matching replacement");
+    assert_eq!(reopened.verification_reads(), 3);
     assert_ne!(std::fs::read(&receipt).expect("receipt"), previous);
     crate::pool::block_on(manual.verify(&image)).expect("explicit verify on intact disk");
+    assert_eq!(manual.verification_reads(), 2);
 }
 
 #[test]

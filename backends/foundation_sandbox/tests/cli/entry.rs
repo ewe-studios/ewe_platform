@@ -198,12 +198,12 @@ fn image_verify_rejects_corruption_with_manual_policy() {
     };
     let intact = verify();
     assert!(intact.status.success(), "{intact:?}");
-    assert!(String::from_utf8_lossy(&intact.stdout).contains("Verified image"));
+    assert_eq!(String::from_utf8_lossy(&intact.stdout).trim(), format!("Verified image {key}"));
     std::fs::write(&disk, b"bad!").expect("same-length corruption");
     let corrupt = verify();
     assert_eq!(corrupt.status.code(), Some(125), "{corrupt:?}");
     assert!(
-        String::from_utf8_lossy(&corrupt.stderr).contains("hash"),
+        String::from_utf8_lossy(&corrupt.stderr).contains("artifact hash mismatch: expected"),
         "{corrupt:?}"
     );
 }

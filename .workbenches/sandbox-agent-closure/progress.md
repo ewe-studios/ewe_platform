@@ -879,3 +879,6 @@ Both Linux packages pass in [release run 49664915875](https://github.com/ewe-stu
 
 All eight [production Linux artifacts](../../specifications/77-foundation-platform-sandbox/progress.md#production-linux-package-inspection-on-16-december-2026) pass offline inspection.
 The release uses the approved tag at `4ccd0f2fd`. The separate storage and installer changes require a later release.
+
+Four Linux checks pass for [stored image verification](../../specifications/77-foundation-platform-sandbox/progress.md#stored-image-verification-on-16-december-2026).
+The full offline Cloudflare selection passes 133 tests on macOS. Hosted checks remain separate.
