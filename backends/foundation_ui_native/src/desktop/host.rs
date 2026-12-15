@@ -2095,7 +2095,7 @@ fn element_content(
         view = view.bg(gpui::rgb(color));
     }
     if node.kind() == NodeKind::RADIO {
-        return Some(render_radio(view, node, surface, viewport, cx));
+        return Some(render_radio(view, node, surface, viewport, direction, cx));
     }
     if let Some(axis) = layout_input::splitter_axis(node) {
         return Some(layout_input::splitter(view, node, axis, surface, cx));
@@ -3344,6 +3344,7 @@ fn render_radio(
     node: &DesktopNode,
     surface: &Surface,
     viewport: style::Viewport,
+    direction: DesktopDirection,
     cx: &Context<Surface>,
 ) -> AnyElement {
     let selected = node.is_checked();
@@ -3352,9 +3353,22 @@ fn render_radio(
     } else {
         gpui::black()
     };
-    let dot = div().size_3().rounded_full().bg(outline);
+    let has = |class| super::keyboard::has_class(node, class);
+    let (diameter, font) = if has("radio-size-xsmall") {
+        (12., Some(12.))
+    } else if has("radio-size-small") {
+        (14., Some(14.))
+    } else if has("radio-size-medium") {
+        (16., Some(14.))
+    } else if has("radio-size-large") {
+        (18., Some(16.))
+    } else {
+        (20., None)
+    };
+    let dot = div().size(px(diameter * 0.6)).rounded_full().bg(outline);
     let indicator = div()
-        .size_5()
+        .size(px(diameter))
+        .flex_none()
         .flex()
         .items_center()
         .justify_center()
@@ -3376,8 +3390,37 @@ fn render_radio(
         Toggled::False
     })
     .aria_disabled(!node.is_enabled())
-    .child(indicator)
-    .children(node.label().map(str::to_owned));
+    .child(indicator);
+    if let Some(font) = font {
+        radio = radio.text_size(px(font));
+    }
+    if let [details] = node.children() {
+        if let Some(description) = details.text() {
+            radio = radio.aria_description(description.to_owned());
+        }
+        let lines = div()
+            .flex()
+            .flex_col()
+            .children(node.label().map(str::to_owned))
+            .child(
+                div()
+                    .text_xs()
+                    .opacity(0.75)
+                    .children(element(details, surface, viewport, direction, cx)),
+            );
+        radio = radio.child(lines);
+    } else {
+        radio = radio.children(node.label().map(str::to_owned));
+    }
+    #[cfg(feature = "desktop-headless-tests")]
+    if let Some(name) = node.name() {
+        let mut accessible = accesskit::Node::new(Role::RadioButton);
+        gpui::Element::write_a11y_info(&radio, &mut accessible);
+        surface
+            .checked_control_disabled
+            .borrow_mut()
+            .insert(name.to_owned(), accessible.is_disabled());
+    }
     let action = node.tap_action();
     if node.is_enabled() {
         radio = radio.focusable().tab_stop(true);

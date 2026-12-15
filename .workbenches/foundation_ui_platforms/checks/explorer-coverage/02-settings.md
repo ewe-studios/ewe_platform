@@ -618,25 +618,27 @@ Catalog outcome. Open the dropdown and choose an enabled nested action. Check it
 
 Catalog outcome. Select Express, then try Pickup. Express stays checked, and focus can return to the group.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+**Desktop checks pass. Visual and assistive checks remain open.** See the [six results](../desktop-radio-review/progress.md) and [failure analysis](../desktop-radio-review/learnings.md).
 
-- [ ] **Delivery** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [radio_story.rs:68](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L68-L118)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)` (3 sites). [radio_story.rs:78](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L78)
-    - `disabled(true)`. [radio_story.rs:111](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L111)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Standard delivery` [radio_story.rs:80](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L80) · `Express delivery` [radio_story.rs:92](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L92) · `Store pickup` [radio_story.rs:104](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L104)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [radio_story.rs:114](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L114)
-- [ ] **Billing cycle** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [radio_story.rs:121](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L121-L141)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)` (3 sites). [radio_story.rs:129](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L129)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Monthly` [radio_story.rs:129](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L129) · `Yearly` [radio_story.rs:130](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L130) · `Lifetime` [radio_story.rs:134](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L134)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [radio_story.rs:137](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L137)
-
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-
-- [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
+- [x] [Delivery](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L68-L118) uses three vertical choices. The descriptions explain delivery times and pickup availability.
+  - [x] Standard delivery starts checked. Its description gives a range of three to five business days.
+  - [x] Express delivery promises the next business day. Selecting it clears Standard.
+  - [x] Store pickup reports that it is unavailable. Click and Enter leave Express checked.
+  - [x] Up and Down skip Store pickup. Shift-Tab from Billing cycle returns to Express.
+  - [x] Selecting Standard again keeps the billing choice.
+- [x] [Billing cycle](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L121-L141) uses three horizontal choices.
+  - [x] Yearly starts checked. Tab from Express reaches Yearly.
+  - [x] Monthly clears Yearly and keeps Express.
+  - [x] Lifetime accepts a click or Right from Yearly.
+  - [x] Yearly accepts a new click after Lifetime. Express stays checked.
+- [x] The [initial values and size action](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/radio_story.rs#L40-L67) apply to both groups. The [toolbar](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs) offers four sizes.
+  - [x] Medium starts selected. The [indicator sizes](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/radio.rs#L180-L188) measure 12, 14, 16 and 18 pixels for XSmall, Small, Medium and Large.
+  - [x] All six indicators change size without changing the selections at both widths.
+- [x] Local and signed Server modes share the same outcomes. The compact preview shows Delivery. Back returns focus to Radio.
+- [x] Reopening retains Express and Monthly. Reset restores Standard and Yearly.
+- [x] Each option has one accessible radio button label and the expected checked and disabled states.
+- [ ] Check action counts, assistive activation and spoken feedback.
+- [ ] Review the four size buttons against the reference menu. Compare both themes and widths under the [finish rule](README.md#finish-rule).
 
 ### Select
 

@@ -17,6 +17,7 @@ mod input_sizes;
 mod message_samples;
 mod owned_outcomes;
 mod popover_review;
+mod radio_review;
 mod sample_outcomes;
 mod sample_routes;
 mod settings_forms;

@@ -6,8 +6,8 @@ use foundation_context::Ctx;
 use foundation_ui::{
     components::{
         menus::{DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
-        ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, Slider, Switch,
-        Toggle, Toolbar,
+        ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, RadioSize,
+        Slider, Switch, Toggle, Toolbar,
     },
     shared::{
         slider::{SliderRange, SliderScale},
@@ -52,7 +52,7 @@ struct MenuSample {
 pub(super) struct State {
     picker: BTreeMap<&'static str, Picker>,
     menu: BTreeMap<&'static str, MenuSample>,
-    radio: Option<String>,
+    radio: RadioSample,
     slider: Option<u32>,
     auto_update: bool,
     week: bool,
@@ -128,7 +128,14 @@ impl Family for Commands {
             ("Combobox" | "Command" | "Select", "reset") => {
                 state.picker.remove(key);
             }
-            ("Radio", "reset") => state.radio = None,
+            ("Radio", "reset") => state.radio = RadioSample::default(),
+            ("Radio", command) => {
+                let (_, _, size) = RADIO_SIZES
+                    .iter()
+                    .find(|(id, _, _)| *id == command)
+                    .ok_or_else(|| input_error("Choose a radio size"))?;
+                state.radio.size = *size;
+            }
             ("Slider", "reset") => state.slider = None,
             ("Toggle", "reset") => {
                 state.week = false;
@@ -237,6 +244,97 @@ fn render_menu<const SERVER: bool>(key: &'static str, state: &State) -> Html {
     foundation_ui_runtime::html! { <Stack>{content}<Text id={result_name}>{result}</Text>{reset}</Stack> }
 }
 
+#[derive(Debug)]
+struct RadioSample {
+    delivery: &'static str,
+    billing: &'static str,
+    size: RadioSize,
+}
+
+impl Default for RadioSample {
+    fn default() -> Self {
+        Self {
+            delivery: "standard",
+            billing: "yearly",
+            size: RadioSize::Medium,
+        }
+    }
+}
+
+const RADIO_SIZES: [(&str, &str, RadioSize); 4] = [
+    ("size-xsmall", "XSmall", RadioSize::XSmall),
+    ("size-small", "Small", RadioSize::Small),
+    ("size-medium", "Medium", RadioSize::Medium),
+    ("size-large", "Large", RadioSize::Large),
+];
+
+fn render_radio<const SERVER: bool>(state: &RadioSample, site: Site) -> Html {
+    let option = |name: &'static str, label: &'static str, value: &'static str| {
+        let radio = Radio::new(name, label, value, change_action::<SERVER>())
+            .with_size(state.size)
+            .with_property_updates();
+        if SERVER {
+            radio.with_action_state()
+        } else {
+            radio
+        }
+    };
+    let preview = matches!(site, Site::Preview);
+    let mut delivery = RadioGroup::new("radio-delivery", "Delivery");
+    for (name, label, value, description) in [
+        (
+            "radio-standard",
+            "Standard delivery",
+            "standard",
+            "Arrives in 3–5 business days.",
+        ),
+        (
+            "radio-express",
+            "Express delivery",
+            "express",
+            "Arrives the next business day.",
+        ),
+        (
+            "radio-pickup",
+            "Store pickup",
+            "pickup",
+            "Unavailable for this order.",
+        ),
+    ] {
+        let mut radio = option(name, label, value);
+        if !preview {
+            radio = radio.with_description(description);
+        }
+        delivery = delivery.with_option(radio, value != "pickup");
+    }
+    let delivery = delivery.render(state.delivery, true);
+    if preview {
+        return delivery;
+    }
+    let billing = RadioGroup::new("radio-billing", "Billing cycle")
+        .with_option(option("radio-monthly", "Monthly", "monthly"), true)
+        .with_option(option("radio-yearly", "Yearly", "yearly"), true)
+        .with_option(option("radio-lifetime", "Lifetime", "lifetime"), true)
+        .render(state.billing, false);
+    let sizes = RADIO_SIZES
+        .into_iter()
+        .map(|(command, label, size)| {
+            sample_actions::button::<SERVER, Commands>("Radio", command, label)
+                .with_selected(state.size == size)
+                .render(true)
+        })
+        .collect::<Vec<_>>();
+    foundation_ui_runtime::html! {
+        <Stack align="start" spacing="8">
+            <Stack axis="horizontal" align="center" spacing="6">{sizes}</Stack>
+            <Text>{"Delivery"}</Text>
+            {delivery}
+            <Text>{"Billing cycle"}</Text>
+            {billing}
+        </Stack>
+    }
+}
+
 fn render<const SERVER: bool>(
     document: &Document,
     _ctx: &Ctx,
@@ -250,20 +348,7 @@ fn render<const SERVER: bool>(
     let content = match key {
         "Menu" | "NativeMenu" | "DropdownButton" => render_menu::<SERVER>(key, state),
         "Combobox" | "Command" | "Select" => render_picker::<SERVER>(key, state),
-        "Radio" => RadioGroup::new("radio-delivery", "Delivery")
-            .with_option(
-                Radio::new("radio-standard", "Standard", "standard", action.clone()),
-                true,
-            )
-            .with_option(
-                Radio::new("radio-express", "Express", "express", action.clone()),
-                true,
-            )
-            .with_option(
-                Radio::new("radio-pickup", "Pickup", "pickup", action),
-                false,
-            )
-            .render(state.radio.as_deref().unwrap_or("standard"), true),
+        "Radio" => render_radio::<SERVER>(&state.radio, site),
         "Settings" => {
             let switch =
                 Switch::new("settings-auto-update", "Auto Update", action).render(SwitchState {
@@ -483,8 +568,16 @@ fn change<const SERVER: bool, T>(
             .copied();
         let state = &mut document.panel_state.settings_samples;
         match key {
-            "Radio" if matches!(event.input_value.as_str(), "standard" | "express") => {
-                state.radio = Some(event.input_value.clone());
+            "Radio" => {
+                let value = field
+                    .and_then(|name| name.strip_prefix("radio-"))
+                    .filter(|value| *value == event.input_value)
+                    .ok_or_else(|| input_error("Choose the named radio option"))?;
+                match value {
+                    "standard" | "express" => state.radio.delivery = value,
+                    "monthly" | "yearly" | "lifetime" => state.radio.billing = value,
+                    _ => return Err(input_error("Choose an enabled radio option")),
+                }
             }
             "Settings" => state.auto_update = checked()?,
             "Slider" => {
@@ -513,7 +606,13 @@ fn change<const SERVER: bool, T>(
 
 fn fields(key: &str) -> &'static [&'static str] {
     match key {
-        "Radio" => &["radio-standard", "radio-express"],
+        "Radio" => &[
+            "radio-standard",
+            "radio-express",
+            "radio-monthly",
+            "radio-yearly",
+            "radio-lifetime",
+        ],
         "Settings" => &["settings-auto-update", "settings-auto-update-status"],
         "Slider" => &["slider-logarithmic", "slider-current"],
         "Toggle" => &[
@@ -628,7 +727,7 @@ fn title_radio(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_radio(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Choose one delivery option.")
+    foundation_i18n::text!(ctx, "Choose a delivery option and a billing cycle.")
 }
 
 fn title_select(ctx: &Ctx) -> Cow<'static, str> {
