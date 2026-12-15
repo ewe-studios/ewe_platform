@@ -23,3 +23,7 @@ The cacheable Rust probe reports two executed requests, one miss and one hit. Th
 ## 4 · verifying
 
 Both foundation_storage integration tests pass on Windows for e71e2848d. Cargo added 148 wrapper requests and 121 Rust cache misses with no cache errors. The coordinator requested the focused native project storage tests. They now run with deployment-registry-files and default features disabled. The guest will return to its stopped state after the tests and idle check.
+
+## 5 · verifying
+
+The first focused project build stops at Windows error 206. Cargo supplies 295 dependency search paths in a command that exceeds the Windows process limit. The retry disables the experimental Cargo build directory layout in its process environment. It keeps the configured sccache wrapper and the same checked source.

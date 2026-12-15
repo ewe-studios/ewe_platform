@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 193,
+  "revision": 194,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -901,7 +901,7 @@
       "role": "worker",
       "assignment": "Run Windows storage verification on Dark Tower with verified sccache settings.",
       "status": "verifying",
-      "revision": 4,
+      "revision": 5,
       "resume_required": true,
       "pending": false,
       "history": [
