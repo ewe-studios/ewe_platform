@@ -211,29 +211,17 @@ Directly composed examples and controls.
 
 Catalog outcome. Select a different page in the large result set → selected page changes once. Click a disabled control → page four stays selected.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+See the [desktop scenarios and results](../desktop-pagination-review/progress.md) and [counting rule](../desktop-pagination-review/learnings.md).
+The [starting pages](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L30-L40) differ for the three active examples.
 
-- [ ] **Default** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [pagination_story.rs:61](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L61-L75)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [pagination_story.rs:65](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L65)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [pagination_story.rs:66](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L66)
-- [ ] **Visible Pages** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [pagination_story.rs:78](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L78-L97)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [pagination_story.rs:87](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L87)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [pagination_story.rs:88](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L88)
-- [ ] **Compact Style** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [pagination_story.rs:100](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L100-L114)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [pagination_story.rs:105](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L105)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [pagination_story.rs:106](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L106)
-- [ ] **Disabled** (Needs audit). Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [pagination_story.rs:117](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L117-L124)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [pagination_story.rs:121](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L121)
-    - `disabled(true)`. [pagination_story.rs:122](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L122)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [pagination_story.rs:123](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L123)
-
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-
-- [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
+- [ ] [Default](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L61-L76) starts on page 5 of 10. Choose Previous. Page 4 becomes current after one change.
+- [ ] [Visible Pages](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L78-L98) starts on page 1 of 50. Choose page 2. The selected number and summary agree after one change.
+- [ ] [Compact Style](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L100-L115) starts on page 3 of 10. Choose Next. Page 4 becomes current after one change.
+- [ ] [Disabled](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L117-L126) keeps page 4 of 10 selected. Next reports disabled. A click produces no page change.
+- [ ] Check the [size control](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L53-L59) in every example. Keep the selected pages when the size changes.
+- [ ] Compare the ten visible page links with the shorter default range. Choose a hidden page from the [menu](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/pagination.rs#L238-L273).
+- [ ] Verify detail and preview in Local and signed Server modes. Check focus, accessible names, disabled states and command dispatch counts.
+- [ ] Compare both widths and themes. Use the [finish rule](README.md#finish-rule).
 
 ### Scrollbar
 

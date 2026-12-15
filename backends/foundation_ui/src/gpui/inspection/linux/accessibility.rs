@@ -108,6 +108,7 @@ impl Accessibility {
                 Role::Entry => ElementRole::TextField,
                 Role::Button => ElementRole::Button,
                 Role::CheckBox => ElementRole::Checkbox,
+                Role::RadioButton => ElementRole::RadioButton,
                 _ => continue,
             };
             if selectors
@@ -243,8 +244,8 @@ async fn element(
     } else {
         None
     };
-    let state = if role == ElementRole::Checkbox {
-        let states = node.get_state().await?;
+    let states = node.get_state().await?;
+    let state = if matches!(role, ElementRole::Checkbox | ElementRole::RadioButton) {
         Some(if states.contains(State::Indeterminate) {
             CheckboxState::Indeterminate
         } else if states.contains(State::Checked) {
@@ -260,6 +261,7 @@ async fn element(
         bounds,
         border: None,
         state,
+        enabled: Some(states.contains(State::Enabled)),
     })
 }
 

@@ -2,10 +2,14 @@
 
 ## 15 December 2026 — New desktop acceptance tests
 
-The owner requires the [lets-begin process](WORKBENCH.md#skills) for all new acceptance tests.
-Existing tests stay unchanged. The first review covers [Select](checks/explorer-coverage/02-settings.md#select).
-The [current feature](stories/02-choose/features/01-outcome.md) covers product updates only.
-The Select outcome still needs feature agreement, a plan, executable examples and a specification lock.
+Use the [specification-by-example writing rules](WORKBENCH.md#skills) for all new desktop acceptance tests.
+Keep existing tests unchanged until the team finishes the components.
+The [Select example](checks/explorer-coverage/02-settings.md#select) requires a visible choice and a separate locked case.
+
+The macOS runner lists 112 tests across seven controls in `controls-spec-native-list-observer.log`.
+Each mode lists 56 tests. Local runs actions on the computer. Signed Server sends signed requests to a service.
+The list includes 28 Alert, 18 [keyboard hint](checks/desktop-kbd-review/progress.md), 8 Pagination, 10 Rating, 28 Select, 16 Tag and 4 Tooltip tests.
+The runner did not execute these tests. The next check runs them on an isolated desktop.
 
 ## 13 December 2026
 

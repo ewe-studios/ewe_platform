@@ -374,6 +374,7 @@ function Get-SelectedElement($Root, $Selector) {
         'text_field' { [System.Windows.Automation.ControlType]::Edit }
         'button' { [System.Windows.Automation.ControlType]::Button }
         'checkbox' { [System.Windows.Automation.ControlType]::CheckBox }
+        'radio_button' { [System.Windows.Automation.ControlType]::RadioButton }
         default { throw "Unsupported accessibility role '$($Selector.role)'." }
     }
     return Get-Element $Root $Selector.id $role
@@ -481,7 +482,19 @@ function Get-Observation([IntPtr] $Handle, $Request) {
                 default { 'unchecked' }
             }
         }
+        if ($selector.role -eq 'radio_button') {
+            $pattern = $null
+            if (-not $element.TryGetCurrentPattern(
+                [System.Windows.Automation.SelectionItemPattern]::Pattern,
+                [ref] $pattern
+            )) {
+                $script:lastObservationIssue = "No SelectionItemPattern for radio button '$($selector.id)'."
+                return $null
+            }
+            $state = if ($pattern.Current.IsSelected) { 'checked' } else { 'unchecked' }
+        }
         $elements[$selector.id] = [pscustomobject] @{
+            enabled = $element.Current.IsEnabled
             text = $text
             bounds = $bounds
             border = $null

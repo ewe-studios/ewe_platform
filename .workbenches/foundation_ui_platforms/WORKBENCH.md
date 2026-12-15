@@ -159,24 +159,32 @@ Use `letsbegin/guides/acceptance-test-infrastructure.md` to separate scenarios f
 
 ### New acceptance tests from 15 December 2026
 
-Every worker follows the lets-begin coordinator, story, specification-by-example and acceptance test infrastructure guides in ewe-skills.
+The owner asks for the specification-by-example writing style for new acceptance tests.
+This instruction concerns how to write the tests. It does not restart the workbench process.
 Use the Rust testing guide for Rust tests. Keep existing tests unchanged for separate review.
 Apply these rules to every new scenario, including additions to existing components.
 
-1. Match the user outcome to the story, feature, examples, laws and Gherkin scenarios.
-2. Resolve open decisions with the owner. Obtain approval for the technical plan, reference assets and acceptance criteria.
-3. Write the executable specification in `tests/acceptance/`. Use the [Hello suite](../../backends/foundation_ui_native/tests/acceptance/hello/) as the reference.
-4. Let each scenario call only the domain-specific language (DSL). The DSL owns aliases, action order, expected values and assertions.
-5. Keep selectors, keys, frames and host operations in a typed protocol driver. Return observations to the DSL.
-6. Keep shared helpers, utilities and fixtures under `tests/infra/`. Each fixture owns one driver and isolates its test data.
-7. Ask a fresh reviewer to compare the executable specification with the agreed examples and laws.
-8. Obtain owner agreement on the feature and executable specification. Commit and lock them before implementation.
-9. Reproduce the failure. Change the product until the acceptance test passes. Never change a locked test to obtain a pass.
-10. Add unit tests in `tests/units/` for full coverage of the supporting logic. Then test external boundaries in `tests/integration/`.
-11. Use fresh agents for the required checks. Record the host, mode, command, results and gaps.
+1. Write one short scenario for each observable outcome. Cover unsuccessful actions separately.
+2. Use the [Hello suite](../../backends/foundation_ui_native/tests/acceptance/hello/) as the Rust example for `tests/acceptance/`.
+3. Call only the domain-specific language (DSL) from the scenario. Name values by their role.
+4. Check the starting state in Given. Perform the action once in When and retain its result.
+5. In Then, check that result against an independent expectation. Do not repeat the action.
+6. Share common steps. Let the DSL resolve aliases, choose defaults, order actions and check each claim.
+7. Keep selectors, frames, coordinates and key presses in a typed protocol driver. Return observations to the DSL.
+8. Keep shared infrastructure under `tests/infra/`. Each fixture owns one driver and isolates its test data.
+9. Register each delivery mode outside the scenario. Exercise the real application.
+10. Check the visible result. A stored identifier alone does not prove that the user sees the right label.
 
-Report missing approvals or failed checks to the coordinator. Keep the affected feature open.
-Check the lock, repeatability, parallel isolation and detection of changes to each production operation before closing a feature.
+### Run the same scenarios on each host
+
+Use the standard Cargo test harness for each new acceptance target. Do not add a custom main function.
+Cargo must discover each scenario as an individual test.
+Keep each component's scenarios in `spec.rs`, shared steps in `dsl.rs` and typed operations and observations in `protocol.rs`.
+Keep host imports and generated test registrations in `desktop.rs`, `web.rs`, `ios.rs` and `android.rs`.
+Each host supplies a real driver and fixture for the same scenario definitions.
+Report missing drivers explicitly. Never substitute a desktop result for another host.
+Local and signed server delivery describe how the application receives updates. They do not identify different platforms.
+
 Desktop remains the current priority. Record other hosts as pending.
 
 ## Verification

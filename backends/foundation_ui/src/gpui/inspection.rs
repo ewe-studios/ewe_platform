@@ -31,9 +31,11 @@ pub enum ElementRole {
     Button,
     /// A checkbox with an accessible checked state.
     Checkbox,
+    /// One option in a radio group.
+    RadioButton,
 }
 
-/// A checkbox value reported by the host accessibility service.
+/// A checkbox or radio value reported by the host accessibility service.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckboxState {
@@ -165,9 +167,12 @@ pub struct ElementObservation {
     /// The sampled left-edge border color when requested.
     #[serde(default)]
     pub border: Option<[u8; 3]>,
-    /// The checkbox state reported by the host accessibility service.
+    /// The checkbox or radio state reported by the host accessibility service.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<CheckboxState>,
+    /// The host reports whether the control accepts input. Older observers omit this value.
+    #[serde(default)]
+    pub enabled: Option<bool>,
 }
 
 /// Measurements from one native window.

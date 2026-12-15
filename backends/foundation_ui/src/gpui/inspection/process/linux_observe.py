@@ -57,6 +57,7 @@ def named_elements(window, selectors):
         "text": Atspi.Role.LABEL,
         "image": Atspi.Role.IMAGE,
         "checkbox": Atspi.Role.CHECK_BOX,
+        "radio_button": Atspi.Role.RADIO_BUTTON,
     }
     roles = {selector["id"]: role_names[selector["role"]] for selector in selectors}
     matches = {}
@@ -183,8 +184,9 @@ def observation(request, window, elements):
                 "x": rect.x, "y": rect.y, "width": rect.width, "height": rect.height
             },
         }
-        if selector["role"] == "checkbox":
-            states = node.get_state_set()
+        states = node.get_state_set()
+        observed[identifier]["enabled"] = states.contains(Atspi.StateType.ENABLED)
+        if selector["role"] in ("checkbox", "radio_button"):
             if states.contains(Atspi.StateType.INDETERMINATE):
                 state = "indeterminate"
             elif states.contains(Atspi.StateType.CHECKED):

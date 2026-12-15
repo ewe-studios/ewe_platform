@@ -505,17 +505,17 @@ Catalog outcome. Click the primary Export action, then open the chevron. Check s
 
 Catalog outcome. Render the plus and minus chords and Escape. Check that each displays its own key.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+**Confirmed gap.** [Issue 2489](https://github.com/ewe-studios/ewe_platform/issues/2489) tracks the missing examples. See the [audit](../desktop-kbd-review/learnings.md) and [verification status](../desktop-kbd-review/progress.md).
 
-- [ ] **Default** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [kbd_story.rs:51](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/kbd_story.rs#L51-L68)
-- [ ] **Outlined** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [kbd_story.rs:71](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/kbd_story.rs#L71-L83)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Default** Check all eight hints. Compare the complete plus, minus and Escape strings independently. [kbd_story.rs:51](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/kbd_story.rs#L51-L68)
+- [ ] **Outlined** Compare the two letter chords and Enter with their plain versions. Check each border. [kbd_story.rs:71](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/kbd_story.rs#L71-L83)
+  - [x] **Source-setting audit.** The three calls add borders to both letter chords and Enter.
     - `outline()` (3 sites). [kbd_story.rs:80](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/kbd_story.rs#L80)
-- [ ] **Label** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [kbd_story.rs:86](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/kbd_story.rs#L86-L99)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Label** Read Esc, ⌘1–9, ↑↓ and Enter / Tab exactly. Only the last choice has an outline. [kbd_story.rs:86](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/kbd_story.rs#L86-L99)
+  - [x] **Source-setting audit.** The call adds a border to Enter / Tab.
     - `outline()`. [kbd_story.rs:98](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/kbd_story.rs#L98)
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
+- [x] **Panel-level audit.** The render entry centers three groups and wraps hints. It registers no command handlers.
 
 - [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
 

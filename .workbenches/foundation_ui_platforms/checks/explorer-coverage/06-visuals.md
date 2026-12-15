@@ -325,29 +325,31 @@ Catalog outcome. Compare loading and idle markers and verify the busy label stay
 
 Catalog outcome. Compare filled and outline Danger tags and verify both expose the same text.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+[Desktop checks and open observations](../desktop-tag-review/progress.md) · [Reference audit](../desktop-tag-review/learnings.md)
 
-- [ ] **Default** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:59](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L59-L73)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+The five groups contain 44 tags. The shared size starts at Medium.
+
+- [ ] **Default** (Desktop verification open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:59](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L59-L73)
+  - [x] **Source settings.** See the [size and shape choices](../desktop-tag-review/learnings.md).
     - `with_size(self.size)` (7 sites). [tag_story.rs:62](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L62)
-- [ ] **Outline** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:76](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L76-L106)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Outline** (Desktop verification open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:76](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L76-L106)
+  - [x] **Source settings.** See the [size and shape choices](../desktop-tag-review/learnings.md).
     - `with_size(self.size)` (7 sites). [tag_story.rs:79](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L79)
     - `outline()` (7 sites). [tag_story.rs:79](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L79)
-- [ ] **Rounded** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:109](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L109-L148)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Rounded** (Desktop verification open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:109](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L109-L148)
+  - [x] **Source settings.** See the [size and shape choices](../desktop-tag-review/learnings.md).
     - `with_size(self.size)` (6 sites). [tag_story.rs:114](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L114)
-- [ ] **Square** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:151](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L151-L190)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Square** (Desktop verification open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:151](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L151-L190)
+  - [x] **Source settings.** See the [size and shape choices](../desktop-tag-review/learnings.md).
     - `with_size(self.size)` (6 sites). [tag_story.rs:156](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L156)
     - `rounded(px(0.))` (6 sites). [tag_story.rs:157](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L157)
-- [ ] **Colors** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [tag_story.rs:193](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L193-L206)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Colors** (Desktop verification open). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [tag_story.rs:193](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L193-L206)
+  - [x] **Source settings.** See the [size and shape choices](../desktop-tag-review/learnings.md).
     - `with_size(self.size)`. [tag_story.rs:201](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L201)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
+  - [x] **Color list.** The [helper](../desktop-tag-review/learnings.md) supplies 19 colors. The story excludes Gray.
     - option-or-generator (1) [tag_story.rs:199](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L199)
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
+- [x] **Panel settings.** The [toolbar](../desktop-tag-review/learnings.md) applies XSmall, Small, Medium or Large to every group.
 
 - [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
 
