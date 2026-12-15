@@ -24,3 +24,7 @@ All three workers confirm their identities. This session adds the missing goal a
 ## 3 · active
 
 The main worktree is ewe_platform. Each worker record now shows the checkout name and path. The storage worker uses fix/2465-sandbox-storage. The identity worker delivers changes on fix/2462-personal-plane-identity.
+
+## 4 · active
+
+The short documentation assignment ends at cafc9c324. Its merge with the identity integration at 00d43c319 has no conflicts. Verify the Worker tests using the Homebrew linker.

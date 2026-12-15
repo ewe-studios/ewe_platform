@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 18,
+  "revision": 22,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -112,6 +112,32 @@
       "resume_id": "01a279a0-32f9-7062-95bc-fa06070ba862",
       "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
       "harness": "codex"
+    },
+    "docs_merge": {
+      "name": "docs_merge",
+      "record": "workers/docs_merge.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Resolve three documentation conflicts between 3d20adf4c and 4b5cd5176 in an isolated index. Preserve the approved plan and tested results.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/closure-integration",
+      "worktree_owned": false,
+      "branch": "fix/2465-docs-reconcile",
+      "agent_id": "01a279ae-0dfb-7983-9abc-3a115ce32215",
+      "resume_id": null,
+      "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -126,9 +152,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 5,
-    "last_event": 0,
-    "reviewed_through": 0,
+    "sequence": 7,
+    "last_event": 1,
+    "reviewed_through": 1,
     "remaining_work": "ready",
     "events": []
   },
@@ -139,7 +165,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 3,
+    "revision": 4,
     "resume_required": true,
     "pending": false,
     "history": [],
