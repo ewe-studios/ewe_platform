@@ -31,3 +31,13 @@ Hand off the tested authentication patch with the matching runtime pin. Verify t
 ## 5 · waiting
 
 Use the shared worktree only after the integration owner releases the assigned files. Never change branches or commit independently.
+
+## 6 · active
+
+Finish the existing signing test in sandbox-recovery. Remove the temporary copy after handoff. The integration owner controls the shared files.
+
+## 7 · completed
+
+The integration owner delivers all 38 authentication files. The coordinator removes sandbox-recovery, its temporary source copy, target and Cargo cache. Issue #2317 still needs master verification.
+
+Evidence: Signed commit 5e810cc12 on pull request #2492 includes the approved runtime dependency. The signing test and all 11 dependency checks pass.

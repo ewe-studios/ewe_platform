@@ -31,3 +31,13 @@ Verify release inputs against the integrated source. Keep production publication
 ## 5 · waiting
 
 Use the shared worktree only after the integration owner releases the assigned files. Never change branches or commit independently. On c857fd780, 22 release checks and 51 Python checks pass. Source-matched release artifacts remain unavailable.
+
+## 6 · active
+
+Check release inputs at 1a8476910 against c857fd780. Keep publication separate.
+
+## 7 · blocked
+
+Issue #2076 needs packages, kernels, disks, image digests and a signed catalog from one revision. Installation and boot checks depend on those inputs.
+
+Evidence: At 1a8476910 no release run supplies matching artifacts. At c857fd780 the 22 Rust checks and 51 Python checks pass.

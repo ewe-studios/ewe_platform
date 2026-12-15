@@ -32,3 +32,7 @@ The short documentation assignment ends at cafc9c324. Its merge with the identit
 ## 5 · active
 
 The owner requests one shared checkout and branch. Use closure-integration on integration/sandbox-agent-closure. The storage owner controls Git and shared files. Start parallel edits only for independent files after an explicit handoff. Keep the timer and main records in ewe_platform.
+
+## 6 · active
+
+Coordinate from ewe_platform on master. All sandbox workers use .worktrees/closure-integration on integration/sandbox-agent-closure for pull request #2492. Only storage_owner writes to that branch. Commit 5e810cc12 contains all 38 authentication files. The coordinator removes sandbox-recovery and its build storage. Pull request #2473 has no conflicts at e4e81be73. The storage owner checks nine nested locks. The deployment worker checks the remaining readiness failure. Issue #2076 needs matching release inputs. Keep the token format unchanged. Run the external WireGuard check last.

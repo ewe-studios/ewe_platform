@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 35,
+  "revision": 45,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -11,7 +11,7 @@
       "role": "worker",
       "assignment": "Own integration, shared files, commits and pushes. Verify each handoff before releasing separate files for parallel edits.",
       "status": "active",
-      "revision": 3,
+      "revision": 5,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -30,7 +30,7 @@
       "role": "worker",
       "assignment": "Finish Cloudflare identity and provisioning after the integration owner releases the sandbox files.",
       "status": "active",
-      "revision": 6,
+      "revision": 7,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -48,9 +48,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify the combined Worker streams after the handoff. Preserve unrelated edits in the previous checkout.",
-      "status": "waiting",
-      "revision": 3,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 5,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/closure-integration",
@@ -67,9 +67,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Hand off the tested authentication patch with the matching runtime pin. Verify the combined dependency graph.",
-      "status": "waiting",
-      "revision": 5,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 7,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -93,8 +93,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify release inputs against the integrated source. Keep production publication separate.",
-      "status": "waiting",
-      "revision": 5,
+      "status": "blocked",
+      "revision": 7,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -111,7 +111,8 @@
       "agent_id": "01a279a0-32f9-7062-95bc-fa06070ba862",
       "resume_id": "01a279a0-32f9-7062-95bc-fa06070ba862",
       "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "At 1a8476910 no release run supplies matching artifacts. At c857fd780 the 22 Rust checks and 51 Python checks pass."
     },
     "docs_merge": {
       "name": "docs_merge",
@@ -152,9 +153,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 7,
-    "last_event": 1,
-    "reviewed_through": 1,
+    "sequence": 10,
+    "last_event": 4,
+    "reviewed_through": 4,
     "remaining_work": "ready",
     "events": []
   },
@@ -165,7 +166,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 5,
+    "revision": 6,
     "resume_required": true,
     "pending": false,
     "history": [],

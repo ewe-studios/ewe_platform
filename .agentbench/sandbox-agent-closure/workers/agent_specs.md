@@ -35,3 +35,9 @@ Use the shared worktree only after the integration owner releases the assigned f
 ## 6 · active
 
 The integration owner releases the direct Cloudflare command files for editing and tests. Return the workspace for the authentication lock update after the tests.
+
+## 7 · active
+
+Check the readiness test for the account, owner email and control plane. Keep the token format unchanged. Give verified changes to storage_owner.
+
+Evidence: The first deployment run passes 38 of 39 tests before the authentication update. The direct command tests pass.
