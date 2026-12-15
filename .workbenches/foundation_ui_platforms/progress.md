@@ -656,3 +656,11 @@ The [EditorDiff checks](checks/explorer-test-migration/editor-diff.md) cover hea
 Twelve shared scenarios run at two widths in each delivery mode. Two renderer checks cover paint and column geometry.
 The original and replacement tests pass together on Mac. All 50 replacements pass after removal of the originals.
 The desktop runner lists 1,120 tests. The inventory has 157 original tests left, including 95 mixed cases.
+
+## NumberInput checks
+
+The [NumberInput migration](checks/explorer-test-migration/number-input.md) replaces seven original checks with 49 shared scenarios and two renderer checks.
+Each scenario runs once in each delivery mode. All 107 checks pass together on Mac.
+The tests reject all 110 incorrect observations. All 100 replacements pass after removal of the originals.
+The separate quantity limit case also passes. The desktop runner lists 1,213 tests.
+The inventory has 150 original tests left. Of these, 94 combine user outcomes and integration checks.

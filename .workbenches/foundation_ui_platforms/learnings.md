@@ -521,3 +521,10 @@ A second check must also preserve the accumulated count after the original seque
 The setup tries Enter on Locked and Finish. It then clicks Locked.
 The final click on Finish leaves the count at zero.
 The renderer measures each background after the same rejected inputs.
+
+## Keep the NumberInput setup with the example
+
+Each named action uses the preceding steps as setup. The shared example states the expected value beside the action.
+The desktop driver handles window sizes, redraws and pointer positions.
+For a disabled control, the driver captures the pointer target before it tries to focus the control.
+This preserves the original click position even if the focus attempt changes the layout.

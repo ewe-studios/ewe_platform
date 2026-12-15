@@ -79,6 +79,14 @@ Each scenario runs at 1320 and 640 pixels in both Local and in-process Server mo
 [Button detail scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/spec.rs
 [EditorDiff detail scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs
 
+## Simulated desktop NumberInput cases
+
+| Source | Numbered story | Observations and related evidence |
+| --- | --- | --- |
+| [NumberInput scenarios] | 31 Number Input | Forty-nine named cases run per mode. Check signed edits, disabled targets, suffix help, range, decimal format, custom steps, and preview quantity. See the [NumberInput migration](number-input.md). |
+
+[NumberInput scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/number_input/spec.rs
+
 ## Shared desktop control cases
 
 The [shared control target] uses one specification per row.

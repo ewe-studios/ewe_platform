@@ -2,9 +2,9 @@
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
 It now has 162 linked rows.
-Of these, 157 rows remain pending and five completed rows stay for traceability.
-Of the pending rows, 95 are mixed user outcome and integration evidence.
-The completed rows cover two Chart style checks, invalid DataTable export, Button detail and EditorDiff detail.
+Of these, 150 rows remain pending and twelve completed rows stay for traceability.
+Of the pending rows, 94 are mixed user outcome and integration evidence.
+The completed rows cover two Chart style checks, invalid DataTable export, Button detail, EditorDiff detail and seven NumberInput checks.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
@@ -27,7 +27,8 @@ The historical compiled target discovered 997 tests after removing those 32 regi
 The desktop target discovered 1,006 tests after the three completed moves and the Badge and GridLayout migrations.
 The desktop target discovered 1,024 tests after the Rating and Pagination migrations.
 The desktop target discovered 1,072 tests after the Image migration.
-The desktop target discovers 1,120 tests after the Button and EditorDiff detail migrations.
+The desktop target discovered 1,120 tests after the Button and EditorDiff detail migrations.
+The desktop target discovers 1,213 tests after the NumberInput migration.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -247,17 +248,20 @@ The former chart navigation case also carried renderer evidence for source, asse
 | [`named_clipboard_rejection_keeps_the_clipboard_and_reports_the_error`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L64) | [46](../../stories/46-clipboard/STORY.md) | Fixture | **A** Report failure and preserve the clipboard. **I** Local action rejection through fixture |
 | [`named_message_retry_and_streaming_preserve_the_native_draft_and_viewport`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L84) | [82](../../stories/82-message/STORY.md), [83](../../stories/83-message-scroller/STORY.md) | Both | **A** Named message retry and streaming preserve the native draft and viewport. **I** bounds or layout |
 
-## number_input_review
+## NumberInput migration
+
+The [NumberInput migration](number-input.md) maps these seven historical checks to 100 replacements.
+The separate `settings_forms` quantity check stays active.
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`signed_steps_follow_the_last_valid_edit_and_leave_other_entries_alone`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L35) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Signed steps follow the last valid edit and leave other entries alone |
-| [`disabled_input_rejects_edits_and_steps`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L60) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Disabled input rejects edits and steps |
-| [`suffix_accepts_digits_and_keeps_help_independent`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L82) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Suffix accepts digits and keeps help independent |
-| [`range_disables_only_the_outward_step_and_recovers_from_invalid_edits`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L103) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Range disables only the outward step and recovers from invalid edits |
-| [`formatted_steps_keep_two_decimal_places_and_stop_at_zero`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L126) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Formatted steps keep two decimal places and stop at zero. **I** rendered accessibility attributes |
-| [`steps_change_at_one_without_rounding_drift`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L147) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Steps change at one without rounding drift |
-| [`quantity_preview_keeps_its_value_until_reset_at_both_widths`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L167) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Quantity preview keeps its value until reset |
+| [`signed_steps_follow_the_last_valid_edit_and_leave_other_entries_alone`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L35) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Signed steps follow the last valid edit and leave other entries alone |
+| [`disabled_input_rejects_edits_and_steps`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L60) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Disabled input rejects edits and steps |
+| [`suffix_accepts_digits_and_keeps_help_independent`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L82) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Suffix accepts digits and keeps help independent |
+| [`range_disables_only_the_outward_step_and_recovers_from_invalid_edits`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L103) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Range disables only the outward step and recovers from invalid edits |
+| [`formatted_steps_keep_two_decimal_places_and_stop_at_zero`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L126) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Formatted steps keep two decimal places and stop at zero. **I** rendered accessibility attributes |
+| [`steps_change_at_one_without_rounding_drift`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L147) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Steps change at one without rounding drift |
+| [`quantity_preview_keeps_its_value_until_reset_at_both_widths`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L167) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Quantity preview keeps its value until reset. **I** Field geometry at two widths |
 
 ## owned_outcomes
 

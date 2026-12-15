@@ -43,7 +43,10 @@ mod input_examples;
 mod input_review;
 mod input_sizes;
 mod message_samples;
-mod number_input_review;
+#[path = "../acceptance/controls/number_input/mod.rs"]
+mod number_input;
+#[path = "../integration/panels/number_input_simulated_desktop.rs"]
+mod number_input_integration;
 mod owned_outcomes;
 #[path = "../integration/panels/pagination_simulated_desktop.rs"]
 mod pagination_integration;
@@ -80,6 +83,8 @@ mod simulated_editor_diff;
 mod simulated_grid_layout;
 #[path = "../infra/simulated_image.rs"]
 mod simulated_image;
+#[path = "../infra/simulated_number_input.rs"]
+mod simulated_number_input;
 #[path = "../infra/simulated_pagination.rs"]
 mod simulated_pagination;
 #[path = "../infra/simulated_progress.rs"]

@@ -272,3 +272,15 @@ NumberInput now has 49 shared scenarios and two renderer checks. Verify them aft
 ## 56 · active
 
 Button and EditorDiff preserve the original input sequences. All 50 replacements pass. Continue with NumberInput and DatePicker under issue 2510.
+
+## 57 · active
+
+DatePicker source mapping and registrations pass static checks. Verify NumberInput before changing shared registrations for DatePicker.
+
+## 58 · active
+
+Tree passes static review. Complete NumberInput and DatePicker runtime verification before Tree registration.
+
+## 59 · active
+
+NumberInput passes the shared and renderer checks. Continue DatePicker and Tree. The inventory contains 150 remaining tests.
