@@ -113,3 +113,43 @@ The provisioning suite also verifies current key encryption and retrieval.
 The test run disables debug information and incremental builds to fit the build volume.
 
 The workspace and linked operator still require a decision on the public signing-key types before the advisory can close.
+
+## Master and Worker verification on 15 December 2026
+
+[Pull request #2361](https://github.com/ewe-studios/ewe_platform/pull/2361) merged at `b22af4aa4e412f4ad192b508faf9920f9029457f`.
+The audit uses Cargo Audit 0.22.2 and [RustSec revision e38d1f9](https://github.com/RustSec/advisory-db/commit/e38d1f9528843c0beafa140dfd9f646e74728dec).
+The workspace and linked operator results use the exact master locks.
+
+| Dependency graph | Master vulnerability reports | Reports after the Worker lock changes |
+| --- | ---: | ---: |
+| Workspace | 27 | 27 |
+| Linked operator, Linux x86-64 | 2 | 2 |
+| Linked operator, Linux Arm64 | 1 | 1 |
+| Cloudflare Worker | 4 | 1 |
+| Cloudflare demo | 4 | 1 |
+
+Both Worker locks move `serde_json` from 1.0.154 to 1.0.157.
+Each audit clears RUSTSEC-2026-0649, RUSTSEC-2026-0650, and RUSTSEC-2026-0659.
+Issue [#2437](https://github.com/ewe-studios/ewe_platform/issues/2437) records these three findings.
+Each lock changes only the package version and its registry checksum.
+The locked Worker check passes for `wasm32-unknown-unknown` on Apple Silicon.
+The two fixed locks still report two unsoundness warnings, three unmaintained packages, and five withdrawn package versions each.
+
+Locked dependency trees on both Linux targets pass.
+Both show `jwt-simple` 0.12.17, `elliptic-curve` 0.13.8, and `crypto-bigint` 0.5.5 in the linked operator.
+The workspace and Worker locks also retain [RUSTSEC-2026-0387](https://rustsec.org/advisories/RUSTSEC-2026-0387.html).
+The linked x86-64 audit also reports `curve25519-dalek` 4.1.3.
+Its only operator path uses the multiplication operation that [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html) excludes.
+
+The separate [release verification](https://github.com/ewe-studios/ewe_platform/commit/cef26a59d04a7a224a66419c871bd238f4acfe2c) checks the published authentication set on its own source revision.
+That set uses Authentication 0.0.20, ConnectRPC Authentication 0.0.3, and Cloudflare Deployment 0.4.0.
+On that revision, the normalized sandbox package resolves only `crypto-bigint` 0.7.12 on both Linux targets.
+Master still selects Authentication 0.0.19, ConnectRPC Authentication 0.0.2, and Cloudflare Deployment 0.3.0.
+For [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317), adopt the verified release set and regenerate the sandbox locks.
+Repeat the old-key compatibility and operator graph checks on the integrated source.
+
+Issue [#447](https://github.com/ewe-studios/ewe_platform/issues/447) remains open.
+The workspace still reports 17 Hickory findings through Deno [#139](https://github.com/ewe-studios/ewe_platform/issues/139).
+The libSQL graph still reports one `h2`, two `rustls`, and five `rustls-webpki` findings.
+The two [workspace](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793265) and [linked operator](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793081) Dependabot runs fail.
+The linked operator also retains nine `heapless` warnings tracked under [#2365](https://github.com/ewe-studios/ewe_platform/issues/2365).
