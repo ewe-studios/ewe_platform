@@ -1,10 +1,16 @@
-# Cargo storage on the local Mac
+# Cargo storage on the local machine
 
 The working copy is `~/Dev/ewe_platform` on the internal solid-state disk (SSD).
 `/Volumes/MacMaster/Dev/ewe_platform` is a read-only backup; do not edit it or build in it.
 
-Mount the MacSSD solid-state disk (SSD) at `/Volumes/MacSSD` before building.
+The storage root is `/Volumes/MacSSD` on macOS.
+Linux uses `~/.worktrees` by default.
+Set `EWE_STORAGE_ROOT` to override the root.
+The [`.envrc`](../.envrc) file selects the root for the current system.
+
+Mount the MacSSD SSD at `/Volumes/MacSSD` before building on macOS.
 Each Git worktree keeps its own target and Cargo home.
+The paths below use the storage root. Replace `/Volumes/MacSSD` with the value of `EWE_STORAGE_ROOT`.
 
 | Data | Path |
 | --- | --- |
@@ -37,10 +43,11 @@ Run setup again after the path is available.
 
 ## Share Rust compilation results
 
-Run `mise install sccache` and `mise run sccache:setup-all` once for this repository on the Mac.
+Run `mise install sccache` and `mise run sccache:setup-all` once for this repository.
 The command configures eligible registered Cargo homes. Later storage setup also configures new worktrees.
 Each worktree keeps its own target and Cargo home.
 The [local sccache guide](../.workbenches/sccache/guide.md) explains how to preview changes, check reuse and reverse the setup.
+This works on macOS and Linux. Set `EWE_STORAGE_ROOT` first on Linux.
 
 ## Local Mac containers
 
@@ -92,5 +99,6 @@ These commands leave the shared registry and Git caches in place.
 
 The status check fails above 80 gigabytes (GB).
 Use `EWE_CACHE_MAX_GB` to select a different limit.
-A storage-helper test can use `EWE_STORAGE_ROOT` to select an existing test directory.
+Use `EWE_STORAGE_ROOT` to select a different storage root.
+A storage-helper test uses it to select an existing test directory.
 The test directory uses the same `worktrees` and `rust/cache` layout.
