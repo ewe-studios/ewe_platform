@@ -117,6 +117,13 @@ Each mode runs 76 scenarios. The [Popover migration record](popover.md) maps the
 
 [Popover scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/popover/spec.rs
 
+## Simulated desktop Sidebar cases
+
+The [Sidebar scenarios] check route selection and retention, layout options, disclosure, notifications and project creation.
+Each mode runs 77 scenarios. The [Sidebar migration record](sidebar.md) maps them to the original checks.
+
+[Sidebar scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/sidebar/spec.rs
+
 ## Shared desktop control cases
 
 The [shared control target] uses one specification per row.

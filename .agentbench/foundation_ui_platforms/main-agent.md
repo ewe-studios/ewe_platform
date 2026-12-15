@@ -316,3 +316,11 @@ Dialog passes static review. Keep the 47 cases per mode and four integration tes
 ## 67 · active
 
 Popover passes after retirement. Continue with Sidebar and Dialog. The inventory has 113 original tests left.
+
+## 68 · active
+
+Input passes static review. Continue Sidebar and Dialog before the Input runtime checks.
+
+## 69 · active
+
+Sidebar parity and open geometry scope reviewed. Verify Dialog and Input next.

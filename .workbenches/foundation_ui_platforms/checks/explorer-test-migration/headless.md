@@ -2,10 +2,10 @@
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
 It now has 162 linked rows.
-Of these, 113 rows remain pending and 49 completed rows stay for traceability.
-Of the pending rows, 67 are mixed user outcome and integration evidence.
+Of these, 105 rows remain pending and 57 completed rows stay for traceability.
+Of the pending rows, 61 are mixed user outcome and integration evidence.
 The completed rows cover two Chart style checks, invalid DataTable export, Button detail, and EditorDiff detail.
-They also cover seven NumberInput checks, seven Date Picker checks, eleven Tree checks, eleven Calendar checks, and eight Popover checks.
+They also cover seven NumberInput checks, seven Date Picker checks, eleven Tree checks, eleven Calendar checks, eight Popover checks, and eight Sidebar checks.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
@@ -34,6 +34,7 @@ The desktop target discovered 1,333 tests after the Date Picker migration.
 The desktop target discovered 1,454 tests after the Tree migration.
 The desktop target discovers 1,562 tests after the Calendar migration.
 The desktop target discovers 1,711 tests after the Popover migration.
+The desktop target discovers 1,859 tests after the Sidebar migration.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -382,16 +383,19 @@ The [Calendar migration record](calendar.md) maps the eleven original tests to t
 
 ## sidebar_review
 
+The eight original checks passed before retirement.
+The [Sidebar migration record](sidebar.md) maps their actions and observations to the replacements.
+
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`sidebar_nested_selection_survives_collapse_preview_and_return`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L82) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar nested selection survives collapse preview and return. **I** bounds or layout |
-| [`sidebar_placement_and_modes_keep_the_active_route_reachable`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L114) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar placement and modes keep the active route reachable. **I** bounds or layout |
-| [`sidebar_platform_routes_and_locked_items`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L155) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar platform routes and locked items |
-| [`sidebar_dynamic_children_and_switch_keep_independent_state`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L220) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar dynamic children and switch keep independent state. **I** bounds or layout, rendered accessibility attributes |
-| [`sidebar_project_prompt_creates_one_named_route`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L247) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar project prompt creates one named route. **I** bounds or layout |
-| [`sidebar_workspace_summary_and_company_choices`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L268) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar workspace summary and company choices |
-| [`sidebar_disclosure_is_independent_of_selection_until_click_to_open`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L295) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar disclosure is independent of selection until click to open. **I** bounds or layout |
-| [`sidebar_context_commands_keep_the_route`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L321) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar context commands keep the route. **I** bounds or layout |
+| [`sidebar_nested_selection_survives_collapse_preview_and_return`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L82) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar nested selection survives collapse preview and return. **I** bounds or layout |
+| [`sidebar_placement_and_modes_keep_the_active_route_reachable`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L114) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar placement and modes keep the active route reachable. **I** bounds or layout |
+| [`sidebar_platform_routes_and_locked_items`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L155) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar platform routes and locked items |
+| [`sidebar_dynamic_children_and_switch_keep_independent_state`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L220) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar dynamic children and switch keep independent state. **I** bounds or layout, rendered accessibility attributes |
+| [`sidebar_project_prompt_creates_one_named_route`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L247) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar project prompt creates one named route. **I** bounds or layout |
+| [`sidebar_workspace_summary_and_company_choices`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L268) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar workspace summary and company choices |
+| [`sidebar_disclosure_is_independent_of_selection_until_click_to_open`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L295) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar disclosure is independent of selection until click to open. **I** bounds or layout |
+| [`sidebar_context_commands_keep_the_route`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L321) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar context commands keep the route. **I** bounds or layout |
 
 ## slider_review
 

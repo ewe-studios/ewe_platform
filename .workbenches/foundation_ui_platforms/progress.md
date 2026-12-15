@@ -695,3 +695,10 @@ All 165 tests pass together on Mac. The replacements detect 162 incorrect observ
 All eight boundary registrations pass with their shared setup and detect wrong focus.
 All 157 replacements pass after removal of the originals. The desktop runner lists 1,711 tests.
 The inventory has 113 original tests left, including 67 mixed cases.
+
+## Sidebar navigation and focus
+
+The [Sidebar migration](checks/explorer-test-migration/sidebar.md) replaces eight original tests with 154 acceptance cases and two renderer checks.
+All 164 tests pass together on Mac. The replacements detect 160 incorrect observations.
+All 156 replacements pass after removal of the originals. The desktop runner lists 1,859 tests.
+The inventory has 105 original tests left, including 61 mixed cases.

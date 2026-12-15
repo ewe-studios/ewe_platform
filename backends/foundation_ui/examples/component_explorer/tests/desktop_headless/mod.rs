@@ -78,7 +78,10 @@ mod rating_navigation;
 mod sample_outcomes;
 mod sample_routes;
 mod settings_forms;
-mod sidebar_review;
+#[path = "../acceptance/controls/sidebar/mod.rs"]
+mod sidebar;
+#[path = "../integration/panels/sidebar_simulated_desktop.rs"]
+mod sidebar_integration;
 #[path = "../infra/simulated_avatar.rs"]
 mod simulated_avatar;
 #[path = "../infra/simulated_badge.rs"]
@@ -109,6 +112,8 @@ mod simulated_progress;
 mod simulated_radio;
 #[path = "../infra/simulated_rating.rs"]
 mod simulated_rating;
+#[path = "../infra/simulated_sidebar.rs"]
+mod simulated_sidebar;
 #[path = "../infra/simulated_slider.rs"]
 mod simulated_slider;
 #[path = "../infra/simulated_stepper.rs"]

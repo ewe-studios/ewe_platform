@@ -552,3 +552,9 @@ The Calendar weekday link now uses the revision that contains the original test 
 The same Escape action returns focus to the trigger at both widths.
 The desktop fixtures select the window size. The shared example defines the actions and expected focus once.
 The exact position of the bounded and free panes remains a renderer check.
+
+## Check the Sidebar state at the time of measurement
+
+A route can keep its selection when focus moves to another item.
+Check the route and focus independently. The renderer measures the expanded rail on each side.
+These measurements leave the collapsed right rail unchecked.
