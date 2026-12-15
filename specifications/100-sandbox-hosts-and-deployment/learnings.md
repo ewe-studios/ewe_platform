@@ -1737,3 +1737,9 @@ The previous offsite capture ends before a WireGuard peer handshake can start at
 The verified plane selects both storage providers. The sandbox still needs the guest identifier to open the correct record.
 The agent still needs the principal and session identifiers. Changing those keys would hide existing data after restart.
 The local fixtures check that a wrong binding fails and that the correct binding can reopen the saved data.
+
+## Worker read limits on 16 December 2026
+
+A stalled source checks cancellation. A stalled consumer checks whether the reader requests too much data.
+The test subtracts consumed bytes from emitted bytes after each source request.
+The peak counts outstanding payload bytes. It excludes memory that the runtime uses for other purposes.

@@ -1931,3 +1931,8 @@ Start the agent from the Firecracker catalog image before libkrun can register t
 Use loopback and a simulated model credential to request capabilities without a model provider.
 The guest mounts writable temporary storage even when the root disk is read-only.
 Check the response status and body. A model name in a response header cannot satisfy the probe.
+
+## Release verification on master
+
+The index tests check that each image digest matches its producer.
+The tests use local data. A full installation check still needs a signed catalog and matching guest files.

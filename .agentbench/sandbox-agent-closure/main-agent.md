@@ -130,3 +130,7 @@ Windows passes seven storage tests with a process-only Cargo layout setting. Ver
 ## 30 · active
 
 Linux passes two import and five agent storage tests at 786ecc19f with 710 cache hits and zero errors. GitHub shows 2496 merged and both remaining requests without conflicts. Live acceptance needs authorized users and matching signed release files.
+
+## 31 · active
+
+Verified all 147 merged paths and the 15 local Worker tests. Task 07 now measures peak outstanding bytes and terminal source errors through both readers. Master verification continues for five local fixes.

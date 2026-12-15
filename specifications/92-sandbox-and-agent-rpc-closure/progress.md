@@ -2850,7 +2850,9 @@ The hosted installation and publication checks for [#2076](https://github.com/ew
 ### Installed agent request for feature 17
 
 [Commit a66038d4b](https://github.com/ewe-studios/ewe_platform/commit/a66038d4b) fixes the Docker digest mismatch on the integration branch.
-Keep [#2500](https://github.com/ewe-studios/ewe_platform/issues/2500) open until the fix passes on master.
+All 15 release checks pass on Apple Silicon at master revision `c62768359`.
+The [index tests](https://github.com/ewe-studios/ewe_platform/blob/c62768359/ci/test_sandbox_preset_handoff.py#L70-L126) check both producer digests.
+These results close [#2500](https://github.com/ewe-studios/ewe_platform/issues/2500).
 
 The release proof now requires a capabilities reply from the installed AMD64 Firecracker agent preset.
 Both native producers use the same request to check their source containers before they export the disks.
