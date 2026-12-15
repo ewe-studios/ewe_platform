@@ -949,6 +949,18 @@
     "font-weight": ["700", "700"],
     "border-radius": ["9", "9"]
   },
+  "badge-size-options": {"flex-wrap": ["wrap", "wrap"]},
+  "badge-avatar-xs": {"width": ["32", "32"], "height": ["32", "32"]},
+  "badge-avatar-sm": {"width": ["36", "36"], "height": ["36", "36"]},
+  "badge-avatar-md": {"width": ["44", "44"], "height": ["44", "44"]},
+  "badge-avatar-lg": {"width": ["52", "52"], "height": ["52", "52"]},
+  "badge-symbol-sm": {"width": ["8", "8"], "height": ["8", "8"]},
+  "badge-symbol-md": {"width": ["12", "12"], "height": ["12", "12"]},
+  "badge-symbol-lg": {"width": ["18", "18"], "height": ["18", "18"]},
+  "badge-host-xs": {"width": ["24", "24"], "height": ["24", "24"]},
+  "badge-host-sm": {"width": ["28", "28"], "height": ["28", "28"]},
+  "badge-host-md": {"width": ["32", "32"], "height": ["32", "32"]},
+  "badge-host-lg": {"width": ["40", "40"], "height": ["40", "40"]},
   "avatar": {
     "width": ["52", "52"],
     "height": ["52", "52"],
@@ -959,6 +971,44 @@
     "color": ["#244579", "#dce8ff"],
     "align-items": ["center", "center"],
     "justify-content": ["center", "center"]
+  },
+  "avatar-row": {"flex-wrap": ["wrap", "wrap"]},
+  "avatar-xs": {
+    "width": ["16", "16"],
+    "height": ["16", "16"],
+    "border-radius": ["8", "8"],
+    "font-size": ["10", "10"]
+  },
+  "avatar-sm": {
+    "width": ["24", "24"],
+    "height": ["24", "24"],
+    "border-radius": ["12", "12"],
+    "font-size": ["12", "12"]
+  },
+  "avatar-md": {
+    "width": ["48", "48"],
+    "height": ["48", "48"],
+    "border-radius": ["24", "24"],
+    "font-size": ["14", "14"]
+  },
+  "avatar-lg": {
+    "width": ["80", "80"],
+    "height": ["80", "80"],
+    "border-radius": ["40", "40"],
+    "font-size": ["30", "30"]
+  },
+  "avatar-shape": {
+    "width": ["100", "100"],
+    "height": ["100", "100"],
+    "background": ["#dfeafb", "#344363"],
+    "border-radius": ["20", "20"]
+  },
+  "avatar-style": {
+    "width": ["100", "100"],
+    "height": ["100", "100"],
+    "border-radius": ["50", "50"],
+    "border-color": ["#182033", "#edf2fb"],
+    "border-width": ["3", "3"]
   },
   "avatar-group": {
     "gap": ["8", "8"]
@@ -1046,6 +1096,21 @@
     "border-color": ["#C7D3E7", "#46546C"],
     "border-radius": ["11", "11"],
     "padding": ["8", "8"]
+  },
+  "data-table-stripe": {
+    "background": ["#E7F0FE", "#2E4058"]
+  },
+  "stock-compact": {
+    "font-size": ["13", "13"],
+    "min-height": ["24", "24"],
+    "padding-horizontal": ["4", "4"],
+    "padding-vertical": ["2", "2"],
+    "border-radius": ["4", "4"]
+  },
+  "stock-heading": {
+    "background": ["#E3EBFA", "#303E56"],
+    "color": ["#152F5A", "#E0EDFF"],
+    "font-weight": ["650", "650"]
   },
   "static-table-row": {
     "fill-width": ["true", "true"]
@@ -1271,6 +1336,54 @@
     "border-radius": ["20", "20"],
     "background": ["#ffffff", "#232c3e"],
     "color": ["#17243c", "#f6f8fc"]
+  },
+  "explorer-input-layout": {
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"]
+  },
+  "explorer-input-column": {
+    "fill-width": ["true", "true"],
+    "max-width": ["512px", "512px"],
+    "min-width": ["0", "0"],
+    "gap": ["18", "18"]
+  },
+  "explorer-input-toolbar": {
+    "flex-wrap": ["wrap", "wrap"],
+    "gap": ["8", "8"],
+    "justify-content": ["center", "center"]
+  },
+  "explorer-input-row": {
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"],
+    "gap": ["5", "5"]
+  },
+  "explorer-input-xs": {
+    "max-width": ["512px", "512px"],
+    "height": ["32", "32"],
+    "min-height": ["32", "32"],
+    "font-size": ["13", "13"],
+    "padding-vertical": ["5", "5"]
+  },
+  "explorer-input-sm": {
+    "max-width": ["512px", "512px"],
+    "height": ["38", "38"],
+    "min-height": ["38", "38"],
+    "font-size": ["14", "14"],
+    "padding-vertical": ["7", "7"]
+  },
+  "explorer-input-md": {
+    "max-width": ["512px", "512px"],
+    "height": ["44", "44"],
+    "min-height": ["44", "44"],
+    "font-size": ["15", "15"],
+    "padding-vertical": ["9", "9"]
+  },
+  "explorer-input-lg": {
+    "max-width": ["512px", "512px"],
+    "height": ["52", "52"],
+    "min-height": ["52", "52"],
+    "font-size": ["17", "17"],
+    "padding-vertical": ["12", "12"]
   },
   "explorer-input-center": {
     "text-align": ["center", "center"]

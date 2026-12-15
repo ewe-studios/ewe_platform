@@ -157,3 +157,42 @@ async fn retry_and_remove_leave_no_reattachment_after_a_late_result() {
         }
     }
 }
+
+#[valtron_test]
+async fn a_full_message_view_keeps_the_submitted_draft_and_removed_attachment() {
+    for platform in PLATFORMS {
+        let (core, mut view) = catalog(platform).await;
+        tap(&core, &mut view, "message-held-retry").await;
+        tap(&core, &mut view, "message-retry-attachment").await;
+        tap(&core, &mut view, "message-remove-attachment").await;
+        let original = named(&view, "message-draft");
+        let mut refresh = EventInput::receiving_view();
+        refresh.node_id = u32::try_from(original["id"].as_u64().unwrap()).unwrap();
+        refresh.event_name = "submit".into();
+        refresh.value = "A private {draft}".into();
+        let frame = core
+            .trigger("host:refresh_message".into(), refresh)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(view.receive(&frame));
+        let recovered = named(&view, "message-draft");
+        assert_ne!(recovered["id"], original["id"]);
+        assert_eq!(recovered["props"]["VALUE"], "A private {draft}");
+        assert_eq!(
+            named(&view, "message-attachment-status")["text"],
+            "No attachment"
+        );
+
+        tap(&core, &mut view, "message-complete-held").await;
+        assert_eq!(
+            named(&view, "message-attachment-status")["text"],
+            "No attachment"
+        );
+        assert_eq!(
+            named(&view, "message-successes")["text"],
+            "Attachments completed: 0"
+        );
+        assert_eq!(named(&view, "message-draft"), recovered);
+    }
+}

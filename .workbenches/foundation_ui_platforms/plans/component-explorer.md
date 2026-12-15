@@ -1,15 +1,146 @@
-# Exercise each shared component in one application
+# Build one Foundation component at a time
 
-This plan supports all eight [component groups](../catalog.md) in the [platform workbench](../WORKBENCH.md).
-Complete all seven [Read in my language](../stories/01-read-in-my-language/STORY.md) cases first.
-Then resume [Change a setting](../stories/02-choose/features/01-outcome.md) and its [switch plan](../stories/02-choose/plans/01-outcome.md).
-See the [screen layouts](../design/component-explorer.md) and [host release conditions](../RELEASE.md).
-The owner approves this plan and its screen layouts on 14 December 2026.
+The owner approves the component plans and implementation on 15 December 2026.
+Preserve [Story 01](../stories/01-read-in-my-language/STORY.md). Replace the other stories with [numbered component stories](../WORKBENCH.md#order).
+The [assignment plan](../tasks/01-component-stories/task.md) divides complete components among five workers in one worktree.
+Use the [source map](../source-map.md) to trace Base, Component, showcase and gallery entries.
 
-That approval covers the original workflow screens. The owner agrees to keep eight stories and add 84 individual demonstrations.
-The owner also approves the [expanded plan](../stories/04-navigate/plans/01-outcome-explorer.md), [revised layouts](../design/component-explorer.md#two-catalog-sections) and implementation on 14 December 2026.
-The [panel list](../source-map.md#explorer-reference-update) defines the new scope. Existing story checks remain in force.
-Apply the approved [interactive gallery revision](../stories/04-navigate/plans/01-outcome-gallery.md) and [desktop and phone designs](../design/component-explorer.md#interactive-gallery-proposal) before changing the catalog layout.
+## Visual acceptance
+
+Use the [Kit images](../design/explorer-review/reference/) as the only visual standard.
+Start with the visual reference check in the component story. Verify the files before comparing the rendered control.
+Keep the same example, state, theme and scale for the comparison. Report unavailable views separately.
+Review the visible parts, sizes, spacing, colors, text, focus and disabled states where the source shows them.
+Record the Kit filename and the observed differences. A Foundation screenshot cannot define the expected result.
+Use the [full reference check](../checks/visual-reference/check.md) before accepting the visual record.
+
+## Component structure
+
+Each numbered story owns three feature files. Each feature has a matching plan.
+Keep the source evidence in the story research folder. Each story owns its checks.
+
+| Feature | Scope | Evidence |
+| --- | --- | --- |
+| 01 Base | Headless state and behavior | Initial state, action, result and rejection where applicable |
+| 02 Styled component | Theme, layout and public parts | Appearance and behavior of the same control across applicable surfaces |
+| 03 Story | Demonstration in the application | Observable acceptance results from the examples |
+
+The diagram shows how the component and its examples share one owner.
+
+```mermaid
+flowchart LR
+  S[Component story] --> B[Base behavior]
+  S --> C[Styled component]
+  S --> G[Gallery example]
+  B --> C --> G
+  G --> D[Shared acceptance scenarios]
+```
+
+Use `backends/foundation_ui/src/components/<component>/mod.rs` and a matching folder under each applicable test category.
+One worker owns these files. One editor handles shared registrations and files that contain several controls.
+Composite controls reuse public children. NumberInput uses TextInput for editing and Button for each step.
+The [NumberInput story](../stories/31-number-input/STORY.md) owns numeric limits and step behavior.
+Keep shared infrastructure in the Foundation library. The Explorer uses the public controls.
+See the [design evidence](../design/component-explorer.md) and [reference review](../design/explorer-review/README.md).
+Gallery registration proves source coverage only. It cannot prove that a host runs an example correctly.
+
+## Correct existing tests first
+
+The owner approves this order on 15 December 2026.
+This section replaces the earlier order for test and component changes.
+A scenario describes one result a person can observe.
+A driver operates the application and returns observations. A fixture owns the driver and its test data.
+A headless test runs without a visible window.
+
+The diagram shows the order for corrections and implementation.
+
+```mermaid
+flowchart LR
+  A[Map every existing test] --> B[Correct test evidence]
+  B --> C[Check failures and coverage]
+  C --> D{Independent review}
+  D -->|Test gap| B
+  D -->|Tests prove the agreed outcomes| E[Implement missing component behavior]
+  E --> F[Repeat the same checks]
+```
+
+## One scenario per user outcome
+
+Classify each assertion by what it proves. Split mixed tests before moving them.
+A test target tells the build tool what to run. It does not define the test category.
+The six existing entry points below describe the inventory. They do not require six acceptance suites.
+
+| Category | Location in the owning crate | Example |
+| --- | --- | --- |
+| Acceptance | `tests/acceptance/` | A disabled button rejects activation. The displayed count stays at zero. |
+| Integration | `tests/integration/` | The desktop renderer maps disabled state to the correct painted background at each scale. |
+| Unit | `tests/units/` | The decimal formatter converts `-2345.00` to `-2,345.00` and rejects invalid input. |
+
+Keep shared test support in `tests/infra/`. A fixture creates one driver and owns its lifetime.
+A driver translates a user action into host input. It returns observations without deciding the expected result.
+The domain language defines the steps, test values and expectations once.
+
+The same specification uses each applicable driver.
+
+```mermaid
+flowchart TD
+  S[Shared scenario] --> L[Shared steps and expectations]
+  L --> P[Typed actions and observations]
+  P --> H[Headless desktop driver]
+  P --> D[Native desktop driver]
+  P --> A[Android driver]
+  P --> I[Apple mobile driver]
+  P --> W[Browser driver]
+```
+
+Use one scenario definition, one set of steps and one protocol per behavior across hosts.
+Put only host registration, input, observation and setup in host files.
+Use a pointer click or a touch gesture for the same activation when the input method does not change the outcome.
+Keep keyboard access and hover as explicit scenarios where the input method matters.
+Record missing capabilities. Never count a simulated result as a native device result.
+Select Local or signed Server delivery in the fixture. Keep delivery and host choices outside the scenario.
+Keep the [reference images](../design/component-explorer.md#test-correction-references) with the shared outcomes. Do not copy them into driver folders.
+
+### Split the current checks
+
+| Existing check | Shared acceptance evidence | Separate evidence |
+| --- | --- | --- |
+| Button in `desktop_review_details.rs` | Disabled actions leave the count unchanged. Save enables Finish. | Desktop integration checks scaled paint bounds and background mapping. |
+| Share in `owned_outcomes.rs` | The dialog shows the file size. Cancel closes it. Focus returns to the opener. | Each driver reads the actual dialog and focus. |
+| Switch in `integration/settings.rs` | One change updates the displayed state once. A locked switch rejects input. | Integration checks duplicate request handling, node identity and action registration. |
+| Input in `integration/panels/input.rs` | A person sees the agreed formatted value. | Unit tests check formatting rules. Integration tests recover the format from rendered field properties. |
+
+Keep a visible requirement in acceptance even when a driver needs measurements to verify it.
+For example, check that Next remains visible and usable. Keep the renderer calculation separate.
+Review each existing assertion against the agreed examples. Do not add new behavior during migration.
+Record the old assertion, category, replacement path, applicable hosts and evidence before retiring a duplicate.
+Keep host entry points only where the platform needs them. Do not copy scenario bodies into those entry points.
+Use the standard test runner. Run each applicable scenario independently for each driver and delivery mode.
+
+### Correction and verification
+
+1. Map every existing test to its target, agreed example, expected outcome, host and delivery mode.
+2. Inventory `acceptance`, `integration`, `desktop_acceptance`, `desktop_headless`, `controls_spec` and the Apple mobile test target.
+   Include Foundation component tests, shared tests and existing host checks. Identify duplicate assertions across these sources.
+3. Keep each old check until its replacement proves the same outcome. Record every retained, moved or replaced case.
+4. Use the [workbench steps](../WORKBENCH.md#existing-and-new-acceptance-tests). Compare the Hello and Greeting examples.
+5. Check the starting state in Given. Perform the action once in When. Check each retained observation separately in Then.
+6. Keep expected values in the domain language. Let the driver return typed observations without predicting the result.
+7. Use fresh data for each case. Keep host setup outside scenarios. Never repeat an action during polling.
+8. Check each corrected test against a controlled wrong result. Confirm that the check fails for the intended reason.
+9. Run Local and signed Server cases separately. Compare discovery with the inventory. Report missing hosts and unsupported observations.
+10. Use Dark Tower for Linux and Windows. Use the Mac for Apple tests. Record platform, command, counts, failures and evidence.
+11. Review [job coverage](https://github.com/ewe-studios/ewe_platform/issues/2493), [Select](https://github.com/ewe-studios/ewe_platform/issues/2494) and [Alert and Tag](https://github.com/ewe-studios/ewe_platform/issues/2495).
+12. Require independent review of the complete inventory. Separate setup failures, test defects and genuine product failures.
+13. Keep component work on hold while any test correction remains open. Preserve agreed behavior and report disputed examples.
+14. Freeze the reviewed specifications. Implement each missing behavior against its failing example. Repeat the checks without weakening expectations.
+
+Use the existing desktop design. Keep visual comparisons separate from behavior checks.
+Keep the visual review separate from the test correction results.
+
+## Historical design evidence
+
+The [earlier Explorer design](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) preserves earlier layouts and screenshots.
 
 ## Terms
 

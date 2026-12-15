@@ -1,0 +1,81 @@
+# Welcome — Read the introduction
+
+## Context
+
+Kit registers `WelcomeStory` for this panel.
+The example tracks the introduction and selection.
+
+## Product goals
+
+I can read the introduction in local and server views.
+I can change the display language without losing my work.
+
+## Owner's outcome
+
+I can read the introduction. One introduction serves repeated requests.
+
+## Start
+
+The introduction is open.
+
+## Behaviours
+
+- B1. I open Welcome again. One introduction stays open.
+- B2. I return to the same panel. No duplicate page appears.
+- B3. I select a paragraph and scroll. The text remains selectable in the formatted document.
+- B4. I open Welcome. The panel title reads Introduction.
+- B5. I scroll down the introduction. I can select a new passage without opening another panel.
+
+## Examples
+
+### Example 1 — Read the introduction
+
+#### Narratives
+
+1. I open Welcome again.
+2. I check that one introduction stays open.
+
+#### Activities
+
+- I open Welcome.
+- I confirm that the panel title reads Introduction.
+
+### Example 2 — I return to the same panel
+
+One Introduction panel is already open.
+
+#### Narratives
+
+1. I return to the same panel.
+2. I check that no duplicate page appears.
+
+#### Activities
+
+- I return to the same panel.
+- Check that no duplicate page appears.
+
+## Entities and aggregates
+
+The Welcome example groups the introduction and selection. The application supplies the content.
+The base behavior determines the result. The themed view presents it.
+
+## End
+
+One introduction serves repeated requests. Welcome opens the Introduction document.
+
+## Checks
+
+[01 Coverage](checks/01-coverage/check.md) runs during-writing.
+It checks records. Product verification needs separate evidence.
+
+[02 Visual reference](checks/02-visual-reference/check.md) runs after-feature.
+Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify the expected appearance.
+
+## Authority and boundaries
+
+The application owns the data. The gallery owns its examples. The theme controls presentation only.
+[Source index](research/01-source.md) · [Workbench goal](../../GOAL.md)
+
+- [Base](features/01-base.md) · [Proposed plan](plans/01-base.md)
+- [Styled component](features/02-styled-component.md) · [Proposed plan](plans/02-styled-component.md)
+- [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)

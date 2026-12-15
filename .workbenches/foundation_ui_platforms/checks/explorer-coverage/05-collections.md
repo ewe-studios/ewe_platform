@@ -2,9 +2,9 @@
 
 # 05 Find a row in a long list
 
-[Story](../../stories/05-inspect/STORY.md) · [Catalog outcomes](../../stories/05-inspect/catalog.md) · [Approved layouts](../../design/component-explorer.md)
+[Story](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/STORY.md) · [Catalog outcomes](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/catalog.md) · [Approved layouts](../../design/component-explorer.md)
 
-[Feature 01-outcome](../../stories/05-inspect/features/01-outcome.md) · [Plan 01-outcome](../../stories/05-inspect/plans/01-outcome.md)
+[Feature 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/features/01-outcome.md) · [Plan 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/plans/01-outcome.md)
 
 Existing evidence is available in the [family headless checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L509). Match each assertion to a row before closing it.
 
@@ -18,40 +18,77 @@ Existing evidence is available in the [family headless checks](../../../../backe
 
 Catalog outcome. Sort a selected row into a different position → same key remains selected. Scroll into the next batch → rows append once.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+**Source audit complete.** Fourteen DataTable checks and two collection checks pass on the simulated macOS desktop.
+The [reference findings](../desktop-datatable-review/learnings.md#pinned-reference-audit) identify the settings, data and actions.
+The [desktop results](../desktop-datatable-review/progress.md#shared-verification) distinguish command checks from visual comparisons.
+Local mode runs on the device. Signed Server mode sends signed view state to the service.
+Export writes comma-separated values (CSV) to a client destination. Tests use a file in memory.
 
-Directly composed examples and controls.
+- [x] [Selected key and next batch](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L68). Sort Notes, load Guide once and keep the same accessible row selected. Reset enables loading again.
+- [x] [Nested wheel input](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L510). Ignore horizontal motion. Keep the page still while rows move. Pass outward motion at both edges.
+- [x] [Context commands](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L264). Secondary click changes size. Shift and F10 open actions for the focused row.
+- [x] [Preview and detail export](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L582). Require a destination and keep the chosen order across views.
+- [ ] Compare the complete [stock fixture](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L87-L329), change colors and numeric formats.
+- [ ] Check [column fitting](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L507-L575), [two levels of groups](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L576-L669) and pinned columns.
+- [ ] Check every [context size](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L694-L712), double clicks and alternate sort keys.
+- [ ] Compare [timed updates](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1066-L1118) and the [visible range and loading indicators](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1680-L1710) with the reference.
+
+The following groups stay open for visual and spoken checks. The marked steps cover desktop behavior only.
 
 - [ ] **Reference behavior.** Toolbar controls set size, header height, row count, and extra columns. Exercise the applicable controls and assert the described result. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
 - [ ] **Reference behavior.** Options cover wraparound selection, column resize and order, sorting, and column, row, and cell selection. They also cover row headers, fixed columns, stripes, loading, lazy loading, refresh, group headers, and clearing selection. Exercise the applicable controls and assert the described result. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
 - [ ] **Reference behavior.** Go To scrolls to the top, bottom, or cells (5, 3) and (10, 7). Export CSV exports the data. Exercise the applicable controls and assert the described result. [data_table_story.rs:1654](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1654)
-- [ ] **Control size.** Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
-- [ ] **Header height.** Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
-- [ ] **Row count.** Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
-- [ ] **Extra columns.** Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
-- [ ] **Loop selection.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Column resize.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Column order.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Sorting.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Column selection.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Row selection.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Cell selection.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Row headers.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Fixed columns.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Striped rows.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Loading.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Lazy load.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Refresh data.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Group headers.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Clear selection.** Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
-- [ ] **Go to top.** Use the named command and verify the target scroll position. [data_table_story.rs:1654](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1654)
-- [ ] **Go to bottom.** Use the named command and verify the target scroll position. [data_table_story.rs:1654](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1654)
-- [ ] **Go to cell 5,3.** Use the named command and verify the target scroll position. [data_table_story.rs:1654](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1654)
-- [ ] **Go to cell 10,7.** Use the named command and verify the target scroll position. [data_table_story.rs:1654](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1654)
-- [ ] **Export CSV.** Export the visible data model and verify the file contents in a test fixture. [data_table_story.rs:1662](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1662)
+- [ ] **Control size.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L426). Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
+  - [x] Measure five row heights with the first key selected.
+- [ ] **Header height.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L426). Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
+  - [x] Measure the default height and the 40 and 48 pixel choices.
+- [ ] **Row count.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L426). Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
+  - [x] Keep the first key through all five counts. The million-row table leaves row 20 outside the first window.
+- [ ] **Extra columns.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L426). Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
+  - [x] Check totals after adding 4, 8, 16 and 32 columns. Remove them and check the original total.
+- [ ] **Loop selection.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Up stays on the first row by default. With looping, Up selects the last row.
+- [ ] **Column resize.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Disable and enable resizing. Increase the width of the Market cell.
+- [ ] **Column order.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Disable and enable movement. Move Market after Name and check both the cell position and the exported headings.
+- [ ] **Sorting.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L396). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Select file Notes with the pointer. Sort by title. In the stock table, check Down from 51 in reverse order.
+- [ ] **Column selection.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Disable and enable column selection. Check the selected control.
+- [ ] **Row selection.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L161). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Select the first stock record and keep its key through setting changes.
+- [ ] **Cell selection.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Disable and enable cell selection. Select the first market cell.
+- [ ] **Row headers.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Show the first row number.
+- [ ] **Fixed columns.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Turn off fixed columns and advance one page. Price leaves the window.
+- [ ] **Striped rows.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Check the second row marker after enabling stripes.
+- [ ] **Loading.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Hide the rows and disable export. Restore the rows when loading ends.
+- [ ] **Lazy load.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L264). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Add five stock batches through 6,000 rows. Return to the end without another append.
+- [ ] **Refresh data.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Enable refresh and check that the visible Turnover value changes.
+- [ ] **Group headers.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Hide the group labels.
+- [ ] **Clear selection.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+  - [x] Clear the selected final row after wraparound.
+- [ ] **Go to top.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186). Use the named command and verify the target scroll position. [data_table_story.rs:1654](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1654)
+  - [x] Check that the first row returns to the window.
+- [ ] **Go to bottom.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186). Use the named command and verify the target scroll position. [data_table_story.rs:1654](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1654)
+  - [x] Check that the last row enters the window.
+- [ ] **Go to cell 5,3.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186). Use the named command and verify the target scroll position. [data_table_story.rs:1654](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1654)
+  - [x] Show and select the cell for record 6 and column index 3.
+- [ ] **Go to cell 10,7.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186). Use the named command and verify the target scroll position. [data_table_story.rs:1654](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1654)
+  - [x] Show and select the cell for record 11 and column index 7.
+- [ ] **Export CSV.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L350). Export the visible data model and verify the file contents in a test fixture. [data_table_story.rs:1662](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1662)
+  - [x] Verify 100 ordered records, header order, quoting and refusal to overwrite a file in memory.
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-  - 14 candidate sites. [data_table_story.rs:87](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L87)
+- [x] **Panel-level audit.** The [source table](../desktop-datatable-review/learnings.md#pinned-reference-audit) covers the generators, row menu, loading rules, footer and export.
+  - Start at the stock data source. [data_table_story.rs:87](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L87)
 
 - [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
 
@@ -174,29 +211,17 @@ Directly composed examples and controls.
 
 Catalog outcome. Select a different page in the large result set → selected page changes once. Click a disabled control → page four stays selected.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+See the [desktop scenarios and results](../desktop-pagination-review/progress.md) and [counting rule](../desktop-pagination-review/learnings.md).
+The [starting pages](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L30-L40) differ for the three active examples.
 
-- [ ] **Default** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [pagination_story.rs:61](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L61-L75)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [pagination_story.rs:65](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L65)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [pagination_story.rs:66](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L66)
-- [ ] **Visible Pages** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [pagination_story.rs:78](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L78-L97)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [pagination_story.rs:87](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L87)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [pagination_story.rs:88](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L88)
-- [ ] **Compact Style** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [pagination_story.rs:100](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L100-L114)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [pagination_story.rs:105](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L105)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [pagination_story.rs:106](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L106)
-- [ ] **Disabled** (Needs audit). Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [pagination_story.rs:117](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L117-L124)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)`. [pagination_story.rs:121](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L121)
-    - `disabled(true)`. [pagination_story.rs:122](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L122)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [pagination_story.rs:123](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L123)
-
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-
-- [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
+- [ ] [Default](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L61-L76) starts on page 5 of 10. Choose Previous. Page 4 becomes current after one change.
+- [ ] [Visible Pages](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L78-L98) starts on page 1 of 50. Choose page 2. The selected number and summary agree after one change.
+- [ ] [Compact Style](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L100-L115) starts on page 3 of 10. Choose Next. Page 4 becomes current after one change.
+- [ ] [Disabled](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L117-L126) keeps page 4 of 10 selected. Next reports disabled. A click produces no page change.
+- [ ] Check the [size control](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L53-L59) in every example. Keep the selected pages when the size changes.
+- [ ] Compare the ten visible page links with the shorter default range. Choose a hidden page from the [menu](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/pagination.rs#L238-L273).
+- [ ] Verify detail and preview in Local and signed Server modes. Check focus, accessible names, disabled states and command dispatch counts.
+- [ ] Compare both widths and themes. Use the [finish rule](README.md#finish-rule).
 
 ### Scrollbar
 

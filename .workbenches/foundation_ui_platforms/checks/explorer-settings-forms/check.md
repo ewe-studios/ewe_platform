@@ -27,4 +27,4 @@ cargo test --locked --offline --profile uat -p component_explorer \
 
 The desktop acceptance target uses a simulated window. It sends keys and pointer actions to that window.
 
-See the [Settings catalog](../../stories/02-choose/catalog.md), [Forms catalog](../../stories/03-enter/catalog.md), and [Explorer task brief](../../stories/04-navigate/plans/01-outcome-explorer.md#phase-2-task-brief).
+See the [Settings catalog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/catalog.md), [Forms catalog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/catalog.md), and [Explorer task brief](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#phase-2-task-brief).

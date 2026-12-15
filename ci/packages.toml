@@ -545,6 +545,7 @@ runs = [""]
 timeout-minutes = 105
 desktop-tests = [
   { target = "desktop_acceptance", features = ["desktop-acceptance"] },
+  { target = "controls_spec", features = ["desktop-acceptance"] },
   { target = "desktop_headless", features = ["desktop-headless-acceptance"] },
 ]
 

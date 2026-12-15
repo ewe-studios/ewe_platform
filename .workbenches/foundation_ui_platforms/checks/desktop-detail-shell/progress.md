@@ -1,6 +1,6 @@
 # Desktop component detail shell
 
-The [approved detail plan](../../stories/04-navigate/plans/01-outcome-explorer.md#desktop-component-details) keeps the Components and Stories galleries.
+The [approved detail plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#desktop-component-details) keeps the Components and Stories galleries.
 
 The first headless run failed all three new checks for the expected reasons.
 The wide search and fixed description were absent. The wide rail search could not receive focus.
@@ -31,9 +31,9 @@ The diagnostic creates no native window. Its source and dependency changes stay 
 
 The captures use 1320 by 1000 and 640 by 760 point viewports.
 Each image has two pixels per point.
-The [wide Calendar capture](../../design/explorer-review/foundation/1320x1000-light/components/Calendar.png) shows the compact heading and retained catalog tabs.
-The [wide Input capture](../../design/explorer-review/foundation/1320x1000-light/components/Input.png) shows the selected rail row in view. See [issue 2449](https://github.com/ewe-studios/ewe_platform/issues/2449).
-The [narrow Calendar capture](../../design/explorer-review/foundation/640x760-light/components/Calendar.png) shows the centered Back button and full-width detail.
+The earlier Foundation run shows the compact heading and retained catalog tabs.
+The earlier Input run shows the selected rail row. See [issue 2449](https://github.com/ewe-studios/ewe_platform/issues/2449).
+Use the [Kit Calendar](../../design/explorer-review/reference/light/11-calendar.jpg) for the target appearance.
 The light sweep covers all 84 component panels and 28 workflow routes at both widths.
 Each width also records both galleries, open Share, and two lower Calendar views.
 The dark sweep records five panels and three workflows at both widths, with the same additional states.

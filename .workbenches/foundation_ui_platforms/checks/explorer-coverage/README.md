@@ -30,10 +30,10 @@ Initial [Explorer comparison snapshot](https://github.com/ewe-studios/ewe_platfo
 
 ## Approved layouts and existing proof
 
-- [Explorer and Gallery plan](../../stories/04-navigate/plans/01-outcome-explorer.md) · [Interactive Gallery design](../../design/component-explorer.md#interactive-gallery-proposal) · [Gallery correction plan](../../stories/04-navigate/plans/01-outcome-gallery.md)
-- [Components desktop cards](../../design/gallery/gallery-desktop.png) · [Components phone cards](../../design/gallery/gallery-phone.png)
+- [Explorer and Gallery plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) · [Interactive Gallery design](../../design/component-explorer.md#interactive-gallery-proposal) · [Gallery correction plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-gallery.md)
+- [Kit reference images](../../design/explorer-review/reference/) · [Visual checks](../visual-reference/check.md)
 - [Stories card design](../../design/stories/gallery.png) · [Stories phone design](../../design/stories/phone.png) · [Approved narrow and wide layouts](../../design/component-explorer.md#two-catalog-sections) · [Capture checklist](../../design/component-explorer.md#capture-checklist)
-- [Share plan](../../stories/07-interrupt/plans/01-outcome-share.md) · [Share desktop design](../../design/share/desktop.png) · [Share phone design](../../design/share/phone.png)
+- [Share plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/plans/01-outcome-share.md) · [Share desktop design](../../design/share/desktop.png) · [Share phone design](../../design/share/phone.png)
 - [Desktop behavior and capture results](../desktop-explorer-components/progress.md) cover the 84 panel routes and 28 workflow routes. Those results verify the exercised states.
 
 ## Work in order

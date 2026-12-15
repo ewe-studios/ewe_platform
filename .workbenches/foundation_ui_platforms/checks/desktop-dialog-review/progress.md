@@ -2,7 +2,7 @@
 
 ## 15 December 2026
 
-[Story 07](../../stories/07-interrupt/STORY.md) and the [nine examples](../explorer-coverage/07-dialogs.md#dialog) define this check.
+[Story 07](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/STORY.md) and the [nine examples](../explorer-coverage/07-dialogs.md#dialog) define this check.
 [Issue #2435](https://github.com/ewe-studios/ewe_platform/issues/2435) tracks Explorer coverage.
 [Issue #2466](https://github.com/ewe-studios/ewe_platform/issues/2466) tracks keyboard focus inside a dialog.
 
@@ -39,4 +39,4 @@ cargo test -p component_explorer --features desktop-headless-acceptance --test d
 - Add only `explorer-dialog-compact` and `explorer-dialog-padded` after `explorer-share-modal` in `native-theme.json`.
 - Pass the host focus lookup to the modal collector in `foundation_ui_native/src/desktop/host.rs`.
 - Check the reviewed files on the remote branch before closing #2466.
-- Linux and Windows results remain open. Visual comparison, screen reader output and captures remain open under the [approved plan](../../stories/04-navigate/plans/01-outcome-explorer.md).
+- Linux and Windows results remain open. Visual comparison, screen reader output and captures remain open under the [approved plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md).

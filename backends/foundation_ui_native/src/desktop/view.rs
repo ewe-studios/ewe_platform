@@ -777,9 +777,13 @@ fn apply(
             }
         }
         UiOperationT::AppendChild(row) => {
-            find(nodes, row.child_id)?;
+            let kind = find(nodes, row.child_id)?.node.kind;
             let parent = find(nodes, row.parent_id)?;
-            if !is_container(parent.node.kind) {
+            if parent.node.kind == NodeKind::RADIO {
+                if kind != NodeKind::TEXT || !parent.children.is_empty() {
+                    return Err(malformed("A radio accepts only one text description"));
+                }
+            } else if !is_container(parent.node.kind) {
                 return Err(malformed("Only a container can contain child controls"));
             }
             parent.children.push(row.child_id);

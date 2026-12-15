@@ -96,3 +96,59 @@ The coordinator verifies 19 manifest entries and all worker record paths. The se
 ## 12 · active
 
 Issue #2498 blocks the desktop run. The shared test support assignment starts with panel-description after plan approval. Pull request #2496 contains only .agentbench. Pull request #2476 carries the plan. No implementation approval yet.
+
+## 13 · active
+
+The headless target mixes acceptance behavior and rendering evidence. The owner asks about its checks. No architecture decision or plan approval follows from the question.
+
+## 14 · active
+
+The owner places all component code in foundation_ui. Each component has one story, its own features and a module directory. Composite controls reuse their child components. Shared scenarios use host drivers. The revised plan awaits approval. NumberInput illustrates the structure.
+
+## 15 · active
+
+The owner requests separate Base, themed Component and gallery acceptance stories. Three workers cover the current Kit source at 18cbaf6b64be0cc9d06115526bec6abb172bd21d. Check coverage by name and preserve the eight workflows. Product edits still await approval.
+
+## 16 · active
+
+The owner stops all three writers. The draft uses unnumbered layer folders. The skill requires numbered outcome stories. Only the Button draft and a temporary Base script exist from this pass. No complete coverage check or publication.
+
+## 17 · active
+
+The owner approves a numbered story with three features per component. Five writers cover 118 components. The source mapping check passes. Review the gallery sections before delivery. Keep product work on hold.
+
+## 18 · active
+
+All five writers complete 118 component stories. The source check covers 298 entries. Story 01 retains its text, features and plans. Three links in its supporting index follow replacement stories. No product results or implementation approval. The prior layer assignments are obsolete.
+
+## 19 · active
+
+The owner requests removal of Foundation Explorer screenshots. Use Kit reference images only. Each component story needs files for its visual check. Three workers handle image cleanup, story links and independent checks.
+
+## 20 · active
+
+The owner uses Kit captures as the visual standard. Remove 632 Foundation screenshots. All 118 component stories have individual reference lists and visual checks. Eight lack a matching screenshot. Implementation awaits plan approval.
+
+## 21 · active
+
+The owner approves the component plans and implementation on 15 December 2026. Five workers correct the desktop observer, isolated jobs, collection evidence, Select and Alert and Tag checks. Finish the test review before component implementation.
+
+## 22 · active
+
+The shared observer supports Select and Tag evidence. Linux reports client geometry. The four integrated route probes pass. Continue the component checks and the existing test inventory.
+
+## 23 · active
+
+The catalog opens Button and Alert in both modes on Linux. Review the inventories and signed Select timeouts. Keep component changes on hold.
+
+## 24 · active
+
+Select checks the full collection and native state. Keep signed input under investigation. Independent inventory review continues.
+
+## 25 · active
+
+The inventory confirms mixed assertions and bundled cases. Separate Input formatting from rendered field integration. Continue the remaining test corrections.
+
+## 26 · active
+
+Alert and Tag detect the controlled errors. The desktop job uses one test thread. Review the signed search failures and split Input assertions before product changes.

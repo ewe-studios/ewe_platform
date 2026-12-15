@@ -1,0 +1,71 @@
+# Dock — Story
+
+## Context
+
+Follow a visible example from the component explorer.
+
+The gallery registers [DockStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L91). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L217).
+
+## Verbs (actions)
+
+- Choose Restore layout.
+
+## Scope
+
+Use the controls and examples named below in the component explorer or the linked shared example.
+
+## Laws
+
+- Preview returns to its saved position.
+
+## Invariants
+
+- Restoring a layout uses the saved arrangement.
+
+## Scenarios
+
+```gherkin
+Rule: Preview returns to its saved position
+
+  Scenario: Preview returns to its saved position
+    Given The saved dock layout has Preview beside Editor and Preview has moved
+    When I choose Restore layout
+    Then Preview returns to its saved position
+```
+
+```gherkin
+Rule: Restore layout is disabled
+
+  Scenario: Restore layout is disabled
+    Given I have not saved a layout in the current gallery session
+    When I inspect Restore layout
+    Then Restore layout is disabled
+```
+
+## Gallery acceptance checks
+
+- **Sample panes**. Verify the named sample panes below. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L37)
+- **Panel arrangement**. Check a tab move, divider resize, close and side dock collapse independently. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L128)
+- **Layout toolbar**. Check the saved layout and each style option below. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L232)
+- **Explorer**. Select Explorer and check its pane title. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L37)
+- **Search**. Select Search and check its pane title. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L37)
+- **Outline**. Select Outline and check its pane title. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L37)
+- **Editor**. Select Editor and check its pane title. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L37)
+- **Preview**. Select Preview and check its pane title. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L37)
+- **Terminal**. Select Terminal and check its pane title. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L37)
+- **Problems**. Select Problems and check its pane title. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L37)
+- **Save layout**. Save an arranged workspace. Restore becomes available. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L232)
+- **Restore layout**. Restore a saved arrangement and compare pane positions and sizes. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L232)
+- **Automatic panel style**. With Auto, verify the grouped tabs use their automatic panel style. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L256)
+- **Tab bar style**. With Tab bar, verify the tabs use a visible bar. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L256)
+- **Layout lock**. Try to move a tab with Lock layout enabled. Its placement stays fixed. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L256)
+- **Tab close buttons**. Toggle Tab close buttons and compare their visibility. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L256)
+- **Collapsed bottom bar**. Collapse the bottom dock with Collapsed bottom tab bar enabled. Its tab strip stays visible. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L256)
+- **Divider lines**. Toggle Split divider lines and compare the pane boundaries. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L256)
+- **Dock visibility**. Toggle Dock toggle buttons and compare which visibility buttons appear. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L256)
+
+## Verification
+
+Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
+
+- [Kit visual references](../research/01-source.md#reference-images)

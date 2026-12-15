@@ -81,3 +81,21 @@ The two actions stay inside the popup at both desktop widths in Local and signed
 Both targets meet the 44-point minimum in each direction.
 The pointer test moves the highlight to the second suggestion and back. The draft remains `gpu`.
 The new light and dark captures still need review at both widths.
+
+### Input size and width review
+
+The initial tests fail at 640 points. The panel has no XSmall action.
+The phone field starts at 37 points and measures 400 points wide.
+The panel starts at 20 points and measures 600 points wide. Its center is 83 points to the right of the field center.
+
+The desktop example now offers four size choices and a centered field column with a 512-point maximum width.
+The size action refreshes named fields and selection controls without replacing the panel.
+Both focused tests in `input_sizes::` pass on macOS. No test fails or runs with the ignore flag.
+The checks use Local and signed Server modes at 640 by 760 and 1320 by 1000 points.
+All 23 measured fields grow from XSmall through Large. Both drafts stay intact. The submission count stays at zero.
+Reset restores Medium and the initial field heights.
+The phone field sits within one point of the panel center. The other measured rows share its edges.
+The action targets stay inside that column.
+
+The earlier combined run stops before these two tests. Only the focused run supplies this result.
+Text alignment, custom appearance, text color, icon actions and simulated remote lookup remain open.

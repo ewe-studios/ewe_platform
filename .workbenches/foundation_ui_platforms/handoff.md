@@ -1,5 +1,7 @@
 # Delivery handoff
 
+This record describes the earlier eight workflows. Use the [numbered stories](WORKBENCH.md#order) for current work.
+
 See the [13 December resume record](../resumables/gpui-ui.progress.md#current-assignments) for owners, verification logs and open issues.
 [Draft pull request #2178](https://github.com/ewe-studios/ewe_platform/pull/2178) includes the browser port and desktop image support through `7fac425b6`.
 Chromium passes 48 local scenarios, 48 server scenarios and 12 technical checks. Live desktop and mobile Gallery runs remain open.
@@ -82,13 +84,13 @@ The story cases still need observations from each remaining host and delivery mo
 | Story | Owner after both reviews | Next evidence |
 | --- | --- | --- |
 | [01 Read in my language](stories/01-read-in-my-language/STORY.md) | `ui_foundations` | Refresh mounted labels while keeping focus and selection. Verify legacy receiver translation. Observe File and Fichier on each host in both delivery modes. |
-| [02 Change a setting](stories/02-choose/STORY.md) | `ui_foundations` | Run browser-local Rust and live native desktop and mobile interaction. Observe assistive activation and speech. |
-| [03 Correct a value](stories/03-enter/STORY.md) | `ui_foundations` | Check invalid and corrected values. Retain the entered text and show the applicable units. Submit the correction once. |
-| [04 Return to my workspace](stories/04-navigate/STORY.md) | `ui_foundations` | Restore the selected tab and focus. Keep one tab when reopening and retain selection in a narrow window. |
-| [05 Find a row in a long list](stories/05-inspect/STORY.md) | `ui_foundations` | Select row 50, keep the logical selection when items move, and show the empty result. |
-| [06 Browse visual information](stories/06-understand/STORY.md) | `ui_foundations` | Browse images, use the accessible description, and continue after a load failure. |
-| [07 Dismiss a dialog](stories/07-interrupt/STORY.md) | `ui_foundations` | Dismiss without changing the draft. Return focus and announce the cancellation once. |
-| [08 Recover a message](stories/08-edit/STORY.md) | `ui_foundations` | Retain the draft and prove retry, removal, and late completion behavior. |
+| [02 Change a setting](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/STORY.md) | `ui_foundations` | Run browser-local Rust and live native desktop and mobile interaction. Observe assistive activation and speech. |
+| [03 Correct a value](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/STORY.md) | `ui_foundations` | Check invalid and corrected values. Retain the entered text and show the applicable units. Submit the correction once. |
+| [04 Return to my workspace](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/STORY.md) | `ui_foundations` | Restore the selected tab and focus. Keep one tab when reopening and retain selection in a narrow window. |
+| [05 Find a row in a long list](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/STORY.md) | `ui_foundations` | Select row 50, keep the logical selection when items move, and show the empty result. |
+| [06 Browse visual information](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/06-understand/STORY.md) | `ui_foundations` | Browse images, use the accessible description, and continue after a load failure. |
+| [07 Dismiss a dialog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/STORY.md) | `ui_foundations` | Dismiss without changing the draft. Return focus and announce the cancellation once. |
+| [08 Recover a message](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/08-edit/STORY.md) | `ui_foundations` | Retain the draft and prove retry, removal, and late completion behavior. |
 
 For each story, run the same Rust cases through local and server delivery. Check full views and named updates.
 Record macOS, Windows, Linux X11, Linux Wayland, browser, Apple mobile, and Android results separately.

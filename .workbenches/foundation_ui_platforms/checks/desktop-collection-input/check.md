@@ -30,6 +30,6 @@ cargo test --locked --offline --profile uat -p foundation_ui_native \
 - Measure the grouped Status header. Check the same cell associations in plain and bordered tables.
 - Select VirtualList row 50. Go to Top, return, and move to row 51.
 
-See the [collection catalog](../../stories/05-inspect/catalog.md) and [issue #2373](https://github.com/ewe-studios/ewe_platform/issues/2373), and [issue #2380](https://github.com/ewe-studios/ewe_platform/issues/2380).
+See the [collection catalog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/catalog.md) and [issue #2373](https://github.com/ewe-studios/ewe_platform/issues/2373), and [issue #2380](https://github.com/ewe-studios/ewe_platform/issues/2380).
 
 See the [scrollbar placement issue](https://github.com/ewe-studios/ewe_platform/issues/2391).

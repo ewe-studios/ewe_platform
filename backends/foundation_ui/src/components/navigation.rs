@@ -917,6 +917,8 @@ pub struct SidebarGroup {
     name: Cow<'static, str>,
     label: HtmlText,
     entries: Vec<SidebarEntry>,
+    header: Option<Html>,
+    footer: Option<Html>,
 }
 
 impl SidebarGroup {
@@ -931,7 +933,23 @@ impl SidebarGroup {
             name: name.into(),
             label: label.into(),
             entries,
+            header: None,
+            footer: None,
         }
+    }
+
+    /// Replace the group heading with controls that appear only in the expanded sidebar.
+    #[must_use]
+    pub fn with_header(mut self, header: Html) -> Self {
+        self.header = Some(header);
+        self
+    }
+
+    /// Place controls after the group entries only in the expanded sidebar.
+    #[must_use]
+    pub fn with_footer(mut self, footer: Html) -> Self {
+        self.footer = Some(footer);
+        self
     }
 
     fn render(&self, selected: &str, compact: bool) -> Html {
@@ -945,10 +963,13 @@ impl SidebarGroup {
             .attributes
             .push(("a11y_label".into(), self.label.clone()));
         if !compact {
-            let mut heading = Html::view_element("Text", vec![], false);
-            heading.children.push(Html {
-                text: Some(self.label.clone()),
-                ..Html::new()
+            let heading = self.header.clone().unwrap_or_else(|| {
+                let mut heading = Html::view_element("Text", vec![], false);
+                heading.children.push(Html {
+                    text: Some(self.label.clone()),
+                    ..Html::new()
+                });
+                heading
             });
             group.children.push(heading);
         }
@@ -957,6 +978,9 @@ impl SidebarGroup {
                 .iter()
                 .map(|entry| entry.render(selected, compact)),
         );
+        if !compact {
+            group.children.extend(self.footer.clone());
+        }
         group
     }
 }

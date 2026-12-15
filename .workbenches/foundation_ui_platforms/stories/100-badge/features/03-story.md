@@ -1,0 +1,76 @@
+# Feature: Badge — Story
+
+## Context
+
+This example tracks the unread count and display limit. Kit registers `BadgeStory` for this panel. Compare icons and portraits with counts 3 and 103. Inspect the nested check, star, asterisk and sun.
+
+## Scenarios
+
+```gherkin
+Feature: Read the unread count
+
+  Rule: A dot carries no numeric label
+
+    Scenario: B4 — I open the Dot example
+      Given the Badge panel shows unread messages
+      When I open the Dot example
+      Then the dot contains no number
+
+    Scenario: B5 — I compare the Color examples
+      Given the Badge panel is open
+      When I compare the Color examples
+      Then I see a blue count of 3 and a green dot
+```
+
+## Verbs (actions)
+
+| Behaviour | Trigger | Effect |
+| --- | --- | --- |
+| B4 | I open the Dot example | the dot contains no number |
+| B5 | I compare the Color examples | I see a blue count of 3 and a green dot |
+
+## Scope
+
+The gallery owns the example data and navigation. The component supplies the visible result.
+
+## Laws
+
+L1. A dot carries no numeric label.
+
+## Invariants
+
+I1. The display limit never changes the unread count.
+I2. Repeating an observation leaves the unread count and display limit unchanged.
+
+## Verification
+
+Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
+Check every stated result. A reviewer compares the observations with the [source index](../research/01-source.md).
+The [coverage check](../checks/01-coverage/check.md) verifies the records only.
+
+### Named acceptance checks
+
+[Explorer sections](../../../checks/explorer-coverage/06-visuals.md#badge) · [Reference images](../research/01-source.md#reference-images)
+
+Record the actual observation and capture for each row in Local and signed Server modes.
+Compare preview and detail. Report any missing example separately.
+The observations below define expectations. They do not report product results.
+
+| Named check | Expected observation | Source |
+| --- | --- | --- |
+| 01 Icon | Compare the bell and inbox. Counts of 3 and 103 display as 3 and 99+. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L64-L77) |
+| 02 Count | Read the two portrait badges. Their displays also show 3 and 99+. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L80-L95) |
+| 03 Badge icon | Compare the portraits. One carries a cyan check and the other a yellow star. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L98-L121) |
+| 04 Dot | Clear the unread messages. The dot remains visible without a number. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L124-L130) |
+| 05 Color | Compare the colored badges. The blue count reads 3 and the green dot has no number. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L133-L157) |
+| 06 Nested | Read the check, star, asterisk and sun in order. Their source values are 212, 2, 3 and a dot. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L160-L218) |
+
+Start at Medium. Check all four sizes. Clear and reset the count with Enter and the pointer. Check focus after Back.
+
+## Code layout
+
+See the [proposed plan](../plans/03-story.md) for the test and production boundaries.
+
+## Implementation
+
+Implementation requires owner approval. [Return to the story](../STORY.md).

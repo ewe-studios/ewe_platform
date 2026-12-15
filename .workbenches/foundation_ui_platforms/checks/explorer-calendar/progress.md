@@ -1,6 +1,6 @@
 # Explorer Calendar acceptance
 
-The approved [Explorer task brief](../../stories/04-navigate/plans/01-outcome-explorer.md) adds three reference examples to Calendar.
+The approved [Explorer task brief](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) adds three reference examples to Calendar.
 The [reference checklist](../explorer-coverage/03-forms.md) links each example to the source.
 
 | Example | Desktop acceptance |
@@ -42,7 +42,7 @@ The selector build uses English month headings in those locales.
 
 ## Reference comparison at the selector baseline
 
-Review the [upstream Calendar capture](../../design/explorer-review/baseline/reference/02-calendar.jpg).
+Review the [Kit Calendar](../../design/explorer-review/reference/light/11-calendar.jpg).
 It shows all three labeled examples down one page. The month grids are centered, about 248 points wide, with 32-point day spacing and plain day numbers.
 The disabled example uses muted dates. The three-month example shares previous and next arrows.
 The selector build shows one example at a time and uses the gallery day buttons.
@@ -57,7 +57,7 @@ Review those controls against the [reference navigation](https://github.com/long
 
 ## Inline layout
 
-The owner approves the [inline layout](../../stories/04-navigate/plans/01-outcome-explorer.md#desktop-component-details).
+The owner approves the [inline layout](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#desktop-component-details).
 The acceptance test first fails at the missing Single month heading in `calendar-inline-red.log`.
 The Calendar page now shows the three reference sections above the two-month travel example.
 Each section has a heading, an explanation, and a reset for its dates.
@@ -78,12 +78,12 @@ The [final macOS regression](../desktop-detail-shell/progress.md#verification) p
 ## Compact desktop capture
 
 The [detail shell pixel diagnostic](../desktop-detail-shell/progress.md#rendered-evidence) shows the compact heading and the selected Calendar rail entry.
-The initial, scrolled, and end images follow the same page through all four examples.
-The capture opens no native window.
+The earlier Foundation run covers the initial, scrolled and final views.
+The Kit image supplies the visual standard.
 
-- [Initial view](../../design/explorer-review/foundation/1320x1000-light/components/Calendar.png)
-- [Three months and disabled dates](../../design/explorer-review/foundation/1320x1000-light/components/Calendar-scrolled.png)
-- [Final travel example](../../design/explorer-review/foundation/1320x1000-light/components/Calendar-end.png)
+- [Kit Calendar](../../design/explorer-review/reference/light/11-calendar.jpg)
+
+
 
 
 ## Month navigation and preview follow-up
@@ -97,7 +97,7 @@ The new desktop checks exercise the travel card and month arrows in Local and si
 
 The navigation reference uses one arrow pair for the three-month view.
 The single-month views also have month and year selectors.
-The [approved continuation brief](../../stories/04-navigate/plans/01-outcome-explorer.md#continue-the-reference-examples-after-the-desktop-corrections) records the scope.
+The [approved continuation brief](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#continue-the-reference-examples-after-the-desktop-corrections) records the scope.
 The first combined build stopped during storage maintenance.
 The managed cache build after maintenance completed on macOS on 15 December.
 The 16-case Calendar, Button and Input baseline had 2 passes and 14 failures.

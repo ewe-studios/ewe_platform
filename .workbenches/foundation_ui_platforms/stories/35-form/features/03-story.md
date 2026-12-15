@@ -1,0 +1,56 @@
+# Form · Gallery story
+
+## Context
+
+The Kit registers [FormStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L96) for Form. The [source record](../research/01-source.md) lists the example and its visual references.
+
+## Scenarios
+
+```gherkin
+Feature: Form Gallery story
+
+  Rule: The user can reflow without discarding drafts
+
+    Scenario: Reflow without discarding drafts
+      Given the Form example has horizontal labels and edited Email and Bio drafts
+      When I change the column count
+      Then the drafts remain and the Email label still names the same control
+```
+
+## Verbs (actions)
+
+| Action | Effect |
+| --- | --- |
+| Reflow without discarding drafts | The drafts remain and the Email label still names the same control. |
+
+## Scope
+
+Own the example setup and observation needed to reflow without discarding drafts. The base and themed features own reusable behavior.
+
+## Laws
+
+L1. Each field retains its draft when the column count changes.
+
+## Invariants
+
+I1. Field identity stays stable across layout changes.
+
+## Verification
+
+Run the case in the preview and detail where available. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).
+
+## Named acceptance checks
+
+- **Reference behavior.** Open. The toolbar changes size, horizontal layout, and column count. Exercise the applicable controls and assert the described result. [form_story.rs:147](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L147)
+- **Reference behavior.** Open. The form uses a name prefix, email, bio, birthday, newsletter switch, theme color, and future events checkbox. Exercise the applicable controls and assert the described result. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
+- **Horizontal layout.** Open. Change this option and retain the field drafts. [form_story.rs:147](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L147)
+- **Multiple columns.** Open. Change this option and retain the field drafts. [form_story.rs:147](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L147)
+- **Size.** Open. Change this option and retain the field drafts. [form_story.rs:147](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L147)
+- **Name prefix.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
+- **Email.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
+- **Bio.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
+- **Birthday.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
+- **Newsletter.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
+- **Theme color.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
+- **Future event checkbox.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
+- **Panel controls.** Open. Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L116)

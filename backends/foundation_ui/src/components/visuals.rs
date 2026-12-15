@@ -35,11 +35,34 @@ pub enum BadgeContent {
     Icon(Html),
 }
 
+/// The size of a badge. Both compact sizes use the same icon diameter.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum BadgeSize {
+    XSmall,
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+/// The background color of the indicator.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BadgeColor {
+    Red,
+    Green,
+    Blue,
+    Cyan,
+    Yellow,
+}
+
 /// A status indicator that preserves its attached control.
 #[derive(Clone, Debug)]
 pub struct Badge {
     name: Cow<'static, str>,
     label: HtmlText,
+    size: Option<BadgeSize>,
+    color: Option<BadgeColor>,
+    overlay_icon: bool,
 }
 
 impl Badge {
@@ -49,7 +72,31 @@ impl Badge {
         Self {
             name: name.into(),
             label: label.into(),
+            size: None,
+            color: None,
+            overlay_icon: false,
         }
+    }
+
+    /// Set the indicator size. A dot keeps its fixed diameter.
+    #[must_use]
+    pub fn with_size(mut self, size: BadgeSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Set the indicator background without changing the attached control.
+    #[must_use]
+    pub fn with_color(mut self, color: BadgeColor) -> Self {
+        self.color = Some(color);
+        self
+    }
+
+    /// Place the icon over the bottom corner of a picture. By default, icons sit beside the content.
+    #[must_use]
+    pub fn with_icon_overlay(mut self) -> Self {
+        self.overlay_icon = true;
+        self
     }
 
     /// Render the attached control and an indicator when its content requests one.
@@ -84,12 +131,33 @@ impl Badge {
     }
 
     fn indicator(&self, tag: &'static str, class: &'static str) -> Html {
+        let mut classes = class.to_string();
+        if self.overlay_icon && class == "badge-icon" {
+            classes.push_str(" badge-overlay");
+        }
+        if let Some(size) = self.size {
+            classes.push_str(match size {
+                BadgeSize::XSmall => " badge-xsmall",
+                BadgeSize::Small => " badge-small",
+                BadgeSize::Medium => " badge-medium",
+                BadgeSize::Large => " badge-large",
+            });
+        }
+        if let Some(color) = self.color {
+            classes.push_str(match color {
+                BadgeColor::Red => " badge-red",
+                BadgeColor::Green => " badge-green",
+                BadgeColor::Blue => " badge-blue",
+                BadgeColor::Cyan => " badge-cyan",
+                BadgeColor::Yellow => " badge-yellow",
+            });
+        }
         Html::view_element(
             tag,
             vec![
                 ("id".into(), self.name.clone().into()),
                 ("a11y_label".into(), self.label.clone()),
-                ("class".into(), class.into()),
+                ("class".into(), classes.into()),
             ],
             false,
         )

@@ -18,4 +18,4 @@ cargo test --locked --offline --profile uat -p foundation_ui_native \
 - Open Command with Down. Search for text with no match. Measure the results before and after.
 - Search the grouped Combobox. Read the group label. Try to activate a disabled match.
 
-See the [Settings catalog](../../stories/02-choose/catalog.md), [Forms catalog](../../stories/03-enter/catalog.md), and [issue #2385](https://github.com/ewe-studios/ewe_platform/issues/2385).
+See the [Settings catalog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/catalog.md), [Forms catalog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/catalog.md), and [issue #2385](https://github.com/ewe-studios/ewe_platform/issues/2385).

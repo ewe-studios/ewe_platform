@@ -367,16 +367,20 @@ function Get-UiTreeSummary([IntPtr] $Handle) {
     }
 }
 
-function Get-SelectedElement($Root, $Selector) {
-    $role = switch ($Selector.role) {
+function Get-ControlType($Selector) {
+    switch ($Selector.role) {
         'text' { [System.Windows.Automation.ControlType]::Text }
         'image' { [System.Windows.Automation.ControlType]::Image }
         'text_field' { [System.Windows.Automation.ControlType]::Edit }
         'button' { [System.Windows.Automation.ControlType]::Button }
         'checkbox' { [System.Windows.Automation.ControlType]::CheckBox }
+        'radio_button' { [System.Windows.Automation.ControlType]::RadioButton }
         default { throw "Unsupported accessibility role '$($Selector.role)'." }
     }
-    return Get-Element $Root $Selector.id $role
+}
+
+function Get-SelectedElement($Root, $Selector) {
+    return Get-Element $Root $Selector.id (Get-ControlType $Selector)
 }
 
 function Get-NamedElement($Root, [string] $Name) {
@@ -438,15 +442,62 @@ function Get-Observation([IntPtr] $Handle, $Request) {
             return $null
         }
     }
-    $elements = [ordered]@{}
+    $frame = $root.Current.BoundingRectangle
+    if ($frame.IsEmpty -or $frame.Width -le 0 -or $frame.Height -le 0) {
+        $script:lastObservationIssue = 'The window has no visible bounds.'
+        return $null
+    }
+    $targets = [System.Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal)
     foreach ($selector in $Request.required) {
-        $element = Get-SelectedElement $root $selector
+        $targets.Add($selector.id, @{
+            selector = $selector
+            element = Get-SelectedElement $root $selector
+            required = $true
+        })
+    }
+    foreach ($group in $Request.collect) {
+        $condition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            (Get-ControlType $group)
+        )
+        $matchesByRole = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        foreach ($candidate in $matchesByRole) {
+            $current = $candidate.Current
+            $id = $current.AutomationId
+            if ([string]::IsNullOrEmpty($id) -or
+                -not $id.StartsWith($group.id_prefix, [StringComparison]::Ordinal) -or
+                $current.IsOffscreen -or $current.BoundingRectangle.IsEmpty -or
+                -not $frame.IntersectsWith($current.BoundingRectangle) -or
+                $current.BoundingRectangle.Width -le 0 -or $current.BoundingRectangle.Height -le 0) {
+                continue
+            }
+            if ($targets.Contains($id)) {
+                if ($null -eq $targets[$id].element -or
+                    -not [System.Windows.Automation.Automation]::Compare($targets[$id].element, $candidate)) {
+                    throw "Ambiguous accessibility identifier '$id'."
+                }
+                continue
+            }
+            $targets.Add($id, @{
+                selector = @{ id = $id; role = $group.role; require_bounds = $true }
+                element = $candidate
+                required = $false
+            })
+        }
+    }
+    $elements = [System.Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal)
+    foreach ($target in $targets.Values) {
+        $selector = $target.selector
+        $element = $target.element
         $text = Get-ElementText $element $selector.role
+        if (-not $target.required -and $null -eq $text -and -not $element.Current.IsOffscreen) {
+            $text = [string] $element.Current.Name
+        }
         if ($null -eq $text) {
             $script:lastObservationIssue = "No visible text or name for '$($selector.id)'."
             return $null
         }
-        if ([string]::IsNullOrEmpty($text) -and
+        if ($target.required -and [string]::IsNullOrEmpty($text) -and
             $selector.role -notin @('text_field', 'button')) {
             $script:lastObservationIssue = "No visible text or name for '$($selector.id)'."
             return $null
@@ -481,7 +532,20 @@ function Get-Observation([IntPtr] $Handle, $Request) {
                 default { 'unchecked' }
             }
         }
+        if ($selector.role -eq 'radio_button') {
+            $pattern = $null
+            if (-not $element.TryGetCurrentPattern(
+                [System.Windows.Automation.SelectionItemPattern]::Pattern,
+                [ref] $pattern
+            )) {
+                $script:lastObservationIssue = "No SelectionItemPattern for radio button '$($selector.id)'."
+                return $null
+            }
+            $state = if ($pattern.Current.IsSelected) { 'checked' } else { 'unchecked' }
+        }
         $elements[$selector.id] = [pscustomobject] @{
+            role = $selector.role
+            enabled = $element.Current.IsEnabled
             text = $text
             bounds = $bounds
             border = $null
@@ -497,7 +561,13 @@ function Get-Observation([IntPtr] $Handle, $Request) {
     }
     return [pscustomobject] @{
         window = [UInt64] [DesktopWindowApi]::Identity($Handle)
-        elements = [pscustomobject] $elements
+        window_bounds = [pscustomobject] @{
+            x = $frame.X
+            y = $frame.Y
+            width = $frame.Width
+            height = $frame.Height
+        }
+        elements = $elements
     }
 }
 
@@ -764,8 +834,7 @@ try {
                         }
                         foreach ($selector in $borderSelectors) {
                             if (-not $bordersMatch) { break }
-                            $property = $candidate.elements.PSObject.Properties[$selector.id]
-                            $element = if ($null -eq $property) { $null } else { $property.Value }
+                            $element = $candidate.elements[$selector.id]
                             if ($null -eq $element -or $null -eq $element.bounds) {
                                 $bordersMatch = $false
                                 $lastError = "No bounds for border element '$($selector.id)'."
