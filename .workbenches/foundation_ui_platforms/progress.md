@@ -428,3 +428,9 @@ The macOS Local host mounts all six previews after the card Button becomes a lea
 Android Server opens the interactive gallery on the emulator with a current source library.
 Native adaptive layout, focus, scroll, and remaining platform checks are open.
 [Native adaptive layout issue #2338](https://github.com/ewe-studios/ewe_platform/issues/2338)
+
+## Track Explorer coverage by variant
+
+The [coverage checklist](checks/explorer-coverage/README.md) tracks all 84 panel keys and 28 workflow routes.
+It maps 385 reference sections, 15 directly composed panels, and 38 Chart cards.
+The first checks cover the verified Calendar and Button differences. Each row remains open until it has matching behavior and visual evidence.

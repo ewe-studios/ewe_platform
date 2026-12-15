@@ -167,3 +167,31 @@ An active panel is a registered demonstration with a working preview, a detail v
 
 Keep demonstration data local. Use the [approved sharing plan](../../07-interrupt/plans/01-outcome-share.md). Send no files or invitations.
 The separate manual gallery on port 54682 stays offline.
+
+### Desktop coverage task brief for issue 2435
+
+Keep the [gallery design](../../../design/component-explorer.md) and the [form outcomes](../../03-enter/features/01-outcome.md).
+Use the [coverage checklist](../../../checks/explorer-coverage/README.md) to track each reference example.
+Keep the 28 application cases separate from the component demonstrations.
+An action in one panel does not verify all examples in that panel.
+
+Start with [Calendar](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L40-L86).
+Keep the existing two-month example and the separate date picker range test.
+Use the same public control and the same day, month and focus styles for each example.
+Compare the Calendar detail with the [approved wide and narrow gallery layouts](../../../design/component-explorer.md#two-catalog-sections).
+The baseline shows the existing two-month Calendar detail at each window size. Local baseline captures follow.
+
+- 1320 × 1000 pixels. `/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/artefacts/native-settings-forms-kiri/explorer-phase3-final-candidate/1320x1000/components/Calendar.png`
+- 640 × 760 pixels. `/Volumes/MacMaster/ewe-artefacts/ui-component-coverage/artefacts/native-settings-forms-kiri/explorer-phase3-final-candidate/640x760/components/Calendar.png`
+
+| Example | Acceptance check |
+| --- | --- |
+| Single month | Show one month. Select a day with the keyboard and pointer. Check the selected date and focus. |
+| Multiple months | Show three consecutive months in one row. Scroll a narrow view horizontally. Select a date in the last month. |
+| Disabled dates | Disable the reference weekdays each week. Reject activation on two different weeks. Accept a nearby available date. |
+
+1. Write failing desktop acceptance tests for these outcomes in both delivery modes.
+2. Keep each selection independent. Use named targets and expose the selected and disabled states to assistive technology.
+3. Reset each example. Retain the search, scroll position and focus on return to the gallery.
+4. Record the tests and the remaining gaps before changing any checklist status.
+5. Keep visual review separate from the automated behavior checks.

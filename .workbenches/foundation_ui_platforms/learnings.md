@@ -336,3 +336,9 @@ Use the native Switch accessible name as its visible label. Add explicit label t
 [Duplicate native Switch label issue #2337](https://github.com/ewe-studios/ewe_platform/issues/2337)
 Use `/catalog/frame` for the interactive native catalog. The published Android package requires an update for the current Checkbox vocabulary.
 [Published Android package issue #2335](https://github.com/ewe-studios/ewe_platform/issues/2335)
+
+## Match Explorer evidence to the specific example
+
+A registered detail and a passing outcome test verify only the exercised behavior.
+A reference section can contain several examples. Dynamic rows can also share one behavior.
+The [coverage checklist](checks/explorer-coverage/README.md) links reference settings and source labels to the audit of each distinct result.

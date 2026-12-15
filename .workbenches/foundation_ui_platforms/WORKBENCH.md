@@ -15,6 +15,8 @@ The [component explorer plan](plans/component-explorer.md) defines one applicati
 The [navigation feature](stories/04-navigate/features/01-outcome.md) keeps the selected view and focus.
 The owner approves the [two sections](stories/04-navigate/plans/01-outcome-explorer.md) and [84 demonstrations](source-map.md#explorer-reference-update) for implementation on 14 December 2026.
 
+[Explorer coverage checklist](checks/explorer-coverage/README.md) · Track every panel, reference variant, and workflow case.
+
 [Full component list with named parts](catalog.md) · [Source map](source-map.md) · [Web component review](web-components.md) · [Verification status](handoff.md)
 
 Open a story number for its rules, source lines and validation steps. The columns list the exact Kit module names.
