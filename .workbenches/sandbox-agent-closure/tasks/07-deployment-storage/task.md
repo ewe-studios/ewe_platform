@@ -239,3 +239,9 @@ The [command checks](../../../../backends/foundation_sandbox/tests/cli/storage.r
 Reject foreign or stale approvals before changing the binding.
 Check a second startup against the same registry. Verify that previous files and records survive.
 Exercise the same provider through native image selection and workload recovery.
+
+### Migrate all enrolled native hosts
+
+The owner approves the [enrollment migration](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md#preserve-enrolled-clients-during-native-migration).
+Verify the registry-only, enrollment-only, matching and distinct identity cases.
+Keep the existing authenticated client working after the upgrade.

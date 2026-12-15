@@ -19,3 +19,7 @@ Evidence: Source f683d88bf contains merged #2361 and #2172. The four-format scri
 The offline build finishes at f683d88bf after a command-only compiler cache override. An empty environment verifies six workload tests, four signed publication authority tests, and two named route tests. The route tests verify separate owners in one account and saved route lookup after restart. The local signed Worker fixture uses two synthetic accounts. Bash and Node syntax checks pass. Missing and duplicate host inputs fail before the script invokes the operator.
 
 Evidence: Hosted acceptance requires two approved Access sign-ins in the existing account. The last recorded preflight returns HTTP 403 and provider error 10000. The identity provider list is empty. When access works, verify the four formats, ownership denials and cleanup readback on two temporary projects.
+
+## 3 · active
+
+The owner confirms earlier sign-ins. Verify supported client registrations and the current account before the two-project check. Keep live checks separate from automated verification.

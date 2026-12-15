@@ -224,3 +224,32 @@ The manager verifies the host and both directories before recovery starts.
 - Never replace a conflicting binding or open an unverified path as a fallback.
 - Test new installation, migration, retry, concurrent initialization, restart, rejection and preserved files.
 - Document the upgrade command and recovery steps. Verify the operator and smaller supported builds.
+
+## Preserve enrolled clients during native migration
+
+The owner approves migration for all native installations on 16 December 2026.
+The registry identity selects records and workload files. The enrollment identity identifies the host to clients that already trust it.
+The operator preserves both identities when they differ.
+
+```mermaid
+flowchart TD
+    A[Read configured registry and enrollment records] --> B{Existing enrollment}
+    B -->|Absent| C[Use the normal native upgrade]
+    B -->|Present| D[Show both identities and both directories]
+    D --> E[Operator confirms the exact association]
+    E --> F[Save the bound pair and the enrollment identity]
+    F --> G[Open storage under the registry identity]
+    F --> H[Keep the existing identity for enrolled clients]
+```
+
+The operator verifies the complete association before it resumes service.
+
+- If an unbound installation has only an enrollment identity, use that identity for the new registry record after confirmation.
+- When both identities exist and differ, require explicit confirmation of the additional enrollment identity.
+- Recheck the identities and both canonical directories under the binding lock before writing.
+- Retain existing certificates, trust files, owner records, cache entries and authenticated invitations.
+- Never use the enrollment identity as an alternate lookup key for a different store.
+- Reject a changed or missing expected enrollment identity, changed directory, or incomplete binding before access.
+- Never reconstruct a lost identity for an already bound installation.
+- Verify interrupted migration, repeat confirmation, restart, foreign identity rejection and continued access by existing enrolled clients.
+- Keep personal Cloudflare identity selection unchanged.
