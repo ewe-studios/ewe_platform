@@ -95,15 +95,16 @@ impl DeploymentManager {
         Ok(root)
     }
 
-    // Bind the role, project and half as well as the complete versioned identity digest.
-    fn binding(&self, half: &str) -> Vec<u8> {
-        format!(
-            "{}\n{}\n{half}\n{}\n",
+    // A digest selects the directory. Compare the exact serialized key even if two digests match.
+    fn binding(&self, half: &str) -> Result<Vec<u8>, RegistryError> {
+        serde_json::to_vec(&(
             self.role,
-            self.project,
-            self.verified.digest()
-        )
-        .into_bytes()
+            &self.project,
+            half,
+            self.verified.digest(),
+            &self.verified,
+        ))
+        .map_err(|_| RegistryError::Storage)
     }
 
     /// Publish a complete pair or verify the existing pair without repairing either half.
@@ -138,7 +139,7 @@ impl DeploymentManager {
                     .open_owned_file_async(".binding".into())
                     .await
                     .map_err(|_| RegistryError::Storage)?;
-                let bytes = self.binding(half);
+                let bytes = self.binding(half)?;
                 let mut offset = 0;
                 while offset < bytes.len() {
                     let count = file
@@ -168,7 +169,7 @@ impl DeploymentManager {
             .open_owned_read_async(".binding".into())
             .await
             .map_err(|_| RegistryError::Storage)?;
-        let expected = self.binding(half);
+        let expected = self.binding(half)?;
         if file
             .size_async()
             .await

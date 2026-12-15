@@ -213,3 +213,63 @@ fn swapped_missing_and_revoked_halves_fail_closed() {
         }
     });
 }
+
+// WHY: Matching digests alone cannot prove that a saved owner matches the verified key.
+// WHAT: Keep the original digest and binding size. Replace each identity field independently.
+#[test]
+fn matching_digest_cannot_hide_another_identity_in_either_half() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let alice = host("alice@example.test");
+        manager(&ctx, root.path(), &alice, true)
+            .initialize()
+            .await
+            .unwrap();
+        let pair = root
+            .path()
+            .join("personal-deployments/client/project")
+            .join(alice.digest());
+        for half in ["files", "repository"] {
+            let marker = pair.join(half).join(".binding");
+            let saved = std::fs::read_to_string(&marker).unwrap();
+            for (current, foreign) in [
+                ("client", "clinic"),
+                ("project", "another"),
+                (
+                    half,
+                    if half == "files" {
+                        "other"
+                    } else {
+                        "wrong-half"
+                    },
+                ),
+                (alice.owner(), "carol@example.test"),
+                (alice.account(), "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+                (alice.name(), "lab"),
+                (r#""version":2"#, r#""version":1"#),
+            ] {
+                let edited = saved.replace(current, foreign);
+                assert_ne!(saved, edited);
+                assert_eq!(saved.len(), edited.len());
+                assert!(edited.contains(&alice.digest()));
+                std::fs::write(&marker, &edited).unwrap();
+                let provider = manager(&ctx, root.path(), &alice, true);
+                assert!(matches!(
+                    provider.open(alice.clone()).await,
+                    Err(RegistryError::Storage)
+                ));
+                assert!(matches!(
+                    provider.initialize().await,
+                    Err(RegistryError::Storage)
+                ));
+                assert_eq!(std::fs::read_to_string(&marker).unwrap(), edited);
+            }
+            std::fs::write(&marker, saved).unwrap();
+            manager(&ctx, root.path(), &alice, true)
+                .open(alice.clone())
+                .await
+                .unwrap();
+        }
+    });
+}

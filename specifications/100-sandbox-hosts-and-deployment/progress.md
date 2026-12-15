@@ -3,9 +3,11 @@
 ## Native Sandbox store verification
 
 The [Task 07 manager](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#native-sandbox-adapter) uses the personal identity from `aff6d03ba` and the storage contract from `f49045279`.
-All six project deployment tests pass on Apple Silicon macOS.
-The complete file registry profile passes all 49 tests. Strict Clippy passes on all targets with dependencies excluded.
-Three new cases exercise restart, unauthorized selection and missing or exchanged halves.
+All seven project deployment tests pass on Apple Silicon macOS.
+The complete file registry profile passes all 50 tests. Strict Clippy passes on all targets with dependencies excluded.
+Four new cases exercise restart, unauthorized selection, missing or exchanged halves and equal digests with different identity fields.
+The #2462 regression failed on the digest-only marker at `19d9f37b1`.
+The repaired manager checks the complete key on both halves and leaves rejected markers unchanged.
 The tests recreate each manager against persistent files on disk.
 Locked metadata passes for the linked Firecracker host, Worker, sandbox example and agent example.
 The identity worker owns the personal provisioning call after the account check.

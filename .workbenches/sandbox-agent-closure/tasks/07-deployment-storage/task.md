@@ -183,4 +183,7 @@ The [adapter checks](../../../../backends/foundation_sandbox/tests/project_deplo
 They change one deployment named `web` and its file `projects/web/config.toml`.
 They then recreate each manager and verify the five independent results.
 The rejection checks exchange, remove and revoke each half. They also check foreign keys and unsafe paths.
+For #2462, the collision test keeps the saved digest and marker length unchanged.
+It changes each identity field, role, project and half name independently in both stores.
+Both opening and provisioning must reject every mismatch. Neither operation may change the marker.
 These tests exercise the Rust storage interface. The [personal host guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) covers the separate command workflow.

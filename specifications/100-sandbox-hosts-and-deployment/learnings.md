@@ -3,7 +3,10 @@
 ## Native storage bindings
 
 One directory name cannot detect an exchanged repository or filesystem.
-Each half carries a private marker with its role, project, half name and complete versioned identity digest.
+The first marker stored only the digest as identity evidence. It could not distinguish two identities with the same digest.
+Each half now binds the exact serialized personal key, its digest, the role, the project and the half name.
+The personal key includes the version, account, normalized owner email and plane name.
+A digest selects a directory. A matching digest and byte count cannot replace full key equality.
 A new manager compares both markers before it releases either handle.
 It reads only the expected marker length and rejects a different size.
 Provisioning stages both halves under one lock and publishes them with one rename.
