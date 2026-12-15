@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 412,
+  "revision": 414,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -3050,9 +3050,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Split Story 01 Chromium language batches into independently discoverable outcomes. Preserve all evidence and run real browser checks.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -3110,7 +3110,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 85,
+    "revision": 86,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -3145,9 +3145,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 193,
-    "last_event": 92,
-    "reviewed_through": 92,
+    "sequence": 194,
+    "last_event": 93,
+    "reviewed_through": 93,
     "remaining_work": "ready",
     "events": []
   }

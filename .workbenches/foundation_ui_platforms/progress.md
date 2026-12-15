@@ -762,3 +762,10 @@ The generated runtime check passes. Signed Chromium restores the catalog and kee
 The catalog now supplies French, Japanese and Arabic titles. The detail headings keep their existing wording.
 Chromium passes the four-language traversal in Local and signed Server modes.
 The translated text still needs review by fluent readers.
+
+## Chromium language checks
+
+The [browser evidence](checks/explorer-test-migration/browser-language.md) covers 14 shared actions per delivery mode.
+The runner also lists four host checks and one registration check. All 32 live cases detect the intended wrong observation.
+All 17 signed Server checks pass. Each Local run passes 14 of 15 cases.
+The three different cases that time out during shutdown pass on retry. [Issue 2550](https://github.com/ewe-studios/ewe_platform/issues/2550) remains open.

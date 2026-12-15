@@ -602,3 +602,8 @@ Check expanded and collapsed state separately. Keep the slider available on web 
 
 The card uses a short title. Opening the card displays a longer heading.
 The translation loop checks each string in its own location.
+
+## Preserve the browser session where state matters
+
+Each single action has its own setup. The translation traversal needs one session to verify state across all four languages.
+The isolation test needs two documents in the same service. A successful retry cannot prove reliable browser shutdown.
