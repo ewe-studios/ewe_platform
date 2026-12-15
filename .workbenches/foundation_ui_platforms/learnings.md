@@ -506,3 +506,10 @@ Both simulated delivery modes keep five selected when the driver omits Enter.
 A second case starts at four stars and focuses the fifth star.
 Both modes reject the missing action because the fifth star stays clear.
 [Issue 2524](https://github.com/ewe-studios/ewe_platform/issues/2524) records the gap in the original check.
+
+## Separate Image recovery from file resolution
+
+The Image panel can show the right description while it selects the wrong file.
+The shared scenarios read the visible position and description after each action.
+The renderer checks the source, file availability and accessible names throughout the original navigation sequence.
+The historical desktop fixture uses an in-process service. It cannot establish that signed delivery works.

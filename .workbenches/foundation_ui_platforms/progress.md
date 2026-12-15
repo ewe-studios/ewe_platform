@@ -638,3 +638,13 @@ All 20 replacements reject incorrect observations. Both delivery modes detect th
 The [verification record](checks/explorer-test-migration/headless.md#rating-and-pagination-verification-on-the-mac) includes the results after removal of the old layout module.
 All 20 replacements pass again. The runner lists 1,024 tests. The story check covers all 118 component stories.
 The inventory has 162 original tests left. Of these, 99 combine user outcomes and integration checks.
+
+## Image navigation and recovery
+
+The [Image migration](checks/explorer-test-migration/image.md) separates 24 user scenarios from three renderer checks.
+Each scenario runs in Local and in-process Server modes.
+The renderer checks the bundled vector, chart navigation and gallery preview in both modes.
+All 54 checks pass together on Mac. This includes the three original tests.
+All 51 replacements reject incorrect observations. Two additional checks detect incorrect counts for accessible roles and names.
+All 51 Image checks pass again after removal of the originals. The desktop runner lists 1,072 tests.
+The inventory has 159 original tests left. Of these, 97 combine user outcomes and integration checks.

@@ -1,9 +1,9 @@
 # Desktop headless migration inventory
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
-It now has 165 linked rows.
-Of these, 162 rows remain pending and three completed rows stay for traceability.
-Of the pending rows, 99 are mixed user outcome and integration evidence.
+It now has 162 linked rows.
+Of these, 159 rows remain pending and three completed rows stay for traceability.
+Of the pending rows, 97 are mixed user outcome and integration evidence.
 The three completed rows are the two Chart style checks and the invalid DataTable export check.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
@@ -25,7 +25,8 @@ The historical revised Mac target discovered 1,029 tests in 0.03 seconds before 
 That count included 655 replacement tests and 32 originals for Checkbox, Radio, Slider, Stepper, Tabs and Toggle.
 The historical compiled target discovered 997 tests after removing those 32 registrations.
 The desktop target discovered 1,006 tests after the three completed moves and the Badge and GridLayout migrations.
-The desktop target discovers 1,024 tests after the Rating and Pagination migrations.
+The desktop target discovered 1,024 tests after the Rating and Pagination migrations.
+The desktop target discovers 1,072 tests after the Image migration.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -186,10 +187,10 @@ Scoped Rust formatting and `git diff --check` passed.
 
 ## image_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`vector_example_centers_the_bundled_image_inside_the_detail`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/image_review.rs#L35) | [104](../../stories/104-image/STORY.md) | Both | **A** Vector example centers the bundled image inside the detail. **I** bounds or layout, rendered accessibility attributes, paint or image data |
-| [`failed_chart_retains_its_description_across_pointer_and_keyboard_navigation`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/image_review.rs#L138) | [104](../../stories/104-image/STORY.md) | Both | **A** Failed chart retains its description across pointer and keyboard navigation |
+The [Image migration record](image.md) maps the two former module cases and the former inline gallery case to [Story 104](../../stories/104-image/STORY.md).
+The desktop headless runner discovers Local and in-process Server acceptance cases separately.
+It runs three renderer cases for geometry, asset resolution and accessibility.
+The former chart navigation case also carried renderer evidence for source, asset resolution and accessibility.
 
 ## input_examples
 
@@ -231,12 +232,6 @@ Scoped Rust formatting and `git diff --check` passed.
 | [`named_clipboard_copies_only_the_current_sample_value`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L20) | [46](../../stories/46-clipboard/STORY.md) | Both | **A** Named clipboard copies only the current sample value. **I** host effect or error data |
 | [`named_clipboard_rejection_keeps_the_clipboard_and_reports_the_error`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L64) | [46](../../stories/46-clipboard/STORY.md) | Fixture | **A** Report failure and preserve the clipboard. **I** Local action rejection through fixture |
 | [`named_message_retry_and_streaming_preserve_the_native_draft_and_viewport`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L84) | [82](../../stories/82-message/STORY.md), [83](../../stories/83-message-scroller/STORY.md) | Both | **A** Named message retry and streaming preserve the native draft and viewport. **I** bounds or layout |
-
-## mod
-
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`named_image_preview_carries_its_state_through_detail_and_back`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs#L106) | [104](../../stories/104-image/STORY.md), [108](../../stories/108-shell/STORY.md) | Both | **A** Named image preview carries its state through detail and back. **I** bounds or layout, paint or image data |
 
 ## number_input_review
 

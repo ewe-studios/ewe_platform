@@ -252,3 +252,11 @@ All 22 checks pass with both originals present. Continue controlled faults and v
 ## 51 · active
 
 The old layout module has no remaining checks. All 20 replacements pass. Continue the 162 original checks under issue 2510.
+
+## 52 · active
+
+The Image scenarios and renderer assertions match the original scope. Keep the original tests until Cargo and controlled faults confirm coverage.
+
+## 53 · active
+
+The 51 Image replacements pass after removal of three originals. The remaining 159 original tests include 97 mixed cases. Continue test correction under issue 2510.

@@ -1,19 +1,8 @@
-//! Verify the local vector example and the separate chart browser on desktop.
+//! Verify Image assets, renderer bounds and accessibility on the simulated desktop.
 
+use crate::simulated_image::{click, open, open_gallery};
 use foundation_core::valtron::valtron_test;
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
-use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
-
-use super::{explorer, type_into};
-
-async fn open(server: bool) -> HeadlessDesktop {
-    let mut app = explorer(server).await;
-    assert!(app.enter_named("catalog-components"));
-    type_into(&mut app, "component-search", "image");
-    assert!(app.enter_named("Image"));
-    app.redraw();
-    app
-}
 
 fn accessible(app: &HeadlessDesktop, expected: &[(&str, &str)]) {
     let tree: serde_json::Value =
@@ -37,11 +26,6 @@ async fn vector_example_centers_the_bundled_image_inside_the_detail() {
         let mut app = open(server).await;
         for (width, height) in [(1320., 1000.), (640., 760.)] {
             app.resize(size(px(width), px(height)));
-            assert_eq!(
-                app.named_text("image-svg-title").as_deref(),
-                Some("Remote SVG")
-            );
-            assert!(app.named_text("image-svg-help").unwrap().contains("local"));
             let path = app
                 .resolved_image_path("image-svg")
                 .expect("Resolve the bundled vector");
@@ -69,27 +53,7 @@ async fn vector_example_centers_the_bundled_image_inside_the_detail() {
     }
 }
 
-fn click(app: &mut HeadlessDesktop, name: &str) {
-    let viewport = app.named_bounds("panel-detail-scroll").unwrap();
-    let item = app.named_bounds(name).unwrap();
-    if item.top() < viewport.top() || item.bottom() > viewport.bottom() {
-        app.scroll_event(ScrollEvent {
-            position: viewport.center(),
-            delta: ScrollDelta::Pixels(point(px(0.), viewport.center().y - item.center().y)),
-            modifiers: Modifiers::default(),
-            touch_phase: TouchPhase::Moved,
-            source: ScrollSource::Pointer,
-        });
-        app.redraw();
-    }
-    let target = app.named_bounds(name).unwrap().center();
-    assert!(viewport.contains(&target), "Reach {name}");
-    app.pointer_press(target);
-    app.pointer_release(target);
-    app.redraw();
-}
-
-fn chart(app: &mut HeadlessDesktop, page: usize, failed: bool) {
+fn chart(app: &HeadlessDesktop, page: usize, failed: bool) {
     let (file, description) = match page {
         1 => (
             "visits.png",
@@ -111,18 +75,10 @@ fn chart(app: &mut HeadlessDesktop, page: usize, failed: bool) {
         (file, description.to_owned())
     };
     assert_eq!(
-        app.named_text("image-position"),
-        Some(format!("Image {page} of 3"))
-    );
-    assert_eq!(
         app.image_source("image-sample"),
         Some(format!("/explorer-media/{file}"))
     );
     assert_eq!(app.resolved_image_path("image-sample").is_none(), failed);
-    assert_eq!(
-        app.named_text("image-description").as_deref(),
-        Some(label.as_str())
-    );
     accessible(
         app,
         &[
@@ -135,46 +91,79 @@ fn chart(app: &mut HeadlessDesktop, page: usize, failed: bool) {
 
 // A failure belongs to one chart. Each input moves one place and stops at either end.
 #[valtron_test]
-async fn failed_chart_retains_its_description_across_pointer_and_keyboard_navigation() {
+async fn chart_source_path_and_accessibility_follow_pointer_and_keyboard_navigation() {
     for server in [false, true] {
         let mut app = open(server).await;
-        chart(&mut app, 1, false);
+        chart(&app, 1, false);
         assert!(!app.enter_named("image-previous"));
         click(&mut app, "image-previous");
-        chart(&mut app, 1, false);
+        chart(&app, 1, false);
         click(&mut app, "image-next");
-        chart(&mut app, 2, false);
+        chart(&app, 2, false);
         click(&mut app, "image-fail");
-        chart(&mut app, 2, true);
+        chart(&app, 2, true);
         assert!(app.enter_named("image-next"));
-        chart(&mut app, 3, false);
+        chart(&app, 3, false);
         assert!(!app.enter_named("image-next"));
         click(&mut app, "image-next");
-        chart(&mut app, 3, false);
+        chart(&app, 3, false);
         click(&mut app, "image-previous");
-        chart(&mut app, 2, true);
+        chart(&app, 2, true);
         assert!(app.enter_named("image-previous"));
-        chart(&mut app, 1, false);
+        chart(&app, 1, false);
         assert!(app.enter_named("image-next"));
-        chart(&mut app, 2, true);
+        chart(&app, 2, true);
         assert!(app.enter_named("panel-back"));
-        assert_eq!(app.focused_name().as_deref(), Some("Image"));
-        assert_eq!(
-            app.named_value("component-search").as_deref(),
-            Some("image")
-        );
-        assert_eq!(
-            app.named_text("gallery-image-description").as_deref(),
-            Some("Image unavailable. An upward trend across five days.")
-        );
         assert!(app.enter_named("Image"));
-        chart(&mut app, 2, true);
+        chart(&app, 2, true);
         assert!(app.enter_named("image-retry"));
-        chart(&mut app, 2, false);
+        chart(&app, 2, false);
         assert!(app.enter_named("image-fail"));
         assert!(app.enter_named("image-reset"));
-        chart(&mut app, 1, false);
+        chart(&app, 1, false);
         assert!(app.enter_named("image-next"));
-        chart(&mut app, 2, false);
+        chart(&app, 2, false);
+    }
+}
+
+#[valtron_test]
+async fn preview_image_path_and_source_follow_the_detail_round_trip() {
+    for server in [false, true] {
+        let mut app = open_gallery(server).await;
+        crate::type_into(&mut app, "component-search", "image");
+        let path = app
+            .resolved_image_path("gallery-image-sample")
+            .expect("Resolve the exact registered image key in either mode");
+        assert!(path.ends_with("desktop-media/visits.png"));
+        assert!(app.enter_named("gallery-image-fail"));
+        assert!(app.resolved_image_path("gallery-image-sample").is_none());
+        assert_eq!(
+            app.image_source("gallery-image-sample").as_deref(),
+            Some("/explorer-media/unavailable.png")
+        );
+        let chevron = app.named_bounds("Image").expect("Draw Image chevron");
+        let point = chevron.center();
+        app.pointer_press(point);
+        app.pointer_release(point);
+        assert_eq!(
+            app.image_source("image-sample").as_deref(),
+            Some("/explorer-media/unavailable.png")
+        );
+        assert!(app.enter_named("image-retry"));
+        assert_eq!(
+            app.image_source("image-sample").as_deref(),
+            Some("/explorer-media/visits.png")
+        );
+        assert!(app.enter_named("image-fail"));
+        assert!(app.enter_named("image-reset"));
+        assert_eq!(
+            app.image_source("image-sample").as_deref(),
+            Some("/explorer-media/visits.png")
+        );
+        assert!(app.enter_named("panel-back"));
+        assert_eq!(
+            app.image_source("gallery-image-sample").as_deref(),
+            Some("/explorer-media/visits.png")
+        );
     }
 }

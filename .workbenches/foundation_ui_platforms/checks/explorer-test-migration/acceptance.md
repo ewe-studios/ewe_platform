@@ -61,7 +61,9 @@ Each mode registers six Rating cases and three Pagination cases.
 | --- | --- | --- |
 | [Rating navigation] | 12 Rating | Select star five with the pointer. Check locked focus and the unchanged locked rating. Move focus right. Check Enter with the fifth star selected and with four stars selected. |
 | [Pagination navigation] | 14 Pagination | Click Next for page two. Check locked focus. Use Enter on Next for page three. |
+| [Image scenarios] | 104 Image | Read each image description, recover from failure, and keep the preview state and search when returning from detail. See the [Image migration record](image.md). |
 
+[Image scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/image/spec.rs
 [Rating navigation]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/rating/navigation/mod.rs
 [Pagination navigation]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/navigation/mod.rs
 

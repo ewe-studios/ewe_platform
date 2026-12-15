@@ -28,7 +28,10 @@ mod dialog_review;
 mod grid_layout;
 #[path = "../integration/panels/grid_layout_simulated_desktop.rs"]
 mod grid_layout_integration;
-mod image_review;
+#[path = "../acceptance/controls/image/mod.rs"]
+mod image;
+#[path = "../integration/panels/image_simulated_desktop.rs"]
+mod image_integration;
 mod input_examples;
 mod input_review;
 mod input_sizes;
@@ -64,6 +67,8 @@ mod simulated_badge;
 mod simulated_checkbox;
 #[path = "../infra/simulated_grid_layout.rs"]
 mod simulated_grid_layout;
+#[path = "../infra/simulated_image.rs"]
+mod simulated_image;
 #[path = "../infra/simulated_pagination.rs"]
 mod simulated_pagination;
 #[path = "../infra/simulated_progress.rs"]
@@ -107,7 +112,6 @@ mod tree_review;
 use std::sync::Arc;
 
 use component_explorer::desktop_assets::{launch_assets, native_theme};
-use foundation_core::valtron::valtron_test;
 use foundation_ui_native::{
     desktop::{px, size, DesktopView, HeadlessDesktop},
     NativeCore, NativePlatform,
@@ -169,62 +173,4 @@ fn type_into(explorer: &mut HeadlessDesktop, name: &str, keys: &str) {
         }
     }
     explorer.press_key("enter");
-}
-
-// WHY: An Image preview and its detail share one state.
-// WHAT: Filter, fail the preview picture, open its detail, retry, reset and return.
-#[valtron_test]
-async fn named_image_preview_carries_its_state_through_detail_and_back() {
-    for server in [false, true] {
-        let mut explorer = explorer(server).await;
-        assert!(explorer.enter_named("catalog-components"));
-        assert!(explorer.named_bounds("gallery-card-Button").is_some());
-        type_into(&mut explorer, "component-search", "image");
-        assert!(explorer.named_bounds("gallery-card-Button").is_none());
-        assert!(
-            explorer.named_bounds("gallery-card-Image").is_some(),
-            "Image card, server = {server}"
-        );
-        let path = explorer
-            .resolved_image_path("gallery-image-sample")
-            .expect("Resolve the exact registered image key in either mode");
-        assert!(path.ends_with("desktop-media/visits.png"));
-        assert!(explorer.enter_named("gallery-image-fail"));
-        assert!(explorer
-            .resolved_image_path("gallery-image-sample")
-            .is_none());
-        assert_eq!(
-            explorer.image_source("gallery-image-sample").as_deref(),
-            Some("/explorer-media/unavailable.png")
-        );
-        let chevron = explorer.named_bounds("Image").expect("Draw Image chevron");
-        let point = chevron.center();
-        explorer.pointer_press(point);
-        explorer.pointer_release(point);
-        assert_eq!(
-            explorer.image_source("image-sample").as_deref(),
-            Some("/explorer-media/unavailable.png")
-        );
-        assert!(explorer.enter_named("image-retry"));
-        assert_eq!(
-            explorer.image_source("image-sample").as_deref(),
-            Some("/explorer-media/visits.png")
-        );
-        assert!(explorer.enter_named("image-fail"));
-        assert!(explorer.enter_named("image-reset"));
-        assert_eq!(
-            explorer.image_source("image-sample").as_deref(),
-            Some("/explorer-media/visits.png")
-        );
-        assert!(explorer.enter_named("panel-back"));
-        assert_eq!(
-            explorer.named_value("component-search").as_deref(),
-            Some("image")
-        );
-        assert_eq!(explorer.focused_name().as_deref(), Some("Image"));
-        assert_eq!(
-            explorer.image_source("gallery-image-sample").as_deref(),
-            Some("/explorer-media/visits.png")
-        );
-    }
 }

@@ -4,8 +4,9 @@
 
 [Issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435) tracks the [Image checklist](../explorer-coverage/06-visuals.md#image).
 The shared macOS run uses the working copy based on `b6f92fda5`.
-The [Image tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/image_review.rs) run without a visible window.
-Each test uses Local and signed Server modes. The vector example uses Scalable Vector Graphics (SVG).
+The [original Image tests](https://github.com/ewe-studios/ewe_platform/blob/a543cfb5ca5946c8a94f26e98718448fc74cc376/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/image_review.rs) ran without a visible window.
+Each test used Local mode and an in-process Server service. The vector example uses Scalable Vector Graphics (SVG).
+The [historical host fixture](https://github.com/ewe-studios/ewe_platform/blob/b6f92fda5bf0a5c7775d44ed5abaa9b2011a54f9/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs#L46) builds the local service.
 
 | Test | First run | Verification |
 | --- | --- | --- |
@@ -42,3 +43,9 @@ cargo test --locked --profile uat -p component_explorer --features desktop-headl
 ```
 
 Keep the [remote source and visual checks](learnings.md) open. Linux and Windows need separate runs.
+
+## 16 December 2026
+
+The [Image migration record](../explorer-test-migration/image.md) maps the original checks to shared acceptance and renderer verification.
+The [renderer checks](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/image_simulated_desktop.rs) use a simulated desktop in Local and in-process Server modes.
+Live signed Server, native device, browser and Kit visual evidence remain pending.
