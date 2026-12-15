@@ -10,9 +10,13 @@
 //! push wakes the parked task by itself.
 
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
 
-use foundation_core::valtron::{EventQueue, EventReadinessPtr};
+use foundation_core::valtron::{
+    share_readiness, EventQueue, EventReadiness, EventReadinessPtr, ReadinessNotifier,
+    ReadinessWaker, ResumeSignal,
+};
 
 use crate::types::Messages;
 
@@ -62,7 +66,30 @@ impl CancelCode {
 // ---------------------------------------------------------------------------
 // SteeringQueues
 
+struct AbortReadiness {
+    code: Arc<AtomicU32>,
+    notifier: Arc<ReadinessNotifier>,
+    turn: Option<Arc<ResumeSignal>>,
+}
+
+impl EventReadiness for AbortReadiness {
+    fn is_ready(&self, _duration: Option<Duration>) -> bool {
+        self.turn.as_deref().is_some_and(ResumeSignal::get)
+            || CancelCode::load(&self.code) == CancelCode::Abort
+    }
+
+    fn register(&self, waker: &ReadinessWaker) -> bool {
+        let session = self.notifier.register(waker);
+        let turn = self
+            .turn
+            .as_ref()
+            .is_none_or(|signal| signal.register(waker));
+        session && turn
+    }
+}
+
 /// The two steering queues used to inject messages into the agent loop.
+#[derive(Clone)]
 pub struct SteeringQueues {
     /// High-priority queue — messages here should interrupt current work.
     /// A push wakes the task parked on [`Self::priority_readiness`].
@@ -72,24 +99,25 @@ pub struct SteeringQueues {
     pub follow_up: EventQueue<Messages>,
     /// Atomic cancel signal read by the agent loop.
     pub cancel_signal: Arc<AtomicU32>,
+    abort_notifier: Arc<ReadinessNotifier>,
+    running_abort: Arc<Mutex<Weak<ResumeSignal>>>,
+    turn_abort: Option<Arc<ResumeSignal>>,
 }
 
 impl SteeringQueues {
     /// Create new empty steering queues.
     #[must_use]
     pub fn new() -> Self {
-        Self {
-            priority: EventQueue::unbounded(),
-            follow_up: EventQueue::unbounded(),
-            cancel_signal: Arc::new(AtomicU32::new(CancelCode::None as u32)),
-        }
+        Self::from_shared(
+            EventQueue::unbounded(),
+            EventQueue::unbounded(),
+            Arc::new(AtomicU32::new(CancelCode::None as u32)),
+        )
     }
 
-    /// Wrap existing shared handles — used when the session holds the queues
-    /// and the `AgentLoop` needs its own `SteeringQueues` view.
+    /// Wrap existing queues and a cancel code in a new steering handle.
     ///
-    /// Clones of an [`EventQueue`] share one queue and one wake source, so both
-    /// views wake the same parked tasks.
+    /// Clone the handle to share its abort notifier with the agent loop.
     #[must_use]
     pub fn from_shared(
         priority: EventQueue<Messages>,
@@ -100,7 +128,41 @@ impl SteeringQueues {
             priority,
             follow_up,
             cancel_signal,
+            abort_notifier: Arc::new(ReadinessNotifier::new()),
+            running_abort: Arc::new(Mutex::new(Weak::new())),
+            turn_abort: None,
         }
+    }
+
+    /// Give one turn its own abort signal while it shares the steering queues.
+    pub(crate) fn for_turn(&self) -> Self {
+        let signal = Arc::new(ResumeSignal::new(false));
+        *self
+            .running_abort
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Arc::downgrade(&signal);
+        Self {
+            turn_abort: Some(signal),
+            ..self.clone()
+        }
+    }
+
+    fn active_abort(&self) -> Option<Arc<ResumeSignal>> {
+        self.turn_abort.clone().or_else(|| {
+            self.running_abort
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .upgrade()
+        })
+    }
+
+    /// Cancel the registered turn. A later turn receives a new signal.
+    pub(crate) fn abort_running_turn(&self) -> bool {
+        let Some(signal) = self.active_abort() else {
+            return false;
+        };
+        signal.set(true);
+        true
     }
 
     /// Push a message to the priority queue (interrupts current work).
@@ -141,13 +203,32 @@ impl SteeringQueues {
     /// Get the current cancel code.
     #[must_use]
     pub fn cancel_code(&self) -> CancelCode {
-        CancelCode::load(&self.cancel_signal)
+        if self
+            .active_abort()
+            .as_deref()
+            .is_some_and(ResumeSignal::get)
+        {
+            CancelCode::Abort
+        } else {
+            CancelCode::load(&self.cancel_signal)
+        }
     }
 
-    /// Request a hard abort of the running turn — the loop terminates at its
-    /// next boundary check.
+    /// Request a hard abort and wake the agent loop if it waits for model output.
     pub fn abort(&self) {
-        CancelCode::Abort.store(&self.cancel_signal);
+        if !self.abort_running_turn() {
+            CancelCode::Abort.store(&self.cancel_signal);
+            self.abort_notifier.notify();
+        }
+    }
+
+    /// Readiness for a model generation that waits for output or a hard abort.
+    pub(crate) fn abort_readiness(&self) -> EventReadinessPtr {
+        share_readiness(AbortReadiness {
+            code: Arc::clone(&self.cancel_signal),
+            notifier: Arc::clone(&self.abort_notifier),
+            turn: self.turn_abort.clone(),
+        })
     }
 
     /// Whether a hard abort has been requested.
@@ -159,6 +240,35 @@ impl SteeringQueues {
     /// Reset the cancel signal after handling.
     pub fn reset_cancel(&self) {
         CancelCode::reset(&self.cancel_signal);
+        if let Some(signal) = self.active_abort() {
+            signal.set(false);
+        }
+    }
+
+    /// Consume this turn's abort or a hard abort sent through the shared code.
+    pub(crate) fn take_abort(&self) -> bool {
+        if let Some(signal) = self.turn_abort.as_deref().filter(|signal| signal.get()) {
+            signal.set(false);
+            return true;
+        }
+        self.cancel_signal
+            .compare_exchange(
+                CancelCode::Abort as u32,
+                CancelCode::None as u32,
+                Ordering::SeqCst,
+                Ordering::SeqCst,
+            )
+            .is_ok()
+    }
+
+    /// Clear priority steering without consuming an abort.
+    pub(crate) fn reset_priority(&self) {
+        let _ = self.cancel_signal.compare_exchange(
+            CancelCode::PauseForPriority as u32,
+            CancelCode::None as u32,
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        );
     }
 
     /// Check if any steering is pending (priority messages or active cancel).

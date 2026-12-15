@@ -734,3 +734,21 @@ Seven current enrollment tests also pass, including client-key refresh, replay r
 Both locked, offline runs use [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
 New client-key refresh uses the current host. The legacy host keeps certificate enrollment.
 See [#802](https://github.com/ewe-studios/ewe_platform/issues/802) and the [AgentRPC guide](../../backends/foundation_ai_agentrpc/README.md).
+
+### Model generation disconnect
+
+A new regression test on Apple Silicon macOS reproduced continued generation after a response disconnect.
+The client received one model token and then closed its Hypertext Transfer Protocol version 2 (HTTP/2) stream.
+The active model iterator remained live after the five-second test limit.
+The change adds an abort check to active generation and an abort wake source for waiting models.
+A second regression reproduced an empty result after an immediate reconnect.
+The change gives each turn a separate abort signal.
+The reconnect test checks that the first model stops before its timer expires and that the second turn completes.
+All seven Connect streaming tests and 343 agent loop tests pass on Apple Silicon with macOS 27.2.1.
+The agent loop suite includes shell cancellation and priority steering.
+
+The continuation acceptance check remains open. Task 04 records the policy requirement.
+Task 07 uses the verified personal control-plane key for both services. Five agent storage tests and the local Worker restart check pass.
+
+[Issue #2501](https://github.com/ewe-studios/ewe_platform/issues/2501)
+[Issue #2504](https://github.com/ewe-studios/ewe_platform/issues/2504)

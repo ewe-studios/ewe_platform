@@ -630,7 +630,8 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentSession<D, M> {
         &self,
         prompt: impl Into<Messages>,
     ) -> Result<TurnStream<D, M>, ErrorTrace<AgenticError>> {
-        self.inner.queues.push_follow_up(prompt.into());
+        let queues = self.inner.queues.for_turn();
+        queues.push_follow_up(prompt.into());
         tracing::trace!(
             follow_up_len = self.inner.queues.follow_up.len(),
             "run_turn_stream: queued prompt for the loop"
@@ -640,11 +641,7 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentSession<D, M> {
             self.inner.session_id.clone(),
             (*self.inner.context_provider).clone(),
             self.inner.tool_manager.clone(),
-            SteeringQueues::from_shared(
-                self.inner.queues.priority.clone(),
-                self.inner.queues.follow_up.clone(),
-                self.inner.queues.cancel_signal.clone(),
-            ),
+            queues,
             (*self.inner.memory).clone(),
             self.inner.message_api.clone(),
             self.inner.ledger.clone(),
@@ -716,12 +713,10 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentSession<D, M> {
 
     /// Request a hard abort of the running turn.
     ///
-    /// The signal is shared with the `AgentLoop`, which checks it at its outer
-    /// and inner boundaries and terminates the turn (emitting its `Summary`)
-    /// rather than starting another generation. Safe to call from another thread
-    /// while `run_turn` is in flight.
+    /// The signal wakes an agent loop that waits for model output. The loop ends the turn and
+    /// emits its summary. This call is safe from another thread.
     pub fn abort(&self) {
-        self.inner.queues.abort();
+        self.inner.queues.abort_running_turn();
     }
 
     /// Teardown (Decision 01): drain the steering queues into the message
