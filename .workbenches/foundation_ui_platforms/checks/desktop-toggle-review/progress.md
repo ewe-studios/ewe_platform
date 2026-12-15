@@ -13,7 +13,7 @@ The runner stores logs under `/Volumes/MacSSD/worktrees/ui-component-coverage/ar
 See `reference-followup-toggle-stepper-avatar-progress-baseline.log`.
 The [existing check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L210) passes in both modes at lines 52–55.
 It selects Day, then Week, then Bold and Italic.
-All three [new checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/toggle_review.rs) fail before the change.
+All three [new checks](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/toggle_review.rs) fail before the change.
 Lines 74–91 show missing Code, missing Preview and an unselected Week.
 
 ## Current checks

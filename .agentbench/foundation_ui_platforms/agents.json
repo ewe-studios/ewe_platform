@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 186,
+  "revision": 206,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1310,8 +1310,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Separate Stepper behavior from renderer checks in both simulated modes. Preserve all original outcomes for story 13.",
-      "status": "active",
-      "revision": 0,
+      "status": "verifying",
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -1339,9 +1339,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Separate toggle acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 05,06.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1368,9 +1368,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Separate radio acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 08,09.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1397,9 +1397,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Separate checkbox acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 07.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1426,8 +1426,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Separate slider acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 11.",
-      "status": "active",
-      "revision": 0,
+      "status": "verifying",
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -1455,8 +1455,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Separate tabs acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 69.",
-      "status": "active",
-      "revision": 0,
+      "status": "verifying",
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -1506,6 +1506,64 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "linux_suite": {
+      "name": "linux_suite",
+      "record": "workers/linux_suite.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run the six new simulated desktop suites on Dark Tower Linux. Verify discovery and test behavior against the clean Mac source snapshot. No shared source changes.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/linux_suite",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "suite_review": {
+      "name": "suite_review",
+      "record": "workers/suite_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Independently verify the six test conversions against their original assertions and approved records before retiring any checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/suite_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -1515,7 +1573,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 34,
+    "revision": 39,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1550,9 +1608,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 79,
-    "last_event": 33,
-    "reviewed_through": 33,
+    "sequence": 86,
+    "last_event": 38,
+    "reviewed_through": 38,
     "remaining_work": "ready",
     "events": []
   }

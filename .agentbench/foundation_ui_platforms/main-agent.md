@@ -184,3 +184,23 @@ Progress passes and detects all controlled errors. The owner requests more paral
 ## 34 · active
 
 Avatar, Progress and Switch pass 135 Mac checks. Each case rejects an incorrect observation. Six more component suites are in progress. Run their combined build when every test file parses.
+
+## 35 · active
+
+Six component workers supply 32 original test mappings. The Mac runs each suite in a separate process. Dark Tower verifies Linux from a clean copy. Retain all original checks until the replacements pass.
+
+## 36 · active
+
+Six component suites compile. The first run includes 613 replacements and 32 original checks. Linux and Mac reproduce the locked Slider setup failure. Review finds missing setup sequences and visible layout checks. Retain originals and recheck the affected cases.
+
+## 37 · active
+
+The review finds setup and observation gaps in six suites. Stepper, Toggle and Tabs sources include corrections. Keep all original cases until the revised checks pass.
+
+## 38 · active
+
+Linux verifies the revised cases and all 655 controlled errors. Mac passes Checkbox, Toggle and Radio. Complete the remaining Mac checks before retiring Slider, Stepper and Tabs.
+
+## 39 · active
+
+Checkbox, Radio and Toggle meet their migration checks. Linux validates the revised Slider, Stepper and Tabs checks. Keep their originals while the Mac completes verification. Issue 2519 tracks hosted runtime risk.

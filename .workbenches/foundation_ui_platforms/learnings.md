@@ -460,3 +460,10 @@ Check the initials after reopening. Press Enter once. Verify the restored image 
 
 Switch cases reproduce earlier changes during setup. They check the next accepted change against the cumulative count.
 A disabled choice must retain its value and the count after pointer or keyboard input.
+
+## Preserve the initial state across related examples
+
+The first Slider setup reopens Options after locking. All 28 affected cases stop before the intended action.
+The original path opens Options once. The corrected tests verify rejected focus and pointer input before Reset.
+Tabs examples share a selected index. Restore the first choice before checking the next row.
+A test can pass in isolation and still miss a state change from the previous action.

@@ -28,9 +28,10 @@ The shared logs are in `/Volumes/MacSSD/worktrees/ui-component-coverage/artefact
 | 162 | [Sizes](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L248) | At 1320 × 1000 and 640 × 760 pixels, both opener heights increase together through four sizes. Enter confirms 10 March in the plain picker. |
 | 331 | [Original range](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L329) | Enter selects 29 February. Confirm rejects focus until the user selects 3 March. The committed result shows both dates. |
 
-## Shared command
+## Recorded shared command
 
-The build owner runs this command from the assigned worktree with its configured Cargo storage.
+The build owner ran this command from the assigned worktree with its configured Cargo storage.
+See the current [Switch](../explorer-test-migration/switch.md) and [Checkbox](../explorer-test-migration/checkbox.md) filters.
 The `datepicker_review::` filter selects seven checks. The `panel_date_picker_demonstrates_its_outcome` filter selects the original range check.
 The command also selects other panels. Their failures do not change the eight individual results above.
 

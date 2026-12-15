@@ -574,3 +574,12 @@ Six workers now separate Stepper, Toggle, Radio, Checkbox, Slider and Tabs.
 
 The [Switch checks](checks/explorer-test-migration/switch.md) pass all 65 cases on Mac. They reject 65 controlled errors.
 Avatar, Progress and Switch together cover 64 shared scenarios in two delivery modes and seven renderer checks.
+
+## Six simulated desktop suites
+
+The six [migration records](checks/explorer-test-migration/headless.md) map 32 original checks to 319 shared scenarios and 17 renderer checks.
+Each shared scenario runs in Local and in-process Server modes.
+[Linux verification](checks/explorer-test-migration/linux.md) confirms all 32 originals, 392 revised checks and 655 controlled errors.
+The final Tabs renderer check also passes and rejects the incorrect label.
+Mac verification passes for Checkbox, Radio and Toggle. Stepper, Slider and Tabs remain in progress.
+[Issue 2519](https://github.com/ewe-studios/ewe_platform/issues/2519) tracks the hosted job time limit.

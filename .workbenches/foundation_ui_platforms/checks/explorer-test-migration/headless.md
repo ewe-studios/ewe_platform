@@ -15,6 +15,20 @@ These are simulated desktop runs on the native build host. Server cases use `bui
 A simulated hit target can prove reachability. Pixels, node fields, and service calls supply integration evidence.
 This inventory records source evidence. Platform run results belong in the corresponding verification records.
 
+## Mac discovery and job budget
+
+The revised Mac target discovers 1,029 tests in 0.03 seconds.
+It includes 655 replacement tests and the 32 original tests for Checkbox, Radio, Slider, Stepper, Tabs and Toggle.
+Retiring the 32 originals would leave 997 tests.
+
+The [package job](../../../../ci/packages.toml) allows 105 minutes for the Explorer desktop targets.
+A serialized run of 997 tests has 6.32 seconds per test before the build and the other targets.
+Four concurrent Mac processes used about 20 minutes and 37 seconds of processor time for 169 completed cases.
+This is about 7.3 processor seconds per case.
+At that rate, one serialized run would take about 122 minutes.
+This estimate uses processor time across the processes.
+The hosted runner needs a timing result to establish whether it reaches the job limit.
+
 ## Review boundaries
 
 - Alert and Pagination in `owned_outcomes` exercise old named frame actions. The shared `controls_spec` cases have different observations.
@@ -61,14 +75,9 @@ It also runs the dedicated Badge renderer checks.
 
 ## checkbox_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`independent_options_accept_one_action_per_input`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L96) | [07](../../stories/07-checkbox/STORY.md) | Both | **A** Independent options accept one action per input. **I** rendered accessibility attributes |
-| [`project_files_and_workflow_keep_independent_mixed_states`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L169) | [07](../../stories/07-checkbox/STORY.md) | Both | **A** Project files and workflow keep independent mixed states. **I** rendered accessibility attributes |
-| [`disabled_choices_preserve_both_values_without_actions`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L228) | [07](../../stories/07-checkbox/STORY.md) | Both | **A** Disabled choices preserve both values without actions. **I** rendered accessibility attributes |
-| [`size_options_resize_the_indicator_without_toggling_it`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L254) | [07](../../stories/07-checkbox/STORY.md) | Both | **A** Size options resize the indicator without toggling it. **I** bounds or layout |
-| [`terms_link_is_independent_of_acceptance`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L287) | [07](../../stories/07-checkbox/STORY.md) | Both | **A** Terms link is independent of acceptance. **I** rendered accessibility attributes, host effect or error data |
-| [`links_require_registration_and_a_successful_action`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L350) | [07](../../stories/07-checkbox/STORY.md) | Fixture | **A** Disabled links ignore input. **I** Registration, action rejection and queued link requests |
+The [Checkbox migration record](checkbox.md) maps the original tests.
+The desktop headless runner discovers Local and in-process Server scenarios separately.
+It runs the simulated desktop integration tests in a separate module.
 
 ## collection_viewports
 
@@ -238,13 +247,9 @@ The four former Progress tests move to [Progress test migration](progress-contro
 
 ## radio_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`pickup_keeps_express_and_billing_changes_independently`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L62) | [08](../../stories/08-radio/STORY.md), [09](../../stories/09-radio-group/STORY.md) | Both | **A** Pickup keeps express and billing changes independently. **I** bounds or layout |
-| [`tab_returns_to_the_selected_option_and_arrows_skip_pickup`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L96) | [08](../../stories/08-radio/STORY.md), [09](../../stories/09-radio-group/STORY.md) | Both | **A** Tab returns to the selected option and arrows skip pickup |
-| [`sizes_apply_to_both_groups_and_keep_their_selections`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L117) | [08](../../stories/08-radio/STORY.md), [09](../../stories/09-radio-group/STORY.md) | Both | **A** Sizes apply to both groups and keep their selections |
-| [`preview_and_detail_share_choices_until_reset`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L176) | [08](../../stories/08-radio/STORY.md), [09](../../stories/09-radio-group/STORY.md) | Both | **A** Preview and detail share choices until reset |
-| [`desktop_accepts_only_one_optional_radio_description`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L235) | [08](../../stories/08-radio/STORY.md), [09](../../stories/09-radio-group/STORY.md) | Fixture | **I** Validate permitted child nodes and reject duplicate or interactive children |
+The [Radio migration record](radio.md) maps the original tests.
+The desktop headless runner discovers Local and in-process Server scenarios separately.
+It runs the simulated desktop integration tests in a separate module.
 
 ## sample_routes
 
@@ -368,11 +373,9 @@ The desktop target registers Local and in-process Server cases independently.
 
 ## toggle_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`single_choices_replace_and_clear_within_their_group`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/toggle_review.rs#L69) | [05](../../stories/05-toggle/STORY.md), [06](../../stories/06-toggle-group/STORY.md) | Both | **A** Single choices replace and clear within their group |
-| [`formatting_and_icon_groups_keep_independent_pressed_values`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/toggle_review.rs#L102) | [05](../../stories/05-toggle/STORY.md), [06](../../stories/06-toggle-group/STORY.md) | Both | **A** Formatting and icon groups keep independent pressed values |
-| [`preview_and_size_changes_survive_navigation_until_reset`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/toggle_review.rs#L146) | [05](../../stories/05-toggle/STORY.md), [06](../../stories/06-toggle-group/STORY.md) | Both | **A** Preview and size changes survive navigation until reset |
+The [Toggle migration record](toggle.md) maps the original tests.
+The desktop headless runner discovers Local and in-process Server scenarios separately.
+It runs the simulated desktop integration tests in a separate module.
 
 ## tree_review
 
