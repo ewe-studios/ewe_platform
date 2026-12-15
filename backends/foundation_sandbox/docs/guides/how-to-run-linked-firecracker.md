@@ -203,6 +203,15 @@ After stopping the first guest, port 18081 must accept a new listener.
 The second guest must keep its identifier and reply until you stop it.
 Run the [live two-service recovery test](../../tests/firecracker/e2e.rs) on a Linux KVM host with `EWE_SANDBOX_E2E_REQUIRED=1`.
 
+### Automated verification on 15 December 2026
+
+The hosted Sandbox E2E job tests source revision `dc27cde5182d2467da1f211872ab5bf4d7ffb612`.
+The named recovery test passes in [run 49425286217](https://github.com/ewe-studios/ewe_platform/actions/runs/49425286217/job/152136094757).
+The log shows the operator exit, reattachment to both guest identifiers, and the first guest stop.
+The full sandbox test step reports 469 passed and 0 failed.
+This automated test passed on GitHub-hosted Linux AMD64 with required end-to-end tests enabled.
+The manual commands in this guide were not run as a separate manual check.
+
 ## Verify the full linked package
 
 The versioned package puts the static operator beside its private GNU libkrun runner.

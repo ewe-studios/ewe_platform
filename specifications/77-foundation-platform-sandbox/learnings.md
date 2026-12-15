@@ -3396,3 +3396,8 @@ The next run failed before boot because the fixture manager omitted its guest ne
 Use the same default network configuration as other host-network tests, and pin the monitor from the committed owner identity.
 The next run reached the guest but probed before the detached Python listener was ready.
 The startup handshake must wait for each expected reply. A wrong service identity remains a test failure.
+
+The hosted test passes on source `dc27cde5182d2467da1f211872ab5bf4d7ffb612`.
+The guest reports readiness only after its listener returns the expected identity.
+The host allows startup retries for empty or failed replies, but it still rejects a wrong non-empty identity.
+The test log confirms both service replies after operator exit and after reattachment.

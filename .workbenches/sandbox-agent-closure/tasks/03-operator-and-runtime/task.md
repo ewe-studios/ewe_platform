@@ -87,3 +87,14 @@ Scenario: Reject a stale process or socket
 The implementation covers direct Firecracker launches with published Transmission Control Protocol (TCP) ports.
 The persistent child owns the network stack and uses the existing network helper for the private interface.
 The linked jail supervisor keeps its existing exit policy and requires separate approval for restart recovery.
+
+### Hosted published-service result on 15 December 2026
+
+The exact hosted candidate is `dc27cde5182d2467da1f211872ab5bf4d7ffb612`.
+The named test `e2e_recover_published_services_after_operator_exit` passes in [Sandbox E2E run 49425286217](https://github.com/ewe-studios/ewe_platform/actions/runs/49425286217/job/152136094757).
+Its log confirms the operator received `SIGKILL`, the replacement attached to both guest identifiers, and the first guest stopped.
+The second published service continued to answer. The test freed the stopped guest's port for another listener.
+The sandbox step reports 469 passed and 0 failed.
+This automated check ran on hosted Linux AMD64 with required end-to-end tests enabled.
+The manual command sequence in the guide was not run separately.
+Issue [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) remains open pending master verification.

@@ -2475,3 +2475,8 @@ The next attempt, [run 49419131195](https://github.com/ewe-studios/ewe_platform/
 No recovery assertion ran. A corrected hosted run must configure the Firecracker network and pin the monitor from the published identity.
 The following attempt, [run 49422168986](https://github.com/ewe-studios/ewe_platform/actions/runs/49422168986), passed 468 tests and failed after guest boot when the second published port returned no data.
 This happened before the hard operator kill. The fixture must wait for both distinct service replies before it announces readiness.
+
+The readiness handshake passes on source `dc27cde5182d2467da1f211872ab5bf4d7ffb612` in [hosted run 49425286217](https://github.com/ewe-studios/ewe_platform/actions/runs/49425286217/job/152136094757).
+The named test confirms operator `SIGKILL`, reattachment to both guest identifiers, the first guest stop, and continued service from the second guest.
+The sandbox step reports 469 passed and 0 failed on hosted Linux AMD64.
+The guide's manual commands were not run separately. Issue #1580 remains open pending master verification.

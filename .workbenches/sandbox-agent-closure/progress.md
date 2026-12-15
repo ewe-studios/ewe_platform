@@ -624,3 +624,9 @@ No recovery assertion ran. The retry adds the default network configuration and 
 The next run [49422168986](https://github.com/ewe-studios/ewe_platform/actions/runs/49422168986), job `152125292672`, passed 468 tests and failed after guest boot.
 The second published port accepted a connection but returned no data before the operator exit.
 The initial test probes run before the hard kill. No operator-exit recovery assertion ran.
+
+The readiness handshake fix passes in hosted run [49425286217](https://github.com/ewe-studios/ewe_platform/actions/runs/49425286217/job/152136094757) on source `dc27cde5182d2467da1f211872ab5bf4d7ffb612`.
+The named test reports operator exit, reattachment to both guests, first guest stop, and success for the second service.
+The sandbox step reports 469 passed and 0 failed.
+This is automated Linux AMD64 verification. The guide's manual commands were not run separately.
+Issue [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) remains open pending master verification.

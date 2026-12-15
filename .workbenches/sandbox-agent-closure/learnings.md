@@ -478,3 +478,8 @@ The next attempt selected the driver but its manager lacked a `GuestNetworkConfi
 Configure the published fixture with the default network and read the Firecracker monitor PID from `network-owner.json`.
 The third attempt reached guest boot, but its readiness file preceded the detached service bind.
 Wait for both guest listeners to answer before announcing readiness. Keep an unexpected guest identity fatal.
+
+The fourth hosted attempt passes the named recovery test at source `dc27cde5182d2467da1f211872ab5bf4d7ffb612`.
+The guest now confirms each expected reply before the helper announces readiness.
+The host retries empty or failed probes only during startup.
+An unexpected non-empty identity remains fatal. The hosted log confirms both guests reattach after operator exit.
