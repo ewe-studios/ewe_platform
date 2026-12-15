@@ -2442,3 +2442,19 @@ Both test workloads stop. Both authenticated lists are empty.
 The protected projects remain available for hosted Worker publication checks.
 
 [Owner routing #2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+
+### Issue closure review for the hosted proof
+
+Issue #2167 stays open under Task 06 decision 30.
+The master and fallback Access routing source files match.
+The hosted Worker uses fallback `71e98c34d`. Its authentication dependency lock differs from master `b22af4aa4`.
+Verify the approved owner workflow with a Worker built from master before closure.
+
+Issue #1881 stays open.
+A prior temporary Worker probe observes provider status 404 and error 1042, followed by a successful reply.
+Local publication tests cover the bounded route check and candidate cleanup.
+The hosted Python first fetch uses a different activation path.
+Verify immediate fetch after ordinary named Worker activation on both publication-enabled projects.
+
+[Issue 2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+[Issue 1881](https://github.com/ewe-studios/ewe_platform/issues/1881)

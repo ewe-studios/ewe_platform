@@ -718,3 +718,14 @@ Seven current enrollment tests also pass, including client-key refresh, replay r
 Both locked, offline runs use [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
 New client-key refresh uses the current host. The legacy host keeps certificate enrollment.
 See [#802](https://github.com/ewe-studios/ewe_platform/issues/802) and the [AgentRPC guide](../../backends/foundation_ai_agentrpc/README.md).
+
+### Protected Cloudflare owner isolation closure review
+
+Both approved owners register successfully with separate client registries.
+The signed Python fetch and stop checks pass. Both direct foreign-subject fetch requests return status 401.
+The exact master operator uses fallback Worker `71e98c34d` for this proof.
+Master `b22af4aa4` changes the Worker authentication dependency lock.
+Keep issue #2167 open until the master Worker passes the hosted checks.
+The named Worker publication and route readiness checks remain open under #1784 and #1881.
+
+[Hosted evidence](../100-sandbox-hosts-and-deployment/progress.md#direct-hosted-owner-fetch-denial)
