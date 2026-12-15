@@ -18,13 +18,15 @@ use serde::{Deserialize, Serialize};
 use crate::host_client::{HostEndpoint, HostName};
 use crate::native::deploy::CloudflareAccount;
 use crate::project_deploy::{DeploymentKey, FileRegistry, PersonalWorkerRequest, RegistryFiles};
-use crate::shared::{ids::SandboxId, limits::SandboxLimits, Secret};
+use crate::shared::{
+    ids::SandboxId, limits::SandboxLimits, personal_host::PersonalHostKey, Secret,
+};
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct PersonalProject {
     project: String,
-    account_id: String,
+    account_id: Option<String>,
     access_team: String,
     worker_upload: PathBuf,
     plan: DeploymentPlan,
@@ -146,7 +148,9 @@ async fn grant(
 pub(super) async fn create(
     ctx: Ctx,
     name: Option<String>,
+    alias: Option<HostName>,
     email: Option<String>,
+    account_id: Option<String>,
     with_cf_access: bool,
     login_timeout: u64,
     project_root: PathBuf,
@@ -156,14 +160,26 @@ pub(super) async fn create(
         eprintln!("Personal Cloudflare provisioning needs --name.");
         return 2;
     };
-    if with_cf_access && email.is_none() {
-        eprintln!("--with-cf-access needs --email.");
+    let Some(email) = email else {
+        eprintln!("Personal Cloudflare provisioning needs --email.");
         return 2;
-    }
+    };
+    let Some(account_id) = account_id.or_else(|| std::env::var("CLOUDFLARE_ACCOUNT_ID").ok())
+    else {
+        eprintln!("Select a Cloudflare account with CLOUDFLARE_ACCOUNT_ID or --account-id.");
+        return 2;
+    };
+    let host = match PersonalHostKey::new(&account_id, &email, &name) {
+        Ok(host) => host,
+        Err(error) => {
+            eprintln!("{error}");
+            return 2;
+        }
+    };
     match provision(
         &ctx,
-        name,
-        email.as_deref(),
+        host,
+        alias,
         with_cf_access,
         login_timeout,
         project_root,
@@ -188,8 +204,8 @@ pub(super) async fn create(
 )]
 async fn provision(
     ctx: &Ctx,
-    name: String,
-    email: Option<&str>,
+    host: PersonalHostKey,
+    alias: Option<HostName>,
     with_cf_access: bool,
     login_timeout: u64,
     project_root: PathBuf,
@@ -205,29 +221,64 @@ async fn provision(
         .read_file::<PersonalProject>("/deploy/cf/personal.toml".into())
         .await?
         .ok_or_else(|| std::io::Error::other("project has no deploy/cf/personal.toml"))?;
-    let name = name.parse::<HostName>()?;
-    if name.is_local() {
-        return Err(std::io::Error::other("the local host name is reserved").into());
+    if manifest
+        .account_id
+        .as_ref()
+        .is_some_and(|account| !account.eq_ignore_ascii_case(host.account()))
+    {
+        return Err(
+            std::io::Error::other("the project plan selects another Cloudflare account").into(),
+        );
     }
-    let key = DeploymentKey::new(manifest.project.clone(), name.to_string())?;
+    let name = match alias {
+        Some(alias) => alias,
+        None => host.name().parse::<HostName>()?,
+    };
+    if name.is_local() {
+        return Err(std::io::Error::other("the local host alias is reserved").into());
+    }
+    let key = DeploymentKey::new(manifest.project.clone(), host.name().to_owned())?;
     let limits = limits.for_cloudflare();
     let client = super::hosts::client(ctx, &limits).await?;
-    let known = client.hosts().await?.into_iter().find(|registered| {
-        registered.registration.name == name
-            && match &registered.registration.endpoint {
+    let known =
+        client
+            .personal_hosts(&host)
+            .await?
+            .into_iter()
+            .find(|registered| match &registered.registration.endpoint {
                 HostEndpoint::CloudflarePersonal { session, .. } => {
-                    email.is_some_and(|email| session.host.owner().eq_ignore_ascii_case(email))
+                    session.signed_in_email == host.owner()
                 }
-                _ => true,
-            }
-    });
-    let expected_endpoint = match known.as_ref().map(|entry| &entry.registration.endpoint) {
-        Some(
-            HostEndpoint::CloudflareAccess { url } | HostEndpoint::CloudflarePersonal { url, .. },
-        ) => Some(url.as_str()),
-        Some(_) => return Err(std::io::Error::other("the host name is already registered").into()),
-        None => None,
-    };
+                HostEndpoint::CloudflareToken { .. } => true,
+                _ => false,
+            });
+    if known.as_ref().is_some_and(|entry| {
+        matches!(
+            entry.registration.endpoint,
+            HostEndpoint::CloudflarePersonal { .. }
+        ) != with_cf_access
+    }) {
+        return Err(
+            std::io::Error::other("the saved plane uses a different authentication mode").into(),
+        );
+    }
+    let expected_endpoint = known
+        .as_ref()
+        .and_then(|entry| entry.registration.endpoint.personal_plane())
+        .map(|(_, url)| url);
+    match client.registration(&name).await {
+        Ok(record)
+            if record
+                .registration
+                .endpoint
+                .personal_plane()
+                .is_some_and(|(key, _)| key == &host) => {}
+        Ok(_) => {
+            return Err(std::io::Error::other("this host alias belongs to another plane").into())
+        }
+        Err(crate::host_client::NamedHostError::UnknownHost { .. }) => {}
+        Err(error) => return Err(error.into()),
+    }
     let provider_token = std::env::var("CLOUDFLARE_API_TOKEN")
         .ok()
         .filter(|token| !token.is_empty())
@@ -252,12 +303,12 @@ async fn provision(
             ctx,
             PersonalWorkerRequest {
                 key: &key,
-                email,
+                host: &host,
                 with_cf_access,
                 expected_endpoint,
                 team: &manifest.access_team,
                 account: CloudflareAccount {
-                    id: manifest.account_id,
+                    id: host.account().to_owned(),
                     token: provider_token,
                 },
                 plan: manifest.plan,
@@ -270,8 +321,8 @@ async fn provision(
         )
         .await?;
     drop(stage);
-    if known.is_some() {
-        client.inspect(&name).await?;
+    if let Some(known) = known {
+        client.inspect_registration(&known).await?;
     } else if with_cf_access {
         super::hosts::register_cloudflare(
             ctx.clone(),
@@ -280,6 +331,7 @@ async fn provision(
             true,
             None,
             login_timeout,
+            Some(&host),
             limits,
         )
         .await?;
@@ -296,6 +348,7 @@ async fn provision(
             name,
             endpoint.clone(),
             token,
+            &host,
             limits,
         )
         .await?;
@@ -309,6 +362,11 @@ impl ProjectSecrets {
     fn from_environment(plan: &DeploymentPlan) -> Result<Self, std::io::Error> {
         let mut secrets = BTreeMap::new();
         for reference in &plan.secrets {
+            if reference.name == "CLOUDFLARE_API_TOKEN" {
+                return Err(std::io::Error::other(
+                    "the account management token cannot be a Worker secret",
+                ));
+            }
             if reference.source != SecretSource::WorkerSecret {
                 return Err(std::io::Error::other(
                     "unsupported personal Worker secret source",

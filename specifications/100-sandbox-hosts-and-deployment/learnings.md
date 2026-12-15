@@ -1,5 +1,13 @@
 # Design evidence
 
+## Personal Cloudflare plane identity (2026-12-15)
+
+A client alias can differ from the provider plane name. The complete identity selects the plane record before credential access.
+The digest alone does not establish ownership. Compare the complete saved key and the returned Worker identity.
+A readable Worker subdomain verifies account reachability. The read does not prove permission to create a container or change an Access policy.
+Cloudflare requires additional token metadata permission to read token policies. The owner has not selected that permission.
+[Cloudflare token details](https://developers.cloudflare.com/api/accounts/tokens/methods/get/)
+
 ## Deployment storage architecture (2026-12-15)
 
 Issue #2465 identifies wrapper defaults that collect uploads and read whole objects. Check each transfer direction separately.

@@ -90,6 +90,8 @@ function start(actor) {
       EWE_SANDBOX_ACCESS_MODE: "personal",
       EWE_SANDBOX_ACCESS_TEAM: "fixture",
       EWE_SANDBOX_ACCESS_AUDIENCE: actor.app,
+      EWE_SANDBOX_ACCOUNT_ID: "a".repeat(32),
+      EWE_SANDBOX_HOST_NAME: "fixture",
       EWE_SANDBOX_OWNER_EMAIL: actor.email,
       SANDBOX_HOST_IDENTITY: actor.project,
       SANDBOX_PROGRAM_RUNTIME: JSON.stringify({ base, entries: ["python3"] }),

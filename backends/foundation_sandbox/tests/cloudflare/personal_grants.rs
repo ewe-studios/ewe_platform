@@ -96,7 +96,12 @@ fn rounds() -> usize {
 #[valtron_test]
 async fn independent_administrators_keep_both_emails_and_every_restriction() {
     let store: Arc<dyn BlobStore> = Arc::new(MemoryDoStorage::new());
-    let host = PersonalHostKey::new("lab", "owner@example.test").unwrap();
+    let host = PersonalHostKey::new(
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "owner@example.test",
+        "lab",
+    )
+    .unwrap();
     let policy =
         Policy::with_restrictions(&["require:team-engineering", "exclude:blocked@example.test"]);
     // Two administration copies share the one authoritative grant set, as two
@@ -128,7 +133,12 @@ async fn independent_administrators_keep_both_emails_and_every_restriction() {
 #[valtron_test]
 async fn an_interrupted_or_repeated_grant_reconciles_the_authoritative_set() {
     let store: Arc<dyn BlobStore> = Arc::new(MemoryDoStorage::new());
-    let host = PersonalHostKey::new("lab", "owner@example.test").unwrap();
+    let host = PersonalHostKey::new(
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "owner@example.test",
+        "lab",
+    )
+    .unwrap();
     let policy = Policy::with_restrictions(&["require:team-engineering"]);
     let coordinator = GrantCoordinator::new(store.clone(), rounds());
     assert_eq!(
