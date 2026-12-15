@@ -211,3 +211,13 @@ At most 32 bytes remain outstanding at the peak. At most 16 bytes remain outstan
 The source receives no more requests while the consumer waits.
 A separate test rejects the next read after the first chunk. Both paths report one backend error and end the stream.
 All 15 local Workerd tests pass on Apple Silicon with the repository template.
+
+## Production integration ownership on 16 December 2026
+
+The [storage closure worker](../../../../.agentbench/sandbox-agent-closure/workers/storage_closure.md) owns the remaining integration and checks.
+Trace each supported service from its entry point to the selected records and files.
+Verify the native control plane and actual agent file operations separately.
+Preserve current keys, storage paths and restart policy.
+Check the transfer bound and cleanup through paired stores with a project larger than the configured limit.
+Record each service path and its evidence before closure. A provider test alone cannot establish production use.
+The standard Workerd runner also passes all 15 read and storage checks after a rebuild.
