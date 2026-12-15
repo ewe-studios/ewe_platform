@@ -15,7 +15,7 @@ The master operator archive and independent Sandbox 0.0.10 registry consumer bui
 Issue [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) is closed after both caller archives pass verification.
 Issue [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310) is closed after both registry consumers pass the Context type check.
 Issue [#2290](https://github.com/ewe-studios/ewe_platform/issues/2290) is closed after all three normalized archives and their regression tests pass.
-Issue [#2309](https://github.com/ewe-studios/ewe_platform/issues/2309) still needs both Cloudflare transport consumer builds.
+Issue [#2309](https://github.com/ewe-studios/ewe_platform/issues/2309) is closed after both Cloudflare transport consumers pass with default features.
 
 ### Task 01 private libkrun follow-up
 

@@ -13,6 +13,10 @@ The operator command selects WireGuard 0.0.12 in the normalized Sandbox archive.
 The same lock lists WireGuard 0.0.11 through optional Deployment Platform support.
 Check the enabled operator features before attributing a package to that command.
 
+The Cloudflare deployment archives use different feature gates for generated clients.
+The first consumer checks disabled default features and failed to import the generated modules.
+Both consumers pass with the published default features and their matching NetIO types.
+
 ## Task 01 private runtime inventory
 
 The runtime descriptor must be included in the signed checksum manifest.

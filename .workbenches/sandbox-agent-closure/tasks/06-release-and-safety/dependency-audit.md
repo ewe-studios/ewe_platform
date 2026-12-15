@@ -191,6 +191,10 @@ Issue [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310) is closed
 For [#2309](https://github.com/ewe-studios/ewe_platform/issues/2309), the old default-feature consumer resolves Cloudflare Deployment 0.2.4, Zones and Access 0.1.3, and NetIO 0.0.17.
 The registry lists the incompatible Zones 0.1.4 as withdrawn.
 The current default-feature consumer resolves Cloudflare Deployment 0.3.0, Zones and Access 0.2.0, and NetIO 0.0.21.
+Both independent consumers pass `cargo +1.98.0 check --locked --jobs 3` on Apple Silicon with `sccache` 0.18.0.
+Each consumer uses the published defaults and depends directly on its matching NetIO release.
+Each passes `CloudflareClient::http()` and a typed `PreparedRequestBuilder` callback to `zones_0_get_request`.
+Issue [#2309](https://github.com/ewe-studios/ewe_platform/issues/2309) is closed.
 
 For [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320), the operator feature tree from the master archive selects WireGuard 0.0.12.
 The WireGuard data-plane test passes on Apple Silicon.
