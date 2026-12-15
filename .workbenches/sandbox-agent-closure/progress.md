@@ -2,6 +2,14 @@
 
 ## Current delivery on 15 December 2026
 
+### Task 06 sandbox dependency review
+
+The Worker and Cloudflare demo locks select `serde_json` 1.0.157 for [#2437](https://github.com/ewe-studios/ewe_platform/issues/2437).
+Both audits clear three vulnerability reports.
+Master `b22af4aa4` still needs the published authentication upgrades for [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317).
+Both Linux operator graphs retain the affected cryptography package.
+The [dependency audit](tasks/06-release-and-safety/dependency-audit.md#master-and-worker-verification-on-15-december-2026) records the remaining conditions for [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
+
 ### Task 01 private libkrun follow-up
 
 The approved #1828 change adds a bounded, signed inventory for private shared dependencies.
@@ -171,6 +179,14 @@ The dynamic private-libkrun smoke test passes 1/1 on Apple Silicon and Linux AMD
 Keep #1581 and #2132 open until exact master verification.
 Issue #1588 is closed after the exact master installer profile passes.
 The current Plan blocker remains the unrelated Component Explorer lockfile under #2318.
+
+### PR 2438 lint repair on 15 December 2026
+
+Sandbox run [49446927823](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927823) passes. Its published-service recovery test passes, and the downloaded Firecracker demo passes DNS, certificate, and HTTPS checks for both guests.
+Audit run [49446927960](https://github.com/ewe-studios/ewe_platform/actions/runs/49446927960) fails strict checks in deployment platform, proxy, sandbox, and sandbox Worker packages. Issues [#1574](https://github.com/ewe-studios/ewe_platform/issues/1574), [#2439](https://github.com/ewe-studios/ewe_platform/issues/2439), [#2440](https://github.com/ewe-studios/ewe_platform/issues/2440), [#2442](https://github.com/ewe-studios/ewe_platform/issues/2442), [#2443](https://github.com/ewe-studios/ewe_platform/issues/2443), [#2448](https://github.com/ewe-studios/ewe_platform/issues/2448), and [#2455](https://github.com/ewe-studios/ewe_platform/issues/2455) track this repair.
+Commit `5f1d30e93` fixes the reported future size, closure, Worker enum, Firecracker test, and test-module gate findings. Audit run [49457246470](https://github.com/ewe-studios/ewe_platform/actions/runs/49457246470) confirms the Docker feature combination now passes. The next `cli` combination fails on 129 separate findings in [#2454](https://github.com/ewe-studios/ewe_platform/issues/2454). The `cloudflare` combination fails on the gated accepted-create label in #2455. The local feature gate passes both strict Cloudflare profiles.
+Audit job [152272531161](https://github.com/ewe-studios/ewe_platform/actions/runs/49461136394/job/152272531161) finds `private_firmware` fallible in the `libkrun`-only profile, where its error branch is absent. Issue [#2456](https://github.com/ewe-studios/ewe_platform/issues/2456) tracks the finding. The scoped fix compiles the helper only with `control` and a runtime feature. Strict Clippy passes for `libkrun` alone and for `control,libkrun,libkrun-runner,testing`. Keep #2456 open until hosted verification completes.
+Commit `56de90f79` first removed a stalled Docker body that the image-import cancellation test still uses. Run [49457246490](https://github.com/ewe-studios/ewe_platform/actions/runs/49457246490) passes the sandbox suite but fails the demo artifact job during its CLI argument check. The local follow-up gates the fixture by `images`. Docker-only strict Clippy passes. The exact CLI tests pass 31/31, and the stalled-body test passes 1/1. The local feature-gate changes still need hosted verification. Keep the scoped issues open until master verification.
 
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
 The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) passes its plan and hosted boot.
@@ -630,3 +646,14 @@ The named test reports operator exit, reattachment to both guests, first guest s
 The sandbox step reports 469 passed and 0 failed.
 This is automated Linux AMD64 verification. The guide's manual commands were not run separately.
 Issue [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) remains open pending master verification.
+
+## Native acceptance after pull request 2361
+
+The [exact master sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566462/job/152195444757) passes both Firecracker restart tests and 469 tests in total.
+GitHub closes [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580). The downloaded demonstration still fails guest Domain Name System (DNS) under [#2428](https://github.com/ewe-studios/ewe_platform/issues/2428).
+
+The existing Dark Tower Windows guest verifies the version 0.0.10 rehearsal package.
+The Windows operator passes authenticated remote install check, signed enrollment, fresh List, Docker guest command, guest file check, and Stop.
+The native disk image suite passes 14 acceptance tests at master `b22af4aa4`, including the fractional timestamp before the Unix epoch.
+See the [Windows guide and evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification).
+The public current-package and physical-client checks remain open. The owner defers the offsite WireGuard repeat.

@@ -1601,3 +1601,12 @@ The current preview uses version `0.3.0`. The earlier guide used version `0.2.5`
 Use the operator's bundled version when you prepare the Rust source directory.
 
 [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
+
+## Bound the Windows package proof
+
+The version 0.0.10 Windows rehearsal artifact passes a native client workflow in the existing Dark Tower guest.
+A guest loopback Secure Shell (SSH) forward provides the route to the isolated Linux control plane.
+The route supports signed enrollment and an authenticated request from a fresh Windows process.
+The result verifies the Windows operator in a virtual machine. The physical Windows client check remains open.
+A router mapping and a client-side send do not establish delivery to the target listener.
+The previous offsite capture ends before a WireGuard peer handshake can start at Tower.

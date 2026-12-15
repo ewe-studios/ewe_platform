@@ -1,5 +1,17 @@
 # host_specs learnings
 
+## PR 2438 strict Clippy failures
+
+The hosted Audit found large futures in Docker build setup, a redundant TLS closure, and a large Worker index enum variant. Box the large future and enum payload, and pass the TLS coordinate method directly.
+The Firecracker recovery test had many style lints and used wall-clock deadlines. Split setup and assertions into helpers, use the injected monotonic clock, and keep assertions explicit.
+Some deployment registry profiles did not include the pool test module. Gate that module with the features that enable its callers.
+The stalled export fixture is used by the image import cancellation test. It is unused only in the Docker-only profile without `images`.
+Gate the enum variant, iterator, and match arm with the `images` feature. This keeps that profile clean and preserves the image import test.
+The accepted-create label is used only by code gated to WebAssembly or `testing`. Apply the same gate to the constant so the Cloudflare-only profile remains clean.
+An exhaustive Clippy profile can reveal a later feature failure after an earlier one is fixed. Record each feature combination and keep separate issues for unrelated failures.
+Run each exact feature profile after the fix. A single default profile does not cover the deployment, Worker, Firecracker, and Docker test configurations.
+The private firmware helper needs a fallible return only when the control runtime can report missing installed firmware. Gate the helper and its callers with those features. Use `None` directly in other feature sets. This keeps runtime errors and avoids an unnecessary `Result` in the `libkrun`-only build.
+
 ## Sandbox 0.0.10 release candidate
 
 The `foundation_sandbox` path dependencies used a `0.0.9` version range.

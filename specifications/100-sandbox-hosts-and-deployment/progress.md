@@ -2389,3 +2389,38 @@ The Rust preview recipe uses the operator's bundled Cloudflare deployment crate 
 The hosted four-format check still requires two registered projects and two approved Access identities in the same account.
 
 [Task 05 evidence](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#verify-named-cloudflare-routes-and-publication-scope-issue-1784) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md)
+
+## Native Windows package and client verification
+
+The packaged operator from [Windows job 151853148793](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158/job/151853148793)
+runs on the existing Windows Server 2022 virtual machine on Dark Tower.
+The job builds source `b9b978b8cc0b4a34e1715099bebabce824550673`.
+The verified Windows archive SHA-256 is `ce9aace43d3d1ebcffa2c5e4286964dc65e54b76d1db9c2bc908d36fe4adf053`.
+The extracted operator SHA-256 is `6e5c847e28d2b2dab294195c76ad71fc5f72d19e29bf7af9470702c83e73bc14`.
+
+The Windows client verifies its version and reports that bare installation requires an execution host.
+An authenticated remote installation check reports the matching Linux Docker engine and guest program as ready.
+The signed enrollment and a fresh List pass through the guest's loopback Secure Shell (SSH) forward.
+The client creates the Docker guest, matches a command reply, then writes, reads, and removes a temporary guest file.
+It stops the guest and verifies its absence. Both test listeners and both forwards stop.
+
+The publicly published Windows package is version 0.0.9.
+Version 0.0.10 has a draft Windows package and a separate continuous integration (CI) rehearsal artifact.
+The rehearsal gives native Windows virtual-machine evidence for the client path.
+
+The native Windows disk image suite passes all 14 acceptance tests on master `b22af4aa4e412f4ad192b508faf9920f9029457f`.
+It includes the fractional timestamp before the Unix epoch.
+The exact source archive SHA-256 is `67eaff94924369bdcdf054d0e9c94d251ef4ba7e8a15d29c34662f589801a5eb`.
+Current public package and physical Windows client acceptance remain open.
+[Windows client guide](../../backends/foundation_sandbox/docs/guides/how-to-enroll-a-linux-host.md#windows-client)
+· [Published package](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.9)
+
+## Offsite WireGuard acceptance status
+
+A native Mac previously tested from a phone hotspot with its enrolled device identity.
+The capture sees two outbound handshake datagrams on a virtual network interface.
+Dark Tower sees no matching ingress datagram. The saved, authenticated List reaches its deadline.
+The earlier temporary router mapping is released. There is no active endpoint receipt for a repeat.
+A repeat needs an approved inbound User Datagram Protocol (UDP) route and a client on an independent network.
+Confirm receipt at the Tower listener and an authenticated List from a fresh client process.
+The owner defers the offsite repeat while the other native checks finish.

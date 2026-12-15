@@ -250,8 +250,8 @@ fn ec_jwk(vk: &p256::ecdsa::VerifyingKey) -> serde_json::Value {
         "kty": "EC",
         "crv": "P-256",
         // `point.x()` and `point.y()` are 32-byte coordinates.
-        "x": b64(point.x().map_or_default(|coordinate| coordinate.as_slice())),
-        "y": b64(point.y().map_or_default(|coordinate| coordinate.as_slice())),
+        "x": b64(point.x().map_or_default(p256::elliptic_curve::array::Array::as_slice)),
+        "y": b64(point.y().map_or_default(p256::elliptic_curve::array::Array::as_slice)),
     })
 }
 

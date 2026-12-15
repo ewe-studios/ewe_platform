@@ -1913,7 +1913,7 @@ fn make_substrate(
     );
     #[cfg(feature = "cli")]
     if let Some(config) = plan.persistent_network() {
-        let dns = (!config.dns.is_empty()).then_some(config.host_ip.into());
+        let dns = config.dns_proxy_address();
         handle = handle.with_publication(dns, Some(plan.limits.shutdown_grace));
     }
     // The result can drop before the controller registers the guest.
@@ -2503,11 +2503,13 @@ impl SubstrateHandle for FcHandle {
     }
 
     fn dns_proxy(&self) -> Option<std::net::IpAddr> {
-        self.network
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
-            .and_then(NetworkRuntime::dns_proxy)
+        self.dns_proxy.or_else(|| {
+            self.network
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_ref()
+                .and_then(NetworkRuntime::dns_proxy)
+        })
     }
 
     fn exit_error(&self, exit: &SubstrateExit, log_tail: Vec<u8>) -> SandboxError {

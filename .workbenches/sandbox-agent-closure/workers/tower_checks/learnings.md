@@ -48,3 +48,13 @@ This test uses IP addresses and needs no DNS lookup.
 The published child reports the helper process id, not the Firecracker monitor id.
 The run directory `pid` file therefore cannot pin the monitor sockets.
 Read the `monitor` field from `network-owner.json`, check its guest id, then verify both monitor sockets.
+
+The downloaded Firecracker demo used the host resolver address from `/etc/resolv.conf`.
+A published guest must instead receive the private link DNS proxy when the network has a DNS forward.
+The initial handle kept that address, but the published recovery path created a handle without a network runtime.
+Its `dns_proxy()` method ignored the saved address and returned no proxy.
+
+Detect DNS proxy use from both configured DNS servers and explicit UDP forwards to guest port 53.
+Store the same address in the published identity and return it from the handle after recovery.
+Test both configuration forms before and after recovery. The downloaded demo on PR #2438 now resolves `example.com`, validates the public certificate, and receives the expected HTTPS response in both guests. Keep #2428 open until the same check passes on master.
+The Mac CLI-feature library check passes. A Linux test-module cross-check cannot compile `ring` because the configured cross-GCC binary is absent; use the hosted Linux runner for this check.

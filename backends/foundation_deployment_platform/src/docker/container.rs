@@ -198,7 +198,7 @@ impl ContainerHandle {
         match &config.build {
             // Built (or found already built) under `image`: nothing to pull.
             Some(dockerfile) => {
-                dockerfile.build_once().await?;
+                Box::pin(dockerfile.build_once()).await?;
             }
             None => Self::ensure_image(&docker, &config.image, config.always_pull).await?,
         }

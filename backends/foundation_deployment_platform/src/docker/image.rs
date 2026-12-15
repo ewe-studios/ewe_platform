@@ -146,7 +146,7 @@ impl DockerFileConfig {
 
         match &self.backend {
             BuildBackend::Classic => self.build_classic().await,
-            BuildBackend::BuildKit(addr) => self.build_buildkit(addr).await,
+            BuildBackend::BuildKit(addr) => Box::pin(self.build_buildkit(addr)).await,
         }
     }
 

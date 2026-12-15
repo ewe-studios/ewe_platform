@@ -16,6 +16,7 @@ pub const CREATE_RETRY_HEADER: &str = "idempotency-key";
 /// Explicitly keep the creation on the caller's response stream.
 pub const CREATE_CALLER_OWNED_HEADER: &str = "x-ewe-caller-owned-create";
 
+#[cfg(any(target_family = "wasm", feature = "testing"))]
 pub(crate) const ACCEPTED_CREATE_LABEL: &str = "ewe.accepted-create";
 
 const KEY: &str = "sandbox.accepted_create.v1";
