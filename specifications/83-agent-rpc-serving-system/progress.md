@@ -687,8 +687,19 @@ Each row identifies its proof or remaining acceptance.
 
 Task 04 also tracks accepted creation [#2324](https://github.com/ewe-studios/ewe_platform/issues/2324).
 The local Worker passes lost acknowledgement, repeat request, and explicit cancellation checks.
-Accepted creation, restart recovery [#2327](https://github.com/ewe-studios/ewe_platform/issues/2327), and local ownership checks are integrated in [draft PR #2361](https://github.com/ewe-studios/ewe_platform/pull/2361).
-The Cloudflare worker records 37 local checks and two Kiri container runs for the draft. Master verification remains open.
+Accepted creation, restart recovery [#2327](https://github.com/ewe-studios/ewe_platform/issues/2327), and local ownership checks are integrated in [PR #2361](https://github.com/ewe-studios/ewe_platform/pull/2361).
+The Cloudflare worker records 37 local checks and two Kiri container runs for the draft.
+
+### Exact-master Cloudflare acceptance
+
+On Apple Silicon, [master be398a401](https://github.com/ewe-studios/ewe_platform/commit/be398a4017bb831b0d409a16bed06c9ef41f61c3) passes all 10 native accepted-creation tests.
+The local Worker bundle from the same revision passes both container class runs in Kiri with Wrangler 4.170.0.
+One run adds a List call after the client disconnects. List returns one record for the accepted sandbox in the creating state.
+Both retries return that same sandbox.
+Explicit cancellation cleans the pending sandbox and preserves the independent sandbox.
+Both runs leave zero containers and image tags for their test identifiers.
+The proxy removal guard can still miss names that include a Workerd hash. [#2329](https://github.com/ewe-studios/ewe_platform/issues/2329)
+See [the local user guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
 
 ### Reconcile accepted Cloudflare creation after restart
 
