@@ -274,6 +274,35 @@ fn matching_digest_cannot_hide_another_identity_in_either_half() {
     });
 }
 
+// WHY: The client and execution host use separate storage for one verified key.
+// WHAT: Verify a large transfer, a short transfer, and staging cleanup on native files.
+/// [Deploy a workload to a named host](../../docs/guides/how-to-deploy-a-remote-workload.md).
+#[cfg(feature = "workload-delivery")]
+#[test]
+fn paired_native_staging_bounds_and_cleans_large_uploads() {
+    use crate::workload_receive::{check_bounded_paired_upload, context};
+
+    crate::pool::block_on(async {
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let identity = host("alice@example.test");
+        let ctx = context();
+        let client = manager(&ctx, root.path(), &identity, true)
+            .initialize()
+            .await
+            .unwrap();
+        let plane = manager(&ctx, root.path(), &identity, false)
+            .initialize()
+            .await
+            .unwrap();
+        check_bounded_paired_upload(
+            &ctx,
+            client.files(),
+            std::sync::Arc::new(plane.files().clone()),
+        )
+        .await;
+    });
+}
+
 // WHY: A failed upload must leave the last verified records and files available after restart.
 // WHAT: Reject incomplete and corrupt uploads in the control plane. Reopen both roles independently.
 #[cfg(feature = "workload-delivery")]

@@ -2617,3 +2617,10 @@ All 15 local Workerd tests pass on Apple Silicon for [#2474](https://github.com/
 Direct and wrapped reads keep at most two chunks outstanding. Both report a source error once and stop.
 The local run uses the current Worker template with the WebAssembly test output.
 [Issue #2514](https://github.com/ewe-studios/ewe_platform/issues/2514) tracks the stale path in the cached test runner.
+
+## Paired native transfer verification on 16 December 2026
+
+All seven paired storage checks pass on Apple Silicon macOS and Dark Tower Linux.
+The receiver stages more than one mebibyte from the client store under a 32-kibibyte chunk limit.
+The test checks cleanup after successful and interrupted transfers.
+See the [remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).

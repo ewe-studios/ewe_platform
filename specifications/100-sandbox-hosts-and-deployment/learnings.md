@@ -1743,3 +1743,9 @@ The local fixtures check that a wrong binding fails and that the correct binding
 A stalled source checks cancellation. A stalled consumer checks whether the reader requests too much data.
 The test subtracts consumed bytes from emitted bytes after each source request.
 The peak counts outstanding payload bytes. It excludes memory that the runtime uses for other purposes.
+
+## Paired native transfer on 16 December 2026
+
+The test reads the staged file length before the source sends each chunk.
+The difference between bytes sent and bytes written never exceeds one chunk.
+The measurement covers the staging interface. It does not measure the memory of the whole process.
