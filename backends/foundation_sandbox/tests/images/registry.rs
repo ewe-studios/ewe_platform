@@ -32,7 +32,7 @@ use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
 use foundation_sandbox::shared::spec::GuestArch;
 use serde_json::{Value, json};
 
-use super::registry_server::{BlobBody, FakeRegistry};
+use super::registry_server::{tar_with, BlobBody, FakeRegistry};
 use super::support::TempDir;
 
 /// The media type of an uncompressed layer.
@@ -90,23 +90,6 @@ fn config() -> Value {
         "User": "1000",
         "ExposedPorts": {"80/tcp": {}},
     })
-}
-
-/// One tar file with one regular file.
-fn tar_with(path: &str, contents: &[u8]) -> Vec<u8> {
-    let mut builder = tar::Builder::new(Vec::new());
-    let mut header = tar::Header::new_gnu();
-    header.set_path(path).expect("the header path is set");
-    header.set_size(u64::try_from(contents.len()).unwrap());
-    header.set_mode(0o644);
-    header.set_uid(0);
-    header.set_gid(0);
-    header.set_mtime(0);
-    header.set_cksum();
-    builder
-        .append(&header, contents)
-        .expect("the file goes into the tar");
-    builder.into_inner().expect("the tar is complete")
 }
 
 /// One gzip stream of `bytes`.

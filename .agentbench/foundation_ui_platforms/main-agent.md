@@ -60,3 +60,11 @@ The local branch is foundation_ui. Push to origin/feature/ui-coverage-controls f
 Only the coordinator commits and pushes. The eight workers wait for the isolated desktop baseline.
 The 112 cases still need execution. Check the Linux dependencies before starting the baseline.
 The version 2.11.0 scheduler checks the deadline each minute. It uses intervals of five, ten and fifteen minutes.
+
+## 4 · active
+
+Resume in codex. Check previous assignments before replacing workers.
+
+## 5 · active
+
+The session resumes in .worktrees/foundation_ui. The merge includes master at 0e838f164. The .agents checkout matches 250e323. All 19 tool checksums match. The runner confirms the isolated display tools on Dark Tower. Run 56 cases in each delivery mode next. Seven component workers wait for results.

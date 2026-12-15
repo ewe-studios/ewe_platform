@@ -1,11 +1,84 @@
 # Progress
 
+## Native Sandbox store verification
+
+The [Task 07 manager](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#native-sandbox-adapter) uses the personal identity from `aff6d03ba` and the storage contract from `f49045279`.
+All seven project deployment tests pass on Apple Silicon macOS.
+The complete file registry profile passes all 50 tests. Strict Clippy passes on all targets with dependencies excluded.
+Four new cases exercise restart, unauthorized selection, missing or exchanged halves and equal digests with different identity fields.
+The #2462 regression failed on the digest-only marker at `19d9f37b1`.
+The repaired manager checks the complete key on both halves and leaves rejected markers unchanged.
+The tests recreate each manager against persistent files on disk.
+Locked metadata passes for the linked Firecracker host, Worker, sandbox example and agent example.
+The identity worker owns the personal provisioning call after the account check.
+Hosted access and live control-plane recovery remain separate checks.
+
+```sh
+mise exec -- cargo test --locked --offline -p foundation_sandbox --profile uat --no-default-features --features deployment-registry-files --test mod -- project_deploy:: --test-threads=1
+```
+
+## Storage contract implementation
+
+The new `foundation_storage` package exports `DeploymentStore` and `DeploymentStoreProvider`.
+Only `foundation_vfs` is a direct runtime dependency. The test adapter uses `MemoryFs`.
+Two contract tests pass on Apple Silicon macOS with `cargo test --locked --profile uat -p foundation_storage`.
+The fixture checks role and key isolation, reopening, missing handles, exchanged bindings and revocation.
+The tests reopen shared in-memory data. Persistent restart and service integration require the actual service adapters.
+The database wrapper passes the all-target check and strict focused Clippy with the native R2 test profile.
+
+## Database wrapper implementation for #2465
+
+The wrapper selects one blob backend and forwards all ten methods.
+The six missing overrides now preserve streaming reads, streaming writes, ranges, entity tags, conditional writes and ordered listing.
+All 20 native blob contract tests pass on Apple Silicon macOS with the command below.
+A fifth provider test checks progress. The loopback server and caller each receive data before the other side releases the final byte.
+Four new cases cover conditional versions, upload progress, lazy reads and ranges, and all six operations through local R2.
+The Worker reader remains separate under #2474. The next change adds the storage contract.
+
+## Deployment storage contract review (2026-12-15)
+
+[Task 07](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#approved-rust-contract) proposes an asynchronous provider and a paired store.
+The storage worker owns wrapper issue #2465 and separate Worker read issue #2474.
+The owner explicitly approves Task 07 implementation under pull request #2475 on 2026-12-15. The agent service key remains open.
+
+On Apple Silicon macOS at `cb2efad8a`, all 15 existing native blob contract tests pass.
+The command uses the assigned target and shared compiler cache.
+
+```sh
+mise exec -- cargo test --locked -p foundation_db --profile uat --no-default-features --features r2 --test blob_contract_tests -j 3
+```
+
+These tests exercise concrete stores. They do not prove wrapper dispatch or peak memory use.
+On the same Mac, all eight local Worker tests pass with `wasm-bindgen` 0.2.130 and local Wrangler.
+The suite includes the direct R2 contract, conditional writes and multipart upload.
+The nested test package uses a temporary link to the assigned MacSSD target.
+The command below needs the local linker setup in [#2478](https://github.com/ewe-studios/ewe_platform/issues/2478) on this Mac.
+
+```sh
+mise exec -- cargo run --locked -p foundation_testbed --no-default-features --features wasm \
+  --profile uat --bin wasm-testbed -- test bindgen-wrangler backends/foundation_db/integration/wasm_cf
+```
+
+[Issue #2479](https://github.com/ewe-studios/ewe_platform/issues/2479) tracks the two build warnings.
+The Worker tests do not prove bounded reads or wrapper behavior. Both issues #2465 and #2474 remain open.
+
 ## Remove obsolete personal plane keys (2026-12-15)
 
 The owner removes migration and compatibility from the Cloudflare identity plan.
 Both authentication modes require the current account, normalized owner email and plane name.
 The [removal inventory](features/05-cloud-hosts/plan.md#remove-obsolete-cloudflare-identity-paths) covers production paths and successful adoption fixtures.
-Keep existing data untouched. The revised plan awaits explicit implementation approval. No runtime removal or test run has occurred.
+The owner approves implementation under [#2475](https://github.com/ewe-studios/ewe_platform/issues/2475).
+The first [#2462](https://github.com/ewe-studios/ewe_platform/issues/2462) increment uses the complete key for local registration and the provider receipt.
+The native client selects a verified alias before it loads a plane credential.
+Token credentials bind the account, owner, plane, and address. Access credentials retain the original verified grant scope.
+An obsolete digest does not select a registration file or credential. Existing records remain in place.
+Apple Silicon passes 14 host client checks, six managed sign-in checks, and two creation command checks.
+The locked default and reusable WebAssembly Worker checks pass.
+The local Access fixture passes on Apple Silicon with Wrangler 4.170.0.
+The Worker returns each account's key, rejects cross-application sign-in, and rejects an omitted account binding.
+See [the local identity check](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#check-personal-worker-identity-locally).
+Account permission proof, separate provider bearer values, and paired store integration remain open.
+See [the Cloudflare user guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#register-a-host-protected-by-cloudflare-access).
 
 ## Cloudflare owner identity specification update (2026-12-15)
 
@@ -30,7 +103,7 @@ The owner selected `foundation_storage` for the generic contract.
 Sandbox and AgentRPC adapters use capabilities from `foundation_db` and `foundation_nativeapis` and reuse `foundation_vfs` traits.
 The generic core stays backend-neutral without a dependency cycle or required concrete backend.
 Sandbox and AgentRPC can use the contract with separate keys, repositories, and orchestration.
-AgentRPC's precise key and exact Rust signatures remain open. Runtime implementation remains pending.
+The later Task 07 approval settles the core signatures. The agent service key remains open.
 
 [Deployment storage plan](deployment-storage.md)
 

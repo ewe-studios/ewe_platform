@@ -8078,6 +8078,7 @@ dependencies = [
  "foundation_netio",
  "foundation_reactor",
  "foundation_sandbox_release",
+ "foundation_storage",
  "foundation_tasks",
  "foundation_wireguard",
  "futures",
@@ -8157,6 +8158,16 @@ dependencies = [
  "ssh2",
  "ssh2-config",
  "tracing",
+]
+
+[[package]]
+name = "foundation_storage"
+version = "0.0.1"
+dependencies = [
+ "foundation_context",
+ "foundation_core",
+ "foundation_nativeapis",
+ "foundation_vfs",
 ]
 
 [[package]]
