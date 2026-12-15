@@ -2,7 +2,7 @@
 
 The owner assigns the storage worker to `foundation_storage` and [issue #2465](https://github.com/ewe-studios/ewe_platform/issues/2465) in `foundation_db`.
 This brief proposes checks for [Story 04](../../stories/04-deploy-to-a-named-host/STORY.md#deployment-storage-isolation) and [the storage plan](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md).
-Implementation needs explicit owner approval. The proposed signatures need review. The agent service key remains open.
+The owner explicitly approves implementation of the plan in pull request #2475 on 2026-12-15. The agent service key remains open.
 
 ## Terms
 
@@ -23,7 +23,7 @@ Implementation needs explicit owner approval. The proposed signatures need revie
    Each host manager selects staging or streaming and owns order, recovery and cleanup.
    Keep credentials in the existing scoped credential store. Keep discovery free of secrets.
 
-## Proposed Rust contract
+## Approved Rust contract
 
 Use static dispatch. The compiler chooses each implementation from the provider type.
 A service adapter implements both traits with its own verified key and repository.
@@ -79,7 +79,7 @@ Worker R2 implements multipart upload and the last four methods in `wasm/wasm_st
 It inherits the whole-object read. A range call also collects its requested range.
 Require separate bounded read evidence before selecting Worker R2 for streamed downloads.
 
-### Implementation order after approval
+### Implementation order
 
 1. **Wrapper only, #2465.** Select the inner `&dyn BlobStore` exhaustively for each enabled variant.
    Forward the six omitted calls once, with unchanged arguments, streams, errors and results.
@@ -125,7 +125,7 @@ The host manager must verify length and digest before activation. Do not assume 
   Select a configured transfer limit below the test object size. Check every byte and release the reader after cancellation.
   For multipart uploads, check the configured part size and the maximum source chunk separately.
 
-## Proposed acceptance checks
+## Acceptance checks
 
 Register public tests in each affected crate's `tests/` tree.
 Use the Mac for macOS, Dark Tower for Linux and Windows, and a local Worker fixture for Worker bindings.
@@ -155,3 +155,10 @@ Use the Mac for macOS, Dark Tower for Linux and Windows, and a local Worker fixt
   Revoke one binding and retry after restart. Expect no access through cached handles.
   For valid bindings, verify each side recovers only its own records and files. Preserve distinct guest identifiers within one plane.
   At deployment, reject an interrupted or corrupt transfer before activation. Verify the host manager's cleanup.
+
+## Wrapper evidence
+
+The four new provider cases reproduce the missing tag, eager upload, whole download and unsupported listing before the repair.
+All 19 native cases pass on Apple Silicon macOS after the repair.
+The recording backend checks one-byte progress and early drop. A loopback R2 fixture checks all six forwarded operations.
+[Verification details](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#database-wrapper-implementation-for-2465)

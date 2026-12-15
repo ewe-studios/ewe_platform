@@ -1,10 +1,18 @@
 # Progress
 
+## Database wrapper implementation for #2465
+
+The wrapper selects one blob backend and forwards all ten methods.
+The six missing overrides now preserve streaming reads, streaming writes, ranges, entity tags, conditional writes and ordered listing.
+All 19 native blob contract tests pass on Apple Silicon macOS with the command below.
+Four new cases cover conditional versions, upload progress, lazy reads and ranges, and all six operations through local R2.
+The Worker reader remains separate under #2474. The storage contract follows this change.
+
 ## Deployment storage contract review (2026-12-15)
 
-[Task 07](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#proposed-rust-contract) proposes an asynchronous provider and a paired store.
+[Task 07](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#approved-rust-contract) proposes an asynchronous provider and a paired store.
 The storage worker owns wrapper issue #2465 and separate Worker read issue #2474.
-The owner has not approved implementation of these proposals. The agent service key remains open.
+The owner explicitly approves Task 07 implementation under pull request #2475 on 2026-12-15. The agent service key remains open.
 
 On Apple Silicon macOS at `cb2efad8a`, all 15 existing native blob contract tests pass.
 The command uses the assigned target and shared compiler cache.
@@ -57,7 +65,7 @@ The owner selected `foundation_storage` for the generic contract.
 Sandbox and AgentRPC adapters use capabilities from `foundation_db` and `foundation_nativeapis` and reuse `foundation_vfs` traits.
 The generic core stays backend-neutral without a dependency cycle or required concrete backend.
 Sandbox and AgentRPC can use the contract with separate keys, repositories, and orchestration.
-AgentRPC's precise key and exact Rust signatures remain open. Runtime implementation remains pending.
+The later Task 07 approval settles the core signatures. The agent service key remains open.
 
 [Deployment storage plan](deployment-storage.md)
 

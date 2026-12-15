@@ -43,7 +43,7 @@ Both parts belong to the same verified identity.
 The generic contract lives in `foundation_storage`.
 Its core remains independent of concrete storage backends.
 It defines provider and paired-store contracts, not host lifecycle operations.
-[Task 07 proposes Rust signatures](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#proposed-rust-contract) for review. They remain open.
+[Task 07 records the approved Rust signatures](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#approved-rust-contract).
 
 The client and control plane use the same provider contract.
 They open separate data stores for their roles.
@@ -175,6 +175,6 @@ Scenario: Stream a large project artifact through selected adapters
 
 ## Boundaries left for a later plan
 
-This plan does not choose exact Rust signatures.
+Task 07 defines the approved Rust signatures for the core contract.
 The host type's manager owns its staging or streaming choice and lifecycle rules.
 Do not claim that every adapter streams. Verify bounded streaming for selected streaming adapters.

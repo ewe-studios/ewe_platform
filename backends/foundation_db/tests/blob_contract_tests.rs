@@ -471,3 +471,188 @@ fn mock_blob_store() -> (R2Store, Objects) {
     let store = R2Store::new_blob_with_base_url("token", "acct", "bucket", "blobs", &base);
     (store, objects)
 }
+
+// WHY: A missing tag prevents a caller from updating the version it just read.
+// WHAT: The provider exposes the memory backend's tag and rejects an obsolete tag.
+#[valtron_test]
+async fn provider_preserves_conditional_versions() {
+    let store = foundation_db::StorageProvider::memory();
+    assert_eq!(store.blob_etag("key").await.unwrap(), None);
+    store.put_blob("key", b"one").await.unwrap();
+    let tag = content_etag(b"one");
+    assert_eq!(store.blob_etag("key").await.unwrap(), Some(tag.clone()));
+    let condition = BlobPutCondition::IfMatch(tag);
+    store
+        .put_blob_conditionally("key", b"two", condition.clone())
+        .await
+        .unwrap();
+    assert!(matches!(
+        store
+            .put_blob_conditionally("key", b"three", condition)
+            .await,
+        Err(StorageError::PreconditionFailed(_))
+    ));
+    assert_eq!(
+        store.get_blob("key").await.unwrap().as_deref(),
+        Some(b"two".as_slice())
+    );
+}
+
+/// The backend acknowledges each chunk before the source permits another pull.
+struct RecordingBlobs(Arc<AtomicUsize>);
+
+#[async_trait::async_trait]
+impl BlobStore for RecordingBlobs {
+    async fn get_blob_stream(&self, key: &str) -> Result<BlobStream, StorageError> {
+        assert_eq!(key, "entry");
+        self.get_blob_range(
+            key,
+            BlobRange {
+                start: 0,
+                end: None,
+            },
+        )
+        .await
+    }
+
+    async fn get_blob_range(
+        &self,
+        key: &str,
+        range: BlobRange,
+    ) -> Result<BlobStream, StorageError> {
+        assert_eq!(key, "entry");
+        let count = self.0.clone();
+        let chunks = (range.start..range.end.unwrap_or(128)).map(move |i| {
+            count.fetch_add(1, Ordering::SeqCst);
+            if i == 4 {
+                return Err(StorageError::Backend("read interrupted".into()));
+            }
+            Ok(vec![u8::try_from(i).unwrap()])
+        });
+        Ok(Box::pin(futures_lite::stream::iter(chunks)))
+    }
+
+    async fn put_blob(&self, _: &str, _: &[u8]) -> Result<(), StorageError> {
+        panic!("unexpected whole write")
+    }
+    async fn get_blob(&self, _: &str) -> Result<Option<Vec<u8>>, StorageError> {
+        panic!("unexpected whole read")
+    }
+    async fn delete_blob(&self, _: &str) -> Result<(), StorageError> {
+        panic!("unexpected delete")
+    }
+    async fn blob_exists(&self, _: &str) -> Result<bool, StorageError> {
+        panic!("unexpected precondition check")
+    }
+    async fn put_blob_stream(
+        &self,
+        key: &str,
+        length: Option<u64>,
+        mut chunks: BlobStream,
+    ) -> Result<(), StorageError> {
+        assert_eq!((key, length), ("entry", Some(128)));
+        while let Some(chunk) = chunks.next().await {
+            let data = chunk?;
+            let index = self.0.fetch_add(1, Ordering::SeqCst);
+            assert_eq!(data, [u8::try_from(index).unwrap()]);
+        }
+        Ok(())
+    }
+}
+
+// WHY: Counting pulls after completion cannot detect an eagerly collected upload.
+// WHAT: Each source pull requires the backend to have acknowledged the preceding byte.
+#[valtron_test]
+async fn provider_put_progresses_before_end() {
+    let consumed = Arc::new(AtomicUsize::new(0));
+    let store =
+        foundation_db::StorageProvider::memory().with_blob_store(RecordingBlobs(consumed.clone()));
+    let ack = consumed.clone();
+    let body = futures_lite::stream::iter((0..128u8).map(move |index| {
+        assert_eq!(ack.load(Ordering::SeqCst), usize::from(index));
+        Ok(vec![index])
+    }));
+    store
+        .put_blob_stream("entry", Some(128), Box::pin(body))
+        .await
+        .unwrap();
+    assert_eq!(consumed.load(Ordering::SeqCst), 128);
+}
+
+// WHY: A stalled reader must not cause the provider to drain a whole object or range.
+// WHAT: Full and ranged reads preserve lazy pulls, exclusive bounds, errors and early drop.
+#[valtron_test]
+async fn provider_get_progresses_before_end() {
+    let pulls = Arc::new(AtomicUsize::new(0));
+    let store =
+        foundation_db::StorageProvider::memory().with_blob_store(RecordingBlobs(pulls.clone()));
+    let mut body = store.get_blob_stream("entry").await.unwrap();
+    assert_eq!(pulls.load(Ordering::SeqCst), 0);
+    assert_eq!(body.next().await.unwrap().unwrap(), [0]);
+    drop(body);
+    assert_eq!(pulls.load(Ordering::SeqCst), 1);
+
+    let mut part = store
+        .get_blob_range(
+            "entry",
+            BlobRange {
+                start: 3,
+                end: Some(5),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(pulls.load(Ordering::SeqCst), 1);
+    assert_eq!(part.next().await.unwrap().unwrap(), [3]);
+    assert!(
+        matches!(part.next().await, Some(Err(StorageError::Backend(message))) if message == "read interrupted")
+    );
+    assert!(part.next().await.is_none());
+    assert_eq!(pulls.load(Ordering::SeqCst), 3);
+}
+
+// WHY: The wrapper must preserve the R2 prefix, cursor and page limit.
+// WHAT: Uploaded chunks are readable through the provider and only the next matching key is listed.
+#[valtron_test]
+async fn provider_forwards_blob_operations() {
+    let (backend, _) = mock_blob_store();
+    let store = foundation_db::StorageProvider::from_r2(backend);
+    for key in ["a", "p/a", "p/b", "p/c", "z"] {
+        let body = futures_lite::stream::iter([Ok(vec![1]), Ok(vec![2, 3])]);
+        store
+            .put_blob_stream(key, None, Box::pin(body))
+            .await
+            .unwrap();
+    }
+    let keys = store
+        .list_blobs_after("p/", Some("p/a"), Some(1))
+        .await
+        .unwrap();
+    assert_eq!(collect_keys(keys).await, ["p/b"]);
+    assert_eq!(
+        collect_bytes(store.get_blob_stream("p/b").await.unwrap()).await,
+        [1, 2, 3]
+    );
+    let part = store
+        .get_blob_range(
+            "p/b",
+            BlobRange {
+                start: 1,
+                end: Some(2),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(collect_bytes(part).await, [2]);
+    let tag = store.blob_etag("p/b").await.unwrap().unwrap();
+    store
+        .put_blob_conditionally("p/b", b"new", BlobPutCondition::IfMatch(tag.clone()))
+        .await
+        .unwrap();
+    assert!(matches!(
+        store
+            .put_blob_conditionally("p/b", b"stale", BlobPutCondition::IfMatch(tag))
+            .await,
+        Err(StorageError::PreconditionFailed(_))
+    ));
+}

@@ -1,5 +1,11 @@
 # Design evidence
 
+## Database wrapper verification
+
+The old wrapper returned no tag after a write. It pulled the next upload byte before the backend consumed the first.
+A range or stream could trigger a whole read. Native R2 listing returned an unsupported error through the wrapper.
+The recording store rejects whole-object operations. A separate loopback R2 test exercises production backend selection.
+
 ## Deployment storage architecture (2026-12-15)
 
 Issue #2465 identifies wrapper defaults that collect uploads and read whole objects. Check each transfer direction separately.
@@ -30,7 +36,7 @@ Keep concrete dependencies outside the generic core to prevent cycles.
 Apply the same identity isolation tests to service adapters.
 Do not claim that every adapter streams. Test bounded streaming for selected streaming adapters.
 Sandbox and AgentRPC can use the generic contract with separate keys, repositories, and orchestration.
-AgentRPC's precise key and exact Rust signatures remain open.
+Task 07 now defines the approved core signatures. The agent service key remains open.
 
 ## Cloudflare owner key decision (2026-12-15)
 
