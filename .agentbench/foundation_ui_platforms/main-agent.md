@@ -164,3 +164,7 @@ The two pull requests have no conflicts. The Agentbench branch matches master. D
 ## 29 · active
 
 Pull requests 2476 and 2496 have merged. Pull request 2512 carries the test corrections. Input passes on Mac. Check the Badge registrations on the simulated desktop.
+
+## 30 · active
+
+Badge checks pass on Mac and reject every controlled error. Continue separating mixed desktop tests under issue 2510. Signed rapid typing remains open. Both original pull requests have merged.

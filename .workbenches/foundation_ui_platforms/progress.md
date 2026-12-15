@@ -556,3 +556,7 @@ The [signed Select comparison](checks/desktop-select-review/signed.md) reproduce
 [Pull request 2512](https://github.com/ewe-studios/ewe_platform/pull/2512) carries the remaining test corrections.
 The [Input split](checks/explorer-test-migration/input.md) preserves 18 examples.
 Two unit tests and three integration tests pass on Mac. Three wrong expectations fail at the intended assertions.
+
+[Badge](checks/explorer-test-migration/badge.md) now has 17 shared scenarios and four renderer checks.
+The Mac filter passes 39 cases. Each of the 38 migrated cases rejects its controlled error.
+The remaining mixed cases still need separation before component implementation.

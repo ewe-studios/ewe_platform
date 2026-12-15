@@ -444,3 +444,9 @@ The default timeout message alone cannot establish that the window closes.
 
 The field integration check reads the decimal variant and precision from the rendered classes.
 The unit tests pass raw values directly to the formatter. They cover valid drafts and rejected inputs.
+
+## Keep the simulated window on its original thread
+
+The simulated desktop window cannot move between threads.
+The desktop registration runs the shared asynchronous Badge scenarios on the thread that owns the window.
+Local and in-process Server each use a fresh fixture.

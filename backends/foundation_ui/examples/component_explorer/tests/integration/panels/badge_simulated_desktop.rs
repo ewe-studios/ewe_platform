@@ -1,76 +1,68 @@
-//! Check the unread count and the attached status indicators on desktop.
+//! Check the Badge renderer geometry, paint and raw tree contracts.
 
+use crate::simulated_badge::{accessible_names, open};
 use foundation_core::valtron::valtron_test;
 use foundation_ui_native::desktop::HeadlessDesktop;
 
-use super::{explorer, type_into};
-
-async fn open(server: bool) -> HeadlessDesktop {
-    let mut app = explorer(server).await;
-    assert!(app.enter_named("catalog-components"));
-    type_into(&mut app, "component-search", "badge");
-    assert!(app.enter_named("Badge"));
-    app.redraw();
-    app
-}
-
-fn accessible(app: &HeadlessDesktop, labels: &[&str]) {
-    let tree: serde_json::Value =
-        serde_json::from_str(&app.current_accessibility_tree().unwrap()).unwrap();
-    let nodes = tree["nodes"].as_object().unwrap();
-    for &label in labels {
-        let count = nodes
-            .values()
-            .filter(|node| node["aria"]["label"] == label)
-            .count();
-        assert_eq!(count, 1, "Expose {label} once");
+fn expose_once(app: &HeadlessDesktop, expected: &[&str]) {
+    let names = accessible_names(app);
+    for &name in expected {
+        assert_eq!(
+            names.iter().filter(|actual| *actual == name).count(),
+            1,
+            "Expose {name} once"
+        );
     }
 }
 
-fn inbox(app: &mut HeadlessDesktop, visible: &str, description: &str) {
-    assert_eq!(app.named_text("badge-unread").as_deref(), Some(visible));
-    assert_eq!(app.named_text("badge-available").as_deref(), Some("●"));
-    accessible(app, &["Inbox", description, "Available", "Pinned"]);
+fn expose_inbox(app: &HeadlessDesktop, unread: &str) {
+    expose_once(app, &["Inbox", unread, "Available", "Pinned"]);
 }
 
 #[valtron_test]
-async fn inbox_keeps_the_actual_count_and_the_dot_stays_numberless() {
+async fn inbox_updates_expose_each_label_once() {
     for server in [false, true] {
         let mut app = open(server).await;
-        inbox(&mut app, "3", "3 unread messages");
+        expose_inbox(&app, "3 unread messages");
         assert!(app.focus_named("badge-count"));
         app.press_key("enter");
         app.redraw();
-        assert_eq!(app.focused_name().as_deref(), Some("badge-count"));
-        inbox(&mut app, "99+", "103 unread messages");
+        expose_inbox(&app, "103 unread messages");
         let target = app.named_bounds("badge-count").unwrap().center();
         app.pointer_press(target);
         app.pointer_release(target);
         app.redraw();
-        inbox(&mut app, "3", "3 unread messages");
+        expose_inbox(&app, "3 unread messages");
         assert!(app.enter_named("badge-count"));
-        inbox(&mut app, "99+", "103 unread messages");
+        app.redraw();
+        expose_inbox(&app, "103 unread messages");
         assert!(app.enter_named("badge-reset"));
-        inbox(&mut app, "3", "3 unread messages");
+        app.redraw();
+        expose_inbox(&app, "3 unread messages");
+        assert!(app.enter_named("badge-clear"));
+        app.redraw();
+        assert!(app.named_bounds("badge-unread").is_none());
+        expose_once(&app, &["Inbox", "Available", "Pinned"]);
+        assert!(app.enter_named("badge-count"));
+        app.redraw();
+        expose_inbox(&app, "3 unread messages");
     }
 }
 
 #[valtron_test]
-async fn icons_and_portraits_compare_small_and_capped_counts_in_order() {
+async fn paired_counts_align_and_each_description_appears_once() {
     for server in [false, true] {
-        let mut app = open(server).await;
+        let app = open(server).await;
         for (small, large) in [
             ("badge-bell-count", "badge-inbox-count"),
             ("badge-first-count", "badge-second-count"),
         ] {
-            assert_eq!(app.named_text(small).as_deref(), Some("3"), "{small}");
-            assert_eq!(app.named_text(large).as_deref(), Some("99+"), "{large}");
             let left = app.named_bounds(small).unwrap();
             let right = app.named_bounds(large).unwrap();
             assert!(left.right() <= right.left());
             assert_eq!(left.top(), right.top());
         }
-        accessible(
+        expose_once(
             &app,
             &[
                 "3 notifications",
@@ -83,19 +75,9 @@ async fn icons_and_portraits_compare_small_and_capped_counts_in_order() {
 }
 
 #[valtron_test]
-async fn status_icons_and_nested_badges_keep_each_description() {
+async fn status_and_nested_indicators_expose_each_description_once() {
     for server in [false, true] {
-        let mut app = open(server).await;
-        for (name, text) in [
-            ("badge-blue-count", "3"),
-            ("badge-green-dot", "●"),
-            ("badge-nested-check-count", "99+"),
-            ("badge-nested-star-count", "2"),
-            ("badge-nested-asterisk-count", "3"),
-            ("badge-nested-sun-dot", "●"),
-        ] {
-            assert_eq!(app.named_text(name).as_deref(), Some(text), "{name}");
-        }
+        let app = open(server).await;
         for name in [
             "badge-check",
             "badge-star",
@@ -104,9 +86,9 @@ async fn status_icons_and_nested_badges_keep_each_description() {
             "badge-nested-asterisk",
             "badge-nested-sun",
         ] {
-            assert!(app.named_bounds(name).is_some(), "Show {name}");
+            assert!(app.named_bounds(name).is_some(), "Draw {name}");
         }
-        accessible(
+        expose_once(
             &app,
             &[
                 "Verified",
@@ -130,7 +112,6 @@ async fn size_changes_keep_the_two_indicators_apart_and_preserve_colors() {
     for server in [false, true] {
         let mut app = open(server).await;
         app.resize(size(px(1320.), px(1200.)));
-        assert_eq!(app.selected_flag("badge-size-medium"), Some(true));
         for (choice, diameter, portrait, host) in [
             ("badge-size-xsmall", 10., 32., 24.),
             ("badge-size-small", 10., 36., 28.),
@@ -139,7 +120,6 @@ async fn size_changes_keep_the_two_indicators_apart_and_preserve_colors() {
         ] {
             assert!(app.enter_named(choice));
             app.redraw();
-            assert_eq!(app.selected_flag(choice), Some(true));
             assert_eq!(
                 app.named_bounds("badge-check").unwrap().size,
                 size(px(diameter), px(diameter))
@@ -200,21 +180,5 @@ async fn size_changes_keep_the_two_indicators_apart_and_preserve_colors() {
                 "Paint {name} with {rgb:06x}"
             );
         }
-    }
-}
-
-#[valtron_test]
-async fn clearing_unread_messages_hides_only_the_count() {
-    for server in [false, true] {
-        let mut app = open(server).await;
-        assert!(app.enter_named("badge-clear"));
-        app.redraw();
-        assert!(app.named_text("badge-unread").is_none());
-        assert!(app.named_bounds("badge-unread").is_none());
-        assert_eq!(app.named_text("badge-available").as_deref(), Some("●"));
-        accessible(&app, &["Inbox", "Available", "Pinned"]);
-        assert!(app.enter_named("badge-count"));
-        app.redraw();
-        inbox(&mut app, "3", "3 unread messages");
     }
 }

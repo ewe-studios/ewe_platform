@@ -1,6 +1,6 @@
 # Desktop headless migration inventory
 
-This inventory covers 217 test functions in `component_explorer --test desktop_headless`.
+This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
@@ -37,13 +37,9 @@ This inventory records source evidence. Platform run results belong in the corre
 
 ## badge_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`inbox_keeps_the_actual_count_and_the_dot_stays_numberless`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L37) | [100](../../stories/100-badge/STORY.md) | Both | **A** Inbox keeps the actual count and the dot stays numberless |
-| [`icons_and_portraits_compare_small_and_capped_counts_in_order`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L59) | [100](../../stories/100-badge/STORY.md) | Both | **A** Icons and portraits compare small and capped counts in order. **I** rendered accessibility attributes |
-| [`status_icons_and_nested_badges_keep_each_description`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L86) | [100](../../stories/100-badge/STORY.md) | Both | **A** Status icons and nested badges keep each description. **I** bounds or layout, rendered accessibility attributes |
-| [`size_changes_keep_the_two_indicators_apart_and_preserve_colors`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L128) | [100](../../stories/100-badge/STORY.md) | Both | **A** Size changes keep the two indicators apart and preserve colors. **I** bounds or layout, paint or image data |
-| [`clearing_unread_messages_hides_only_the_count`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L207) | [100](../../stories/100-badge/STORY.md) | Both | **A** Clearing unread messages hides only the count. **I** bounds or layout, rendered accessibility attributes |
+The [Badge migration record](badge.md) maps all five original test functions for [Story 100](../../stories/100-badge/STORY.md).
+The desktop headless runner discovers Local and in-process Server acceptance cases separately.
+It also runs the dedicated Badge renderer checks.
 
 ## button_variants
 
