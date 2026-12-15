@@ -2868,3 +2868,16 @@ The two additional files contain the version 3 catalog and its checksum.
 The staging command rejects the set before signing because it requires version 6.
 [Build 49610334179](https://github.com/ewe-studios/ewe_platform/actions/runs/49610334179) requests new packages at revision `4ccd0f2fd`.
 This manual check leaves the draft unchanged. [Issue 2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open.
+
+## Dependency and build checks on 16 December 2026
+
+Both the workspace and the linked Firecracker lock use only `crypto-bigint` 0.7.12.
+The Mac verifies tokens from earlier signing keys and current tokens from the same keys.
+All nine release signing tests pass. These results close [issue 2317](https://github.com/ewe-studios/ewe_platform/issues/2317).
+[Issue 447](https://github.com/ewe-studios/ewe_platform/issues/447) remains open for the wider dependency review.
+
+The local plan selects 162 Linux packages, 161 macOS packages and 134 Windows packages.
+These counts describe planned jobs. They do not report test results.
+The owner approves a separate private Docker Hub repository.
+The [replacement build](https://github.com/ewe-studios/ewe_platform/actions/runs/49611141049) supersedes the cancelled build at the same revision.
+It selects `docker.io/ewestudios/agent-rpc-preset` after a private repository check.

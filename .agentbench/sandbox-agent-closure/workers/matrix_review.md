@@ -7,3 +7,9 @@ Workbench: sandbox-agent-closure
 ## Assignment
 
 Verify the current aggregate plan, hosted matrix and dependency status for specification 92 features 11, 12 and 15.
+
+## 1 · active
+
+Local plan passes. Correct two current test source failures. Hosted runs wait for a runner.
+
+Evidence: The plan selects 162 Linux, 161 macOS and 134 Windows packages. Issue 2317 closes after authentication and signing tests.

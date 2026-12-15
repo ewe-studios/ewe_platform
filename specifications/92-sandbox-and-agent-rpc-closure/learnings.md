@@ -1942,3 +1942,10 @@ The tests use local data. A full installation check still needs a signed catalog
 The old draft source takes external preset inputs. Its build has no preset disks or image records.
 The manual package workflow skips the protected Cloudflare upload and the combined preset catalog.
 A valid signing session cannot supply those files. All inputs must match one revision.
+
+## Docker Hub staging on 16 December 2026
+
+The existing build image uses a public repository.
+The preset needs a separate private repository. Verify its visibility before setting the release destination.
+Manual runs can push each native image when the destination exists.
+The protected release step combines both image references.

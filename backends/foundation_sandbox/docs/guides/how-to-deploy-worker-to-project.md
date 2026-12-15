@@ -129,3 +129,7 @@ Inspect both provider scopes and staging roots for remnants. Then remove the dis
 
 The [credential-free harness check](../../examples/cf-sandbox-demo/test/named-workload-registries.sh)
 runs in the local Worker check. It verifies registry selection and cleanup after an interrupted run.
+
+On macOS, local preparation passes for JavaScript, JavaScript with WebAssembly, and Rust.
+The Kiri guest runs both private Python services and returns a different reply for each owner.
+The local check rejects foreign requests and stops both services. The hosted check remains separate.

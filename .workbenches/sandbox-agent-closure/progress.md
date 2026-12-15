@@ -793,3 +793,12 @@ The owner selects a separate Docker Hub repository under `ewestudios`.
 Use `docker.io/ewestudios/agent-rpc-preset` for the private preset images.
 Leave the existing build image unchanged.
 The [candidate check](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#candidate-check-on-16-december-2026) records the catalog mismatch.
+
+## Local Worker verification on 16 December 2026
+
+The Mac prepares JavaScript, JavaScript with WebAssembly, and Rust with the installed Worker tools.
+The local Kiri guest runs two different Python programs. Each owner receives the expected reply.
+The Worker denies anonymous, foreign and cross-project calls. Both owners stop their own workloads.
+The test removes its temporary image. The hosted two-project run remains open.
+
+The [release checks](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#dependency-and-build-checks-on-16-december-2026) cover the private destination and package selection.
