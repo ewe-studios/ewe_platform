@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 6,
+  "revision": 7,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -30,7 +30,7 @@
       "role": "worker",
       "assignment": "Implement #2462 in the isolated source snapshot at a543cfb5. Verify identity in both modes. Preserve unrelated changes. Topic branch pending.",
       "status": "active",
-      "revision": 1,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [],
