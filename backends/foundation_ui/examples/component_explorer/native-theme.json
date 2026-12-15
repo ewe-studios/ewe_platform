@@ -727,6 +727,26 @@
     "grid-columns-medium": ["2", "2"],
     "gap": ["16", "16"]
   },
+  "explorer-calendar-examples": {
+    "layout": ["horizontal", "horizontal"],
+    "gap": ["8", "8"],
+    "fill-width": ["true", "true"]
+  },
+  "explorer-calendar-viewport": {
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"],
+    "height": ["338", "338"]
+  },
+  "explorer-calendar-horizontal": {
+    "layout": ["horizontal", "horizontal"],
+    "gap": ["16", "16"],
+    "min-width": ["896", "896"]
+  },
+  "explorer-calendar-scroll-month": {
+    "fill-width": ["false", "false"],
+    "width": ["288", "288"],
+    "min-width": ["288", "288"]
+  },
   "explorer-calendar-preview-layout": {
     "fill-width": ["true", "true"],
     "min-width": ["0", "0"]

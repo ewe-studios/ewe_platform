@@ -648,6 +648,129 @@ async fn settings_and_forms_details_use_readable_fields_in_both_modes() {
     }
 }
 
+// Why: The reference includes a standalone single-month calendar.
+// What: Both desktop modes select dates by keyboard and pointer in one month.
+#[valtron_test]
+async fn calendar_single_month_selects_dates_with_keyboard_and_pointer() {
+    for server in [false, true] {
+        let mut desktop = explorer(server).await;
+        activate(&mut desktop, "catalog-components");
+        type_into(&mut desktop, "component-search", "calendar");
+        activate(&mut desktop, "Calendar");
+        activate(&mut desktop, "calendar-example-single");
+        let first = "calendar-single-2028-02-01";
+        let next = "calendar-single-2028-02-02";
+        let third = "calendar-single-2028-02-03";
+        assert!(desktop.named_bounds("calendar-single-february").is_some());
+        assert!(desktop.named_bounds("calendar-single-march").is_none());
+        assert!(desktop.focus_named(first));
+        desktop.press_key("right");
+        assert_eq!(desktop.focused_name().as_deref(), Some(next));
+        desktop.press_key("enter");
+        desktop.redraw();
+        assert_eq!(desktop.selected_flag(next), Some(true));
+        assert_eq!(desktop.focused_name().as_deref(), Some(next));
+        click(&mut desktop, third);
+        assert_eq!(desktop.selected_flag(third), Some(true));
+        assert_eq!(desktop.selected_flag(next), Some(false));
+        activate(&mut desktop, "calendar-reset");
+        assert_eq!(desktop.selected_flag(third), Some(false));
+        activate(&mut desktop, "panel-back");
+        assert_eq!(
+            desktop.named_value("component-search").as_deref(),
+            Some("calendar")
+        );
+        assert_eq!(desktop.focused_name().as_deref(), Some("Calendar"));
+    }
+}
+
+#[valtron_test]
+async fn calendar_multiple_months_scrolls_horizontally_and_keeps_one_date() {
+    use gpui::{point, size, ScrollDelta, ScrollEvent};
+
+    // WHY: A narrow view must expose the third month without shrinking the dates.
+    // WHAT: Send a horizontal scroll, then select a date in the revealed month.
+    for server in [false, true] {
+        let mut desktop = open_panel(server, "Calendar").await;
+        activate(&mut desktop, "calendar-example-multiple");
+        desktop.resize(size(px(640.), px(760.)));
+        let first = "calendar-multiple-2028-02-01";
+        let april = "calendar-multiple-2028-04-06";
+        let february = desktop.named_bounds("calendar-multiple-february").unwrap();
+        let march = desktop.named_bounds("calendar-multiple-march").unwrap();
+        let april_before = desktop.named_bounds(april).unwrap();
+        assert_eq!(february.top(), march.top());
+        assert!(february.left() < march.left());
+        let first_bounds = desktop.named_bounds(first).unwrap();
+        click(&mut desktop, first);
+        assert_eq!(desktop.selected_flag(first), Some(true));
+        desktop.scroll_event(ScrollEvent {
+            position: first_bounds.center(),
+            delta: ScrollDelta::Pixels(point(px(-900.), px(0.))),
+            ..Default::default()
+        });
+        let april_after = desktop.named_bounds(april).unwrap();
+        assert!(april_after.left() < april_before.left());
+        assert!(april_after.right() <= px(640.));
+        click(&mut desktop, april);
+        assert_eq!(desktop.selected_flag(april), Some(true));
+        assert_eq!(desktop.selected_flag(first), Some(false));
+        assert!(desktop.named_bounds(april).unwrap().right() <= px(640.));
+
+        activate(&mut desktop, "calendar-example-single");
+        assert_eq!(
+            desktop.selected_flag("calendar-single-2028-02-01"),
+            Some(false)
+        );
+        activate(&mut desktop, "calendar-example-multiple");
+        assert_eq!(desktop.selected_flag(april), Some(true));
+        activate(&mut desktop, "calendar-reset");
+        assert_eq!(desktop.selected_flag(april), Some(false));
+    }
+}
+
+#[valtron_test]
+async fn calendar_disabled_matcher_blocks_recurring_weekdays() {
+    // WHY: A weekday rule must apply in every week and to each input path.
+    // WHAT: Reject pointer focus on blocked dates and skip them with the keyboard.
+    for server in [false, true] {
+        let mut desktop = open_panel(server, "Calendar").await;
+        activate(&mut desktop, "calendar-example-disabled");
+        let first = "calendar-disabled-2028-02-01";
+        let next = "calendar-disabled-2028-02-03";
+        click(&mut desktop, first);
+        assert_eq!(desktop.selected_flag(first), Some(true));
+        let tree: serde_json::Value =
+            serde_json::from_str(&desktop.current_accessibility_tree().unwrap()).unwrap();
+        let nodes = tree["nodes"].as_object().unwrap();
+        let aria_for = |day| {
+            let label = format!("February 2028, day {day}");
+            nodes
+                .values()
+                .map(|node| &node["aria"])
+                .find(|aria| aria["role"] == "Button" && aria["label"] == label)
+                .unwrap_or_else(|| panic!("Find accessible calendar day {day}"))
+        };
+        assert_eq!(aria_for(1)["toggled"], "True");
+        for day in [2, 5, 6, 9, 12, 13] {
+            assert_eq!(aria_for(day)["toggled"], "False");
+            let name = format!("calendar-disabled-2028-02-{day:02}");
+            assert!(!desktop.focus_named(&name), "{name} must remain disabled");
+            click(&mut desktop, &name);
+            assert_eq!(desktop.selected_flag(&name), Some(false));
+            assert_eq!(desktop.selected_flag(first), Some(true));
+        }
+        assert!(desktop.focus_named(first));
+        desktop.press_key("right");
+        assert_eq!(desktop.focused_name().as_deref(), Some(next));
+        desktop.press_key("enter");
+        desktop.redraw();
+        assert_eq!(desktop.selected_flag(next), Some(true));
+        activate(&mut desktop, "calendar-reset");
+        assert_eq!(desktop.selected_flag(next), Some(false));
+    }
+}
+
 #[valtron_test]
 async fn calendar_detail_scrolls_to_the_last_date_in_a_narrow_window() {
     use gpui::{point, size, ScrollDelta, ScrollEvent};

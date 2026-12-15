@@ -744,3 +744,23 @@ ar = "النظرة العامة محددة"
 fr = "Détails sélectionnés"
 ja = "詳細を選択しました"
 ar = "التفاصيل محددة"
+
+["Two months"]
+fr = "Deux mois"
+ja = "2か月"
+ar = "شهران"
+
+["Single month"]
+fr = "Un seul mois"
+ja = "1か月"
+ar = "شهر واحد"
+
+["Multiple months"]
+fr = "Plusieurs mois"
+ja = "複数月"
+ar = "عدة أشهر"
+
+["Disabled dates"]
+fr = "Dates indisponibles"
+ja = "選択できない日付"
+ar = "تواريخ غير متاحة"
