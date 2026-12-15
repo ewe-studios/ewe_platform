@@ -1,5 +1,12 @@
 # Verification findings
 
+## Task 06 preset archives for #2076
+
+The pattern `agent-rpc-*.tar.gz` also selects `agent-rpc-worker.tar.gz`.
+The catalog job downloads that archive separately. A second link to the same name fails.
+Select each disk by driver and architecture. Use the same selection during assembly and verification.
+A successful manual package run can omit the private image references. It cannot prove complete preset production.
+
 ## Task 06 sandbox dependency review
 
 The Cloudflare Worker and demo each resolve packages from their own lock file.
