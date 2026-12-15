@@ -1,5 +1,17 @@
 # Verification findings
 
+## Task 04 local Cloudflare acceptance
+
+Read List after the client drops the accepted response and before it retries.
+A retry can prove identity reuse. The separate List call shows the owner can find the pending operation.
+Check the container inventory by the run identifier after disposal.
+Workerd 4.170.0 can insert a hash before the fixture name. A filter that expects the short prefix misses those names.
+The fallback checks the full run name, container role and image before removal.
+Two tests verify both Workerd name formats and reject resources from other runs.
+The Kiri fixture confirms cleanup of the run inventory. [#2329](https://github.com/ewe-studios/ewe_platform/issues/2329)
+The pinned macOS WebAssembly linker needs its installed LLVM library in the library search path.
+A test-local linker launcher sets that path without changing the Rust installation or shared compiler cache.
+
 ## Task 06 sandbox dependency review
 
 The Cloudflare Worker and demo each resolve packages from their own lock file.

@@ -7,6 +7,8 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
 
+import { fixtureContainerName, fixtureProxyIds } from "./container-class-cleanup.mjs";
+
 const { EWE_WRANGLER_BIN, EWE_WORKER_MODULE_DIR, EWE_CLASS_FIXTURE_BASE, DOCKER_HOST } = process.env;
 assert.ok(EWE_WRANGLER_BIN && EWE_WORKER_MODULE_DIR && EWE_CLASS_FIXTURE_BASE);
 assert.match(DOCKER_HOST, /^unix:\/\/.*\/\.kiri\/run\/docker\.sock$/);
@@ -169,21 +171,18 @@ try {
     await runtime?.dispose();
   } finally {
     try {
-      const fixtureName = `workerd-sandbox-class-fixture-${process.pid}-`;
+      const fixtureName = `sandbox-class-fixture-${process.pid}-`;
       const rows = docker("ps", "-a", "--filter", `name=${fixtureName}`, "--format", "{{.ID}} {{.Image}} {{.Names}}");
-      for (const row of rows.split("\n").filter(Boolean)) {
-        const [id, image, name] = row.split(" ");
-        // Miniflare can leave its request proxies running after disposal.
-        if (name.startsWith(fixtureName) && name.endsWith("-proxy")
-            && image.startsWith("cloudflare/proxy-everything:")) {
-          docker("container", "rm", "-f", id);
-        }
+      // Miniflare can leave its request proxies running after disposal.
+      for (const id of fixtureProxyIds(process.pid, rows)) {
+        docker("container", "rm", "-f", id);
       }
       for (const tag of fixtureTags) {
         const rows = docker("ps", "-a", "--filter", `ancestor=${tag}`, "--format", "{{.ID}}").split(/\s+/).filter(Boolean);
         for (const id of rows) {
           const owner = docker("inspect", "--format", "{{.Config.Image}} {{.Name}} {{.State.Running}}", id);
-          if (owner.startsWith(`${tag} /workerd-sandbox-class-fixture-${process.pid}-`) && owner.endsWith(" false")) {
+          const [image, name, running] = owner.split(" ");
+          if (image === tag && running === "false" && fixtureContainerName(process.pid, name)) {
             docker("container", "rm", id);
           }
         }
