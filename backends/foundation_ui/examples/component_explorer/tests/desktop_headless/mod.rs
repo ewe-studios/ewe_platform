@@ -30,6 +30,8 @@ mod chart_simulated_desktop;
 mod checkbox;
 #[path = "../integration/panels/checkbox_simulated_desktop.rs"]
 mod checkbox_integration;
+#[path = "../acceptance/controls/clipboard/mod.rs"]
+mod clipboard;
 #[path = "../integration/panels/collection_viewports_simulated_desktop.rs"]
 mod collection_viewports_integration;
 #[path = "../acceptance/workflows/collection_viewports/mod.rs"]
@@ -42,7 +44,6 @@ mod datatable_integration;
 mod date_picker;
 #[path = "../integration/panels/date_picker_simulated_desktop.rs"]
 mod date_picker_integration;
-mod detail_shell;
 #[path = "../acceptance/controls/dialog/mod.rs"]
 mod dialog;
 #[path = "../integration/panels/dialog_simulated_desktop.rs"]
@@ -51,6 +52,10 @@ mod dialog_integration;
 mod editor_diff;
 #[path = "../integration/panels/editor_diff_simulated_desktop.rs"]
 mod editor_diff_integration;
+#[path = "../acceptance/workflows/gallery_detail/mod.rs"]
+mod gallery_detail;
+#[path = "../integration/panels/gallery_detail_simulated_desktop.rs"]
+mod gallery_detail_integration;
 #[path = "../acceptance/controls/grid_layout/mod.rs"]
 mod grid_layout;
 #[path = "../integration/panels/grid_layout_simulated_desktop.rs"]
@@ -63,12 +68,20 @@ mod image_integration;
 mod input;
 #[path = "../integration/panels/input_simulated_desktop.rs"]
 mod input_integration;
-mod message_samples;
+#[path = "../acceptance/controls/message/mod.rs"]
+mod message;
+#[path = "../integration/panels/message_samples_simulated_desktop.rs"]
+mod message_samples_integration;
+#[path = "../acceptance/controls/message_scroller/mod.rs"]
+mod message_scroller;
 #[path = "../acceptance/controls/number_input/mod.rs"]
 mod number_input;
 #[path = "../integration/panels/number_input_simulated_desktop.rs"]
 mod number_input_integration;
-mod owned_outcomes;
+#[path = "../integration/panels/owned_outcomes_simulated_desktop.rs"]
+mod owned_outcomes_integration;
+#[path = "../acceptance/workflows/owned_outcomes/mod.rs"]
+mod owned_workflows;
 #[path = "../integration/panels/pagination_simulated_desktop.rs"]
 mod pagination_integration;
 #[path = "../acceptance/controls/pagination/navigation/mod.rs"]
@@ -120,14 +133,20 @@ mod simulated_date_picker;
 mod simulated_dialog;
 #[path = "../infra/simulated_editor_diff.rs"]
 mod simulated_editor_diff;
+#[path = "../infra/simulated_gallery_detail.rs"]
+mod simulated_gallery_detail;
 #[path = "../infra/simulated_grid_layout.rs"]
 mod simulated_grid_layout;
 #[path = "../infra/simulated_image.rs"]
 mod simulated_image;
 #[path = "../infra/simulated_input.rs"]
 mod simulated_input;
+#[path = "../infra/simulated_message_samples.rs"]
+mod simulated_message_samples;
 #[path = "../infra/simulated_number_input.rs"]
 mod simulated_number_input;
+#[path = "../infra/simulated_owned_outcomes.rs"]
+mod simulated_owned_outcomes;
 #[path = "../infra/simulated_pagination.rs"]
 mod simulated_pagination;
 #[path = "../infra/simulated_popover.rs"]

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 402,
+  "revision": 410,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -2934,9 +2934,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Check 11 Message, Gallery and owned workflow originals. Verify all replacements and host evidence. Wait for Button and Collection release.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -3014,6 +3014,64 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "inventory_recheck": {
+      "name": "inventory_recheck",
+      "record": "workers/inventory_recheck.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Independently review complete Explorer inventory against the approved test migration rules. Report unresolved source and host gaps. Read only.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/inventory_recheck",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "browser_language": {
+      "name": "browser_language",
+      "record": "workers/browser_language.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Split Story 01 Chromium language batches into independently discoverable outcomes. Preserve all evidence and run real browser checks.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/browser_language",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -3023,7 +3081,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 83,
+    "revision": 85,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -3058,9 +3116,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 188,
-    "last_event": 90,
-    "reviewed_through": 90,
+    "sequence": 192,
+    "last_event": 92,
+    "reviewed_through": 92,
     "remaining_work": "ready",
     "events": []
   }

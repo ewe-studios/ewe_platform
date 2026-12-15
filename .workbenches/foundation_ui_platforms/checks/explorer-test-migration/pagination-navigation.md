@@ -22,7 +22,7 @@ The [simulated desktop driver][driver] observes input through the existing named
 The migrated cases cover the old desktop review's Next actions and focus checks.
 The [gallery feature](../../stories/14-pagination/features/03-story.md) also specifies numbered page choice, Previous, compact navigation and an independent disabled example.
 The [live desktop specification][live] keeps its separate Local and signed Server scenarios and accepted change counts.
-The [owned panel outcomes][owned] keep their named frame action and reset checks.
+The [owned outcome migration](owned-outcomes.md) keeps the named frame action and reset checks from the [original panel tests][owned].
 
 [Issue 2509](https://github.com/ewe-studios/ewe_platform/issues/2509) still tracks differences in the Explorer examples.
 The [desktop review findings](../desktop-pagination-review/learnings.md) record the independent disabled example at page four of ten.
@@ -48,4 +48,4 @@ Live desktop, signed Server, browser, Apple mobile, Android and Kit visual verif
 [driver]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/navigation/infra/drivers/desktop.rs
 [renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/pagination_simulated_desktop.rs
 [live]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/spec.rs
-[owned]: ../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs
+[owned]: https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs

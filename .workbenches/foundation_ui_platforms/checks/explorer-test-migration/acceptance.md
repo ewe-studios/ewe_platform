@@ -216,3 +216,14 @@ To trace the original assertions, use the [Chart interaction record](chart-inter
 
 [Chart scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/chart/spec.rs
 [desktop Chart registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/chart/desktop.rs
+
+## Sample and workflow cases
+
+Each shared case opens a fresh fixture. Each case runs in Local and in-process Server mode.
+
+| Source | Cases per mode | Fixture and observations |
+| --- | --- | --- |
+| [Clipboard and Message samples](message-samples.md) | 8 | Simulated desktop. Clipboard copy and confirmation, the edited reply draft, and the sample response chunks. |
+| [Gallery detail](gallery-detail.md) | 12 | Simulated desktop. Catalog and detail queries, visible entries, selection, focus and return after resize. |
+| [Owned frame outcomes](owned-outcomes.md) | 71 | Action frames. Named nodes, text, labels and enabled state across 28 panels, nine Stories, categories and Share. |
+| [Detail Share](owned-outcomes.md#action-and-renderer-evidence) | 4 | Simulated desktop. Keyboard dismissal and opener focus after Cancel, Close and Escape. Check the access value after reopening. |

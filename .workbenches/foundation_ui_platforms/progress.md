@@ -737,3 +737,10 @@ The [Button variants](checks/explorer-test-migration/button-variants.md) and [co
 The 88 shared cases, six renderer tests, six originals and 34 existing Save checks pass together on Mac.
 The replacements detect 200 incorrect observations. All 128 retained checks pass after retirement.
 The desktop runner lists 2,715 tests. The inventory has 59 original tests left, including 28 mixed cases.
+
+## Gallery, messages and owned workflows
+
+The [Gallery](checks/explorer-test-migration/gallery-detail.md), [Message](checks/explorer-test-migration/message-samples.md) and [owned workflows](checks/explorer-test-migration/owned-outcomes.md) replace 11 originals.
+All 211 checks pass together on Mac. The replacements detect 352 incorrect observations.
+After retirement, 142 frame checks, 48 simulated desktop outcomes and ten integration checks pass.
+The desktop runner lists 2,904 tests. The inventory has 48 originals left, including 17 mixed cases.

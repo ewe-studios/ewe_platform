@@ -585,3 +585,9 @@ The driver locates the first mark before dismissal. Hover must restore the label
 
 The Save fixture sets the window height to 760 pixels. The original Button options use the default height of 900 pixels.
 The fixtures now share the gallery opening steps. Only cases that require a specific size resize the window.
+
+## Distinguish action frames from keyboard input
+
+A frame check reads the file size and verifies that Cancel removes the Share dialog body.
+The simulated keyboard check observes focus after Cancel, Close and Escape.
+The Explorer plan owns the gallery navigation workflow. Story 108 describes market prices.

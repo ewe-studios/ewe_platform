@@ -50,6 +50,14 @@ A platform value or a desktop decoder gives platform-specific frame evidence.
 | [Popover renderer] | Simulated desktop renderer, Local and in-process Server | 85 Popover. Check divider width, list viewport bounds, paint, window clipping and anchor placement. | The [Popover migration record](popover.md) maps the measurements to the original checks. |
 | [panel Messages] | Local native frames | 77 Attachment ignores late completion after removal. 78 Bubble marks a reaction. 80 Diff advances and disables navigation with unchanged text. 83 Message Scroller completes the sample reply. | Attachment race overlaps browser acceptance. The reaction property, diff classes and streamed text stay here. |
 
+### Simulated desktop sample and workflow checks
+
+| Source | Delivery and boundary | Assertion and numbered story | Relation to acceptance |
+| --- | --- | --- | --- |
+| [Message sample renderer] | Simulated desktop, Local and in-process Server. The rejection case uses a Local host fixture. | 46 Clipboard host error. 82 and 83 Message and MessageScroller repeat retry and stream in one session. Measure the earlier reading position. | The [Message sample mapping](message-samples.md) traces copy, draft and reply observations. |
+| [Gallery detail renderer] | Simulated desktop renderer in both modes | Measure independent rail scrolling, fixed compact heading and viewport bounds, and selected row containment. | [Shared Gallery cases](gallery-detail.md) read navigation, selection and focus. |
+| [Owned outcome renderer and frames] | Local and in-process Server | Four action-frame checks replay 28 panels, nine story routes, categories and Gallery Share. One simulated desktop check measures Detail Share at both widths. | [Owned outcomes](owned-outcomes.md) add 142 action-frame registrations and eight simulated desktop outcome registrations. |
+
 ## Foundation shared and component tests
 
 The [Foundation test targets] register the shared state checks without a host, the web component and behavior checks, and the native observation checks.
@@ -131,3 +139,7 @@ The desktop Select case reads the complete visible results, native selection and
 [web components]: ../../../../backends/foundation_ui/tests/components_tests.rs
 [behavior matrix]: ../../../../backends/foundation_ui/tests/behaviour_matrix_tests.rs
 [window inspection tests]: ../../../../backends/foundation_ui/tests/gpui_inspection/mod.rs
+
+[Message sample renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/message_samples_simulated_desktop.rs
+[Gallery detail renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/gallery_detail_simulated_desktop.rs
+[Owned outcome renderer and frames]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/owned_outcomes_simulated_desktop.rs

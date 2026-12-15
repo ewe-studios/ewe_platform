@@ -2,14 +2,15 @@
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
 It now has 162 linked rows.
-Of these, 59 rows remain pending and 103 completed rows stay for traceability.
-Of the pending rows, 28 are mixed user outcome and integration evidence.
+Of these, 48 rows remain pending and 114 completed rows stay for traceability.
+Of the pending rows, 17 are mixed user outcome and integration evidence.
 The completed rows cover two Chart style checks, invalid DataTable export, Button detail, and EditorDiff detail.
 They also cover three Chart interaction checks.
 They also cover seven NumberInput checks, seven Date Picker checks, eleven Tree checks, and eleven Calendar checks.
 They include eight Popover checks, eight Sidebar checks, and six Dialog checks.
 The completed rows include 13 DataTable checks.
 The completed rows include four Button variant checks and two Collection Viewports checks.
+The completed rows include three Message sample, three Gallery detail and five owned outcome checks.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
@@ -44,6 +45,8 @@ The desktop target discovers 2,105 tests after the Input migration.
 The desktop target discovers 2,256 tests after the DataTable migration.
 The desktop target discovers 2,627 tests after the Chart interaction migration.
 The desktop target discovers 2,715 tests after the Button variants and Collection Viewports migrations.
+The desktop target discovers 2,904 tests after the Message samples, Gallery detail and owned outcome migrations.
+These migrations pass 142 action-frame checks, 48 simulated desktop outcome checks and 10 integration checks.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -60,10 +63,10 @@ The hosted runner needs a timing result to establish whether it reaches the job 
 
 ## Review boundaries
 
-- Alert and Pagination in `owned_outcomes` exercise old named frame actions. The shared `controls_spec` cases have different observations.
-  Keep the frame checks until a reviewer maps the visible outcome and the frame evidence to their replacements.
+- The [owned outcome migration](owned-outcomes.md) keeps Alert and Pagination observations and their named frame paths.
+  The shared `controls_spec` cases have different observations.
 - Tag in `assigned_visual_sample_outcomes` tests the existing style toggle and label. The color list and five groups need separate native evidence.
-- The Share preview and detail checks remain in `owned_outcomes`. Preserve file size, draft, access edit, focus, and hit targets as separate observations.
+- The [owned Share checks](owned-outcomes.md#action-and-renderer-evidence) preserve file size, access edit, focus and hit targets. The separate Dialog checks preserve the draft.
 - [Button detail](button-detail.md) and the [Button variant cases](button-variants.md) both exercise disabled input.
   The Button detail renderer keeps the face comparisons. The variant cases keep their own action evidence.
 - [Rating](rating-navigation.md), [Pagination](pagination-navigation.md), and [GridLayout](grid-layout.md) have separate acceptance and renderer checks. Keep the live desktop input checks.
@@ -212,13 +215,15 @@ Test discovery found 1,024 distinct cases. It found no registrations from the re
 The story coverage check reported zero problems across 118 stories.
 Scoped Rust formatting and `git diff --check` passed.
 
-## detail_shell
+## Gallery detail
+
+The [migration record](gallery-detail.md) maps the retired checks below to their current coverage.
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`detail_shell_search_and_selection_keep_the_gallery_state`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_shell.rs#L24) | [108](../../stories/108-shell/STORY.md) | Both | **A** Detail shell search and selection keep the gallery state. **I** bounds or layout |
-| [`detail_shell_keeps_the_heading_fixed_during_example_scroll`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_shell.rs#L74) | [108](../../stories/108-shell/STORY.md) | Both | **A** Detail shell keeps the heading fixed during example scroll. **I** bounds or layout |
-| [`detail_shell_resize_hides_rail_controls_and_keeps_back_reachable`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_shell.rs#L98) | [108](../../stories/108-shell/STORY.md) | Both | **A** Detail shell resize hides rail controls and keeps back reachable. **I** bounds or layout |
+| [`detail_shell_search_and_selection_keep_the_gallery_state`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_shell.rs#L24) | [108](../../stories/108-shell/STORY.md) | Both | **A** Detail shell search and selection keep the gallery state. **I** bounds or layout |
+| [`detail_shell_keeps_the_heading_fixed_during_example_scroll`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_shell.rs#L74) | [108](../../stories/108-shell/STORY.md) | Both | **A** Detail shell keeps the heading fixed during example scroll. **I** bounds or layout |
+| [`detail_shell_resize_hides_rail_controls_and_keeps_back_reachable`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_shell.rs#L98) | [108](../../stories/108-shell/STORY.md) | Both | **A** Detail shell resize hides rail controls and keeps back reachable. **I** bounds or layout |
 
 ## dialog_review
 
@@ -277,13 +282,15 @@ The [Input migration record](input.md#desktop-behavior-and-rendering) maps their
 | [`input_size_options_resize_the_fields_without_submitting_or_resetting`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_sizes.rs#L8) | [28](../../stories/28-input/STORY.md) | Both | **A** Input size options resize the fields without submitting or resetting |
 | [`input_fields_share_a_centered_column_at_both_widths`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_sizes.rs#L100) | [28](../../stories/28-input/STORY.md) | Both | **A** Input fields share a centered column. **I** bounds or layout |
 
-## message_samples
+## Clipboard and Message samples
+
+The [migration record](message-samples.md) maps the retired checks below to their current coverage.
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`named_clipboard_copies_only_the_current_sample_value`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L20) | [46](../../stories/46-clipboard/STORY.md) | Both | **A** Named clipboard copies only the current sample value. **I** host effect or error data |
-| [`named_clipboard_rejection_keeps_the_clipboard_and_reports_the_error`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L64) | [46](../../stories/46-clipboard/STORY.md) | Fixture | **A** Report failure and preserve the clipboard. **I** Local action rejection through fixture |
-| [`named_message_retry_and_streaming_preserve_the_native_draft_and_viewport`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L84) | [82](../../stories/82-message/STORY.md), [83](../../stories/83-message-scroller/STORY.md) | Both | **A** Named message retry and streaming preserve the native draft and viewport. **I** bounds or layout |
+| [`named_clipboard_copies_only_the_current_sample_value`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L20) | [46](../../stories/46-clipboard/STORY.md) | Both | **A** Named clipboard copies only the current sample value. **I** host effect or error data |
+| [`named_clipboard_rejection_keeps_the_clipboard_and_reports_the_error`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L64) | [46](../../stories/46-clipboard/STORY.md) | Fixture | **A** Report failure and preserve the clipboard. **I** Local action rejection through fixture |
+| [`named_message_retry_and_streaming_preserve_the_native_draft_and_viewport`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L84) | [82](../../stories/82-message/STORY.md), [83](../../stories/83-message-scroller/STORY.md) | Both | **A** Named message retry and streaming preserve the native draft and viewport. **I** bounds or layout |
 
 ## NumberInput migration
 
@@ -300,15 +307,17 @@ The separate `settings_forms` quantity check stays active.
 | [`steps_change_at_one_without_rounding_drift`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L147) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Steps change at one without rounding drift |
 | [`quantity_preview_keeps_its_value_until_reset_at_both_widths`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L167) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Quantity preview keeps its value until reset. **I** Field geometry at two widths |
 
-## owned_outcomes
+## Owned outcomes
+
+The [migration record](owned-outcomes.md) maps the retired checks below to their current coverage.
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`owned_panel_outcomes_and_resets_hold_locally_and_on_the_server`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L509) | [68](../../stories/68-data-table/STORY.md), [92](../../stories/92-empty/STORY.md), [59](../../stories/59-list/STORY.md), [14](../../stories/14-pagination/STORY.md), [63](../../stories/63-scrollbar/STORY.md), [67](../../stories/67-table/STORY.md), [70](../../stories/70-tree/STORY.md), [60](../../stories/60-virtual-list/STORY.md), [75](../../stories/75-alert/STORY.md), [76](../../stories/76-alert-dialog/STORY.md), [79](../../stories/79-dialog/STORY.md), [81](../../stories/81-hover-card/STORY.md), [84](../../stories/84-notification/STORY.md), [85](../../stories/85-popover/STORY.md), [86](../../stories/86-progress/STORY.md), [87](../../stories/87-sheet/STORY.md), [88](../../stories/88-shimmer/STORY.md), [89](../../stories/89-skeleton/STORY.md), [90](../../stories/90-spinner/STORY.md), [91](../../stories/91-tooltip/STORY.md), [77](../../stories/77-attachment/STORY.md), [78](../../stories/78-bubble/STORY.md), [46](../../stories/46-clipboard/STORY.md), [80](../../stories/80-diff/STORY.md), [34](../../stories/34-editor-diff/STORY.md), [33](../../stories/33-editor/STORY.md), [82](../../stories/82-message/STORY.md), [83](../../stories/83-message-scroller/STORY.md) | Both | **A** Panel outcomes and reset. **I** Named nodes, classes, action frames and disabled state |
-| [`nine_owned_workflow_outcomes_hold_locally_and_on_the_server`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L522) | [59](../../stories/59-list/STORY.md), [60](../../stories/60-virtual-list/STORY.md), [70](../../stories/70-tree/STORY.md), [76](../../stories/76-alert-dialog/STORY.md), [79](../../stories/79-dialog/STORY.md), [84](../../stories/84-notification/STORY.md), [77](../../stories/77-attachment/STORY.md), [82](../../stories/82-message/STORY.md) | Both | **A** Selection retention, interruption, and attachment results. **I** Apply action frames and inspect named nodes |
-| [`story_category_has_descriptions_and_survives_back_in_both_modes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L536) | [108](../../stories/108-shell/STORY.md) | Both | **A** Descriptions and category filters survive Back. **I** Apply action frames and inspect named cards |
-| [`gallery_share_opens_the_sample_dialog_in_both_modes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L563) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Show file size and close on Cancel. **I** Apply action frames and inspect named nodes |
-| [`share_dialog_fits_the_viewport_and_restores_the_opener`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L578) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Close or Escape restores the opener and discards the access edit. **I** Measured widths, positions and hit targets |
+| [`owned_panel_outcomes_and_resets_hold_locally_and_on_the_server`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L509) | [68](../../stories/68-data-table/STORY.md), [92](../../stories/92-empty/STORY.md), [59](../../stories/59-list/STORY.md), [14](../../stories/14-pagination/STORY.md), [63](../../stories/63-scrollbar/STORY.md), [67](../../stories/67-table/STORY.md), [70](../../stories/70-tree/STORY.md), [60](../../stories/60-virtual-list/STORY.md), [75](../../stories/75-alert/STORY.md), [76](../../stories/76-alert-dialog/STORY.md), [79](../../stories/79-dialog/STORY.md), [81](../../stories/81-hover-card/STORY.md), [84](../../stories/84-notification/STORY.md), [85](../../stories/85-popover/STORY.md), [86](../../stories/86-progress/STORY.md), [87](../../stories/87-sheet/STORY.md), [88](../../stories/88-shimmer/STORY.md), [89](../../stories/89-skeleton/STORY.md), [90](../../stories/90-spinner/STORY.md), [91](../../stories/91-tooltip/STORY.md), [77](../../stories/77-attachment/STORY.md), [78](../../stories/78-bubble/STORY.md), [46](../../stories/46-clipboard/STORY.md), [80](../../stories/80-diff/STORY.md), [34](../../stories/34-editor-diff/STORY.md), [33](../../stories/33-editor/STORY.md), [82](../../stories/82-message/STORY.md), [83](../../stories/83-message-scroller/STORY.md) | Both | **A** Panel outcomes and reset. **I** Named nodes, classes, action frames and disabled state |
+| [`nine_owned_workflow_outcomes_hold_locally_and_on_the_server`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L522) | [59](../../stories/59-list/STORY.md), [60](../../stories/60-virtual-list/STORY.md), [70](../../stories/70-tree/STORY.md), [76](../../stories/76-alert-dialog/STORY.md), [79](../../stories/79-dialog/STORY.md), [84](../../stories/84-notification/STORY.md), [77](../../stories/77-attachment/STORY.md), [82](../../stories/82-message/STORY.md) | Both | **A** Selection retention, interruption, and attachment results. **I** Apply action frames and inspect named nodes |
+| [`story_category_has_descriptions_and_survives_back_in_both_modes`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L536) | [108](../../stories/108-shell/STORY.md) | Both | **A** Descriptions and category filters survive Back. **I** Apply action frames and inspect named cards |
+| [`gallery_share_opens_the_sample_dialog_in_both_modes`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L563) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Show file size and close on Cancel. **I** Apply action frames and inspect named nodes |
+| [`share_dialog_fits_the_viewport_and_restores_the_opener`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L578) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Close or Escape restores the opener and discards the access edit. **I** Measured widths, positions and hit targets |
 
 ## popover_review
 

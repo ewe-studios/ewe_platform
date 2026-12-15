@@ -380,3 +380,11 @@ Settings and forms coverage reviewed. All remaining original modules have propos
 ## 83 · active
 
 Reviewed default viewport correction and exact discovery. Start workflow verification.
+
+## 84 · active
+
+Independent findings reviewed. Correct indexes after routes. Preserve frame scope and begin Chromium language isolation.
+
+## 85 · active
+
+Reviewed frame classification and preserved Share focus. Verify final route modules with parity corrections.
