@@ -113,7 +113,7 @@ cargo test --locked -j 2 -p component_explorer --test desktop_headless --feature
 | --- | --- | --- |
 | Before retirement | All 48 originals and 624 replacements pass. Discovery lists 3,528 tests. | 1702.52 |
 | Changed observations | All 664 executions fail at the intended assertion. | 1867.27 |
-| After retirement | Discovery lists 3,480 tests and drops only the 48 originals. The 624-case rerun is in progress. | In progress |
+| After retirement | All 624 replacements pass. Discovery lists 3,480 tests and drops only the 48 originals. | 1061.41 |
 
 The runner selects exact names. Each process runs one test at a time.
 The controlled observations and final run use up to eight test processes.

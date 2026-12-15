@@ -408,3 +408,7 @@ Check the direct route with a focused regression. Keep the Apple layout issue se
 ## 90 · active
 
 Verified direct route and current defaults. Continue clean desktop rerun.
+
+## 91 · active
+
+Confirmed 600 shared cases and 24 integration checks after retirement. Continue Apple host verification.

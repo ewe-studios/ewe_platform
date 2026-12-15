@@ -794,7 +794,7 @@ The [catalog layout stall](https://github.com/ewe-studios/ewe_platform/issues/25
 
 The Mac verifies 48 original tests and 624 replacements in one build.
 All 664 probes fail at the assertion for the changed result.
-The final build discovers 3,480 tests. The 624 replacement tests are running after the original tests retire.
+The final build discovers 3,480 tests. All 624 replacements pass after the original tests retire.
 See the [Sample route](checks/explorer-test-migration/sample-routes.md) and [Settings and Forms](checks/explorer-test-migration/settings-forms.md) records.
 
 The [independent inventory](checks/explorer-test-migration/review.md) distinguishes 142 frame checks from 3,214 simulated input cases and 124 integration checks.
@@ -809,3 +809,9 @@ The catalog layout stall and the Local fixture build prevent full verification.
 
 The [direct route test](checks/explorer-test-migration/direct-story-return.md) fails before the correction. Five integration checks pass after it.
 The Apple simulator still needs a fresh run.
+
+## Final desktop route verification
+
+All 600 shared route cases and 24 integration checks pass on Mac after retirement.
+The final executable lists 3,480 tests. The focused run takes 1,061.41 seconds.
+The signed Apple simulator now opens Missing Command after the return to Stories. The remaining Apple checks continue.

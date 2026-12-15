@@ -643,3 +643,8 @@ The signed Server route verifies the focused command separately from the catalog
 
 A direct language link starts in Stories. A normal catalog link starts in Components.
 The return action preserves the section and language of that document.
+
+## Separate discovery totals from execution totals
+
+Discovery checks the names that the test runner can execute. The last route run executes 624 of the 3,480 registered tests.
+The remaining tests need a full run to establish the total time for the desktop job.

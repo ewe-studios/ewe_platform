@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 429,
+  "revision": 435,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -2992,9 +2992,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Verify remaining 15 sample and 33 settings routes. Wait for workflow release. Check all links and module retirement.",
-      "status": "verifying",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -3189,6 +3189,64 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "apple_return_verify": {
+      "name": "apple_return_verify",
+      "record": "workers/apple_return_verify.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Recheck Apple direct story return after 3b988b055 and verify the seven signed Apple cases. Preserve original batches.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/apple_return_verify",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "apple_local_build": {
+      "name": "apple_local_build",
+      "record": "workers/apple_local_build.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Build current Apple Local fixture for Story 01. Resolve issue 2101 with an isolated path to the same shared cache. Coordinate simulator access.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/apple_local_build",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -3198,7 +3256,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 90,
+    "revision": 91,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -3233,9 +3291,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 201,
-    "last_event": 97,
-    "reviewed_through": 97,
+    "sequence": 204,
+    "last_event": 98,
+    "reviewed_through": 98,
     "remaining_work": "ready",
     "events": []
   }
