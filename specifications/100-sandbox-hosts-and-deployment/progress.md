@@ -2636,3 +2636,11 @@ The Apple Silicon operator passes 23 checks for storage, records, commands, enro
 All 12 image and release checks pass on the same Mac.
 The smaller native command build passes all four migration checks.
 The Linux guest build still compiles without the host operator.
+
+### Native listener shutdown
+
+[Issue #2520](https://github.com/ewe-studios/ewe_platform/issues/2520) tracks a race between the completion signal and listener shutdown.
+The server releases the listener before it reports completion.
+Dark Tower Linux passes five consecutive WireGuard checks with this change on top of `6b71efcbd`.
+The tests retain the original direct connection refusal check.
+Four isolated runs on the earlier master do not reproduce the timing issue.

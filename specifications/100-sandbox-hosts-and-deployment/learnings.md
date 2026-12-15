@@ -1757,3 +1757,9 @@ Passing the host path again adds the same directory twice and prevents workload 
 The registry records the identity and both canonical directories before the manager writes the directory bindings.
 A pending record permits recovery for that exact pair. A complete record requires both directory bindings.
 An older enrollment can have its own trusted identity. Replacing that identity can break existing client registrations.
+
+### Native listener lifetime
+
+The background task owns the listener while it sends the completion signal.
+A waiting task can resume before the background task releases the listener.
+Release the listener first so a successful wait also confirms that the listener is closed.
