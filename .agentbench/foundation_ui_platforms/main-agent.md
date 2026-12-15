@@ -92,3 +92,7 @@ The owner puts all existing Explorer tests before component changes. Prepare ten
 ## 11 · active
 
 The coordinator verifies 19 manifest entries and all worker record paths. The separate pull request contains only the tools and Foundation workbench records under .agentbench. The test correction plan awaits approval.
+
+## 12 · active
+
+Issue #2498 blocks the desktop run. The shared test support assignment starts with panel-description after plan approval. Pull request #2496 contains only .agentbench. Pull request #2476 carries the plan. No implementation approval yet.
