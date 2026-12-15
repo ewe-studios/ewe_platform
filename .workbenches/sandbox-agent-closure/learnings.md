@@ -15,6 +15,7 @@ Check the container inventory by the run identifier after disposal.
 Workerd 4.170.0 can insert a hash before the fixture name. A filter that expects the short prefix misses those names.
 The fallback checks the full run name, container role and image before removal.
 Two tests verify both Workerd name formats and reject resources from other runs.
+A process number can repeat. A random suffix separates the image tags, guest names and proxy names for each run.
 The Kiri fixture confirms cleanup of the run inventory. [#2329](https://github.com/ewe-studios/ewe_platform/issues/2329)
 The pinned macOS WebAssembly linker needs its installed LLVM library in the library search path.
 A test-local linker launcher sets that path without changing the Rust installation or shared compiler cache.

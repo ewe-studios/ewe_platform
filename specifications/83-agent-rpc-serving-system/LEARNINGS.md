@@ -1,5 +1,12 @@
 # LEARNINGS — Agent RPC
 
+## Local Worker cleanup
+
+A process number can select a proxy from an earlier run.
+The regression for #2329 reproduced that match with a saved proxy row.
+Match the complete run identifier, including the random suffix, before removing a guest or proxy.
+Use that same identifier in each temporary image tag.
+
 ## Model secret reference parser
 
 The native service and Worker use the same model configuration type.

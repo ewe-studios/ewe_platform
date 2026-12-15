@@ -700,7 +700,9 @@ Explicit cancellation cleans the pending sandbox and preserves the independent s
 A third run checks the caller-owned path. Closing its response during preparation stops its container.
 All three passing runs leave zero containers and image tags for their test identifiers.
 The proxy removal guard matches run-owned names with and without a Workerd hash.
-Two Node.js regression tests pass. The Kiri fixture on Apple Silicon leaves zero containers and tags for its run.
+The earlier Kiri run on Apple Silicon left zero containers and tags.
+The updated fixture adds a random suffix for each run. Three Node.js tests pass, including repeated process numbers.
+The updated fixture passes the syntax check. Its live Kiri run remains open.
 [#2329](https://github.com/ewe-studios/ewe_platform/issues/2329)
 See [the local user guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
 
