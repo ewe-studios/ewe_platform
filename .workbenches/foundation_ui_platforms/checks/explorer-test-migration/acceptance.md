@@ -87,6 +87,14 @@ Each scenario runs at 1320 and 640 pixels in both Local and in-process Server mo
 
 [NumberInput scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/number_input/spec.rs
 
+## Simulated desktop Date Picker cases
+
+| Source | Numbered story | Observations and related evidence |
+| --- | --- | --- |
+| [Date Picker scenarios] | 38 Date Picker, with 37 Calendar and 39 TimeField examples | Sixty-two cases run per mode. Check partial ranges, presets, disabled days, time changes, birthday limits, sizes and navigation. See the [migration record](date-picker.md). |
+
+[Date Picker scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/date_picker/spec.rs
+
 ## Shared desktop control cases
 
 The [shared control target] uses one specification per row.

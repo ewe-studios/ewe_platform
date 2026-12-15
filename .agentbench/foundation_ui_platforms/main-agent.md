@@ -284,3 +284,11 @@ Tree passes static review. Complete NumberInput and DatePicker runtime verificat
 ## 59 · active
 
 NumberInput passes the shared and renderer checks. Continue DatePicker and Tree. The inventory contains 150 remaining tests.
+
+## 60 · active
+
+Calendar static coverage maps all eleven cases. Verify the replacements after DatePicker and Tree. Correct the dated source link without changing the approved example.
+
+## 61 · active
+
+DatePicker passes all replacement checks. The 143 remaining original tests include 91 mixed cases. Continue with Tree and Calendar.

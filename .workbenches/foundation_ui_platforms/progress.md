@@ -664,3 +664,11 @@ Each scenario runs once in each delivery mode. All 107 checks pass together on M
 The tests reject all 110 incorrect observations. All 100 replacements pass after removal of the originals.
 The separate quantity limit case also passes. The desktop runner lists 1,213 tests.
 The inventory has 150 original tests left. Of these, 94 combine user outcomes and integration checks.
+
+## DatePicker checks
+
+The [DatePicker checks](checks/explorer-test-migration/date-picker.md) replace seven original tests with 62 shared scenarios and three renderer checks.
+All 134 tests pass together on Mac. All 124 shared cases reject an incorrect observation.
+The three renderer checks detect incorrect results in each delivery mode.
+All 127 replacements and the separate settings form case pass after removal of the originals.
+The desktop runner lists 1,333 tests. The inventory has 143 original tests left, including 91 mixed cases.

@@ -528,3 +528,9 @@ Each named action uses the preceding steps as setup. The shared example states t
 The desktop driver handles window sizes, redraws and pointer positions.
 For a disabled control, the driver captures the pointer target before it tries to focus the control.
 This preserves the original click position even if the focus attempt changes the layout.
+
+## Distinguish a date draft from the confirmed value
+
+The first endpoint changes the draft. The committed value stays unchanged until confirmation.
+The DatePicker scenarios check the draft, the availability of Confirm and the result after Escape separately.
+The renderer checks the accessible selection for the dates in the open calendar.

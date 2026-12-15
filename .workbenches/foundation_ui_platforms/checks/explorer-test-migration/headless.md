@@ -2,9 +2,9 @@
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
 It now has 162 linked rows.
-Of these, 150 rows remain pending and twelve completed rows stay for traceability.
-Of the pending rows, 94 are mixed user outcome and integration evidence.
-The completed rows cover two Chart style checks, invalid DataTable export, Button detail, EditorDiff detail and seven NumberInput checks.
+Of these, 143 rows remain pending and nineteen completed rows stay for traceability.
+Of the pending rows, 91 are mixed user outcome and integration evidence.
+The completed rows cover two Chart style checks, invalid DataTable export, Button detail, EditorDiff detail, seven NumberInput checks, and seven Date Picker checks.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
@@ -28,7 +28,8 @@ The desktop target discovered 1,006 tests after the three completed moves and th
 The desktop target discovered 1,024 tests after the Rating and Pagination migrations.
 The desktop target discovered 1,072 tests after the Image migration.
 The desktop target discovered 1,120 tests after the Button and EditorDiff detail migrations.
-The desktop target discovers 1,213 tests after the NumberInput migration.
+The desktop target discovered 1,213 tests after the NumberInput migration.
+The desktop target discovers 1,333 tests after the Date Picker migration.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -123,15 +124,15 @@ It runs the simulated desktop integration tests in a separate module.
 
 ## datepicker_review
 
-| Test | Story | Mode | Assertion groups |
+| Original test | Story | Mode | Verification record |
 | --- | --- | --- | --- |
-| [`partial_range_preserves_the_committed_value_and_other_pickers`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L50) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Partial range preserves the committed value and other pickers. **I** rendered accessibility attributes |
-| [`presets_and_clear_work_for_single_and_both_range_pickers`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L100) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Presets and clear work for single and both range pickers |
-| [`disabled_days_reject_input_without_changes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L144) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Disabled days reject input without changes. **I** rendered accessibility attributes |
-| [`date_and_time_editors_apply_changes_independently`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L182) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Date and time editors apply changes independently |
-| [`birthday_limits_apply_to_typed_dates`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L218) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Birthday limits apply to typed dates |
-| [`sizes_preserve_custom_picker_focus_and_value`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L248) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Sizes preserve custom picker focus and value. **I** bounds or layout |
-| [`preview_range_survives_navigation`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L278) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Preview range survives navigation |
+| [`partial_range_preserves_the_committed_value_and_other_pickers`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L50) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Partial range preserves the committed value and other pickers. The renderer checks the accessible button state. |
+| [`presets_and_clear_work_for_single_and_both_range_pickers`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L100) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Presets and clear work for single and both range pickers. |
+| [`disabled_days_reject_input_without_changes`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L144) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Disabled days reject input without changes. The renderer checks the accessible button state. |
+| [`date_and_time_editors_apply_changes_independently`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L182) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Date and time editors apply changes independently. |
+| [`birthday_limits_apply_to_typed_dates`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L218) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Birthday limits apply to typed dates. |
+| [`sizes_preserve_custom_picker_focus_and_value`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L248) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Sizes preserve custom picker focus and value. The renderer checks opener heights at both widths. |
+| [`preview_range_survives_navigation`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L278) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Preview range survives navigation. |
 
 ## desktop_review_details
 
