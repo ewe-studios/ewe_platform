@@ -1572,3 +1572,41 @@ The active workload keeps the owner after the temporary receipt expires.
 The replacement checks the previous workload's owner before selecting a new route.
 
 [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+
+## Native acceptance review on 15 December 2026
+
+The current Dark Tower tests check host identity after restart and reject an ambiguous saved name.
+The installed two-host proof checks guest markers before and after the ambiguous command.
+Together they cover the named routing cases in Feature 03.
+The WireGuard fixtures exercise the saved identity in both local transport modes.
+They cannot establish inbound reachability from a second network.
+
+The project authority fix passes a native Windows rerun.
+A current package test must still use the released executable on a physical Windows client.
+The Linux fixture results do not replace that check.
+
+The EweStore build mount remains available when the home filesystem is full.
+The isolated lane uses its own source, temporary files, and build output.
+
+## Distinct local Cloudflare projects with one workload name
+
+Separate project indexes let both owners activate the same name.
+A name lookup returns the sandbox from its own project. The access assertion also binds the owner to that sandbox.
+The test checks the reply after a denied stop to verify the other subject did not change the service.
+
+## Match the Rust Worker recipe to the preview operator
+
+The native Worker builder requires the version of the Cloudflare deployment crate in the operator.
+The current preview uses version `0.3.0`. The earlier guide used version `0.2.5`, which the current builder rejects.
+Use the operator's bundled version when you prepare the Rust source directory.
+
+[#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
+
+## Bound the Windows package proof
+
+The version 0.0.10 Windows rehearsal artifact passes a native client workflow in the existing Dark Tower guest.
+A guest loopback Secure Shell (SSH) forward provides the route to the isolated Linux control plane.
+The route supports signed enrollment and an authenticated request from a fresh Windows process.
+The result verifies the Windows operator in a virtual machine. The physical Windows client check remains open.
+A router mapping and a client-side send do not establish delivery to the target listener.
+The previous offsite capture ends before a WireGuard peer handshake can start at Tower.

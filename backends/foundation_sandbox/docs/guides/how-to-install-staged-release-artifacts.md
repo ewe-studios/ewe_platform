@@ -107,36 +107,71 @@ This cache only supplies the test fixture. It is separate from the installer and
 ## Rehearse a preset release
 
 The release workflow builds the agent Worker archive from `infrastructure/sandbox_worker`.
-It uses the Wrangler and worker-build versions in `ci/sandbox.toml`.
-It runs `wrangler deploy --dry-run` with `wrangler.preset.toml`.
-The `sandbox-worker-archive` task packages the result as `agent-rpc-worker.tar.gz`.
-The same task writes the stable checksum sidecar.
+It uses the pinned Wrangler and worker-build versions in `ci/sandbox.toml`.
+It runs `wrangler deploy --dry-run --outfile` with `wrangler.preset.toml`.
+The `sandbox-worker-archive` task packages that code as `agent-rpc-worker.tar.gz`.
+It writes a checksum sidecar for the archive.
 
-The external preset producer supplies one artifact named `sandbox-preset-inputs`.
-Put the Firecracker and libkrun agent rows in `presets.json`.
-Put the guest disk archives and their checksum files in `archives/`.
-Omit the kernel archives. The release uses its own kernels.
-Each registry image reference includes its manifest digest.
+The **Release binaries** workflow builds the Worker container image without registry credentials.
+It saves the image as a private, short-lived workflow artifact.
+An isolated job pushes the image only for an `agent_sandbox-v*` tag.
+The job uses the protected `sandbox-image-push` environment.
+GitHub requires owner review before that job receives its temporary registry login.
+The job pushes only to the configured `agent-rpc-worker` repository.
+It records the digest returned by the push command.
+It does not deploy a Worker or call the Cloudflare account API.
 
-The `sandbox-preset-manifest` task adds the release kernels, the Docker rows, and the Worker row.
-It rejects an empty or digest-free image reference.
-The catalog task then verifies every archive and writes the version 6 catalog.
-Set these repository variables, or enter them on a manual run:
+The same workflow builds both Linux architectures and four guest disks.
+The assembly job combines the image digests, disks, kernels, checksums, and Worker archive.
+It writes the version 6 catalog only after every required producer succeeds.
+Intermediate image and disk artifacts stay private.
 
-- `SANDBOX_PRESET_DOCKER_IMAGE`: the digest-pinned Docker image for `agent_rpc`.
-- `SANDBOX_PRESET_WORKER_IMAGE`: the digest-pinned Worker container image.
-- `SANDBOX_PRESET_RUN`: the producer run identifier, for a tag release.
+A stable Sandbox tag needs these repository settings:
 
-Start the **Release binaries** workflow manually. Select `sandbox_only`.
-Enter the producer run identifier in `sandbox_preset_run`.
-The workflow reads the artifact from this repository and checks the complete inventory before installation.
-A manual run stores its outputs as workflow artifacts.
-A stable Sandbox tag requires all three repository variables.
-The proof verifies a signed copy of the complete inventory.
-It compares the catalog in the clean installation cache with the release asset.
-The tagged operator uses the catalog for its own release tag during runtime setup.
-The release also includes `sandbox-named-host-slave-examples.tar.gz`.
-The archive has the verified registration and local creation guides.
+- `SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY`: a private Docker Hub repository.
+- `SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY`: `registry.cloudflare.com/<32-hex-account-id>/agent-rpc-worker`.
+- `DOCKERHUB_EWESTUDIO_TOKEN`: the separate Docker Hub repository token.
+- `CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL`: a temporary registry login in the `sandbox-image-push` environment.
+
+The owner requests only the `push` permission for the Cloudflare managed registry.
+The owner requests a lifetime of 129600 minutes (90 days).
+The helper checks the documented account and registry host fields.
+It checks login at the fixed registry root over HTTPS and rejects redirects.
+This check confirms login only. It does not confirm push access or provider expiry.
+The helper keeps the password opaque and sets a local deadline from request time.
+Only the approved release upload tests push access.
+The helper streams the credential to the protected environment without writing it to a file.
+It rejects another host, a failed login, or a mismatched response.
+Set `CLOUDFLARE_ACCOUNT_ID` to the approved 32-character account identifier.
+Run these commands on the owner's local machine before the tag release:
+
+```sh
+read -r -s -p 'Cloudflare account token: ' api_token
+printf '\n'
+trap 'unset api_token' EXIT
+printf '%s\n' "$api_token" | python3 ci/issue_cloudflare_registry_push_credential.py \
+  --account-id "$CLOUDFLARE_ACCOUNT_ID" --expiration-minutes 129600
+```
+
+The helper stores only the temporary registry login in `sandbox-image-push`.
+The owner starts the tag release within the local 90-day deadline.
+GitHub runs the image build on Ubuntu 24.04 and requires owner review before the push.
+The owner must approve that job before the recorded local deadline.
+Do not add a Cloudflare account token, deployment token, or local administrator credential.
+
+One local staging upload completed on 14 December 2026.
+The image used source `570a25b7c9dec17cfca52b58b7384f33ff431dbd` and tag `staging-2321-570a25b7c9de-20261214`.
+The registry returned digest `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
+The protected environment holds a temporary login with a local deadline of 14 March 2027.
+This staging upload did not create a release or deploy a Worker. The version 6 catalog still needs verification.
+
+A manual branch run can build and inspect packages without registry credentials.
+It does not push an image or create a version 6 catalog.
+The tagged job stops if the repository path is wrong, the credential is missing, its local deadline elapsed, or the push gives no digest.
+The workflow keeps the Worker code archive separate from the container image.
+
+The draft release stays private until an owner approves publication.
+Do not install or publish an asset from a draft release.
 
 ### Install the signed preview package
 

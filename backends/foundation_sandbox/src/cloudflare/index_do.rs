@@ -127,6 +127,67 @@ impl SandboxIndexObject {
     pub async fn fetch(&self, mut request: worker::Request) -> worker::Result<worker::Response> {
         let path = request.path();
         let limit = self.limits.max_message_bytes;
+        if let Some(tail) = path.strip_prefix(super::CLASS_ROUTE_PREFIX) {
+            let id = match SandboxId::from_str(tail) {
+                Ok(id) => id,
+                Err(error) => return self.error_response(&request, error),
+            };
+            let key = format!("alternate:{id}");
+            let storage = self.state.storage();
+            let keyed = format!("accepted-class:{id}");
+            let status = match request.method() {
+                worker::Method::Get => {
+                    let accepted = storage.get::<bool>(&keyed).await?;
+                    if accepted.unwrap_or(storage.get::<bool>(&key).await?.unwrap_or(false)) {
+                        204
+                    } else {
+                        404
+                    }
+                }
+                worker::Method::Put => {
+                    let _write = self.writes.lock().await;
+                    if let Some(value) = request.headers().get("ewe-create-class")? {
+                        let alternate = match value.as_str() {
+                            "SANDBOX" => false,
+                            "SANDBOX_ALTERNATE" => true,
+                            _ => return Ok(worker::Response::empty()?.with_status(400)),
+                        };
+                        let status = if let Some(saved) = storage.get::<bool>(&keyed).await? {
+                            if saved == alternate {
+                                204
+                            } else {
+                                409
+                            }
+                        } else if storage.get::<bool>(&key).await?.is_some()
+                            || storage
+                                .get::<SandboxInfo>(&format!("{RECORD_PREFIX}{id}"))
+                                .await?
+                                .is_some()
+                        {
+                            409
+                        } else {
+                            storage.put(&keyed, alternate).await?;
+                            204
+                        };
+                        return Ok(worker::Response::empty()?.with_status(status));
+                    }
+                    if storage.get::<bool>(&keyed).await?.is_some()
+                        || storage.get::<bool>(&key).await?.is_some()
+                        || storage
+                            .get::<SandboxInfo>(&format!("{RECORD_PREFIX}{id}"))
+                            .await?
+                            .is_some()
+                    {
+                        409
+                    } else {
+                        storage.put(&key, true).await?;
+                        204
+                    }
+                }
+                _ => 405,
+            };
+            return Ok(worker::Response::empty()?.with_status(status));
+        }
         if let Some(tail) = path.strip_prefix(INDEX_PREFIX) {
             let id = match SandboxId::from_str(tail) {
                 Ok(id) => id,
@@ -203,7 +264,18 @@ impl SandboxIndexObject {
             return self.workload_preflight(request).await;
         }
         if path == LIST_PATH {
-            let response = self.list().await?;
+            let mut response = self.list().await?;
+            if super::sandbox_do::personal_access(&self.env)
+                && !request
+                    .headers()
+                    .has(crate::shared::cloudflare::workload::WORKLOAD_OWNER_HEADER)?
+            {
+                response.sandboxes.retain(|sandbox| {
+                    !sandbox.labels.contains_key(
+                        crate::shared::cloudflare::accepted_create::ACCEPTED_CREATE_LABEL,
+                    )
+                });
+            }
             return worker::Response::from_json(&response);
         }
         self.error_response(

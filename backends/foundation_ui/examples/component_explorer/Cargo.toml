@@ -12,6 +12,7 @@ default = ["server"]
 server = ["dep:foundation_core", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime"]
 desktop = ["dep:foundation_core", "dep:foundation_netio", "dep:foundation_resources", "dep:gpui", "foundation_ui/gpui", "foundation_ui_native/desktop"]
 
+android-acceptance = ["server", "foundation_ui_native/tasks"]
 desktop-acceptance = ["desktop", "server", "foundation_ui_native/desktop-test-control", "foundation_ui_native/test-infrastructure"]
 desktop-headless-acceptance = ["desktop", "server", "foundation_ui_native/desktop-headless-tests"]
 
@@ -38,6 +39,7 @@ gpui = { workspace = true, optional = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 foundation_browser.workspace = true
+foundation_tasks.workspace = true
 foundation_core.workspace = true
 foundation_netio.workspace = true
 foundation_ui_native.workspace = true

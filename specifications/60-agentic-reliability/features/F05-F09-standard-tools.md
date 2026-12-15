@@ -46,10 +46,12 @@ Each tool is a `ToolImpl` (async `execute`), lives in
 
 ### F08 — `bash`
 
-- Args: `command` (required), optional `cwd`, `timeout_ms`.
-- Native: spawns via the platform shell, captures stdout/stderr/exit; enforces
-  a timeout. Uses `tracing`, never prints. wasm: unsupported error.
-- Returns `{stdout, stderr, exit_code}`.
+- Supply `command` and an optional `cwd` working directory.
+- The tool uses `sh` on Unix and `cmd.exe` on Windows. The browser returns an unsupported error.
+- The native executable installs `foundation_tasks::TaskEnv` and the effect environment in the execution context.
+- The tool reads the process runner and timer from that context.
+- When the deadline expires, the runner stops the selected process tree and waits for the exit status.
+- The result contains the exit code, standard output, and standard error. The host can set the deadline and output limit.
 
 ### F09 — Defaults wiring
 

@@ -86,6 +86,15 @@ The default image size is 4,096 MiB, so two default imports build eight GiB of d
 Use an explicit test capacity while keeping the blob retention assertions unchanged.
 See [issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228).
 
+## Keep image building async
+
+The sandbox importer previously drove the disk builder future with `futures::executor::block_on` inside a background job.
+The disk builder already sends its blocking filesystem preparation to `blocking::unblock`.
+Await its future through the import cancellation race instead of adding a second executor boundary.
+The cancellation race sets the builder token and waits for staged cleanup before it returns.
+The boundary test catches the synchronous drive, and the stalled-body test confirms import cancellation still cleans up.
+See [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260).
+
 Linux-only release staging must be compiled on Linux.
 macOS importer tests do not compile that conditional route.
 The release path previously called a removed reader helper.
@@ -99,3 +108,79 @@ It is suitable for file-tree parity checks but cannot boot commands such as `/bi
 Use `alpine-arm64.tar` for the Apple Silicon guest proof.
 Its imported image passes independent verification, boots with libkrun, and prints Alpine `3.22.8`.
 Remove the tagged image after the proof to keep the private test state small.
+
+## Keep portable build exports inside the selected context
+
+The file provider resolves relative paths from its working root.
+The output lock and exported files must use the build context path.
+Anchor `builds` to the context so relative and absolute contexts stay together.
+The CLI regression runs both forms with a provider rooted outside the context.
+
+## Configure the cached receipt read bound
+
+The receipt limit bounds reading, not receipt creation.
+Read at most one byte beyond the configured maximum to detect an oversized receipt.
+Use saturating addition after checked conversion so the read bound cannot overflow.
+An oversized receipt triggers a full disk verification.
+
+## Compare the fixed image across operating systems
+
+Candidate `1217d48b6` produces the same fixed-capacity image on Apple Silicon, Linux, and Windows.
+The 143-file archive produces a 268,435,456-byte disk with digest
+`5875cab984d20ff9c847a6f2ed95b6d5332e4ac38d01481d3aa70e1768468eac` on all three hosts.
+Linux `e2fsck` and the payload checker independently accept the Linux and Windows outputs.
+The Windows host uses the native ext4 reader because it has no `e2fsck` tool.
+
+The production Mac import path publishes the archive through `image import` and verifies it in 44.50 seconds.
+A second import finds the stored image in 14.32 seconds.
+This confirms the command path and its cache hit on the candidate.
+The same candidate boots Alpine 3.22.8 on both Mac and Linux.
+The source-built pre-Task 02 guest baseline includes the #1637 readiness repair and completes three imports.
+Its three runs take 99.527, 31.402, and 142.439 seconds with the unchanged five-second unpack call limit.
+Each output passes filesystem and payload checks.
+The older comparison binary fails three current runs but has unknown source provenance and earlier successful runs.
+Do not attribute that variable result to the repaired source or use it as the fixed baseline.
+The native builder comparison completes three runs.
+
+## Public reader and image-builder packages for #2288
+
+A local Cargo patch is not included when Cargo packages a dependent crate.
+The sandbox package needs the timestamp fix as a normal registry dependency.
+Publish a separately named fork and keep its Rust library name `ext4_view`.
+Include the upstream source revision, package digest, license files, and timestamp change in the published archive.
+The disk builder also needs a public 0.0.1 package because Cargo resolves optional dependencies in packaged features.
+The package consumer must resolve both registry dependencies without the workspace patch.
+
+The upstream superblock fixture uses Git Large File Storage (Git LFS).
+A direct source download can return a short pointer file instead of the 1024-byte fixture.
+Check its declared object hash before packaging and tests.
+The signed timestamp reader passes the negative fractional timestamp `-1.5` through a built image.
+
+## Verify the published packages on 15 December 2026
+
+The focused boundary test must use `--test mod boundary::blocking_only_at_boundaries -- --exact`.
+The exact master run passes one test, and the master Sandbox E2E run also passes.
+These results complete the #2260 master acceptance.
+
+A clean external Cargo project can compile both published disk crates without the workspace patch.
+This proves registry resolution and crate compilation for `foundation_diskimage` 0.0.1 and `foundation_ext4_view` 1.0.1.
+The exact-master packaged sandbox check also passes with the `images` feature after the Cargo cache is warm.
+This verifies the packaged crate against the published dependencies.
+Issue #2288 closes after this check and the signed timestamp regressions pass.
+
+The Windows comparison records a completed same-candidate proof on `1217d48b6`.
+Earlier progress lines that say the comparison remains open are stale.
+The proof does not include a separate Windows run on the later `ff0e58a2` master revision.
+
+## Linux Task 02 measurements on 15 December 2026
+
+The pre-Task 02 operator completes the 143-file import on Dark Tower with the existing five-second call limit.
+Fresh-store guest runs pass independent filesystem checks and all 143 payload digests.
+The instrumented runs record peak memory, physical temporary allocation, and device writes.
+The matched native-builder runs produce the same digest on each run and match the cross-platform output.
+The comparison shows that the native path is faster and uses less temporary allocation on this fixture.
+Guest-path elapsed time varies widely between runs; report each run and the median.
+
+Linux cgroup version 2 rejects a process placed into a cgroup after subtree controllers are enabled there.
+Use an empty parent cgroup for controller activation and a child cgroup for the measured process.
+Fail the measurement if the process cannot enter the child cgroup.

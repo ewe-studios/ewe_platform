@@ -206,6 +206,7 @@ impl ImageStore {
     }
 
     /// Reserves a private path for a diskimage build.
+    #[cfg(feature = "images")]
     pub(crate) async fn create_builder_output(
         &self,
     ) -> SandboxResult<(

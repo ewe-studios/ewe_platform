@@ -25,6 +25,8 @@ type Nodes = BTreeMap<String, Bounds>;
 pub struct NamedElement {
     /// Text reported by the element, including empty text.
     pub text: String,
+    /// Whether the named control has keyboard focus in this report.
+    pub focused: bool,
     /// Left, top, right and bottom edges in screen pixels.
     pub bounds: [i32; 4],
 }
@@ -275,17 +277,7 @@ impl ApplicationSession {
     /// # Errors
     /// Returns observation or input errors.
     pub async fn tap_named(&self, name: &str) -> TaskResult {
-        let observed = self.observe_named(&[name], None).await?;
-        let [left, top, right, bottom] = observed.elements[name].bounds;
-        self.screen()
-            .shell(&[
-                "input",
-                "tap",
-                &i32::midpoint(left, right).to_string(),
-                &i32::midpoint(top, bottom).to_string(),
-            ])
-            .await?;
-        Ok(())
+        self.screen().tap_named(&self.report, name).await
     }
 
     /// Observe named elements and their screenshot until a measurement is available.
@@ -473,6 +465,7 @@ fn nodes(xml: &[u8], package: &str) -> Result<ScreenReport, TaskError> {
                             .entry(name.into())
                             .or_insert_with(|| NamedElement {
                                 text: text.into(),
+                                focused: attr("focused") == "true",
                                 bounds: rect,
                             });
                     }
@@ -956,6 +949,23 @@ impl<'a, Device: ScreenDevice> Screen<'a, Device> {
             (Err(error), _) | (_, Err(error)) => Err(error),
         }
     }
+    /// Tap a named control in the selected application's focused window.
+    ///
+    /// # Errors
+    /// Returns observation or input errors.
+    pub async fn tap_named(&self, report_path: &str, name: &str) -> TaskResult {
+        let observed = self.observe_named(report_path, &[name], None).await?;
+        let [left, top, right, bottom] = observed.elements[name].bounds;
+        self.shell(&[
+            "input",
+            "tap",
+            &i32::midpoint(left, right).to_string(),
+            &i32::midpoint(top, bottom).to_string(),
+        ])
+        .await?;
+        Ok(())
+    }
+
     /// Tap the center of a visible control.
     ///
     /// # Errors

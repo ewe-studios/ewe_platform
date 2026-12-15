@@ -488,14 +488,253 @@ struct Inner {
     id: SandboxId,
     /// Runs the slave `Info` and `Prepare` calls on this host coroutine.
     probe: Arc<crate::shared::control::HostSlaveProbe>,
-    restored: AtomicBool,
+    restored: futures::lock::Mutex<bool>,
     last_stop_reason: std::sync::Mutex<Option<StopReason>>,
     create_cancel: std::sync::Mutex<Option<CancelSignal>>,
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    accepted_create: super::accepted_create::AcceptedCreateSlot,
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    accepted_start: futures::lock::Mutex<()>,
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    accepted_running: AtomicBool,
+}
+
+#[cfg(any(target_family = "wasm", feature = "testing"))]
+struct AcceptedLaunchGuard(Arc<Inner>);
+
+#[cfg(any(target_family = "wasm", feature = "testing"))]
+impl Drop for AcceptedLaunchGuard {
+    fn drop(&mut self) {
+        self.0.accepted_running.store(false, Ordering::SeqCst);
+    }
 }
 
 /// The control plane of one Durable Object.
 pub struct DoControlPlane {
     inner: Arc<Inner>,
+}
+
+#[cfg(any(target_family = "wasm", feature = "testing"))]
+pub(crate) struct AcceptedCreateCall {
+    pub(crate) control: Arc<DoControlPlane>,
+    pub(crate) owner: super::workload::WorkloadOwner,
+    pub(crate) scope: super::accepted_create::CreateScope,
+    pub(crate) request_digest: [u8; 32],
+}
+
+#[cfg(any(target_family = "wasm", feature = "testing"))]
+impl AcceptedCreateCall {
+    pub(crate) async fn start(
+        &self,
+        limits: SandboxLimits,
+        mut spec: crate::shared::spec::SandboxSpec,
+        observer: &foundation_connectrpc::RpcCtx,
+    ) -> SandboxResult<()> {
+        use super::accepted_create::CreateReservation;
+        use crate::shared::rpc::messages::CreateEvent;
+        use futures::future::{select, Either};
+
+        let inner = &self.control.inner;
+        let _start = inner.accepted_start.lock().await;
+        let spawn = inner
+            .host
+            .host_spawn
+            .as_ref()
+            .ok_or(SandboxError::HostNotConfigured)?;
+        if observer.is_canceled() {
+            return Err(SandboxError::StreamLost.into());
+        }
+        let move_to_host = inner
+            .accepted_create
+            .reserve(&self.owner, self.scope.digest(), self.request_digest)
+            .await?;
+        if move_to_host == CreateReservation::Start {
+            let operation = CancelSignal::default();
+            if let Err(error) = self.control.arm_create_expiry(operation.clone()).await {
+                inner.accepted_create.finish(&self.owner, false).await?;
+                return Err(error);
+            }
+            if observer.is_canceled() {
+                inner
+                    .accepted_create
+                    .abandon(&self.owner, self.scope.digest())
+                    .await?;
+                return Err(SandboxError::StreamLost.into());
+            }
+            let control = self.control.clone();
+            let owner = self.owner.clone();
+            spec.labels.insert(
+                super::accepted_create::ACCEPTED_CREATE_LABEL.into(),
+                String::new(),
+            );
+            inner.accepted_running.store(true, Ordering::SeqCst);
+            let active = AcceptedLaunchGuard(Arc::clone(inner));
+            let registered = spawn.try_spawn(Box::pin(async move {
+                let _active = active;
+                let inner = &control.inner;
+                let launch = async {
+                    let service = ControlService::new(control.sandboxes(), limits);
+                    let mut events = service.prepare_create(spec, None).await
+                        .map_err(|error| SandboxError::from_connect(error.current_context()))?;
+                    while let Some(event) = events.next().await {
+                        inner.host.record_writer.flush().await?;
+                        if matches!(event.map_err(|error| SandboxError::from_connect(error.current_context()))?, CreateEvent::Created(_)) {
+                            return Ok::<_, ErrorTrace<SandboxError>>(());
+                        }
+                    }
+                    Err(SandboxError::StreamLost.into())
+                };
+                let result = match select(Box::pin(operation.cancelled()), Box::pin(launch)).await {
+                    Either::Right((result, _)) => result,
+                    Either::Left(((), launch)) => {
+                        drop(launch);
+                        Err(SandboxError::StreamLost.into())
+                    }
+                };
+                let ready = result.is_ok();
+                let persisted = match result {
+                    Ok(()) => inner.accepted_create.finish(&owner, true).await,
+                    Err(error) => inner.accepted_create.fail(&owner, error.current_context()).await,
+                };
+                match persisted {
+                    Ok(true) if ready => {}
+                    Ok(_) => {
+                        if ready {
+                            if let Err(error) = inner.manager.kill(inner.id.clone()).await {
+                                if !matches!(error.current_context(), SandboxError::NotFound { .. }) {
+                                    tracing::warn!(%error, "cannot stop a creation that completed after cancellation");
+                                    return;
+                                }
+                            }
+                        }
+                        inner.manager.discard(&inner.id).await;
+                        if let Err(error) = inner.host.record_writer.flush().await {
+                            tracing::warn!(%error, "cannot save accepted creation cleanup");
+                        }
+                        if let Err(error) = inner.host.index.remove(&inner.id).await {
+                            tracing::warn!(%error, "cannot remove a failed accepted creation from the index");
+                        }
+                        if let Err(error) = inner.accepted_create.complete_cancellation(&owner).await {
+                            tracing::warn!(%error, "cannot save the accepted creation cleanup result");
+                        }
+                    }
+                    Err(error) => tracing::warn!(%error, "cannot save the accepted creation result"),
+                }
+            }));
+            if let Err(error) = registered {
+                inner.accepted_create.finish(&self.owner, false).await?;
+                return Err(error);
+            }
+        } else {
+            self.control.recover_or_retry().await?;
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn observe(
+        &self,
+        observer: foundation_connectrpc::RpcCtx,
+    ) -> SandboxResult<crate::shared::rpc::messages::SandboxInfo> {
+        use super::accepted_create::AcceptedCreatePhase;
+        use futures::future::{select, Either};
+
+        let inner = &self.control.inner;
+        let manager = inner.manager.inner();
+        let limits = &manager.config.limits;
+        let interval = if limits.create_heartbeat_interval.is_zero() {
+            inner.host.config.stream_max_duration
+        } else {
+            limits.create_heartbeat_interval
+        };
+        loop {
+            match inner.accepted_create.phase(&self.owner).await? {
+                Some(AcceptedCreatePhase::Ready) => {
+                    return Ok(self.control.sandboxes().get(inner.id.clone()).await?.info())
+                }
+                Some(AcceptedCreatePhase::Cancelled) => return Err(SandboxError::StreamLost.into()),
+                Some(AcceptedCreatePhase::Failed) => {
+                    let kind = inner.accepted_create.failure_kind(&self.owner).await?;
+                    return Err(SandboxError::Io {
+                        op: "launch accepted sandbox".into(),
+                        message: kind.unwrap_or_else(|| "creation failed before launch".into()),
+                    }
+                    .into());
+                }
+                None => {
+                    return Err(SandboxError::NotFound {
+                        what: "accepted creation".into(),
+                    }
+                    .into())
+                }
+                Some(AcceptedCreatePhase::Pending | AcceptedCreatePhase::Cancelling) => {}
+            }
+            match select(
+                Box::pin(wait_until(inner.ctx.clock().now() + interval, &inner.ctx)),
+                Box::pin(observer.cancelled()),
+            )
+            .await
+            {
+                Either::Left((result, _)) => result?,
+                Either::Right(((), _)) => return Err(SandboxError::StreamLost.into()),
+            }
+        }
+    }
+}
+
+#[cfg(target_family = "wasm")]
+pub(crate) struct AcceptedKillCall {
+    control: Arc<DoControlPlane>,
+    owner: super::workload::WorkloadOwner,
+}
+
+#[cfg(target_family = "wasm")]
+impl AcceptedKillCall {
+    pub(crate) async fn terminate_pending(
+        &self,
+        id: &SandboxId,
+        observer: &foundation_connectrpc::RpcCtx,
+    ) -> SandboxResult<Option<crate::shared::control::ExitReport>> {
+        use super::accepted_create::AcceptedCreatePhase;
+        use crate::shared::control::ExitReport;
+
+        let inner = &self.control.inner;
+        if id != &inner.id {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        self.control.cancel_accepted_create(&self.owner).await?;
+        loop {
+            match inner.accepted_create.phase(&self.owner).await? {
+                Some(AcceptedCreatePhase::Cancelled) => {
+                    return Ok(Some(ExitReport {
+                        substrate_exit_code: None,
+                        killed: true,
+                    }))
+                }
+                Some(AcceptedCreatePhase::Cancelling) => {}
+                _ => return Ok(None),
+            }
+            let interval = inner
+                .manager
+                .inner()
+                .config
+                .limits
+                .create_heartbeat_interval;
+            let interval = if interval.is_zero() {
+                inner.host.config.stream_max_duration
+            } else {
+                interval
+            };
+            match select(
+                Box::pin(wait_until(inner.ctx.clock().now() + interval, &inner.ctx)),
+                Box::pin(observer.cancelled()),
+            )
+            .await
+            {
+                Either::Left((result, _)) => result?,
+                Either::Right(((), _)) => return Err(SandboxError::StreamLost.into()),
+            }
+        }
+    }
 }
 
 impl DoControlPlane {
@@ -647,6 +886,8 @@ impl DoControlPlane {
         register_container_service(&mut router, container_service);
         let handler = router.into_handler();
 
+        #[cfg(any(target_family = "wasm", feature = "testing"))]
+        let accepted_create = super::accepted_create::AcceptedCreateSlot::new(host.storage.clone());
         Ok(Some(Self {
             inner: Arc::new(Inner {
                 ctx,
@@ -655,9 +896,15 @@ impl DoControlPlane {
                 handler,
                 id,
                 probe,
-                restored: AtomicBool::new(false),
+                restored: futures::lock::Mutex::new(false),
                 last_stop_reason: std::sync::Mutex::new(None),
                 create_cancel: std::sync::Mutex::new(None),
+                #[cfg(any(target_family = "wasm", feature = "testing"))]
+                accepted_create,
+                #[cfg(any(target_family = "wasm", feature = "testing"))]
+                accepted_start: futures::lock::Mutex::new(()),
+                #[cfg(any(target_family = "wasm", feature = "testing"))]
+                accepted_running: AtomicBool::new(false),
             }),
         }))
     }
@@ -720,7 +967,39 @@ impl DoControlPlane {
         Err(SandboxError::StreamLost.into())
     }
 
-    #[cfg(target_family = "wasm")]
+    /// Fetch the selected private service as a verified workload owner.
+    /// Read the owner and port from this object's storage. Never accept a caller port.
+    ///
+    /// # Errors
+    /// Reject absent or foreign identities before any container request.
+    /// Report missing services, invalid ports and provider errors.
+    pub async fn fetch_private_service(
+        &self,
+        caller: Option<&super::workload::WorkloadOwner>,
+        request: crate::shared::container::PortRequest,
+    ) -> SandboxResult<crate::shared::container::PortResponse> {
+        let caller = caller.ok_or(SandboxError::Unauthorized)?;
+        let host = &self.inner.host;
+        let slot = super::workload::WorkloadSlot::new(
+            Arc::clone(&host.storage),
+            Arc::clone(&host.alarm),
+            super::workload::CloudflareWorkloadLimits::default(),
+        );
+        if slot.bound_owner().await?.as_ref() != Some(caller) {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        let port = slot
+            .read_service_port()
+            .await?
+            .ok_or_else(|| SandboxError::NotFound {
+                what: "workload service".into(),
+            })?;
+        if port == 0 || port == host.config.slave_port {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        self.fetch_workload_port(port, request).await
+    }
+
     pub(crate) async fn fetch_workload_port(
         &self,
         port: u16,
@@ -758,12 +1037,70 @@ impl DoControlPlane {
     /// object. [`handle`](Self::handle) calls it before the first dispatch; a
     /// host may call it first to separate the restore from the dispatch.
     pub async fn restore(&self) {
-        if self.inner.restored.swap(true, Ordering::SeqCst) {
-            return;
-        }
-        if let Err(error) = self.inner.manager.restore().await {
+        if let Err(error) = self.restore_records().await {
             tracing::warn!(error = %error, id = %self.inner.id, "restore failed");
         }
+    }
+
+    async fn restore_records(&self) -> SandboxResult<()> {
+        let mut restored = self.inner.restored.lock().await;
+        if !*restored {
+            self.inner.manager.restore().await?;
+            *restored = true;
+        }
+        Ok(())
+    }
+
+    // The caller holds accepted_start while it checks the slot and restores the guest.
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    async fn recover_or_retry(&self) -> SandboxResult<()> {
+        let result = self.reconcile_accepted_create().await;
+        if result.is_err() {
+            self.retry_alarm(created_unix_ms(&self.inner.ctx)).await;
+        }
+        result
+    }
+
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    async fn reconcile_accepted_create(&self) -> SandboxResult<()> {
+        use super::accepted_create::{AcceptedCreatePhase, ACCEPTED_CREATE_LABEL};
+        use super::store::PENDING_CREATE_KEY;
+        use crate::shared::container::ContainerStatus;
+        use crate::shared::control::SandboxState;
+
+        let inner = &self.inner;
+        if inner.accepted_running.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        let Some(phase) = inner.accepted_create.interrupted_phase().await? else {
+            return Ok(());
+        };
+        self.restore_records().await?;
+        let sandboxes = inner.manager.list().await?;
+        if let Some(sandbox) = sandboxes.first() {
+            let owns_sandbox = sandbox.labels.contains_key(ACCEPTED_CREATE_LABEL);
+            if !owns_sandbox {
+                return inner.accepted_create.complete_recovery(false).await;
+            }
+            if phase == AcceptedCreatePhase::Pending && sandbox.state == SandboxState::Ready {
+                inner.host.index.put(sandbox.clone()).await?;
+                return inner.accepted_create.complete_recovery(true).await;
+            }
+            inner.manager.kill(inner.id.clone()).await?;
+        }
+        let host = &inner.host;
+        if host.container.status() != Some(ContainerStatus::Stopped) {
+            host.container.destroy().await?;
+        }
+        inner.manager.discard(&inner.id).await;
+        host.record_writer.flush().await?;
+        host.index.remove(&inner.id).await?;
+        host.storage
+            .delete_blob(PENDING_CREATE_KEY)
+            .await
+            .map_err(|error| blob_error(&error))?;
+        inner.accepted_create.complete_recovery(false).await?;
+        host.alarm.clear().await
     }
 
     /// Moves the idle deadline to `now + idle_timeout` and sets the alarm.
@@ -870,11 +1207,85 @@ impl DoControlPlane {
         request: HttpRequestParts,
         cancel: CancelSignal,
     ) -> HttpResponseParts {
+        self.handle_with_context(self.inner.ctx.clone(), request, cancel)
+            .await
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub(crate) async fn handle_accepted_create(
+        &self,
+        request: HttpRequestParts,
+        cancel: CancelSignal,
+        operation: AcceptedCreateCall,
+    ) -> HttpResponseParts {
+        let ctx = self.inner.ctx.fork();
+        ctx.insert(Arc::new(operation));
+        self.handle_with_context(ctx, request, cancel).await
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub(crate) async fn handle_accepted_kill(
+        self: &Arc<Self>,
+        request: HttpRequestParts,
+        owner: super::workload::WorkloadOwner,
+    ) -> HttpResponseParts {
+        let ctx = self.inner.ctx.fork();
+        ctx.insert(Arc::new(AcceptedKillCall {
+            control: self.clone(),
+            owner,
+        }));
+        self.handle_with_context(ctx, request, CancelSignal::default())
+            .await
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub(crate) async fn has_accepted_create(&self) -> SandboxResult<bool> {
+        self.inner.accepted_create.exists().await
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub(crate) async fn check_create_owner(
+        &self,
+        owner: &super::workload::WorkloadOwner,
+    ) -> SandboxResult<Option<super::accepted_create::AcceptedCreatePhase>> {
+        self.inner.accepted_create.phase(owner).await
+    }
+
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    pub(crate) async fn cancel_accepted_create(
+        &self,
+        owner: &super::workload::WorkloadOwner,
+    ) -> SandboxResult<bool> {
+        let _start = self.inner.accepted_start.lock().await;
+        let canceled = self.inner.accepted_create.cancel(owner).await?;
+        if canceled {
+            if let Some(signal) = self
+                .inner
+                .create_cancel
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_ref()
+            {
+                signal.cancel();
+            }
+        }
+        self.recover_or_retry().await?;
+        Ok(canceled)
+    }
+
+    async fn handle_with_context(
+        &self,
+        ctx: Ctx,
+        request: HttpRequestParts,
+        cancel: CancelSignal,
+    ) -> HttpResponseParts {
         self.restore().await;
         self.reap().await;
         self.touch().await;
+        #[cfg(target_family = "wasm")]
+        let observe_only = ctx.get::<AcceptedCreateCall>().is_some();
         let parts = dispatch_streaming(
-            self.inner.ctx.clone(),
+            ctx,
             &self.inner.handler,
             request,
             self.inner.host.config.stream_queue_len,
@@ -885,6 +1296,10 @@ impl DoControlPlane {
         // The create writes its record during the call, so its lifetime deadline
         // is known only after the response started. Arm the one alarm again.
         self.rearm().await;
+        #[cfg(target_family = "wasm")]
+        if observe_only {
+            return parts;
+        }
         // A stream error after the head means that the sandbox is gone, so the
         // entry of this Durable Object leaves the index (invariant I6).
         let body = remove_index_on_stream_error(
@@ -918,6 +1333,14 @@ impl DoControlPlane {
     /// record and the idle alarm with the stop. Otherwise it moves the alarm to
     /// the earlier future deadline.
     pub async fn on_alarm(&self) {
+        #[cfg(any(target_family = "wasm", feature = "testing"))]
+        {
+            let _start = self.inner.accepted_start.lock().await;
+            if let Err(error) = self.recover_or_retry().await {
+                tracing::warn!(%error, "cannot reconcile an interrupted creation");
+                return;
+            }
+        }
         self.restore().await;
         self.reap().await;
         let now = created_unix_ms(&self.inner.ctx);

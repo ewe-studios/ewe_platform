@@ -4,9 +4,8 @@
 //! environment (or the AWS command-line interface) to make two keys in the real
 //! account. The test consumes that typed deployment and destroys it again.
 //!
-//! The live layer is behind the `kms-aws` feature. Without it each test prints
-//! the reason and returns: a skip is not a pass. The workflow that sets the
-//! feature installs the AWS command-line interface and injects the credentials.
+//! The test exists only with the `kms-aws` feature. The workflow supplies the
+//! test credentials.
 
 use std::sync::Arc;
 
@@ -16,26 +15,20 @@ use foundation_core::valtron::valtron_test;
 use foundation_deployment_aws::kms::AwsKmsDeployment;
 use foundation_deployment_aws::Deployable as _;
 use foundation_netio::HttpClientBuilder;
-use futures_util::FutureExt as _;
 
-use crate::common::test_ctx;
+use crate::common::{
+    has_live_value, live_state_directory, test_ctx, with_live_test_state, with_test_resource,
+};
 
 /// The key encryption key (KEK) ID of both sealers. It is the same on purpose:
 /// the wrong-key case must reach the KMS, not stop at the sealer's own check.
 const KEK_ID: &str = "aws-kms-live";
 
-/// Whether the live layer is enabled at compile time.
-#[cfg(feature = "kms-aws")]
-const LIVE_ENABLED: bool = true;
-/// Whether the live layer is enabled at compile time.
-#[cfg(not(feature = "kms-aws"))]
-const LIVE_ENABLED: bool = false;
-
 /// The region of the real account.
 fn region() -> String {
     std::env::var("AWS_REGION")
         .or_else(|_| std::env::var("AWS_DEFAULT_REGION"))
-        .unwrap_or_else(|_| "us-east-1".to_string())
+        .expect("the AWS live KMS test needs AWS_REGION or AWS_DEFAULT_REGION")
 }
 
 /// A sealer over the real AWS KMS for `key_id`.
@@ -62,52 +55,69 @@ fn sealer(
 
 #[valtron_test(threads = 2, timeout = 600_000)]
 async fn aws_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
-    if !LIVE_ENABLED {
-        println!("skip: the AWS live KMS test is off; build with --features kms-aws");
+    if std::env::var("EWE_KMS_RUN_LIVE").as_deref() != Ok("aws") {
+        println!("skip: use the live-kms selector to enable this test");
         return;
     }
+    let supplied = has_live_value("AWS_ACCESS_KEY_ID");
+    let secret = has_live_value("AWS_SECRET_ACCESS_KEY");
+    assert_eq!(
+        supplied, secret,
+        "both AWS credential variables are required"
+    );
+    assert!(
+        supplied || std::env::var("EWE_KMS_USE_CLI_CREDENTIALS").as_deref() == Ok("1"),
+        "the AWS live test needs environment credentials or explicit CLI credentials"
+    );
+
     let region = region();
-    let dir = tempfile::tempdir().expect("a temporary directory");
-    let client = foundation_deployment_aws::test_client(dir.path());
+    let dir = live_state_directory("ewe-live-aws-kms-", &std::env::temp_dir())
+        .expect("a live state directory");
+    let mut client = foundation_deployment_aws::test_client(dir.path());
+    Arc::get_mut(&mut client.state_store)
+        .expect("the live test owns the new state store")
+        .set_state_file_creator(foundation_nativeapis::native::vfs::create_new_owned_file);
     let deployment = AwsKmsDeployment::live(region.clone());
-    let deployed = deployment
-        .deploy(0, client.clone())
-        .await
-        .expect("deploy the real AWS KMS keys");
-
     let (ctx, env) = test_ctx();
-    let cipher = sealer(&region, deployed.key_id(), &deployed, &env, &ctx);
-    let wrong = sealer(&region, deployed.wrong_key_id(), &deployed, &env, &ctx);
+    let store = deployment.store(&client);
+    let state_exists = async {
+        store
+            .get_typed::<serde_json::Value>("0")
+            .await
+            .map(|state| state.is_some())
+    };
+    let proof = with_test_resource(
+        "the AWS KMS keys",
+        deployment.deploy(0, client.clone()),
+        |deployed| {
+            let cipher = sealer(&region, deployed.key_id(), &deployed, &env, &ctx);
+            let wrong = sealer(&region, deployed.wrong_key_id(), &deployed, &env, &ctx);
+            async move {
+                let aad = b"record:ca:1";
+                let secret = b"a private key in PKCS#8 DER";
+                let sealed = cipher.seal(aad, secret).await.expect("seal");
+                assert_eq!(sealed.alg, "kms-envelope+chacha20poly1305");
+                let opened = cipher.open(aad, &sealed).await.expect("open");
+                assert_eq!(opened.as_slice(), secret);
 
-    // Catch a failed assertion so the deployment still removes both keys.
-    let outcome = std::panic::AssertUnwindSafe(async {
-        let aad = b"record:ca:1";
-        let secret = b"a private key in PKCS#8 DER";
-        let sealed = cipher.seal(aad, secret).await.expect("seal");
-        assert_eq!(sealed.alg, "kms-envelope+chacha20poly1305");
-        let opened = cipher.open(aad, &sealed).await.expect("open");
-        assert_eq!(opened.as_slice(), secret);
-
-        match wrong.open(aad, &sealed).await {
-            Ok(_) => panic!("the wrong AWS KMS key opened the blob"),
-            // A storage error is the KMS refusal. Any other error would mean
-            // the sealer refused the blob before the KMS call, which proves
-            // nothing.
-            Err(KeyStoreError::Storage(message)) => {
-                eprintln!("the wrong AWS KMS key was refused: {message}");
+                match wrong.open(aad, &sealed).await {
+                    Ok(_) => panic!("the wrong AWS KMS key opened the blob"),
+                    // A storage error is the KMS refusal. Any other error would mean
+                    // the sealer refused the blob before the KMS call, which proves
+                    // nothing.
+                    Err(KeyStoreError::Storage(message)) => {
+                        eprintln!("the wrong AWS KMS key was refused: {message}");
+                    }
+                    Err(other) => {
+                        panic!("the wrong key was refused before the KMS call: {other}")
+                    }
+                }
+                deployed
             }
-            Err(other) => panic!("the wrong key was refused before the KMS call: {other}"),
-        }
-    })
-    .catch_unwind()
-    .await;
-
-    // The deployment removes both keys.
-    let destroyed = deployment.destroy(0, client).await;
-    if let Err(payload) = outcome {
-        std::panic::resume_unwind(payload);
-    }
-    destroyed.expect("destroy the AWS KMS keys");
+        },
+        || deployment.destroy(0, client),
+    );
+    let deployed = with_live_test_state(dir, state_exists, proof).await;
 
     let aad = b"record:ca:1";
 
@@ -118,4 +128,5 @@ async fn aws_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
         .await
         .is_err();
     assert!(refused, "the deleted AWS KMS key still encrypts");
+    println!("\nAWS live key service verification passed.");
 }

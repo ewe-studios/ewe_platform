@@ -2,12 +2,12 @@
 
 See the [operator how-to](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) for direct commands and expected results.
 
-The Worker of the foundation sandbox platform (spec 77 feature 08). It holds
-three Durable Object (DO) classes.
+The Worker of the foundation sandbox platform (spec 77 feature 08) exports these Durable Object (DO) classes.
 
 | Class | Purpose |
 |---|---|
 | `SandboxDo` | One sandbox. It holds the control plane and one container. |
+| `AlternateSandboxDo` | An optional sandbox class with a separately configured image. |
 | `SandboxIndexDo` | One DO named `index`. It holds the list of sandboxes. |
 | `AgentDo` | One agent instance. It serves the agent remote procedure call (RPC) service. |
 
@@ -79,7 +79,7 @@ The file is in `.gitignore`.
 SANDBOX_TOKEN=test
 AGENT_RPC_PUBLIC_URL=http://127.0.0.1:8787
 AGENT_RPC_LOCAL_PRINCIPAL=local-tests
-AGENT_RPC_MODELS='[{"name":"fake","provider":"openrouter","model_id":"fake","base_url":"http://127.0.0.1:8799","api_key_secret":"MODEL_API_KEY"}]'
+AGENT_RPC_MODELS='[{"name":"fake","provider":"openrouter","model_id":"fake","base_url":"http://127.0.0.1:8799","api_key_secret":{"kind":"worker_secret","name":"MODEL_API_KEY"}}]'
 MODEL_API_KEY=test
 ```
 
@@ -90,6 +90,7 @@ On a deployed Worker, set `AGENT_RPC_PUBLIC_URL` to its public URL.
 Set `AGENT_RPC_LOCAL_PRINCIPAL` to identify the user of its agent instance.
 To serve Workers AI, set `AGENT_RPC_BINDING_MODEL` to the provider model name.
 To serve OpenRouter, set `AGENT_RPC_MODELS` and add the named key as a secret.
+See the [model secret migration guide](../../backends/foundation_ai_agentrpc/README.md#migrate-model-secret-references).
 
 The v2 migration changes the class name and preserves its storage.
 The agent service uses its own SQL tables in that storage.
@@ -103,10 +104,18 @@ code, the first copy attempt can fail. The agent object retries on the next call
 See [Durable Object code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/).
 
 The local `test/run.sh` suite checks the copy and restarts the local Durable
-Object storage. To run only this check, build the Worker with
-`worker-build --release`. Then run `EWE_WRANGLER_BIN="$(command -v wrangler)"
-node test/agent_migration.mjs` with the Wrangler version from
-`ci/sandbox.toml`.
+Object storage. On the build machine, build the Worker with
+`worker-build --release`. Set `EWE_WRANGLER_BIN` to the Wrangler JavaScript entry
+file for the version in `ci/sandbox.toml`. Run the check from this directory.
+
+```sh
+node test/agent_migration.mjs
+node test/agent_migration.mjs build --legacy-delivery-table
+```
+
+Both runs check that one delivery column exists before and after a restart.
+The second run starts with an instance table that lacks the column.
+Each run removes its temporary storage.
 
 ## Limits
 
@@ -116,7 +125,8 @@ is a starting value: change it in `wrangler.toml` and in
 `container.start`, and the caller gets `SubstrateApi`.
 
 `instance_type = "lite"` sets the CPU and the memory of each sandbox.
-`SandboxSpec.vcpus` and `SandboxSpec.memory_mib` are not used on Cloudflare.
+The sandbox request must specify one virtual central processing unit (vCPU).
+The instance type sets the machine resources.
 
 ## Verify that the stream deadline stops a command
 
@@ -133,6 +143,8 @@ The test checks the deadline error and that the guest removes the original proce
 It runs a second command in the same guest and stops the guest if a check fails.
 Delete the temporary Worker when the check finishes.
 
+See the [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime) for the sandbox lifetime and local result.
+
 
 ### Verify personal workload authority locally
 
@@ -144,3 +156,18 @@ Both Workers stage the same workload name. Cross-project activation and forged a
 The fixture closes both local Workers when it exits.
 
 [Named workload operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
+
+## Use two pinned container images
+
+The Worker exports `AlternateSandboxDo` for projects that need a second image.
+Keep the existing class and migration history. Bind `SANDBOX_ALTERNATE` to `AlternateSandboxDo`.
+Add the alternate class in the next migration. Give its container application a unique name.
+Set both container image references to their full registry references with digests.
+Set `SANDBOX_PRIMARY_IMAGE` and `SANDBOX_ALTERNATE_IMAGE` to the same references you use in the container entries.
+Use distinct digests for the two classes. The default configuration uses one image named `sandbox`.
+
+Use the matching reference in Create. Keep both bindings and image variables while the corresponding sandboxes exist.
+Scoped calls use the index to find the class of each alternate sandbox.
+The index retains the class assignment after Stop so a retry reaches the same class.
+
+See the [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).

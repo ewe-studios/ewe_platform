@@ -81,6 +81,7 @@ impl Drop for RequestAbort {
 /// The control plane behavior that a sandbox Durable Object exports.
 pub struct SandboxObject {
     env: worker::Env,
+    image_binding: Option<&'static str>,
     control: Mutex<Option<Arc<DoControlPlane>>>,
     workload: Mutex<Option<Arc<WorkloadSlot>>>,
     workload_limits: CloudflareWorkloadLimits,
@@ -96,12 +97,20 @@ impl SandboxObject {
         Self {
             state,
             env,
+            image_binding: None,
             ctx,
             limits,
             control: Mutex::new(None),
             workload: Mutex::new(None),
             workload_limits: CloudflareWorkloadLimits::default(),
         }
+    }
+
+    /// Read the class image from this environment binding.
+    #[must_use]
+    pub fn with_image_binding(mut self, binding: &'static str) -> Self {
+        self.image_binding = Some(binding);
+        self
     }
 
     /// Use the registered project's workload upload and retention limits.
@@ -200,9 +209,75 @@ impl SandboxObject {
                 return self.error_response(&request, &body, error.current_context().clone());
             }
         };
+        use crate::shared::cloudflare::accepted_create::{CreateScope, CREATE_RETRY_HEADER};
+        let retry_scope = if let Some(key) = request.headers().get(CREATE_RETRY_HEADER)? {
+            let owner = match self.workload_owner(&request) {
+                Ok(owner) => owner,
+                Err(error) => {
+                    return self.error_response(&request, &body, error.current_context().clone())
+                }
+            };
+            let scope = match key
+                .parse()
+                .map_err(Into::into)
+                .and_then(|key| CreateScope::new(&owner, &key))
+            {
+                Ok(scope) => scope,
+                Err(error) => {
+                    return self.error_response(&request, &body, error.current_context().clone())
+                }
+            };
+            if scope.id() != &id {
+                return self.error_response(&request, &body, SandboxError::Unauthorized);
+            }
+            Some((owner, scope))
+        } else {
+            None
+        };
+        if control
+            .has_accepted_create()
+            .await
+            .map_err(worker_error_from_sandbox)?
+        {
+            let owner = match self.workload_owner(&request) {
+                Ok(owner) => owner,
+                Err(error) => {
+                    return self.error_response(&request, &body, error.current_context().clone())
+                }
+            };
+            if let Err(error) = control.check_create_owner(&owner).await {
+                return self.error_response(&request, &body, error.current_context().clone());
+            }
+            if path.ends_with("/Kill") {
+                return worker_response(control.handle_accepted_kill(parts, owner).await);
+            }
+            if is_create_path(&path) && retry_scope.is_none() {
+                return self.error_response(&request, &body, SandboxError::Unauthorized);
+            }
+        }
         let parts = if is_create_path(&request.path()) {
             let cancel = CancelSignal::default();
             let abort = RequestAbort::new(request.inner().signal(), &cancel)?;
+            if let Some((owner, scope)) = retry_scope {
+                use sha2::{Digest, Sha256};
+                let operation = crate::shared::cloudflare::control::AcceptedCreateCall {
+                    control: control.clone(),
+                    owner,
+                    scope,
+                    request_digest: Sha256::digest(&body).into(),
+                };
+                let mut response = control
+                    .handle_accepted_create(parts, cancel, operation)
+                    .await;
+                response
+                    .headers
+                    .push((SANDBOX_ID_HEADER.into(), id.to_string()));
+                response.body = Box::pin(SendStream::new(response.body.map(move |item| {
+                    let _listener = &abort;
+                    item
+                })));
+                return worker_response(response);
+            }
             if let Err(error) = control.arm_create_expiry(cancel.clone()).await {
                 return self.error_response(&request, &body, error.current_context().clone());
             }
@@ -515,6 +590,12 @@ impl SandboxObject {
         let mut config = CloudflareConfig::new()
             .with_name(name)
             .with_idle_timeout(idle_timeout(&self.env));
+        if let Some(image) = self
+            .image_binding
+            .and_then(|binding| self.env.var(binding).ok())
+        {
+            config = config.with_image_name(image.to_string());
+        }
         if let Ok(value) = self.env.var("SANDBOX_STREAM_MAX_DURATION_SECONDS") {
             // The Worker timer accepts a signed 32-bit millisecond delay.
             let max_seconds = u64::from(i32::MAX.unsigned_abs()) / 1000;
@@ -1051,7 +1132,7 @@ fn worker_record(
 
 const WORKLOAD_OWNER_PATH: &str = "/__ewe/workload-owner";
 
-fn personal_access(env: &worker::Env) -> bool {
+pub(super) fn personal_access(env: &worker::Env) -> bool {
     env.var("EWE_SANDBOX_ACCESS_MODE")
         .is_ok_and(|mode| mode.to_string() == "personal")
 }
@@ -1220,6 +1301,12 @@ impl SandboxService for WorkloadActivationService {
                     .publication
                     .ok_or(SandboxError::HostNotConfigured)?;
                 return super::fetch_published_worker(&publication.address, request.inner, max)
+                    .await;
+            }
+            if let Some(owner) = self.access_owner() {
+                return self
+                    .container_control()?
+                    .fetch_private_service(Some(owner), request.inner)
                     .await;
             }
             let port =

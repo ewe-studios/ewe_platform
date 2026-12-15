@@ -1,8 +1,8 @@
 """Verify the ordinary private firmware install using a signed local release.
 
 Build the operator with the images and testing features and static libkrun.
-Use ../../docs/guides/how-to-install-staged-release-artifacts.md for supported
-hosts, boot prerequisites, and cleanup.
+Use ../../docs/guides/how-to-install-private-libkrun.md for host prerequisites,
+commands, expected results, and cleanup.
 The fixture uses a temporary signing key and a loopback release endpoint.
 """
 
@@ -48,7 +48,9 @@ class ReleaseFixture:
     def openssl_run(self, *args):
         return subprocess.run([self.openssl, *args], check=True, capture_output=True)
 
-    def archive(self, tag, abi, invalid_signature=False):
+    def archive(
+        self, tag, abi, invalid_signature=False, mode="static", library=None, dependencies=()
+    ):
         name = f"agent_sandbox-{tag}-{self.target}"
         downloads = self.root / "download" / tag
         downloads.mkdir(parents=True)
@@ -61,8 +63,19 @@ class ReleaseFixture:
         placeholder.chmod(0o755)
         shutil.copyfile(self.firmware, libraries / self.firmware.name)
         metadata = libraries / "runtime.toml"
-        metadata.write_text(f'mode = "static"\nfirmware_abi = {abi}\n')
+        descriptor = f'mode = "{mode}"\nfirmware_abi = {abi}\n'
         members = [placeholder, libraries / self.firmware.name, metadata]
+        if library is not None:
+            shutil.copyfile(library, libraries / library.name)
+            members.append(libraries / library.name)
+        if dependencies:
+            dependency_names = []
+            for dependency in dependencies:
+                shutil.copyfile(dependency, libraries / dependency.name)
+                members.append(libraries / dependency.name)
+                dependency_names.append(f'"lib/ewe-sandbox/{dependency.name}"')
+            descriptor += f'dependencies = [{", ".join(dependency_names)}]\n'
+        metadata.write_text(descriptor)
         (tree / "SHA256SUMS").write_text("".join(
             f"{digest(path)}  {path.relative_to(tree)}\n" for path in members
         ))
@@ -137,6 +150,52 @@ class ReleaseFixture:
         return http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 
 
+def shared_library_fixture(root):
+    support_source = root / "support.c"
+    libkrun_source = root / "libkrun.c"
+    support_source.write_text("int private_value(void) { return 9; }\n")
+    libkrun_source.write_text("""
+extern int private_value(void);
+int krun_set_log_level(unsigned int value) { return (int)value; }
+int krun_create_ctx(void) { return 1; }
+int krun_set_vm_config(unsigned int context, unsigned char cpus, unsigned int memory) { return (int)(context + cpus + memory); }
+int krun_add_virtiofs3(unsigned int context, const char *tag, const char *path, unsigned long long shm, _Bool read_only) { return (int)(context + shm + read_only + (tag != 0) + (path != 0)); }
+int krun_fs_add_overlay_file(unsigned int context, const char *tag, const char *path, const unsigned char *data, unsigned long length, unsigned int mode, _Bool one_shot) { return (int)(context + length + mode + one_shot + (tag != 0) + (path != 0) + (data != 0)); }
+int krun_disable_implicit_vsock(unsigned int context) { return (int)context; }
+int krun_add_vsock(unsigned int context, unsigned int flags) { return (int)(context + flags); }
+int krun_add_vsock_port2(unsigned int context, unsigned int port, const char *path, _Bool listen) { return (int)(context + port + listen + (path != 0)); }
+int krun_set_port_map(unsigned int context, const char *const *ports) { return (int)(context + (ports != 0)); }
+int krun_set_exec(unsigned int context, const char *path, const char *const *args, const char *const *env) { return (int)(context + (path != 0) + (args != 0) + (env != 0)); }
+int krun_start_enter(unsigned int context) { return (int)context; }
+int krun_get_max_vcpus(void) { return private_value(); }
+int krun_has_feature(unsigned long long feature) { return (int)feature; }
+int krun_set_kernel(unsigned int context, const char *path, unsigned int format, const char *command_line, const char *initramfs) { return (int)(context + format + (path != 0) + (command_line != 0) + (initramfs != 0)); }
+""")
+
+    if platform.system() == "Darwin":
+        dependency = root / "libprivate-test-dependency.dylib"
+        library = root / "libkrun.1.dylib"
+        dependency_flags = ["-dynamiclib", "-Wl,-install_name,libprivate-test-dependency.dylib"]
+        library_flags = ["-dynamiclib", "-Wl,-install_name,libkrun.1.dylib"]
+    else:
+        dependency = root / "libprivate-test-dependency.so"
+        library = root / "libkrun.so.1"
+        dependency_flags = ["-shared", "-fPIC", "-Wl,-soname,libprivate-test-dependency.so"]
+        library_flags = ["-shared", "-fPIC", "-Wl,-soname,libkrun.so.1"]
+
+    subprocess.run(
+        ["cc", *dependency_flags, "-o", dependency, support_source],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["cc", *library_flags, "-o", library, libkrun_source, "-L", root, "-lprivate-test-dependency"],
+        check=True,
+        capture_output=True,
+    )
+    return library, dependency
+
+
 def exercise(operator, firmware, openssl, temporary, guest_assets, guest_tag):
     arch = {"arm64": "aarch64", "aarch64": "aarch64", "x86_64": "x86_64"}[platform.machine()]
     suffix = {"Linux": "unknown-linux-gnu", "Darwin": "apple-darwin"}[platform.system()]
@@ -146,6 +205,14 @@ def exercise(operator, firmware, openssl, temporary, guest_assets, guest_tag):
     update = fixture.archive("agent_sandbox-v91.1.0", 5)
     incompatible = fixture.archive("agent_sandbox-v91.2.0", 999)
     invalid = fixture.archive("agent_sandbox-v91.3.0", 5, invalid_signature=True)
+    shared_library, shared_dependency = shared_library_fixture(root)
+    shared = fixture.archive(
+        "agent_sandbox-v91.4.0",
+        5,
+        mode="shared",
+        library=shared_library,
+        dependencies=[shared_dependency],
+    )
     fixture.visible = [initial]
     if guest_assets is not None:
         shutil.copytree(guest_assets, root / "download" / guest_tag)
@@ -248,6 +315,33 @@ def exercise(operator, firmware, openssl, temporary, guest_assets, guest_tag):
                 repair_requests = fixture.requests[previous_requests:]
                 assert "/releases" in repair_requests
                 assert not any(path.startswith(f"/download/{guest_tag}/") for path in repair_requests)
+
+            fixture.online = True
+            fixture.visible = [shared]
+            run("install")
+            shared_install = installed()
+            assert shared_install[1] == shared["tag_name"]
+            shared_runtime = shared_install[0] / "runtime/lib/ewe-sandbox"
+            private_library = shared_runtime / shared_library.name
+            private_dependency = shared_runtime / shared_dependency.name
+            assert private_library.is_file() and private_dependency.is_file()
+            report = run("doctor", "--driver", "libkrun")
+            assert str(private_library) in report and "at most 9 vCPUs" in report
+
+            private_dependency.unlink()
+            failure = run("doctor", "--driver", "libkrun", success=False)
+            assert str(private_dependency) in failure
+            fixture.online = False
+            repair_requests = len(fixture.requests)
+            run("install", "--driver", "libkrun")
+            shared_repaired = installed()
+            assert shared_repaired[1] == shared["tag_name"]
+            assert shared_repaired[0] != shared_install[0]
+            repaired_dependency = shared_repaired[0] / "runtime/lib/ewe-sandbox" / shared_dependency.name
+            assert repaired_dependency.is_file()
+            assert not any(path.startswith("/download/") for path in fixture.requests[repair_requests:])
+            report = run("doctor", "--driver", "libkrun")
+            assert str(repaired_dependency.parent / shared_library.name) in report
         finally:
             server.shutdown()
             thread.join()

@@ -4,8 +4,8 @@ use std::{
     cell::RefCell,
     ffi::CStr,
     sync::{
-        Arc,
         atomic::{AtomicBool, Ordering},
+        Arc,
     },
     time::Duration,
 };
@@ -14,13 +14,13 @@ use ::rusqlite::{Connection, OpenFlags};
 use async_channel::{Receiver, Sender};
 use async_lock::{Mutex, MutexGuardArc, Semaphore, SemaphoreGuardArc};
 use foundation_compact::Instant;
-use foundation_context::{Ctx, timer::with_timeout};
+use foundation_context::{timer::with_timeout, Ctx};
 use futures_lite::{future::block_on, stream};
 
 use crate::{
+    core::rusqlite::{bind, execute_batch_statements, owned_row},
     AsyncQueryStream, DataValue, LockMode, QueryStore, RusqliteConfig, RusqliteLocation, SqlRow,
     StorageError, StorageResult,
-    core::rusqlite::{bind, execute_batch_statements, owned_row},
 };
 
 type Reply<T> = Sender<StorageResult<T>>;

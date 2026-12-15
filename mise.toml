@@ -132,6 +132,14 @@ windows-x64 = { url = "https://dl.google.com/android/repository/commandlinetools
 description = "Enable the shared MacSSD Rust compiler cache for this worktree"
 run = "bash scripts/sccache.sh setup"
 
+[tasks."sccache:setup-all"]
+description = "Enable the shared compiler cache for this repository's owned MacSSD homes"
+run = "bash scripts/sccache.sh setup-all"
+
+[tasks."sccache:disable-all"]
+description = "Remove automatic compiler cache settings from this repository's Cargo homes"
+run = "bash scripts/sccache.sh disable-all"
+
 [tasks."sccache:stats"]
 description = "Show statistics for the shared MacSSD compiler cache"
 run = "bash scripts/sccache.sh stats"
@@ -648,16 +656,6 @@ run = "cargo run --locked --profile uat -p foundation_ci --features cloudflare-o
 [tasks."cf:env"]
 description = "Show Cloudflare environment configuration"
 run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:env"
-
-# --- Local AWS KMS emulator (moto) ---
-
-[tasks."kms:moto"]
-description = "Run the local AWS KMS test against moto (--keep-running leaves it up)"
-run = """
-#!/usr/bin/env bash
-set -euo pipefail
-exec bash infrastructure/kms/test/run.sh "$@"
-"""
 
 # --- llama-server Testing Infrastructure ---
 

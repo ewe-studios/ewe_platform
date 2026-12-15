@@ -7,7 +7,7 @@
     "name": "assistant",
     "provider": "openai",
     "model_id": "fixture",
-    "api_key_secret": "DEMO_MODEL_KEY",
+    "api_key_secret": {"kind":"worker_secret","name":"DEMO_MODEL_KEY"},
     "base_url": "http://127.0.0.1:8000"
   }
 }

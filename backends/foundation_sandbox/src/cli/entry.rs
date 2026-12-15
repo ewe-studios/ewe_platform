@@ -66,6 +66,12 @@ enum Role {
     #[command(name = "fc_net", hide = true)]
     FcNet(crate::native::firecracker_network::HelperCli),
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
+    #[command(name = "fc_publish", hide = true)]
+    FcPublish {
+        descriptor: i32,
+        startup_millis: u64,
+    },
+    #[cfg(all(feature = "firecracker", target_os = "linux"))]
     #[command(name = "fc_monitor", hide = true)]
     FcMonitor,
 }
@@ -88,6 +94,9 @@ struct KrunArgs {
     /// Use this verified absolute firmware path for the probe.
     #[arg(long, requires = "probe")]
     firmware: Option<std::path::PathBuf>,
+    /// Open one verified private library before libkrun. Repeat in dependency order.
+    #[arg(long, requires = "probe")]
+    dependency: Vec<std::path::PathBuf>,
 }
 
 /// Select the command before starting its runtime. Return its process exit code.
@@ -180,9 +189,15 @@ fn run_with(runtime: Runtime) -> i32 {
             args.config,
             args.libkrun.as_deref(),
             args.firmware.as_deref(),
+            &args.dependency,
         ),
         #[cfg(all(feature = "firecracker", target_os = "linux"))]
         Role::FcNet(args) => crate::native::firecracker_network::run_cli(args),
+        #[cfg(all(feature = "firecracker", target_os = "linux"))]
+        Role::FcPublish {
+            descriptor,
+            startup_millis,
+        } => crate::native::firecracker::published::run(descriptor, startup_millis),
         #[cfg(all(feature = "firecracker", target_os = "linux"))]
         Role::FcMonitor => crate::native::firecracker::linked::run(runtime.monitor),
     }
@@ -196,11 +211,12 @@ fn run_krun(
     config: Option<std::path::PathBuf>,
     library: Option<&std::path::Path>,
     firmware: Option<&std::path::Path>,
+    dependencies: &[std::path::PathBuf],
 ) -> i32 {
     use crate::native::{host::native_host_file_system, libkrun::runner};
 
     let Some(config) = config else {
-        return runner::probe_library(library, firmware);
+        return runner::probe_library_with_dependencies(library, firmware, dependencies);
     };
     let ctx = foundation_context::Ctx::host();
     let files = match native_host_file_system() {
@@ -241,6 +257,34 @@ async fn prepare_krun(
         .get::<foundation_nativeapis::native::vfs::NativeFs>()
         .ok_or_else(|| (70, "the host file system is unavailable".into()))?;
     crate::native::libkrun::runner::prepare(&files, &config).await
+}
+
+#[cfg(feature = "control")]
+struct NativeSandboxCommands;
+
+#[cfg(feature = "control")]
+#[async_trait::async_trait]
+impl crate::cli::sandbox::LocalSandboxCommands for NativeSandboxCommands {
+    async fn provider(
+        &self,
+        ctx: &foundation_context::Ctx,
+    ) -> crate::shared::error::SandboxResult<
+        std::sync::Arc<dyn crate::shared::control::SandboxProvider>,
+    > {
+        let manager = crate::native::host::local_manager(ctx, None).await?;
+        Ok(manager)
+    }
+
+    #[cfg(all(unix, feature = "images"))]
+    fn docker(
+        &self,
+    ) -> crate::shared::error::SandboxResult<
+        std::sync::Arc<dyn crate::native::docker::api::DockerApi>,
+    > {
+        let client = foundation_deployment_docker::DockerClient::connect_with_defaults()
+            .map_err(crate::native::docker::api::map_error)?;
+        Ok(std::sync::Arc::new(client))
+    }
 }
 
 #[cfg(feature = "control")]
@@ -354,6 +398,9 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
         }
     }
     ctx.store(SandboxHost::native(config));
+    ctx.store(crate::cli::sandbox::LocalSandboxCommandEnv(
+        std::sync::Arc::new(NativeSandboxCommands),
+    ));
     ctx.store(fs.clone());
     #[cfg(feature = "native-lan")]
     ctx.store(crate::native::local_tls::LocalTlsRoot::discover(|name| {

@@ -189,7 +189,7 @@ fn write_manifest(
             "name": "fixture-model",
             "provider": "openrouter",
             "model_id": "test/model",
-            "api_key_secret": "TEST_MODEL_KEY"
+            "api_key_secret": {"kind":"worker_secret","name":"TEST_MODEL_KEY"}
         }
     });
     let bytes = serde_json::to_vec(&manifest_data).expect("encode the manifest");

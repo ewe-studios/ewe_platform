@@ -4,16 +4,19 @@ Updated 2026-12-15.
 
 ## Active unit
 
-[Task 01 · Share Rust compilation results on MacSSD](tasks/01-map-the-feature-matrix/task.md).
+[Task 02 · Configure existing and future Cargo homes](tasks/02-automatic-setup/task.md).
 
 ## Current step
 
-The tooling passes the independent local checks. Review the candidate for delivery.
+The local checks pass. The owner controls the merge into master.
 
 ## Last check report
 
 | Check | Result on macOS |
 | --- | --- |
+| Registered worktrees | Plain Cargo reports the shared wrapper and disabled acceptance profile incremental compilation in all 20 registered homes. |
+| [Plain Cargo](checks/automatic-setup/check.md) | Two homes share a wrapper. Each first request misses, each repeat hits and each change misses. |
+| Active directories | The nested build defers only its own worktree. The test keeps user settings and unrelated homes intact. |
 | [Setup](guide.md#setup) | Two runs keep the same service process and socket. The opt-in enables the wrapper and sets acceptance profile incremental compilation to false. |
 | [Status](guide.md#daily-builds) | The service reports one disk level at the shared MacSSD path and a 20 GiB limit. |
 | [Cache reuse](checks/cache-reuse/check.md) | Two runs each record two Rust hits, three misses and zero cache errors. Both temporary projects are removed. |

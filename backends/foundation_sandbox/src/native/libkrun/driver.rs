@@ -737,30 +737,28 @@ async fn prepare_plan(
         }
         check_socket_path(&run_dir.join("slave.sock"))?;
 
-        let mut krun_mounts = Vec::with_capacity(spec.mounts.len());
-        let mut guest_mounts = Vec::with_capacity(spec.mounts.len());
-        for (index, mount) in spec.mounts.iter().enumerate() {
-            let tag = format!("{MOUNT_TAG_PREFIX}{index}");
-            krun_mounts.push(KrunMount {
-                tag: tag.clone(),
-                host_path: mount.host_path.clone(),
-                read_only: mount.read_only,
-            });
-            guest_mounts.push(GuestMount {
-                tag,
-                guest_path: mount.guest_path.clone(),
-                read_only: mount.read_only,
-            });
-        }
+        let (krun_mounts, guest_mounts) = mount_specs(spec);
+
+        #[cfg(all(
+            feature = "control",
+            any(feature = "libkrun-runner", feature = "installer-runtime")
+        ))]
+        let firmware_path = private_firmware(ctx, &host).map_err(|reason| {
+            SandboxError::InvalidSpec {
+                field: "libkrun firmware".to_string(),
+                reason,
+            }
+        })?;
+        #[cfg(not(all(
+            feature = "control",
+            any(feature = "libkrun-runner", feature = "installer-runtime")
+        )))]
+        let firmware_path = None;
 
         let config = KrunRunnerConfig {
-            firmware_path: private_firmware(ctx, &host).map_err(|reason| {
-                SandboxError::InvalidSpec {
-                    field: "libkrun firmware".to_string(),
-                    reason,
-                }
-            })?,
+            firmware_path,
             libkrun_path: host.config.libkrun_path.clone(),
+            libkrun_dependencies: private_dependencies(ctx),
             kernel,
             vcpus: spec.vcpus,
             memory_mib: spec.memory_mib,
@@ -807,6 +805,25 @@ async fn prepare_plan(
             Err(error)
         }
     }
+}
+
+fn mount_specs(spec: &SandboxSpec) -> (Vec<KrunMount>, Vec<GuestMount>) {
+    let mut krun_mounts = Vec::with_capacity(spec.mounts.len());
+    let mut guest_mounts = Vec::with_capacity(spec.mounts.len());
+    for (index, mount) in spec.mounts.iter().enumerate() {
+        let tag = format!("{MOUNT_TAG_PREFIX}{index}");
+        krun_mounts.push(KrunMount {
+            tag: tag.clone(),
+            host_path: mount.host_path.clone(),
+            read_only: mount.read_only,
+        });
+        guest_mounts.push(GuestMount {
+            tag,
+            guest_path: mount.guest_path.clone(),
+            read_only: mount.read_only,
+        });
+    }
+    (krun_mounts, guest_mounts)
 }
 
 /// The lifeline descriptor of this system.
@@ -1285,22 +1302,38 @@ async fn check_runner_signed(ctx: &Ctx, host: &SandboxHost, deadline: Instant) -
     }
 }
 
+#[cfg(all(
+    feature = "control",
+    any(feature = "libkrun-runner", feature = "installer-runtime")
+))]
 fn private_firmware(ctx: &Ctx, host: &SandboxHost) -> Result<Option<PathBuf>, String> {
+    use crate::native::operator::package::{RuntimeLibrary, RuntimeLocation};
+    if let Some(runtime) = ctx.get::<RuntimeLibrary>() {
+        return Ok(Some(runtime.firmware.clone()));
+    }
+    if ctx.get::<RuntimeLocation>().is_some() && host.config.libkrun_path.is_none() {
+        return Err("private libkrun firmware is missing. Run ewe_sandbox install".to_string());
+    }
+    Ok(None)
+}
+
+fn private_dependencies(ctx: &Ctx) -> Vec<PathBuf> {
     #[cfg(all(
         feature = "control",
         any(feature = "libkrun-runner", feature = "installer-runtime")
     ))]
     {
-        use crate::native::operator::package::{RuntimeLibrary, RuntimeLocation};
-        if let Some(runtime) = ctx.get::<RuntimeLibrary>() {
-            return Ok(Some(runtime.firmware.clone()));
-        }
-        if ctx.get::<RuntimeLocation>().is_some() && host.config.libkrun_path.is_none() {
-            return Err("private libkrun firmware is missing. Run ewe_sandbox install".to_string());
-        }
+        ctx.get::<crate::native::operator::package::RuntimeLibrary>()
+            .map_or_else(Vec::new, |runtime| runtime.dependencies.clone())
     }
-    let _ = (ctx, host);
-    Ok(None)
+    #[cfg(not(all(
+        feature = "control",
+        any(feature = "libkrun-runner", feature = "installer-runtime")
+    )))]
+    {
+        let _ = ctx;
+        Vec::new()
+    }
 }
 
 /// Runs `agent_sandbox krun --probe` and reads its one JSON line.
@@ -1319,9 +1352,17 @@ async fn probe_library(
         args.push("--libkrun".to_string());
         args.push(library.display().to_string());
     }
+    #[cfg(all(
+        feature = "control",
+        any(feature = "libkrun-runner", feature = "installer-runtime")
+    ))]
     if let Some(firmware) = private_firmware(ctx, host)? {
         args.push("--firmware".to_string());
         args.push(firmware.display().to_string());
+    }
+    for dependency in private_dependencies(ctx) {
+        args.push("--dependency".to_string());
+        args.push(dependency.display().to_string());
     }
     let capture = run_capture(ctx, host, "libkrun", runner.clone(), args, deadline).await?;
     if capture.code != Some(0) {

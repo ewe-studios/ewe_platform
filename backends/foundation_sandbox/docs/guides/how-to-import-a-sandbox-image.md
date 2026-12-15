@@ -27,6 +27,37 @@ An invalid timestamp prevents image publication.
 
 The same command accepts a gzip-compressed tar archive. It also accepts a Docker image when the local Docker Engine has that image.
 
+## Build from a context outside the working directory
+
+The build command writes portable guest files to a `builds` directory inside its context.
+The context can use a relative or absolute path.
+The image store must contain the base image named by the `FROM` step.
+
+Run these commands on the operator host from a directory outside the build context.
+
+```sh
+mkdir -p /tmp/app-context
+cat > /tmp/app-context/Sandboxfile <<'EOF'
+FROM image:base
+ENV APP_MODE=production
+EOF
+ewe_sandbox image build --tag app /tmp/app-context
+ls /tmp/app-context/builds/guest.ext4 /tmp/app-context/builds/guest.json
+```
+
+The command prints `app`. The two files appear under `/tmp/app-context/builds`.
+For a relative context, pass its path from the working directory, such as `app-context`.
+The files then appear under `app-context/builds`.
+Remove only the generated output and image when you finish.
+
+```sh
+rm -rf /tmp/app-context/builds
+ewe_sandbox image rm app
+```
+
+The command-line regression test builds from both relative and absolute contexts while its file provider uses a separate working directory.
+It checks that both exports stay inside the selected context.
+
 ## Boot the image on Linux
 
 Run these commands on the Linux execution host. The host needs a configured guest driver to run the image.
@@ -66,11 +97,65 @@ ewe_sandbox image list
 
 The last list omits `imported-root`.
 
+## Import and run a local Docker image
+
+Use the operator on the execution host. The host needs Docker Engine for the import
+and a configured guest driver for the run. Make sure the image tag names an image
+for the host architecture. Use a preview operator with support for stored image commands.
+In this example, the image includes `/bin/sh` and its stored command prints `ready`.
+
+```sh
+ewe_sandbox image import docker:example-local --no-pull --tag imported-example
+ewe_sandbox image list
+ewe_sandbox run --image imported-example
+ewe_sandbox run --image imported-example -- /bin/sh -c 'echo override'
+ewe_sandbox image rm imported-example
+```
+
+The list shows the image key, architecture, and source.
+The first run prints `ready`. The explicit command takes priority and prints `override`.
+The last command removes the imported image.
+
+If the image has no stored command, supply one after `--`.
+The operator reports usage status 64 and releases the sandbox if that command is missing.
+Runs through a control-plane endpoint also require an explicit command.
+
 ## Verification
+
+On Apple Silicon, the operator image flow test checks import, list, local run, and removal.
+It uses a fake Docker Engine and a simulated guest.
+The test checks the selected disk, the explicit command, and its exit status.
+The stored command test checks the imported arguments and the guest exit status.
+The tar test checks local import without Docker and verifies cleanup after a missing command.
+
+[Operator image flow test](../../tests/images/import/cli_flow.rs)
+
 
 The focused image importer tests passed on macOS 27.2.1 with the host builder, private staging, independent ext4 read-back, cache hit, invalid archive cleanup, and Docker stream cancellation. The tests use a fake Docker Engine and do not start a guest.
 
-The Apple Silicon Mac proof at candidate `dec946bd0` verified an imported image, booted it with libkrun, and printed the Alpine release.
-The Dark Tower Linux proof at candidate `eb8ee827c` imported a 256 MiB Alpine archive, passed all five `e2fsck` checks, verified the image independently, and booted it with Firecracker 1.18.0. The guest printed `3.22.8` and exited in three seconds. The image, jail, and control group were removed after the boot.
-Windows output comparison and release performance comparison remain pending for this integration revision.
+On candidate `1217d48b6`, the Apple M5 imported the 143-file archive through this command:
+
+```sh
+ewe_sandbox image import tar:./archive-143.tar --size-mib 256 --tag diskimage-proof
+ewe_sandbox image verify diskimage-proof
+ewe_sandbox image import tar:./archive-143.tar --size-mib 256 --tag diskimage-proof
+```
+
+The first import took 44.50 seconds and published the image.
+The second import reported that the image was already in the store and took 14.32 seconds.
+The list recorded architecture `aarch64` and source digest
+`7548bbdd3d2760890416eb4e0d8d3b0e339656424628ae2a9d975c56158e996d`.
+
+The Apple M5, Dark Tower Linux, and Windows Server 2022 built matching fixed-capacity images on candidate `1217d48b6`.
+All three images are 268,435,456 bytes and have digest
+`5875cab984d20ff9c847a6f2ed95b6d5332e4ac38d01481d3aa70e1768468eac`.
+Linux `e2fsck` and the independent payload checker accepted the Linux and Windows images.
+They matched all 143 fixture files and their metadata.
+The Windows run passed all 13 diskimage acceptance tests.
+
+Candidate `1217d48b6` boots Alpine version `3.22.8` through libkrun on the Apple M5 and Firecracker on Dark Tower Linux.
+The native builder comparison completes three runs.
+The fixed-source guest baseline at revision `00b57f359` completes three imports with the five-second unpack call limit.
+Each guest image passes the filesystem and payload checks.
+The [disk image verification record](../../../../.workbenches/foundation-diskimage/verification.md) lists the source-built binary, timings, and results.
 The `RUN` step in a Sandboxfile still runs inside an isolated guest.

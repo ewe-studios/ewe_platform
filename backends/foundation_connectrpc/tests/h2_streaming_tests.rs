@@ -550,3 +550,6 @@ async fn handshake_timeout_fails_a_call_to_a_silent_peer() {
 #[cfg(feature = "netio-defaults")]
 #[path = "h2_streaming_tests/tls.rs"]
 mod tls;
+
+#[path = "h2_streaming_tests/authority.rs"]
+mod authority;

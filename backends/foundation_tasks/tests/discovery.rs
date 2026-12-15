@@ -37,6 +37,8 @@ fn child_cargo() -> PathBuf {
 fn cargo(manifest: &Path) -> std::process::Output {
     Command::new(child_cargo())
         .current_dir(env!("CARGO_MANIFEST_DIR"))
+        // Let rustup read the repository toolchain for the child build.
+        .env_remove("RUSTUP_TOOLCHAIN")
         // A child build is a normal user build. The workspace's dev-only
         // codegen backend knobs belong to this test's own build.
         .env_remove("CARGO_UNSTABLE_CODEGEN_BACKEND")

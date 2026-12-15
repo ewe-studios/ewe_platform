@@ -423,7 +423,7 @@ pub struct ApiModelConfig {
     pub model_id: String,
     pub base_url: Option<String>,
     /// The name of the secret that holds the API key (never the key itself).
-    pub api_key_secret: String,
+    pub api_key_secret: SecretRef,
 }
 
 /// Remote models only. Nothing loads; `resolve` returns a stored handle.
@@ -902,7 +902,7 @@ CREATE TABLE IF NOT EXISTS agent_rpc_instances (
 
 | Operation | Steps | Why this order |
 |---|---|---|
-| `create` | 1. Resolve the model with the catalog. 2. Reserve the index row and check the limit in one statement (below). 3. Call `CreateInstance` on the DO with the resolved model name. 4. If the DO fails, delete the row. | A bad model request fails before any write. The one statement makes the limit check atomic. The delete undoes a failed create. |
+| `create` | 1. Construct the DO client. 2. Reserve the name and check the limit in one statement. 3. Call `CreateInstance` on the DO. 4. Save confirmed metadata under the same claim token. | A confirmed rejection releases its claim. An uncertain reply keeps the claim. |
 | `destroy` | 1. Call `DestroyInstance` on the DO (`NOT_FOUND` counts as done). 2. Delete the row. | A retry after a failure finishes the job. |
 | `list` | `SELECT … WHERE scope = ? AND name > ? ORDER BY name LIMIT ?` | The page token is the last name, base64url. |
 | `get` | Read the row. | No DO call. |
@@ -910,16 +910,26 @@ CREATE TABLE IF NOT EXISTS agent_rpc_instances (
 | `count` | `SELECT COUNT(*) … WHERE scope = ?` | For `Health`. |
 
 ```sql
--- create, step 1: reserve the row only while the scope is under its limit.
+-- Reserve a name only while its scope is under the limit.
 INSERT INTO agent_rpc_instances
-    (scope, name, model, kind, device_kind, device_ordinal, created_unix_ms)
-SELECT ?, ?, ?, ?, ?, ?, ?
+    (object_key, object_name, scope, name, model, created_ms, turns, claim_token)
+SELECT ?, ?, ?, ?, ?, ?, 0, ?
 WHERE (SELECT COUNT(*) FROM agent_rpc_instances WHERE scope = ?) < ?
-ON CONFLICT (scope, name) DO NOTHING;
+ON CONFLICT (object_key) DO NOTHING
+RETURNING object_key;
 ```
 
-If the statement changes 0 rows, a second `SELECT` tells apart "the name exists"
-(`ALREADY_EXISTS`) and "the limit is reached" (`RESOURCE_EXHAUSTED`).
+If the statement inserts zero rows, read the key to distinguish an existing name from the scope limit.
+A storage or decode error stops the operation before the Worker sends the create request.
+The nullable claim token identifies one attempt. The Worker clears it when it records confirmed metadata.
+Index migration version two adds the token to existing rows without changing their object addresses.
+
+After a confirmed rejection and a successful release, correct the request and retry with the same name.
+If cleanup fails, the error reports the rejection and the cleanup failure.
+An operator can repair the claim after verifying the rejection, the owner, and the original object state.
+Apply that repair only to the same scoped key and claim token.
+A lost reply or failed metadata update leaves the name reserved.
+Check the original object before another attempt. A pending index row alone cannot confirm creation.
 
 ### 4.4 Inside the Durable Object
 

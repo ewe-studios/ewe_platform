@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_db::core::state::FileStateStore;
+use foundation_netio::shared::http::{SimpleHeader, Status};
 use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
@@ -27,6 +28,11 @@ use foundation_deployment::providers::kms::KmsLayer;
 use foundation_deployment::traits::{BoxFuture, Deployable};
 
 use super::util::{free_port, read_error, read_text, run_process, wait_for_http};
+use super::wire::{
+    CreateKeyRequest, CreateKeyResponse, DescribeKeyRequest, DescribeKeyResponse,
+    ErrorDiscriminator, KeyState, ScheduleKeyDeletionRequest, ScheduleKeyDeletionResponse,
+    CREATE_KEY, DESCRIBE_KEY, INVALID_STATE_CODE, INVALID_STATE_STATUS, SCHEDULE_KEY_DELETION,
+};
 
 /// The default moto image, pinned by digest so a laptop run and a CI run use
 /// the same bytes. It is the image of `ci/local-services/docker-compose.yml`.
@@ -132,6 +138,7 @@ pub struct AwsKmsDeployment {
     ready_timeout: Duration,
     poll: Duration,
     description: String,
+    credentials: Option<Credentials>,
 }
 
 impl AwsKmsDeployment {
@@ -156,6 +163,30 @@ impl AwsKmsDeployment {
             ready_timeout: Duration::from_secs(READY_TIMEOUT_SECONDS),
             poll: Duration::from_millis(POLL_MILLISECONDS),
             description: "ewe foundation KMS test key".to_string(),
+            credentials: None,
+        }
+    }
+
+    /// Use explicit live credentials for this deployment.
+    #[must_use]
+    pub fn with_live_credentials(
+        mut self,
+        access_key: Zeroizing<String>,
+        secret_key: Zeroizing<String>,
+        session_token: Option<Zeroizing<String>>,
+    ) -> Self {
+        self.credentials = Some(Credentials {
+            access_key,
+            secret_key,
+            session_token,
+        });
+        self
+    }
+
+    fn live_credentials(&self) -> Result<Credentials, DeploymentError> {
+        match &self.credentials {
+            Some(credentials) => Ok(credentials.clone()),
+            None => live_credentials(),
         }
     }
 
@@ -210,72 +241,65 @@ impl AwsKmsDeployment {
         instance_id: usize,
         client: ProviderClient<FileStateStore>,
     ) -> Result<AwsKmsTestResource, DeploymentError> {
-        let ctx = client.ctx.clone();
-        let store = self.store(&client);
-        let (endpoint, credentials, service) = match self.layer {
+        let state_key = instance_id.to_string();
+        let (endpoint, credentials, service, emulator_port) = match self.layer {
             KmsLayer::Emulator => {
-                let (endpoint, credentials, container) =
-                    self.start_moto(&client.http_client, &ctx).await?;
+                let port = match self.port {
+                    Some(port) => port,
+                    None => free_port()?,
+                };
+                let container = format!(
+                    "ewe-kms-moto-{}-{}",
+                    std::process::id(),
+                    NEXT_CONTAINER.fetch_add(1, Ordering::Relaxed)
+                );
                 (
-                    endpoint,
-                    credentials,
-                    Some(ServiceState::Moto { container }),
+                    format!("http://127.0.0.1:{port}"),
+                    test_credentials(),
+                    Some(ServiceState::MotoUnconfirmed { container }),
+                    Some(port),
                 )
             }
             KmsLayer::Live => (
                 self.regional_endpoint(),
-                live_credentials()?,
-                None::<ServiceState>,
+                self.live_credentials()?,
+                None,
+                None,
             ),
         };
-
-        let key_id = match self
-            .create_key(&client.http_client, &endpoint, &credentials, &ctx)
-            .await
-        {
-            Ok(key) => key,
-            Err(error) => {
-                if let Some(service) = &service {
-                    let _ = Self::stop_service(service);
-                }
-                return Err(error);
-            }
-        };
-        let wrong_key_id = match self
-            .create_key(&client.http_client, &endpoint, &credentials, &ctx)
-            .await
-        {
-            Ok(key) => key,
-            Err(error) => {
-                if let Some(service) = &service {
-                    let _ = Self::stop_service(service);
-                } else {
-                    let _ = self
-                        .schedule_deletion(
-                            &client.http_client,
-                            &endpoint,
-                            &credentials,
-                            &key_id,
-                            &ctx,
-                        )
-                        .await;
-                }
-                return Err(error);
-            }
-        };
-
-        let state = AwsKmsState {
-            layer: layer_name(self.layer).to_string(),
+        let mut state = AwsKmsState {
+            layer: layer_name(self.layer).into(),
             region: self.region.clone(),
             endpoint: endpoint.clone(),
-            key_id: key_id.clone(),
-            wrong_key_id: wrong_key_id.clone(),
+            key_id: None,
+            wrong_key_id: None,
+            key_deletion_scheduled: false,
+            wrong_key_deletion_scheduled: false,
+            provisioning: Provisioning::KnownResources,
             service,
         };
-        store
-            .store_typed(&instance_id.to_string(), &state, &ctx)
+        let reserved = self
+            .store(&client)
+            .store_typed_if_absent(&state_key, &state, &client.ctx)
             .await
-            .map_err(|e| DeploymentError::StateFailed(e.to_string()))?;
+            .map_err(|error| DeploymentError::StateFailed(error.to_string()))?;
+        if !reserved {
+            return Err(DeploymentError::StateFailed(
+                "this AWS key deployment already has an ownership record".into(),
+            ));
+        }
+
+        let (key_id, wrong_key_id) = match self
+            .provision(&client, &state_key, &mut state, &credentials, emulator_port)
+            .await
+        {
+            Ok(keys) => keys,
+            Err(error) => {
+                return Err(self
+                    .fail_deployment(&client, &state_key, state, &credentials, error)
+                    .await);
+            }
+        };
 
         Ok(AwsKmsTestResource {
             layer: self.layer,
@@ -289,64 +313,271 @@ impl AwsKmsDeployment {
         })
     }
 
+    async fn provision(
+        &self,
+        client: &ProviderClient<FileStateStore>,
+        state_key: &str,
+        state: &mut AwsKmsState,
+        credentials: &Credentials,
+        emulator_port: Option<u16>,
+    ) -> Result<(String, String), DeploymentError> {
+        if let (Some(port), Some(ServiceState::MotoUnconfirmed { container })) =
+            (emulator_port, &state.service)
+        {
+            self.start_moto(container, port)?;
+            state.service = Some(ServiceState::Moto {
+                container: container.clone(),
+            });
+            self.save_deployment(client, state_key, state).await?;
+            wait_for_http(
+                &client.http_client,
+                &format!("{}/moto-api/", state.endpoint),
+                self.ready_timeout,
+                self.poll,
+                &client.ctx,
+            )
+            .await?;
+        }
+
+        let key_id = self
+            .provision_key(
+                client,
+                state_key,
+                state,
+                credentials,
+                Provisioning::FirstUnconfirmed,
+            )
+            .await?;
+        state.key_id = Some(key_id.clone());
+        let wrong_key_id = self
+            .provision_key(
+                client,
+                state_key,
+                state,
+                credentials,
+                Provisioning::SecondUnconfirmed,
+            )
+            .await?;
+        if owned_key_id(&key_id, &self.region) == owned_key_id(&wrong_key_id, &self.region) {
+            return Err(DeploymentError::Generic(
+                "the second CreateKey answer identifies the first key".into(),
+            ));
+        }
+        state.wrong_key_id = Some(wrong_key_id.clone());
+        state.provisioning = Provisioning::Ready;
+        if let Err(error) = self.save_deployment(client, state_key, state).await {
+            state.provisioning = Provisioning::KnownResources;
+            return Err(error);
+        }
+        Ok((key_id, wrong_key_id))
+    }
+
+    async fn provision_key(
+        &self,
+        client: &ProviderClient<FileStateStore>,
+        state_key: &str,
+        state: &mut AwsKmsState,
+        credentials: &Credentials,
+        pending: Provisioning,
+    ) -> Result<String, DeploymentError> {
+        state.provisioning = pending;
+        if let Err(error) = self.save_deployment(client, state_key, state).await {
+            state.provisioning = Provisioning::KnownResources;
+            return Err(error);
+        }
+        match self
+            .create_key(
+                &client.http_client,
+                &state.endpoint,
+                credentials,
+                &client.ctx,
+            )
+            .await
+        {
+            Ok(id) => Ok(id),
+            Err(failure) => {
+                if !failure.unconfirmed {
+                    state.provisioning = Provisioning::KnownResources;
+                }
+                Err(failure.error)
+            }
+        }
+    }
+
+    async fn save_deployment(
+        &self,
+        client: &ProviderClient<FileStateStore>,
+        state_key: &str,
+        state: &AwsKmsState,
+    ) -> Result<(), DeploymentError> {
+        self.store(client)
+            .store_typed(state_key, state, &client.ctx)
+            .await
+            .map_err(|error| DeploymentError::StateFailed(error.to_string()))
+    }
+
+    async fn fail_deployment(
+        &self,
+        client: &ProviderClient<FileStateStore>,
+        state_key: &str,
+        state: AwsKmsState,
+        credentials: &Credentials,
+        original: DeploymentError,
+    ) -> DeploymentError {
+        match self
+            .cleanup_record(client, state_key, state, Some(credentials))
+            .await
+        {
+            Ok(()) => original,
+            Err(cleanup) => DeploymentError::Generic(format!("{original}. Rollback: {cleanup}")),
+        }
+    }
+
     async fn destroy_inner(
         &self,
         instance_id: usize,
         client: ProviderClient<FileStateStore>,
     ) -> Result<(), DeploymentError> {
-        let ctx = client.ctx.clone();
-        let store = self.store(&client);
         let key = instance_id.to_string();
-        let state: Option<AwsKmsState> = store
+        let state = self
+            .store(&client)
             .get_typed(&key)
             .await
-            .map_err(|e| DeploymentError::StateFailed(e.to_string()))?;
-        let Some(state) = state else {
-            return Ok(());
-        };
-        if let Some(service) = &state.service {
-            Self::stop_service(service)?;
-        } else {
-            let credentials = live_credentials()?;
-            let http = &client.http_client;
-            self.schedule_deletion(http, &state.endpoint, &credentials, &state.key_id, &ctx)
-                .await?;
-            self.schedule_deletion(
-                http,
-                &state.endpoint,
-                &credentials,
-                &state.wrong_key_id,
-                &ctx,
-            )
-            .await?;
+            .map_err(|error| DeploymentError::StateFailed(error.to_string()))?;
+        if let Some(state) = state {
+            self.cleanup_record(&client, &key, state, None).await?;
         }
-        store
-            .remove(&key)
-            .await
-            .map_err(|e| DeploymentError::StateFailed(e.to_string()))?;
         Ok(())
     }
 
-    async fn start_moto(
+    async fn cleanup_record(
         &self,
-        http: &DynNetClient,
-        ctx: &Ctx,
-    ) -> Result<(String, Credentials, String), DeploymentError> {
-        let port = match self.port {
-            Some(port) => port,
-            None => free_port()?,
+        client: &ProviderClient<FileStateStore>,
+        state_key: &str,
+        mut state: AwsKmsState,
+        supplied: Option<&Credentials>,
+    ) -> Result<(), DeploymentError> {
+        if state.layer != layer_name(self.layer) || state.region != self.region {
+            return Err(DeploymentError::StateFailed(
+                "the saved layer or AWS region does not match this deployment".into(),
+            ));
+        }
+        let mut failures = Vec::new();
+        match (&state.service, self.layer) {
+            (Some(service), KmsLayer::Emulator) => match Self::stop_service(service) {
+                Ok(()) => state.service = Some(ServiceState::MotoStopped),
+                Err(error) => failures.push(error.to_string()),
+            },
+            (None, KmsLayer::Live) if state.endpoint == self.regional_endpoint() => {
+                self.validate_keys(&state)?;
+                let keys = [
+                    (state.key_id.as_deref(), &mut state.key_deletion_scheduled),
+                    (
+                        state.wrong_key_id.as_deref(),
+                        &mut state.wrong_key_deletion_scheduled,
+                    ),
+                ];
+                if keys
+                    .iter()
+                    .any(|(id, scheduled)| id.is_some() && !**scheduled)
+                {
+                    let resolved;
+                    let credentials = match supplied {
+                        Some(credentials) => credentials,
+                        None => {
+                            resolved = self.live_credentials()?;
+                            &resolved
+                        }
+                    };
+                    for (key_id, scheduled) in keys {
+                        let Some(key_id) = key_id.filter(|_| !*scheduled) else {
+                            continue;
+                        };
+                        match self
+                            .schedule_deletion(
+                                &client.http_client,
+                                &state.endpoint,
+                                credentials,
+                                key_id,
+                                &client.ctx,
+                            )
+                            .await
+                        {
+                            Ok(()) => *scheduled = true,
+                            Err(error) => failures.push(format!("{key_id}: {error}")),
+                        }
+                    }
+                }
+                match state.provisioning {
+                    Provisioning::FirstUnconfirmed => {
+                        failures.push("creation of the first AWS key is unconfirmed".into());
+                    }
+                    Provisioning::SecondUnconfirmed => {
+                        failures.push("creation of the second AWS key is unconfirmed".into());
+                    }
+                    Provisioning::Ready | Provisioning::KnownResources => {}
+                }
+            }
+            _ => {
+                return Err(DeploymentError::StateFailed(
+                    "the saved service or endpoint does not match this deployment".into(),
+                ));
+            }
+        }
+
+        if failures.is_empty() {
+            match self.store(client).remove(state_key).await {
+                Ok(()) => return Ok(()),
+                Err(error) => {
+                    failures.push(format!("remove the completed cleanup record: {error}"))
+                }
+            }
+        }
+
+        if let Err(error) = self.save_deployment(client, state_key, &state).await {
+            failures.push(format!(
+                "save cleanup state for keys {:?} and {:?}: {error}",
+                state.key_id, state.wrong_key_id
+            ));
+        }
+        Err(DeploymentError::Generic(failures.join("\n")))
+    }
+
+    fn validate_keys(&self, state: &AwsKmsState) -> Result<(), DeploymentError> {
+        let first = state
+            .key_id
+            .as_deref()
+            .and_then(|id| owned_key_id(id, &self.region));
+        let second = state
+            .wrong_key_id
+            .as_deref()
+            .and_then(|id| owned_key_id(id, &self.region));
+        let phase_is_valid = match state.provisioning {
+            Provisioning::Ready => first.is_some() && second.is_some(),
+            Provisioning::KnownResources => true,
+            Provisioning::FirstUnconfirmed => first.is_none() && second.is_none(),
+            Provisioning::SecondUnconfirmed => first.is_some() && second.is_none(),
         };
-        let container = format!(
-            "ewe-kms-moto-{}-{}",
-            std::process::id(),
-            NEXT_CONTAINER.fetch_add(1, Ordering::Relaxed)
-        );
+        if !phase_is_valid
+            || first.is_some_and(|id| second == Some(id))
+            || (first.is_none() && (state.key_id.is_some() || state.key_deletion_scheduled))
+            || (second.is_none()
+                && (state.wrong_key_id.is_some() || state.wrong_key_deletion_scheduled))
+        {
+            return Err(DeploymentError::StateFailed(
+                "the saved deployment has invalid AWS key ownership".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn start_moto(&self, container: &str, port: u16) -> Result<(), DeploymentError> {
         let args = vec![
             "run".to_string(),
             "-d".to_string(),
             "--rm".to_string(),
             "--name".to_string(),
-            container.clone(),
+            container.to_string(),
             "-p".to_string(),
             format!("{port}:5000"),
             self.image.clone(),
@@ -360,27 +591,15 @@ impl AwsKmsDeployment {
                 stderr: String::from_utf8_lossy(&started.stderr).into_owned(),
             });
         }
-        let endpoint = format!("http://127.0.0.1:{port}");
-        let ready = wait_for_http(
-            http,
-            &format!("{endpoint}/moto-api/"),
-            self.ready_timeout,
-            self.poll,
-            ctx,
-        )
-        .await;
-        if let Err(error) = ready {
-            let _ = run_process(
-                "docker",
-                &["rm".to_string(), "-f".to_string(), container.clone()],
-            );
-            return Err(error);
-        }
-        Ok((endpoint, test_credentials(), container))
+        Ok(())
     }
 
     fn stop_service(service: &ServiceState) -> Result<(), DeploymentError> {
         match service {
+            ServiceState::MotoUnconfirmed { container } => Err(DeploymentError::StateFailed(
+                format!("emulator launch is unconfirmed for {container}"),
+            )),
+            ServiceState::MotoStopped => Ok(()),
             ServiceState::Moto { container } => {
                 let output = run_process(
                     "docker",
@@ -406,31 +625,41 @@ impl AwsKmsDeployment {
         endpoint: &str,
         credentials: &Credentials,
         ctx: &Ctx,
-    ) -> Result<String, DeploymentError> {
-        let body = serde_json::json!({ "Description": self.description }).to_string();
+    ) -> Result<String, CreateKeyFailure> {
+        let body = request_json(&CreateKeyRequest {
+            description: Some(self.description.clone()),
+        })
+        .map_err(CreateKeyFailure::not_created)?;
         let answer = aws_request(
             http,
             endpoint,
             &self.region,
             credentials,
-            "TrentService.CreateKey",
+            CREATE_KEY,
             &body,
             ctx,
         )
-        .await?;
-        let value: serde_json::Value = serde_json::from_str(&answer)
-            .map_err(|e| DeploymentError::Generic(format!("the CreateKey answer: {e}")))?;
-        let metadata = value.get("KeyMetadata").ok_or_else(|| {
-            DeploymentError::Generic("the CreateKey answer has no metadata".into())
+        .await
+        .map_err(CreateKeyFailure::unconfirmed)?;
+        let rejected = (400..500).contains(&answer.status);
+        let answer = answer.success().map_err(|error| CreateKeyFailure {
+            error,
+            unconfirmed: !rejected,
         })?;
-        for field in ["Arn", "KeyId"] {
-            if let Some(text) = metadata.get(field).and_then(serde_json::Value::as_str) {
-                return Ok(text.to_string());
-            }
+        let answer: CreateKeyResponse =
+            response_json(CREATE_KEY, &answer).map_err(CreateKeyFailure::unconfirmed)?;
+        let metadata = answer.key_metadata.ok_or_else(|| {
+            CreateKeyFailure::unconfirmed(DeploymentError::Generic(
+                "the CreateKey answer has no key metadata".into(),
+            ))
+        })?;
+        let key_id = metadata.arn.unwrap_or(metadata.key_id);
+        if owned_key_id(&key_id, &self.region).is_none() {
+            return Err(CreateKeyFailure::unconfirmed(DeploymentError::Generic(
+                "the CreateKey answer has an invalid key identifier".into(),
+            )));
         }
-        Err(DeploymentError::Generic(
-            "the CreateKey answer has no key identifier".to_string(),
-        ))
+        Ok(key_id)
     }
 
     async fn schedule_deletion(
@@ -441,22 +670,100 @@ impl AwsKmsDeployment {
         key_id: &str,
         ctx: &Ctx,
     ) -> Result<(), DeploymentError> {
-        let body = serde_json::json!({
-            "KeyId": key_id,
-            "PendingWindowInDays": 7,
-        })
-        .to_string();
-        aws_request(
+        let expected = owned_key_id(key_id, &self.region).ok_or_else(|| {
+            DeploymentError::StateFailed("the saved AWS key identifier is invalid".into())
+        })?;
+        let body = request_json(&ScheduleKeyDeletionRequest {
+            key_id: key_id.into(),
+            pending_window_in_days: Some(7),
+        })?;
+        let answer = aws_request(
             http,
             endpoint,
             &self.region,
             credentials,
-            "TrentService.ScheduleKeyDeletion",
+            SCHEDULE_KEY_DELETION,
             &body,
             ctx,
         )
-        .await
-        .map(|_| ())
+        .await?;
+        if !answer.invalid_state() {
+            let response: ScheduleKeyDeletionResponse =
+                response_json(SCHEDULE_KEY_DELETION, &answer.success()?)?;
+            let returned = response
+                .key_id
+                .as_deref()
+                .and_then(|id| owned_key_id(id, &self.region));
+            if returned != Some(expected)
+                || response.key_state.is_some_and(|state| {
+                    !matches!(
+                        state,
+                        KeyState::PendingDeletion | KeyState::PendingReplicaDeletion
+                    )
+                })
+            {
+                return Err(DeploymentError::Generic(
+                    "the ScheduleKeyDeletion answer does not confirm the owned key".into(),
+                ));
+            }
+            return Ok(());
+        }
+
+        let original = answer.error();
+        let checked = self
+            .describe_key_state(http, endpoint, credentials, key_id, expected, ctx)
+            .await
+            .map_err(|error| {
+                DeploymentError::Generic(format!("{original}. Check the key state: {error}"))
+            })?;
+        if matches!(
+            checked,
+            Some(KeyState::PendingDeletion | KeyState::PendingReplicaDeletion)
+        ) {
+            Ok(())
+        } else {
+            Err(original)
+        }
+    }
+
+    async fn describe_key_state(
+        &self,
+        http: &DynNetClient,
+        endpoint: &str,
+        credentials: &Credentials,
+        key_id: &str,
+        expected: &str,
+        ctx: &Ctx,
+    ) -> Result<Option<KeyState>, DeploymentError> {
+        let body = request_json(&DescribeKeyRequest {
+            key_id: key_id.into(),
+        })?;
+        let answer = aws_request(
+            http,
+            endpoint,
+            &self.region,
+            credentials,
+            DESCRIBE_KEY,
+            &body,
+            ctx,
+        )
+        .await?
+        .success()?;
+        let response: DescribeKeyResponse = response_json(DESCRIBE_KEY, &answer)?;
+        let metadata = response.key_metadata.ok_or_else(|| {
+            DeploymentError::Generic("the DescribeKey answer has no key metadata".into())
+        })?;
+        if metadata.key_id != expected
+            || metadata
+                .arn
+                .as_deref()
+                .is_some_and(|arn| owned_key_id(arn, &self.region) != Some(expected))
+        {
+            return Err(DeploymentError::Generic(
+                "the DescribeKey answer identifies a different key".into(),
+            ));
+        }
+        Ok(metadata.key_state)
     }
 }
 
@@ -493,8 +800,14 @@ struct AwsKmsState {
     layer: String,
     region: String,
     endpoint: String,
-    key_id: String,
-    wrong_key_id: String,
+    key_id: Option<String>,
+    wrong_key_id: Option<String>,
+    #[serde(default)]
+    key_deletion_scheduled: bool,
+    #[serde(default)]
+    wrong_key_deletion_scheduled: bool,
+    #[serde(default)]
+    provisioning: Provisioning,
     service: Option<ServiceState>,
 }
 
@@ -503,7 +816,45 @@ struct AwsKmsState {
 #[serde(tag = "kind")]
 enum ServiceState {
     /// A moto container with a name.
-    Moto { container: String },
+    Moto {
+        container: String,
+    },
+    /// A requested launch whose result did not confirm ownership.
+    MotoUnconfirmed {
+        container: String,
+    },
+    MotoStopped,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Provisioning {
+    #[default]
+    Ready,
+    KnownResources,
+    FirstUnconfirmed,
+    SecondUnconfirmed,
+}
+
+struct CreateKeyFailure {
+    error: DeploymentError,
+    unconfirmed: bool,
+}
+
+impl CreateKeyFailure {
+    fn not_created(error: DeploymentError) -> Self {
+        Self {
+            error,
+            unconfirmed: false,
+        }
+    }
+
+    fn unconfirmed(error: DeploymentError) -> Self {
+        Self {
+            error,
+            unconfirmed: true,
+        }
+    }
 }
 
 /// The layer as state text.
@@ -588,13 +939,100 @@ fn live_credentials() -> Result<Credentials, DeploymentError> {
 }
 
 /// One pair of AWS credentials.
+#[derive(Clone)]
 struct Credentials {
     access_key: Zeroizing<String>,
     secret_key: Zeroizing<String>,
     session_token: Option<Zeroizing<String>>,
 }
 
-/// Send one signed AWS KMS JSON request and return a 2xx answer.
+/// Read the key ID from a plain identifier or a key ARN in this region.
+fn owned_key_id<'a>(value: &'a str, region: &str) -> Option<&'a str> {
+    let fields: Vec<_> = value.splitn(6, ':').collect();
+    let id = match fields.as_slice() {
+        [id] => *id,
+        ["arn", partition, "kms", key_region, account, resource]
+            if partition.starts_with("aws")
+                && *key_region == region
+                && account.len() == 12
+                && account.bytes().all(|byte| byte.is_ascii_digit()) =>
+        {
+            resource.strip_prefix("key/")?
+        }
+        _ => return None,
+    };
+    if let Some(hex) = id.strip_prefix("mrk-") {
+        return (hex.len() == 32 && hex.bytes().all(|byte| byte.is_ascii_hexdigit())).then_some(id);
+    }
+    let mut groups = id.split('-');
+    let valid = [8, 4, 4, 4, 12].into_iter().all(|size| {
+        groups.next().is_some_and(|group| {
+            group.len() == size && group.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+    });
+    (valid && groups.next().is_none()).then_some(id)
+}
+
+fn request_json(request: &impl Serialize) -> Result<String, DeploymentError> {
+    serde_json::to_string(request)
+        .map_err(|error| DeploymentError::Generic(format!("the AWS KMS request: {error}")))
+}
+
+fn response_json<T: serde::de::DeserializeOwned>(
+    operation: &str,
+    answer: &str,
+) -> Result<T, DeploymentError> {
+    serde_json::from_str(answer)
+        .map_err(|error| DeploymentError::Generic(format!("the {operation} answer: {error}")))
+}
+
+struct AwsKmsAnswer {
+    status: usize,
+    body: String,
+    error_headers: Vec<String>,
+}
+
+impl AwsKmsAnswer {
+    fn invalid_state(&self) -> bool {
+        // The AWS API reference lists Bad Request. The Smithy model lists Conflict.
+        let bad_request: usize = Status::BadRequest.into();
+        if self.status != INVALID_STATE_STATUS && self.status != bad_request {
+            return false;
+        }
+        let body = serde_json::from_str::<ErrorDiscriminator>(&self.body).ok();
+        let mut kinds = self
+            .error_headers
+            .iter()
+            .map(String::as_str)
+            .chain(body.as_ref().and_then(|error| error.shape_type.as_deref()))
+            .chain(body.as_ref().and_then(|error| error.code.as_deref()))
+            .peekable();
+        kinds.peek().is_some()
+            && kinds.all(|kind| {
+                let code = kind.split_once(':').map_or(kind, |(name, _)| name);
+                code.split_once('#').map_or(code, |(_, name)| name) == INVALID_STATE_CODE
+            })
+    }
+
+    fn error(&self) -> DeploymentError {
+        DeploymentError::Generic(format!(
+            "the KMS answered HTTP {}: {}",
+            self.status,
+            self.body.trim_end_matches('\n')
+        ))
+    }
+
+    fn success(self) -> Result<String, DeploymentError> {
+        if (200..=299).contains(&self.status) {
+            Ok(self.body)
+        } else {
+            Err(self.error())
+        }
+    }
+}
+
+/// Send one signed AWS KMS JSON request and read its answer.
+
 async fn aws_request(
     http: &DynNetClient,
     endpoint: &str,
@@ -603,7 +1041,7 @@ async fn aws_request(
     target: &str,
     body: &str,
     ctx: &Ctx,
-) -> Result<String, DeploymentError> {
+) -> Result<AwsKmsAnswer, DeploymentError> {
     let uri = foundation_core::url::Uri::parse(endpoint)
         .map_err(|e| DeploymentError::Generic(format!("the AWS KMS endpoint {endpoint}: {e}")))?;
     let host_name = uri
@@ -647,14 +1085,20 @@ async fn aws_request(
     }
     let response = http.send_async(request.build()).await?;
     let status: usize = response.get_status().into();
+    let error_headers = response
+        .get_headers_ref()
+        .get(&SimpleHeader::custom("X-Amzn-Errortype"))
+        .cloned()
+        .unwrap_or_default();
     let body = response.take_async_body();
-    if (200..=299).contains(&status) {
-        read_text(body).await
+    let body = if (200..=299).contains(&status) {
+        read_text(body).await?
     } else {
-        let text = read_error(body).await;
-        Err(DeploymentError::Generic(format!(
-            "the KMS answered HTTP {status}: {}",
-            text.trim_end_matches('\n')
-        )))
-    }
+        read_error(body).await
+    };
+    Ok(AwsKmsAnswer {
+        status,
+        body,
+        error_headers,
+    })
 }

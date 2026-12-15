@@ -11,13 +11,14 @@ the reference for the tool runtime.
 #[async_trait]
 pub trait ToolImpl: Send + Sync {
     fn definition(&self) -> Tool;   // Tool::SingleCommand(..) or Tool::MultiCommands(..)
-    async fn execute(&self, arguments: ToolArguments)   // the model's JSON object
+    async fn execute(&self, _ctx: foundation_context::Ctx, arguments: ToolArguments)   // the model's JSON object
         -> Result<ToolCallResult, ToolError>;
 }
 ```
 
-`execute` is async; cancellation drops the future, so clean up with `Drop`
-(kill child processes, close connections).
+The manager passes the execution context to each tool.
+Read the effects you need from that context.
+Cancellation drops the future. Use `Drop` to clean up resources such as child processes and connections.
 
 ## 2. A single-command tool
 
@@ -45,7 +46,7 @@ impl ToolImpl for WeatherTool {
         })
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(&self, _ctx: foundation_context::Ctx, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
         let location = ToolArgs::new("get_weather", &arguments).str("location")?;
         let report = self.fetch(location).await.map_err(|e| ToolError::Execution {
             tool: "get_weather".into(),
@@ -71,7 +72,7 @@ let greet = FnTool::new(
     "greet",
     "Greet someone by name.",
     Args::new(scheme::object().required("name", scheme::string()).build()),
-    |args: ToolArgs<'_>| {
+    |_ctx, args: ToolArgs<'_>| {
         // Read what you need first, then move owned values into the future.
         let name = args.str("name").map(str::to_owned);
         async move { Ok(ToolCallResult::text(format!("Hello, {}!", name?))) }
@@ -98,7 +99,7 @@ fn definition(&self) -> Tool {
     ])
 }
 
-async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+async fn execute(&self, _ctx: foundation_context::Ctx, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
     let args = ToolArgs::new("todo", &arguments);
     match args.str("command")? {
         "add" => self.add(args.str("item")?),

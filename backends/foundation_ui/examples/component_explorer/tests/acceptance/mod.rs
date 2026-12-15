@@ -1,5 +1,7 @@
 //! Exercise the explorer through live host drivers.
 
+#[cfg(feature = "android-acceptance")]
+mod android;
 #[cfg(feature = "server")]
 mod browser;
 #[cfg(feature = "server")]

@@ -1,0 +1,5 @@
+ARG BASE_IMAGE=ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
+FROM ${BASE_IMAGE}
+
+COPY --chmod=0755 ai_agentrpc /usr/local/bin/ai_agentrpc
+RUN mkdir -p /workspace

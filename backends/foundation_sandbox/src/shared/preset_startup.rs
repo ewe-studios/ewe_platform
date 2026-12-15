@@ -1,5 +1,7 @@
 //! Bind an agent service manifest to the selected release and its credential policy.
 
+#[cfg(feature = "artifacts")]
+use foundation_core::secret_ref::SecretRef;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "artifacts")]
 use std::net::SocketAddr;
@@ -55,7 +57,7 @@ struct ModelDeclaration {
     kind: String,
     provider: Option<String>,
     base_url: Option<String>,
-    api_key_secret: Option<String>,
+    api_key_secret: Option<SecretRef>,
 }
 
 /// Return the file that the trusted recipe accepts from the client.
@@ -114,7 +116,9 @@ impl PresetStartup {
                 reference: parsed
                     .model
                     .api_key_secret
-                    .ok_or_else(|| invalid("declare the model secret reference"))?,
+                    .ok_or_else(|| invalid("declare the model secret reference"))?
+                    .binding()
+                    .to_owned(),
             }),
             "gguf" if parsed.model.api_key_secret.is_none() => None,
             _ => {

@@ -20,15 +20,31 @@ This configuration serves an OpenRouter model on the local machine.
     "name": "assistant",
     "provider": "openrouter",
     "model_id": "google/gemma-3-27b-it",
-    "api_key_secret": "OPENROUTER_API_KEY"
+    "api_key_secret": {"kind":"worker_secret","name":"OPENROUTER_API_KEY"}
   }
 }
 ```
 
-Set the key in the environment variable named by `api_key_secret`.
+Set the key in the environment variable named by `api_key_secret.name`.
 The `loopback_plaintext` policy accepts callers on a loopback address.
 The `mtls` policy requires mutual Transport Layer Security (TLS).
 The `signed_access` policy also accepts a signed access token.
+
+### Migrate model secret references
+
+Use the same reference object in a native service manifest and in the
+`AGENT_RPC_MODELS` Worker variable. Keep the key in the host's secret source.
+
+| Old value of `api_key_secret` | Replacement |
+| --- | --- |
+| `"OPENAI_API_KEY"` | `{"kind":"worker_secret","name":"OPENAI_API_KEY"}` |
+| A string containing a Secrets Store reference | `{"kind":"secrets_store","binding":"MODEL_KEY"}` |
+
+On a Worker, set the named Worker secret or configure the named Secrets Store
+binding. On a native host, set the corresponding environment variable for either
+reference kind. The identifier must start with a letter or underscore. Use only
+ASCII letters, digits, and underscores. Both hosts reject strings and malformed
+references before they read a model key.
 
 Use this model entry to load a local GGUF model file. Build the server with
 the `gguf` feature to use this entry. Use `cpu`, `gpu`, or `metal` for the

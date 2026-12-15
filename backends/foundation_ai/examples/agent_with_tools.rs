@@ -50,7 +50,11 @@ impl ToolImpl for GreetTool {
         }))
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         let args = ToolArgs::new("greet", &arguments);
         let name = args.str("name")?;
         let greeting = format!("Hello, {name}!");
@@ -71,7 +75,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         "count_letters",
         "Count the letters in a word.",
         Args::new(scheme::object().required("word", scheme::string()).build()),
-        |args: ToolArgs<'_>| {
+        |_ctx, args: ToolArgs<'_>| {
             let word = args.str("word").map(str::to_owned);
             async move {
                 let count = word?.chars().filter(|c| c.is_alphabetic()).count();

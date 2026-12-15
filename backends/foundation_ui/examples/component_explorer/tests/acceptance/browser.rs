@@ -14,7 +14,7 @@ use foundation_ui_http::http::{
 pub(super) const TIMEOUT: Duration = Duration::from_secs(8);
 pub(super) const POLL: Duration = Duration::from_millis(25);
 
-struct Loopback {
+pub(super) struct Loopback {
     stop: Arc<ShutdownSignal>,
     worker: Option<thread::JoinHandle<()>>,
 }
@@ -97,6 +97,11 @@ pub(super) fn run_browser(
     ctx: Ctx,
     check: impl FnOnce(&BrowserDriver, &Page<'_>, &str),
 ) {
+    let (_service, address) = serve_loopback(app);
+    with_browser(ctx, &format!("http://{address}"), check);
+}
+
+pub(super) fn serve_loopback(app: HttpApp<Arc<dyn Serve>>) -> (Loopback, std::net::SocketAddr) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     let stop = Arc::new(ShutdownSignal::new());
@@ -105,11 +110,13 @@ pub(super) fn run_browser(
         app.server(&address.to_string())
             .serve_with_listener(&listener, &signal);
     });
-    let _service = Loopback {
-        stop,
-        worker: Some(worker),
-    };
-    with_browser(ctx, &format!("http://{address}"), check);
+    (
+        Loopback {
+            stop,
+            worker: Some(worker),
+        },
+        address,
+    )
 }
 
 pub(super) fn with_browser(

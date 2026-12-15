@@ -174,3 +174,77 @@ Use the current native host and the existing certificate client.
 Set a sixty-second minimum between activity writes in the trust configuration.
 Use an injected wall clock to check a first authenticated call, a second call before the limit, and a call at the limit.
 Revoke the certificate and verify that the same connection cannot authenticate its next call.
+
+## Accepted Cloudflare creation verification
+
+[Issue #2324](https://github.com/ewe-studios/ewe_platform/issues/2324) tracks the gap.
+The current streamed response owns the preparation future.
+The Worker gives each retry a new identifier.
+
+Use the existing Worker host spawner for bounded creation after acceptance.
+Keep the response in its originating Durable Object.
+Persist the authenticated owner and operation identity before sending the acceptance event.
+Look up an existing accepted operation before a retry can start another launch.
+Repeat requests with different input must return a conflict.
+Use an existing stable request identifier only if it identifies the same operation across retries.
+Keep existing clients compatible when no retry identifier is supplied.
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Worker
+    participant Object as Durable Object
+    Client->>Worker: Send authenticated Create
+    Worker->>Object: Find or create owner-scoped operation
+    Object->>Object: Validate and persist accepted identity
+    Object-->>Client: Observe the accepted operation
+    Client--xObject: Stop waiting
+    Object->>Object: Continue within the execution budget
+    Client->>Worker: Retry or retrieve the accepted operation
+    Worker-->>Client: Return the same sandbox identity
+```
+
+The caller can stop waiting without stopping the accepted operation.
+
+Keep three separate controls.
+
+- Before acceptance, cancel a disconnected request without publishing an operation.
+- After acceptance, close only the response when the observer disconnects.
+- After an explicit owner cancellation, stop and clean up the selected incomplete operation.
+
+Use a local fixture to hold launch between acceptance and readiness.
+Check a lost acknowledgement, duplicate retry, failed launch, and cancellation racing completion.
+Verify that another owner cannot observe, retry or cancel the operation.
+
+## Local accepted Create result
+
+The authenticated Worker owns the default accepted creation.
+A caller can select caller-owned execution with the explicit request header.
+The caller supplies an idempotency key to retry after losing the full response.
+
+Seven native tests pass on Apple Silicon.
+The tests cover replay, foreign owners, launch failure, and cancellation order.
+The local Worker package also runs on the Kiri container host.
+Both configured classes launch and run their expected commands.
+The fixture drops the accepted response and retries twice with one sandbox identity.
+A changed class returns an error. An explicit kill stops one incomplete launch.
+The independent sandbox stays ready. The fixture removes its own containers and images.
+
+[Issue #2324](https://github.com/ewe-studios/ewe_platform/issues/2324)
+
+## Restart recovery for accepted creation
+
+[Issue 2327](https://github.com/ewe-studios/ewe_platform/issues/2327) tracks the persisted pending phase after loss of the host task.
+A fresh object checks the accepted slot before it observes a retry or processes the idle alarm.
+A ready accepted sandbox retains its identifier. The Worker restores its index entry.
+The Worker releases an interrupted launch and saves its failure. It saves an explicit cancellation after cleanup succeeds.
+The Worker keeps the result pending and retries the alarm when cleanup fails.
+
+On Apple Silicon macOS, all 37 accepted creation, control, and lifetime checks pass.
+Three checks replace the earlier control plane and retain its storage.
+They cover an interrupted launch, a cleanup failure during cancellation, and the ready guest before the terminal write.
+The local Worker and two real Kiri containers also pass the live disconnect, retry, explicit cancellation, and image class checks.
+See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#create-progress-and-disconnects).
+
+The Worker module has Secure Hash Algorithm 256 (SHA-256) digest `12046c5cc88220f5f5b822762b1373639b02689362189bfec47225ee60fbd2f3`.
+The build uses the offline Worker lock refresh for issue 2317.

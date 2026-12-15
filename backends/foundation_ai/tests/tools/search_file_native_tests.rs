@@ -47,7 +47,10 @@ fn native_search_file_finds_repo_content_via_cascade() {
             serde_json::Value::String("Grep".to_string()),
         );
 
-        let out = tool.execute(args).await.expect("native search runs");
+        let out = tool
+            .execute(foundation_context::Ctx::host(), args)
+            .await
+            .expect("native search runs");
         let json = text_of(&out);
         assert!(
             json.contains("from_vfs_native") || json.contains("search.rs"),

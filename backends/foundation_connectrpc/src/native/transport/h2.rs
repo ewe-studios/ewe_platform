@@ -31,7 +31,7 @@ use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use foundation_context::Ctx;
-use foundation_core::url::Uri;
+use foundation_core::url::{Host, Uri};
 use foundation_core::valtron::{
     self, Pipe, PipeReceiver, PipeSender, TaskIterator, TaskStatus, TryRecvError,
 };
@@ -471,6 +471,13 @@ impl H2Transport {
         })
     }
 
+    /// Returns the HTTPS origin of the endpoint configured for this transport.
+    #[cfg(feature = "netio-defaults")]
+    #[must_use]
+    pub fn tls_origin(&self) -> Option<&str> {
+        self.tls_endpoint.as_deref().map(H2TlsEndpoint::origin)
+    }
+
     /// An `H2Transport` that dials the given Unix domain socket for every
     /// call — h2c-over-Unix, the shape `buildkitd` listens on by default
     /// (`unix:///run/buildkit/buildkitd.sock`).
@@ -519,12 +526,7 @@ impl H2Transport {
     /// TCP and the Unix path create a non-blocking socket and start
     /// `connect(2)`, so an in-flight connect costs no worker and the pump
     /// enforces [`Self::DEFAULT_CONNECT_TIMEOUT`].
-    fn start_dial(
-        &self,
-        uri: &Uri,
-        host: &str,
-        port: u16,
-    ) -> Result<(H2Socket, bool), TransportError> {
+    fn start_dial(&self, uri: &Uri, port: u16) -> Result<(H2Socket, bool), TransportError> {
         #[cfg(feature = "netio-defaults")]
         if let Some(endpoint) = &self.tls_endpoint {
             let address = endpoint.address_for(uri)?;
@@ -540,9 +542,17 @@ impl H2Transport {
         if let Some(path) = &self.unix_path {
             return H2Socket::connect_unix(path).map_err(|e| TransportError::Connect(Arc::new(e)));
         }
-        let addr: SocketAddr = format!("{host}:{port}")
-            .parse()
-            .map_err(|e| TransportError::Connect(Arc::new(e)))?;
+        let ip = match uri.host_enum() {
+            Some(Host::Ipv4(address)) => (*address).into(),
+            Some(Host::Ipv6(address)) => (*address).into(),
+            _ => {
+                return Err(TransportError::Connect(Arc::new(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "the cleartext HTTP/2 endpoint requires a literal IP address",
+                ))));
+            }
+        };
+        let addr = SocketAddr::new(ip, port);
         H2Socket::connect_tcp(addr).map_err(|e| TransportError::Connect(Arc::new(e)))
     }
 }
@@ -565,8 +575,8 @@ impl Transport for H2Transport {
     fn open(&self, request: RequestDescriptor) -> Result<TransportStream, TransportError> {
         let host = request
             .request_uri
-            .host_str()
-            .unwrap_or_else(|| "localhost".into());
+            .host_enum()
+            .map_or_else(|| "localhost".into(), ToString::to_string);
         let port = request.request_uri.port_or_default();
         let path = request.request_uri.path().to_string();
         let method = request.method.clone();
@@ -577,7 +587,7 @@ impl Transport for H2Transport {
         // [`Self::start_dial`]. Only a failure the kernel reports synchronously
         // (a bad address or an immediate refusal) is `Err` here; an in-flight
         // connect is settled by the pump's `Connecting` phase.
-        let (stream, in_flight) = self.start_dial(&request.request_uri, &host, port)?;
+        let (stream, in_flight) = self.start_dial(&request.request_uri, port)?;
 
         // ── h2 handshake ───────────────────────────────────────────────────────
         // Not run here. The pump runs it (`PumpPhase::Handshaking`) without

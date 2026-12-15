@@ -1,6 +1,6 @@
 [package]
 name = "foundation_tasks"
-version = "0.1.2"
+version = "0.2.0"
 description = "A task registry and command runner for repository tools"
 autotests = false
 edition.workspace = true
@@ -10,8 +10,8 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-foundation_context = { path = "../foundation_context", version = "0.0.5" }
-foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
+foundation_context = { path = "../foundation_context", version = "0.0.6" }
+foundation_core = { path = "../foundation_core", version = "0.0.28" }
 foundation_macros = { workspace = true }
 clap = { workspace = true }
 futures-util.workspace = true
@@ -27,6 +27,8 @@ version = "0.0.10"
 optional = true
 
 [features]
+default = ["multi"]
+multi = ["foundation_core/multi"]
 scripts = ["dep:blocking", "dep:tempfile", "dep:foundation_nostd"]
 install = ["dep:blocking", "dep:pathdiff", "dep:proc-macro2", "dep:semver", "dep:tempfile", "dep:toml_edit"]
 

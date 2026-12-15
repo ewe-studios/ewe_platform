@@ -52,6 +52,28 @@ Dark Tower Linux runs the check with Firecracker 1.18.0 on disks from Linux and 
 The expected Secure Hash Algorithm 256-bit (SHA-256) checksum is
 `0d8e8aaf6691eb643a9f9348b7a9bfcafe6595d5965e2cee1fa71acf01cbce44`.
 
+## Cross-platform check on candidate 1217d48b6
+
+The Apple M5, Dark Tower Linux, and Dark Tower Windows used the same source revision and the 143-file archive.
+The Apple M5 and Windows Server 2022 pass all 13 `foundation_diskimage` acceptance tests.
+The Linux and Windows fixed-capacity images have the same 256 MiB size and digest:
+`5875cab984d20ff9c847a6f2ed95b6d5332e4ac38d01481d3aa70e1768468eac`.
+The Mac image has the same digest.
+
+Linux `e2fsck -f -n` and the independent payload checker accept the Linux and Windows images.
+The checker finds all 143 files and matches each file's contents and metadata.
+The Windows test uses `EWE_DISKIMAGE_E2FSCK=reader` before Linux checks its output.
+The Mac host uses the native reader because it has no `e2fsck` command.
+
+The exact Windows logs and images are in the assigned Dark Tower lane under
+`windows/task02win1217d48/`.
+The matching Linux output is in `linux/task02win1217d48/`.
+The recorded Windows run also checks automatic sizing and a layered boot image.
+
+The production import guide records the same candidate's Mac import and cache check.
+The same candidate boots Alpine 3.22.8 through libkrun on the Apple M5 and Firecracker on Dark Tower Linux.
+The boot receipts are recorded in the [disk image verification record](../../../../.workbenches/foundation-diskimage/verification.md).
+
 ## Clean up
 
 The `run` command stops the guest when its program exits.

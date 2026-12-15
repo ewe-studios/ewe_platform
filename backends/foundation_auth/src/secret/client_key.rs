@@ -145,14 +145,7 @@ impl ClientPublicKey {
     }
 }
 
-/// Read a P-256 signature in DER or raw form.
+/// Read a raw P-256 signature.
 fn p256_signature(signature: &[u8]) -> Result<P256Signature, SecretError> {
-    if let Ok(der) = P256Signature::from_slice(signature) {
-        return Ok(der);
-    }
-    if signature.len() != 64 {
-        return Err(SecretError::BadSignature);
-    }
-    let raw = p256::elliptic_curve::generic_array::GenericArray::clone_from_slice(signature);
-    P256Signature::from_bytes(&raw).map_err(|_| SecretError::BadSignature)
+    P256Signature::from_slice(signature).map_err(|_| SecretError::BadSignature)
 }

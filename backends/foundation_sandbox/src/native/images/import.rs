@@ -599,27 +599,8 @@ impl ImageImporter {
                 )
             },
         );
-        let (result_sender, result_receiver) = oneshot::channel();
-        foundation_core::valtron::run_background_job(move || {
-            let result = futures::executor::block_on(build_future);
-            let _ = result_sender.send(result);
-        })
-        .map_err(|error| SandboxError::Io {
-            op: "schedule the private image build".into(),
-            message: error.to_string(),
-        })?;
         let result = progress
-            .until_builder_cancelled(
-                async move {
-                    result_receiver.await.map_err(|_| {
-                        foundation_diskimage::BuildError::Verification {
-                            detail: "the image build worker stopped without a result".into(),
-                        }
-                    })?
-                },
-                cancellation,
-                verify_cancelled,
-            )
+            .until_builder_cancelled(build_future, cancellation, verify_cancelled)
             .await?;
         result.map_err(|error| {
             map_diskimage_error(
@@ -1014,14 +995,6 @@ impl OciPlan {
             }
         }
         keep
-    }
-}
-
-#[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
-fn import_disk_error(error: &std::io::Error) -> SandboxError {
-    SandboxError::Io {
-        op: "verify the private import disk".into(),
-        message: error.to_string(),
     }
 }
 

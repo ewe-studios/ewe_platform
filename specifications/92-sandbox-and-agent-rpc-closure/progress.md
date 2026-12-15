@@ -1,6 +1,8 @@
 # Spec 92 Progress: closing specs 77 and 83
 
-_Last updated: 2026-11-29._
+**Current status, 15 December 2026.** See [feature acceptance and open gates](#feature-acceptance-on-15-december-2026).
+
+_Historical checkpoint: 29 November 2026._
 
 ## Status at a glance
 
@@ -2617,3 +2619,223 @@ Apple Silicon passes 37 client, deadline, and server cancellation tests.
 The focused test also checks that cancellation closes the response pipe.
 
 [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564)
+
+### Shared live key service test lifecycle
+
+The manual command and hosted workflow use the same Key Management Service (KMS) test selector.
+The selector lists each exact test before it permits any live test to start.
+It rejects missing credentials, a missing test, and a skipped test with distinct results.
+The five Apple Silicon selector tests pass with a fake Cargo executable.
+Five checks of the hosted credential gate pass with fake values.
+The three no-op lifecycle tests pass with both provider features.
+Both provider test names are listed. Both test bodies skip with an empty environment.
+No live provider verification runs in this check.
+
+[#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) · [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
+
+### Local emulator key service compatibility
+
+The Apple Silicon envelope regression passes against the pinned localgcp 0.6.0 emulator.
+The envelope rejects the wrong key, and cleanup closes the emulator listener.
+The upstream release and main revision still have the reported behavior.
+The draft report stays in the workbench. The issue stays open.
+
+[Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Draft report](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/localgcp-kms-compatibility.md)
+
+### Google Cloud test teardown
+
+The shared selector removes the old cloud command that lists versions during teardown.
+The typed provider checks only the key versions that the test owns.
+Three locked Apple Silicon tests pass with fake provider responses.
+The legacy issue stays open until master contains the shared selector.
+The two recovery issues track separate verified gaps.
+
+[#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) · [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279)
+
+### Amazon Web Services key cleanup
+
+Cleanup attempts both recorded Amazon Web Services (AWS) keys.
+A later cleanup skips each confirmed deletion and keeps each unfinished record.
+Five locked Apple Silicon tests pass against a fake provider.
+The checks cover replay, exact invalid-state errors, malformed errors, and rejected ownership records.
+The generated messages match the pinned model. The generator rejects a changed source file.
+
+[#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Retain live key cleanup state
+
+Live tests create provider state files with owner-only access before provisioning.
+On Unix, the state directory also uses mode 0700.
+Cleanup still runs once. Failure keeps the original state file and the original error.
+Six locked Apple Silicon tests pass with fake resources.
+The tests cover a dropped future and a failed write.
+The retained record reopens through the owner-only file helper.
+The 35 file store tests and the WebAssembly compile check also pass.
+
+[#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) · [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### AWS partial test deployment rollback
+
+The Amazon Web Services (AWS) provider reserves state before provisioning.
+It saves each known key before it starts another request.
+Rollback reports the provisioning error and any cleanup failure.
+Eleven locked Apple Silicon fake tests pass. They include existing records, invalid partial state, and failed writes.
+The test does not contact AWS or start the emulator.
+
+[Issue 2281](https://github.com/ewe-studios/ewe_platform/issues/2281)
+
+### Native key service credential selection
+
+The native host resolves the AWS and Google Cloud credential sources.
+It also resolves the AWS endpoint override after the explicit endpoint choice.
+The backend requires supplied credentials or an explicit metadata source.
+Four locked transport fakes and 12 native key-selection tests pass on Apple Silicon.
+The tests use fake credentials and send no requests to a live service.
+
+[Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Secure Google Cloud key service transport
+
+The native client takes its secure origin from the injected HTTP/2 endpoint.
+The client requires a host-resolved token. It restricts cleartext to loopback.
+On Apple Silicon, all six focused transport tests pass with the locked build.
+Five local key service tests pass with the same locked build.
+The secure tests use a dummy token and a local certificate.
+The pinned emulator regression also passes and stops the service.
+The gated live provider proof remains separate.
+
+[Issue 1122](https://github.com/ewe-studios/ewe_platform/issues/1122)
+
+### Feature 15, dependency audit, 14 December 2026
+
+[Task 06](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/dependency-audit.md) verifies both product locks on the audit branch.
+Locked metadata passes. The workspace retains 27 vulnerability reports. The linked operator retains two.
+Keep #447 open pending compatible fixes and a successful Dependabot run.
+
+The follow-up for feature 15 confirms the #2317 dependency paths on both Linux operator targets.
+The dependency upgrade needs review because the public signing-key variants expose dependency types.
+
+The direct P-256 update passes the macOS build check and both Linux operator tree checks.
+The JSON Web Token (JWT) signing-key dependency remains on 0.12.
+
+The keychain dependency update passes the four macOS provisioning tests.
+The older curve family remains only through the JWT signing-key dependency in both audited graphs.
+
+On Apple Silicon with macOS 27.2.1, all six focused lifecycle tests pass.
+The locked, offline run uses unmodified [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The tests use fake resources and check retained state after failure or cancellation.
+They also check that cleanup runs once and preserves the original failure.
+[#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) stays open for the recovery command.
+
+## Master proof for Amazon Web Services key cleanup
+
+All eleven fake Key Management Service tests pass on Apple Silicon with macOS 27.2.1.
+The locked, offline run uses unmodified [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The tests check both owned keys, replay after partial cleanup, and rejection of invalid ownership.
+They also check failed record writes, uncertain creation, and rollback that keeps known keys.
+The pinned provider model check passes. No live requests or emulator startup occur.
+GitHub closes [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) and [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281).
+
+## Master proof for live key test selection
+
+The manual and hosted commands use the same provider test selection.
+The obsolete shell runner and mise task are absent.
+Five selector tests and six fake lifecycle tests pass on Apple Silicon with macOS 27.2.1.
+The locked, offline runs use unmodified [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The checks cover independent selection, preflight before provisioning, skipped proof, and one cleanup per test.
+They use fake credentials and resources.
+GitHub closes [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) and [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133).
+
+### Nested sandbox lock verification, 15 December 2026
+
+The #2317 P-256 update changes six nested sandbox and agent lockfiles.
+The refreshed graphs pass locked, offline Cargo metadata checks.
+The checks cover the workspace, linked Firecracker host, sandbox Worker, sandbox demo, AgentRPC loop, wasm integration, AgentRPC example, AgentRPC DST, login example, and tooling example.
+The sandbox Worker now resolves P-256 0.14.0 from the workspace source.
+The JWT dependency still retains the older curve family. Keep #2317 open.
+
+The Cloud Provider and AgentRPC web example locks also needed the P-256 update.
+Their locked offline metadata checks now pass with the other non-UI nested locks.
+The full repository gate still stops at the stale UI Component Explorer lock.
+The owner excluded UI paths, so that lock remains unchanged and blocks the full gate.
+
+## Feature acceptance on 15 December 2026
+
+The implementation baseline is [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+Each row identifies its proof or remaining acceptance.
+
+| Feature | Evidence and remaining work |
+| --- | --- |
+| [00 Live proof](features/00-live-proof/feature.md) | Historical hosted proof covers the sandbox and model rows. The local Amazon Web Services (AWS) and Google Cloud key service runs pass on current master. The hosted two-owner test remains under Spec 83. |
+| [01 Deterministic simulation fidelity](features/01-dst-fidelity/feature.md) | Complete. The real registry runs in the deterministic test. [#908](https://github.com/ewe-studios/ewe_platform/issues/908) and the wake follow-up [#1475](https://github.com/ewe-studios/ewe_platform/issues/1475) close. |
+| [02 Sandbox follow-ups](features/02-sandbox-follow-ups/feature.md) | Complete for the original set. Firecracker guest networking [#1095](https://github.com/ewe-studios/ewe_platform/issues/1095) closes. Current master passes the native sandbox, local Cloudflare and downloaded Firecracker demo jobs. |
+| [03 Google Cloud key service over gRPC](features/03-gcp-kms-grpc/feature.md) | The exact-master local emulator and five secure fixtures pass. Native HTTP/2 uses a verified TLS endpoint. [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) closes for the transport fix. The historical live proof uses REST. The live Google Cloud gRPC test remains [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362). |
+| [04 Live cloud resources](features/04-live-cloud-resources/feature.md) | Historical proof creates and destroys the cloud keys. It passes all four live checks in [#1103](https://github.com/ewe-studios/ewe_platform/pull/1103). |
+| [05 ConnectRPC authentication layering](features/05-connectrpc-auth-layering/feature.md) | Complete. The adapter breaks the dependency cycle and preserves minimal WebAssembly transport. [#1107](https://github.com/ewe-studios/ewe_platform/issues/1107) and [#756](https://github.com/ewe-studios/ewe_platform/issues/756) close. |
+| [06 Cloudflare demo](features/06-cloudflare-demo/feature.md) | Original scope and the container model extension pass. The temporary restore passes command, file and Workers AI checks. The temporary deployment is removed. The permanent demo and monitor are retired under [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482). |
+| [07 Google Cloud Run demo](features/07-gcp-cloudrun-demo/feature.md) | Local and historical hosted proof pass. Two private services return distinct authenticated streams. Both services and temporary resources are removed. [Integrated proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48123372014). |
+| [08 AgentRPC rename and layering](features/08-ai-agentrpc-rename-and-layering/feature.md) | The renamed native binary serves its manifest, and the Worker hosts the model layer. The sandbox manifest contains no AgentRPC model dependency. The model stream and migration receipts are above. |
+| [09 Registrar supervision](features/09-registrar-supervision/feature.md) | Integration verifies manifest version 2, liveness restart, and reverse-order stop. The Linux test reaps a process that ignores the first stop signal. [Package proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48018919266/job/147314807793). |
+| [10 Host boundary record writes](features/10-host-boundary-record-writes/feature.md) | Complete. The host owns record writes and task spawning. The Worker local dispatch and restart receipts verify the exercised paths. |
+| [11 Landing checks](features/11-green-the-landing/feature.md) | Strict sandbox and native deployment lint issues [#1933](https://github.com/ewe-studios/ewe_platform/issues/1933) and [#1953](https://github.com/ewe-studios/ewe_platform/issues/1953) close. The current shared Plan needs external issue [#2318](https://github.com/ewe-studios/ewe_platform/issues/2318). Host Specs owns aggregate verification. |
+| [12 Test and runner hygiene](features/12-test-and-runner-hygiene/feature.md) | [#1981](https://github.com/ewe-studios/ewe_platform/pull/1981) bounds the matrix. [#1919](https://github.com/ewe-studios/ewe_platform/issues/1919) and [#1980](https://github.com/ewe-studios/ewe_platform/issues/1980) close. The current aggregate Plan remains the delivery gate. |
+| [13 Live key service tests](features/13-live-kms-tests/feature.md) | Master passes local hosted and fake lifecycle tests. [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483), [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133), [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279), and [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281) close. [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) needs the recovery command. The emulator defect [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) stays open. |
+| [14 Secure native HTTP/2 client](features/14-tls-h2-client/feature.md) | Implemented. Certificate, name, authority and negotiation checks cover the direct secure client. All 20 native streaming tests pass on master. The numeric IPv4 and IPv6 authority cases close [#1577](https://github.com/ewe-studios/ewe_platform/issues/1577). |
+| [15 High issues](features/15-open-high-issues/feature.md) | The entropy audit [#453](https://github.com/ewe-studios/ewe_platform/issues/453) closes. The dependency resolver constraint [#447](https://github.com/ewe-studios/ewe_platform/issues/447) remains open. |
+| [16 Two-agent kernel demo](features/16-two-agent-kernel-demo/feature.md) | Verified for the four driver and processor combinations recorded in the feature. The master Firecracker demo job passes. [Current master run](https://github.com/ewe-studios/ewe_platform/actions/runs/49325908318). |
+| [17 Release and public guide](features/17-release-and-pages/feature.md) | The recorded public version 0.0.8 guide passes the link crawl and its installer sample has a separate boot receipt. Version 0.0.9 is public. Draft version 0.0.10 signing and full version 6 catalog acceptance remain [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) and [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102). |
+
+[Current master Google Cloud key service tests](https://github.com/ewe-studios/ewe_platform/actions/runs/49325908069) · [Current master Amazon key service tests](https://github.com/ewe-studios/ewe_platform/actions/runs/49325907907) · [Current master Plan job](https://github.com/ewe-studios/ewe_platform/actions/runs/49325907976/job/151781532334)
+
+### Google Cloud test ownership
+
+[#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) tracks a failed first ownership save followed by failed cleanup.
+The current typed provider returns both failures.
+The fix must make confirmed test key versions recoverable without searching for keys.
+
+### Exact-master model and sandbox boundary
+
+The locked native tests start one agent from the manifest and report its configured model.
+The normal sandbox operator dependency graph contains no AgentRPC or model crate.
+This verifies the local layering boundary on [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+
+### Master credential selection and Google Cloud teardown
+
+On Apple Silicon with macOS 27.2.1, four backend credential tests and 12 native key selection tests pass.
+The locked, offline runs use [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+They distinguish configured host input, absent input and explicit metadata authorization.
+[#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) closes.
+
+Master passes three fake Google Cloud teardown tests.
+They check both versions, interrupted creation and safe replay.
+[Pull request #2268](https://github.com/ewe-studios/ewe_platform/pull/2268) removes the former command-line teardown path.
+Task 06 decision 31 applies, and [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) closes as obsolete.
+The separate first-save recovery issue [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) stays open.
+
+## Feature 11 Linux strict checks on 15 December 2026
+
+[Feature 11](features/11-green-the-landing/feature.md#strict-linux-package-checks-on-15-december-2026) records the exact profiles.
+Dark Tower Linux AMD64 passes the installer profile with Docker tests at master `ff0e58a2b`.
+GitHub closes [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) as completed.
+
+The #1581 topic passes all seven affected sandbox profiles at integration base `295b5806f`.
+The repairs preserve the process checks, snapshot stream, image fixtures, and accepted creation tests.
+Keep [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) open until exact master verification.
+The repository Plan still has a separate component explorer lockfile failure under #2318.
+
+The focused Dark Tower test run passes 16 tests. It covers accepted creation and owner isolation,
+snapshot file ownership and contents, process recovery, and image commands.
+The log has SHA-256 digest `79c2120147b138b921e296495affb1a30054f85f8e038c1ee7b58b51e0660328`.
+
+## Feature 11 Apple Silicon strict profiles on 15 December 2026
+
+The exact-master CLI profile passes with `--no-deps` at `ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868`.
+The exact-master installer profile reports eight sandbox lints with `--no-deps`.
+The topic based on `a70b45355` fixes those lints and passes both full Apple Silicon profiles.
+The private libkrun dependency smoke test passes 1/1 on macOS.
+
+Dark Tower x86_64 also passes the private libkrun dependency regression 1/1.
+Its seven-file source patch has SHA-256 digest
+`b8b97775211b00735f2dbb13a2c8cdc8a2ee0f36305e2da31a3a8f19ea44f5db`.
+The Linux run uses the locked `libkrun-runner` feature.
+Keep #2132 open until the topic reaches master and exact-master profiles pass.

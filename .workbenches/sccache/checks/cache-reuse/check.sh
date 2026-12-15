@@ -9,6 +9,13 @@ fail() {
 mount | grep -F ' on /Volumes/MacSSD (' >/dev/null || fail 'Mount MacSSD before running this check.'
 store=/Volumes/MacSSD/worktrees/${PWD##*/}
 cache=/Volumes/MacSSD/rust/cache/sccache
+source scripts/sccache-storage.sh
+if [[ -z ${RUSTC_WRAPPER:-}${CARGO_BUILD_RUSTC_WRAPPER:-} ]] &&
+    ewe_sccache_owns_config "$store/cache" /Volumes/MacSSD/rust/cache/ewe-platform-sccache; then
+  export SCCACHE_DIR="$cache" SCCACHE_SERVER_UDS="$cache/ewe-platform.sock"
+  export SCCACHE_CONF=/dev/null SCCACHE_MULTILEVEL_CHAIN=disk
+  export RUSTC_WRAPPER=sccache CARGO_PROFILE_UAT_INCREMENTAL=false
+fi
 [[ ${CARGO_HOME:-} == "$store/cache" && $(readlink target) == "$store/target" &&
    ${SCCACHE_DIR:-} == "$cache" && ${SCCACHE_SERVER_UDS:-} == "$cache/ewe-platform.sock" &&
    ${RUSTC_WRAPPER:-} == sccache && ${CARGO_PROFILE_UAT_INCREMENTAL:-} == false ]] ||

@@ -2164,7 +2164,7 @@ for TCP, the ports, flags and checksum state.
 
 ## Firecracker command-line demo
 
-The [demo](../../examples/firecracker-sandbox-demo/README.md) checks each Python service inside its guest before it tests the published port.
+The [demo](../../backends/foundation_sandbox/examples/firecracker-sandbox-demo/README.md) checks each Python service inside its guest before it tests the published port.
 The Transmission Control Protocol (TCP) relay must wait for the guest handshake before it sends data.
 A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
 [Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
@@ -3224,3 +3224,187 @@ When the guest init process exits, Linux panics before the serial console finish
 Check the listener before tracing starts. Print the argument error, drain the serial output, and power off.
 Orderly power-off alone still truncated the error in one concurrent test.
 The physical test uses the normal kernel options and changes only the guest listener.
+
+## Image receipt limits and build context exports
+
+The cached verification receipt has a configured read limit.
+Read at most one extra byte to identify an oversized receipt.
+An oversized receipt must trigger a full image check.
+
+The image build file provider resolves relative paths from its working root.
+The portable output path must share the selected build context.
+Test relative and absolute contexts while the provider root stays elsewhere.
+
+## Feature gates for strict operator profiles
+
+The private JSON helpers are used only by the native listener code.
+That caller needs both `deploy-cloudflare-cli` and `native-lan`.
+The image builder output helper is used only by the image importer.
+Gate each helper on the feature that provides its caller.
+This removes dead code without hiding supported image import code.
+
+The current image test directory helper already uses the injected context identifier.
+Keep that helper because it avoids a system clock in tests.
+The registry test already names the decoded count `uncompressed_bytes`.
+The remaining failures were the unconditional test pool module, unpack stage reports without `testing`, and an empty assertion lint.
+Gate each item at its real callers and keep the image importer tests active.
+
+## Keep spec links aligned with the repository layout
+
+The sandbox examples live under `backends/foundation_sandbox/examples/`.
+Spec 77 documents need that path from the repository root.
+Run the spec document check after changing relative links.
+The check now resolves all 49 files without missing targets.
+## Pipe readiness and request body registration
+
+The slave detects a missed selector event with a direct descriptor check.
+The new test clears the recorded event while one byte stays in the pipe.
+The descriptor check still sees the byte. The check returns pending after the read.
+The shared response transport timing remains unproven.
+
+The request body fix checks readiness after the socket waker registers.
+Its regression makes the body bytes arrive during registration.
+This case covers a different wait.
+
+[Slave readiness fix](https://github.com/ewe-studios/ewe_platform/commit/aa0a28389befac1429aca64c2fa0dc5a6fa38a59) · [Request body fix](https://github.com/ewe-studios/ewe_platform/commit/7342c64b8a2b43366a8b1a6674a76ada556c4296)
+
+## Local operator image command tests
+
+The operator must resolve the image from the same store that receives the import.
+The test calls the normal dispatcher with a simulated provider and a private image store.
+A failed Docker configuration applies to a Docker source.
+A local archive source can still import and publish a disk.
+
+The current image run requires an explicit program. The existing feature specifies
+the image manifest command when the caller omits the program.
+
+[Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Manifest command issue](https://github.com/ewe-studios/ewe_platform/issues/2287)
+
+## Firecracker recovery on 14 December 2026
+
+The original driver deletes the run directory before it checks the monitor.
+The saved process number alone can identify a different process after reuse.
+A Linux process descriptor keeps the selected process identity stable across later signals.
+Check the owner of both sockets and the running instance before the manager contacts the guest.
+The network helper loses its frame channel when the operator exits.
+Its published listeners close with that operator.
+
+The live restart fixture uses two real guests with separate file markers.
+Only the test process spawner changes the parent-exit policy.
+The replacement operator reads both markers after the first operator process exits.
+
+The Dark Tower test uses the verified Firecracker 1.18.0 executable and a static AMD64 guest program.
+It keeps the build and temporary files on the EweStore drive.
+The home filesystem has 64 kibibytes free. EweStore is a separate mount with 20 gibibytes free after the restart test.
+The test uses its own sandbox records and cleans up both guest monitors.
+
+## Cloudflare container classes, issue 952
+
+The native adapter kept the image digest. Wrangler discarded it and wrote only the repository or tag.
+Both adapters now use one function to format the reference.
+A Durable Object owns one container. Select an existing class control before startup.
+A digest identifies the manifest. A service reply checks which container receives the request.
+
+## Interactive terminals, issue 953
+
+Piped input alone cannot resize a terminal.
+A provider must support terminal allocation and resize before the session starts.
+Continuation must retain the input writer and event stream. Dropping the writer can close standard input.
+
+## Private service access, issue 954
+
+An initial restore can consume the fixture reply during a guest probe. Restore before creation as the Worker does.
+
+## Portable filesystem snapshots, issue 955
+
+The existing guest unpacker accepts streamed archive chunks. Its portable Unix reader also applies them to a test directory on macOS.
+
+## Outbound destinations, issue 956
+
+A provider must check the current policy before reattaching to an existing container. A startup check alone misses that path.
+
+## Private bucket backups, issue 957
+
+The first nested stream failed a Rust lifetime check. A single stream reads one bucket object at a time.
+A host needs the saved record to restore a backup after restart. Keep this record in trusted storage.
+
+## Route class selection in the Worker, issue 952
+
+Existing sandbox identifiers use a fixed format. Store the alternate class in the index to preserve that format.
+Docker saves compressed layers in some image archives. Compare each uncompressed layer digest with the image configuration.
+
+## Commands from imported images
+
+The local sandbox handle supplies its verified image manifest.
+Reuse that handle to resolve the command and stop the sandbox if the manifest has no command.
+Use one simulated guest per successful run in the command-line regression.
+This gives each assertion its own scripted exit and cleanup record.
+
+## Recheck Cloudflare ownership on merged source
+
+An older guest returns status 404 for the workload startup call.
+The private service fixture uses a compatible guest and confirms that the test service listens before the slave starts.
+The fixture supplies the stored port to isolate the authenticated fetch from the workload readiness probe.
+
+The later fixture stages a real guest service and does not supply its port in Durable Object storage.
+The service replies only after the production Worker sends its readiness probe.
+This proves the selected port and startup path for the fixture workload.
+
+## Check the advertised Cloudflare processor limit
+
+The Cloudflare container driver advertises one virtual central processing unit (vCPU).
+Generic validation checks this limit before the driver starts a container.
+The former acceptance test requests eight vCPUs. The corrected tests cover the supported value and the typed rejection.
+
+[Issue #2364](https://github.com/ewe-studios/ewe_platform/issues/2364)
+
+## Persist the local Worker state for a lifetime check
+
+Give both Workerd runs the same local resource storage directory.
+Restart Workerd after the recorded deadline. Query the expired identifier and the live sandbox list.
+Use a compatible local guest image and allow enough time for Create before checking the command stream cap.
+The local check sends the normal Connect remote procedure calls with the caller-owned Create header.
+
+## Separate direct guest recovery from service forwarding
+
+The hosted and Dark Tower restart checks preserve two direct guests after the operator exits.
+They do not publish a guest service port or restore its control connection.
+Issue #1580 therefore remains open for the published service case.
+
+The Worker service check proves readiness and owner authorization.
+Anonymous and foreign-subject requests fail.
+It does not implement a caller's public `getTcpPort(port).fetch` route.
+Issue #954 remains open for public port forwarding.
+
+The Workerd and Kiri lifetime check verifies command timeout cleanup and saved expiry after restart.
+It also verifies another command, explicit stop, and an empty final list.
+
+## Shared libkrun on Dark Tower
+
+The verified private generation supplies the firmware and shared library to the probe and guest launch.
+The real Linux library needs no private sibling. The signed test library checks that dependency separately.
+A trace verifies the absolute paths after the original extracted package moves.
+
+## Preserve the published network during operator restart
+
+The first operator can exit while its persistent child holds the guest network and published sockets.
+The child owns the writable image lease. The replacement operator checks the identity and uses the same lease holder.
+A failed start cannot commit its identity. Recover a ready guest only when the child commits that identity.
+The first hosted published-service fixture failed before boot because unjailed launch validation requires an explicit Firecracker driver.
+Select the driver before launch validation, and use the default direct mode when the test has no linked runtime policy.
+The next run failed before boot because the fixture manager omitted its guest network configuration.
+Use the same default network configuration as other host-network tests, and pin the monitor from the committed owner identity.
+The next run reached the guest but probed before the detached Python listener was ready.
+The startup handshake must wait for each expected reply. A wrong service identity remains a test failure.
+
+The hosted test passes on source `dc27cde5182d2467da1f211872ab5bf4d7ffb612`.
+The guest reports readiness only after its listener returns the expected identity.
+The host allows startup retries for empty or failed replies, but it still rejects a wrong non-empty identity.
+The test log confirms both service replies after operator exit and after reattachment.
+
+## Check guest resolver selection on the published path
+
+The persistent Firecracker helper owns the network runtime for a published guest.
+The operator handle stores the proxy address. Its resolver accessor reads the local runtime field and returns no address on this path.
+Guest preparation then writes the supplied upstream resolver address into the guest.
+The downloaded demo reproduces a resolver failure on master. [#2428](https://github.com/ewe-studios/ewe_platform/issues/2428) tracks the repair.

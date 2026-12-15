@@ -329,11 +329,25 @@ fn driver_rejects() {
 }
 
 #[test]
-fn driver_ignores_cpu_and_memory() {
+fn driver_rejects_vcpus_above_its_limit() {
     let h = Harness::new(7, true, false);
     let planner = support::planner(&h, Some(h.id()));
     let mut sandbox_spec = spec();
     sandbox_spec.vcpus = 8;
+    let result = block_on(planner.sandboxes().create(sandbox_spec));
+    assert!(matches!(
+        support::error_of(result, "reject the excessive virtual CPU count"),
+        SandboxError::InvalidSpec { field, .. } if field == "vcpus"
+    ));
+    assert_eq!(h.container.start_count(), 0);
+}
+
+#[test]
+fn driver_accepts_one_vcpu_with_a_memory_hint() {
+    let h = Harness::new(76, true, false);
+    let planner = support::planner(&h, Some(h.id()));
+    let mut sandbox_spec = spec();
+    sandbox_spec.vcpus = 1;
     sandbox_spec.memory_mib = 4096;
     block_on(planner.sandboxes().create(sandbox_spec)).expect("create");
     assert_eq!(h.container.start_count(), 1);
@@ -600,4 +614,36 @@ fn a_resolved_guest_exit_retains_the_process_exit_diagnostic() {
             log_tail: b"guest log".to_vec(),
         }
     );
+}
+
+/// See [the outbound guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#outbound-destinations).
+#[test]
+fn outbound_rejects_unverified_start_and_reattach() {
+    use foundation_sandbox::shared::cloudflare::outbound::OutboundPolicy;
+    let mut h = Harness::new(100, true, false);
+    h.host.config = Arc::new(
+        support::config()
+            .with_outbound(OutboundPolicy::new(&["https://approved.example"]).unwrap()),
+    );
+    let driver = CloudflareContainerDriver::new(h.host.clone(), connector(&h));
+    let mut record = stored_ready(&h, SandboxState::Ready);
+    record.spec.network = NetworkMode::Host;
+    let (_, result) = launch_result(&driver, &h, record.spec.clone());
+    assert!(matches!(
+        support::error_of(result.expect("launch result"), "unsupported"),
+        SandboxError::UnsupportedCapability { .. }
+    ));
+    assert!(matches!(
+        support::error_of(block_on(driver.attach(h.ctx.clone(), &record)), "resume"),
+        SandboxError::UnsupportedCapability { .. }
+    ));
+    assert_eq!(h.container.start_attempts(), 0);
+    h.container
+        .start(h.host.config.start_for_spec(&record.spec))
+        .expect("existing unrestricted container");
+    assert!(matches!(
+        support::error_of(block_on(driver.attach(h.ctx.clone(), &record)), "reattach"),
+        SandboxError::UnsupportedCapability { .. }
+    ));
+    assert_eq!(h.container.start_count(), 1);
 }

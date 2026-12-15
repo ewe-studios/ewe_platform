@@ -199,7 +199,11 @@ impl ToolImpl for MemoryTool {
         )
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(
+        &self,
+        _ctx: Ctx,
+        arguments: ToolArguments,
+    ) -> Result<ToolCallResult, ToolError> {
         let args = ToolArgs::new(TOOL, &arguments);
         let command = args.str("command")?;
         match command {

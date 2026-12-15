@@ -185,12 +185,15 @@ fn edit_accepts_replace_all_in_either_spelling() {
                 .expect("seed file");
             let tool = EditTool::new(Arc::clone(&fs));
             let result = tool
-                .execute(args(&[
-                    ("path", serde_json::Value::String("f.txt".into())),
-                    ("old_string", serde_json::Value::String("a".into())),
-                    ("new_string", serde_json::Value::String("b".into())),
-                    ("replace_all", flag.clone()),
-                ]))
+                .execute(
+                    test_clock(),
+                    args(&[
+                        ("path", serde_json::Value::String("f.txt".into())),
+                        ("old_string", serde_json::Value::String("a".into())),
+                        ("new_string", serde_json::Value::String("b".into())),
+                        ("replace_all", flag.clone()),
+                    ]),
+                )
                 .await
                 .unwrap_or_else(|e| panic!("replace_all {flag:?} must be accepted: {e}"));
             assert!(matches!(
@@ -217,7 +220,7 @@ fn greet_tool() -> foundation_ai::agentic::FnTool {
         "greet",
         "Greet someone by name.",
         Args::new(scheme::object().required("name", scheme::string()).build()),
-        |args: ToolArgs<'_>| {
+        |_ctx, args: ToolArgs<'_>| {
             let name = args.str("name").map(str::to_owned);
             async move { Ok(ToolCallResult::text(format!("Hello, {}!", name?))) }
         },
@@ -235,9 +238,10 @@ fn fn_tool_declares_itself_and_runs_the_closure() {
         "category defaults to custom"
     );
 
-    let out = futures_lite::future::block_on(
-        tool.execute(args(&[("name", serde_json::Value::String("Ada".into()))])),
-    )
+    let out = futures_lite::future::block_on(tool.execute(
+        test_clock(),
+        args(&[("name", serde_json::Value::String("Ada".into()))]),
+    ))
     .expect("greets");
     assert!(matches!(
         out.content,
@@ -245,7 +249,8 @@ fn fn_tool_declares_itself_and_runs_the_closure() {
     ));
 
     // Argument errors from the closure surface as tool errors.
-    let err = futures_lite::future::block_on(tool.execute(ToolArguments::new())).unwrap_err();
+    let err = futures_lite::future::block_on(tool.execute(test_clock(), ToolArguments::new()))
+        .unwrap_err();
     assert!(matches!(
         err,
         ToolError::InvalidArguments { ref tool, ref reason }
@@ -278,19 +283,20 @@ async fn fn_tool_goes_into_a_toolshed_and_validates_through_the_manager() {
         depends_on: Vec::new(),
         execution_hint: ExecutionHint::default(),
     };
-    let ok = futures_lite::future::block_on(manager.execute_one(&request(args(&[(
-        "name",
-        serde_json::Value::String("Bo".into()),
-    )]))))
+    let ok = futures_lite::future::block_on(manager.execute_one(
+        test_clock(),
+        &request(args(&[("name", serde_json::Value::String("Bo".into()))])),
+    ))
     .expect("runs");
     assert!(matches!(
         ok.content,
         UserModelContent::Text(TextContent { ref content, .. }) if content == "Hello, Bo!"
     ));
     // The schema is enforced before the closure runs.
-    let err = futures_lite::future::block_on(
-        manager.execute_one(&request(args(&[("name", serde_json::json!(3))]))),
-    )
+    let err = futures_lite::future::block_on(manager.execute_one(
+        test_clock(),
+        &request(args(&[("name", serde_json::json!(3))])),
+    ))
     .unwrap_err();
     assert!(matches!(err, ToolError::InvalidArguments { .. }), "{err:?}");
 }

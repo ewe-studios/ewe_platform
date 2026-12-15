@@ -93,7 +93,7 @@ async function start(state) {
         { kid: "fixture", alg: "ed25519", public_key: rawPublicKey.toString("base64url") },
       ]),
       AGENT_RPC_MODELS: JSON.stringify([
-        { name: "mock", provider: "openrouter", model_id: "mock", api_key_secret: "TEST_KEY" },
+        { name: "mock", provider: "openrouter", model_id: "mock", api_key_secret: {kind:"worker_secret",name:"TEST_KEY"} },
       ]),
       AGENT_RPC_ARCHIVE_KEK: "42".repeat(32),
       TEST_KEY: "local-fixture-only",
@@ -143,6 +143,17 @@ async function withFixture(verify) {
   }
 }
 
+async function registerFixtureClient(database, valid) {
+  await database.batch([
+    database.prepare(
+      "INSERT INTO agent_rpctrusted_clients " +
+      "(fingerprint, client_name, cert_pem, enrolled_at, expires_at) VALUES (?, ?, '', ?, ?)",
+    ).bind("a".repeat(64), "fixture client", valid.from, valid.until),
+    database.prepare("INSERT INTO agent_rpctrusted_client_ids (client_id, fingerprint) VALUES (?, ?)")
+      .bind(registeredId, "a".repeat(64)),
+  ]);
+}
+
 await withFixture(async (restart) => {
   let host = await restart();
   const { database } = host;
@@ -164,14 +175,7 @@ await withFixture(async (restart) => {
   const valid = credential();
   const revoked = credential();
   await assertStatus(await call(host.worker, "Health", { token: valid.token }), 401);
-  await database.batch([
-    database.prepare(
-      "INSERT INTO agent_rpctrusted_clients " +
-      "(fingerprint, client_name, cert_pem, enrolled_at, expires_at) VALUES (?, ?, '', ?, ?)",
-    ).bind("a".repeat(64), "fixture client", valid.from, valid.until),
-    database.prepare("INSERT INTO agent_rpctrusted_client_ids (client_id, fingerprint) VALUES (?, ?)")
-      .bind(registeredId, "a".repeat(64)),
-  ]);
+  await registerFixtureClient(database, valid);
   await assertStatus(await call(host.worker, "Health", { token: valid.token }), 200);
   await assertStatus(await call(host.worker, "Health", { token: revoked.token }), 200);
   await database.prepare("INSERT INTO agent_rpcrevoked_secrets VALUES (?, ?, ?)")
@@ -179,7 +183,7 @@ await withFixture(async (restart) => {
   await assertStatus(await call(host.worker, "Health", { token: revoked.token }), 401);
 
   const expected = {
-    object_key: scope + "/" + name, object_name: name, scope, name, model: "mock", created_ms: 123, turns: 4,
+    object_key: scope + "/" + name, object_name: name, scope, name, model: "mock", created_ms: 123, turns: 4, claim_token: null,
   };
   if (validateMigration) {
     assert.deepEqual(await database.prepare("SELECT * FROM agent_rpc_instances").first(), expected);
@@ -192,12 +196,16 @@ await withFixture(async (restart) => {
   if (!validateMigration) return;
 
   assert.deepEqual(await host.database.prepare("SELECT * FROM agent_rpc_instances").first(), expected);
-  assert.equal(await host.database.prepare("SELECT COUNT(*) AS count FROM agent_rpc_index_migrations").first("count"), 1);
+  assert.equal(await host.database.prepare("SELECT COUNT(*) AS count FROM agent_rpc_index_migrations").first("count"), 2);
   const owned = await assertStatus(await call(host.worker, "ListInstances", { token: valid.token }), 200);
   assert.ok(owned.includes(Buffer.from(name)));
   await assertStatus(await call(host.worker, "DestroyInstance", {
     token: valid.token, body: protoText(1, name),
   }), 200);
+  await assertStatus(await call(host.worker, "CreateInstance", {
+    token: valid.token, body: Buffer.concat([protoText(1, name), protoText(2, "missing-model")]),
+  }), 404);
+  assert.equal(await host.database.prepare("SELECT COUNT(*) AS count FROM agent_rpc_instances").first("count"), 0);
   await assertStatus(await call(host.worker, "CreateInstance", {
     token: valid.token, body: Buffer.concat([protoText(1, name), protoText(2, "mock")]),
   }), 200);
@@ -231,9 +239,73 @@ if (process.env.EWE_AGENT_CREDENTIALS_ONLY !== "1") {
 if (process.env.EWE_AGENT_CREDENTIALS_ONLY !== "1") {
   await withFixture(async (restart) => {
     const { worker, database } = await restart();
+    await database.batch([
+      database.prepare(
+        "CREATE TABLE agent_rpc_instances (" +
+        "object_key TEXT NOT NULL PRIMARY KEY, object_name TEXT NOT NULL, scope TEXT NOT NULL, " +
+        "name TEXT NOT NULL, model TEXT NOT NULL, created_ms INTEGER NOT NULL, turns INTEGER NOT NULL)",
+      ),
+      database.prepare("CREATE TABLE agent_rpc_index_migrations (version INTEGER NOT NULL PRIMARY KEY)"),
+      database.prepare("INSERT INTO agent_rpc_index_migrations VALUES (1)"),
+      database.prepare("INSERT INTO agent_rpc_instances VALUES (?, ?, ?, ?, 'mock', 123, 4)")
+        .bind(scope + "/" + name, name, scope, name),
+    ]);
+    await assertStatus(await call(worker, "Health", { token: credential().token }), 401);
+    assert.deepEqual(await database.prepare("SELECT object_name, turns, claim_token FROM agent_rpc_instances").first(),
+      { object_name: name, turns: 4, claim_token: null });
+    assert.equal(await database.prepare("SELECT MAX(version) AS version FROM agent_rpc_index_migrations").first("version"), 2);
+    console.log("Version two preserves older rows and adds the nullable claim token.");
+  });
+}
+
+if (process.env.EWE_AGENT_CREDENTIALS_ONLY !== "1") {
+  await withFixture(async (restart) => {
+    const { worker, database } = await restart();
     await assertStatus(await call(worker, "Health", { token: credential().token }), 401);
     assert.equal(await database.prepare("SELECT COUNT(*) AS count FROM agent_rpc_instances").first("count"), 0);
-    assert.equal(await database.prepare("SELECT version FROM agent_rpc_index_migrations").first("version"), 1);
-    console.log("A fresh database starts at index version one.");
+    assert.equal(await database.prepare("SELECT MAX(version) AS version FROM agent_rpc_index_migrations").first("version"), 2);
+    console.log("A fresh database starts at index version two.");
+  });
+}
+
+if (process.env.EWE_AGENT_CREDENTIALS_ONLY !== "1") {
+  await withFixture(async (restart) => {
+    const { worker, database } = await restart();
+    await assertStatus(await call(worker, "Health", { token: credential().token }), 401);
+    const valid = credential();
+    await registerFixtureClient(database, valid);
+    const create = (model) => call(worker, "CreateInstance", {
+      token: valid.token, body: Buffer.concat([protoText(1, name), protoText(2, model)]),
+    });
+    const count = () => database.prepare("SELECT COUNT(*) AS count FROM agent_rpc_instances").first("count");
+    await database.prepare(
+      "CREATE TRIGGER reject_cleanup BEFORE DELETE ON agent_rpc_instances " +
+      "BEGIN SELECT RAISE(FAIL, 'injected rollback error'); END",
+    ).run();
+    const rejection = await assertStatus(await create("missing-model"), 500);
+    assert.ok(rejection.includes(Buffer.from("the instance rejected creation")));
+    assert.ok(rejection.includes(Buffer.from("injected rollback error")));
+    assert.equal(await count(), 1);
+    const claim = await database.prepare("SELECT object_key, claim_token FROM agent_rpc_instances").first();
+    assert.equal(typeof claim.claim_token, "string");
+    await assertStatus(await create("mock"), 409);
+    await database.prepare("DROP TRIGGER reject_cleanup").run();
+    await database.prepare("DELETE FROM agent_rpc_instances WHERE object_key = ? AND claim_token = ?")
+      .bind(claim.object_key, claim.claim_token).run();
+
+    await database.prepare(
+      "CREATE TRIGGER reject_update BEFORE UPDATE ON agent_rpc_instances " +
+      "BEGIN SELECT RAISE(FAIL, 'injected metadata write error'); END",
+    ).run();
+    const update = await assertStatus(await create("mock"), 500);
+    assert.ok(update.includes(Buffer.from("update the accepted instance")));
+    assert.equal(await count(), 1);
+    await assertStatus(await create("mock"), 409);
+    await database.prepare("DROP TRIGGER reject_update").run();
+    await assertStatus(await call(worker, "DestroyInstance", {
+      token: valid.token, body: protoText(1, name),
+    }), 200);
+    assert.equal(await count(), 0);
+    console.log("Rollback and metadata storage errors reached the caller and preserved the index entry.");
   });
 }

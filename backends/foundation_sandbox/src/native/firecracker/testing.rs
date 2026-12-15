@@ -18,6 +18,9 @@ use crate::native::firecracker::generated::vsock::Vsock;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::BoxFuture;
 
+#[cfg(feature = "cli")]
+pub use super::published::commit_identity as commit_published_identity;
+
 /// One call that the fake API received.
 #[allow(
     clippy::large_enum_variant,
@@ -60,6 +63,7 @@ impl ApiCall {
 #[derive(Default)]
 struct Script {
     calls: Vec<ApiCall>,
+    instance: Option<InstanceInfo>,
     describe_failures: usize,
     describe_pending: bool,
     describe_delay: Option<Duration>,
@@ -85,6 +89,18 @@ impl FakeFirecrackerApi {
         Arc::new(Self {
             state: Mutex::new(Script::default()),
         })
+    }
+
+    /// Report the live monitor identity for a recovery probe.
+    pub fn set_instance(&self, id: &str, state: InstanceInfoState) {
+        self.state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .instance = Some(InstanceInfo {
+            id: id.to_owned(),
+            state,
+            ..instance_info()
+        });
     }
 
     /// An API whose next `count` `GET /` calls fail.
@@ -209,7 +225,14 @@ impl FirecrackerApi for FakeFirecrackerApi {
                 Ok(instance_info())
             });
         }
-        Box::pin(async { Ok(instance_info()) })
+        let info = self
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .instance
+            .clone()
+            .unwrap_or_else(instance_info);
+        Box::pin(async move { Ok(info) })
     }
 
     fn put_machine_config<'a>(

@@ -12,6 +12,6 @@ EWE_AGENT_RPC_MANIFEST=$(jq -cn \
   '{bind:$bind, state_dir:"/tmp/agent", token_policy:"ingress_bearer",
     ingress_token_secret:"EWE_SLAVE_TOKEN",
     model:{kind:"api", name:$name, provider:"openrouter",
-           model_id:$model, api_key_secret:"OPENROUTER_API_KEY"}}
+           model_id:$model, api_key_secret:{kind:"worker_secret",name:"OPENROUTER_API_KEY"}}}
     | if $base != "" then .model.base_url = $base else . end')
 exec ai_agentrpc serve

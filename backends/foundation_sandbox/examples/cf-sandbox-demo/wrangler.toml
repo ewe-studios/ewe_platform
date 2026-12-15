@@ -64,7 +64,7 @@ AI_BINDING = "AI"
 # principal, so the value only has to be present. The model list is the same
 # OpenRouter model as the page's OpenRouter path.
 AGENT_RPC_PUBLIC_URL = "https://ewe-sandbox-demo.trinoxf.workers.dev"
-AGENT_RPC_MODELS = '[{"name":"openrouter","provider":"openrouter","model_id":"google/gemma-3-27b-it","base_url":"https://openrouter.ai/api","api_key_secret":"OPENROUTER_API_KEY"}]'
+AGENT_RPC_MODELS = '[{"name":"openrouter","provider":"openrouter","model_id":"google/gemma-3-27b-it","base_url":"https://openrouter.ai/api","api_key_secret":{"kind":"worker_secret","name":"OPENROUTER_API_KEY"}}]'
 # The Workers AI binding model of the agent host, at the catalog name
 # `workers-ai-binding`. The host reads the `AI` binding for it.
 AGENT_RPC_BINDING_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"

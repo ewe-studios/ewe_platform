@@ -27,18 +27,8 @@ on:
         description: Build and verify only the sandbox packages
         type: boolean
         default: false
-      # The producer must also supply libkrun presets for both architectures.
-      # Version 6 always includes the agent preset for each required target.
-      sandbox_preset_run:
-        description: Optional producer run with the sandbox-preset-inputs artifact for a sandbox rehearsal
-        type: string
-        default: ""
-      sandbox_preset_docker_image:
-        description: Digest-pinned Docker image for the agent_rpc preset. Defaults to the repository variable.
-        type: string
-        default: ""
-      sandbox_preset_worker_image:
-        description: Digest-pinned Worker container image for the agent_rpc preset. Defaults to the repository variable.
+      sandbox_tag:
+        description: Candidate package label for a sandbox-only run. Leave empty to use the rehearsal label.
         type: string
         default: ""
       linked_firecracker_preview:
@@ -223,27 +213,36 @@ jobs:
               defaults = tomllib.load(file)["defaults"]
           print("parallel=" + str(min(defaults[f"max-parallel-{os}"] for os in ("linux", "macos", "windows"))))
           PYTHON
-      - name: Require the preset inputs for a stable Sandbox release
-        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
-        env:
-          PRESET_RUN: ${{ vars.SANDBOX_PRESET_RUN }}
-          DOCKER_IMAGE: ${{ vars.SANDBOX_PRESET_DOCKER_IMAGE }}
-          WORKER_IMAGE: ${{ vars.SANDBOX_PRESET_WORKER_IMAGE }}
-        run: |
-          if [[ ! "$PRESET_RUN" =~ ^[0-9]+$ || -z "$DOCKER_IMAGE" || -z "$WORKER_IMAGE" ]]; then
-            echo '::error::Set SANDBOX_PRESET_RUN, SANDBOX_PRESET_DOCKER_IMAGE, and SANDBOX_PRESET_WORKER_IMAGE before releasing Sandbox.'
-            exit 1
-          fi
+      - name: Test sandbox package label selection
+        run: python3 ci/test_select_sandbox_tag.py
       - name: Select the sandbox package label
         id: tag
         env:
-          SANDBOX_ONLY: ${{ inputs.sandbox_only }}
+          SANDBOX_TAG_INPUT: ${{ inputs.sandbox_tag }}
+          SANDBOX_ONLY: ${{ inputs.sandbox_only || 'false' }}
+        run: >-
+          python3 ci/select_sandbox_tag.py
+          --event "$GITHUB_EVENT_NAME"
+          --ref-name "$GITHUB_REF_NAME"
+          --sandbox-only "$SANDBOX_ONLY"
+          --candidate "$SANDBOX_TAG_INPUT"
+          --manifest backends/foundation_sandbox/Cargo.toml
+          >> "$GITHUB_OUTPUT"
+      - name: Require private preset staging destinations
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
+        env:
+          DOCKER_REPOSITORY: ${{ vars.SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY }}
+          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY }}
         run: |
-          tag="$GITHUB_REF_NAME"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$SANDBOX_ONLY" == true ]]; then
-            tag=agent_sandbox-v0.0.0
+          set -euo pipefail
+          if [[ ! "$DOCKER_REPOSITORY" =~ ^docker\.io/[a-z0-9._-]+/[a-z0-9._-]+$ ]]; then
+            echo '::error::Set SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY to a private Docker Hub repository.'
+            exit 1
           fi
-          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+          if [[ ! "$CLOUDFLARE_REPOSITORY" =~ ^registry\.cloudflare\.com/[a-f0-9]{32}/agent-rpc-worker$ ]]; then
+            echo '::error::Set SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY to the approved Cloudflare agent-rpc-worker repository.'
+            exit 1
+          fi
 
   sandbox:
     name: Sandbox package on ${{ matrix.runner }}
@@ -397,6 +396,7 @@ jobs:
             exit 1
           else
             test "$?" -eq 2
+
           fi
           cp scripts/sandbox/install-release.sh dist/
           trust_key=scripts/sandbox/release-key.pub
@@ -427,10 +427,374 @@ jobs:
           path: dist/${{ steps.build.outputs.name }}.tar.gz*
           if-no-files-found: error
 
-  sandbox-catalog:
-    name: Assemble the sandbox release catalog
+  sandbox-preset-native:
+    name: Build native agent preset on ${{ matrix.runner }}
     needs: [sandbox-plan, sandbox]
     if: ${{ inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.sandbox-plan.outputs.parallel) }}
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+            target: x86_64-unknown-linux-gnu
+            oci_arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            target: aarch64-unknown-linux-gnu
+            oci_arch: arm64
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+      - name: Install the pinned Protocol Buffers compiler
+        run: bash ci/install-pinned-protoc.sh
+      - uses: actions/download-artifact@v8
+        with:
+          name: agent_sandbox-${{ needs.sandbox-plan.outputs.tag }}-${{ matrix.target }}
+          path: ${{ runner.temp }}/operator-package
+      - uses: actions/download-artifact@v8
+        with:
+          name: sandbox-recipe-assets-${{ matrix.runner }}
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: ewe_sandbox_slave-${{ needs.sandbox-plan.outputs.tag }}-${{ matrix.arch }}-unknown-linux-musl
+          path: ${{ runner.temp }}/guest
+      - name: Prepare disk tools and package operator
+        shell: bash
+        env:
+          SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends e2fsprogs
+          archive="$RUNNER_TEMP/operator-package/agent_sandbox-$SANDBOX_TAG-$TARGET.tar.gz"
+          test -s "$archive"
+          mkdir -p "$RUNNER_TEMP/operator"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/operator"
+          operator="$RUNNER_TEMP/operator/agent_sandbox-$SANDBOX_TAG-$TARGET/bin/ewe_sandbox"
+          test -x "$operator"
+          printf 'SANDBOX_OPERATOR=%s\n' "$operator" >> "$GITHUB_ENV"
+      - name: Build the service image and create the native disk
+        id: disk
+        shell: bash
+        env:
+          SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
+          TARGET: ${{ matrix.target }}
+          ARCH: ${{ matrix.arch }}
+          OCI_ARCH: ${{ matrix.oci_arch }}
+          DOCKER_REPOSITORY: ${{ vars.SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY }}
+          DOCKERHUB_EWESTUDIO_TOKEN: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
+        run: |
+          set -euo pipefail
+          toolchain=$(cat ci/release-rust-toolchain)
+          rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          cargo "+$toolchain" build --locked --release --target "$TARGET" -p foundation_ai_agentrpc \
+            --no-default-features --features multi --bin ai_agentrpc
+          binary="target/$TARGET/release/ai_agentrpc"
+          "$binary" --help > "$RUNNER_TEMP/agent-rpc-help.txt"
+          grep -F 'usage: ai_agentrpc serve [--manifest <file>]' "$RUNNER_TEMP/agent-rpc-help.txt"
+          startup="$RUNNER_TEMP/agent-rpc-startup"
+          mkdir -p "$startup"
+          printf '{' > "$startup/agent-serve.json"
+          if (cd "$startup" && "$GITHUB_WORKSPACE/$binary" \
+              serve --manifest agent-serve.json) \
+              > "$RUNNER_TEMP/agent-rpc-startup-check.txt" 2>&1; then
+            echo 'The startup check accepted an invalid service manifest.' >&2
+            exit 1
+          fi
+          grep -F 'invalid service manifest' "$RUNNER_TEMP/agent-rpc-startup-check.txt"
+          context="$RUNNER_TEMP/agent-rpc-image"
+          mkdir -p "$context"
+          cp "$binary" "$context/ai_agentrpc"
+          image_tag="preset-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${ARCH}"
+          local_image="agent-rpc-preset:$image_tag"
+          docker build --pull --platform "linux/$OCI_ARCH" \
+            --build-arg "BASE_IMAGE=$(python3 -c 'import tomllib; print(tomllib.load(open("ci/sandbox.toml", "rb"))["product_base_image"])')" \
+            --file backends/foundation_sandbox/examples/agent-rpc-preset/Dockerfile \
+            --tag "$local_image" "$context"
+          if [[ -n "$DOCKER_REPOSITORY" ]]; then
+            if [[ -z "${DOCKERHUB_EWESTUDIO_TOKEN:-}" ]]; then
+              echo '::error::Docker Hub staging needs the configured repository token.'
+              exit 1
+            fi
+            registry_tag="$DOCKER_REPOSITORY:$image_tag"
+            printf '%s' "$DOCKERHUB_EWESTUDIO_TOKEN" | \
+              docker login docker.io --username ewestudios --password-stdin
+            docker tag "$local_image" "$registry_tag"
+            docker push "$registry_tag" > "$RUNNER_TEMP/docker-push.log" 2>&1 || {
+              cat "$RUNNER_TEMP/docker-push.log"
+              exit 1
+            }
+            digest=$(sed -nE 's/.*digest: (sha256:[a-f0-9]{64}).*/\1/p' "$RUNNER_TEMP/docker-push.log" | tail -n 1)
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+              echo '::error::Docker Hub did not report a valid image digest.'
+              exit 1
+            }
+            printf '%s@%s\n' "$DOCKER_REPOSITORY" "$digest" > "dist/docker-image-$ARCH.txt"
+          fi
+          bash ci/build_agent_rpc_preset_disk.sh \
+            "$SANDBOX_OPERATOR" "$ARCH" "$local_image" "$PWD/dist" "$SANDBOX_TAG"
+          python3 ci/sandbox_preset_native_manifest.py create \
+            --root "$PWD" --release-tag "$SANDBOX_TAG" --arch "$ARCH" \
+            --dist "$PWD/dist" --output "$PWD/dist/native-$ARCH.json"
+      - name: Build the Cloudflare Worker container image without credentials
+        if: matrix.arch == 'x86_64'
+        shell: bash
+        env:
+          SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          guest=$(find "$RUNNER_TEMP/guest" -maxdepth 1 -type f \
+            -name "ewe_sandbox_slave-$SANDBOX_TAG-x86_64-unknown-linux-musl" -print -quit)
+          test -n "$guest" && test -s "$guest"
+          chmod 0755 "$guest"
+          python3 ci/verify_sandbox_guest.py x86_64 "$guest"
+          context="$RUNNER_TEMP/cloudflare-worker-context"
+          mkdir -p "$context"
+          cp "$guest" "$context/agent_sandbox"
+          cp infrastructure/sandbox_worker/Dockerfile "$context/Dockerfile"
+          image_tag="preset-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          local_image="ewe-agent-rpc-worker:$image_tag"
+          docker build --platform linux/amd64 --tag "$local_image" "$context"
+          docker save --output "$RUNNER_TEMP/cloudflare-worker-image.tar" "$local_image"
+      - uses: actions/upload-artifact@v7
+        if: matrix.arch == 'x86_64'
+        with:
+          name: sandbox-worker-container-image
+          path: ${{ runner.temp }}/cloudflare-worker-image.tar
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-preset-native-${{ matrix.arch }}
+          path: |
+            dist/agent-rpc-*.tar.gz*
+            dist/native-${{ matrix.arch }}.json
+            dist/docker-image-${{ matrix.arch }}.txt
+          if-no-files-found: error
+
+  sandbox-preset-worker-image:
+    name: Push the verified Worker image
+    needs: [sandbox-plan, sandbox-preset-native]
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/agent_sandbox-v') && vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY != '' }}
+    runs-on: ubuntu-24.04
+    environment:
+      name: sandbox-image-push
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: sandbox-worker-container-image
+          path: ${{ runner.temp }}/worker-image
+      - name: Configure non-persistent registry credentials
+        shell: bash
+        env:
+          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$CLOUDFLARE_REPOSITORY" =~ ^registry\.cloudflare\.com/[a-f0-9]{32}/agent-rpc-worker$ ]]; then
+            echo '::error::The configured Cloudflare destination is not the approved agent-rpc-worker repository.'
+            exit 1
+          fi
+          helper="$RUNNER_TEMP/docker-credential-cloudflare-push"
+          install -m 0755 ci/docker-credential-cloudflare-push "$helper"
+          printf '%s\n' "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker-config"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          python3 - "$DOCKER_CONFIG/config.json" <<'PYTHON'
+          import json
+          import sys
+          from pathlib import Path
+          Path(sys.argv[1]).write_text(json.dumps({"credHelpers": {
+              "registry.cloudflare.com": "cloudflare-push"
+          }}), encoding="utf-8")
+          PYTHON
+          printf 'DOCKER_CONFIG=%s\n' "$DOCKER_CONFIG" >> "$GITHUB_ENV"
+      - name: Push the image and record the registry digest
+        id: push
+        shell: bash
+        env:
+          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY }}
+          CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL: ${{ secrets.CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_REGISTRY_PUSH_CREDENTIAL" || {
+            echo '::error::The protected Cloudflare push credential is missing or expired.'
+            exit 1
+          }
+          image_tag="preset-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          image="ewe-agent-rpc-worker:$image_tag"
+          docker load --input "$RUNNER_TEMP/worker-image/cloudflare-worker-image.tar" >/dev/null
+          docker tag "$image" "$CLOUDFLARE_REPOSITORY:$image_tag"
+          if ! docker push "$CLOUDFLARE_REPOSITORY:$image_tag" > "$RUNNER_TEMP/cloudflare-push.log" 2>&1; then
+            echo '::error::Cloudflare rejected the Worker image push. Check the protected push credential and expiry.'
+            exit 1
+          fi
+          digest=$(sed -nE 's/.*digest: (sha256:[a-f0-9]{64}).*/\1/p' \
+            "$RUNNER_TEMP/cloudflare-push.log" | tail -n 1)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+            echo '::error::Cloudflare did not return a valid pushed image digest.'
+            exit 1
+          }
+          printf '%s@%s\n' "$CLOUDFLARE_REPOSITORY" "$digest" \
+            > "$RUNNER_TEMP/cloudflare-image-ref.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-preset-cloudflare-image-ref
+          path: ${{ runner.temp }}/cloudflare-image-ref.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  sandbox-preset-inputs:
+    name: Assemble private version 6 preset inputs
+    needs: [sandbox-plan, sandbox-preset-native, sandbox-preset-worker-image, sandbox]
+    if: ${{ startsWith(github.ref, 'refs/tags/agent_sandbox-v') && vars.SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY != '' && vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY != '' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: sandbox-preset-native-x86_64
+          path: ${{ runner.temp }}/native-x86_64
+      - uses: actions/download-artifact@v8
+        with:
+          name: sandbox-preset-native-aarch64
+          path: ${{ runner.temp }}/native-aarch64
+      - uses: actions/download-artifact@v8
+        with:
+          name: sandbox-preset-cloudflare-image-ref
+          path: ${{ runner.temp }}/cloudflare-image
+      - uses: actions/download-artifact@v8
+        with:
+          name: sandbox-worker-archive
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: sandbox-recipe-assets-ubuntu-24.04
+          path: ${{ runner.temp }}/recipe-x86_64
+      - uses: actions/download-artifact@v8
+        with:
+          name: sandbox-recipe-assets-ubuntu-24.04-arm
+          path: ${{ runner.temp }}/recipe-aarch64
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Create the multi-architecture Docker image reference
+        id: docker-image
+        env:
+          DOCKER_REPOSITORY: ${{ vars.SANDBOX_PRESET_DOCKER_STAGING_REPOSITORY }}
+          DOCKERHUB_EWESTUDIO_TOKEN: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
+        run: |
+          set -euo pipefail
+          image_tag="preset-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}"
+          if [[ -z "$DOCKERHUB_EWESTUDIO_TOKEN" ]]; then
+            echo '::error::Docker Hub image assembly needs the configured repository token.'
+            exit 1
+          fi
+          printf '%s' "$DOCKERHUB_EWESTUDIO_TOKEN" | \
+            docker login docker.io --username ewestudios --password-stdin
+          docker buildx imagetools create \
+            --tag "$DOCKER_REPOSITORY:$image_tag" \
+            "$DOCKER_REPOSITORY:$image_tag-x86_64" \
+            "$DOCKER_REPOSITORY:$image_tag-aarch64"
+          docker buildx imagetools inspect --raw "$DOCKER_REPOSITORY:$image_tag" \
+            > "$RUNNER_TEMP/docker-manifest.json"
+          python3 - "$RUNNER_TEMP/docker-manifest.json" "$DOCKER_REPOSITORY:$image_tag" \
+            > "$RUNNER_TEMP/docker-image-ref.txt" <<'PYTHON'
+          import hashlib
+          import json
+          from pathlib import Path
+          import sys
+          raw = Path(sys.argv[1]).read_bytes()
+          manifest = json.loads(raw)
+          platforms = {(item.get("platform", {}).get("os"), item.get("platform", {}).get("architecture"))
+                       for item in manifest.get("manifests", [])}
+          expected = {("linux", "amd64"), ("linux", "arm64")}
+          if platforms != expected:
+              raise SystemExit(f"Docker image does not cover both release architectures: {sorted(platforms)}")
+          digest = hashlib.sha256(raw).hexdigest()
+          print(f"{sys.argv[2].split(':')[0]}@sha256:{digest}")
+          PYTHON
+          printf 'docker_image=%s\n' "$(cat "$RUNNER_TEMP/docker-image-ref.txt")" >> "$GITHUB_OUTPUT"
+      - name: Validate and assemble the four native preset disks
+        id: native
+        env:
+          SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
+          CLOUDFLARE_REPOSITORY: ${{ vars.SANDBOX_RELEASE_CLOUDFLARE_IMAGE_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist preset-inputs/archives
+          cp "$RUNNER_TEMP/native-x86_64"/agent-rpc-*.tar.gz* dist/
+          cp "$RUNNER_TEMP/native-aarch64"/agent-rpc-*.tar.gz* dist/
+          cp "$RUNNER_TEMP/recipe-x86_64"/build-kernel-*.tar.gz* dist/
+          cp "$RUNNER_TEMP/recipe-aarch64"/build-kernel-*.tar.gz* dist/
+          python3 ci/sandbox_preset_native_manifest.py merge \
+            --input "$RUNNER_TEMP/native-x86_64/native-x86_64.json" \
+            --input "$RUNNER_TEMP/native-aarch64/native-aarch64.json" \
+            --output "$RUNNER_TEMP/native.json"
+          python3 - "$RUNNER_TEMP/cloudflare-image/cloudflare-image-ref.txt" <<'PYTHON'
+          from pathlib import Path
+          import os
+          import re
+          import sys
+          ref = Path(sys.argv[1]).read_text(encoding="ascii").strip()
+          repository = os.environ["CLOUDFLARE_REPOSITORY"]
+          if not re.fullmatch(r"registry\.cloudflare\.com/[a-f0-9]{32}/agent-rpc-worker", repository):
+              raise SystemExit("Cloudflare Worker destination is not the approved repository")
+          if not re.fullmatch(re.escape(repository) + r"@sha256:[a-f0-9]{64}", ref):
+              raise SystemExit("Cloudflare Worker image reference does not match its destination digest")
+          PYTHON
+          for archive in dist/agent-rpc-*.tar.gz; do
+            cp "$archive" "$archive.sha256" preset-inputs/archives/
+          done
+      - name: Generate and check the version 6 preset manifest
+        env:
+          SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          toolchain=$(cat ci/release-rust-toolchain)
+          rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          docker_image=$(cat "$RUNNER_TEMP/docker-image-ref.txt")
+          worker_image=$(cat "$RUNNER_TEMP/cloudflare-image/cloudflare-image-ref.txt")
+          cargo "+$toolchain" run --locked --profile uat -p foundation_ci -- \
+            sandbox-preset-manifest --dir dist --tag "$SANDBOX_TAG" \
+            --docker-image "$docker_image" --worker-image "$worker_image" \
+            --native-manifest "$RUNNER_TEMP/native.json" \
+            --out preset-inputs/presets.json
+          test "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))) )' preset-inputs/presets.json)" -eq 7
+          cp "$RUNNER_TEMP/docker-image-ref.txt" preset-inputs/docker-image-ref.txt
+          cp "$RUNNER_TEMP/cloudflare-image/cloudflare-image-ref.txt" preset-inputs/cloudflare-image-ref.txt
+          cp "$RUNNER_TEMP/native.json" preset-inputs/native-presets.json
+          printf '{"source_commit":"%s","release_tag":"%s"}\n' \
+            "$GITHUB_SHA" "$SANDBOX_TAG" > preset-inputs/source.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-preset-inputs
+          path: preset-inputs
+          if-no-files-found: error
+
+  sandbox-catalog:
+    name: Assemble the sandbox release catalog
+    needs: [sandbox-plan, sandbox, sandbox-preset-native, sandbox-preset-inputs]
+    if: ${{ always() && (inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v')) && needs.sandbox.result == 'success' && needs.sandbox-plan.result == 'success' && needs.sandbox-preset-native.result == 'success' && (needs.sandbox-preset-inputs.result == 'success' || inputs.sandbox_only) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -439,54 +803,68 @@ jobs:
       - uses: actions/checkout@v4.4.0
         with:
           submodules: false
-      - uses: actions/download-artifact@v8
-        with:
-          path: dist
-          merge-multiple: true
-      - name: Download the selected preset producer output
-        if: ${{ inputs.sandbox_preset_run != '' || startsWith(github.ref, 'refs/tags/agent_sandbox-v') }}
+      - name: Download operator packages
         uses: actions/download-artifact@v8
         with:
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.sandbox_preset_run || (startsWith(github.ref, 'refs/tags/agent_sandbox-v') && vars.SANDBOX_PRESET_RUN) || '' }}
+          pattern: agent_sandbox-*
+          path: dist
+          merge-multiple: true
+      - name: Download standalone Linux guests
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ewe_sandbox_slave-*
+          path: dist
+          merge-multiple: true
+      - name: Download recipe-built guest and kernel archives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: sandbox-recipe-assets-*
+          path: dist
+          merge-multiple: true
+      - name: Download the public installer and key
+        uses: actions/download-artifact@v8
+        with:
+          name: sandbox-release-installer
+          path: dist
+      - name: Download the Worker archive
+        uses: actions/download-artifact@v8
+        with:
+          name: sandbox-worker-archive
+          path: dist
+      - name: Download the private version 6 preset inputs
+        if: needs.sandbox-preset-inputs.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
           name: sandbox-preset-inputs
           path: preset-inputs
       - name: Package the named host slave examples
         run: python3 ci/package_sandbox_examples.py dist
       - name: Verify the archive checksums and write the catalog
         env:
-          PRESET_RUN: ${{ inputs.sandbox_preset_run || (startsWith(github.ref, 'refs/tags/agent_sandbox-v') && vars.SANDBOX_PRESET_RUN) || '' }}
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
-          SANDBOX_PRESET_DOCKER_IMAGE: ${{ inputs.sandbox_preset_docker_image || vars.SANDBOX_PRESET_DOCKER_IMAGE }}
-          SANDBOX_PRESET_WORKER_IMAGE: ${{ inputs.sandbox_preset_worker_image || vars.SANDBOX_PRESET_WORKER_IMAGE }}
         run: |
           toolchain=$(cat ci/release-rust-toolchain)
           rustup toolchain install "$toolchain" --profile minimal --no-self-update
           ci=(cargo "+$toolchain" run --locked --profile uat -p foundation_ci --)
+          shopt -s nullglob dotglob
           args=()
-          if [[ -n "$PRESET_RUN" ]]; then
-            test -f preset-inputs/presets.json
-            shopt -s nullglob dotglob
+          if [[ -f preset-inputs/presets.json ]]; then
             for file in preset-inputs/archives/*; do
               test -f "$file" && test ! -L "$file" || exit 1
               ln "$file" "dist/${file##*/}"
             done
-            "${ci[@]}" sandbox-preset-manifest --dir dist --tag "$SANDBOX_TAG" \
-              --docker-image "$SANDBOX_PRESET_DOCKER_IMAGE" \
-              --worker-image "$SANDBOX_PRESET_WORKER_IMAGE" \
-              --native-manifest preset-inputs/presets.json \
-              --out preset-inputs/generated-presets.json
-            args=(--preset-manifest preset-inputs/generated-presets.json)
+            args=(--preset-manifest preset-inputs/presets.json)
+            echo "Verified complete version 6 preset inventory for $SANDBOX_TAG." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "${{ inputs.sandbox_only }}" == true ]]; then
+            echo 'Built package and native disk artifacts. Registry staging is not configured, so this manual run has no version 6 catalog.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::error::Stable Sandbox release is missing its internally produced version 6 preset inputs.'
+            exit 1
           fi
           "${ci[@]}" sandbox-release-catalog --dir dist --tag "$SANDBOX_TAG" "${args[@]}"
           "${ci[@]}" attach-binaries --verify-sandbox --dir dist --tag "$SANDBOX_TAG"
-          if [[ -n "$PRESET_RUN" ]]; then
-            echo "Verified complete version 6 preset inventory for $SANDBOX_TAG." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Verified package-only inventory for $SANDBOX_TAG." >> "$GITHUB_STEP_SUMMARY"
-          fi
       - name: Keep the verified preset archives for the install test
-        if: ${{ inputs.sandbox_preset_run != '' || startsWith(github.ref, 'refs/tags/agent_sandbox-v') }}
+        if: needs.sandbox-preset-inputs.result == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: sandbox-preset-archives
@@ -500,10 +878,11 @@ jobs:
             dist/sandbox-named-host-slave-examples.tar.gz*
           if-no-files-found: error
 
-  # backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md
+  # Guide: backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md
   sandbox-proof:
     name: Boot installed sandbox release artifacts
-    needs: [sandbox-plan, sandbox-catalog]
+    needs: [sandbox-plan, sandbox-catalog, sandbox-preset-inputs]
+    if: ${{ always() && needs.sandbox-plan.result == 'success' && needs.sandbox-catalog.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -533,10 +912,45 @@ jobs:
       - name: Test the sandbox installer
         shell: bash
         run: python3 ci/test_sandbox_package_install.py
-      - uses: actions/download-artifact@v8
+      - name: Download operator packages
+        uses: actions/download-artifact@v8
         with:
+          pattern: agent_sandbox-*
           path: dist
           merge-multiple: true
+      - name: Download standalone Linux guests
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ewe_sandbox_slave-*
+          path: dist
+          merge-multiple: true
+      - name: Download recipe-built guest and kernel archives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: sandbox-recipe-assets-*
+          path: dist
+          merge-multiple: true
+      - name: Download the public installer and key
+        uses: actions/download-artifact@v8
+        with:
+          name: sandbox-release-installer
+          path: dist
+      - name: Download the Worker archive
+        uses: actions/download-artifact@v8
+        with:
+          name: sandbox-worker-archive
+          path: dist
+      - name: Download the verified catalog and examples
+        uses: actions/download-artifact@v8
+        with:
+          name: sandbox-release-catalog
+          path: dist
+      - name: Download the verified preset archives
+        if: needs.sandbox-preset-inputs.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: sandbox-preset-archives
+          path: dist
       - name: Boot the catalog guest with the packaged operator
         shell: bash
         env:
@@ -728,7 +1142,7 @@ jobs:
     name: Attach to the GitHub release
     needs: [linux, sandbox, sandbox-catalog, sandbox-proof]
     if: >-
-      ${{ always() && needs.sandbox.result == 'success' &&
+      ${{ always() && github.event_name != 'workflow_dispatch' && needs.sandbox.result == 'success' &&
           ((startsWith(github.ref, 'refs/tags/agent_sandbox-v') &&
             needs.linux.result == 'skipped' && needs.sandbox-catalog.result == 'success' &&
             needs.sandbox-proof.result == 'success') ||
@@ -742,11 +1156,64 @@ jobs:
         with:
           submodules: false
 
-      - name: Download
+      - name: Download platform release artifacts
+        if: "!startsWith(github.ref, 'refs/tags/agent_sandbox-v')"
         uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
+
+      - name: Download sandbox operator packages
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
+        uses: actions/download-artifact@v8
+        with:
+          pattern: agent_sandbox-*
+          path: dist
+          merge-multiple: true
+
+      - name: Download standalone Linux guests
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ewe_sandbox_slave-*
+          path: dist
+          merge-multiple: true
+
+      - name: Download recipe-built guest and kernel archives
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
+        uses: actions/download-artifact@v8
+        with:
+          pattern: sandbox-recipe-assets-*
+          path: dist
+          merge-multiple: true
+
+      - name: Download the public installer and key
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
+        uses: actions/download-artifact@v8
+        with:
+          name: sandbox-release-installer
+          path: dist
+
+      - name: Download the Worker archive
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
+        uses: actions/download-artifact@v8
+        with:
+          name: sandbox-worker-archive
+          path: dist
+
+      - name: Download the verified catalog and examples
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
+        uses: actions/download-artifact@v8
+        with:
+          name: sandbox-release-catalog
+          path: dist
+
+      - name: Download the verified preset archives
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
+        uses: actions/download-artifact@v8
+        with:
+          name: sandbox-preset-archives
+          path: dist
 
       - name: Verify stable sandbox tag ancestry
         if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')

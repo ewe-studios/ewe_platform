@@ -1,5 +1,45 @@
 # Spec 83 Progress: Agent RPC
 
+**Current status, 15 December 2026.** See [feature acceptance and open gates](#feature-acceptance-on-15-december-2026).
+
+## Model secret references for feature 05 (2026-12-14)
+
+The native service, Worker, and sandbox preset require typed model secret references.
+The [migration guide](../../backends/foundation_ai_agentrpc/README.md#migrate-model-secret-references) shows both object forms.
+On macOS, 39 local tests pass. The WebAssembly Worker build and local Worker migration and model turn also pass.
+The deployment plan rejects conflicting sources for one binding. [#931](https://github.com/ewe-studios/ewe_platform/issues/931) · [#2262](https://github.com/ewe-studios/ewe_platform/issues/2262)
+
+## Instance table migration
+
+The Worker adds the delivery column only if the instance table lacks it.
+Local migration, model turn, and restart checks pass on macOS with fresh and older tables. [#2264](https://github.com/ewe-studios/ewe_platform/issues/2264)
+
+## Worker index migration metadata
+
+The Worker checks all index column names before it selects the migration.
+Three focused macOS tests pass. They check malformed results, the three source layouts, and the version check after migration.
+The local Worker persistence fixture also passes with Wrangler 4.170.0. [#2197](https://github.com/ewe-studios/ewe_platform/issues/2197)
+
+## Worker create failure handling
+
+The scope limit check and reservation now use one SQL statement.
+A nullable claim token protects a replacement reservation from old cleanup and metadata writes.
+Version two adds that token to existing indexes.
+The native failure tests and the local Worker persistence and failure fixture pass on macOS. [#2196](https://github.com/ewe-studios/ewe_platform/issues/2196)
+
+## Master index migration proof
+
+The unmodified master revision `c090346bc` passes the Worker persistence fixture with Wrangler 4.170.0.
+The fixture checks the fresh, composite, and scoped layouts, object addresses, and credential state after restart.
+GitHub closed [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005).
+
+## Shell execution context
+
+Tool dispatch now supplies the execution context to each implementation.
+The shell reads the timer and process runner from that context.
+At the deadline, the runner stops the selected process tree and collects the exit status.
+macOS and Linux each pass 343 agentic tests and 154 tool tests. The isolated deterministic suite passes four tests. The updated native runner passes all 10 focused Apple Silicon Bash tests. The [first Windows run](https://github.com/ewe-studios/ewe_platform/actions/runs/49183702867) passes 10 of 11 tests. PowerShell starts after the deadline in the remaining test. The test now observes both running children before it permits the deadline to end. All 10 focused Apple Silicon tests pass again. Windows Server 2025 passes all 11 focused Bash tests. [Windows rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056) [#191](https://github.com/ewe-studios/ewe_platform/issues/191)
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Last updated: 2026-12-12 (the fetch transport moved to spec 85; the container control and the
@@ -599,3 +639,82 @@ The standalone WebAssembly Worker passes locked offline all-target Clippy.
 The hosted Linux runner passed the original unary and streaming sandbox checks at `9aee08fbe`.
 
 [#2175](https://github.com/ewe-studios/ewe_platform/issues/2175)
+
+### Native key service credential selection
+
+The native host resolves the AWS and Google Cloud credential sources.
+It also resolves the AWS endpoint override after the explicit endpoint choice.
+The backend requires supplied credentials or an explicit metadata source.
+Four locked transport fakes and 12 native key-selection tests pass on Apple Silicon.
+The tests use fake credentials and send no requests to a live service.
+
+[Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Task 04 accepted creation
+
+The seven named Task 04 issues and the typed secret reference issue are closed.
+The broader accepted creation test still needs an independent operation on the Worker.
+Master ties preparation to the response stream.
+The existing hosted case expects cleanup when the client closes during preparation.
+
+[Task 04 gap](https://github.com/ewe-studios/ewe_platform/issues/2324)
+
+### Accept a Cloudflare sandbox creation
+
+Seven native tests pass on Apple Silicon.
+A local Worker continues a launch after the accepted response closes.
+Two retries keep the same sandbox identifier and container class.
+A separate test confirms that an owner can cancel only the selected incomplete operation.
+
+[Issue #2324](https://github.com/ewe-studios/ewe_platform/issues/2324)
+
+## Feature acceptance on 15 December 2026
+
+The implementation baseline is [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+Each row identifies its proof or remaining acceptance.
+
+| Feature | Evidence and remaining work |
+| --- | --- |
+| [00 Foundation](features/00-foundation/feature.md) | Complete. The disposable Worker streams a real OpenRouter reply. The adjacent example serves the mock stream. Issue [#1813](https://github.com/ewe-studios/ewe_platform/issues/1813) closes. See the deployed provider receipt above. |
+| [01 Agent RPC](features/01-agent-rpc/feature.md) | Complete. The model server, streamed response, and local GGUF model path land in [#126](https://github.com/ewe-studios/ewe_platform/pull/126). |
+| [02 WebAssembly asynchronous streaming](features/02-wasm-async-streaming/feature.md) | Complete. The five lazy streaming checks land in [#124](https://github.com/ewe-studios/ewe_platform/pull/124). The deployed example exercises the generated streaming entry point. |
+| [03 Agent RPC core](features/03-agent-rpc-core/feature.md) | Complete. The four core tasks provide the service, registry, codecs, and streaming paths. [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) closes after cancellation verification. |
+| [04 Native host and deterministic simulation testing](features/04-native-host-and-dst/feature.md) | Implemented. The native host and real-registry simulation are on master. [#908](https://github.com/ewe-studios/ewe_platform/issues/908), [#802](https://github.com/ewe-studios/ewe_platform/issues/802), [#905](https://github.com/ewe-studios/ewe_platform/issues/905), and [#906](https://github.com/ewe-studios/ewe_platform/issues/906) close. The native compatibility receipt describes the legacy and current clients. |
+| [05 Worker host and web client](features/05-worker-host-and-web-client/feature.md) | Implemented. The Miniflare database and Worker, browser turn, and archive checks are recorded. Typed references and Worker persistence fixes are on master in [#2268](https://github.com/ewe-studios/ewe_platform/pull/2268). |
+| [06 Cloudflare host](features/06-cloudflare/feature.md) | Hosted Workers AI passes Connect and gRPC-Web. Named preset activation [#1939](https://github.com/ewe-studios/ewe_platform/issues/1939) closes. The private Unix and TCP listeners pass, and [#1924](https://github.com/ewe-studios/ewe_platform/issues/1924) closes. Hosted native model transport passed through the protected Worker. Independent public owner isolation remains open. Agent Specs owns the hosted proof for [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167), [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784), and [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881). Both approved owners must sign in. |
+| [07 Pluggable Agent RPC](features/07-pluggable-agent-rpc/feature.md) | Complete. The pluggable landing task is on master through [#126](https://github.com/ewe-studios/ewe_platform/pull/126). |
+| [08 Key protection at rest](features/08-key-protection-at-rest/feature.md) | Verified. Native restart and signing rotation pass on Linux and macOS. The current credential source tests cover host selection without live credentials. See the restart and rotation receipts above. |
+
+Task 04 also tracks accepted creation [#2324](https://github.com/ewe-studios/ewe_platform/issues/2324).
+The local Worker passes lost acknowledgement, repeat request, and explicit cancellation checks.
+Accepted creation, restart recovery [#2327](https://github.com/ewe-studios/ewe_platform/issues/2327), and local ownership checks are integrated in [draft PR #2361](https://github.com/ewe-studios/ewe_platform/pull/2361).
+The Cloudflare worker records 37 local checks and two Kiri container runs for the draft. Master verification remains open.
+
+### Reconcile accepted Cloudflare creation after restart
+
+Three native restart checks replace the old control plane and retain its storage.
+The checks cover failure, cancellation after a cleanup retry, and preservation of a ready guest.
+The local Worker verifies that reconnecting to a live launch retains the original sandbox identifier.
+See the [Task 04 verification](../../.workbenches/sandbox-agent-closure/tasks/04-agent-lifecycle/task.md#restart-recovery-for-accepted-creation).
+
+### Exact-master simulation for feature 04
+
+On Apple Silicon with macOS 27.2.1, both locked, offline runs pass all four tests.
+The isolated simulation workspace uses [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+Each run compares identical traces for two runs of each of 32 fixed seeds.
+The suite also checks enrollment, real registry lifecycle and a typed storage failure.
+
+### Exact-master native host and Worker archive checks
+
+Apple Silicon with macOS 27.2.1 runs 22 locked, offline tests on [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+The tests verify native enrollment over mutual Transport Layer Security, access secrets, migration, and revocation.
+The manifest test runs one agent on a private Unix socket and TCP.
+The archive suite includes nine cases, including preservation on upload failure.
+
+### Legacy and current enrollment check
+
+On Apple Silicon with macOS 27.2.1, seven legacy certificate tests pass.
+Seven current enrollment tests also pass, including client-key refresh, replay refusal and certificate requests.
+Both locked, offline runs use [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
+New client-key refresh uses the current host. The legacy host keeps certificate enrollment.
+See [#802](https://github.com/ewe-studios/ewe_platform/issues/802) and the [AgentRPC guide](../../backends/foundation_ai_agentrpc/README.md).

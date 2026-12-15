@@ -23,9 +23,9 @@ urlencoding = "2.1"
 derive_more = {workspace = true }
 chrono = {workspace = true }
 tracing = { workspace = true }
-foundation_core = { path = "../foundation_core", version = "0.0.27" }
+foundation_core = { path = "../foundation_core", version = "0.0.28" }
 foundation_macros = { workspace = true }
-foundation_netio = { path = "../foundation_netio", version = "0.0.20" }
+foundation_netio = { path = "../foundation_netio", version = "0.0.21" }
 
 [dev-dependencies]
 foundation_testing = { path = "../foundation_testing" }

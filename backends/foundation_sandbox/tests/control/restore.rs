@@ -236,3 +236,73 @@ fn restore_removes_a_stopped_record() {
     support::block_on(manager.restore()).expect("restore");
     assert!(store.records().is_empty());
 }
+
+struct RefuseFirstInfo(CountingCaller);
+
+impl SlaveCaller for RefuseFirstInfo {
+    fn info(
+        &self,
+        call: ProbeCall,
+    ) -> foundation_sandbox::shared::BoxFuture<'static, SandboxResult<SlaveInfo>> {
+        if self.0.calls.load(Ordering::SeqCst) == 0 {
+            self.0.calls.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { Err(SandboxError::SlaveHandshake.into()) })
+        } else {
+            self.0.info(call)
+        }
+    }
+
+    fn prepare(
+        &self,
+        call: ProbeCall,
+        request: PrepareRequest,
+    ) -> foundation_sandbox::shared::BoxFuture<'static, SandboxResult<PrepareResponse>> {
+        self.0.prepare(call, request)
+    }
+}
+
+#[test]
+fn published_guest_remains_owned_when_reattach_cannot_reach_the_slave() {
+    let _serial = support::serial();
+    let (ctx, _) = support::ctx(50);
+    let slave = Arc::new(ScriptedSlave::new());
+    let driver = Arc::new(SimDriver::new(DriverId::Firecracker).with_attach(AttachMode::Found));
+    let store = Arc::new(CountingStore::new());
+    let mut guest = stored(&id(), SandboxState::Ready);
+    guest.spec.network = foundation_sandbox::shared::spec::NetworkMode::Host;
+    guest
+        .spec
+        .published_tcp
+        .push(foundation_sandbox::shared::spec::PublishedTcpPort {
+            host: "127.0.0.1:12345".parse().expect("host address"),
+            guest_port: 8080,
+        });
+    support::block_on(store.put(guest)).expect("store");
+    let manager = support::manager(
+        ctx,
+        vec![Arc::clone(&driver) as Arc<dyn SandboxDriver>],
+        slave,
+        foundation_sandbox::shared::control::ManagerConfig::default(),
+        Arc::clone(&store) as Arc<dyn RecordStore>,
+    );
+    manager.set_slave_caller(Arc::new(RefuseFirstInfo(CountingCaller {
+        calls: AtomicUsize::new(0),
+    })));
+    support::block_on(manager.restore()).expect("defer restore");
+    assert_eq!(driver.substrate().op_count(SubstrateOp::Cleanup), 0);
+    assert_eq!(
+        support::block_on(store.list())
+            .expect("stored records")
+            .len(),
+        1
+    );
+    support::block_on(manager.restore()).expect("retry restore");
+    assert_eq!(driver.attach_calls(), 2);
+    assert_eq!(
+        support::block_on(manager.get(id()))
+            .expect("guest")
+            .info()
+            .state,
+        SandboxState::Ready,
+    );
+}

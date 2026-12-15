@@ -17,9 +17,8 @@ use foundation_core::valtron::valtron_test;
 use foundation_deployment_aws::kms::AwsKmsDeployment;
 use foundation_deployment_aws::Deployable as _;
 use foundation_netio::HttpClientBuilder;
-use futures_util::FutureExt as _;
 
-use crate::common::{docker_available, test_ctx};
+use crate::common::{docker_available, test_ctx, with_test_resource};
 
 /// The region of the emulator. moto uses the credential scope of the request.
 const REGION: &str = "us-east-1";
@@ -45,63 +44,55 @@ async fn aws_kms_local_seals_opens_and_refuses_a_wrong_key() {
     let dir = tempfile::tempdir().expect("a temporary directory");
     let client = foundation_deployment_aws::test_client(dir.path());
     let deployment = AwsKmsDeployment::emulator(REGION);
-    let deployed = deployment
-        .deploy(0, client.clone())
-        .await
-        .expect("deploy the AWS KMS emulator");
+    let endpoint = with_test_resource(
+        "the AWS KMS emulator",
+        deployment.deploy(0, client.clone()),
+        |deployed| async move {
+            let (ctx, env) = test_ctx();
+            let http = HttpClientBuilder::new().build();
+            let endpoint = deployed.endpoint().to_string();
+            let backend = AwsKmsBackend::new(
+                REGION.to_string(),
+                deployed.key_id().to_string(),
+                http.clone(),
+                ctx.clock(),
+            )
+            .with_endpoint(endpoint.clone())
+            .with_credentials(
+                deployed.access_key().to_string(),
+                deployed.secret_key().to_string(),
+                deployed.session_token().map(str::to_string),
+            );
+            let sealer = EnvelopeSealer::new(KEK_ID, Arc::new(backend), env.clone());
 
-    let (ctx, env) = test_ctx();
-    let http = HttpClientBuilder::new().build();
-    let endpoint = deployed.endpoint().to_string();
-    let backend = AwsKmsBackend::new(
-        REGION.to_string(),
-        deployed.key_id().to_string(),
-        http.clone(),
-        ctx.clock(),
+            let other = AwsKmsBackend::new(
+                REGION.to_string(),
+                deployed.wrong_key_id().to_string(),
+                http,
+                ctx.clock(),
+            )
+            .with_endpoint(endpoint.clone())
+            .with_credentials(
+                deployed.access_key().to_string(),
+                deployed.secret_key().to_string(),
+                deployed.session_token().map(str::to_string),
+            );
+            let other = EnvelopeSealer::new(KEK_ID, Arc::new(other), env);
+            let aad = b"record:local-kms:1";
+            let secret = b"a private key in PKCS#8 DER";
+            let sealed = sealer.seal(aad, secret).await.expect("seal");
+            assert_eq!(sealed.alg, "kms-envelope+chacha20poly1305");
+            let opened = sealer.open(aad, &sealed).await.expect("open");
+            assert_eq!(opened.as_slice(), secret);
+
+            assert!(
+                other.open(aad, &sealed).await.is_err(),
+                "a backend for another key must not open the blob"
+            );
+            endpoint
+        },
+        || deployment.destroy(0, client),
     )
-    .with_endpoint(endpoint.clone())
-    .with_credentials(
-        deployed.access_key().to_string(),
-        deployed.secret_key().to_string(),
-        deployed.session_token().map(str::to_string),
-    );
-    let sealer = EnvelopeSealer::new(KEK_ID, Arc::new(backend), env.clone());
-
-    let other = AwsKmsBackend::new(
-        REGION.to_string(),
-        deployed.wrong_key_id().to_string(),
-        http,
-        ctx.clock(),
-    )
-    .with_endpoint(endpoint.clone())
-    .with_credentials(
-        deployed.access_key().to_string(),
-        deployed.secret_key().to_string(),
-        deployed.session_token().map(str::to_string),
-    );
-    let other = EnvelopeSealer::new(KEK_ID, Arc::new(other), env);
-
-    // Catch a failed assertion so the deployment still removes the service.
-    let outcome = std::panic::AssertUnwindSafe(async {
-        let aad = b"record:local-kms:1";
-        let secret = b"a private key in PKCS#8 DER";
-        let sealed = sealer.seal(aad, secret).await.expect("seal");
-        assert_eq!(sealed.alg, "kms-envelope+chacha20poly1305");
-        let opened = sealer.open(aad, &sealed).await.expect("open");
-        assert_eq!(opened.as_slice(), secret);
-
-        assert!(
-            other.open(aad, &sealed).await.is_err(),
-            "a backend for another key must not open the blob"
-        );
-    })
-    .catch_unwind()
     .await;
-
-    let destroyed = deployment.destroy(0, client).await;
-    if let Err(payload) = outcome {
-        std::panic::resume_unwind(payload);
-    }
-    destroyed.expect("destroy the AWS KMS emulator");
     assert!(!answers(&endpoint), "the moto service is gone");
 }

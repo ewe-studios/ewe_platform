@@ -5,24 +5,27 @@ status: active
 stack: [rust]
 ---
 
-# Share Rust compilation results
+# Share Rust compilation results on MacSSD
 
-The [goal](GOAL.md) is to reuse compiler results on MacSSD across assigned worktrees.
-Read the [user guide](guide.md) for setup, daily use and recovery.
+The [goal](GOAL.md) is to reuse matching Rust compiler results across worktrees on one Mac.
+Start with the [setup guide](guide.md#setup).
+See [daily builds](guide.md#daily-builds), [verification](guide.md#verify-reuse) and [recovery](guide.md#disable-and-recover).
 
 ## Order
 
-| Step | Unit | Kind | Check |
-| --- | --- | --- | --- |
-| 01 | [Share Rust compilation results on MacSSD](tasks/01-map-the-feature-matrix/task.md) | Tooling task | [Cache reuse](checks/cache-reuse/check.md) |
+| Step | Tooling task | Check |
+| --- | --- | --- |
+| 01 | [Use the shared service](tasks/01-map-the-feature-matrix/task.md) | [Check compiler hits and source changes](checks/cache-reuse/check.md) |
+| 02 | [Configure existing and future worktrees](tasks/02-automatic-setup/task.md) | [Check automatic setup and isolation](checks/automatic-setup/check.md) |
 
 ## Gates
 
-- Verify the setup, status and disable commands in a MacSSD worktree.
-- Verify Cargo replay after moving the prior target aside.
-- Verify a source change and direct compiler reuse across separate output paths.
-- Verify storage paths and settings against the implementation.
-- Record a separate worker's results before closing the task.
+- Check that a second setup preserves the shared service.
+- Check the registered homes for this repository. Test how a future worktree receives the same settings.
+- Verify plain Cargo and Mise. Check that unrelated settings remain intact.
+- Force a compiler request and verify the result. Check that a source change produces new output.
+- Check the one-command bypass and persistent disable option.
+- Record independent evidence and any limits on the measurements.
 
 ## Records
 

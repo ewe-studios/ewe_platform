@@ -44,7 +44,7 @@ const worker = new Miniflare(convertV4MiniflareOptions({
     AGENT_RPC_PUBLIC_URL: "https://agents.fixture.invalid",
     AGENT_RPC_SECRET_PUBLIC_KEYS: publicKeys,
     AGENT_RPC_MODELS: JSON.stringify([
-      { name: "fake", provider: "openrouter", model_id: "fake", api_key_secret: "TEST_KEY" },
+      { name: "fake", provider: "openrouter", model_id: "fake", api_key_secret: {kind:"worker_secret",name:"TEST_KEY"} },
     ]),
     AGENT_RPC_ARCHIVE_KEK: "42".repeat(32),
     TEST_KEY: "local-fixture-only",

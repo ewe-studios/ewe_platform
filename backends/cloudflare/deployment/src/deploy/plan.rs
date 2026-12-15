@@ -208,6 +208,11 @@ pub enum ContainerImage {
     },
 }
 
+/// Keep the same image pin in both deployment adapters.
+pub(super) fn registry_reference(tag: &str, digest: Option<&str>) -> String {
+    digest.map_or_else(|| tag.to_owned(), |pin| format!("{tag}@{pin}"))
+}
+
 /// One route of the Worker.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Route {
@@ -483,7 +488,34 @@ pub fn validate(plan: &DeploymentPlan) -> Result<(), DeployError> {
         .iter()
         .filter_map(Binding::class_name)
         .collect();
-    for container in &plan.containers {
+    for (index, container) in plan.containers.iter().enumerate() {
+        if plan.containers[..index]
+            .iter()
+            .any(|other| other.class_name == container.class_name || other.name == container.name)
+        {
+            return Err(invalid(
+                "containers",
+                "each container needs a unique class and application name",
+            ));
+        }
+        if let ContainerImage::Registry {
+            tag,
+            digest: Some(pin),
+        } = &container.image
+        {
+            let valid = pin.strip_prefix("sha256:").is_some_and(|hex| {
+                hex.len() == 64
+                    && hex
+                        .bytes()
+                        .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
+            });
+            if !valid || tag.trim().is_empty() || tag.contains('@') {
+                return Err(invalid(
+                    "containers.image",
+                    "supply one repository and a valid sha256 digest",
+                ));
+            }
+        }
         if !object_classes.contains(&container.class_name.as_str()) {
             return Err(invalid(
                 "containers",

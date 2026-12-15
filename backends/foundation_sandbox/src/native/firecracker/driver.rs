@@ -25,6 +25,8 @@ use foundation_core::valtron::{
 use futures::future::{select, Either};
 
 use super::linked::{self, LinkedRuntime, MONITOR_CHANNEL, MONITOR_ROLE};
+#[cfg(feature = "cli")]
+use super::published;
 use crate::native::artifacts::{
     firecracker_default_root, firecracker_default_root_with_progress, ArtifactStore,
 };
@@ -34,7 +36,7 @@ use crate::native::driver_files::{
 };
 use crate::native::firecracker::client::FirecrackerClient;
 use crate::native::firecracker::generated::boot_source::BootSource;
-use crate::native::firecracker::generated::default::InstanceInfo;
+use crate::native::firecracker::generated::default::{InstanceInfo, InstanceInfoState};
 use crate::native::firecracker::generated::drives::Drive;
 use crate::native::firecracker::generated::machine_config::MachineConfiguration;
 use crate::native::firecracker::generated::network_interfaces::NetworkInterface;
@@ -57,7 +59,7 @@ use crate::shared::spec::{
 use crate::shared::BoxFuture;
 use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
 use foundation_nativeapis::shared::vfs::{
-    AsyncVfsDirectory as _, AsyncVfsFileSystem as _, VfsFileType,
+    AsyncVfsDirectory as _, AsyncVfsFileSystem as _, VfsError, VfsFileType,
 };
 
 /// The lowest Firecracker version that this driver accepts.
@@ -140,6 +142,13 @@ pub struct FcPlan {
 }
 
 impl FcPlan {
+    #[cfg(feature = "cli")]
+    fn persistent_network(&self) -> Option<&GuestNetworkConfig> {
+        self.network
+            .as_ref()
+            .filter(|network| self.jail_root.is_none() && !network.published_tcp.is_empty())
+    }
+
     /// The API socket path.
     #[must_use]
     pub fn api_socket(&self) -> PathBuf {
@@ -590,6 +599,8 @@ impl SandboxDriver for FirecrackerDriver {
             #[cfg(all(feature = "images", feature = "cli"))]
             build_snapshot: spec.build_snapshot,
             inner: Mutex::new(None),
+            #[cfg(feature = "cli")]
+            publication: Mutex::new(None),
         });
         let state = FcState {
             launch: FcLaunch::Prepare {
@@ -621,17 +632,209 @@ impl SandboxDriver for FirecrackerDriver {
         ctx: Ctx,
         record: &StoredRecord,
     ) -> BoxFuture<'_, SandboxResult<Option<Substrate>>> {
-        let id = record.id.clone();
+        let record = record.clone();
         Box::pin(async move {
+            if record.driver != DriverId::Firecracker {
+                return Ok(None);
+            }
             let host = SandboxHost::from_ctx(&ctx)?;
-            let run_dir = host.run_root(&ctx).await?.join(id.as_str());
-            files(&ctx)?
-                .remove_directory_tree_async(run_dir)
-                .await
-                .map_err(|error| file_error("remove Firecracker run directory", error))?;
-            Ok(None)
+            let run_dir = host.run_root(&ctx).await?.join(record.id.as_str());
+            let fs = files(&ctx)?;
+            // The jail supervisor still owns its original controller channel.
+            #[cfg(feature = "cli")]
+            if super::jailer::policy(&ctx, record.spec.firecracker_launch)?.is_some() {
+                return Ok(None);
+            }
+            #[cfg(not(feature = "cli"))]
+            if !record.spec.firecracker_launch.is_default() {
+                return Ok(None);
+            }
+            let endpoint = SlaveEndpoint::FirecrackerVsock {
+                uds: run_dir.join("v.sock"),
+                port: SLAVE_VSOCK_PORT,
+            };
+            let api_path = run_dir.join("fc.sock");
+            let limits = &record.spec.limits;
+            #[cfg(feature = "cli")]
+            let published =
+                record.spec.network == NetworkMode::Host && !record.spec.published_tcp.is_empty();
+            #[cfg(not(feature = "cli"))]
+            let published = false;
+            let ready = record.state == crate::shared::control::SandboxState::Ready;
+            if published && ready && record.endpoint.as_ref() != Some(&endpoint) {
+                return Err(
+                    publication_identity_error("the published guest endpoint has changed").into(),
+                );
+            }
+
+            #[cfg(feature = "cli")]
+            let publication = if published {
+                let Some(owner) = published::recover(&ctx, &host, &run_dir, &record).await? else {
+                    return Ok(None);
+                };
+                Some((owner.helper, owner.monitor, owner.dns_proxy))
+            } else {
+                None
+            };
+            #[cfg(not(feature = "cli"))]
+            let publication = None;
+
+            let (process, monitor, dns_proxy) = if let Some(owner) = publication {
+                owner
+            } else {
+                let Some(monitor) =
+                    recover_direct(&ctx, &host, &fs, &run_dir, &record, &endpoint).await?
+                else {
+                    return Ok(None);
+                };
+                (Arc::clone(&monitor), monitor, None)
+            };
+            let api = (self.api_factory)(&ctx, &api_path, limits)?;
+            if !matches_runtime(&ctx, api.as_ref(), &record, !published || ready).await?
+                || monitor.try_wait()?.is_some()
+                || process.try_wait()?.is_some()
+            {
+                if published {
+                    return Err(publication_identity_error(
+                        "cannot confirm the live guest matches the saved record",
+                    )
+                    .into());
+                }
+                return Ok(None);
+            }
+            let (image, fstype) = match &record.spec.rootfs {
+                RootFs::Ext4Image(path) => (path, FsType::Ext4),
+                RootFs::SquashfsImage(path) => (path, FsType::Squashfs),
+                _ if published => {
+                    return Err(publication_identity_error(
+                        "the published guest root image has changed",
+                    )
+                    .into());
+                }
+                _ => return Ok(None),
+            };
+            let mode = record.spec.root_mode;
+            let lock = if mode == RootMode::Writable && !published {
+                let image = child_path(&fs, image.clone()).await?;
+                Some(writable_root_lock(&fs, &image).await?)
+            } else {
+                None
+            };
+            let handle = FcHandle::new(ctx, process, fs, run_dir, lock, None)
+                .with_publication(dns_proxy, published.then_some(limits.shutdown_grace));
+            Ok(Some(Substrate {
+                endpoint,
+                root: RootSetup {
+                    source: RootSource::BlockDevice {
+                        device: ROOT_DEVICE.to_string(),
+                        fstype,
+                    },
+                    mode,
+                },
+                mounts: Vec::new(),
+                handle: Box::new(handle),
+            }))
         })
     }
+}
+
+async fn recover_direct(
+    ctx: &Ctx,
+    host: &SandboxHost,
+    fs: &NativeFs,
+    run_dir: &Path,
+    record: &StoredRecord,
+    endpoint: &SlaveEndpoint,
+) -> SandboxResult<Option<Arc<dyn ChildProcess>>> {
+    if record.spec.network != NetworkMode::None || !record.spec.published_tcp.is_empty() {
+        return Ok(None);
+    }
+    let Some(pid) = live_monitor_pid(host, fs, run_dir).await? else {
+        return Ok(None);
+    };
+    if record.endpoint.as_ref() != Some(endpoint) {
+        return Ok(None);
+    }
+    host.processes.recover(
+        ctx.clone(),
+        pid,
+        &[&run_dir.join("fc.sock"), &run_dir.join("v.sock")],
+        record.spec.limits.start_retry_backoff,
+    )
+}
+
+async fn matches_runtime(
+    ctx: &Ctx,
+    api: &dyn FirecrackerApi,
+    record: &StoredRecord,
+    require_running: bool,
+) -> SandboxResult<bool> {
+    let timer = ctx
+        .require_env()
+        .ok()
+        .and_then(|env| env.timer())
+        .ok_or(SandboxError::HostNotConfigured)?;
+    let timeout = timer.sleep_until(
+        ctx.clone(),
+        ctx.clock().now() + record.spec.limits.rpc_timeout,
+    );
+    let Either::Left((result, _)) = select(api.describe_instance(), timeout).await else {
+        return Ok(false);
+    };
+    let info = result?;
+    Ok(info.app_name.eq_ignore_ascii_case("firecracker")
+        && info.id == record.id.as_str()
+        && (!require_running || matches!(info.state, InstanceInfoState::Running)))
+}
+
+fn publication_identity_error(message: &str) -> SandboxError {
+    SandboxError::Io {
+        op: "verify the published Firecracker guest".into(),
+        message: message.into(),
+    }
+}
+
+/// Only remove a dead monitor directory when neither socket remains.
+async fn live_monitor_pid(
+    host: &SandboxHost,
+    fs: &NativeFs,
+    run_dir: &Path,
+) -> SandboxResult<Option<u32>> {
+    let path = run_dir.join("pid");
+    let missing = |error: &VfsError| {
+        matches!(error, VfsError::NotFound { .. })
+            || matches!(error, VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound)
+    };
+    // Read one byte beyond the longest decimal process identifier.
+    let bytes = match fs
+        .read_file_prefix_async(path, u64::from(u32::MAX.ilog10()) + 2)
+        .await
+    {
+        Ok(bytes) => bytes,
+        Err(error) if missing(error.current_context()) => return Ok(None),
+        Err(error) => return Err(file_error("read Firecracker process identifier", error).into()),
+    };
+    let Some(pid) = std::str::from_utf8(&bytes)
+        .ok()
+        .and_then(|text| text.parse::<u32>().ok())
+        .filter(|pid| *pid != 0 && pid.to_string().as_bytes() == bytes)
+    else {
+        return Ok(None);
+    };
+    if host.processes.is_running(pid) {
+        return Ok(Some(pid));
+    }
+    for socket in ["fc.sock", "v.sock"] {
+        match fs.stat_path_async(run_dir.join(socket)).await {
+            Ok(_) => return Ok(None),
+            Err(error) if missing(error.current_context()) => {}
+            Err(error) => return Err(file_error("check Firecracker socket", error).into()),
+        }
+    }
+    fs.remove_directory_tree_async(run_dir.to_owned())
+        .await
+        .map_err(|error| file_error("remove dead Firecracker run directory", error))?;
+    Ok(None)
 }
 
 /// One step of the launch.
@@ -925,59 +1128,87 @@ async fn spawn(
             };
             return fail(guard, api_factory, error, &ctx).await;
         }
-        let (frames, child_end) = match UnixDatagram::pair() {
-            Ok(pair) => pair,
-            Err(error) => {
-                let error = SandboxError::Io {
-                    op: "make the frame channel".to_string(),
-                    message: error.to_string(),
-                };
-                return fail(guard, api_factory, error, &ctx).await;
-            }
-        };
-        let child_fd: std::os::fd::OwnedFd = child_end.into();
-        let mut args = config.helper_args();
-        args.insert(0, "fc_net".to_string());
-        args.push(plan.firecracker.display().to_string());
-        if jailed {
-            #[cfg(feature = "cli")]
-            args.push(super::jailer::SUPERVISOR_ROLE.to_string());
-        } else {
-            if linked {
-                args.push(MONITOR_ROLE.to_string());
-            }
-            args.extend(vmm_args);
-        }
-        let extra_fds = vec![(FRAME_DESCRIPTOR, child_fd)];
         #[cfg(feature = "cli")]
-        let extra_fds = extra_fds.into_iter().chain(jail_fd.take()).collect();
-        let spec = ProcessSpec {
-            program: helper,
-            args,
-            env: Vec::new(),
-            cwd: plan.run_dir.clone(),
-            stdout: plan.console_log(),
-            // The helper names the step that the runner refused on this stream.
-            stderr: plan.helper_log(),
-            kill_with_parent: true,
-            extra_fds,
-        };
-        match host.processes.spawn(spec).await {
-            Ok(child) => match NetworkRuntime::start(
-                config,
-                frames,
+        let persistent = if plan.persistent_network().is_some() {
+            match spawn_published(
                 &ctx,
-                Some(plan.run_dir.join("network.log")),
-            ) {
-                Ok(runtime) => (Arc::from(child), Some(runtime)),
+                &host,
+                &plan,
+                &guard,
+                helper.clone(),
+                &vmm_args,
+                deadline,
+            )
+            .await
+            {
+                Ok(process) => Some(process),
                 Err(error) => {
-                    let _ = child.signal(libc::SIGKILL);
-                    let _ = child.wait().await;
+                    return fail(guard, api_factory, error.current_context().clone(), &ctx).await
+                }
+            }
+        } else {
+            None
+        };
+        #[cfg(not(feature = "cli"))]
+        let persistent: Option<Arc<dyn ChildProcess>> = None;
+        if let Some(process) = persistent {
+            (process, None)
+        } else {
+            let (frames, child_end) = match UnixDatagram::pair() {
+                Ok(pair) => pair,
+                Err(error) => {
+                    let error = SandboxError::Io {
+                        op: "make the frame channel".to_string(),
+                        message: error.to_string(),
+                    };
+                    return fail(guard, api_factory, error, &ctx).await;
+                }
+            };
+            let child_fd: std::os::fd::OwnedFd = child_end.into();
+            let mut args = config.helper_args();
+            args.insert(0, "fc_net".to_string());
+            args.push(plan.firecracker.display().to_string());
+            if jailed {
+                #[cfg(feature = "cli")]
+                args.push(super::jailer::SUPERVISOR_ROLE.to_string());
+            } else {
+                if linked {
+                    args.push(MONITOR_ROLE.to_string());
+                }
+                args.extend(vmm_args);
+            }
+            let extra_fds = vec![(FRAME_DESCRIPTOR, child_fd)];
+            #[cfg(feature = "cli")]
+            let extra_fds = extra_fds.into_iter().chain(jail_fd.take()).collect();
+            let spec = ProcessSpec {
+                program: helper,
+                args,
+                env: Vec::new(),
+                cwd: plan.run_dir.clone(),
+                stdout: plan.console_log(),
+                // The helper names the step that the runner refused on this stream.
+                stderr: plan.helper_log(),
+                kill_with_parent: true,
+                extra_fds,
+            };
+            match host.processes.spawn(spec).await {
+                Ok(child) => match NetworkRuntime::start(
+                    config,
+                    frames,
+                    &ctx,
+                    Some(plan.run_dir.join("network.log")),
+                ) {
+                    Ok(runtime) => (Arc::from(child), Some(runtime)),
+                    Err(error) => {
+                        let _ = child.signal(libc::SIGKILL);
+                        let _ = child.wait().await;
+                        return fail(guard, api_factory, error.current_context().clone(), &ctx)
+                            .await;
+                    }
+                },
+                Err(error) => {
                     return fail(guard, api_factory, error.current_context().clone(), &ctx).await;
                 }
-            },
-            Err(error) => {
-                return fail(guard, api_factory, error.current_context().clone(), &ctx).await;
             }
         }
     } else {
@@ -1084,6 +1315,86 @@ async fn spawn(
         },
         TaskStatus::Pending(CreateProgress::SubstrateStarted),
     )
+}
+
+#[cfg(feature = "cli")]
+async fn spawn_published(
+    ctx: &Ctx,
+    host: &SandboxHost,
+    plan: &FcPlan,
+    guard: &LaunchGuard,
+    helper: PathBuf,
+    vmm_args: &[String],
+    deadline: Instant,
+) -> SandboxResult<Arc<dyn ChildProcess>> {
+    let Some(config) = plan.persistent_network() else {
+        return Err(SandboxError::UnsupportedNetwork.into());
+    };
+    let mut args = Vec::new();
+    if ctx.get::<LinkedRuntime>().is_some() {
+        args.push(MONITOR_ROLE.to_string());
+    }
+    args.extend(vmm_args.iter().cloned());
+    let launch = published::Launch {
+        id: plan.id.clone(),
+        config: config.clone(),
+        program: plan.firecracker.clone(),
+        args,
+        writable_root: (plan.root_mode == RootMode::Writable).then(|| plan.rootfs.clone()),
+        limits: plan.limits.clone(),
+    };
+    let start = published::prepare(
+        ctx,
+        launch,
+        helper,
+        plan.run_dir.clone(),
+        plan.console_log(),
+        plan.helper_log(),
+        deadline.saturating_duration_since(ctx.clock().now()),
+    )?;
+    let child: Arc<dyn ChildProcess> = Arc::from(host.processes.spawn(start.spec).await?);
+    let startup: Arc<dyn ChildProcess> = Arc::new(published::PublishedProcess {
+        child: Arc::clone(&child),
+        identity: Arc::clone(&child),
+        monitor: None,
+    });
+    guard.arm_publication(startup, ctx.clone(), plan.limits.shutdown_grace);
+    let channel = published::wait_for_start(
+        start.channel,
+        start.body,
+        deadline.saturating_duration_since(ctx.clock().now()),
+    )
+    .await?;
+    let socket = plan.run_dir.join(published::SOCKET);
+    let Some(identity) = host.processes.recover(
+        ctx.clone(),
+        child.pid(),
+        &[&socket],
+        plan.limits.start_retry_backoff,
+    )?
+    else {
+        return Err(publication_identity_error(
+            "the publication socket differs from the launched child",
+        )
+        .into());
+    };
+    let monitor = published::pin_starting_monitor(
+        ctx,
+        host,
+        &plan.run_dir,
+        &plan.id,
+        child.pid(),
+        &plan.limits,
+    )
+    .await?;
+    let helper: Arc<dyn ChildProcess> = Arc::new(published::PublishedProcess {
+        child,
+        identity,
+        monitor: Some(monitor),
+    });
+    guard.arm_publication(Arc::clone(&helper), ctx.clone(), plan.limits.shutdown_grace);
+    guard.set_publication(channel);
+    Ok(helper)
 }
 
 /// One candidate of the API wait.
@@ -1412,7 +1723,11 @@ async fn prepare_plan(
     let initramfs = child_path(&files, store.slave_initramfs(&slave).await?).await?;
     // A writable image has one writer. The lock is taken before the VM starts,
     // so a second writable sandbox on the same file fails here.
-    let lock = if spec.root_mode == RootMode::Writable {
+    let persistent_network = cfg!(feature = "cli")
+        && jail_root.is_none()
+        && spec.network == NetworkMode::Host
+        && !spec.published_tcp.is_empty();
+    let lock = if spec.root_mode == RootMode::Writable && !persistent_network {
         Some(writable_root_lock(&files, &rootfs).await?)
     } else {
         None
@@ -1445,15 +1760,27 @@ async fn prepare_plan(
         }
         _ => None,
     };
-    let run_dir = host.run_root(ctx).await?.join(id.as_str());
+    let run_root = host.run_root(ctx).await?;
+    let run_dir = run_root.join(id.as_str());
     let sockets = jail_root.as_ref().unwrap_or(&run_dir);
     check_socket_path(&sockets.join("v.sock"))?;
     check_socket_path(&sockets.join("fc.sock"))?;
+    #[cfg(feature = "cli")]
+    if persistent_network {
+        check_socket_path(&run_dir.join(published::SOCKET))?;
+        files
+            .create_directory_tree_async(run_root, 0o700)
+            .await
+            .map_err(|error| file_error("create the Firecracker run root", error))?;
+        published::create_run_dir(run_dir.clone()).await?;
+    }
+    if !persistent_network {
+        files
+            .create_directory_tree_async(run_dir.clone(), 0o700)
+            .await
+            .map_err(|error| file_error("create Firecracker run directory", error))?;
+    }
     guard.arm_path(Arc::clone(&files), run_dir.clone());
-    files
-        .create_directory_tree_async(run_dir.clone(), 0o700)
-        .await
-        .map_err(|error| file_error("create Firecracker run directory", error))?;
     write_run_file(&files, &run_dir.join("vmm.log"), Vec::new()).await?;
     if let Some(checksum) = &kernel_checksum {
         write_run_file(
@@ -1584,6 +1911,11 @@ fn make_substrate(
         plan.lock.clone(),
         network,
     );
+    #[cfg(feature = "cli")]
+    if let Some(config) = plan.persistent_network() {
+        let dns = config.dns_proxy_address();
+        handle = handle.with_publication(dns, Some(plan.limits.shutdown_grace));
+    }
     // The result can drop before the controller registers the guest.
     handle.launch_guard = Some(launch_guard);
     Ok(Substrate {
@@ -1821,6 +2153,8 @@ pub struct LaunchGuard {
     inner: Mutex<Option<GuardParts>>,
     #[cfg(all(feature = "images", feature = "cli"))]
     build_snapshot: Option<super::jailer::BuildSnapshot>,
+    #[cfg(feature = "cli")]
+    publication: Mutex<Option<published::BootstrapChannel>>,
 }
 
 struct GuardParts {
@@ -1829,13 +2163,27 @@ struct GuardParts {
     run_dir: PathBuf,
     network_diagnostics: Option<NetworkLogShutdown>,
     writable_root_lock: Option<Arc<NativeFileLock>>,
+    shutdown_timeout: Option<(Ctx, Duration)>,
 }
 
 impl GuardParts {
     async fn cleanup(self) {
         if let Some(vmm) = self.vmm {
-            let _ = vmm.signal(libc::SIGKILL);
-            let _ = vmm.wait().await;
+            if let Err(error) = vmm.signal(libc::SIGKILL) {
+                if !matches!(vmm.try_wait(), Ok(Some(_))) {
+                    tracing::warn!(%error, "cannot stop the Firecracker launch process");
+                    return;
+                }
+            }
+            let settled = if let Some((ctx, budget)) = self.shutdown_timeout {
+                wait_for_process(&ctx, vmm.as_ref(), budget).await.is_some()
+            } else {
+                vmm.wait().await.is_ok()
+            };
+            if !settled {
+                tracing::warn!("cannot verify Firecracker launch process exit");
+                return;
+            }
         }
         drop(self.writable_root_lock);
         if let Some(done) = self.network_diagnostics {
@@ -1862,7 +2210,33 @@ impl LaunchGuard {
             run_dir,
             network_diagnostics: None,
             writable_root_lock: None,
+            shutdown_timeout: None,
         });
+    }
+
+    #[cfg(feature = "cli")]
+    fn set_publication(&self, channel: published::BootstrapChannel) {
+        *self
+            .publication
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(channel);
+    }
+
+    #[cfg(feature = "cli")]
+    fn take_publication(&self) -> Option<published::BootstrapChannel> {
+        self.publication
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+    }
+
+    #[cfg(feature = "cli")]
+    fn arm_publication(&self, process: Arc<dyn ChildProcess>, ctx: Ctx, budget: Duration) {
+        let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(parts) = inner.as_mut() {
+            parts.vmm = Some(process);
+            parts.shutdown_timeout = Some((ctx, budget));
+        }
     }
 
     /// Records the started process.
@@ -1924,6 +2298,8 @@ pub struct FcHandle {
     /// The guest link. It stops when this handle stops it or drops.
     network: Mutex<Option<NetworkRuntime>>,
     network_diagnostics: Option<NetworkLogShutdown>,
+    dns_proxy: Option<std::net::IpAddr>,
+    shutdown_budget: Option<Duration>,
     launch_guard: Option<Arc<LaunchGuard>>,
 }
 
@@ -1948,9 +2324,21 @@ impl FcHandle {
             terminate_grace,
             lock: std::sync::Mutex::new(lock),
             network_diagnostics: network.as_ref().and_then(NetworkRuntime::diagnostics),
+            dns_proxy: network.as_ref().and_then(NetworkRuntime::dns_proxy),
+            shutdown_budget: None,
             network: Mutex::new(network),
             launch_guard: None,
         }
+    }
+
+    fn with_publication(
+        mut self,
+        address: Option<std::net::IpAddr>,
+        budget: Option<Duration>,
+    ) -> Self {
+        self.dns_proxy = address.or(self.dns_proxy);
+        self.shutdown_budget = budget;
+        self
     }
 
     /// Stop the guest link, if it is still running.
@@ -1981,17 +2369,34 @@ impl FcHandle {
         &self,
         timeout: Duration,
     ) -> Option<crate::shared::host::ProcessExit> {
-        let timer = self.ctx.require_env().ok()?.timer()?;
-        let deadline = self.ctx.clock().now() + timeout;
-        match select(
-            self.vmm.wait(),
-            timer.sleep_until(self.ctx.clone(), deadline),
-        )
-        .await
-        {
-            Either::Left((exit, _)) => exit.ok(),
-            Either::Right(_) => None,
+        wait_for_process(&self.ctx, self.vmm.as_ref(), timeout).await
+    }
+
+    async fn wait_after_signal(&self) -> SandboxResult<crate::shared::host::ProcessExit> {
+        if let Some(budget) = self.shutdown_budget {
+            self.wait_with_timeout(budget).await.ok_or_else(|| {
+                SandboxError::Io {
+                    op: "stop the published Firecracker guest".into(),
+                    message: "the guest processes did not exit within the shutdown limit".into(),
+                }
+                .into()
+            })
+        } else {
+            self.vmm.wait().await
         }
+    }
+}
+
+async fn wait_for_process(
+    ctx: &Ctx,
+    process: &dyn ChildProcess,
+    budget: Duration,
+) -> Option<crate::shared::host::ProcessExit> {
+    let timer = ctx.require_env().ok()?.timer()?;
+    let deadline = ctx.clock().now() + budget;
+    match select(process.wait(), timer.sleep_until(ctx.clone(), deadline)).await {
+        Either::Left((exit, _)) => exit.ok(),
+        Either::Right(_) => None,
     }
 }
 
@@ -2032,7 +2437,7 @@ impl SubstrateHandle for FcHandle {
                 return Ok(self.exit(exit));
             }
             self.vmm.signal(libc::SIGKILL)?;
-            let exit = self.vmm.wait().await?;
+            let exit = self.wait_after_signal().await?;
             self.stop_network().await;
             Ok(self.exit(exit))
         })
@@ -2046,7 +2451,7 @@ impl SubstrateHandle for FcHandle {
                 }
                 self.forced.store(true, Ordering::SeqCst);
                 self.vmm.signal(libc::SIGKILL)?;
-                let exit = self.vmm.wait().await?;
+                let exit = self.wait_after_signal().await?;
                 Ok(self.exit(exit))
             }
             .await;
@@ -2062,7 +2467,7 @@ impl SubstrateHandle for FcHandle {
     fn cleanup(&self) -> BoxFuture<'_, SandboxResult<()>> {
         Box::pin(async move {
             if self.vmm.try_wait()?.is_none() {
-                let _ = self.kill().await;
+                self.kill().await?;
             }
             self.stop_network().await;
             // Release the writable image lock before the run directory goes,
@@ -2083,12 +2488,28 @@ impl SubstrateHandle for FcHandle {
         })
     }
 
+    #[cfg(feature = "cli")]
+    fn commit_launch(&self) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(async move {
+            if let Some(guard) = &self.launch_guard {
+                if let Some(channel) = guard.take_publication() {
+                    published::commit(&self.ctx, &self.run_dir, channel, self.terminate_grace)
+                        .await?;
+                    guard.disarm();
+                }
+            }
+            Ok(())
+        })
+    }
+
     fn dns_proxy(&self) -> Option<std::net::IpAddr> {
-        self.network
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
-            .and_then(NetworkRuntime::dns_proxy)
+        self.dns_proxy.or_else(|| {
+            self.network
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_ref()
+                .and_then(NetworkRuntime::dns_proxy)
+        })
     }
 
     fn exit_error(&self, exit: &SubstrateExit, log_tail: Vec<u8>) -> SandboxError {
@@ -2152,6 +2573,14 @@ pub async fn sweep_stale_run_dirs(ctx: &Ctx, limits: &SandboxLimits) -> SandboxR
         }
         let directory = run_root.join(entry.name);
         if !path_exists(&files, &directory.join("vmm.log")).await {
+            continue;
+        }
+        #[cfg(feature = "cli")]
+        if path_exists(&files, &directory.join(published::IDENTITY)).await
+            || path_exists(&files, &directory.join(published::STARTING)).await
+            || path_exists(&files, &directory.join(published::SOCKET)).await
+        {
+            // Only recovery can confirm that all processes and sockets have gone.
             continue;
         }
         let pid = files

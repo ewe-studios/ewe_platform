@@ -158,7 +158,7 @@ impl WorkerHostConfig {
         let models: Vec<ApiModelConfig> = match optional_var(bindings, "AGENT_RPC_MODELS") {
             Some(json) => serde_json::from_str(&json).map_err(|error| {
                 AgentRpcError::Config(format!(
-                    "AGENT_RPC_MODELS is not a JSON model list: {error}"
+                    "invalid AGENT_RPC_MODELS: {error}"
                 ))
             })?,
             None => Vec::new(),

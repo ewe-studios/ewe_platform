@@ -210,7 +210,10 @@ fn mock_tool_call_builds_message() {
 #[test]
 fn mock_tool_returning_succeeds() {
     let tool = MockTool::returning("echo", "echoed");
-    let result = futures_lite::future::block_on(tool.execute(ToolArguments::new())).unwrap();
+    let result = futures_lite::future::block_on(
+        tool.execute(foundation_context::Ctx::host(), ToolArguments::new()),
+    )
+    .unwrap();
     match &result.content {
         UserModelContent::Text(t) => assert_eq!(t.content, "echoed"),
         other => panic!("expected text, got {other:?}"),
@@ -220,7 +223,10 @@ fn mock_tool_returning_succeeds() {
 #[test]
 fn mock_tool_failing_errors() {
     let tool = MockTool::failing("broken", "always fails");
-    let err = futures_lite::future::block_on(tool.execute(ToolArguments::new())).unwrap_err();
+    let err = futures_lite::future::block_on(
+        tool.execute(foundation_context::Ctx::host(), ToolArguments::new()),
+    )
+    .unwrap_err();
     assert!(err.to_string().contains("always fails"));
 }
 
@@ -248,10 +254,10 @@ fn mock_tool_fails_then_succeeds() {
 
     use futures_lite::future::block_on;
 
-    assert!(block_on(tool.execute(ToolArguments::new())).is_err());
-    assert!(block_on(tool.execute(ToolArguments::new())).is_err());
-    assert!(block_on(tool.execute(ToolArguments::new())).is_ok());
-    assert!(block_on(tool.execute(ToolArguments::new())).is_ok());
+    assert!(block_on(tool.execute(foundation_context::Ctx::host(), ToolArguments::new())).is_err());
+    assert!(block_on(tool.execute(foundation_context::Ctx::host(), ToolArguments::new())).is_err());
+    assert!(block_on(tool.execute(foundation_context::Ctx::host(), ToolArguments::new())).is_ok());
+    assert!(block_on(tool.execute(foundation_context::Ctx::host(), ToolArguments::new())).is_ok());
 }
 
 #[test]

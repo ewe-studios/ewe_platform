@@ -7,7 +7,7 @@ use std::{
 };
 
 use foundation_context::{timer, Ctx};
-use foundation_core::valtron::block_on_future_scoped;
+use foundation_core::valtron::{block_on_future_scoped, Pipe};
 use foundation_netio::{
     shared::{client::HttpClient, http::Status},
     PreparedRequestBuilder,
@@ -80,6 +80,8 @@ impl ServerRun {
             Err(error) => return Err(error.into()),
         };
         let probe = ServerProbe {
+            supervised: fixture.is_none()
+                && std::env::var("EWE_EXPLORER_DESKTOP_PROBE_PIPE").as_deref() == Ok("1"),
             client: foundation_netio::default_http_client(),
             endpoint,
             order,
@@ -117,6 +119,7 @@ fn stop_fixture(fixture: Arc<ServerStub>) -> super::TestResult {
 
 #[derive(Clone)]
 pub(super) struct ServerProbe {
+    supervised: bool,
     client: Arc<dyn HttpClient>,
     endpoint: String,
     order: ReplyOrder,
@@ -195,7 +198,7 @@ impl ServerProbe {
         let path = "language-held";
         let wait = async {
             loop {
-                let status = self.probe_status(path, false).await?;
+                let status = self.probe_status(path).await?;
                 match status {
                     Status::OK => return Ok(()),
                     Status::Accepted => {
@@ -217,7 +220,7 @@ impl ServerProbe {
 
     async fn request(&self, path: &str) -> Result<(), DesktopError> {
         println!("Request the Server {path} probe");
-        let status = self.probe_status(path, true).await?;
+        let status = self.probe_status(path).await?;
         if status != Status::OK {
             return Err(unexpected_probe_status(path, &status));
         }
@@ -225,20 +228,75 @@ impl ServerProbe {
         Ok(())
     }
 
-    async fn probe_status(&self, path: &str, post: bool) -> Result<Status, DesktopError> {
-        let url = format!("{}/probe/{path}", self.endpoint());
-        let builder = if post {
-            PreparedRequestBuilder::post(url.as_str())
-        } else {
-            PreparedRequestBuilder::get(url.as_str())
+    async fn probe_status(&self, path: &str) -> Result<Status, DesktopError> {
+        if !self.supervised {
+            return fetch_probe(self.client.as_ref(), self.endpoint(), path).await;
         }
-        .map_err(|error| failure(error.to_string()))?;
-        self.client
-            .send_async(builder.build())
+        // Keep fixture traffic off the application transport while it waits for a reply.
+        let (send, reply) = Pipe::with_depth(1);
+        std::thread::Builder::new()
+            .name("desktop-probe-acknowledgement".into())
+            .spawn(move || {
+                let mut line = String::new();
+                let result = io::stdin().read_line(&mut line).map(|_| line);
+                // The receiver closes when the window exits.
+                let _ = send.try_send(result);
+            })
+            .map_err(|error| failure(error.to_string()))?;
+        println!("{PROBE_REQUEST}{path}");
+        io::stdout()
+            .flush()
+            .map_err(|error| failure(error.to_string()))?;
+        let answer = reply
+            .receive()
             .await
-            .map(|response| response.get_status())
-            .map_err(|error| failure(format!("The Server {path} probe failed: {error}")))
+            .ok_or_else(|| failure("The desktop supervisor stopped"))?
+            .map_err(|error| failure(error.to_string()))?;
+        match answer.trim_end() {
+            reply if reply == path => Ok(Status::OK),
+            PROBE_PENDING if path == "language-held" => Ok(Status::Accepted),
+            _ => Err(failure(format!(
+                "The supervisor did not confirm {path}: {answer:?}"
+            ))),
+        }
     }
+}
+
+pub(super) const PROBE_REQUEST: &str = "Desktop fixture request ";
+const PROBE_PENDING: &str = "language-held pending";
+
+pub(super) async fn send_probe<'a>(endpoint: &str, path: &'a str) -> Result<&'a str, DesktopError> {
+    let client = foundation_netio::default_http_client();
+    match fetch_probe(client.as_ref(), endpoint, path).await? {
+        Status::OK => Ok(path),
+        Status::Accepted if path == "language-held" => Ok(PROBE_PENDING),
+        error => Err(unexpected_probe_status(path, &error)),
+    }
+}
+
+async fn fetch_probe(
+    client: &dyn HttpClient,
+    endpoint: &str,
+    path: &str,
+) -> Result<Status, DesktopError> {
+    let post = match path {
+        "hold-language" | "publish-files" | "release-language" => true,
+        "language-held" => false,
+        _ => return Err(failure(format!("Unknown desktop fixture request: {path}"))),
+    };
+    println!("Request the Server {path} probe");
+    let url = format!("{endpoint}/probe/{path}");
+    let builder = if post {
+        PreparedRequestBuilder::post(url.as_str())
+    } else {
+        PreparedRequestBuilder::get(url.as_str())
+    }
+    .map_err(|error| failure(error.to_string()))?;
+    client
+        .send_async(builder.build())
+        .await
+        .map(|response| response.get_status())
+        .map_err(|error| failure(format!("The Server {path} probe failed: {error}")))
 }
 
 fn unexpected_probe_status(path: &str, status: &Status) -> DesktopError {

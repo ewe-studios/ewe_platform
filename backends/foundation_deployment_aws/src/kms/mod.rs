@@ -2,5 +2,6 @@
 
 mod amazon;
 mod util;
+mod wire;
 
 pub use amazon::{AwsKmsDeployment, AwsKmsTestResource};

@@ -45,6 +45,14 @@ pub enum AgentRpcError {
     /// Missing, invalid, replayed or expired client credentials.
     #[display("authentication failed: {_0}")]
     Auth(#[error(not(source))] String),
+    /// The instance host explicitly refused a create request.
+    #[display("the instance refused creation: {detail}")]
+    InstanceCreateRejected {
+        /// The remote status code.
+        code: Code,
+        /// The remote refusal reason.
+        detail: String,
+    },
     /// No instance with this name exists.
     #[display("instance not found: {_0}")]
     InstanceNotFound(#[error(not(source))] String),
@@ -98,6 +106,7 @@ impl AgentRpcError {
     #[must_use]
     pub fn code(&self) -> Code {
         match self {
+            AgentRpcError::InstanceCreateRejected { code, .. } => *code,
             AgentRpcError::ModelLoad(_)
             | AgentRpcError::Inference(_)
             | AgentRpcError::Storage(_) => Code::Internal,

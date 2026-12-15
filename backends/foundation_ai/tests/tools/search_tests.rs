@@ -67,7 +67,9 @@ fn search_context_requires_query() {
     futures_lite::future::block_on(async {
         let ctx = make_context_provider();
         let tool = SearchContextTool::new(ctx);
-        let result = tool.execute(ToolArguments::new()).await;
+        let result = tool
+            .execute(foundation_context::Ctx::host(), ToolArguments::new())
+            .await;
         assert!(result.is_err());
     });
 }
@@ -84,7 +86,10 @@ fn search_context_returns_empty_on_no_match() {
             ),
             ("mode".into(), serde_json::Value::String("Semantic".into())),
         ]);
-        let result = tool.execute(args).await.unwrap();
+        let result = tool
+            .execute(foundation_context::Ctx::host(), args)
+            .await
+            .unwrap();
         if let UserModelContent::Text(tc) = &result.content {
             let hits: Vec<KnowledgeHit> = serde_json::from_str(&tc.content).unwrap();
             assert!(hits.is_empty());
@@ -109,7 +114,10 @@ fn search_context_finds_matching_messages() {
             ),
             ("mode".into(), serde_json::Value::String("Semantic".into())),
         ]);
-        let result = tool.execute(args).await.unwrap();
+        let result = tool
+            .execute(foundation_context::Ctx::host(), args)
+            .await
+            .unwrap();
         if let UserModelContent::Text(tc) = &result.content {
             let hits: Vec<KnowledgeHit> = serde_json::from_str(&tc.content).unwrap();
             assert!(!hits.is_empty());
@@ -149,7 +157,10 @@ fn search_context_hybrid_searches_messages_and_memory() {
             ("query".into(), serde_json::Value::String("database".into())),
             ("mode".into(), serde_json::Value::String("Hybrid".into())),
         ]);
-        let result = tool.execute(args).await.unwrap();
+        let result = tool
+            .execute(foundation_context::Ctx::host(), args)
+            .await
+            .unwrap();
         if let UserModelContent::Text(tc) = &result.content {
             let hits: Vec<KnowledgeHit> = serde_json::from_str(&tc.content).unwrap();
             assert!(
@@ -169,7 +180,7 @@ fn search_context_invalid_mode_errors() {
             ("query".into(), serde_json::Value::String("test".into())),
             ("mode".into(), serde_json::Value::String("BadMode".into())),
         ]);
-        let result = tool.execute(args).await;
+        let result = tool.execute(foundation_context::Ctx::host(), args).await;
         assert!(result.is_err());
     });
 }
@@ -183,7 +194,10 @@ fn search_context_graph_returns_empty() {
             ("query".into(), serde_json::Value::String("test".into())),
             ("mode".into(), serde_json::Value::String("Graph".into())),
         ]);
-        let result = tool.execute(args).await.unwrap();
+        let result = tool
+            .execute(foundation_context::Ctx::host(), args)
+            .await
+            .unwrap();
         if let UserModelContent::Text(tc) = &result.content {
             let hits: Vec<KnowledgeHit> = serde_json::from_str(&tc.content).unwrap();
             assert!(hits.is_empty());
@@ -230,7 +244,9 @@ fn search_file_tool_definition() {
 fn search_file_requires_query() {
     futures_lite::future::block_on(async {
         let tool = make_vfs_tool();
-        let result = tool.execute(ToolArguments::new()).await;
+        let result = tool
+            .execute(foundation_context::Ctx::host(), ToolArguments::new())
+            .await;
         assert!(result.is_err());
     });
 }
@@ -243,7 +259,10 @@ fn search_file_grep_vfs() {
             ("query".into(), serde_json::Value::String("hello".into())),
             ("kind".into(), serde_json::Value::String("Grep".into())),
         ]);
-        let result = tool.execute(args).await.unwrap();
+        let result = tool
+            .execute(foundation_context::Ctx::host(), args)
+            .await
+            .unwrap();
         if let UserModelContent::Text(tc) = &result.content {
             let matches: Vec<FileMatch> = serde_json::from_str(&tc.content).unwrap();
             assert!(!matches.is_empty());
@@ -261,7 +280,10 @@ fn search_file_find_vfs() {
             ("query".into(), serde_json::Value::String(r"\.rs$".into())),
             ("kind".into(), serde_json::Value::String("Find".into())),
         ]);
-        let result = tool.execute(args).await.unwrap();
+        let result = tool
+            .execute(foundation_context::Ctx::host(), args)
+            .await
+            .unwrap();
         if let UserModelContent::Text(tc) = &result.content {
             let matches: Vec<FileMatch> = serde_json::from_str(&tc.content).unwrap();
             assert_eq!(matches.len(), 1);
@@ -278,7 +300,7 @@ fn search_file_invalid_regex_errors() {
             ("query".into(), serde_json::Value::String("[invalid".into())),
             ("kind".into(), serde_json::Value::String("Grep".into())),
         ]);
-        let result = tool.execute(args).await;
+        let result = tool.execute(foundation_context::Ctx::host(), args).await;
         assert!(result.is_err());
     });
 }
@@ -291,7 +313,7 @@ fn search_file_invalid_kind_errors() {
             ("query".into(), serde_json::Value::String("test".into())),
             ("kind".into(), serde_json::Value::String("BadKind".into())),
         ]);
-        let result = tool.execute(args).await;
+        let result = tool.execute(foundation_context::Ctx::host(), args).await;
         assert!(result.is_err());
     });
 }

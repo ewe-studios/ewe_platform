@@ -20,24 +20,31 @@ use crate::shared::error::SandboxResult;
 use crate::shared::spec::{NetworkMode, SandboxSpec};
 use crate::shared::{BoxFuture, Secret};
 
+pub mod accepted_create;
+pub mod backup;
 pub mod container;
 pub mod container_service;
 pub mod control;
 pub mod do_slave;
 pub mod driver;
 pub mod exec;
+pub mod outbound;
 /// Serialize and recover email grants for one managed Access policy.
 pub mod personal_grants;
 pub mod platform;
 pub mod routing;
+pub mod snapshot;
 pub mod store;
+pub mod terminal;
 pub mod transport;
 pub mod workload;
 
 #[cfg(feature = "testing")]
 pub mod testing;
 
-pub use container::{CloudflareContainerControl, DoContainerClient, DoContainerOps};
+pub use container::{
+    CloudflareContainerClasses, CloudflareContainerControl, DoContainerClient, DoContainerOps,
+};
 pub use container_service::ContainerControlService;
 pub use control::{DoControlPlane, HttpRequestParts, HttpResponseParts, StopReason, StreamGuard};
 pub use do_slave::{DoSlaveConnector, ServiceBinding};
@@ -109,6 +116,26 @@ pub trait ContainerApi: Send + Sync + 'static {
     /// [`crate::shared::error::SandboxError::SubstrateApi`] when the platform
     /// refuses the start.
     fn start(&self, options: ContainerStart) -> SandboxResult<()>;
+
+    /// Confirm that the running container blocks direct access and enforces this policy.
+    fn enforces_outbound(&self, _policy: &outbound::OutboundPolicy) -> bool {
+        false
+    }
+
+    /// Start with direct internet access disabled. Intercept every request and redirect.
+    ///
+    /// # Errors
+    /// Refuse before startup if the provider cannot enforce the entire policy.
+    fn start_restricted(
+        &self,
+        _options: ContainerStart,
+        _policy: &outbound::OutboundPolicy,
+    ) -> SandboxResult<()> {
+        Err(crate::shared::error::SandboxError::UnsupportedCapability {
+            capability: "outbound_allow_list".into(),
+        }
+        .into())
+    }
 
     /// Destroys the container and every resource it holds.
     ///
@@ -264,6 +291,8 @@ pub struct CloudflareHost {
 /// `with_` methods.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CloudflareConfig {
+    /// Restrict host networking to these origins. The default uses the requested network mode.
+    pub outbound: Option<outbound::OutboundPolicy>,
     /// The name that a sandbox spec must use for its container image.
     ///
     /// Default `sandbox`: the image name of the Worker configuration.
@@ -327,6 +356,7 @@ impl Default for CloudflareConfig {
     fn default() -> Self {
         let limits = crate::shared::limits::SandboxLimits::default().for_cloudflare();
         Self {
+            outbound: None,
             image_name: crate::shared::CLOUDFLARE_SANDBOX_IMAGE.to_string(),
             name: "sandbox".to_string(),
             slave_port: 1024,
@@ -348,6 +378,13 @@ impl CloudflareConfig {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Require an outbound policy when the guest requests internet access.
+    #[must_use]
+    pub fn with_outbound(mut self, policy: outbound::OutboundPolicy) -> Self {
+        self.outbound = Some(policy);
+        self
     }
 
     /// Replaces [`Self::image_name`].

@@ -309,3 +309,57 @@ cargo test -p foundation_sandbox --features "images docker testing slave" --prof
   `agent-sandbox run --image python -- python3 -c "print(1)"` prints `1` on a Linux host
   with KVM and Docker.
 - No import leaves a container, a work file or a partial image.
+
+## Operator command regression
+
+Run the current operator parser and command dispatcher with a local test context.
+The context supplies a fake Docker application programming interface (API)
+and the simulated sandbox provider. It uses a private image store.
+
+```mermaid
+flowchart LR
+    CLI[Operator arguments] --> Import[Import from fake Docker]
+    Import --> List[List the stored image]
+    List --> Run[Run an explicit command using its tag]
+    Run --> Clean[Stop the sandbox and remove the tag]
+```
+
+The same operator handlers run each command in order.
+
+| Example | Expected result |
+|---|---|
+| Import a fake Docker image with a tag, then list images. | Both commands return zero. The store holds the source name and image key. |
+| Run an explicit command with that tag. | The provider receives the imported disk. The command returns its scripted exit status. |
+| Remove the tag. | The operator returns zero and the image tag no longer resolves. |
+| Import a source without a supported prefix. | The command returns usage status 64 before it calls Docker. |
+
+Use the real command names in the [image guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md).
+
+[Issue 997](https://github.com/ewe-studios/ewe_platform/issues/997)
+
+## Run the command from an imported image
+
+For a local image, use its stored command when the caller omits the program.
+An explicit program always takes priority.
+A remote run or a run without a local image requires an explicit program.
+If the image has no command, report usage status 64 and release the sandbox.
+
+```mermaid
+flowchart LR
+    Start[Read run arguments] --> Explicit{Program supplied}
+    Explicit -->|Yes| Run[Run the supplied program]
+    Explicit -->|No| Image[Read command from the local image]
+    Image -->|Present| RunImage[Run the image command]
+    Image -->|Missing| Usage[Report usage and clean up]
+```
+
+Both execution paths use the same result and cleanup handling.
+
+| Example | Expected result |
+|---|---|
+| The stored image has a command and the caller omits the program. | The local sandbox runs the stored arguments. |
+| The caller gives a program for the same image. | The local sandbox runs the supplied arguments. |
+| The image has no command. | The operator returns usage status 64 and cleans up the sandbox. |
+| The caller omits the program without a local image. | The operator returns usage status 64 before it starts a sandbox. |
+
+[Issue 2287](https://github.com/ewe-studios/ewe_platform/issues/2287)

@@ -13,7 +13,7 @@ Every tool implements this:
 #[async_trait]
 pub trait ToolImpl: Send + Sync {
     fn definition(&self) -> Tool;    // Tool::SingleCommand or Tool::MultiCommands
-    async fn execute(&self, arguments: ToolArguments)    // the model's JSON object
+    async fn execute(&self, _ctx: foundation_context::Ctx, arguments: ToolArguments)    // the model's JSON object
         -> Result<ToolCallResult, ToolError>;
 }
 ```
@@ -176,7 +176,7 @@ let request = ToolCallRequest {
     depends_on: vec![],
     execution_hint: ExecutionHint::Unspecified,
 };
-let result = futures_lite::future::block_on(manager.execute_one(&request));
+let result = futures_lite::future::block_on(manager.execute_one(ctx, &request));
 ```
 
 `execute_one` runs `shed` itself; for any other name it looks the tool up,
@@ -266,7 +266,7 @@ pub struct ToolRetryConfig {
 
 Set it per tool with `manager.set_retry_config("name", cfg)`. `ToolError::kind()`
 never returns `Network` today (only `Timeout`, `Execution`,
-`InvalidArguments`), so in practice only timeouts are retried.
+`InvalidArguments`), so in practice only retryable timeouts are retried. A shell execution deadline does not retry the command.
 
 ---
 
@@ -315,7 +315,7 @@ impl ToolImpl for GreetTool {
         })
     }
 
-    async fn execute(&self, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
+    async fn execute(&self, _ctx: foundation_context::Ctx, arguments: ToolArguments) -> Result<ToolCallResult, ToolError> {
         let name = ToolArgs::new("greet", &arguments).str("name")?;   // InvalidArguments if missing
         Ok(ToolCallResult::text(format!("Hello, {name}!")))
     }
@@ -328,7 +328,7 @@ let greet = FnTool::new(
     Args::new(foundation_jsonschema::scheme::object()
         .required("name", foundation_jsonschema::scheme::string().min_len(1))
         .build()),
-    |args: ToolArgs<'_>| {
+    |_ctx, args: ToolArgs<'_>| {
         let name = args.str("name").map(str::to_owned);
         async move { Ok(ToolCallResult::text(format!("Hello, {}!", name?))) }
     },

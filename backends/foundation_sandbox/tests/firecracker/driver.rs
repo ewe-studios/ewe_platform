@@ -26,7 +26,9 @@ use foundation_sandbox::shared::driver::{
     SubstrateHandle,
 };
 use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
-use foundation_sandbox::shared::host::{ProcessSpawner, ProcessSpec, SandboxHost, SlaveConnector};
+use foundation_sandbox::shared::host::{
+    ChildProcess, ProcessSpawner, ProcessSpec, SandboxHost, SlaveConnector,
+};
 use foundation_sandbox::shared::ids::{DriverId, SandboxId};
 use foundation_sandbox::shared::limits::{ArtifactLimits, SandboxLimits};
 use foundation_sandbox::shared::spec::{HostMount, KernelSource, NetworkMode, RootFs, SandboxSpec};
@@ -1213,4 +1215,462 @@ fn script_native_probe(
             .into()
         })
     });
+}
+
+/// See ../../docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest.
+#[test]
+fn recover_only_the_monitor_that_owns_the_saved_endpoint() {
+    use foundation_sandbox::native::firecracker::generated::default::InstanceInfoState;
+    use foundation_sandbox::native::record::FileRecordStore;
+    use foundation_sandbox::shared::control::testing::{in_memory_connector, ScriptedSlave};
+    use foundation_sandbox::shared::control::{
+        ManagerConfig, RecordStore, SandboxManager, SandboxProvider, SandboxState,
+    };
+    let _guard = serial();
+    let (ctx, _clock, _timer) = sim_ctx(91, Duration::from_millis(1));
+    let fs = seeded_fs();
+    let spawner = FakeProcessSpawner::new();
+    install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
+    let api = FakeFirecrackerApi::new();
+    let original = result_of(run_launch(
+        &driver(&api),
+        &ctx,
+        sim_spec(),
+        ctx.clock().now() + Duration::from_secs(10),
+    ))
+    .expect("launch");
+    let monitor = spawner.last_child().expect("monitor");
+    let record = StoredRecord {
+        id: sandbox_id(),
+        driver: DriverId::Firecracker,
+        spec: sim_spec(),
+        state: foundation_sandbox::shared::control::SandboxState::Ready,
+        created_unix_ms: 0,
+        expires_at_unix_ms: None,
+        endpoint: Some(original.endpoint.clone()),
+        manifest: None,
+    };
+    let other_dir = PathBuf::from("/state/000000000002");
+    fs.insert_dir(&other_dir);
+    let other = spawn_unrelated_monitor(&spawner, &other_dir);
+    let restarted = driver(&api);
+    let attach = |saved: &StoredRecord| {
+        crate::pool::block_on(restarted.attach(ctx.clone(), saved)).expect("probe")
+    };
+    api.set_instance("000000000002", InstanceInfoState::Running);
+    assert!(attach(&record).is_none());
+    api.set_instance(record.id.as_str(), InstanceInfoState::Paused);
+    assert!(attach(&record).is_none());
+    api.set_instance(record.id.as_str(), InstanceInfoState::Running);
+    let mut stale = record.clone();
+    stale.endpoint = Some(SlaveEndpoint::FirecrackerVsock {
+        uds: other_dir.join("v.sock"),
+        port: 1024,
+    });
+    assert!(attach(&stale).is_none());
+    let mut networked = record.clone();
+    networked.spec.network = NetworkMode::Host;
+    assert!(attach(&networked).is_none());
+    for value in [
+        other.pid().to_string(),
+        "0".into(),
+        "1234567890123456".into(),
+    ] {
+        fs.insert_file(run_dir().join("pid"), value);
+        assert!(attach(&record).is_none());
+    }
+    assert_eq!(monitor.signals(), [] as [i32; 0]);
+    assert!(fs.has_dir(&run_dir()));
+    fs.insert_file(run_dir().join("pid"), monitor.pid().to_string());
+    let recovered = attach(&record).expect("matching guest");
+    assert_eq!(recovered.endpoint, original.endpoint);
+    assert_eq!(recovered.root, original.root);
+    drop(recovered);
+
+    let slave = Arc::new(ScriptedSlave::new());
+    slave.with_info_prepared(true);
+    let open_store = || {
+        crate::pool::block_on(FileRecordStore::new(
+            &ctx,
+            &fs.native(),
+            Path::new("/state"),
+        ))
+        .expect("open saved records")
+    };
+    crate::pool::block_on(open_store().put(record)).expect("save record");
+    let manager = SandboxManager::new(
+        ctx.clone(),
+        vec![Arc::new(restarted)],
+        in_memory_connector(Arc::clone(&slave)),
+        Arc::new(open_store()),
+        ManagerConfig::default(),
+    );
+    crate::pool::block_on(manager.restore()).expect("restore");
+    let handle = crate::pool::block_on(manager.get(sandbox_id())).expect("restored guest");
+    assert_eq!(handle.info().state, SandboxState::Ready);
+    assert_eq!(slave.call_count("info"), 1);
+    assert_eq!(slave.call_count("prepare"), 0);
+    assert_eq!(spawner.specs().len(), 2);
+    crate::pool::block_on(manager.kill(sandbox_id())).expect("stop selected guest");
+    assert_eq!(monitor.signals(), [libc::SIGKILL]);
+    assert!(!fs.has_dir(&run_dir()));
+    assert!(other.try_wait().expect("other guest").is_none());
+    assert!(fs.has_dir(&other_dir));
+}
+
+fn spawn_unrelated_monitor(spawner: &FakeProcessSpawner, run_dir: &Path) -> Box<dyn ChildProcess> {
+    crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/firecracker"),
+        args: Vec::new(),
+        env: Vec::new(),
+        cwd: run_dir.to_path_buf(),
+        stdout: run_dir.join("out"),
+        stderr: run_dir.join("err"),
+        kill_with_parent: false,
+        extra_fds: Vec::new(),
+    }))
+    .expect("other guest")
+}
+
+/// Check the Linux process descriptor without a virtual machine.
+/// See ../../docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest.
+#[test]
+fn recover_linux_socket_owner() {
+    use foundation_sandbox::native::host::NativeProcessSpawner;
+    use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+    use std::os::unix::net::UnixListener;
+    use std::process::{Command, Stdio};
+
+    // A separate process owns both listeners. Closing the input also ends the fixture.
+    if let Some(root) = std::env::var_os("EWE_TEST_RECOVERY_LISTENERS") {
+        let dir = PathBuf::from(root);
+        let _api = UnixListener::bind(dir.join("fc.sock")).expect("monitor socket");
+        let _guest = UnixListener::bind(dir.join("v.sock")).expect("guest socket");
+        println!("listeners ready");
+        std::io::stdout().flush().expect("announce listeners");
+        assert_eq!(std::io::stdin().read(&mut [0]).expect("wait for parent"), 0);
+        return;
+    }
+    let _guard = serial();
+    let fs = DriverFiles::new();
+    let api = fs.root().join("fc.sock");
+    let guest = fs.root().join("v.sock");
+    let foreign = fs.root().join("other.sock");
+    let _other = UnixListener::bind(&foreign).expect("unrelated listener");
+    let mut child = Command::new(std::env::current_exe().expect("test program"))
+        .args([
+            "--exact",
+            "firecracker::driver::recover_linux_socket_owner",
+            "--nocapture",
+        ])
+        .env("EWE_TEST_RECOVERY_LISTENERS", fs.root())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("listener process");
+    let output = BufReader::new(child.stdout.take().expect("output"));
+    assert!(output
+        .lines()
+        .any(|line| line.expect("line").contains("listeners ready")));
+    let (ctx, _clock, _timer) = sim_ctx(92, Duration::from_millis(1));
+    let spawner = NativeProcessSpawner::new();
+    let interval = SandboxLimits::default().start_retry_backoff;
+    assert!(spawner
+        .recover(ctx.clone(), child.id(), &[&api, &foreign], interval)
+        .expect("check owners")
+        .is_none());
+    assert!(child.try_wait().expect("check child").is_none());
+    let handle = spawner
+        .recover(ctx, child.id(), &[&api, &guest], interval)
+        .expect("check sockets")
+        .expect("recover process");
+    assert!(handle.try_wait().expect("live").is_none());
+    handle.signal(libc::SIGTERM).expect("stop pinned child");
+    assert!(!child.wait().expect("collect child").success());
+    assert!(handle.try_wait().expect("exited").is_some());
+    assert!(crate::pool::block_on(handle.wait())
+        .expect("wait")
+        .code
+        .is_none());
+}
+
+#[cfg(feature = "cli")]
+#[test]
+fn published_recovery_verifies_both_processes_and_the_commit() {
+    use foundation_sandbox::native::host::{native_host_file_system, NativeProcessSpawner};
+    use std::io::{BufRead as _, BufReader};
+
+    let test_role = "EWE_TEST_PUBLISHED_RECOVERY_ROLE";
+    if let Ok(role) = std::env::var(test_role) {
+        published_recovery_fixture(test_role, &role);
+        return;
+    }
+
+    let _serial = serial();
+    let directory = tempfile::tempdir().expect("state directory");
+    let mut config = host_config();
+    config.state_dir = directory.path().to_path_buf();
+    let host = SandboxHost {
+        processes: Arc::new(NativeProcessSpawner::new()),
+        connector: Arc::new(FailingConnector),
+        config: Arc::new(config),
+    };
+    let (ctx, _, _) = sim_ctx(93, Duration::from_millis(1));
+    ctx.store(native_host_file_system().expect("native file system"));
+    let root = crate::pool::block_on(host.run_root(&ctx))
+        .expect("socket root")
+        .join(sandbox_id().as_str());
+    std::fs::create_dir(&root).expect("guest run directory");
+    ctx.store(host);
+
+    let mut helper = published_recovery_child(test_role, "helper", &root, true);
+    let mut stdout = BufReader::new(helper.stdout.take().expect("fixture announcements"));
+    let (monitor, namespace) = (&mut stdout)
+        .lines()
+        .map(|line| line.expect("fixture line"))
+        .find_map(|line| {
+            let values = line.strip_prefix("published fixture: ")?;
+            let (monitor, namespace) = values.split_once(' ')?;
+            Some((monitor.parse::<u32>().ok()?, namespace.parse::<u32>().ok()?))
+        })
+        .expect("fixture starts its monitor");
+
+    check_published_record(&ctx, &root, &mut helper, monitor, namespace);
+}
+
+#[cfg(feature = "cli")]
+fn check_published_record(
+    ctx: &Ctx,
+    root: &Path,
+    helper: &mut std::process::Child,
+    monitor: u32,
+    namespace: u32,
+) {
+    use foundation_sandbox::native::firecracker::generated::default::InstanceInfoState;
+    use foundation_sandbox::shared::control::SandboxState;
+    use foundation_sandbox::shared::spec::PublishedTcpPort;
+    use std::os::unix::fs::MetadataExt as _;
+    use std::os::unix::net::{UnixListener, UnixStream};
+
+    let endpoint = SlaveEndpoint::FirecrackerVsock {
+        uds: root.join("v.sock"),
+        port: 1024,
+    };
+    let mut spec = sim_spec();
+    spec.network = NetworkMode::Host;
+    spec.published_tcp = vec![PublishedTcpPort {
+        host: "127.0.0.1:18080".parse().expect("published address"),
+        guest_port: 8080,
+    }];
+    let record = StoredRecord {
+        id: sandbox_id(),
+        driver: DriverId::Firecracker,
+        spec,
+        state: SandboxState::Ready,
+        created_unix_ms: 0,
+        expires_at_unix_ms: None,
+        endpoint: Some(endpoint.clone()),
+        manifest: None,
+    };
+    let helper_socket = std::fs::symlink_metadata(root.join("n.sock")).expect("published owner");
+    let mut identity = serde_json::json!({
+        "id": record.id,
+        "helper": helper.id(),
+        "device": helper_socket.dev(),
+        "inode": helper_socket.ino(),
+        "monitor": monitor,
+        "namespace": namespace,
+        "published": record.spec.published_tcp,
+        "writable": false,
+        "dns_proxy": null
+    });
+    let pending = root.join("network-start.json");
+    let committed = root.join("network-owner.json");
+    std::fs::write(
+        &pending,
+        serde_json::to_vec(&identity).expect("starting identity"),
+    )
+    .expect("save starting identity");
+
+    let api = FakeFirecrackerApi::new();
+    api.set_instance(record.id.as_str(), InstanceInfoState::Running);
+    let driver = driver(&api);
+    let attach = |saved: &StoredRecord| crate::pool::block_on(driver.attach(ctx.clone(), saved));
+    assert!(
+        attach(&record).is_err(),
+        "a ready record cannot attach before commit"
+    );
+    std::fs::rename(pending, &committed).expect("commit fixture");
+
+    let mut changed = record.clone();
+    changed.spec.published_tcp[0].guest_port += 1;
+    assert!(attach(&changed).is_err(), "reject altered published ports");
+    let owned_socket = root.join("v.sock");
+    let original_socket = root.join("saved.sock");
+    std::fs::rename(&owned_socket, &original_socket).expect("move monitor socket");
+    let foreign_socket = UnixListener::bind(&owned_socket).expect("foreign socket");
+    assert!(attach(&record).is_err(), "reject a foreign monitor socket");
+    UnixStream::connect(&owned_socket).expect("foreign socket still accepts connections");
+    drop(foreign_socket);
+    std::fs::remove_file(&owned_socket).expect("remove the foreign socket");
+    std::fs::rename(original_socket, &owned_socket).expect("restore the monitor socket");
+
+    identity["helper"] = serde_json::json!(std::process::id());
+    std::fs::write(
+        &committed,
+        serde_json::to_vec(&identity).expect("stale owner"),
+    )
+    .expect("save stale owner");
+    assert!(attach(&record).is_err(), "reject a foreign helper process");
+    assert!(helper.try_wait().expect("helper status").is_none());
+    identity["helper"] = serde_json::json!(helper.id());
+    std::fs::write(
+        &committed,
+        serde_json::to_vec(&identity).expect("published identity"),
+    )
+    .expect("save verified owner");
+    let substrate = attach(&record)
+        .expect("verify the launch")
+        .expect("reattach");
+    assert_eq!(substrate.endpoint, endpoint);
+    drop(substrate);
+    assert!(
+        helper.try_wait().expect("helper status").is_none(),
+        "detach leaves the guest alive"
+    );
+    drop(helper.stdin.take());
+    assert!(helper.wait().expect("collect the fixture helper").success());
+    std::fs::rename(committed, root.join("network-start.json")).expect("restore starting identity");
+    assert!(attach(&record)
+        .expect("check the dead pending launch")
+        .is_none());
+}
+
+#[cfg(feature = "cli")]
+fn published_recovery_child(
+    test_role: &str,
+    role: &str,
+    root: &Path,
+    capture: bool,
+) -> std::process::Child {
+    use std::process::{Command, Stdio};
+
+    Command::new(std::env::current_exe().expect("test program"))
+        .args([
+            "--exact",
+            "firecracker::driver::published_recovery_verifies_both_processes_and_the_commit",
+            "--nocapture",
+        ])
+        .env(test_role, role)
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(if capture {
+            Stdio::piped()
+        } else {
+            Stdio::inherit()
+        })
+        .spawn()
+        .expect("start one fixture process")
+}
+
+#[cfg(feature = "cli")]
+fn published_recovery_fixture(test_role: &str, role: &str) {
+    use std::io::{Read as _, Write as _};
+    use std::os::unix::net::UnixListener;
+
+    let wait_for_parent = || {
+        assert_eq!(std::io::stdin().read(&mut [0]).expect("wait for parent"), 0);
+    };
+    if role == "monitor" {
+        let _api = UnixListener::bind("fc.sock").expect("monitor API");
+        let _vsock = UnixListener::bind("v.sock").expect("monitor guest socket");
+        // SAFETY: This reads the fixture process's parent identifier.
+        let parent = unsafe { libc::getppid() };
+        println!("published fixture: {} {parent}", std::process::id());
+        std::io::stdout().flush().expect("announce monitor");
+        wait_for_parent();
+        return;
+    }
+    let _owner = (role == "helper").then(|| UnixListener::bind("n.sock").expect("identity socket"));
+    let child_role = if role == "helper" {
+        "namespace"
+    } else {
+        "monitor"
+    };
+    let mut child = published_recovery_child(test_role, child_role, Path::new("."), false);
+    wait_for_parent();
+    drop(child.stdin.take());
+    assert!(child.wait().expect("collect the child fixture").success());
+}
+
+#[cfg(feature = "cli")]
+#[test]
+fn commit_published_identity_survives_a_lost_acknowledgement() {
+    use foundation_sandbox::native::firecracker::testing::commit_published_identity;
+    use std::os::unix::net::UnixStream;
+
+    let directory = tempfile::tempdir().expect("guest state");
+    let starting = directory.path().join("network-start.json");
+    let identity = b"verified owner";
+    std::fs::write(&starting, identity).expect("save startup identity");
+    let (mut helper, operator) = UnixStream::pair().expect("launch channel");
+    drop(operator);
+    commit_published_identity(directory.path(), &mut helper).expect("commit after operator exit");
+    assert!(!starting.exists());
+    assert_eq!(
+        std::fs::read(directory.path().join("network-owner.json")).expect("committed identity"),
+        identity,
+    );
+}
+
+#[cfg(feature = "cli")]
+#[test]
+fn published_bootstrap_rejects_a_partial_request_at_deadline() {
+    use foundation_sandbox::native::host::NativeProcessSpawner;
+    use std::io::Write as _;
+    use std::os::fd::AsRawFd as _;
+    use std::os::unix::net::UnixStream;
+
+    let _serial = serial();
+    crate::pool::pool();
+    let root = tempfile::tempdir().expect("private startup directory");
+    let (mut parent, child) = UnixStream::pair().expect("startup channel");
+    let descriptor = child.as_raw_fd();
+    let child = crate::pool::block_on(NativeProcessSpawner::new().spawn(ProcessSpec {
+        program: PathBuf::from(env!("CARGO_BIN_EXE_ewe_sandbox")),
+        args: vec!["fc_publish".into(), descriptor.to_string(), "250".into()],
+        env: Vec::new(),
+        cwd: root.path().to_owned(),
+        stdout: root.path().join("output"),
+        stderr: root.path().join("error"),
+        kill_with_parent: false,
+        extra_fds: vec![(descriptor, child.into())],
+    }))
+    .expect("start the publication role");
+    parent
+        .write_all(&16u32.to_ne_bytes())
+        .expect("request size");
+    parent.write_all(b"{").expect("partial request");
+    let ctx = Ctx::host();
+    let deadline = ctx.clock().now() + Duration::from_secs(5);
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("check the publication role") {
+            break status;
+        }
+        if ctx.clock().now() >= deadline {
+            child
+                .signal(libc::SIGKILL)
+                .expect("stop the timed-out fixture");
+            crate::pool::block_on(child.wait()).expect("reap the fixture");
+            panic!("the partial request did not expire");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(status.code, Some(70));
+    let error = std::fs::read_to_string(root.path().join("error")).expect("startup diagnostic");
+    assert!(
+        error.contains("the published guest launch channel expired"),
+        "{error}"
+    );
+    assert!(!root.path().join("n.sock").exists());
 }

@@ -1,39 +1,61 @@
 # Use the local Rust compiler cache on MacSSD
 
-Enable sccache in each worktree that needs it.
-The service stores eligible Rust compiler results on MacSSD for reuse across enabled worktrees.
+Cargo normally builds each worktree in its own target directory.
+The sccache service can return a matching compiler result even when the requesting target has no copy.
+This can save compiler work. Each target still needs its own files.
+
 The repository pins sccache 0.18.0 in [Mise](../../mise.toml).
+Automatic setup applies to this Git repository on the local Mac. Other repositories keep their own settings.
 
 ## Setup
 
-Run these commands on the local Mac from the assigned worktree.
-Mount MacSSD and complete the [Cargo storage setup](../../docs/build-storage.md#set-up-a-worktree) first.
+Use a checkout that contains the cache commands. Mount MacSSD before starting.
+Run the [Cargo storage setup](../../docs/build-storage.md#set-up-a-worktree) or load the repository's `.envrc` with direnv.
 
 ```sh
 df -h /Volumes/MacSSD
 mise install sccache
-mise run sccache:setup
+mise run sccache:setup-all -- --dry-run
+mise run sccache:setup-all
 mise run sccache:stats
 ```
 
-If the pinned tool is already available, skip the install command.
-Setup enables only the current worktree. Run setup separately in each worktree that needs reuse.
-The marker at `target/.ewe-sccache` stays with the worktree target on MacSSD.
-Running setup again keeps the existing configuration.
-Verify the environment from the same worktree.
+Skip installation if the pinned version already exists.
+The dry run lists the Cargo homes that setup can change.
+Wait for active builds in deferred homes to finish. Then run the same command again.
+The installation checks the worktree path and repository ownership records for each registered home.
+It preserves existing user configuration and local opt-outs. Review any skipped homes before assuming that all builds use the cache.
 
-```sh
-mise exec -- sh -c 'printf "%s\n" "$RUSTC_WRAPPER" "$SCCACHE_DIR" "$CARGO_PROFILE_UAT_INCREMENTAL"'
-```
+**Existing worktrees.** Each eligible Cargo home receives a managed `config.toml`.
+The file selects a shared compiler wrapper on MacSSD and disables incremental compilation for user acceptance testing (`uat`).
+Even a branch without the new Mise tasks can use this configuration through its assigned Cargo home.
 
-Expect `sccache`, `/Volumes/MacSSD/rust/cache/sccache`, and `false`, in that order.
+**New worktrees.** Use a revision with the updated [storage helper](../../scripts/build-storage.sh).
+The normal storage setup detects the repository installation and applies the same rules.
+An older helper cannot provision this configuration. Run the installation again from an updated checkout to include those homes.
+
+**Single worktree.** Use `mise run sccache:setup` to enable one worktree or reverse its local opt-out.
+This command also installs a local Mise marker at `target/.ewe-sccache`.
+A marker belongs to one worktree. The automatic installation uses the Cargo home instead.
 
 ## Daily builds
 
-Use Mise so it loads the worktree settings before Cargo starts.
-Keep your usual package, features and test filters.
+Check the assigned Cargo home in the shell that starts the build.
+In a shell without direnv, run these commands from the worktree root.
 
 ```sh
+storage_home=$(scripts/build-storage.sh setup) && export CARGO_HOME="$storage_home"
+printf '%s\n' "$CARGO_HOME"
+cat "$CARGO_HOME/config.toml"
+```
+
+Expect a wrapper path under `/Volumes/MacSSD/rust/cache/ewe-platform-sccache` and `incremental = false` under `[profile.uat]`.
+Cargo reads this file directly. An empty `RUSTC_WRAPPER` display alone cannot tell you whether the configuration exists.
+
+Keep your usual package, features and test filters. Choose plain Cargo or Mise.
+
+```sh
+cargo test --locked --profile uat -p component_explorer --test integration
 mise exec -- cargo test --locked --profile uat -p component_explorer --test integration
 mise run sccache:stats
 ```
@@ -43,10 +65,10 @@ Use this table to select a profile.
 | Profile | Compiler and incremental compilation |
 | --- | --- |
 | `dev` | Mise selects Cranelift. The existing incremental setting remains enabled for development. |
-| `uat` | Mise selects LLVM. The opted-in environment disables Cargo incremental compilation for this profile. |
+| `uat` | Mise selects LLVM. The managed configuration disables incremental compilation for this profile. |
 | `release` | The repository release settings apply. This setup changes only the `uat` incremental setting. |
 
-LLVM is the compiler backend for the user acceptance testing (`uat`) profile.
+Mise selects the LLVM compiler backend for acceptance tests.
 The existing [toolchain pin](../../rust-toolchain.toml) selects the Rust compiler.
 Release builders continue to use their [release toolchain](../../docs/releasing.md).
 
@@ -76,13 +98,27 @@ A repeat recorded one hit and returned 41. A source change recorded one miss and
 The direct compiler repeat also hit while writing to a different output directory.
 See the [check record](checks/cache-reuse/check.md) for results. Full-workspace hit rates and build times can differ.
 
+### Check managed homes
+
+```sh
+bash .workbenches/sccache/checks/automatic-setup/check.sh
+```
+
+The [two-home check](checks/automatic-setup/check.md) uses plain Cargo with separate test homes and one service.
+The first build in each home missed, even with one dependency path. The repeats hit within each home.
+Both builds missed after a source change and returned the updated value.
+The [Rust cache key](https://github.com/mozilla/sccache/blob/v0.18.0/src/compiler/rust.rs#L1503-L1525) includes Cargo environment values and the working directory.
+Keep each assigned Cargo home. Expect some duplicate compilations across homes.
+[Issue 2457](https://github.com/ewe-studios/ewe_platform/issues/2457) tracks this limit.
+
 ## Storage and concurrency
 
 | Data | Location |
 | --- | --- |
 | Shared compiler result cache | `/Volumes/MacSSD/rust/cache/sccache` |
 | Shared local service endpoint | `/Volumes/MacSSD/rust/cache/sccache/ewe-platform.sock` |
-| Worktree outputs and enable marker | `/Volumes/MacSSD/worktrees/<name>/target` |
+| Compiler wrapper and installation records | `/Volumes/MacSSD/rust/cache/ewe-platform-sccache` |
+| Worktree outputs and optional Mise marker | `/Volumes/MacSSD/worktrees/<name>/target` |
 | Worktree Cargo home and package locks | `/Volumes/MacSSD/worktrees/<name>/cache` |
 | Shared registry and Git data | `/Volumes/MacSSD/rust/cache/{registry,git}` |
 
@@ -132,7 +168,12 @@ mise run sccache:bypass -- test --locked --profile uat -p component_explorer --t
 Pass the Cargo subcommand and arguments after `--`.
 Use the task when a shell already has an activated Mise environment.
 It restores the prior acceptance profile setting for that invocation.
-For a fresh Mise invocation, `EWE_SCCACHE_BYPASS=1 mise exec -- cargo …` also works.
+To bypass an automatic wrapper for one plain Cargo build, set the wrapper to an empty value.
+Restore the repository's normal acceptance setting for the same invocation.
+
+```sh
+RUSTC_WRAPPER= CARGO_PROFILE_UAT_INCREMENTAL=true cargo test --locked --profile uat -p component_explorer --test integration
+```
 
 Disable the project integration for later commands in this worktree.
 
@@ -141,16 +182,28 @@ mise run sccache:disable
 ```
 
 Use a new Mise command or reload the activated shell before checking the result.
-Disabling removes the worktree marker and keeps shared cache data and existing build outputs.
+Disabling removes the managed Cargo configuration and the local Mise marker.
+The Cargo home keeps a `.ewe-sccache-disabled` file. Automatic setup respects that choice until you run `mise run sccache:setup`.
 A separate wrapper supplied in the caller’s environment still applies.
 
-If a shared service needs a restart or a new size limit, wait for builds in all enabled worktrees to finish.
-From an enabled worktree, stop the service on its project socket and start it with the desired limit.
+To remove automatic settings for the repository, preview the changes. Then apply the removal.
+
+```sh
+mise run sccache:disable-all -- --dry-run
+mise run sccache:disable-all
+```
+
+Removal stops automatic enrollment and deletes only matching managed Cargo configuration files.
+It preserves the shared cache, wrapper, user files and worktree targets.
+Separate local Mise markers can keep individual worktrees enabled. Use `mise run sccache:disable` there if needed.
+
+Wait for builds in all enabled worktrees to finish before you restart the service or change its limit.
+Remove the automatic settings first if you change the stored size. Then restart the service with the new limit.
 
 ```sh
 SCCACHE_SERVER_UDS=/Volumes/MacSSD/rust/cache/sccache/ewe-platform.sock \
   mise exec -- sccache --stop-server
-EWE_SCCACHE_CACHE_SIZE=10G mise run sccache:setup
+EWE_SCCACHE_CACHE_SIZE=10G mise run sccache:setup-all
 mise run sccache:stats
 ```
 
@@ -158,7 +211,7 @@ mise run sccache:stats
 | --- | --- |
 | Another worktree is starting the service | Wait for its setup command to finish. Then run setup again. |
 | Setup cannot use the storage path | Mount MacSSD and check the worktree target link. Run the normal storage setup if the link is missing. |
-| Cache counters stay the same | Check that the build uses Mise and that Cargo called the compiler. Run the fixture check for a direct result. |
+| Cache counters stay the same | Check the Cargo home and confirm that Cargo called the compiler. Run the fixture check for a direct result. |
 | Misses increase after changing source or flags | Check the compiler and profile. Different inputs can require a new result. |
 | Integration skips a command with forced incremental compilation | Remove the explicit `CARGO_INCREMENTAL=1` or `CARGO_BUILD_INCREMENTAL=1` override. |
 | Free space falls while cache size remains low | Measure the worktree target and other MacSSD usage separately. Deleting compiler cache entries does not reclaim target space. |

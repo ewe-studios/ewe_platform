@@ -82,6 +82,10 @@ impl WorkloadOwner {
         &self.project
     }
 
+    pub(super) fn fingerprint(&self) -> &[u8; 32] {
+        &self.fingerprint
+    }
+
     /// Identify a caller after the Worker validates its bearer secret.
     #[must_use]
     pub fn from_bearer(project: HostIdentity, secret: &Secret) -> Self {

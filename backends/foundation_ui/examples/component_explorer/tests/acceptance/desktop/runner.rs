@@ -2,7 +2,7 @@
 
 use std::{
     env,
-    io::{self, BufRead, BufReader},
+    io::{self, BufRead, BufReader, Write as _},
     net::SocketAddr,
     process::{Child, Command, ExitStatus, Stdio},
     sync::mpsc,
@@ -10,8 +10,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+use foundation_core::valtron::block_on_future_scoped;
+
 use super::{
-    overlap::{server_receipt, ReplyOrder, FIXTURE_RECEIPT},
+    overlap::{send_probe, server_receipt, ReplyOrder, FIXTURE_RECEIPT, PROBE_REQUEST},
     TestResult,
 };
 
@@ -81,6 +83,7 @@ fn run_child(mode: &str, timeout: Duration, overlap: Option<(ReplyOrder, &str)>)
         .env_remove("EWE_EXPLORER_DESKTOP_SERVER_ORDER")
         .env_remove("EWE_EXPLORER_DESKTOP_SERVER_LANGUAGE")
         .env_remove("EWE_EXPLORER_DESKTOP_SERVER_ENDPOINT")
+        .env_remove("EWE_EXPLORER_DESKTOP_PROBE_PIPE")
         .stdout(Stdio::piped());
     if cfg!(target_os = "macos") {
         command.env("EWE_EXPLORER_MAC_PANEL", "1");
@@ -103,11 +106,20 @@ fn run_child(mode: &str, timeout: Duration, overlap: Option<(ReplyOrder, &str)>)
         receipt(mode)
     };
     if let Some(fixture) = &fixture {
-        command.env("EWE_EXPLORER_DESKTOP_SERVER_ENDPOINT", &fixture.endpoint);
+        command
+            .env("EWE_EXPLORER_DESKTOP_SERVER_ENDPOINT", &fixture.endpoint)
+            .env("EWE_EXPLORER_DESKTOP_PROBE_PIPE", "1")
+            .stdin(Stdio::piped());
     }
     let mut child = OwnedChild(command.spawn()?);
     let started = Instant::now();
-    let case_result = verify_child(&mut child.0, started, timeout, expected);
+    let case_result = verify_child(
+        &mut child.0,
+        started,
+        timeout,
+        expected,
+        fixture.as_ref().map(|server| server.endpoint.clone()),
+    );
     drop(child);
     let fixture_result = fixture.map_or(Ok(()), |fixture| fixture.finish(timeout));
     match (case_result, fixture_result) {
@@ -203,7 +215,9 @@ fn verify_child(
     started: Instant,
     timeout: Duration,
     expected: String,
+    endpoint: Option<String>,
 ) -> TestResult {
+    let mut input = child.stdin.take();
     let stdout = child.stdout.take().ok_or("The child has no output pipe")?;
     let (send, receive) = mpsc::sync_channel(1);
     thread::Builder::new()
@@ -214,6 +228,18 @@ fn verify_child(
                 .try_fold(false, |seen, line| {
                     let line = line?;
                     println!("{line}");
+                    if let Some(path) = line.strip_prefix(PROBE_REQUEST) {
+                        let endpoint = endpoint
+                            .as_deref()
+                            .ok_or_else(|| io::Error::other("No desktop fixture"))?;
+                        let input = input
+                            .as_mut()
+                            .ok_or_else(|| io::Error::other("Missing child input pipe"))?;
+                        let reply = block_on_future_scoped(send_probe(endpoint, path))
+                            .map_err(|error| io::Error::other(error.to_string()))?;
+                        writeln!(input, "{reply}")?;
+                        input.flush()?;
+                    }
                     Ok::<_, io::Error>(seen || line == expected)
                 });
             let _ = send.send(result);

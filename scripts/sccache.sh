@@ -63,9 +63,13 @@ fail() {
 }
 
 project=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+source "$project/scripts/sccache-storage.sh"
+home=/Volumes/MacSSD/worktrees/${project##*/}/cache
+install=/Volumes/MacSSD/rust/cache/ewe-platform-sccache
 if [[ ${1:-} == bypass ]]; then
   shift
-  if [[ ${EWE_SCCACHE_ACTIVE:-} == "$project" && ${RUSTC_WRAPPER:-} == sccache ]]; then
+  if [[ ${EWE_SCCACHE_ACTIVE:-} == "$project" && ${RUSTC_WRAPPER:-} == sccache ]] ||
+      { [[ -z ${RUSTC_WRAPPER:-}${CARGO_BUILD_RUSTC_WRAPPER:-} ]] && ewe_sccache_owns_config "$home" "$install"; }; then
     export RUSTC_WRAPPER= CARGO_PROFILE_UAT_INCREMENTAL="${EWE_SCCACHE_PREVIOUS_UAT_INCREMENTAL:-true}"
   fi
   exec cargo "$@"
@@ -78,7 +82,11 @@ marker="$project/target/.ewe-sccache"
 ewe_sccache_service_env
 
 case "${1:-}" in
-  setup)
+  setup|setup-all)
+    if [[ ${1:-} == setup-all && ${2:-} == --dry-run ]]; then
+      exec bash "$project/scripts/build-storage.sh" sccache-install-homes --dry-run
+    fi
+    [[ $# == 1 ]] || fail 'The optional setup-all argument is --dry-run.'
     [[ -z ${CARGO_TARGET_DIR:-}${CARGO_BUILD_TARGET_DIR:-} ]] || fail 'Clear Cargo target directory overrides first.'
     if [[ -n ${RUSTC_WORKSPACE_WRAPPER:-} || ( -n ${RUSTC_WRAPPER:-} && $RUSTC_WRAPPER != sccache ) ]]; then
       fail 'Clear the existing compiler wrapper before enabling this opt-in.'
@@ -115,10 +123,50 @@ case "${1:-}" in
       fi
     fi
     "$tool" --show-stats >/dev/null
-    if [[ ! -e $marker ]]; then
-      (umask 077; set -o noclobber; printf '%s\n' ewe-macssd-sccache-v1 > "$marker")
+    if [[ $1 == setup-all ]]; then
+      common_dir=$(git -C "$project" rev-parse --path-format=absolute --git-common-dir)
+      [[ ! -L $install ]] || fail "Expected a directory at $install."
+      (umask 077; mkdir -p "$install")
+      install_lock="$install/setup.lock"
+      shlock -p "$$" -f "$install_lock" || fail 'Another shared cache installation is running.'
+      trap 'rm -f "$install_lock"; if [[ -n ${lock:-} ]]; then rm -f "$lock"; fi' EXIT
+      for file in repository binary size rustc-wrapper; do
+        [[ ! -L "$install/$file" ]] || fail "Refusing to replace $install/$file."
+      done
+      if [[ -e "$install/repository" ]]; then
+        ewe_sccache_install_owned "$install" "$common_dir" || fail 'Another repository owns this installation.'
+        cmp -s "$project/scripts/sccache-rustc.sh" "$install/rustc-wrapper" ||
+          fail 'The installed wrapper changed. Disable automatic setup before replacing it.'
+        [[ $(cat "$install/binary") == "$tool" && $(cat "$install/size") == "$SCCACHE_CACHE_SIZE" ]] ||
+          fail 'The pinned binary or cache limit changed. Disable automatic setup before replacing it.'
+      else
+        (umask 077
+         install -m 700 "$project/scripts/sccache-rustc.sh" "$install/rustc-wrapper"
+         printf '%s\n' "$tool" > "$install/binary"
+         printf '%s\n' "$SCCACHE_CACHE_SIZE" > "$install/size"
+         printf '%s\n' "$common_dir" > "$install/repository")
+      fi
+      bash "$project/scripts/build-storage.sh" sccache-install-homes
+    else
+      disabled="$home/.ewe-sccache-disabled"
+      if [[ -e $disabled || -L $disabled ]]; then
+        [[ -f $disabled && ! -L $disabled && $(cat "$disabled") == ewe-macssd-sccache-disabled-v1 ]] ||
+          fail "Refusing to remove $disabled."
+        rm "$disabled"
+        common_dir=$(git -C "$project" rev-parse --path-format=absolute --git-common-dir)
+        if ewe_sccache_install_owned "$install" "$common_dir"; then
+          ewe_sccache_home_config "$home" "$install" yes add
+        fi
+      fi
+      if [[ ! -e $marker ]]; then
+        (umask 077; set -o noclobber; printf '%s\n' ewe-macssd-sccache-v1 > "$marker")
+      fi
+      printf 'Enabled the shared compiler cache for %s.\n' "$project"
     fi
-    printf 'Enabled the shared compiler cache for %s.\n' "$project"
+    ;;
+  disable-all)
+    shift
+    exec bash "$project/scripts/build-storage.sh" sccache-remove-homes "$@"
     ;;
   stats)
     tool=$(mise which sccache) || fail 'Install the pinned tool with mise install sccache.'
@@ -126,6 +174,15 @@ case "${1:-}" in
     "$tool" --show-stats
     ;;
   disable)
+    if [[ $(readlink "$project/target") == "$target" && -d $home && ! -L $home &&
+          -f "$home/.ewe-worktree" && ! -L "$home/.ewe-worktree" &&
+          $(cat "$home/.ewe-worktree") == "$project" ]]; then
+      disabled="$home/.ewe-sccache-disabled"
+      if [[ ! -e $disabled && ! -L $disabled ]]; then
+        (umask 077; set -o noclobber; printf '%s\n' ewe-macssd-sccache-disabled-v1 > "$disabled")
+      fi
+      ewe_sccache_home_config "$home" "$install" yes remove
+    fi
     if [[ -e $marker || -L $marker ]]; then
       [[ $(readlink "$project/target") == "$target" ]] || fail 'The target link does not match this worktree.'
       ewe_sccache_owned_marker "$marker" || fail "Refusing to remove $marker."

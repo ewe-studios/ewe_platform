@@ -14,7 +14,7 @@ workspace = true
 
 [dependencies.foundation_core]
 path = "../foundation_core"
-version = "0.0.27"
+version = "0.0.28"
 
 [dependencies.foundation_db]
 workspace = true
@@ -22,7 +22,7 @@ features = ["turso", "d1", "r2"]
 
 [dependencies.foundation_deployment]
 path = "../foundation_deployment"
-version = "0.0.8"
+version = "0.0.9"
 
 [dependencies.foundation_macros]
 workspace = true
@@ -33,7 +33,7 @@ features = [
     "multi",
 ]
 path = "../foundation_netio"
-version = "0.0.20"
+version = "0.0.21"
 
 [dependencies.serde]
 workspace = true

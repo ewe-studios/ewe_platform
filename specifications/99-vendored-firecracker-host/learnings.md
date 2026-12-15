@@ -589,3 +589,29 @@ Changing only the package destination leaves the runtime home under the runner-o
 Use the protected home for installs, boots, and checks of the catalog and state.
 Use the privileged reader to check the guest record directory.
 [Issue #2194](https://github.com/ewe-studios/ewe_platform/issues/2194)
+
+## Current hosted recovery and release review on 15 December 2026
+
+The hosted Firecracker test proves recovery by name, not only by a successful job summary.
+Run 49331097441 prints `firecracker::e2e::e2e_recover_surviving_guests_after_operator_exit ... ok`.
+The job sets `EWE_SANDBOX_E2E_REQUIRED=1` and uses the packaged Linux guest and Firecracker binary.
+A successful sandbox-only job does not prove the version 6 preset catalog when registry inputs are absent.
+Keep the catalog, signature, installer, and boot results separate in the release record.
+
+## Release draft signing checks, 15 December 2026
+
+The release-tool fixture checks draft state across stage, signature failure, upload failure, retry, and promotion.
+The signing-script fixture checks the signature envelope and resume behavior with test keys.
+These checks prove the release state machine without a live signing key or public release.
+The manual sandbox-only rehearsal uses a temporary test key only in its isolated job.
+
+## Install from the assembled staged catalog
+
+The sandbox-only workflow can assemble a version 3 catalog without private registry inputs.
+The catalog includes four guests and four kernels. It does not include the version 6 preset inventory.
+Place the catalog, checksum, guests, and kernels in one staged directory for local installation.
+On Apple Silicon, the signed operator installs the aarch64 guest and libkrun kernel from that directory.
+The installed operator then passes doctor and boots Alpine 3.22.8.
+Hosted run [49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158), job `151910553191`, also installs the signed package and boots with both drivers.
+The hosted job runs the guide Sandboxfile and prints its expected greeting.
+Neither result proves the version 6 producer because private registry inputs are absent.

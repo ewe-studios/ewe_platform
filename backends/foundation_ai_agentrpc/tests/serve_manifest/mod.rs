@@ -31,9 +31,61 @@ fn manifest(state_dir: &std::path::Path) -> serde_json::Value {
             "name": "catalog-model",
             "provider": "openrouter",
             "model_id": "test/model",
-            "api_key_secret": "TEST_KEY"
+            "api_key_secret": {"kind":"worker_secret","name":"TEST_KEY"}
         }
     })
+}
+
+#[test]
+fn legacy_and_invalid_model_references_fail_in_both_configuration_forms() {
+    let rejected = [
+        json!("private-sentinel"),
+        json!(r#"{"kind":"worker_secret","name":"private-sentinel"}"#),
+        json!({"kind": "private-sentinel", "name": "VALID"}),
+        json!({"kind": "worker_secret", "name": "private-sentinel"}),
+        json!({"kind": "secrets_store", "name": "private-sentinel"}),
+        json!({"kind": "secrets_store", "binding": "VALID", "value": "private-sentinel"}),
+        json!({"kind": "secrets_store"}),
+        json!({"kind": "worker_secret", "name": ""}),
+        json!({"kind": "worker_secret", "name": ["private-sentinel"]}),
+        json!(["worker_secret", "VALID"]),
+        json!(null),
+    ];
+    for reference in rejected {
+        let mut declaration = manifest(std::path::Path::new("state"));
+        declaration["model"]["api_key_secret"] = reference;
+        let native_error = serde_json::from_value::<ServeManifest>(declaration.clone())
+            .expect_err("the service manifest must reject the reference");
+        let mut model = declaration["model"].clone();
+        model.as_object_mut().expect("model object").remove("kind");
+        let worker_error = serde_json::from_value::<Vec<ApiModelConfig>>(json!([model]))
+            .expect_err("the Worker model list must reject the reference");
+        for error in [native_error, worker_error] {
+            let diagnostic = error.to_string();
+            assert!(diagnostic.contains("api_key_secret requires an object"));
+            assert!(!diagnostic.contains("private-sentinel"));
+        }
+    }
+}
+
+#[test]
+fn both_model_reference_kinds_use_the_native_host_lookup() {
+    for reference in [
+        json!({"kind":"worker_secret","name":"MODEL_KEY"}),
+        json!({"kind":"secrets_store","binding":"MODEL_KEY"}),
+    ] {
+        let mut declaration = manifest(std::path::Path::new("state"));
+        declaration["model"]["api_key_secret"] = reference;
+        let manifest =
+            serde_json::from_value::<ServeManifest>(declaration).expect("valid service manifest");
+        let config = manifest
+            .host_config(
+                &|name| (name == "MODEL_KEY").then(|| "provider-key".into()),
+                &context(),
+            )
+            .expect("the host resolves the configured reference");
+        assert!(config.catalog.is_some());
+    }
 }
 
 async fn capabilities(
@@ -159,7 +211,7 @@ proptest! {
             provider: "openrouter".into(),
             model_id: name.clone(),
             base_url: None,
-            api_key_secret: "TEST_KEY".into(),
+            api_key_secret: foundation_ai_agentrpc::core::config::SecretRef::WorkerSecret { name: "TEST_KEY".into() },
             account_id: None,
         }).collect();
         let client = HttpClientBuilder::new().build();

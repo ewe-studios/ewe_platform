@@ -5,6 +5,7 @@
 //! traits inside [`foundation_compact::SendWrapper`]. The assertion is sound on
 //! single-threaded wasm.
 
+pub mod backup;
 #[cfg(feature = "cloudflare-grants")]
 pub mod grants;
 mod http;
@@ -34,6 +35,9 @@ pub use sandbox_do::SandboxObject;
 
 /// The binding of the sandbox Durable Object.
 pub const SANDBOX_BINDING: &str = "SANDBOX";
+
+/// Internal index route for alternate sandbox class identifiers.
+pub const CLASS_ROUTE_PREFIX: &str = "/class-route/";
 /// The binding of the index Durable Object.
 pub const INDEX_BINDING: &str = "SANDBOX_INDEX";
 /// The header that the entry sends with the sandbox identifier.
@@ -105,15 +109,30 @@ impl WorkerHostSpawn {
 
 impl crate::shared::control::HostSpawn for WorkerHostSpawn {
     fn spawn(&self, future: crate::shared::BoxFuture<'static, ()>) {
+        if let Err(error) = self.try_spawn(future) {
+            tracing::warn!(%error, "the host future was not registered with waitUntil");
+        }
+    }
+
+    fn try_spawn(
+        &self,
+        future: crate::shared::BoxFuture<'static, ()>,
+    ) -> crate::shared::error::SandboxResult<()> {
         let state: worker::worker_sys::DurableObjectState = self.state.clone().unchecked_into();
+        let (start, registered) = futures::channel::oneshot::channel();
         let promise =
             worker::js_sys::futures::future_to_promise(std::panic::AssertUnwindSafe(async move {
-                future.await;
+                if registered.await.is_ok() {
+                    future.await;
+                }
                 Ok(worker::wasm_bindgen::JsValue::UNDEFINED)
             }));
-        if let Err(error) = state.wait_until(&promise) {
-            tracing::warn!(?error, "the host future was not registered with waitUntil");
-        }
+        let rejected = || crate::shared::error::SandboxError::Io {
+            op: "register accepted creation".into(),
+            message: "the Durable Object refused the host task".into(),
+        };
+        state.wait_until(&promise).map_err(|_| rejected())?;
+        start.send(()).map_err(|_| rejected().into())
     }
 
     fn reaps_exits(&self) -> bool {

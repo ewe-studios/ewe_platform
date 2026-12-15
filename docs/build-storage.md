@@ -37,8 +37,10 @@ Run setup again after the path is available.
 
 ## Share Rust compilation results
 
-Use the [local sccache guide](../.workbenches/sccache/guide.md) to enable the optional compiler cache in an assigned worktree.
-The cache shares compiler results across worktrees on MacSSD. Each worktree keeps its own target and Cargo home.
+Run `mise install sccache` and `mise run sccache:setup-all` once for this repository on the Mac.
+The command configures eligible registered Cargo homes. Later storage setup also configures new worktrees.
+Each worktree keeps its own target and Cargo home.
+The [local sccache guide](../.workbenches/sccache/guide.md) explains how to preview changes, check reuse and reverse the setup.
 
 ## Local Mac containers
 

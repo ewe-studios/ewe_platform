@@ -1,0 +1,155 @@
+# Task 06, decision 26. Dependency audit on 14 December 2026
+
+Issue [#447](https://github.com/ewe-studios/ewe_platform/issues/447) requires a successful Dependabot run.
+The branch has no such result. Keep the issue open.
+
+A lock file records the package versions that Cargo selects.
+The Linux release uses the linked operator lock in `ci/package_sandbox.sh`.
+The upstream Firecracker lock verifies the source. It does not select the operator packages.
+
+## Checks on macOS
+
+Cargo uses Rust 1.98 as the workspace minimum.
+`foundation_testing` inherits that value.
+Cargo Audit 0.22.2 reads 1,641 advisories at [RustSec revision 9af89d8](https://github.com/RustSec/advisory-db/commit/9af89d8dc6de67777f9d58b78106c8add835ea2b).
+Each audit returns status 1. The counts include all locked packages.
+
+| Lock | Vulnerabilities before and after | Unsound warnings before and after | Yanked packages before and after | Unmaintained warnings |
+| --- | --- | --- | --- | --- |
+| Workspace | 27 → 27 | 15 → 13 | 5 → 0 | 12 |
+| Linked operator | 2 → 2 | 13 → 9 | 3 → 0 | 4 |
+| Upstream Firecracker 1.18.0, unchanged | 3 | 1 | 4 | 0 |
+
+The workspace updates `event-listener` and `lru` 0.18.
+It replaces the yanked versions of `async-executor`, `fqdn` and the three Serde packages.
+The operator updates `event-listener`, `rustix`, Tokio and the three Serde packages.
+Its `jwt-simple` 0.12.17 permits `rand` 0.8.8.
+
+The upstream lock matches the digest in `backends/foundation_sandbox/specs/firecracker-release.toml`.
+Its three findings concern `serde_json` 1.0.151.
+Both Linux operator trees select 1.0.157 for Firecracker.
+
+## Repeat the checks
+
+Run these commands at the worktree root.
+The first command prepares the pinned source and applies the release patches.
+Locked metadata and both Linux tree checks pass on macOS.
+These checks do not execute the Linux operator.
+
+```sh
+cargo run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
+product=infrastructure/sandbox_firecracker_host
+cargo metadata --locked --all-features --format-version 1 > /dev/null
+cargo metadata --locked --manifest-path "$product/Cargo.toml" --format-version 1 > /dev/null
+cargo tree --locked --manifest-path "$product/Cargo.toml" --target x86_64-unknown-linux-gnu
+cargo tree --locked --manifest-path "$product/Cargo.toml" --target aarch64-unknown-linux-gnu
+cargo audit --json
+cargo audit --no-fetch --json -f "$product/Cargo.lock"
+cargo audit --no-fetch --json -f infrastructure/firecracker/Cargo.lock
+```
+
+## What remains
+
+- The workspace retains 17 Hickory findings through Deno. Issue [#139](https://github.com/ewe-studios/ewe_platform/issues/139) tracks that dependency.
+- The libSQL dependency chain retains one `h2`, two `rustls` and five `rustls-webpki` findings.
+- Both locks retain `crypto-bigint` 0.5.5 through `elliptic-curve` 0.13.8.
+  [Issue #2317](https://github.com/ewe-studios/ewe_platform/issues/2317) tracks the incompatible authentication dependency changes.
+- Only `x25519-dalek` uses `curve25519-dalek` 4.1.3 in both locks.
+  [RustSec advisory 2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html) excludes its multiplication operation.
+  The audit still counts this version.
+- Both locks retain nine warnings for `heapless` 0.8 through `smoltcp` 0.12.
+  The workspace also retains two warnings for `git2`, one for `lru` 0.16 and one for `rand`.
+  Deno requires exactly `rand` 0.8.5.
+
+## Release-blocking cryptography follow-up
+
+Both Linux operator targets reach `crypto-bigint` 0.5.5 through normal dependencies.
+`foundation_auth` uses P-256 directly. Its `jwt-simple` dependency also uses P-256, P-384, and secp256k1.
+P-256, P-384, and secp256k1 are elliptic curves used for digital signatures.
+The [RustSec advisory](https://rustsec.org/advisories/RUSTSEC-2026-0387.html) recommends `crypto-bigint` 0.7.9 or later.
+
+Cargo rejects a dry-run update to 0.7.12 for each lock.
+The shared dependency, `elliptic-curve` 0.13.8, requires `crypto-bigint` 0.5.
+The compatible `jwt-simple` 0.12.17 update in the operator still selects that curve family.
+
+| Scope | Dependency decision for [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317) |
+| --- | --- |
+| Both locks | Move `foundation_auth` to `p256` 0.14.0 and `jwt-simple` 0.15.3. Version 0.13.0 is the first `jwt-simple` release that selects the 0.14 curve family. |
+| Workspace | Also move `foundation_proxy` to `p256` 0.14.0 and `foundation_keychain` to `age` 0.13.0. The newer `age` moves its `hpke` dependency to 0.15.2 or later. |
+| Both locks | Verify that the new curve family resolves to `elliptic-curve` 0.14.3 and a patched `crypto-bigint`. |
+
+Review the public signing-key variants before approving the upgrade.
+Those variants expose `jwt-simple` types.
+Check token signing and verification, private key parsing, and decryption of existing keychain data.
+Repeat both Linux operator tree checks and audit both locks.
+
+### Direct P-256 dependency update
+
+Authentication and the proxy now select the workspace `p256` 0.14 dependency.
+The linked operator selects it for authentication on both Linux targets.
+Both locks select `crypto-bigint` 0.7.12 for this curve family.
+The patch keeps the existing signing-key variants and dependency types.
+
+The linked operator still reaches the older curve family through `jwt-simple`.
+Its P-256, P-384, and secp256k1 dependencies are mandatory in the 0.12 series.
+The public `JwtSigningKey` enum accepts three concrete key types from that series.
+Accepting key types from a later series requires a public interface decision.
+
+The macOS check for `foundation_auth` and `foundation_proxy` passes with the `uat` profile.
+Locked dependency tree checks pass for both Linux operator targets.
+The macOS key parsing, key store, and signed-secret suites pass all 84 tests.
+The proxy certificate provisioning suite passes all five tests.
+
+### Keychain encryption dependency update
+
+The keychain now uses `age` 0.13.0 and resolves `hpke` 0.15.3.
+Both select the P-256 0.14 curve family.
+Locked workspace metadata passes with all features.
+The all-target workspace dependency tree shows `jwt-simple` as the sole path to `crypto-bigint` 0.5.5.
+
+The macOS provisioning suite passes all four tests.
+The legacy test decrypts the passphrase fixture from `age` 0.12.1 and checks the plaintext digest.
+The provisioning suite also verifies current key encryption and retrieval.
+The test run disables debug information and incremental builds to fit the build volume.
+
+The workspace and linked operator still require a decision on the public signing-key types before the advisory can close.
+
+## Master and Worker verification on 15 December 2026
+
+[Pull request #2361](https://github.com/ewe-studios/ewe_platform/pull/2361) merged at `b22af4aa4e412f4ad192b508faf9920f9029457f`.
+The audit uses Cargo Audit 0.22.2 and [RustSec revision e38d1f9](https://github.com/RustSec/advisory-db/commit/e38d1f9528843c0beafa140dfd9f646e74728dec).
+The workspace and linked operator results use the exact master locks.
+
+| Dependency graph | Master vulnerability reports | Reports after the Worker lock changes |
+| --- | ---: | ---: |
+| Workspace | 27 | 27 |
+| Linked operator, Linux x86-64 | 2 | 2 |
+| Linked operator, Linux Arm64 | 1 | 1 |
+| Cloudflare Worker | 4 | 1 |
+| Cloudflare demo | 4 | 1 |
+
+Both Worker locks move `serde_json` from 1.0.154 to 1.0.157.
+Each audit clears RUSTSEC-2026-0649, RUSTSEC-2026-0650, and RUSTSEC-2026-0659.
+Issue [#2437](https://github.com/ewe-studios/ewe_platform/issues/2437) records these three findings.
+Each lock changes only the package version and its registry checksum.
+The locked Worker check passes for `wasm32-unknown-unknown` on Apple Silicon.
+The two fixed locks still report two unsoundness warnings, three unmaintained packages, and five withdrawn package versions each.
+
+Locked dependency trees on both Linux targets pass.
+Both show `jwt-simple` 0.12.17, `elliptic-curve` 0.13.8, and `crypto-bigint` 0.5.5 in the linked operator.
+The workspace and Worker locks also retain [RUSTSEC-2026-0387](https://rustsec.org/advisories/RUSTSEC-2026-0387.html).
+The linked x86-64 audit also reports `curve25519-dalek` 4.1.3.
+Its only operator path uses the multiplication operation that [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html) excludes.
+
+The separate [release verification](https://github.com/ewe-studios/ewe_platform/commit/cef26a59d04a7a224a66419c871bd238f4acfe2c) checks the published authentication set on its own source revision.
+That set uses Authentication 0.0.20, ConnectRPC Authentication 0.0.3, and Cloudflare Deployment 0.4.0.
+On that revision, the normalized sandbox package resolves only `crypto-bigint` 0.7.12 on both Linux targets.
+Master still selects Authentication 0.0.19, ConnectRPC Authentication 0.0.2, and Cloudflare Deployment 0.3.0.
+For [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317), adopt the verified release set and regenerate the sandbox locks.
+Repeat the old-key compatibility and operator graph checks on the integrated source.
+
+Issue [#447](https://github.com/ewe-studios/ewe_platform/issues/447) remains open.
+The workspace still reports 17 Hickory findings through Deno [#139](https://github.com/ewe-studios/ewe_platform/issues/139).
+The libSQL graph still reports one `h2`, two `rustls`, and five `rustls-webpki` findings.
+The two [workspace](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793265) and [linked operator](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793081) Dependabot runs fail.
+The linked operator also retains nine `heapless` warnings tracked under [#2365](https://github.com/ewe-studios/ewe_platform/issues/2365).

@@ -1,7 +1,7 @@
 //! Turn OpenSSH, PKCS#8 and SEC1 PEM into one PKCS#8 DER form.
 
 use ed25519_compact::{KeyPair, Seed};
-use p256::elliptic_curve::sec1::ToEncodedPoint;
+use p256::elliptic_curve::sec1::ToSec1Point;
 use p256::pkcs8::{DecodePrivateKey, EncodePrivateKey};
 use p256::SecretKey;
 use ssh_key::private::KeypairData;
@@ -186,11 +186,7 @@ fn p256_parts(secret: &SecretKey) -> Result<ParsedKey, KeyLoadError> {
     let der = secret
         .to_pkcs8_der()
         .map_err(|error| KeyLoadError::UnsupportedFormat(format!("P-256 key: {error}")))?;
-    let public_key = secret
-        .public_key()
-        .to_encoded_point(false)
-        .as_bytes()
-        .to_vec();
+    let public_key = secret.public_key().to_sec1_point(false).as_bytes().to_vec();
     Ok(ParsedKey {
         algorithm: PrivateKeyAlgorithm::EcdsaP256,
         pkcs8_der: der.as_bytes().to_vec(),

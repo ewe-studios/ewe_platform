@@ -2349,3 +2349,78 @@ The Worker and container application inventories are empty. This check creates n
 An authorized Access team and two approved independent users remain necessary for the named Python acceptance run.
 
 [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+
+## Acceptance review on 15 December 2026
+
+Dark Tower runs Linux AMD64 at source revision `ea2d46d9b`.
+The first run passes 20 tests with the `testing native-lan native-wireguard` features.
+It includes the two-guest Firecracker restart, host registry, enrollment, and WireGuard tests.
+The second run adds `workload-delivery address-reporter` and passes 20 tests.
+It checks command staging, verified transfer, replacement, and address reporting.
+
+| Feature | Verified evidence | Remaining acceptance |
+| --- | --- | --- |
+| 01 Operator and target | A staged Linux operator and a clean Mac select Firecracker and Docker on Dark Tower. Both guest commands and stops pass. | Repeat with the current published Windows package and a physical Windows client. |
+| 02 Host registration | Dark Tower passes managed enrollment, invitation rejection, and saved WireGuard credentials in both test modes. The earlier local network proof uses an installed Mac client. | A physical client must reconnect over a second network through the reachable router User Datagram Protocol (UDP) path. The stock intermittent timeout remains open under #1794. |
+| 03 Named routing | The installed operator proof uses two Dark Tower listeners. It checks ambiguity without guest side effects, both qualified replies, and duplicate rejection. The latest native tests pass saved route selection after restart and equal names under different owners. | The native acceptance scenarios have evidence. A current Windows package and physical client remain separate checks. |
+| 04 Project deployment | The separate Mac client proof deploys Python and uploads an explicit disk and kernel. The latest Linux receiver rejects short uploads and changed kernels. It checks separate filesystems and replacement cleanup. | The published Python base remains a release dependency. The Windows project authority fixture rerun already passes under #1876. |
+| 05 Cloud hosts | Local owner and provider proofs remain in this record. | The Cloudflare lane owns the ordinary named deployment and the two authorized Access identities under #1784 and #2167. |
+| 06 Presets | Dark Tower runs the ordinary named native agent preset and receives streamed model text in the earlier live run. | The version 6 hosted catalog and matching Worker archive remain open under #2076. |
+| 07 Address reporter | Dark Tower passes the current address change, retry, restart, destination selection, and router fixtures. Earlier native evidence records a real address-only gateway exchange. | The reporter cases have evidence. An offsite WireGuard handshake is a separate acceptance check under Feature 02. |
+| 08 Cross-platform WireGuard | The feature plan defers implementation and verification. | It does not block this specification. Physical mobile, browser relay, and private Cloudflare pairings remain in the deferred feature. |
+
+The [native Windows rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150132) passes 285 tests at `cddc2f68`.
+It includes both project authority regressions from [#1876](https://github.com/ewe-studios/ewe_platform/issues/1876).
+That audit covers the earlier Windows binary. It does not verify the current published package or a physical Windows client.
+
+## Local acceptance for two Cloudflare project owners
+
+Two local personal Workers activate the same named Python service.
+Each owner resolves its own identifier and receives its own reply.
+Foreign fetch and stop requests fail. Both owners stop their services after the check.
+See the [Task 05 record](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#verify-two-local-projects-with-the-same-workload-name).
+
+## Local named host and Worker build checks, issue 1784
+
+On Apple Silicon macOS, 19 native tests pass on source revision `3f45f342b`.
+They verify saved route selection after restart, separate owner routes, signed project scope and rejection of changed module bytes.
+With network access disabled, eight local checks verify workload handling and the JavaScript, WebAssembly, and Rust build paths.
+The Rust preview recipe uses the operator's bundled Cloudflare deployment crate version, `0.3.0`.
+The hosted four-format check still requires two registered projects and two approved Access identities in the same account.
+
+[Task 05 evidence](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#verify-named-cloudflare-routes-and-publication-scope-issue-1784) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md)
+
+## Native Windows package and client verification
+
+The packaged operator from [Windows job 151853148793](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158/job/151853148793)
+runs on the existing Windows Server 2022 virtual machine on Dark Tower.
+The job builds source `b9b978b8cc0b4a34e1715099bebabce824550673`.
+The verified Windows archive SHA-256 is `ce9aace43d3d1ebcffa2c5e4286964dc65e54b76d1db9c2bc908d36fe4adf053`.
+The extracted operator SHA-256 is `6e5c847e28d2b2dab294195c76ad71fc5f72d19e29bf7af9470702c83e73bc14`.
+
+The Windows client verifies its version and reports that bare installation requires an execution host.
+An authenticated remote installation check reports the matching Linux Docker engine and guest program as ready.
+The signed enrollment and a fresh List pass through the guest's loopback Secure Shell (SSH) forward.
+The client creates the Docker guest, matches a command reply, then writes, reads, and removes a temporary guest file.
+It stops the guest and verifies its absence. Both test listeners and both forwards stop.
+
+The publicly published Windows package is version 0.0.9.
+Version 0.0.10 has a draft Windows package and a separate continuous integration (CI) rehearsal artifact.
+The rehearsal gives native Windows virtual-machine evidence for the client path.
+
+The native Windows disk image suite passes all 14 acceptance tests on master `b22af4aa4e412f4ad192b508faf9920f9029457f`.
+It includes the fractional timestamp before the Unix epoch.
+The exact source archive SHA-256 is `67eaff94924369bdcdf054d0e9c94d251ef4ba7e8a15d29c34662f589801a5eb`.
+Current public package and physical Windows client acceptance remain open.
+[Windows client guide](../../backends/foundation_sandbox/docs/guides/how-to-enroll-a-linux-host.md#windows-client)
+· [Published package](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.9)
+
+## Offsite WireGuard acceptance status
+
+A native Mac previously tested from a phone hotspot with its enrolled device identity.
+The capture sees two outbound handshake datagrams on a virtual network interface.
+Dark Tower sees no matching ingress datagram. The saved, authenticated List reaches its deadline.
+The earlier temporary router mapping is released. There is no active endpoint receipt for a repeat.
+A repeat needs an approved inbound User Datagram Protocol (UDP) route and a client on an independent network.
+Confirm receipt at the Tower listener and an authenticated List from a fresh client process.
+The owner defers the offsite repeat while the other native checks finish.

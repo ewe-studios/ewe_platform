@@ -5,6 +5,27 @@
 #[cfg(feature = "address-reporter")]
 mod address_reporter;
 
+#[cfg(any(
+    all(
+        not(target_family = "wasm"),
+        any(feature = "artifacts", feature = "cloudflare")
+    ),
+    all(unix, feature = "control"),
+    all(
+        unix,
+        feature = "testing",
+        any(feature = "docker", feature = "libkrun")
+    ),
+    all(feature = "control", feature = "testing"),
+    all(target_os = "linux", feature = "slave"),
+    all(
+        not(target_family = "wasm"),
+        any(
+            feature = "deployment-registry-files",
+            feature = "deployment-registry-db-tests"
+        )
+    )
+))]
 mod pool;
 
 #[cfg(any(

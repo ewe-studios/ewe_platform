@@ -15,5 +15,6 @@ mod fetch;
 #[cfg(target_os = "linux")]
 mod kernelfile;
 mod net;
+mod preset_startup;
 mod store;
 mod tarball;

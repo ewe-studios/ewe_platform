@@ -68,12 +68,18 @@ fn memory_add_appends_facts() {
     futures_lite::future::block_on(async {
         let h = setup();
         let tool = MemoryTool::new(h.clone());
-        tool.execute(cmd("add", &[("fact", "user prefers dark mode")]))
-            .await
-            .expect("add 1");
-        tool.execute(cmd("add", &[("fact", "user is in GMT")]))
-            .await
-            .expect("add 2");
+        tool.execute(
+            foundation_context::Ctx::host(),
+            cmd("add", &[("fact", "user prefers dark mode")]),
+        )
+        .await
+        .expect("add 1");
+        tool.execute(
+            foundation_context::Ctx::host(),
+            cmd("add", &[("fact", "user is in GMT")]),
+        )
+        .await
+        .expect("add 2");
 
         let facts = facts_of(&h).await;
         assert_eq!(facts.len(), 2);
@@ -85,7 +91,10 @@ fn memory_add_appends_facts() {
 fn memory_missing_command_errors() {
     futures_lite::future::block_on(async {
         let tool = MemoryTool::new(setup());
-        let err = tool.execute(ToolArguments::new()).await.unwrap_err();
+        let err = tool
+            .execute(foundation_context::Ctx::host(), ToolArguments::new())
+            .await
+            .unwrap_err();
         assert!(matches!(err, ToolError::InvalidArguments { .. }));
     });
 }
@@ -94,7 +103,10 @@ fn memory_missing_command_errors() {
 fn memory_unknown_command_errors() {
     futures_lite::future::block_on(async {
         let tool = MemoryTool::new(setup());
-        let err = tool.execute(cmd("frobnicate", &[])).await.unwrap_err();
+        let err = tool
+            .execute(foundation_context::Ctx::host(), cmd("frobnicate", &[]))
+            .await
+            .unwrap_err();
         assert!(matches!(err, ToolError::InvalidArguments { .. }));
     });
 }
@@ -104,15 +116,24 @@ fn memory_remove_deletes_matching_fact() {
     futures_lite::future::block_on(async {
         let h = setup();
         let tool = MemoryTool::new(h.clone());
-        tool.execute(cmd("add", &[("fact", "keep me")]))
-            .await
-            .unwrap();
-        tool.execute(cmd("add", &[("fact", "delete me")]))
-            .await
-            .unwrap();
-        tool.execute(cmd("remove", &[("fact", "delete me")]))
-            .await
-            .expect("remove");
+        tool.execute(
+            foundation_context::Ctx::host(),
+            cmd("add", &[("fact", "keep me")]),
+        )
+        .await
+        .unwrap();
+        tool.execute(
+            foundation_context::Ctx::host(),
+            cmd("add", &[("fact", "delete me")]),
+        )
+        .await
+        .unwrap();
+        tool.execute(
+            foundation_context::Ctx::host(),
+            cmd("remove", &[("fact", "delete me")]),
+        )
+        .await
+        .expect("remove");
 
         assert_eq!(facts_of(&h).await, vec!["keep me".to_string()]);
     });
@@ -122,11 +143,17 @@ fn memory_remove_deletes_matching_fact() {
 fn memory_remove_absent_fact_errors() {
     futures_lite::future::block_on(async {
         let tool = MemoryTool::new(setup());
-        tool.execute(cmd("add", &[("fact", "present")]))
-            .await
-            .unwrap();
+        tool.execute(
+            foundation_context::Ctx::host(),
+            cmd("add", &[("fact", "present")]),
+        )
+        .await
+        .unwrap();
         let err = tool
-            .execute(cmd("remove", &[("fact", "not there")]))
+            .execute(
+                foundation_context::Ctx::host(),
+                cmd("remove", &[("fact", "not there")]),
+            )
             .await
             .unwrap_err();
         assert!(matches!(err, ToolError::Execution { .. }));
@@ -138,13 +165,19 @@ fn memory_replace_updates_fact_text() {
     futures_lite::future::block_on(async {
         let h = setup();
         let tool = MemoryTool::new(h.clone());
-        tool.execute(cmd("add", &[("fact", "user likes tea")]))
-            .await
-            .unwrap();
-        tool.execute(cmd(
-            "replace",
-            &[("old", "user likes tea"), ("new", "user likes coffee")],
-        ))
+        tool.execute(
+            foundation_context::Ctx::host(),
+            cmd("add", &[("fact", "user likes tea")]),
+        )
+        .await
+        .unwrap();
+        tool.execute(
+            foundation_context::Ctx::host(),
+            cmd(
+                "replace",
+                &[("old", "user likes tea"), ("new", "user likes coffee")],
+            ),
+        )
         .await
         .expect("replace");
 
@@ -156,7 +189,10 @@ fn memory_replace_updates_fact_text() {
 fn memory_replace_absent_fact_errors() {
     futures_lite::future::block_on(async {
         let err = MemoryTool::new(setup())
-            .execute(cmd("replace", &[("old", "nope"), ("new", "x")]))
+            .execute(
+                foundation_context::Ctx::host(),
+                cmd("replace", &[("old", "nope"), ("new", "x")]),
+            )
             .await
             .unwrap_err();
         assert!(matches!(err, ToolError::Execution { .. }));

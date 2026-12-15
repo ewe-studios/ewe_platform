@@ -174,7 +174,15 @@ import SwiftUI
         .accessibilityIdentifier(n.props[.id]?.description ?? "ewe-node-\(n.id)")
       let accessible: AnyView
       if case .text(let label) = n.props[.a11yLabel] {
-        accessible = AnyView(styled.accessibilityLabel(label))
+        #if os(iOS)
+          if n.kind == .button {
+            accessible = AnyView(styled.modifier(CommandLabel(label: label)))
+          } else {
+            accessible = AnyView(styled.accessibilityLabel(label))
+          }
+        #else
+          accessible = AnyView(styled.accessibilityLabel(label))
+        #endif
       } else {
         accessible = AnyView(styled)
       }
@@ -185,6 +193,35 @@ import SwiftUI
   }
 
 }
+
+#if os(iOS)
+  /// Announce a new name only while VoiceOver stays on the same button.
+  @MainActor private struct CommandLabel: ViewModifier {
+    let label: String
+    @AccessibilityFocusState(for: .voiceOver) private var focused: Bool
+
+    func body(content: Content) -> some View {
+      content
+        .accessibilityLabel(label)
+        .accessibilityFocused($focused)
+        .onChange(of: label) { previous, updated in
+          guard let target = UIAccessibility.focusedElement(using: .notificationVoiceOver) as? NSObject,
+            target.accessibilityTraits.contains(.button), target.accessibilityLabel == previous
+          else { return }
+          // SwiftUI updates its accessibility tree after the label changes.
+          Task { @MainActor in
+            await Task.yield()
+            guard focused, target.accessibilityLabel == updated,
+              let current = UIAccessibility.focusedElement(using: .notificationVoiceOver) as? NSObject,
+              current === target
+            else { return }
+            UIAccessibility.post(notification: .announcement, argument: updated)
+          }
+        }
+    }
+  }
+#endif
+
 @MainActor struct NodeSize: ViewModifier {
   let node: NodeRecord
   var limitWidth = false

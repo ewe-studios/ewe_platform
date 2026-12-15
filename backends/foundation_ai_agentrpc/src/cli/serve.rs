@@ -206,7 +206,7 @@ impl ServeManifest {
                 let http = HttpClientBuilder::new().build();
                 config.catalog = Some(Arc::new(RemoteCatalog::from_config(
                     &[model],
-                    read_secret,
+                    &|reference| read_secret(reference.binding()),
                     &http,
                     ctx,
                 )?));

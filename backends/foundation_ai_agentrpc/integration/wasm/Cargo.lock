@@ -963,6 +963,7 @@ dependencies = [
  "elliptic-curve 0.14.3",
  "rfc6979 0.6.0",
  "signature 3.0.0",
+ "spki 0.8.1",
  "zeroize",
 ]
 
@@ -1037,6 +1038,8 @@ dependencies = [
  "ff 0.14.0",
  "group 0.14.0",
  "hybrid-array",
+ "pem-rfc7468 1.0.0",
+ "pkcs8 0.11.0",
  "rand_core 0.10.1",
  "sec1 0.8.1",
  "subtle",
@@ -1234,7 +1237,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_auth"
-version = "0.0.18"
+version = "0.0.19"
 dependencies = [
  "argon2",
  "async-trait",
@@ -1256,7 +1259,7 @@ dependencies = [
  "getrandom 0.2.17",
  "hmac 0.13.0",
  "jwt-simple",
- "p256 0.13.2",
+ "p256 0.14.0",
  "pbkdf2 0.13.0",
  "pkcs8 0.10.2",
  "rpassword",
@@ -1352,7 +1355,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_connectrpc_codegen"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "buffa-build",
  "prost",
@@ -1363,7 +1366,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_context"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "derive_more",
  "foundation_compact",
@@ -1372,7 +1375,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_core"
-version = "0.0.27"
+version = "0.0.28"
 dependencies = [
  "base64",
  "bytes",
@@ -1398,7 +1401,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_db"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "async-lock",
  "async-stream",
@@ -1437,7 +1440,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_http"
-version = "0.0.19"
+version = "0.0.20"
 dependencies = [
  "async-trait",
  "base64",
@@ -1472,7 +1475,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_iogate"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "foundation_core",
  "foundation_nativeapis",
@@ -1483,7 +1486,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_macros"
-version = "0.0.27"
+version = "0.0.28"
 dependencies = [
  "base85rs",
  "brotli 8.0.4",
@@ -1507,7 +1510,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_nativeapis"
-version = "0.0.18"
+version = "0.0.19"
 dependencies = [
  "async-trait",
  "cfg-if",
@@ -1529,7 +1532,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_netio"
-version = "0.0.20"
+version = "0.0.21"
 dependencies = [
  "async-trait",
  "base64",
@@ -1578,7 +1581,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_reactor"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "foundation_context",
  "foundation_core",
@@ -1603,14 +1606,14 @@ dependencies = [
 
 [[package]]
 name = "foundation_ui_traits"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "foundation_i18n",
 ]
 
 [[package]]
 name = "foundation_vfs"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "async-trait",
  "derive_more",
@@ -2676,7 +2679,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c9f42978c78a00e3d68f69fc03e57a234debae69da4020a4fb588fcdcd07b06"
 dependencies = [
  "elliptic-curve 0.14.3",
+ "once_cell",
  "primefield",
+ "serdect",
  "wnaf",
 ]
 

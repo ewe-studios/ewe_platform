@@ -304,3 +304,87 @@ fn dropped_stop_future_still_stops_the_substrate() {
     let report = support::block_on(manager.stop(handle.id().clone())).expect("later stop");
     assert!(report.killed);
 }
+
+#[test]
+fn published_guest_retries_unconfirmed_cleanup() {
+    use foundation_sandbox::shared::control::{RecordStore, SandboxRecord};
+    use foundation_sandbox::shared::driver::{SubstrateExit, SubstrateHandle};
+    use foundation_sandbox::shared::error::SandboxResult;
+    use foundation_sandbox::shared::ids::DriverId;
+    use foundation_sandbox::shared::spec::{NetworkMode, PublishedTcpPort};
+    use foundation_sandbox::shared::BoxFuture;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct RetryCleanup(AtomicUsize);
+
+    impl SubstrateHandle for RetryCleanup {
+        fn exited(&self) -> BoxFuture<'_, SubstrateExit> {
+            Box::pin(std::future::pending())
+        }
+
+        fn terminate(&self, _: Duration) -> BoxFuture<'_, SandboxResult<SubstrateExit>> {
+            panic!("published stop must confirm host resource cleanup")
+        }
+
+        fn kill(&self) -> BoxFuture<'_, SandboxResult<SubstrateExit>> {
+            panic!("published kill must confirm host resource cleanup")
+        }
+
+        fn log_tail(&self, _: usize) -> BoxFuture<'_, Vec<u8>> {
+            Box::pin(async { Vec::new() })
+        }
+
+        fn cleanup(&self) -> BoxFuture<'_, SandboxResult<()>> {
+            let attempt = self.0.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async move {
+                if attempt == 0 {
+                    return Err(SandboxError::Io {
+                        op: "cleanup".into(),
+                        message: "guest exit is unconfirmed".into(),
+                    }
+                    .into());
+                }
+                Ok(())
+            })
+        }
+    }
+
+    let _serial = support::serial();
+    let (ctx, _) = support::ctx(43);
+    let driver = Arc::new(SimDriver::new(DriverId::Firecracker));
+    let (manager, store) = support::simple_manager(ctx, driver, Arc::new(ScriptedSlave::new()));
+    let mut settings = spec();
+    settings.network = NetworkMode::Host;
+    settings.published_tcp.push(PublishedTcpPort {
+        host: "127.0.0.1:12345".parse().expect("host address"),
+        guest_port: 8080,
+    });
+    let record = Arc::new(SandboxRecord::new(
+        "aaaaaaaaaaaa".parse().expect("id"),
+        DriverId::Firecracker,
+        settings,
+        0,
+        None,
+    ));
+    let substrate = Arc::new(RetryCleanup(AtomicUsize::new(0)));
+    {
+        let mut state = record.state.lock().expect("state");
+        state.state = SandboxState::Ready;
+        state.substrate = Some(Arc::clone(&substrate) as Arc<dyn SubstrateHandle>);
+    }
+    manager.inner().insert(Arc::clone(&record));
+    assert!(support::block_on(manager.kill(record.id.clone())).is_err());
+    assert_eq!(
+        support::block_on(store.list()).expect("stored records")[0].state,
+        SandboxState::Stopping
+    );
+    assert!(
+        support::block_on(manager.kill(record.id.clone()))
+            .expect("retry")
+            .killed
+    );
+    assert_eq!(substrate.0.load(Ordering::SeqCst), 2);
+    assert!(support::block_on(store.list())
+        .expect("stored records")
+        .is_empty());
+}
