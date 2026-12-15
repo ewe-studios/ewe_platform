@@ -483,3 +483,11 @@ The fourth hosted attempt passes the named recovery test at source `dc27cde5182d
 The guest now confirms each expected reply before the helper announces readiness.
 The host retries empty or failed probes only during startup.
 An unexpected non-empty identity remains fatal. The hosted log confirms both guests reattach after operator exit.
+
+### Hosted sign-in uses the deployed personal host name
+
+The operator verifies the exact configured name after the browser returns an authorization code.
+A local alias leads to a control-plane identity error and saves no grant.
+Using the configured name allows each owner to complete sign-in and list their project.
+
+[Diagnostic follow-up #2453](https://github.com/ewe-studios/ewe_platform/issues/2453)

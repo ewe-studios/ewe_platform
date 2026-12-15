@@ -66,6 +66,9 @@ ewe_sandbox hosts add cloudflare edge \
 ```
 
 Use a Worker preview built with the [verified workload identity change](https://github.com/ewe-studios/ewe_platform/issues/2167).
+Use the exact personal host name from the deployment configuration in place of `edge`.
+Open the authorization tab that the operator starts.
+After the callback page appears, return to the terminal and check the registration result.
 Sign in as the owner in the personal Worker configuration. A refreshed session keeps the same workload owner.
 Run the commands below on the client that holds this Access session.
 

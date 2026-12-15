@@ -630,3 +630,13 @@ The named test reports operator exit, reattachment to both guests, first guest s
 The sandbox step reports 469 passed and 0 failed.
 This is automated Linux AMD64 verification. The guide's manual commands were not run separately.
 Issue [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) remains open pending master verification.
+
+### Hosted personal owner checks
+
+The exact macOS operator at `b22af4aa4` verifies two isolated personal host sign-ins against Worker `71e98c34d`.
+The named Python deploy, first fetch, cross-project identifier checks, and workload cleanup pass in both projects.
+Unauthenticated workload fetch requests return status 401 on both endpoints.
+The signed foreign-subject request to the other endpoint and hosted Worker publication still need evidence.
+Both protected projects remain active. The two named test workloads are stopped.
+
+[Spec 100 receipt](../../specifications/100-sandbox-hosts-and-deployment/progress.md#two-hosted-owners-deploy-the-same-python-name)

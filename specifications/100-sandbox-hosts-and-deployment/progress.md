@@ -2389,3 +2389,30 @@ The Rust preview recipe uses the operator's bundled Cloudflare deployment crate 
 The hosted four-format check still requires two registered projects and two approved Access identities in the same account.
 
 [Task 05 evidence](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#verify-named-cloudflare-routes-and-publication-scope-issue-1784) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md)
+
+### Two hosted owners deploy the same Python name
+
+On 15 December 2026, two disposable projects use separate Access policies in one Cloudflare account.
+The macOS operator builds from master `b22af4aa4`. The hosted Worker uses approved fallback `71e98c34d`.
+Each owner registers the exact deployed personal host name in a separate client registry.
+Both authenticated lists start empty.
+
+Both owners deploy the same Python name. The first authenticated fetch from each project returns its expected response.
+Execution and stop requests for the other project's sandbox identifier return an error in both directions.
+The opposite project still returns its expected response.
+Anonymous requests to the workload fetch method return Hypertext Transfer Protocol (HTTP) status 401 on both hosts.
+Stopping the first owner workload leaves the second owner workload available.
+Both authenticated lists are empty after both test workloads stop.
+The protected projects and their client grants remain available for further checks.
+
+This proves project isolation for the named Python flow and anonymous access denial.
+It does not prove how a foreign owner's Access grant is handled at the other endpoint.
+The ordinary fetch command uses a saved host and its bound credential.
+Both named JavaScript attempts exit before workload acceptance. Both project lists remain empty.
+The JavaScript, WebAssembly, and Rust publication proofs remain open.
+The Python fetch result does not verify propagation of a published Worker route.
+
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane)
+[Owner routing #2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+[Four formats #1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
+[Worker route #1881](https://github.com/ewe-studios/ewe_platform/issues/1881)

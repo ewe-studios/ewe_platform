@@ -1601,3 +1601,13 @@ The current preview uses version `0.3.0`. The earlier guide used version `0.2.5`
 Use the operator's bundled version when you prepare the Rust source directory.
 
 [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
+
+### Personal host names must match the deployed record
+
+Managed Open Authorization (OAuth) can complete before the operator checks the deployed personal host name.
+An arbitrary local alias fails that check and saves no credential.
+Use the exact logical name from the deployment. Use a separate registry for each owner.
+A direct visit to the Worker root does not complete the browser callback.
+The callback page tells the owner to return to the terminal. Check the registration result there.
+
+[Name diagnostic #2453](https://github.com/ewe-studios/ewe_platform/issues/2453)
