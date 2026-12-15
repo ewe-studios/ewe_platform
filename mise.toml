@@ -11,6 +11,8 @@
 # =============================================================================
 
 [env]
+# A missing glob skips Bash on other systems. An empty path sources the project directory.
+_.source = '{% if os() == "macos" %}./scripts/sccache.sh{% else %}./scripts/sccache.sh[.]{% endif %}'
 CARGO_TERM_COLOR = "always"
 ANDROID_HOME = { value = '{% if tools["http:android-sdk"] is defined %}{{ tools["http:android-sdk"].path }}{% else %}{{ env.ANDROID_HOME | default(value="") }}{% endif %}', tools = true }
 ANDROID_COMPILE_SDK = "36"
@@ -125,6 +127,26 @@ windows-x64 = { url = "https://dl.google.com/android/repository/commandlinetools
 # =============================================================================
 # Tasks - Setup
 # =============================================================================
+
+[tasks."sccache:setup"]
+description = "Enable the shared MacSSD Rust compiler cache for this worktree"
+run = "bash scripts/sccache.sh setup"
+
+[tasks."sccache:stats"]
+description = "Show statistics for the shared MacSSD compiler cache"
+run = "bash scripts/sccache.sh stats"
+
+[tasks."sccache:disable"]
+description = "Disable the compiler cache for this worktree"
+run = "bash scripts/sccache.sh disable"
+
+[tasks."sccache:bypass"]
+description = "Run Cargo without this worktree's compiler cache"
+run = "bash scripts/sccache.sh bypass"
+
+[tasks."sccache:check"]
+description = "Check compiler cache reuse and local storage"
+run = "bash .workbenches/sccache/checks/cache-reuse/check.sh"
 
 [tasks."toolchain:check"]
 description = "Check installed tools against the workspace versions"

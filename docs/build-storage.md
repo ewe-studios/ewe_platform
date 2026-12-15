@@ -35,6 +35,11 @@ Wait for all users of the old path to exit before moving it or changing its link
 Keep unique contents until you verify the MacSSD copy.
 Run setup again after the path is available.
 
+## Share Rust compilation results
+
+Use the [local sccache guide](../.workbenches/sccache/guide.md) to enable the optional compiler cache in an assigned worktree.
+The cache shares compiler results across worktrees on MacSSD. Each worktree keeps its own target and Cargo home.
+
 ## Local Mac containers
 
 Use Dark Tower for Linux and Windows work by default.
