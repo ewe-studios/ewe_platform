@@ -2677,3 +2677,19 @@ The standard hosted job omits the two dedicated fixtures. Use the [hosted checks
 The reduced operator passes strict Clippy on macOS for all targets, including the tests.
 The check excludes dependencies. The four test files match the files in the Linux run.
 [Issue 2556](https://github.com/ewe-studios/ewe_platform/issues/2556) awaits integration.
+
+## Production Linux package inspection on 16 December 2026
+
+[Release run 49664915875](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875) uses tag `agent_sandbox-v0.0.10` at `4ccd0f2fd`.
+All eight Linux artifact digests match the run metadata.
+The offline checks on macOS cover both Linux architectures.
+
+- Each operator package matches all nine manifest checksums. Only `bin/ewe_sandbox` has executable permissions.
+- Each embedded guest matches its standalone guest byte for byte. Both standalone guests pass the static verifier.
+- The packages contain the expected firmware and no separate driver program.
+- All eight recipe archive checksums and 16 internal checksums match. Kernel headers and recipe settings match the tagged inputs.
+- The installer and public verification key match the tag. The key matches the runtime copy.
+- The Worker archive contains one upload with the expected entry point, WebAssembly header, compatibility settings and four bindings.
+
+The inspection runs no downloaded program. It does not verify guest filesystem contents or runtime behavior.
+The signed catalog and installed agent check remain open.

@@ -3495,3 +3495,6 @@ Keep the preset payloads on the heap to reduce the size of the selection value.
 
 Compare the credential objects directly in tests. Their debug output hides the contents if an assertion fails.
 Reopen the named host registry with a fresh context to exercise the restart path.
+
+A package checksum covers the archive. Compare the standalone guest with the embedded bytes to check that both deliver the same guest.
+Verify the signed catalog and installed behavior separately.

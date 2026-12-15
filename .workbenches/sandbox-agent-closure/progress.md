@@ -876,3 +876,6 @@ Both [separate provider builds](../../specifications/92-sandbox-and-agent-rpc-cl
 The [sandbox regression checks](../../specifications/77-foundation-platform-sandbox/progress.md#sandbox-test-checks-on-16-december-2026) pass 48 Linux tests.
 The macOS run passes 17 offline container tests. Three cleanup checks pass.
 Both Linux packages pass in [release run 49664915875](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875).
+
+All eight [production Linux artifacts](../../specifications/77-foundation-platform-sandbox/progress.md#production-linux-package-inspection-on-16-december-2026) pass offline inspection.
+The release uses the approved tag at `4ccd0f2fd`. The separate storage and installer changes require a later release.
