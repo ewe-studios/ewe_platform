@@ -781,6 +781,37 @@ impl Tabs {
         self.render_choices(tabs, narrow_limit, Some(overflow), true)
     }
 
+    /// Add a menu with every choice. The menu and strip use the same selection keys.
+    /// Each menu entry uses the caller's prefix and the original key as its name.
+    #[must_use]
+    pub fn render_with_menu(
+        &self,
+        tabs: &[NavigationTab],
+        narrow_limit: usize,
+        more: (&Button, bool),
+        prefix: &str,
+    ) -> Html {
+        let mut view =
+            self.render_responsive(tabs, narrow_limit.min(tabs.len().saturating_sub(1)), more);
+        if !tabs.is_empty() {
+            let mut menu = Html::view_element(
+                "Stack",
+                vec![("class".into(), "menu-entries".into())],
+                false,
+            );
+            menu.children.extend(tabs.iter().map(|tab| {
+                tab.control.menu_choice(
+                    alloc::format!("{prefix}{}", tab.key),
+                    tab.key.clone(),
+                    tab.key == self.selected,
+                    tab.enabled,
+                )
+            }));
+            view.children.push(menu);
+        }
+        view
+    }
+
     fn render_choices(
         &self,
         tabs: &[NavigationTab],

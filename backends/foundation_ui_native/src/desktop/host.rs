@@ -704,6 +704,8 @@ struct Surface {
     text_selection: Option<selectable_text::Selection>,
     modal_handle: Option<gpui::FocusHandle>,
     focus_origin: Option<u32>,
+    tabs_were_narrow: bool,
+    tab_scroll_positions: BTreeMap<u32, usize>,
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
     requested_form_focus: Option<u32>,
     time_entry: form_input::TimeEntry,
@@ -769,6 +771,8 @@ impl Surface {
             text_selection: None,
             modal_handle: None,
             focus_origin: None,
+            tabs_were_narrow: false,
+            tab_scroll_positions: BTreeMap::new(),
             scroll_handles: BTreeMap::new(),
             requested_form_focus: None,
             time_entry: form_input::TimeEntry::default(),
@@ -1475,8 +1479,10 @@ impl Render for Surface {
         collect_scroll_ids(self.view.root(), &mut scrolls);
         self.scroll_handles.retain(|id, _| scrolls.contains(id));
         self.viewport_requests.retain(|id, _| scrolls.contains(id));
+        self.tab_scroll_positions
+            .retain(|id, _| scrolls.contains(id));
         for id in scrolls {
-            self.scroll_handles.entry(id).or_insert_with(|| {
+            let handle = self.scroll_handles.entry(id).or_insert_with(|| {
                 let handle = gpui::ScrollHandle::new();
                 if let Some(row) = find_node_id(self.view.root(), id)
                     .filter(|node| {
@@ -1492,6 +1498,22 @@ impl Render for Surface {
                 }
                 handle
             });
+            if let Some(strip) = find_node_id(self.view.root(), id).filter(|node| {
+                super::keyboard::has_class(node, foundation_ui::shared::tabs::TAB_SCROLL_CLASS)
+            }) {
+                let choices = || strip.children().iter().map(super::keyboard::tab_choice);
+                let position = choices()
+                    .position(|tab| tab.is_some_and(|tab| Some(tab.id()) == focused))
+                    .or_else(|| {
+                        choices()
+                            .position(|tab| tab.and_then(DesktopNode::tab_selected) == Some(true))
+                    });
+                if let Some(index) = position {
+                    if self.tab_scroll_positions.insert(id, index) != Some(index) {
+                        handle.scroll_to_item(index);
+                    }
+                }
+            }
         }
         let mut inputs = Vec::new();
         collect_input_ids(self.view.root(), &mut inputs);
@@ -1516,10 +1538,11 @@ impl Render for Surface {
             });
         let picker_target = self.picker_focus.update(&self.view, focused);
         let tab_target = self.tabs_focus.take_target(self.view.root());
-        let responsive_tab = focused.and_then(|focused| {
-            self.view
-                .responsive_tab_focus(focused, style::is_narrow(viewport.width))
-        });
+        let narrow = style::is_narrow(viewport.width);
+        let widened = self.tabs_were_narrow && !narrow;
+        self.tabs_were_narrow = narrow;
+        let responsive_tab =
+            focused.and_then(|focused| self.view.responsive_tab_focus(focused, narrow, widened));
         let responsive_return = focused
             .and_then(|id| {
                 viewport_hidden_ancestor(self.view.root(), id, &self.utilities, viewport)
@@ -2230,7 +2253,11 @@ fn element_content(
             button = button.aria_expanded(expanded);
         }
         if let Some(selected) = node.tab_selected() {
-            button = if style::value(node, &surface.utilities, "section-style", viewport.dark)
+            button = if let Some(style) =
+                foundation_ui::shared::tabs::TabStyle::from_classes(node.classes())
+            {
+                style.apply(button, node.classes(), selected, viewport.dark)
+            } else if style::value(node, &surface.utilities, "section-style", viewport.dark)
                 == Some("underline")
             {
                 style::underline_tab(button, node, &surface.utilities, viewport.dark, selected)
@@ -2398,6 +2425,9 @@ fn element_content(
         );
     }
     let mut view = style::apply(view, node, &surface.utilities, viewport);
+    if super::keyboard::has_class(node, "tab-fill-strip") {
+        view = view.w_full();
+    }
     if let Some(tabs) = ResponsiveTabs::from_node(node) {
         return Some(render_responsive_tabs(
             view, tabs, surface, viewport, direction, cx,
@@ -2643,6 +2673,15 @@ fn element_content(
         }
         return Some(scroll.into_any_element());
     }
+    if super::keyboard::has_class(node, foundation_ui::shared::tabs::TAB_SCROLL_CLASS) {
+        if let Some(handle) = surface.scroll_handles.get(&node.id()) {
+            view = view
+                .w_full()
+                .min_w_0()
+                .overflow_x_scroll()
+                .track_scroll(handle);
+        }
+    }
     let view = view.flex();
     let view = match (node.axis(), direction) {
         (Axis::Horizontal, DesktopDirection::LeftToRight) => view.flex_row(),
@@ -2712,9 +2751,11 @@ fn render_responsive_tabs(
         DesktopDirection::LeftToRight => (strip.flex_row(), bar.flex_row()),
         DesktopDirection::RightToLeft => (strip.flex_row_reverse(), bar.flex_row_reverse()),
     };
-    let more = narrow.then_some(tabs.more).and_then(render);
-    let overflow = (narrow && tabs.is_open())
-        .then_some(tabs.overflow)
+    let more = (narrow || tabs.menu.is_some())
+        .then_some(tabs.more)
+        .and_then(render);
+    let overflow = ((narrow || tabs.menu.is_some()) && tabs.is_open())
+        .then_some(tabs.menu.unwrap_or(tabs.overflow))
         .and_then(render);
     view.flex()
         .flex_col()
@@ -3088,6 +3129,7 @@ fn collect_scroll_ids(node: &DesktopNode, out: &mut BTreeSet<u32>) {
         return;
     }
     if node.tracks_focus_reveal()
+        || super::keyboard::has_class(node, foundation_ui::shared::tabs::TAB_SCROLL_CLASS)
         || node.preserves_viewport()
         || (cfg!(feature = "desktop-test-control") && node.kind() == NodeKind::SCROLL)
     {

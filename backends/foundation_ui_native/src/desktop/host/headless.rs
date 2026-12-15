@@ -431,6 +431,14 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Press and release the secondary pointer button at the same location.
+    pub fn pointer_secondary_click(&mut self, position: gpui::Point<Pixels>) {
+        self.0
+            .simulate_mouse_down(position, gpui::MouseButton::Right);
+        self.0.simulate_mouse_up(position, gpui::MouseButton::Right);
+        self.0.draw();
+    }
+
     /// Move the pointer without carrying a pressed button.
     pub fn pointer_hover(&mut self, position: gpui::Point<Pixels>) {
         self.0.simulate_mouse_move(position);

@@ -12,6 +12,7 @@ mod owned_outcomes;
 mod sample_outcomes;
 mod sample_routes;
 mod settings_forms;
+mod tabs_review;
 
 use std::sync::Arc;
 
