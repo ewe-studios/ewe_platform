@@ -2679,3 +2679,10 @@ The Mac passes 13 reduced checks and 16 operator checks. Dark Tower Linux passes
 A client certificate from before the upgrade still works on macOS and Linux.
 The ordinary listener returns the registry identity on both systems.
 The tests also verify recovery after an interrupted upgrade and rejection of stale approvals.
+
+## Paired transfer checks on 16 December 2026
+
+The [transfer checks](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) pass on macOS and Linux.
+The host streams a large permitted archive in bounded chunks and removes interrupted staging files.
+It rejects an oversized archive before reading the body. Both stores reopen with their original records and files.
+These checks cover [issue 2529](https://github.com/ewe-studios/ewe_platform/issues/2529).

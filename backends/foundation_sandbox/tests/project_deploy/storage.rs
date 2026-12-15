@@ -303,6 +303,63 @@ fn paired_native_staging_bounds_and_cleans_large_uploads() {
     });
 }
 
+// WHY: The host must reject an oversized upload before it reads or stages data.
+// WHAT: Lower the limit below a stored archive size, then reopen both deployment stores.
+/// [Deploy a workload to a named host](../../docs/guides/how-to-deploy-a-remote-workload.md).
+#[cfg(feature = "workload-delivery")]
+#[test]
+fn paired_native_staging_rejects_over_limit_uploads_without_residue() {
+    use crate::workload_receive::{context, reject_over_limit_paired_upload};
+
+    crate::pool::block_on(async {
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let identity = host("alice@example.test");
+        let ctx = context();
+        {
+            let client = manager(&ctx, root.path(), &identity, true)
+                .initialize()
+                .await
+                .unwrap();
+            let plane = manager(&ctx, root.path(), &identity, false)
+                .initialize()
+                .await
+                .unwrap();
+            for (pair, existing) in [(&client, "client"), (&plane, "host")] {
+                let mut record = definition("web");
+                record.worker_name = existing.into();
+                pair.repository().create(record).await.unwrap();
+                pair.files()
+                    .write_path_async("retained".into(), existing.as_bytes().to_vec())
+                    .await
+                    .unwrap();
+            }
+            reject_over_limit_paired_upload(
+                &ctx,
+                client.files(),
+                std::sync::Arc::new(plane.files().clone()),
+            )
+            .await;
+        }
+        let ctx = context();
+        for (client, existing) in [(true, "client"), (false, "host")] {
+            let pair = manager(&ctx, root.path(), &identity, client)
+                .open(identity.clone())
+                .await
+                .unwrap();
+            let record = pair.repository().read(&key("web")).await.unwrap();
+            assert_eq!(record.revision, 1);
+            assert_eq!(record.definition.worker_name, existing);
+            assert_eq!(
+                pair.files()
+                    .read_file_prefix_async("retained".into(), 64)
+                    .await
+                    .unwrap(),
+                existing.as_bytes()
+            );
+        }
+    });
+}
+
 // WHY: A failed upload must leave the last verified records and files available after restart.
 // WHAT: Reject incomplete and corrupt uploads in the control plane. Reopen both roles independently.
 #[cfg(feature = "workload-delivery")]

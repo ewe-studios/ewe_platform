@@ -263,6 +263,65 @@ pub(super) async fn check_bounded_paired_upload<F: AsyncVfsFileSystem + 'static>
     assert_clean(ctx, client, &[".binding"]).await;
 }
 
+pub(super) async fn reject_over_limit_paired_upload<F: AsyncVfsFileSystem + 'static>(
+    ctx: &Ctx,
+    client: &F,
+    host: Arc<F>,
+) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use foundation_nativeapis::shared::vfs::{AsyncVfsFile, OpenMode};
+
+    const SOURCE: &str = "/client.tar.gz";
+    let arch = GuestArch::host();
+    let (disk, kernel) = image(arch);
+    let (begin, bytes) = make_bundle(arch, &disk, &kernel, member(&kernel));
+    client.write_file_async(SOURCE.into(), bytes).await.unwrap();
+    assert_eq!(
+        client.stat_async(SOURCE.into()).await.unwrap().size,
+        begin.length
+    );
+
+    let source = client
+        .open_async(SOURCE.into(), OpenMode::Read)
+        .await
+        .unwrap();
+    let body_polled = AtomicBool::new(false);
+    let input = futures::stream::once(async {
+        body_polled.store(true, Ordering::Relaxed);
+        let bytes = source
+            .read_at_async(begin.length as usize, 0)
+            .await
+            .unwrap();
+        Ok(WorkloadUpload::Chunk(bytes))
+    });
+    let limits = ArtifactLimits::default().with_max_download_bytes(begin.length - 1);
+    let error = stage_workload(
+        ctx,
+        Arc::clone(&host),
+        &begin,
+        Box::pin(input),
+        &SandboxLimits::default(),
+        &limits,
+    )
+    .await
+    .err()
+    .expect("reject an archive larger than the configured limit");
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::InvalidSpec { .. }
+    ));
+    assert!(error
+        .to_string()
+        .contains("archive length is outside the configured limit"));
+    assert!(!body_polled.load(Ordering::Relaxed));
+    assert_clean(ctx, host.as_ref(), &[".binding", "retained"]).await;
+
+    drop(source);
+    client.remove_async(SOURCE.into()).await.unwrap();
+    assert_clean(ctx, client, &[".binding", "retained"]).await;
+}
+
 #[test]
 fn workload_receive_verifies_separate_virtual_filesystems() {
     let ctx = context();

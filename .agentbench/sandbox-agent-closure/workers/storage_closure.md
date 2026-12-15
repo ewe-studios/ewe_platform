@@ -23,3 +23,9 @@ The owner approves migration for all enrolled hosts. Preserve the trusted enroll
 The upgrade preserves existing enrollment and registry identities. Continue the paired transfer test for issue 2529.
 
 Evidence: Mac passes 13 reduced and 16 operator tests. Linux passes 15 tests. Windows passes 13 tests. Mac and Linux reconnect an enrolled client.
+
+## 4 · active
+
+Native migration and paired upload checks pass. Verify the paired transfer on Windows.
+
+Evidence: Issue 2529 tests pass on Linux and macOS. The agent service exposes no persistent file command.

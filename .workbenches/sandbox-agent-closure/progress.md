@@ -807,3 +807,9 @@ The owner approves migration for all enrolled hosts.
 The registry identity selects storage. The managed listener keeps the trusted enrollment identity.
 [Verification](../../specifications/100-sandbox-hosts-and-deployment/progress.md#enrolled-host-verification) covers all three host systems.
 [Issue 2529](https://github.com/ewe-studios/ewe_platform/issues/2529) tracks the separate transfer limit check.
+
+## Task 07 transfer verification
+
+The paired transfer checks pass on Linux and macOS. Both stores preserve earlier data after rejection.
+The personal agent service has no persistent file command. The provider tests cover its paired filesystem.
+The separate encrypted archive remains unchanged.

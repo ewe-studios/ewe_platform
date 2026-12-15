@@ -1776,3 +1776,11 @@ The enrollment identity lets existing managed clients recognize the host.
 The registry identity selects the state and cache directories.
 Replacing either identity can disconnect clients or select the wrong data.
 Confirm both identities before binding different values. Verify the saved values again on restart.
+
+## Transfer limits and service coverage
+
+The chunk size controls how much data the receiver handles at once.
+The archive size limit determines whether the receiver can start the transfer.
+The personal agent service opens both stores and uses the repository.
+The service has no persistent file command. Provider tests exercise the filesystem.
+Encrypted history continues to use the separate archive service.
