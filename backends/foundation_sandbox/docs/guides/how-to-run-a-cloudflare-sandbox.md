@@ -49,6 +49,9 @@ The [local check](../../../../infrastructure/sandbox_worker/test/container-class
 From the repository root, set `EWE_WRANGLER_BIN` to Wrangler's entry file and `EWE_WORKER_MODULE_DIR` to the built Worker module directory.
 Set `EWE_CLASS_FIXTURE_BASE` to the local image tag. Set up [the Kiri client](../../../../docs/build-storage.md#local-mac-containers).
 Run `node infrastructure/sandbox_worker/test/container-classes.mjs`. The check uses two different manifests and reads each reply through the same Worker.
+After the check, Kiri must show zero containers and image tags for this fixture run.
+The fixture removes only its own request proxies. It preserves the shared proxy image.
+Run the [cleanup regression](../../../../infrastructure/sandbox_worker/test/container-class-cleanup.test.mjs) with Node.js to check both Workerd name formats without containers.
 
 ## Create progress and disconnects
 
@@ -102,6 +105,10 @@ If the provider revokes the grant, repeat the registration command with the same
 The operator accepts the replacement grant only if the verified host identity still matches.
 
 Without `--with-cf-access`, the command uses the control-plane bearer credential from `--token-file PATH`.
+The name after `hosts add cloudflare` is your local alias. It can differ from the Worker plane name.
+A current Worker returns its verified account, owner, and plane to the client. Use the same alias for later commands.
+Use a preview build that includes the current identity format on both the client and Worker.
+
 See [Cloudflare Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/).
 
 ### Update an existing container

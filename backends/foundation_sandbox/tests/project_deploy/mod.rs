@@ -335,3 +335,6 @@ fn deployment_keys_reject_unsafe_file_names() {
         assert!(DeploymentKey::new(bad, "preview").is_err(), "{bad}");
     }
 }
+
+#[cfg(feature = "deployment-registry-files")]
+mod storage;

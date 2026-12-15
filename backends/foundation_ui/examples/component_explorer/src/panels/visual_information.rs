@@ -273,7 +273,14 @@ fn picture<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
     };
     let fail = b::<SERVER>("Image", "fail", foundation_i18n::text!(ctx, "Fail image"));
     let retry = b::<SERVER>("Image", "retry", foundation_i18n::text!(ctx, "Retry"));
-    foundation_ui_runtime::html! { <Stack spacing="8">{picture}<Stack axis="horizontal" spacing="8">{fail}{retry}</Stack></Stack> }
+    let vector = detail.then(|| image::vector_example(ctx));
+    foundation_ui_runtime::html! {
+        <Stack spacing="8">
+            {vector}
+            {picture}
+            <Stack axis="horizontal" spacing="8">{fail}{retry}</Stack>
+        </Stack>
+    }
 }
 
 fn avatar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {

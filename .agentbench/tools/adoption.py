@@ -1,0 +1,174 @@
+"""Adopt only the conversation that verifies its identity inside the target checkout."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import date
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from threading import Timer
+
+import registry
+import reminders
+
+
+class AdoptionError(ValueError):
+    """The product or project cannot verify the requested adoption."""
+
+
+def _read_thread(binary: str, target: str, root: Path) -> dict:
+    """Read a local thread summary without loading turns or resuming the thread."""
+    with subprocess.Popen([binary, "app-server", "--stdio"], cwd=root, text=True,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as app:
+        timeout = Timer(15, app.kill)
+        timeout.start()
+        try:
+            def request(message: dict) -> dict:
+                app.stdin.write(json.dumps(message) + "\n")
+                app.stdin.flush()
+                if "id" in message:
+                    for line in app.stdout:
+                        reply = json.loads(line)
+                        if isinstance(reply, dict) and reply.get("id") == message["id"]:
+                            result = reply.get("result")
+                            return result if isinstance(result, dict) else {}
+                    raise AdoptionError("The product did not return a thread summary.")
+                return {}
+
+            client = dict(name="letsagent", title="letsagent", version="2.10.0")
+            if not request(dict(id=1, method="initialize", params=dict(clientInfo=client))):
+                return {}
+            request(dict(method="initialized", params={}))
+            result = request(dict(id=2, method="thread/read", params=dict(threadId=target)))
+            return result.get("thread", {})
+        finally:
+            timeout.cancel()
+            if app.poll() is None:
+                app.kill()
+
+
+def _handoff(root: Path, args: argparse.Namespace) -> dict:
+    """Send only the adoption request to a verified project thread."""
+    target = args.session
+    reopen = "codex resume" if args.harness == "codex" else "claude --resume"
+    message = f"letsagent overtake {args.workbench} {target}"
+    recovery = f"Open the intended project. Run {reopen} {target} and request {message}."
+    if args.harness == "codex" and re.fullmatch(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", target):
+        binary = reminders._codex_binary(root)
+        if binary:
+            try:
+                thread = _read_thread(binary, target, root)
+                cwd = thread.get("cwd") if isinstance(thread, dict) else None
+                if (isinstance(cwd, str) and Path(cwd).is_absolute() and Path(cwd).resolve() == root
+                        and thread.get("id") == target):
+                    result = subprocess.run([binary, "queue", "--thread", target, "--message", message],
+                                            cwd=root, capture_output=True, timeout=15)
+                    if result.returncode == 0:
+                        return dict(status="submitted", message="Wait for the target to verify adoption.",
+                                    recovery=recovery)
+            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                raise AdoptionError(f"Cannot contact the target. {recovery}") from error
+    raise AdoptionError(f"Cannot verify or contact the target in this checkout. {recovery}")
+
+
+def _workers(root: Path, args: argparse.Namespace) -> list[dict]:
+    workers = []
+    known = {registry.MAIN}
+    identifiers = {args.session}
+    required = {"name", "agent_id", "assignment"}
+    allowed = required | {"parent", "worktree", "branch", "resume_id"}
+    for value in args.worker:
+        worker = json.loads(value)
+        if (not isinstance(worker, dict) or not required <= worker.keys() <= allowed
+                or any(not isinstance(v, str) or not v.strip() for v in worker.values())):
+            raise AdoptionError("Supply each verified worker's name, agent_id and assignment as JSON strings.")
+        name = registry.checked_name(worker["name"])
+        if (name.casefold() in {n.casefold() for n in known} or worker["agent_id"] in identifiers
+                or worker.get("parent", registry.MAIN) not in known):
+            raise AdoptionError("Supply unique workers in supervisor order.")
+        if worker.get("worktree"):
+            path = registry.path(root, worker["worktree"])
+            if not path.is_dir() or Path(registry.git(path, "rev-parse", "--show-toplevel")).resolve() != path:
+                raise AdoptionError("Verify each worker checkout before adoption.")
+        known.add(name)
+        identifiers.add(worker["agent_id"])
+        workers.append(worker)
+    return workers
+
+
+def _initialize(root: Path, data: dict, args: argparse.Namespace) -> None:
+    """Create missing planning files, then record the verified handover once."""
+    bench = registry.path(root, f".workbenches/{args.workbench}")
+    for name, text in args.templates.items():
+        registry._write(bench / name, text)
+    for name in ("stories", "tasks", "tools", "checks"):
+        (bench / name).mkdir(exist_ok=True)
+    registry._note(root, data, data["main_agent"], args.note)
+    for worker in args.assignments:
+        registry.register(root, data, **worker)
+
+
+def _templates(root: Path, workbench: str) -> dict[str, str]:
+    scripts = Path(__file__).resolve().parent
+    source = (scripts.parents[1] / "letsbegin/templates" if scripts.name == "scripts"
+              else scripts / "templates/letsbegin")
+    bench = registry.path(root, f".workbenches/{workbench}")
+    if bench.exists() and not bench.is_dir():
+        raise AdoptionError("The workbench path is not a directory.")
+    for name in ("stories", "tasks", "tools", "checks"):
+        folder = registry.path(bench, name)
+        if folder.exists() and not folder.is_dir():
+            raise AdoptionError(f"Preserve the file at {folder}.")
+    templates = {}
+    for name in ("WORKBENCH.md", "GOAL.md", "RELEASE.md", "progress.md", "learnings.md"):
+        target = registry.path(bench, name)
+        if target.exists():
+            if not target.is_file():
+                raise AdoptionError(f"Expected a file at {target}.")
+            continue
+        text = (source / name).read_text(encoding="utf-8")
+        if name == "WORKBENCH.md":
+            text = text.replace("<name>", workbench, 2).replace("stack: [rust]", "stack: []")
+            text = re.sub(r"^\| 0[12] \|.*\n", "", text, flags=re.MULTILINE)
+        if name in ("WORKBENCH.md", "progress.md"):
+            text = text.replace("<YYYY-MM-DD>", date.today().isoformat())
+        templates[name] = text
+    return templates
+
+
+def adopt(root: Path, args: argparse.Namespace) -> dict:
+    """Check the product and checkout before any project installation or assignment."""
+    variable = "CODEX_THREAD_ID" if args.harness == "codex" else "CLAUDE_CODE_SESSION_ID"
+    current = os.getenv(variable)
+    target = args.session if args.session is not None else current
+    identifier = r"[a-zA-Z0-9][a-zA-Z0-9_.-]*"
+    if target is not None and not re.fullmatch(identifier, target):
+        raise AdoptionError("Specify a valid target session identifier.")
+    if not current or not re.fullmatch(identifier, current):
+        reopen = "codex resume" if args.harness == "codex" else "claude --resume"
+        raise AdoptionError(f"Cannot verify {variable}. Open the project and run {reopen} {target or '<session-id>'}.")
+    project = os.getenv("CLAUDE_PROJECT_DIR") if args.harness == "claude" else None
+    if (Path(registry.git(Path.cwd(), "rev-parse", "--show-toplevel")).resolve() != root
+            or (project and Path(project).resolve() != root)):
+        raise AdoptionError("Open the target conversation in the requested Git checkout.")
+    args.session = target
+    registry.preflight(root, args)
+    if target != current:
+        return _handoff(root, args)
+    with registry.locked(root):
+        if not registry.preflight(root, args):
+            if not args.note or not args.note.strip():
+                raise AdoptionError("Use --note to summarize verified decisions, missing information and next actions.")
+            records = registry.folder(root, args.workbench)
+            if records.exists() and (not records.is_dir() or any(records.iterdir())):
+                raise AdoptionError("Preserve orphaned records. Recover the missing registry before adoption.")
+            args.assignments = _workers(root, args)
+            args.templates = _templates(root, args.workbench)
+        result = registry.start_locked(root, args, _initialize)
+        if getattr(args, "templates", None):
+            result["templates"] = list(args.templates)
+            result["action"] = "Replace template examples with verified context before publication. Mark unknowns explicitly."
+        return result

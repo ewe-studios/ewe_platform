@@ -171,3 +171,19 @@ The [core traits](../../../../backends/foundation_storage/src/lib.rs) use only t
 The [contract tests](../../../../backends/foundation_storage/tests/mod.rs) exercise a service adapter with an in-memory filesystem.
 The two tests pass on Apple Silicon macOS. The test adapter checks current authorization and both handle bindings.
 Each production adapter still needs its own isolation and persistent restart checks.
+
+## Native Sandbox adapter
+
+The [native manager](../../../../backends/foundation_sandbox/src/project_deploy/storage.rs) implements the shared provider contract.
+Configure the client and control plane separately after the caller verifies the complete personal host identity.
+Keep project inputs and credential storage at their existing roots.
+Call `initialize` only for authorized provisioning. Call `open` to resume a verified registration.
+
+The [adapter checks](../../../../backends/foundation_sandbox/tests/project_deploy/storage.rs) use five scopes on one physical root.
+They change one deployment named `web` and its file `projects/web/config.toml`.
+They then recreate each manager and verify the five independent results.
+The rejection checks exchange, remove and revoke each half. They also check foreign keys and unsafe paths.
+For #2462, the collision test keeps the saved digest and marker length unchanged.
+It changes each identity field, role, project and half name independently in both stores.
+Both opening and provisioning must reject every mismatch. Neither operation may change the marker.
+These tests exercise the Rust storage interface. The [personal host guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) covers the separate command workflow.

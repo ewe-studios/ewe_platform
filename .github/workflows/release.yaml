@@ -711,10 +711,18 @@ jobs:
           fi
           printf '%s' "$DOCKERHUB_EWESTUDIO_TOKEN" | \
             docker login docker.io --username ewestudios --password-stdin
+          images=()
+          for arch in x86_64 aarch64; do
+            ref=$(cat "$RUNNER_TEMP/native-$arch/docker-image-$arch.txt")
+            digest=${ref#"$DOCKER_REPOSITORY@"}
+            if [[ "$ref" != "$DOCKER_REPOSITORY@"* || ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+              echo "::error::Invalid Docker image reference for $arch"
+              exit 1
+            fi
+            images+=("$ref")
+          done
           docker buildx imagetools create \
-            --tag "$DOCKER_REPOSITORY:$image_tag" \
-            "$DOCKER_REPOSITORY:$image_tag-x86_64" \
-            "$DOCKER_REPOSITORY:$image_tag-aarch64"
+            --tag "$DOCKER_REPOSITORY:$image_tag" "${images[@]}"
           docker buildx imagetools inspect --raw "$DOCKER_REPOSITORY:$image_tag" \
             > "$RUNNER_TEMP/docker-manifest.json"
           python3 - "$RUNNER_TEMP/docker-manifest.json" "$DOCKER_REPOSITORY:$image_tag" \
@@ -762,9 +770,7 @@ jobs:
           if not re.fullmatch(re.escape(repository) + r"@sha256:[a-f0-9]{64}", ref):
               raise SystemExit("Cloudflare Worker image reference does not match its destination digest")
           PYTHON
-          for archive in dist/agent-rpc-*.tar.gz; do
-            cp "$archive" "$archive.sha256" preset-inputs/archives/
-          done
+          bash ci/stage_sandbox_preset_disks.sh dist preset-inputs/archives
       - name: Generate and check the version 6 preset manifest
         env:
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
@@ -846,15 +852,20 @@ jobs:
           toolchain=$(cat ci/release-rust-toolchain)
           rustup toolchain install "$toolchain" --profile minimal --no-self-update
           ci=(cargo "+$toolchain" run --locked --profile uat -p foundation_ci --)
-          shopt -s nullglob dotglob
+          set -euo pipefail
           args=()
-          if [[ -f preset-inputs/presets.json ]]; then
-            for file in preset-inputs/archives/*; do
-              test -f "$file" && test ! -L "$file" || exit 1
-              ln "$file" "dist/${file##*/}"
-            done
+          if [[ "${{ needs.sandbox-preset-inputs.result }}" == success ]]; then
+            printf '{"source_commit":"%s","release_tag":"%s"}\n' \
+              "$GITHUB_SHA" "$SANDBOX_TAG" | cmp - preset-inputs/source.json
+            bash ci/stage_sandbox_preset_disks.sh preset-inputs/archives dist
+            docker_image=$(cat preset-inputs/docker-image-ref.txt)
+            worker_image=$(cat preset-inputs/cloudflare-image-ref.txt)
+            "${ci[@]}" sandbox-preset-manifest --dir dist --tag "$SANDBOX_TAG" \
+              --docker-image "$docker_image" --worker-image "$worker_image" \
+              --native-manifest preset-inputs/native-presets.json \
+              --out "$RUNNER_TEMP/verified-presets.json"
+            cmp preset-inputs/presets.json "$RUNNER_TEMP/verified-presets.json"
             args=(--preset-manifest preset-inputs/presets.json)
-            echo "Verified complete version 6 preset inventory for $SANDBOX_TAG." >> "$GITHUB_STEP_SUMMARY"
           elif [[ "${{ inputs.sandbox_only }}" == true ]]; then
             echo 'Built package and native disk artifacts. Registry staging is not configured, so this manual run has no version 6 catalog.' >> "$GITHUB_STEP_SUMMARY"
           else
@@ -863,6 +874,9 @@ jobs:
           fi
           "${ci[@]}" sandbox-release-catalog --dir dist --tag "$SANDBOX_TAG" "${args[@]}"
           "${ci[@]}" attach-binaries --verify-sandbox --dir dist --tag "$SANDBOX_TAG"
+          if (( ${#args[@]} )); then
+            echo "Verified complete version 6 preset inventory for $SANDBOX_TAG." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Keep the verified preset archives for the install test
         if: needs.sandbox-preset-inputs.result == 'success'
         uses: actions/upload-artifact@v7

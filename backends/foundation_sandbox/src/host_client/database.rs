@@ -14,8 +14,8 @@ use crate::shared::limits::SandboxLimits;
 use crate::shared::Secret;
 
 use super::{
-    HostCredentialStore, HostCredentials, HostEndpoint, HostIdentity, HostName, HostRegistry,
-    NamedHostError, RegisteredHost, SandboxRoute,
+    HostCredentialStore, HostCredentials, HostIdentity, HostName, HostRegistry, NamedHostError,
+    RegisteredHost, SandboxRoute,
 };
 
 /// Store named hosts and sandbox routes in the caller's SQL database.
@@ -53,6 +53,20 @@ impl DatabaseHostRegistry {
                 document TEXT NOT NULL,
                 PRIMARY KEY (host, identity, name)
             )",
+            &[],
+        )
+        .await
+        .map_err(|_| NamedHostError::RegistryFailure)?;
+        sql.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS sandbox_hosts_current_alias
+             ON sandbox_hosts (name) WHERE substr(digest, 1, 3) = 'v2:'",
+            &[],
+        )
+        .await
+        .map_err(|_| NamedHostError::RegistryFailure)?;
+        sql.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS sandbox_hosts_current_client
+             ON sandbox_hosts (digest, signed_in) WHERE substr(digest, 1, 3) = 'v2:'",
             &[],
         )
         .await
@@ -97,40 +111,31 @@ impl HostRegistry for DatabaseHostRegistry {
             return Err(NamedHostError::ReservedName);
         }
         let document = serialize(&host)?;
-        if let HostEndpoint::CloudflarePersonal { session, url } = &host.registration.endpoint {
-            if session.host.name() != name.as_str() {
-                return Err(NamedHostError::HostConflict { name });
-            }
-            let digest = session.host.digest();
-            let legacy = self
+        if let Some((key, _)) = host.registration.endpoint.personal_plane() {
+            let digest = format!("v2:{}", key.digest());
+            let occupied = self
                 .rows(
-                    "SELECT document FROM sandbox_hosts WHERE name = ? AND digest = ''",
+                    "SELECT document FROM sandbox_hosts WHERE name = ? AND (digest = '' OR substr(digest, 1, 3) = 'v2:')",
                     &[text(name.as_str())],
                 )
                 .await?;
-            if !legacy.is_empty() {
+            if !occupied.is_empty() {
                 return Err(NamedHostError::HostConflict { name });
             }
             for previous in self
                 .stored_hosts(
-                    "SELECT document FROM sandbox_hosts WHERE name = ? AND digest = ?",
-                    &[text(name.as_str()), text(&digest)],
+                    "SELECT document FROM sandbox_hosts WHERE digest = ?",
+                    &[text(&digest)],
                 )
                 .await?
             {
-                let HostEndpoint::CloudflarePersonal {
-                    session: old,
-                    url: old_url,
-                } = &previous.registration.endpoint
-                else {
-                    return Err(NamedHostError::RegistryFailure);
-                };
-                if old.host != session.host
-                    || old.application != session.application
-                    || old.audience != session.audience
+                if !previous
+                    .registration
+                    .endpoint
+                    .same_personal_plane(&host.registration.endpoint)
                     || previous.identity != host.identity
-                    || old_url != url
-                    || old.signed_in_email == session.signed_in_email
+                    || previous.registration.endpoint.personal_user()
+                        == host.registration.endpoint.personal_user()
                 {
                     return Err(NamedHostError::HostConflict { name });
                 }
@@ -140,11 +145,16 @@ impl HostRegistry for DatabaseHostRegistry {
                 .execute(
                     "INSERT INTO sandbox_hosts (name, digest, signed_in, document)
                      VALUES (?, ?, ?, ?)
-                     ON CONFLICT (name, digest, signed_in) DO NOTHING",
+                     ON CONFLICT DO NOTHING",
                     &[
                         text(name.as_str()),
                         text(&digest),
-                        text(&session.signed_in_email),
+                        text(
+                            host.registration
+                                .endpoint
+                                .personal_user()
+                                .ok_or(NamedHostError::RegistryFailure)?,
+                        ),
                         text(&document),
                     ],
                 )
@@ -158,7 +168,7 @@ impl HostRegistry for DatabaseHostRegistry {
         }
         if !self
             .rows(
-                "SELECT document FROM sandbox_hosts WHERE name = ?",
+                "SELECT document FROM sandbox_hosts WHERE name = ? AND (digest = '' OR substr(digest, 1, 3) = 'v2:')",
                 &[text(name.as_str())],
             )
             .await?
@@ -182,66 +192,33 @@ impl HostRegistry for DatabaseHostRegistry {
         Ok(())
     }
 
-    async fn migrate_personal_host(
+    async fn personal_hosts(
         &self,
-        previous: &RegisteredHost,
-        replacement: RegisteredHost,
-    ) -> Result<(), NamedHostError> {
-        let name = previous.registration.name.clone();
-        if replacement.identity != previous.identity || replacement.registration.name != name {
-            return Err(NamedHostError::HostIdentityChanged { name });
-        }
-        let (HostEndpoint::Cloudflare { url: old_url }
-        | HostEndpoint::CloudflareAccess { url: old_url }) = &previous.registration.endpoint
-        else {
-            return Err(NamedHostError::HostConflict { name });
-        };
-        let HostEndpoint::CloudflarePersonal { session, url } = &replacement.registration.endpoint
-        else {
+        key: &crate::shared::personal_host::PersonalHostKey,
+    ) -> Result<Vec<RegisteredHost>, NamedHostError> {
+        let digest = format!("v2:{}", key.digest());
+        let records = self
+            .stored_hosts(
+                "SELECT document FROM sandbox_hosts WHERE digest = ?",
+                &[text(&digest)],
+            )
+            .await?;
+        if records.iter().any(|record| {
+            !record
+                .registration
+                .endpoint
+                .personal_plane()
+                .is_some_and(|(stored, _)| stored == key)
+        }) {
             return Err(NamedHostError::RegistryFailure);
-        };
-        if old_url != url || session.host.name() != name.as_str() {
-            return Err(NamedHostError::HostConflict { name });
         }
-        let digest = session.host.digest();
-        if !self
-            .rows(
-                "SELECT document FROM sandbox_hosts WHERE name = ? AND digest = ?",
-                &[text(name.as_str()), text(&digest)],
-            )
-            .await?
-            .is_empty()
-        {
-            return Err(NamedHostError::HostConflict { name });
-        }
-        let previous_document = serialize(previous)?;
-        let replacement_document = serialize(&replacement)?;
-        let written = self
-            .sql
-            .execute(
-                "UPDATE sandbox_hosts
-                 SET digest = ?, signed_in = ?, document = ?
-                 WHERE name = ? AND digest = '' AND document = ?",
-                &[
-                    text(&digest),
-                    text(&session.signed_in_email),
-                    text(&replacement_document),
-                    text(name.as_str()),
-                    text(&previous_document),
-                ],
-            )
-            .await
-            .map_err(|_| NamedHostError::RegistryFailure)?;
-        if written == 0 {
-            return Err(NamedHostError::HostConflict { name });
-        }
-        Ok(())
+        Ok(records)
     }
 
     async fn host(&self, name: &HostName) -> Result<RegisteredHost, NamedHostError> {
         let hosts = self
             .stored_hosts(
-                "SELECT document FROM sandbox_hosts WHERE name = ?",
+                "SELECT document FROM sandbox_hosts WHERE name = ? AND (digest = '' OR substr(digest, 1, 3) = 'v2:')",
                 &[text(name.as_str())],
             )
             .await?;
@@ -252,9 +229,25 @@ impl HostRegistry for DatabaseHostRegistry {
         }
     }
 
+    async fn select_host(
+        &self,
+        name: &HostName,
+        owner: Option<&str>,
+        signed_in: Option<&str>,
+    ) -> Result<RegisteredHost, NamedHostError> {
+        let candidates = self.stored_hosts(
+            "SELECT document FROM sandbox_hosts WHERE name = ? AND (digest = '' OR substr(digest, 1, 3) = 'v2:')",
+            &[text(name.as_str())],
+        ).await?;
+        super::operations::select_registration(candidates, name, owner, signed_in)
+    }
+
     async fn hosts(&self) -> Result<Vec<RegisteredHost>, NamedHostError> {
-        self.stored_hosts("SELECT document FROM sandbox_hosts", &[])
-            .await
+        self.stored_hosts(
+            "SELECT document FROM sandbox_hosts WHERE digest = '' OR substr(digest, 1, 3) = 'v2:'",
+            &[],
+        )
+        .await
     }
 
     async fn routes(&self, name: &SlaveName) -> Result<Vec<SandboxRoute>, NamedHostError> {
@@ -277,7 +270,7 @@ impl HostRegistry for DatabaseHostRegistry {
         if !route.host.is_local() {
             let hosts = self
                 .stored_hosts(
-                    "SELECT document FROM sandbox_hosts WHERE name = ?",
+                    "SELECT document FROM sandbox_hosts WHERE name = ? AND (digest = '' OR substr(digest, 1, 3) = 'v2:')",
                     &[text(route.host.as_str())],
                 )
                 .await?;

@@ -3071,6 +3071,7 @@ dependencies = [
  "foundation_netio",
  "foundation_reactor",
  "foundation_sandbox_release",
+ "foundation_storage",
  "foundation_tasks",
  "foundation_wireguard",
  "futures",
@@ -3098,6 +3099,13 @@ dependencies = [
  "serde",
  "sha2 0.11.1",
  "tar",
+]
+
+[[package]]
+name = "foundation_storage"
+version = "0.0.1"
+dependencies = [
+ "foundation_vfs",
 ]
 
 [[package]]

@@ -1,5 +1,17 @@
 # Design evidence
 
+## Native storage bindings
+
+One directory name cannot detect an exchanged repository or filesystem.
+The first marker stored only the digest as identity evidence. It could not distinguish two identities with the same digest.
+Each half now binds the exact serialized personal key, its digest, the role, the project and the half name.
+The personal key includes the version, account, normalized owner email and plane name.
+A digest selects a directory. A matching digest and byte count cannot replace full key equality.
+A new manager compares both markers before it releases either handle.
+It reads only the expected marker length and rejects a different size.
+Provisioning stages both halves under one lock and publishes them with one rename.
+Reopening never creates a missing half or repairs a revoked marker.
+
 ## Store pairing checks
 
 A shared Rust key type cannot prove that two handles belong to the same key value.
@@ -13,6 +25,14 @@ A range or stream could trigger a whole read. Native R2 listing returned an unsu
 The recording store rejects whole-object operations. A separate loopback R2 test exercises production backend selection.
 The first two-way progress fixture mistook the chunk length for body bytes. Its server now acknowledges decoded chunks.
 The caller withholds the upload tail until the server reads data. The server withholds the download tail until the caller reads data.
+
+## Personal Cloudflare plane identity (2026-12-15)
+
+A client alias can differ from the provider plane name. The complete identity selects the plane record before credential access.
+The digest alone does not establish ownership. Compare the complete saved key and the returned Worker identity.
+A readable Worker subdomain verifies account reachability. The read does not prove permission to create a container or change an Access policy.
+Cloudflare requires additional token metadata permission to read token policies. The owner has not selected that permission.
+[Cloudflare token details](https://developers.cloudflare.com/api/accounts/tokens/methods/get/)
 
 ## Deployment storage architecture (2026-12-15)
 

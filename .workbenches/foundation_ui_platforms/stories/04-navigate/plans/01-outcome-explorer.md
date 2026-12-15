@@ -277,3 +277,17 @@ Compare each panel with its current captures below.
 1. Write a failing acceptance test for each missing behavior before changing its implementation.
 2. Use public controls. Test pointer, keyboard and accessible states in local and signed server modes.
 3. Verify both widths and themes without opening a window. Record evidence for each checklist item.
+
+### Continue the desktop checklist
+
+Check the pinned source before writing tests. Use the same acceptance rules as the preceding panels.
+Keep each uncovered reference example open until the matching checks pass.
+
+| Checklist | Expected outcome | Current captures |
+| --- | --- | --- |
+| [Switch](../../../checks/explorer-coverage/02-settings.md#switch) | Verify one change per activation and no action for locked switches. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/Switch.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/Switch.png) |
+| [DatePicker](../../../checks/explorer-coverage/03-forms.md#datepicker) | Verify partial ranges and valid completion without changing other dates. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/DatePicker.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/DatePicker.png) |
+| [Sidebar](../../../checks/explorer-coverage/04-navigation.md#sidebar) | Keep nested routes and breadcrumbs after collapse and return. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/Sidebar.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/Sidebar.png) |
+| [DataTable](../../../checks/explorer-coverage/05-collections.md#datatable) | Retain selection by key after sorting and append each batch once. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/DataTable.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/DataTable.png) |
+| [Image](../../../checks/explorer-coverage/06-visuals.md#image) | Keep the description after failure and verify next and previous actions. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/Image.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/Image.png) |
+| [Popover](../../../checks/explorer-coverage/07-dialogs.md#popover) | Check boundary placement and return focus after dismissal. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/Popover.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/Popover.png) |

@@ -413,6 +413,7 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
     roundtrip(&ProbeResponse {
         reports: vec![host_report()],
         host_identity: Some(foundation_sandbox::host_client::HostIdentity::new([42; 32])),
+        personal_host: None,
         guest_arch: Some(GuestArch::Aarch64),
     });
     roundtrip(&ListResponse {

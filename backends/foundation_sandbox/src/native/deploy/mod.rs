@@ -28,6 +28,7 @@ use foundation_netio::{DynNetClient, HttpClientBuilder};
 /// Apply the Cloudflare deployment budget to its native HTTP client.
 pub(crate) fn deployment_http_client(limits: &SandboxLimits) -> DynNetClient {
     HttpClientBuilder::new()
+        .max_redirects(0)
         .read_timeout(limits.boot_timeout)
         .build()
 }

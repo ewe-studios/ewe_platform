@@ -1,5 +1,22 @@
 # Progress
 
+## Native Sandbox store verification
+
+The [Task 07 manager](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#native-sandbox-adapter) uses the personal identity from `aff6d03ba` and the storage contract from `f49045279`.
+All seven project deployment tests pass on Apple Silicon macOS.
+The complete file registry profile passes all 50 tests. Strict Clippy passes on all targets with dependencies excluded.
+Four new cases exercise restart, unauthorized selection, missing or exchanged halves and equal digests with different identity fields.
+The #2462 regression failed on the digest-only marker at `19d9f37b1`.
+The repaired manager checks the complete key on both halves and leaves rejected markers unchanged.
+The tests recreate each manager against persistent files on disk.
+Locked metadata passes for the linked Firecracker host, Worker, sandbox example and agent example.
+The identity worker owns the personal provisioning call after the account check.
+Hosted access and live control-plane recovery remain separate checks.
+
+```sh
+mise exec -- cargo test --locked --offline -p foundation_sandbox --profile uat --no-default-features --features deployment-registry-files --test mod -- project_deploy:: --test-threads=1
+```
+
 ## Storage contract implementation
 
 The new `foundation_storage` package exports `DeploymentStore` and `DeploymentStoreProvider`.
@@ -50,7 +67,18 @@ The Worker tests do not prove bounded reads or wrapper behavior. Both issues #24
 The owner removes migration and compatibility from the Cloudflare identity plan.
 Both authentication modes require the current account, normalized owner email and plane name.
 The [removal inventory](features/05-cloud-hosts/plan.md#remove-obsolete-cloudflare-identity-paths) covers production paths and successful adoption fixtures.
-Keep existing data untouched. The revised plan awaits explicit implementation approval. No runtime removal or test run has occurred.
+The owner approves implementation under [#2475](https://github.com/ewe-studios/ewe_platform/issues/2475).
+The first [#2462](https://github.com/ewe-studios/ewe_platform/issues/2462) increment uses the complete key for local registration and the provider receipt.
+The native client selects a verified alias before it loads a plane credential.
+Token credentials bind the account, owner, plane, and address. Access credentials retain the original verified grant scope.
+An obsolete digest does not select a registration file or credential. Existing records remain in place.
+Apple Silicon passes 14 host client checks, six managed sign-in checks, and two creation command checks.
+The locked default and reusable WebAssembly Worker checks pass.
+The local Access fixture passes on Apple Silicon with Wrangler 4.170.0.
+The Worker returns each account's key, rejects cross-application sign-in, and rejects an omitted account binding.
+See [the local identity check](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#check-personal-worker-identity-locally).
+Account permission proof, separate provider bearer values, and paired store integration remain open.
+See [the Cloudflare user guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#register-a-host-protected-by-cloudflare-access).
 
 ## Cloudflare owner identity specification update (2026-12-15)
 

@@ -307,9 +307,15 @@ pub enum CreateTarget {
         /// Name of a new personal control plane.
         #[arg(long)]
         name: Option<String>,
-        /// Exact initial Access email address. Requires --with-cf-access.
-        #[arg(long, requires = "with_cf_access")]
+        /// Save the verified plane under this local host alias. Defaults to the plane name.
+        #[arg(long)]
+        host: Option<crate::host_client::HostName>,
+        /// Exact owner email for the new control plane.
+        #[arg(long)]
         email: Option<String>,
+        /// Override the configured Cloudflare account for this creation.
+        #[arg(long)]
+        account_id: Option<String>,
         /// Protect the deployment with Cloudflare Access.
         #[arg(long)]
         with_cf_access: bool,
@@ -1968,7 +1974,9 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
             Some(CreateTarget::Cloudflare {
                 target: None,
                 name,
+                host,
                 email,
+                account_id,
                 with_cf_access,
                 login_timeout,
                 project_root,
@@ -1976,7 +1984,9 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
                 return super::personal_worker::create(
                     ctx,
                     name,
+                    host,
                     email,
+                    account_id,
                     with_cf_access,
                     login_timeout,
                     project_root,
