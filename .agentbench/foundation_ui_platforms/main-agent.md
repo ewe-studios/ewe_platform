@@ -152,3 +152,11 @@ The inventory confirms mixed assertions and bundled cases. Separate Input format
 ## 26 · active
 
 Alert and Tag detect the controlled errors. The desktop job uses one test thread. Review the signed search failures and split Input assertions before product changes.
+
+## 27 · active
+
+Pull request 2476 has merged. Preserve the newer Foundation history when updating pull request 2496. The signed search shows a stale list during grouped input. Continue the test corrections.
+
+## 28 · active
+
+The two pull requests have no conflicts. The Agentbench branch matches master. Deliver remaining test corrections together on a follow-up branch because 2476 has merged.

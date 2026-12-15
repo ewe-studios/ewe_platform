@@ -433,3 +433,9 @@ Check both [visible outcomes](checks/explorer-coverage/02-settings.md#select) th
 The native tree includes offscreen cards. The Alert button center was 8,449 pixels down in a 935-pixel window.
 Check the search text and the button center before clicking. A matching name alone does not prove reachability.
 [Rapid typing](https://github.com/ewe-studios/ewe_platform/issues/2505) can still leave the draft and results out of sync.
+
+## Compare the query and visible rows in the same window
+
+Signed Server shows the draft `pear` with Apple and Pear after rapid typing.
+When the driver observes each edit, Apple disappears at `pe`. All four comparison cases pass.
+The default timeout message alone cannot establish that the window closes.

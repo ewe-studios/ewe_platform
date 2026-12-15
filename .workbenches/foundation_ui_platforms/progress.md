@@ -544,3 +544,10 @@ Eleven controlled comparisons pass. Live examples remain incomplete.
 The desktop jobs now include `controls_spec`. Each job runs one test thread.
 The Linux runner marks the isolated display after setup. Shell fixtures and 24 planner tests pass.
 The plan includes Linux, macOS and Windows. Hosted execution remains open under [issue 2493](https://github.com/ewe-studios/ewe_platform/issues/2493).
+
+## Follow-up after pull request 2476
+
+[Pull request 2476](https://github.com/ewe-studios/ewe_platform/pull/2476) merged into master.
+[Pull request 2496](https://github.com/ewe-studios/ewe_platform/pull/2496) has the same tree as master at `54707d037`.
+[Issue 2510](https://github.com/ewe-studios/ewe_platform/issues/2510) tracks the remaining test separation.
+The [signed Select comparison](checks/desktop-select-review/signed.md) reproduces stale results on Linux.

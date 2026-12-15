@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 147,
+  "revision": 155,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1107,9 +1107,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Investigate issue 2508 on Dark Tower. Compare signed Server input with Local and identify the first failed observation. No product changes.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1158,6 +1158,64 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "badge_tests": {
+      "name": "badge_tests",
+      "record": "workers/badge_tests.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Split the Badge desktop headless checks into shared acceptance scenarios and renderer integration checks. Preserve all assertions and register both modes separately.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/badge_tests",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "agentbench_merge": {
+      "name": "agentbench_merge",
+      "record": "workers/agentbench_merge.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Resolve the two session record conflicts in pull request 2496. Keep current Foundation history and all other master files. Use a temporary index only.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/agentbench_merge",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -1167,7 +1225,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 26,
+    "revision": 28,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1202,9 +1260,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 60,
-    "last_event": 26,
-    "reviewed_through": 26,
+    "sequence": 64,
+    "last_event": 28,
+    "reviewed_through": 28,
     "remaining_work": "ready",
     "events": []
   }
