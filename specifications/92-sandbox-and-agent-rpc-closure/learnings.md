@@ -1949,3 +1949,10 @@ The existing build image uses a public repository.
 The preset needs a separate private repository. Verify its visibility before setting the release destination.
 Manual runs can push each native image when the destination exists.
 The protected release step combines both image references.
+
+## Runtime compatibility on 16 December 2026
+
+The Arch Linux build needs version 2.44 of the GNU C Library.
+The Ubuntu 24.04 image supplies version 2.39.
+Build with the pinned Ubuntu image and run the model check inside the target container before upload.
+An explicit empty array in the client test reports any unexpected database calls.

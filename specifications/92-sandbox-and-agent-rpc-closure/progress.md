@@ -2881,3 +2881,14 @@ These counts describe planned jobs. They do not report test results.
 The owner approves a separate private Docker Hub repository.
 The [replacement build](https://github.com/ewe-studios/ewe_platform/actions/runs/49611141049) supersedes the cancelled build at the same revision.
 It selects `docker.io/ewestudios/agent-rpc-preset` after a private repository check.
+
+## Private Linux image on 16 December 2026
+
+The Dark Tower build uses revision `4ccd0f2fd640090bdf74ce93046aa4f9230b53d5` and Ubuntu 24.04.
+The startup check returns the expected model. Docker Hub confirms the Linux x86-64 manifest.
+The tag is `docker.io/ewestudios/agent-rpc-preset:preset-4ccd0f2fd640-local-og2cncgo-x86_64`.
+The digest is `sha256:0439355a246884e71a9927223551d4252657c2f52310457152bfcc63c10f6de2`.
+The private image does not replace the release catalog.
+
+The Mac passes the strict Clippy test check for [issue 2530](https://github.com/ewe-studios/ewe_platform/issues/2530).
+The test expects zero database calls when the client cannot start.
