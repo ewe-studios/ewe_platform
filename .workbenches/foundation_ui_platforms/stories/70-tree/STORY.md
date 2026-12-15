@@ -1,0 +1,64 @@
+# Tree
+
+## Context
+
+I use the component explorer to learn how Tree works.
+
+## Product goals
+
+- Explore folders and reach a specific file.
+- Make this result observable. Selection details show the same item as the selected tree row.
+
+## Owner's outcome
+
+As an application user, I want to explore folders and reach a specific file.
+
+## Start
+
+The File tree example has a Select Item control.
+
+## Behaviours
+
+- The child becomes selected and the parent stays expanded.
+- The file has the selection mark and remains indented below its parent.
+
+## Examples
+
+### Narratives
+
+1. The File tree example has a Select Item control.
+2. Select an item with that control.
+3. Selection details show the same item as the selected tree row.
+
+### Activities
+
+- Check the main interaction from the explorer.
+- Collapsing a folder hides its descendants from the visible rows.
+
+## Entities and aggregates
+
+- The example owns its inputs and reports the visible result.
+- Tree groups the state used in the example. A folder has one child and is expanded.
+
+## End
+
+Selection details show the same item as the selected tree row.
+
+## Checks
+
+- [Coverage check](checks/01-coverage/check.md)
+- [Source evidence](research/01-source.md)
+
+[02 Visual reference](checks/02-visual-reference/check.md) runs after-feature.
+Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify the expected appearance.
+
+## Authority and boundaries
+
+The [workbench goal](../../GOAL.md) defines the user outcome.
+The linked source defines the reference behavior. The plans remain proposed.
+
+| Feature | Proposed plan |
+| --- | --- |
+| [Base](features/01-base.md) | [Plan](plans/01-base.md) |
+| [Styled component](features/02-styled-component.md) | [Plan](plans/02-styled-component.md) |
+| [Story](features/03-story.md) | [Plan](plans/03-story.md) |

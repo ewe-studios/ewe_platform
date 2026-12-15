@@ -1,0 +1,42 @@
+# Switch behavior
+
+## Context
+
+The base control specifies the Switch result for a consumer that has no renderer.
+
+[Source evidence](../research/01-source.md)
+
+## Scenarios
+
+```gherkin
+Feature: Switch behavior
+
+  Rule: The setting changes to on and emits one change
+
+    Scenario: Activate it once
+      Given a labeled switch is off and enabled
+      When I activate it once
+      Then the setting changes to on and emits one change
+```
+
+## Verbs (actions)
+
+I activate it once.
+
+## Scope
+
+Use values and input events. Theme, layout and gallery navigation belong to later features.
+
+## Laws
+
+When I activate it once, the setting changes to on and emits one change.
+
+## Invariants
+
+One accepted activation changes one binary value.
+
+## Verification
+
+Observe the control through its public behavior contract without a renderer.
+Set up the scenario and record the observed result.
+See the [proposed check and implementation plan](../plans/01-base.md).

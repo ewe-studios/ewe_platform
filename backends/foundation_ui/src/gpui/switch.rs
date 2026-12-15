@@ -27,11 +27,41 @@ impl SwitchView<'_> {
     /// Draw the switch and expose its focus and checked state.
     #[must_use]
     pub fn render(self) -> Stateful<Div> {
+        self.render_with_classes("")
+    }
+
+    /// Apply the public switch options. An unstyled switch retains its original dimensions.
+    #[must_use]
+    pub fn render_with_classes(self, classes: &str) -> Stateful<Div> {
+        let has = |name| classes.split_ascii_whitespace().any(|class| class == name);
+        let (width, height) = if has("switch-xsmall") || has("switch-small") {
+            (28., 16.)
+        } else if has("switch-medium") {
+            (36., 20.)
+        } else if has("switch-large") {
+            (44., 24.)
+        } else {
+            (40., 24.)
+        };
         let mut view = div().id(self.identity);
         if let Some(name) = self.name {
             view = view.accessibility_id(name.to_owned());
         }
         let track_color = match (self.state.checked, self.dark) {
+            (true, dark) if has("switch-success") => {
+                if dark {
+                    0x0031_BA79
+                } else {
+                    0x0015_804C
+                }
+            }
+            (true, dark) if has("switch-destructive") => {
+                if dark {
+                    0x00F3_5F63
+                } else {
+                    0x00C3_283D
+                }
+            }
             (true, _) => 0x0024_5CCC,
             (false, true) => 0x0059_5D67,
             (false, false) => 0x0062_6570,
@@ -39,15 +69,16 @@ impl SwitchView<'_> {
         let mut track = div()
             .flex()
             .items_center()
-            .w(px(40.0))
-            .h(px(24.0))
+            .flex_none()
+            .w(px(width))
+            .h(px(height))
             .p(px(2.0))
             .rounded_full()
             .bg(gpui::rgb(track_color));
         if self.state.checked {
             track = track.justify_end();
         }
-        let track = track.child(div().size(px(20.0)).rounded_full().bg(gpui::white()));
+        let track = track.child(div().size(px(height - 4.)).rounded_full().bg(gpui::white()));
         let control = view
             .flex()
             .items_center()
@@ -64,9 +95,21 @@ impl SwitchView<'_> {
             } else {
                 Toggled::False
             })
-            .aria_disabled(!self.state.enabled)
-            .child(self.title.to_owned())
-            .child(track);
+            .aria_disabled(!self.state.enabled);
+        let control = if has("switch-bare") {
+            control
+        } else if classes
+            .split_ascii_whitespace()
+            .any(|name| name.starts_with("switch-"))
+        {
+            control
+                .w_full()
+                .min_w_0()
+                .child(div().flex_1().min_w_0().child(self.title.to_owned()))
+        } else {
+            control.child(self.title.to_owned())
+        };
+        let control = control.child(track);
         if self.state.enabled {
             control
                 .focusable()

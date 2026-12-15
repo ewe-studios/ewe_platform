@@ -2823,6 +2823,7 @@ checksum = "ea0095f6103c2a8b44acd6fd15960c801dafebf02e21940360833e0673f48ba7"
 name = "component_explorer"
 version = "0.1.0"
 dependencies = [
+ "ewe_specs",
  "foundation_browser",
  "foundation_context",
  "foundation_core",

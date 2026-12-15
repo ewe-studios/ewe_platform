@@ -1,0 +1,42 @@
+# Desktop Badge review
+
+## 15 December 2026
+
+[Issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435) covers the [Badge examples](../explorer-coverage/06-visuals.md#badge).
+The [Explorer plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#continue-the-desktop-checklist) requires acceptance tests before implementation.
+The shared macOS runner uses a simulated desktop on branch `feature/ui-coverage-controls`.
+Local mode runs actions on the device. Signed Server mode sends signed view state to the server.
+
+## Results
+
+The shared logs are in `/Volumes/MacSSD/worktrees/ui-component-coverage/artefacts/review/detail-shell/`.
+The baseline uses binary fingerprint `9a011aee8a55f7bc69e72a133103913715f46ff23bc250c6ae94aa26ee4e01bf`.
+In `reference-followup-radio-badge-datatable-priority.log`, line 330 confirms that Inbox and the dot already work.
+Lines 85, 159, 400 and 475 show four failures.
+The panel lacks Clear, the bell count, the Medium size control and the blue count.
+
+The shared runner uses binary fingerprint `7a0064a9e9d706e134210df35fbc8b95ba9f297b825173ced68eb8cbb6eb1a96` for the final checks.
+Run these filters on the linked desktop test executable from the worktree.
+
+```sh
+target/uat/build/component_explorer/5075f0e4ae1ced1c/out/desktop_headless-5075f0e4ae1ced1c badge_review:: desktop_review_layout::desktop_review_badge_pin sample_routes::assigned_visual_sample_outcomes --test-threads=1
+```
+
+Lines 3 to 11 of `reference-followup-badge-green-linked.log` show seven passes and no failures.
+Each test runs in both modes.
+
+| Line | Test | Result |
+| --- | --- | --- |
+| 3 | [Clear](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L207) | Zero hides the count. Inbox, the dot and pin remain available. Inbox restores 3. |
+| 4 | [Icon and Count](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L59) | Each pair shows 3 before 99+. The accessible labels keep 103. |
+| 5 | [Inbox and Dot](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L37) | Enter retains focus. A pointer click restores 3. Reset restores 3. The dot has no number. |
+| 6 | [Size and Color](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L128) | Four sizes change the geometry. The painted colors match. Nested indicators stay apart. |
+| 7 | [Badge icon and Nested](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L86) | The status labels remain distinct. The count 212 shows 99+. |
+| 8 | [Document pin](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_layout.rs#L129) | The pin clears the text at both widths and in both reading directions. |
+| 9 | [Gallery](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L59) | Reset restores 3. Back returns focus to Badge. |
+
+## Remaining checks
+
+- [ ] Compare the preview and detail at both widths in light and dark themes.
+- [ ] Review the [reference differences](learnings.md) and check announcements with a screen reader.
+- [ ] Verify Linux and Windows separately. Web and mobile results remain open.

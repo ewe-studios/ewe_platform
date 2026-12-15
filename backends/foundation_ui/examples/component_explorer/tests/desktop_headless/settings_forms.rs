@@ -210,6 +210,8 @@ async fn panel_slider_demonstrates_its_outcome() {
 async fn panel_toggle_demonstrates_its_outcome() {
     for server in [false, true] {
         let mut toggle = open_panel(server, "Toggle").await;
+        click(&mut toggle, "toggle-day");
+        expect_text(&mut toggle, "toggle-current-period", "Day");
         click(&mut toggle, "toggle-week");
         click(&mut toggle, "toggle-bold");
         click(&mut toggle, "toggle-italic");

@@ -1,9 +1,11 @@
 //! Demonstrate independent drafts and validated form controls.
 
+mod numbers;
+
 use std::{
     borrow::Cow,
     future::{ready, Future},
-    num::{NonZeroU64, NonZeroUsize},
+    num::NonZeroUsize,
 };
 
 use foundation_context::Ctx;
@@ -14,13 +16,9 @@ use foundation_ui::{
             HourCycle, OtpInput, Question, Questionnaire, RgbColor, Time, TimeField,
             TimeFieldLabels,
         },
-        Button, InputGroup, NumberInput, NumberInputRange, Rating, Speech, Step, Stepper,
-        TextInput, Textarea,
+        Button, InputGroup, NumberInput, Rating, Speech, Step, Stepper, TextInput, Textarea,
     },
-    shared::{
-        speech::{SpeechAttempt, SpeechError, SpeechRecognizer, SpeechState},
-        whole_number::WholeNumberFormat,
-    },
+    shared::speech::{SpeechAttempt, SpeechError, SpeechRecognizer, SpeechState},
 };
 use foundation_ui_runtime::{
     action::{
@@ -49,7 +47,7 @@ pub(super) struct State {
     label_below: bool,
     group_draft: String,
     group_search_count: u32,
-    number: u64,
+    number: numbers::Numbers,
     otp_entered: usize,
     questionnaire: Option<Questionnaire>,
     questionnaire_note: String,
@@ -58,8 +56,7 @@ pub(super) struct State {
     speech: SpeechState,
     speech_attempt: Option<SpeechAttempt>,
     speech_revision: u64,
-    step: String,
-    vertical: bool,
+    stepper: StepperSample,
     notes: String,
     chat: String,
     chat_count: u32,
@@ -80,7 +77,7 @@ impl Default for State {
             label_below: false,
             group_draft: "Initial text".into(),
             group_search_count: 0,
-            number: 8,
+            number: numbers::Numbers::default(),
             otp_entered: 0,
             questionnaire: None,
             questionnaire_note: String::new(),
@@ -89,8 +86,7 @@ impl Default for State {
             speech: SpeechState::default(),
             speech_attempt: None,
             speech_revision: 0,
-            step: "stepper-first".into(),
-            vertical: false,
+            stepper: StepperSample::default(),
             notes: String::new(),
             chat: String::new(),
             chat_count: 0,
@@ -902,7 +898,8 @@ impl Family for Commands {
         let state = &mut document.panel_state.forms_samples;
         match (key, command) {
             ("Form", "labels") => state.label_below = !state.label_below,
-            ("Stepper", "axis") => state.vertical = !state.vertical,
+            ("Stepper", "axis") => state.stepper.vertical = !state.stepper.vertical,
+            ("Stepper", "disabled") => state.stepper.disabled = !state.stepper.disabled,
             ("Questionnaire", "error") => {
                 state.questionnaire_error = true;
                 if let Some(form) = &mut state.questionnaire {
@@ -935,9 +932,12 @@ impl Family for Commands {
                 state.questionnaire_error = false;
             }
             ("Rating", "reset") => state.rating = State::default().rating,
-            ("Stepper", "reset") => {
-                state.step = State::default().step;
-                state.vertical = false;
+            ("Stepper", "reset") => state.stepper = StepperSample::default(),
+            ("Stepper", command) => {
+                state.stepper.size = STEP_SIZES
+                    .iter()
+                    .find(|(name, _, _)| *name == command)
+                    .ok_or_else(|| input_error("Choose a step size"))?;
             }
             ("Speech", "reset") => {
                 state.speech = SpeechState::default();
@@ -1419,19 +1419,7 @@ fn entry_control<const SERVER: bool>(
                 foundation_ui_runtime::html! { <Stack>{draft}{locked}<Text id="input-group-search-count">{count}</Text></Stack> }
             }
         }
-        "NumberInput" => {
-            let range = NumberInputRange::new(
-                1..=10,
-                NonZeroU64::new(1).unwrap(),
-                WholeNumberFormat::new(&[','], '0'),
-            );
-            NumberInput::new(
-                TextInput::new("number-input-quantity", "Quantity"),
-                range,
-                action,
-            )
-            .render(state.number.to_string())
-        }
+        "NumberInput" => state.number.render(ctx, site, &action),
         "OtpInput" => {
             let active = otp(action.clone()).render();
             let mut locked = OtpInput::new(
@@ -1471,6 +1459,155 @@ fn entry_control<const SERVER: bool>(
             foundation_ui_runtime::html! { <Stack>{control}{error}<Text id="questionnaire-result">{note}</Text></Stack> }
         }
         _ => unreachable!("Render a registered form input"),
+    }
+}
+
+type StepSize = (&'static str, &'static str, &'static str);
+
+const STEP_SIZES: [StepSize; 4] = [
+    ("size-xsmall", "XSmall", "radio-size-xsmall"),
+    ("size-small", "Small", "radio-size-small"),
+    ("size-medium", "Medium", "radio-size-medium"),
+    ("size-large", "Large", "radio-size-large"),
+];
+
+struct StepGroup {
+    name: &'static str,
+    title: &'static str,
+    items: &'static [(&'static str, &'static str)],
+    description: Option<&'static str>,
+}
+
+const STEP_GROUPS: [StepGroup; 4] = [
+    StepGroup {
+        name: "stepper-steps",
+        title: "Horizontal Stepper",
+        items: &[
+            ("stepper-first", "Step 1"),
+            ("stepper-second", "Step 2"),
+            ("stepper-third", "Step 3"),
+        ],
+        description: None,
+    },
+    StepGroup {
+        name: "stepper-icons",
+        title: "Icon Stepper",
+        items: &[
+            ("stepper-order", "📅 Order Details"),
+            ("stepper-shipping", "📥 Shipping"),
+            ("stepper-preview", "▣ Preview"),
+            ("stepper-finish", "ⓘ Finish"),
+        ],
+        description: None,
+    },
+    StepGroup {
+        name: "stepper-vertical",
+        title: "Vertical Stepper",
+        items: &[
+            ("stepper-building", "🏢 Step 1"),
+            ("stepper-asterisk", "✳ Step 2"),
+            ("stepper-folder", "📁 Step 3"),
+            ("stepper-check", "✅ Step 4"),
+        ],
+        description: Some("Description"),
+    },
+    StepGroup {
+        name: "stepper-center",
+        title: "Text Center",
+        items: &[
+            ("stepper-center-1", "Step 1"),
+            ("stepper-center-2", "Step 2"),
+            ("stepper-center-3", "Step 3"),
+        ],
+        description: Some("Desc"),
+    },
+];
+
+#[derive(Debug)]
+struct StepperSample {
+    current: [&'static str; 4],
+    size: &'static StepSize,
+    vertical: bool,
+    disabled: bool,
+}
+
+impl Default for StepperSample {
+    fn default() -> Self {
+        Self {
+            current: [
+                "stepper-second",
+                "stepper-order",
+                "stepper-folder",
+                "stepper-center-1",
+            ],
+            size: &STEP_SIZES[2],
+            vertical: false,
+            disabled: false,
+        }
+    }
+}
+
+fn stepper_sample<const SERVER: bool>(state: &StepperSample, site: Site, action: String) -> Html {
+    let render_group = |index: usize, vertical: bool| {
+        let group = &STEP_GROUPS[index];
+        let steps = group
+            .items
+            .iter()
+            .map(|&(name, label)| Step::new(name, label, !state.disabled))
+            .collect();
+        let mut view = Stepper::new(group.name, group.title, action.clone(), steps)
+            .render(state.current[index], vertical);
+        for (offset, step) in view.children.iter_mut().enumerate() {
+            step.attributes.push(("class".into(), state.size.2.into()));
+            if let Some(prefix) = group.description {
+                let id = format!("{}-description", group.items[offset].0);
+                let description = format!("{prefix} for step {}.", offset + 1);
+                step.children.push(foundation_ui_runtime::html! {
+                    <Text id={id}>{description}</Text>
+                });
+            }
+        }
+        if !vertical {
+            view = sample_actions::with_class(view, "explorer-wrapping-row");
+        }
+        view
+    };
+    let primary = render_group(0, state.vertical);
+    if matches!(site, Site::Preview) {
+        return primary;
+    }
+    let command = |name, label, selected| {
+        sample_actions::button::<SERVER, Commands>("Stepper", name, label)
+            .with_selected(selected)
+            .render(true)
+    };
+    let sizes = STEP_SIZES
+        .iter()
+        .map(|size| command(size.0, size.1, size == state.size))
+        .collect::<Vec<_>>();
+    let disabled = command("disabled", "Disabled", state.disabled);
+    let axis = command("axis", "Change orientation", state.vertical);
+    let heading = if state.vertical {
+        "Vertical Stepper"
+    } else {
+        "Horizontal Stepper"
+    };
+    let icons = render_group(1, false);
+    let vertical = render_group(2, true);
+    let center = sample_actions::with_class(render_group(3, false), "explorer-input-center");
+    foundation_ui_runtime::html! {
+        <Stack align="start" spacing="8">
+            <Stack axis="horizontal" class="explorer-wrapping-row" spacing="4">{sizes}{disabled}</Stack>
+            {axis}
+            <Text>{heading}</Text>
+            {primary}
+            <Text>{"Icon Stepper"}</Text>
+            {icons}
+            <Text>{"Vertical Stepper"}</Text>
+            {vertical}
+            <Text>{"Text Center"}</Text>
+            {center}
+        </Stack>
     }
 }
 
@@ -1525,20 +1662,7 @@ fn render<const SERVER: bool>(
         }
         "Speech" => Speech::new("speech-sample", "Speech input", action.clone(), action)
             .render(&state.speech, true),
-        "Stepper" => {
-            let stepper = Stepper::new(
-                "stepper-steps",
-                "Steps",
-                action,
-                vec![
-                    Step::new("stepper-first", "First", true),
-                    Step::new("stepper-second", "Second", true),
-                ],
-            )
-            .render(&state.step, state.vertical);
-            let axis = button("axis", "Change orientation");
-            foundation_ui_runtime::html! { <Stack>{stepper}{axis}</Stack> }
-        }
+        "Stepper" => stepper_sample::<SERVER>(&state.stepper, site, action),
         "Textarea" => {
             let mut ordinary =
                 Textarea::new("textarea-notes", "Notes").render(state.notes.clone(), true);
@@ -1588,10 +1712,7 @@ fn fields(key: &str) -> &'static [&'static str] {
         ],
         "Form" => &["form-email", "form-bio", "form-birthday"],
         "InputGroup" => &["input-group-query"],
-        "NumberInput" => &[
-            "number-input-quantity-decrease",
-            "number-input-quantity-increase",
-        ],
+        "NumberInput" => numbers::FIELDS,
         "OtpInput" => &["otp-input-code"],
         "Questionnaire" => &[
             "questionnaire-profile-submit",
@@ -1607,7 +1728,6 @@ fn fields(key: &str) -> &'static [&'static str] {
             "rating-stars-5",
         ],
         "Speech" => &["speech-sample-start", "speech-sample-cancel"],
-        "Stepper" => &["stepper-first", "stepper-second"],
         "Textarea" => &["textarea-notes", "textarea-chat"],
         "TimeField" => &[
             "time-field-appointment-hour",
@@ -1649,6 +1769,11 @@ fn locate<T>(
                     .map(|example| example.name())
                     .find(|prefix| owns_day(*prefix)),
                 "DatePicker" => picker_field(site, document, event),
+                "Stepper" => STEP_GROUPS
+                    .iter()
+                    .flat_map(|group| group.items)
+                    .map(|&(name, _)| name)
+                    .find(|name| site.owns(document, name, event)),
                 _ => None,
             };
             Some((site, panel.key, field.or(calendar_field)?))
@@ -1782,11 +1907,14 @@ async fn change<const SERVER: bool, T>(
             },
             "InputGroup" => state.group_draft.clone_from(&event.input_value),
             "NumberInput" => {
-                state.number = value
-                    .parse::<u64>()
-                    .ok()
-                    .filter(|value| (1..=10).contains(value))
-                    .ok_or_else(|| input_error("Choose a quantity from 1 to 10"))?;
+                return numbers::change::<SERVER>(
+                    ctx,
+                    document,
+                    site,
+                    field,
+                    &event.event_name,
+                    value,
+                )
             }
             "OtpInput" => {
                 let mut control = otp(action::<SERVER>());
@@ -1821,7 +1949,16 @@ async fn change<const SERVER: bool, T>(
                     .filter(|value| (1..=5).contains(value))
                     .ok_or_else(|| input_error("Choose a rating from one to five"))?;
             }
-            "Stepper" => value.clone_into(&mut state.step),
+            "Stepper" => {
+                if state.stepper.disabled || field != value || event.event_name != "tap" {
+                    return Err(input_error("Choose an enabled step"));
+                }
+                let group = STEP_GROUPS
+                    .iter()
+                    .position(|group| group.items.iter().any(|&(name, _)| name == field))
+                    .ok_or_else(|| input_error("Choose a named step"))?;
+                state.stepper.current[group] = field;
+            }
             "Textarea" if field == "textarea-notes" => value.clone_into(&mut state.notes),
             "Textarea" => {
                 value.clone_into(&mut state.chat);

@@ -4,7 +4,12 @@ trigger: workbench
 scope: story documents, component catalogs and local GPUI Kit sources
 ---
 
-# Check the story source map
+# Earlier eight-workflow check
+
+Use the [current coverage check](../story-coverage/check.md) for the new structure. Run this historical check only at revision `9ecf7dddb`.
+
+This record describes the earlier eight workflows. Use the [numbered stories](../../WORKBENCH.md#order) for current work.
+
 
 Run this check from the assigned worktree. Pass the path to the local Kit checkout.
 

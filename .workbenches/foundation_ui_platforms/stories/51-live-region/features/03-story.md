@@ -1,0 +1,48 @@
+# LiveRegion · Gallery story
+
+## Context
+
+The Kit registers [LiveRegionStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L108) for LiveRegion. The [source record](../research/01-source.md) lists the example and its visual references.
+
+## Scenarios
+
+```gherkin
+Feature: LiveRegion Gallery story
+
+  Rule: The user can compare save and failure announcements
+
+    Scenario: Compare save and failure announcements
+      Given the Assertive example has keyboard focus on Fail Save
+      When I activate Fail Save
+      Then the error announces once with assertive priority and focus stays on Fail Save
+```
+
+## Verbs (actions)
+
+| Action | Effect |
+| --- | --- |
+| Compare save and failure announcements | The error announces once with assertive priority and focus stays on Fail Save. |
+
+## Scope
+
+Own the example setup and observation needed to compare save and failure announcements. The base and themed features own reusable behavior.
+
+## Laws
+
+L1. Save and Fail Save keep their distinct announcement priorities.
+
+## Invariants
+
+I1. Updates do not move focus into the status region.
+
+## Verification
+
+Run the case in the preview and detail where available. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).
+
+## Named acceptance checks
+
+- **Polite.** Open. Activate Save. The count announces after current speech and focus stays on Save. [live_region_story.rs:64](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L64-L80)
+  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [live_region_story.rs:72](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L72)
+- **Assertive.** Open. Activate Fail Save. The error interrupts current speech and focus stays on Fail Save. [live_region_story.rs:83](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L83-L98)
+  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [live_region_story.rs:91](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L91)
+- **Panel controls.** Open. Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L46)

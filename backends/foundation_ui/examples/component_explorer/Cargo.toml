@@ -40,6 +40,7 @@ foundation_ui_native = { workspace = true, optional = true }
 gpui = { workspace = true, optional = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+ewe_specs.workspace = true
 foundation_browser.workspace = true
 foundation_tasks.workspace = true
 foundation_core.workspace = true
@@ -79,6 +80,10 @@ required-features = ["desktop-acceptance"]
 name = "desktop_headless"
 path = "tests/desktop_headless/mod.rs"
 required-features = ["desktop-headless-acceptance"]
+
+[[test]]
+name = "controls_spec"
+path = "tests/controls_spec.rs"
 
 [lints]
 workspace = true

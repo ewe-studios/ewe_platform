@@ -1,0 +1,66 @@
+# AlertDialog — Gallery acceptance
+
+## Context
+
+Kit registers `AlertDialogStory` for this component. Use Default and Prevent close as the visual reference. These scenarios describe proposed Foundation outcomes.
+
+## Actions
+
+Discard Draft is open over my unsaved text. I choose Cancel. Check that the prompt closes without a discard action.
+
+## Scope
+
+The gallery connects the example to user input. It leaves the application data under application control.
+
+## Laws
+
+- L1. I choose Cancel. The prompt closes without a discard action.
+- L2. When I choose Close while the action is blocked, Sync in progress stays open without closing the dialog.
+
+## Invariants
+
+- I1. A blocked choice never commits the destructive action.
+
+## Scenarios
+
+```gherkin
+Feature: AlertDialog — Gallery acceptance
+  Rule: A blocked choice never commits the destructive action
+    Scenario: Keep control of a destructive choice
+      Given Discard Draft is open over my unsaved text
+      When I choose Cancel
+      Then the prompt closes without a discard action
+
+    Scenario: I open Close During Sync while synchronization continues
+      Given I open Close During Sync while synchronization continues
+      When I choose Close while the action is blocked
+      Then Sync in progress stays open without closing the dialog
+```
+
+## Verification
+
+Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
+Check all scenarios against their stated results. Record any difference before visual review.
+
+[Story](../STORY.md) · [Proposed plan](../plans/03-story.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
+## Named acceptance checks
+
+Open each section in both delivery modes. Exercise its named controls and record the actual result beside the expected observation.
+Keep a capture for each layout. The source links identify examples only.
+
+| Section | Expected observation | Source |
+| --- | --- | --- |
+| Default | Cancel preserves the draft. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L60-L98) |
+| Imperative API | Delete File opens one confirmation. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L100-L121) |
+| Icon | Request Permission offers Allow and Deny under the icon. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L122-L159) |
+| Destructive | Delete Account distinguishes Delete from Cancel. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L161-L196) |
+| Without title | The body remains readable without a heading. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L198-L208) |
+| Custom footer | Session Expired offers Sign in. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L209-L234) |
+| Custom content | Install Update offers Later and Update. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L235-L271) |
+| Keyboard | Escape leaves Review Notice open. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L272-L287) |
+| Confirm mode | Open Confirmation offers acceptance and cancellation. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L288-L299) |
+| Prevent close | Close and Wait both leave Sync in progress open. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L300-L325) |
+| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs) |

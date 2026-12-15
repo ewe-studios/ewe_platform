@@ -1,0 +1,57 @@
+# Feature: Avatar — Base
+
+## Context
+
+This example tracks the portrait and fallback. Observe the result without a window or theme.
+
+## Scenarios
+
+```gherkin
+Feature: Recognize a person without a portrait
+
+  Rule: An available portrait takes priority over initials
+
+    Scenario: B1 — I request his identity
+      Given Jason Lee has a portrait and initials
+      When I request his identity
+      Then the portrait takes priority
+
+    Scenario: B2 — I remove his portrait
+      Given Jason Lee has a named portrait
+      When I remove his portrait
+      Then the initials JL replace the missing portrait
+```
+
+## Verbs (actions)
+
+| Behaviour | Trigger | Effect |
+| --- | --- | --- |
+| B1 | I request his identity | the portrait takes priority |
+| B2 | I remove his portrait | the initials JL replace the missing portrait |
+
+## Scope
+
+The headless behavior owns the result without drawing it. The caller owns the source values.
+
+## Laws
+
+L1. An available portrait takes priority over initials.
+
+## Invariants
+
+I1. An available portrait takes priority over initials.
+I2. Repeating an observation leaves the portrait and fallback unchanged.
+
+## Verification
+
+Run each scenario with independent data. Compare the returned values and the original input after each action.
+Check every stated result. A reviewer compares the observations with the [source index](../research/01-source.md).
+The [coverage check](../checks/01-coverage/check.md) verifies the records only.
+
+## Code layout
+
+See the [proposed plan](../plans/01-base.md) for the test and production boundaries.
+
+## Implementation
+
+Implementation requires owner approval. [Return to the story](../STORY.md).

@@ -292,12 +292,14 @@ private extension DesktopObservationRequest {
                 )
             }
             if selector.requireBounds && bounds == nil { return nil }
-            let state = selector.role == .checkbox ? element.checkboxState : nil
-            if selector.role == .checkbox && state == nil { return nil }
+            let hasSelection = selector.role == .checkbox || selector.role == .radioButton
+            let state = hasSelection ? element.checkboxState : nil
+            if hasSelection && state == nil { return nil }
             elements[selector.id] = ObservedElement(
                 text: text,
                 bounds: bounds,
-                state: state
+                state: state,
+                enabled: attribute(element.element, kAXEnabledAttribute) as? Bool
             )
         }
         if let textChange,
@@ -335,7 +337,8 @@ private extension DesktopObservationRequest {
                 text: element.text,
                 bounds: element.bounds,
                 border: color,
-                state: element.state
+                state: element.state,
+                enabled: element.enabled
             )
         }
         return DesktopObservation(window: observation.window, elements: elements)
@@ -374,6 +377,7 @@ private extension ElementRole {
         case .textField: kAXTextFieldRole
         case .button: kAXButtonRole
         case .checkbox: kAXCheckBoxRole
+        case .radioButton: kAXRadioButtonRole
         }
     }
 }

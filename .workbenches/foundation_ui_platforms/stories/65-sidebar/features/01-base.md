@@ -1,0 +1,40 @@
+# Sidebar — Base
+
+## Context
+
+Check the state or output without rendering a window.
+
+
+
+## Verbs (actions)
+
+- Open the sidebar.
+
+## Scope
+
+Exercise the stated operation and compare state or geometry in a headless fixture.
+
+## Laws
+
+- The same route is selected.
+
+## Invariants
+
+- The selected route retains its identity after a sidebar placement change.
+
+## Scenarios
+
+```gherkin
+Rule: The same route is selected
+
+  Scenario: The same route is selected
+    Given A nested route is selected while the sidebar is closed
+    When I open the sidebar
+    Then The same route is selected
+```
+
+
+
+## Verification
+
+Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).

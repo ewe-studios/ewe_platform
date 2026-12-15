@@ -301,7 +301,9 @@ async fn observe_once(
                 window.id, window.title
             )
         })?;
-    let found = accessibility.elements(&target, request).await?;
+    let found = accessibility
+        .elements(&target, request, window.bounds)
+        .await?;
     for selector in &request.absent {
         if found.contains_key(&(selector.id.clone(), selector.role)) {
             return Err(format!("Window {} still exposes {:?}", window.id, selector.id).into());
@@ -322,6 +324,18 @@ async fn observe_once(
             .into());
         };
         elements.insert(selector.id.clone(), observed.clone());
+    }
+    for ((id, role), observed) in found {
+        if request
+            .required
+            .iter()
+            .any(|selector| selector.id == id && selector.role == role)
+        {
+            continue;
+        }
+        if elements.insert(id.clone(), observed).is_some() {
+            return Err(format!("More than one element has identifier {id:?}").into());
+        }
     }
     if let Some(change) = &request.text_change {
         if elements
@@ -389,6 +403,7 @@ async fn observe_once(
 
     Ok(WindowObservation {
         window: window.id,
+        window_bounds: Some(window.bounds),
         elements,
     })
 }

@@ -15,6 +15,10 @@ Each test uses Local and signed Server modes. The vector example uses Scalable V
 | `components_back_restores_the_scrolled_image_arrow_and_filter` | Separate regression | Pass |
 | `image_detail_browses_past_an_unavailable_second_image` | Separate regression | Pass |
 
+The [visual sample test](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L59) also passes.
+The [workflow integration test](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/experience.rs#L36) passes for the three visual routes.
+These checks cover different paths. The workflow uses its own description and navigation state.
+
 The vector test checks the SVG file path, accessible name, heading order and placement.
 It checks a 96-point square inside a 180-point-high frame at 1320 × 1000 and 640 × 760 points.
 The frame measures 480 points across in the wide layout. It stays inside the scroll area at both widths.
@@ -28,12 +32,13 @@ Reset restores the first image and clears the failure on the second.
 The shared owner keeps the following logs in `/Volumes/MacSSD/worktrees/ui-component-coverage/artefacts/review/detail-shell/`.
 
 - `reference-followup-next-panels-baseline.log` records the initial results.
-- `reference-followup-next-panels-checkpoint.log` records the verification. Other panels have separate failures.
+- `reference-followup-next-panels-checkpoint.log` records the verification. The desktop run reports 16 passes. All 29 failures affect other panels. All three integration checks pass.
 
-Use this filter in the managed desktop environment to repeat the Image checks.
+Use these filters in the managed desktop environment to repeat the Image checks.
 
 ```sh
-cargo test --locked --profile uat -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- image
+cargo test --locked --profile uat -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- image assigned_visual_sample_outcomes
+cargo test --locked --profile uat -p component_explorer --features desktop-headless-acceptance --test integration -- a_missing_image_keeps_its_description_and_does_not_block_navigation
 ```
 
 Keep the [remote source and visual checks](learnings.md) open. Linux and Windows need separate runs.

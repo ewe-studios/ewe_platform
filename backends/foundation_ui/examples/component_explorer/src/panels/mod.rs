@@ -286,7 +286,7 @@ pub(super) fn preview<const SERVER: bool>(
         Sample::Family { renders, .. } => {
             family_view::<SERVER>(renders, panel.key, document, ctx, surface, Site::Preview)
         }
-        _ => render::<SERVER>(panel, document, ctx, surface),
+        Sample::Switch => switch::preview::<SERVER>(&document.panel_state.switch, ctx, surface),
     };
     match panel.sample {
         Sample::Checkbox => {

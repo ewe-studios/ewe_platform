@@ -7,6 +7,7 @@ use image::{Rgb, RgbImage};
 use tracing_test::traced_test;
 
 mod checkbox;
+mod collections;
 
 #[test]
 #[traced_test]

@@ -1,0 +1,154 @@
+# main-agent
+
+Worktree: .worktrees/foundation_ui
+
+Workbench: foundation_ui_platforms
+
+## Assignment
+
+Coordinate foundation_ui_platforms.
+
+## 1 · active
+
+## Shared checkout
+
+Use only `.worktrees/foundation_ui` in the main repository.
+The checkout root is the shared work directory for all eight assignments.
+The branch is `feature/ui-coverage-controls`. Pull request [2476](https://github.com/ewe-studios/ewe_platform/pull/2476) tracks delivery.
+Workers finish their changes in this checkout. Only the coordinator reviews, commits and pushes changes.
+Do not create a worker checkout. Leave sandbox work to its team.
+
+## Current work
+
+The owner prioritizes desktop components before story review, web, mobile and theme changes.
+Use the [workbench](../../.workbenches/foundation_ui_platforms/WORKBENCH.md) and [progress record](../../.workbenches/foundation_ui_platforms/progress.md).
+Use the Greeting example in `backends/foundation_ui_native/tests/acceptance/greeting`.
+Keep each scenario independent of its driver. Use the standard Cargo test runner.
+The Given step checks the initial state. The When step acts once and records the result.
+Each Then step checks a separate observation.
+Leave earlier tests unchanged until component work finishes.
+
+## Last checks
+
+The remote branch includes desktop specifications at `5c1b8c3ea`, accessibility changes at `1de54f8fb` and message recovery at `47edae588`.
+Both message integration tests pass on macOS.
+Cargo lists 56 cases in each delivery mode. The listing does not run the 112 cases.
+Seven control assignments and the shared runner await isolated desktop verification.
+The Select and Rating records use worker paths. Confirm their session identifiers before resuming them.
+The previous platform and accessibility checkouts no longer exist. Local recovery files remain under `.retired-ui.local`.
+Keep unrelated local workbench deletions outside the branch.
+
+## Next action
+
+Check the Dark Tower dependencies and the isolated display before the first desktop run.
+Dark Tower has 303 gibibytes free on EweStore after cleanup. Its Cargo configuration lacks sccache.
+Use the managed compiler cache for Mac builds. Collect actual behavior failures before changing components.
+No new feature approval accompanies this handover.
+
+## 2 · active
+
+The owner names the shared checkout `.worktrees/foundation_ui`. All eight assignments use this checkout.
+Use `/Volumes/MacSSD/worktrees/foundation_ui/cache` for Cargo and the matching target link.
+The managed compiler cache remains active. The active reference application keeps its existing files.
+The coordinator keeps the unrelated document deletions and test ordering in local stash `b350f30ec`.
+The branch and pull request stay the same. Only the coordinator commits and pushes.
+
+## 3 · active
+
+This session retains the Foundation UI workbench. All eight assignments use .worktrees/foundation_ui.
+The local branch is foundation_ui. Push to origin/feature/ui-coverage-controls for pull request 2476.
+Only the coordinator commits and pushes. The eight workers wait for the isolated desktop baseline.
+The 112 cases still need execution. Check the Linux dependencies before starting the baseline.
+The version 2.11.0 scheduler checks the deadline each minute. It uses intervals of five, ten and fifteen minutes.
+
+## 4 · active
+
+Resume in codex. Check previous assignments before replacing workers.
+
+## 5 · active
+
+The session resumes in .worktrees/foundation_ui. The merge includes master at 0e838f164. The .agents checkout matches 250e323. All 19 tool checksums match. The runner confirms the isolated display tools on Dark Tower. Run 56 cases in each delivery mode next. Seven component workers wait for results.
+
+## 6 · active
+
+The supplied reminder expires before this check. The active timer remains registered. The desktop_baseline worker prepares an isolated test copy of dd36f065d on Dark Tower. Seven control assignments wait for results.
+
+## 7 · active
+
+The owner identifies test writing as the issue before the pause. The previous coordinator session is 01a27479-0a8b-7ce3-a418-0385dcbe795b. Check new cases against the agreed 15 December rules. The desktop worker stops before any case runs. Existing tests remain unchanged.
+
+## 8 · active
+
+Two reviewers check 56 scenarios and the desktop drivers. Issues #2493, #2494 and #2495 track the findings. The first decision concerns complete Select results and independent expectations. Discuss this with the owner before changes. Seven control assignments wait. No desktop case runs.
+
+## 9 · active
+
+The review is complete. The diagnostic run uses unchanged tests and a single test thread. The seven component assignments wait. Select test design still needs owner discussion. No approval for changes.
+
+## 10 · active
+
+The owner puts all existing Explorer tests before component changes. Prepare ten assignments. The current session supports three workers at a time. The owner requests a separate pull request for .agentbench alone. The inventory confirms five Cargo targets and the Apple mobile test target. Only Alert has a dark reference among the seven controls.
+
+## 11 · active
+
+The coordinator verifies 19 manifest entries and all worker record paths. The separate pull request contains only the tools and Foundation workbench records under .agentbench. The test correction plan awaits approval.
+
+## 12 · active
+
+Issue #2498 blocks the desktop run. The shared test support assignment starts with panel-description after plan approval. Pull request #2496 contains only .agentbench. Pull request #2476 carries the plan. No implementation approval yet.
+
+## 13 · active
+
+The headless target mixes acceptance behavior and rendering evidence. The owner asks about its checks. No architecture decision or plan approval follows from the question.
+
+## 14 · active
+
+The owner places all component code in foundation_ui. Each component has one story, its own features and a module directory. Composite controls reuse their child components. Shared scenarios use host drivers. The revised plan awaits approval. NumberInput illustrates the structure.
+
+## 15 · active
+
+The owner requests separate Base, themed Component and gallery acceptance stories. Three workers cover the current Kit source at 18cbaf6b64be0cc9d06115526bec6abb172bd21d. Check coverage by name and preserve the eight workflows. Product edits still await approval.
+
+## 16 · active
+
+The owner stops all three writers. The draft uses unnumbered layer folders. The skill requires numbered outcome stories. Only the Button draft and a temporary Base script exist from this pass. No complete coverage check or publication.
+
+## 17 · active
+
+The owner approves a numbered story with three features per component. Five writers cover 118 components. The source mapping check passes. Review the gallery sections before delivery. Keep product work on hold.
+
+## 18 · active
+
+All five writers complete 118 component stories. The source check covers 298 entries. Story 01 retains its text, features and plans. Three links in its supporting index follow replacement stories. No product results or implementation approval. The prior layer assignments are obsolete.
+
+## 19 · active
+
+The owner requests removal of Foundation Explorer screenshots. Use Kit reference images only. Each component story needs files for its visual check. Three workers handle image cleanup, story links and independent checks.
+
+## 20 · active
+
+The owner uses Kit captures as the visual standard. Remove 632 Foundation screenshots. All 118 component stories have individual reference lists and visual checks. Eight lack a matching screenshot. Implementation awaits plan approval.
+
+## 21 · active
+
+The owner approves the component plans and implementation on 15 December 2026. Five workers correct the desktop observer, isolated jobs, collection evidence, Select and Alert and Tag checks. Finish the test review before component implementation.
+
+## 22 · active
+
+The shared observer supports Select and Tag evidence. Linux reports client geometry. The four integrated route probes pass. Continue the component checks and the existing test inventory.
+
+## 23 · active
+
+The catalog opens Button and Alert in both modes on Linux. Review the inventories and signed Select timeouts. Keep component changes on hold.
+
+## 24 · active
+
+Select checks the full collection and native state. Keep signed input under investigation. Independent inventory review continues.
+
+## 25 · active
+
+The inventory confirms mixed assertions and bundled cases. Separate Input formatting from rendered field integration. Continue the remaining test corrections.
+
+## 26 · active
+
+Alert and Tag detect the controlled errors. The desktop job uses one test thread. Review the signed search failures and split Input assertions before product changes.

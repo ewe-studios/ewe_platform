@@ -1,0 +1,2129 @@
+{
+  "version": 1,
+  "specifications": [
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/02-button/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "51b079b8a4a6de896d699d07467b7a7f5362e020",
+      "sha256": "8910e25273c34daf2320015b311aaae6124fd26695ba80e34cc7a398f94e4650"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/02-button/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "6f8afbdf0b5e95d0f4c374811cc40f0d7538c1eb",
+      "sha256": "c441a1fc409b7dad7481323849dfb4085c6792bbc2a758619134e54b32463059"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/02-button/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "e936ee5c13ef9e76fe2a66f1989704cf9bf80c8c",
+      "sha256": "a572dc6a650e874edc222363dc1e996dbef8b1b8faff4bec8050e338d86464cc"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/03-button-group/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "4258ae0821bc090603f66c0d96b712e44be13f60",
+      "sha256": "7e4d1bcf37523b03e33ad3bca30db1d6928db9b50a54e836a2ebacf7f35d0faa"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/03-button-group/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "976879403342227b42a44bb144ec901e0601f7a5",
+      "sha256": "b143a302f8de992b24d62295ee9b5945d70220408f79a5bc7bba7e424a1621e0"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/03-button-group/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "e25ff0dd25fbcfb50e7748b71c15855bcc404f37",
+      "sha256": "cf2c9f317841ce5409cdf38bdf7d9667ef5e8da4e2ac58229484c207d378cd4b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/04-dropdown-button/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2613f646e245872280bc67990560f1bd58100af2",
+      "sha256": "cc4fb56b7575560e7294a0d014ec4d6565a5f059e2b1d7948c9eee070133da42"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/04-dropdown-button/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "dc1182324c1baadaf6d04f9d9ad71650ef9d4609",
+      "sha256": "71028d471d11967d2fad0cbace5537e5f77405a15fc5fc3a580eeaabaa9094ff"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/04-dropdown-button/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "82073bca724f1b79ecb4dc03b74479ed3168a968",
+      "sha256": "a7a5d4cf3b2370097742a769557fd1fe2c74f0444eb599bd70fc21b30c2d0432"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/05-toggle/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "50c1c03a4c460ff43fdb747f88a3b43ea6a2666c",
+      "sha256": "74dc8207c59810783c63623dd5161599f56b6b42025e63e5369dddf3163eabf6"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/05-toggle/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "eb358a93c3b4aab49027b3cc58187f906a7ced94",
+      "sha256": "5e6d16d652821065776e1bed11026321d4315af181c60c23383667a9b7890619"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/05-toggle/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "4fc5bd2a6c6d4fca3fa61688c23931f2ccdefe82",
+      "sha256": "95a6439acb5827dc3687e9184174f74fd6a8e003c49ff4620e60a130f0b5bf21"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/06-toggle-group/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8fbebbd7a70dad1eb58db223c53140789560e862",
+      "sha256": "c35a57ea6722fdf16ca0314f8c0fb24d1ec1390c98460ebdf366a5202dd41dd4"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/06-toggle-group/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "1660fff6336a49556bb45a4889b932d068dfd123",
+      "sha256": "f21c8b1a86786db237f8f2c44475e61fb8eb159e8fed7d180868df62a17578b2"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/06-toggle-group/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2b0c87ff8c46c12ac6916978ad13b25b90cc9fc5",
+      "sha256": "b2b88cb4e2ca7eacdaaf2dd6b15de707d3ddbb09b46f2af27db4a71d30f8e514"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/07-checkbox/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "474619762237d93dc92c28101d6a094192325a3f",
+      "sha256": "7b1bfc129e7badc703a2bd76064412219d8272aa9e17d5540be8b99b545c4d6a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/07-checkbox/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "85bdc8f30c8ba54eaa51b7380d21a4f4aaaacc08",
+      "sha256": "83a09b8dfcfcc4491b9c61092c8d242fa10d7b00916e9a65c09708736efb3110"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/07-checkbox/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "9e563b7c9e4c4d7cf315ee3ba9c77b9bd8fb3878",
+      "sha256": "e9b80dd3618cf7dcf388e532307d15029ec0df507b25c0b518359bfda2b44beb"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/08-radio/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "efcbc617989ccfb9c3a2a45a0dbe42346eb02b09",
+      "sha256": "464a6c81500836b20f4e520e5a6dcd2863eb74d6b5cf1f2b2fb6db5cb70f2051"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/08-radio/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8fd8dc97af24e1acbc3c21f0e14ee2de95fc0825",
+      "sha256": "eabee99bb8795299b3cef9fe18501da2e633588d02436f87b1745db9672653d7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/08-radio/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3d0148244631bc16f6e740b4c99f2a14762f0c23",
+      "sha256": "db2b37072af9a265cf6f7b760374bc3ac46331f04b68b598c2a5f5c7b824562a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/09-radio-group/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "af58c1000b64912c33b7868caa68a256798e8276",
+      "sha256": "f5e5b1e1422edd5241602c7118410bd1ea93f0a15eeefcd89184bee4f4921471"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/09-radio-group/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "301c7b5068f6f7d3b2503e3492dc252b8336ddce",
+      "sha256": "a732b667f3d50a317e974882bd057a7a5e2ac1aad577223e172092a47b95b90f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/09-radio-group/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "de509dcf45bb221974d87d02ae24baba52388d01",
+      "sha256": "4cd3c2bbc316580b052ce9f4a2d7ee6ce31253b8f3fd940ea48879f1693c9250"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/10-switch/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "1654e67daadbd922f892b9853df53871f4724e4c",
+      "sha256": "3ada8ef090749a5e095e9f27514ff6ae408c4681a4ff6c0562b96e5f04b33b53"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/10-switch/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "0ffa60f027519535a11ca93f4e593bde74dc0552",
+      "sha256": "685c16ef50e80dd6f6bbc7664026ad5a1fa4227c41ead38be5689b9455983dab"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/10-switch/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "60de59e1cfa85b9c96ff94b2f9cf8c9cbb616721",
+      "sha256": "28c2991e49724ed870461b0880a2e2925fe0b19455d252f7e9230281110e06bc"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/100-badge/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "19ffeb2b9ee8c184c7ce477964963ebcda4dab67",
+      "sha256": "df06c6f8fa7c6f6018617a753c95a8cd577b8f4f064aba814da576a4113fd2bf"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/100-badge/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "61919a5d4cf9e11abe7ab8d1a18715e6a091621f",
+      "sha256": "1ad6c44d6aa1d80905895ae591624e724c0d007d569235cb8fea53ba2f463e26"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/100-badge/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a5616f54f5431dee46f77fb3d10da94d19f43811",
+      "sha256": "3b388c60350be2c68325d221a45447357245b3543d84a29bb965240c1c6ef551"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/101-carousel/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "4accd2c426ca21131ad4f670c4c7e6ad41d58628",
+      "sha256": "4338bad0b4af8639fecc65b2f88725a8ff98a340539d9abf8abebd27623060cf"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/101-carousel/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "52ffc2dcafd6f096c06f11e0c1d60f2ce6f6c05c",
+      "sha256": "5e774bf2b45f7e4a32f769ec2090a0847bae0d4a600dc4d544dabee71f5253f7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/101-carousel/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "85dea74bc9ace4250a9ae3e16692a119294fc4ed",
+      "sha256": "389b46eea626df9f14346fe7ecf51e6183bd62850a32109d78c46602c3cc2600"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/102-chart/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "26d9d3f00ce7976c12d112d152669a63e462d2b7",
+      "sha256": "017c7537a86478ddb24712eabe09aeed0f784b57a9f3e61753572c4cc4ff752f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/102-chart/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "5e49be13f1b033bf8c9bf6d475f3ed3241f0c99e",
+      "sha256": "16db8fce4dd47d39c78832fdf6d874565cb172b9b503e2c5a68e66fb7c9e2f12"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/102-chart/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "5e87c419fd4bc6878df89b398c99e1790a40e6ff",
+      "sha256": "393fed3487761a5c068829151837be11188b95b6eac5e9a2a69634696d515c0c"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/103-icon/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2689c1c00f0d1fa5366820e3198b363e4bf360a3",
+      "sha256": "8f1bd54e96e8d99a526ce1122ea95bad62899c681db0995ff8f58e1171ce0492"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/103-icon/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "69c9d736a6a4250986b075a6c8006d00b719577e",
+      "sha256": "5a5aa7996a1c1907f7682fdf5af60c29d16916e52bbfb23ffb3ba168f662e77d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/103-icon/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "98d9617dbd1f1d96e47569859ba3a24bf202aa96",
+      "sha256": "dd353ab620bbd484b3dd26e81cc49c1d8e33c243bf21fd14dd7de199990576de"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/104-image/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "9f7eb40cb1f0a53e0c21228578a95075754aea29",
+      "sha256": "3973b7b683e81f467fd40bdb360b26fe485ec409b8df1f61c569b8a7d7fb85a1"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/104-image/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a34a1aaa14d36e979f92347f35a016bff66fc8d4",
+      "sha256": "4c709152b42f70faf05e06efc344ed71e225396e0709c1d82bd4db34753f596c"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/104-image/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "5b1e4f803b81ec25cdd3b345f9643c98cf7c5000",
+      "sha256": "9d291b25b04315c3945b5bdf6a504a627859f287c70531ef1b19c3aff59a6d71"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/105-marker/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "7f4633fb49a317ee390bba695ce722b4e7b85810",
+      "sha256": "df2c4888eb2056588dccdd1173c5598cdf5c9caa82ca8e355a961b90f77fac4b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/105-marker/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "eb6c89140493646cf879cac28d3f82c866c6b59e",
+      "sha256": "08a3999fad78db18bfb5377a3755d1ea9ab02bdd11e6b9aaf3979ea38aae0414"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/105-marker/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c07e6c76e638e468feb433ac9d075541cbb57103",
+      "sha256": "0c90333f882c8bcc14be86ae18733f7ee1481851dba98aea3bc5158892f67601"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/106-tag/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "0cb0339a6ec32fa7fb92d1c605508ad740486096",
+      "sha256": "f53a4b76b5a19a42467ff77773c58d56537224b473c2e49f69012af6be1f0cb2"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/106-tag/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "dec6539825a44a7f3819735ae6d9aaa0071bd50d",
+      "sha256": "af6479e62956f8fac6b3d82765fd6df6affff781e3f33bd2cc37da37b1b4a36a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/106-tag/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "166ee583d4a80d71660fca39c8dda2c56965d2bb",
+      "sha256": "08de49dfa1c5c14ffa54cf8a206f78e75b7401643dff61c8c9b829bdd75547a4"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/107-theme-colors/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a57175e5dfca127d50a605f3a02ff372b752ab02",
+      "sha256": "678945e2805620058bc5eb4f9798192331605ee1877bfaf3ea6402e5a745d817"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/107-theme-colors/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "40e635a4d1fcf11a17c3c1be9943f2d35b7929c3",
+      "sha256": "cd9241eaad026a1da5ecb60c0d9af1626347e23812daf4c81f0fbbfc35b2ede2"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/107-theme-colors/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "d6f9b2265c7d77f2917ce50ba1376aea9aac4b57",
+      "sha256": "8eadaf2888e0896505a1291ada6744dbbb770ee92a10dd5c61ba9373960009f3"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/108-shell/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "eb377e700f287ad0d8dd38c72f3a1a31b8266016",
+      "sha256": "4a5e13860532f8b1784ad6b8a63c91a5eed3ef07c351ed423d49114e2530e858"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/108-shell/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8352fb2e12c7ce6b48208e13798ee9eedcfe9ed5",
+      "sha256": "8c3afb495ad19b9c8279e4024fe65211a7223bcf32cd8739228039d6dd97f60e"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/108-shell/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "95f09be5db32be108e54d65e587ba1dcdf09959f",
+      "sha256": "61f961dac034d3bb8abd23e5bdbb01686535dfeb029520829fdcd5ac32eca513"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/109-plot/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "7796876ee9fe6a5394ff5a2ba34a42fb4b79ed34",
+      "sha256": "69da67d2fc55d6f33c824e9498fbece58aa717146a285fadf297b7630a479fbc"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/109-plot/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "936fbaf18687d6c23794dc0cd98f82c0a513a089",
+      "sha256": "335d6e7b11d47ceb9d44dcfcc568907a64233bfcb1df26ccf1515ca8f5506b61"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/109-plot/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "7896425865059ef9019370a696e4884f9dfefc1c",
+      "sha256": "1199e30854f5613ed868a9519c6a89c139011f9fefbc903660b6a4a74593bbf2"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/11-slider/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "6934767899f8f44c1c2f2fda907e37c3897a2e05",
+      "sha256": "125a6471ab6f91eac81919c54fd3a4a7870818c9a41e8761b571faccb1006fc3"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/11-slider/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8e77c5f2da71b1117dfe510b58ab10a2a541ecfc",
+      "sha256": "8170a1cdb2ad76d398d8ccb1020445f6f273b036024cecc72dcf3391b7f8194b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/11-slider/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "e06b5f4340adfdcaf6c5ba18245fec9a0c71ff77",
+      "sha256": "13a5a724416596015617e88a91ed77a117e5d96d61867298494e1a66107b052d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/110-area-chart/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b6cc4d61c4ff3224068173ed48b7acb1b4897a20",
+      "sha256": "5207b2a40dffdecf5d3befd19fa234fe499812c9218093611f1cb41b90c1ae42"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/110-area-chart/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "aebe05a522f0a7854268e201710370c186e95542",
+      "sha256": "d4a8674f98ca64b73bc022eb3cb359099cd051a36e3522a6deba2e389c57ea51"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/110-area-chart/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ad702e8001c4861feb2e3b221c4ff0e062b059f2",
+      "sha256": "cd416c9459218d21a1a95b5b1a96adb3a64d04cf64f34d7cd07b3faffd1cfb2d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/111-bar-chart/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "100927b22d69660e06e8f07d02afd3343a33dd82",
+      "sha256": "485da5dd7241842d75eb84ffea09c866921687982c19ee9211dc99141f38c104"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/111-bar-chart/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "43a500bd5b35cf78411c9e1a4631eb36be499668",
+      "sha256": "e14b362c5f63b18ccf3d7f5d7d81544a86b7ba191efa63f8af89e713dd9422a1"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/111-bar-chart/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8732a728f37c5f7476596e28ee189e7e4421ece4",
+      "sha256": "f49d746d9394341b47704665f9578b24dd4bdef8f3b0fac1244f534cd80b6c52"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/112-line-chart/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "fcbeaa8cca1f3bf046f673b1bf754483049392f7",
+      "sha256": "7b8508c485425200b2324ddb5d79e1c6b47546346cae358249a4669098697187"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/112-line-chart/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "77c3b2a86588a31e78a3953cf644190fb64fd826",
+      "sha256": "8e31e16bc7b91342d9b1a89516b0ac17d22d7fea4572c26dcadd0dc9cfc3a0ea"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/112-line-chart/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "af985c324337cc760a7d845a0b70f10d16f95105",
+      "sha256": "ea2e6462518b3d83dee36799f00d2141400d05bce206b0f5cc8d3122964f10cc"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/113-pie-chart/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "5965c14b5edb85f74a3384f79ca207b0bbdd04cc",
+      "sha256": "00274a6574a5e30b39e0cbc9bfd00ac1572b5471e88d8b15bb59da6dbc3d6d5c"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/113-pie-chart/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "565c3b2173303c7aaf30ddbbdfbbf8f6c40663d1",
+      "sha256": "3f480b2c1eef99939229a019ce67893c95a8caa5657835fcadaae4392e44cc3c"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/113-pie-chart/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "17785781a71118787b5fb25b5716be21327482ba",
+      "sha256": "d263ad9f5073084c0aebd2d9c3ac92c56e2467605bd2afcfc73a314af7979f9a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/114-radar-chart/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "635d2c5a919bfe306af79daa401f575f6441d1a9",
+      "sha256": "2b8f79c12cdc37e69a4af95d9c22102e5d62dc39d7da2491c09b8c11d116269d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/114-radar-chart/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "cbe766821b0d7a84fb4a03881d83aa14353d2781",
+      "sha256": "400ac06512fc5be25a48eb2a69e00175cdd09c0988e34576e660710e374bf3df"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/114-radar-chart/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "700e8feb579cea38c071c716c9a15c548f1f0280",
+      "sha256": "ca2b1c54914d04474fa4fde7a2a3abea4e9569b3d9fde550e20cc6c492668869"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/115-candlestick-chart/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "24921104fd83ea38db769d3f8fa4d30a75440070",
+      "sha256": "acb2d779769a07282351f6e51b7a14929920318633eccfa64068273b332ddc8f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/115-candlestick-chart/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "1f0e42247aa6975f02fc7db3d6f54df8024098f5",
+      "sha256": "f5092f7b343f7bca4035ad348ba13a1b42d9901b71f2073c0c25e3c8726389d5"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/115-candlestick-chart/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "90e242cc489070975fd760f3655907b0136733c8",
+      "sha256": "15bf0ea1ae0aaa64858255e7cdab796209807d870201eac9fd42c23edb44b0b3"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/116-sankey-chart/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "95828e2467268e881f98f36cac729f7eeb28c479",
+      "sha256": "2d1b93e4f225183c0ad75471ae3eee2182ec64a65e198898e62325766f48e314"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/116-sankey-chart/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "f0104952e27a9dfd1d6658d882147f6a17ec8f41",
+      "sha256": "1e13997d6e25f965002d4e39d14e4d433df1498ec3dc4328a0874a960e194cda"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/116-sankey-chart/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "234eeafab50062fa866f76bac9ed7b6229a85189",
+      "sha256": "93ab18428c3d7ca05c54718e881a83d73e50fa930498b3d1568621ca012bc4af"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/117-inspector/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "dd079dee71136f3960342d42add439a6a618d4ea",
+      "sha256": "4693c0b3fca40f48bd26028a6331520c45455f3989df1005281ea492f2b86c60"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/117-inspector/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "90c69c7e4fda085d562bc1dac4843b272a31284b",
+      "sha256": "be46f18d74fe12cfa1d2f9df5d4c59a16c5d82048ac652334d08a7a43c18bfef"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/117-inspector/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ac290bb1d3d55c3b303dba7dd8789cf3ab6c8a58",
+      "sha256": "74d559fccd46322fa70d95e6126dc24f22a6c5a2ae1ac48b170f8b8702560095"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/118-root/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "1ba43cd0f8585049d3a3dadae04ceb14c6a51759",
+      "sha256": "92651b75bbfeb0610a533aa4dd36134b05e4ec45a45d02884f05a557e2b76439"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/118-root/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "bdbed1f3662b3ccc751324815020cd56d74bb2fe",
+      "sha256": "12bd973a5464f8f700bec42cf502630677109a55ce6c54c0f709daedef17d6a7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/118-root/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b0b8493cc8dbb03326fdafdda1939ee8bcc961a7",
+      "sha256": "0e0d3d74f2170163e382112dbf650c06785674b43ac6cbeb498f9004be2dd1b1"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/119-avatar-group/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "f5fd1fb312af65d96195c87a1ae5c8f3087a491b",
+      "sha256": "a3b4a6b06daa39c6cacd0c0489f02a7c573c766b6fe9192777d7bfb179d3e2ef"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/119-avatar-group/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b5e8e3f54d37c571962cf3a8c25dab6e213f6d66",
+      "sha256": "efcd6ea6f951e04c988780ec95007831e11552b923385475592fbde022e50528"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/119-avatar-group/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ef1d1445ebe711393483764943803d9dbb5b020f",
+      "sha256": "4d8a3593c577f22f373e834e59893912d19573ed7967fae4a858dbc1bb40b314"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/12-rating/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8e97aa257caea13de5c51732ada347b5e8ccaea3",
+      "sha256": "8a02dec600d3c63dbb84534f959a964c598a565529a9258f55ba363643e8ab16"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/12-rating/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "bbb1d30c1fea9161c007aea9b45801c16491e8ff",
+      "sha256": "f7734087f6e2dc456bdaf0cf95547b130119747c81736fc54f95aea8af09a6d5"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/12-rating/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3a0afe691190f1a3ef59b49e32bf0beabc1d28af",
+      "sha256": "10e78e4504ab8f6e9faaabc2c1aea0c6d6252535146b7ab8d86feaf92b77271f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/13-stepper/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "dcf7e75caef66e3e9027dbf4887e3b8f6efad370",
+      "sha256": "4fe0e5e65b9be8f9107cfa230a525de5db1ffdf86a1e97a08bbf0595fc61b0b0"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/13-stepper/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a5d486482f2eeac1a42f3646906a2c8ebee8b74d",
+      "sha256": "c7da51a7a703b73bc5895328fb8f1975ac0f415229e92aa46efbe10fb900d18c"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/13-stepper/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3118542939f914d27b6539c033386327a21da830",
+      "sha256": "d60c834d46bc5c5d9cd7f59079f9f7015bd71ce6366c61cdca6a3fff5d51dfd2"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/14-pagination/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "fdcc753ba2f621c30bf4a09aed19526feda6b76f",
+      "sha256": "5223564fce4e2e20c2d1966c2bc1281c99c0018f61102f804f3b25ccf56264c5"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/14-pagination/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "0de28912d1127cbe89bbaf0fb9a73a6faf535efc",
+      "sha256": "fb227f1f2b5d5debe5591c6b33128a6715360dafcf995d4ac3affce36fe5f58b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/14-pagination/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "54ec83a4511dfa3385412ec70e34c10db3fc8b75",
+      "sha256": "8dcd580c62ab563c84f1839691f596ce69d7e2caf17bd97049fbc0d86cae2280"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/15-select/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8254776ed00b0a73dc81edf3212aed48c2cc6d58",
+      "sha256": "f5d7838f7c15a4f1232b611bcaee91deecb12d66e2915c1544fd7b9202f522d8"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/15-select/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "0b6dde60dd8d9886d033dc6ee35dc29583d72453",
+      "sha256": "eae126abe67202fdf024ee42104c7350adceb6d1d5febfae703bff9e63f1d09d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/15-select/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2d61327d6c616c7411cbfa1bbe957526bc3ec298",
+      "sha256": "33eea28d07886fd56f07d5e025a24128aa8a98b53c693b59674c3fd0822af8f2"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/16-combobox/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "58392a0e6bddd1f9aa8984a2da300c0a1f856d67",
+      "sha256": "0e38648c259f1217f83fc9d3346ec0b41f8d3f7e4fa068bb91833796ca396382"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/16-combobox/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "d60913671fdc42c5d1362b97b7efc8e80b8f4309",
+      "sha256": "7180072177c464d5d0ad28098c9669c453e00fd3476e606d80321c3b8f053205"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/16-combobox/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "da7517d0fdcff3d1816d6ce2a5a9fef20b695c72",
+      "sha256": "0f15e9286bd9ea8670d20bec05a570616d3837b4252dec92d01105c4b801d014"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/17-command/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "6b1403ae7ebd9164a180a006349c86de2536200d",
+      "sha256": "0d3dfdb3c26cd3f99f49f93b88c2e438a7ebf665793918241c98a066ff700bbc"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/17-command/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "24d8f433877a24c760cd684ae48ebde2aa09d6f5",
+      "sha256": "32400c0cdf52a2fe16b9354925424380eff43c2f987d334384ab9f9641d87a30"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/17-command/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ec0a2a12ac9e681616bb80e018c5439b538f7d6f",
+      "sha256": "d47b2882afc88d7b5de09c25436ba66c99d730be378ab21435bc8d699e885f76"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/18-kbd/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "f58d12f4eb5c62ffef7baebbaac4fb3c01c8e920",
+      "sha256": "ade231a33a8aae643081fa6634b34a115d367378286dbad0fbda0189b25d9de3"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/18-kbd/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c7add3ecdbec73ac20b0c4a10135b60604d778b0",
+      "sha256": "513bbee8ced5ea57d648fd2b5d37d3ed190bb6e7f998998fb0ef860e2534466a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/18-kbd/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "fb729d435f9952285be3d0faf3c31c280baba06a",
+      "sha256": "62c151ed1a863cf157b0e11fc17f36575ba42859a3e001f56a22d705c01803a4"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/19-menu/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "fa9a2392fc2e3f6ba6f9d354c3f760f22f62d7d5",
+      "sha256": "e03a25f7825d7982f51a79320d7ebfd7eb3793068d4e82d23edd596f3892bb23"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/19-menu/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c329ee04d2a85f69aff4644a789b20e1cd4fc7db",
+      "sha256": "5995671013a14d182e745b169d9b8c53cfa73adbde56c82c9111042d4697ada6"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/19-menu/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "cc298937669f3b5093b34f5113fce3408d0d4323",
+      "sha256": "5ac5dedef78af56e704764ad2c6c112f426bd665b4f9864f6e37fd37b590bcca"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/20-app-menu-bar/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "7306574bb430d73968c13b86c80418b7f6e21524",
+      "sha256": "be819ffe1d345ccf0591869f9e81858b9bcff4874a4adc4af7b0860f4bea72ec"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/20-app-menu-bar/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2512126d6e754a714fb63f38602df85e5ef03fb0",
+      "sha256": "3dbc2b145edc97c2bb8f9c039c7f8810def2f8f5a4db413ff1e4697a31f0521b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/20-app-menu-bar/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ed56182c333342dba40e296eea7f107aa6cfdd17",
+      "sha256": "4d88954910c9abf0eb3aa41cdd7e0978807ac582f9dfaf7013929266dfa47955"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/21-context-menu/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "7a49f50412c3b716eab161b635beb5a2354e4b58",
+      "sha256": "bd0ce827f4ff965cc790ea74f7c074df88233d3f235bb33cb7310eab2cd45ccf"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/21-context-menu/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8f6bee4cadef245eceec14d1051d030ce156cede",
+      "sha256": "13273670408c02a62dad391b615ceafcea3f9912a48d5e19babd7c1ff0ba9206"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/21-context-menu/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "6d96a7b6ff9510eff676d1eec6fb48b6c7223fca",
+      "sha256": "7732fa63231842a1a0265d870d188750548360d068a5f8e1ea2fd328403cf5f6"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/22-popup-menu/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "d2b6c0e2c15ac572d79c7813cb1d5d627c609339",
+      "sha256": "a1398463d3c87fb7c8912518bd35ca7034f9fe65db8e9fe7d23174ed17cc1c31"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/22-popup-menu/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "998dac7e2397c51e91f2f9244f80603189f8e669",
+      "sha256": "3cbaf749625d4ceab9ef26ad7a36733879df1932e2e15c912b430330fb0e4c74"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/22-popup-menu/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "139ff53d43acf1b8581fbfe845190c57ae9f8880",
+      "sha256": "55299bb9cfb426945a8a690d3055400cc47f5613896aada5815f62b60e7f2c6a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/23-native-menu/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "d1fbffa4718556a0ae6fba12a70a790c7897a571",
+      "sha256": "49127b5dcce10b086ee00bed9a7eab867489247bf4408382ccbab137041fe787"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/23-native-menu/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "5ae964691cf77c4b56289bfa51c841cfb85e25d4",
+      "sha256": "05e94b1de17a5d79b5d3d1afa27ffcc945e2ec8d05d7c82e6409529925f396b5"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/23-native-menu/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3f73ed592cfd55700e62b256b98ca4443e73ae94",
+      "sha256": "ba0f8070bedcaee8f23d4ff0bd8d3865ac8694584a9fe5622857950c3eb4578a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/24-toolbar/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b826e1dc69e3af538f34de3a89cc6ee6c91cd196",
+      "sha256": "3da8796b1a3eb5300a56eebe0450c67fae3c306c419577aada90dd2108b02be3"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/24-toolbar/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "40f208fb649fbf84f064faa0ab88876d82918fba",
+      "sha256": "b597529887f9f53feeca42b5b4ff62b18806dc292fb5839794c47cef8d4b5448"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/24-toolbar/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a162331c70b7a0cc364a4175f7198b5420e64cf5",
+      "sha256": "1dfb0dbdcb1bbb9e47e8a90ac9317f9359639c3871f5446cde9f10799918364e"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/25-toolbar-group/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "89ec65b2bc3af419bcc8af4a590bb5516538da8e",
+      "sha256": "dbdd9bb39c358155a810e2a0e1e54b4bc3d92f8d097fa0978d55e54ddd54ac09"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/25-toolbar-group/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a15cf27bbe14ea7944dfd0dbbc669c93bfec5383",
+      "sha256": "c55e1d8fc836a49a43a84bbcef66a346142c14a63bcbefa624a3f56d4bcd8d94"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/25-toolbar-group/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "dc43b9875d8834f54414b1e69145832c7b56195f",
+      "sha256": "63f8684fcf8171398aa601d6a8a9c5122cd0cf2ba9177a08233bf3183b957279"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/26-settings/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "f16f37067d7facb8ad28c9519e89aac42b6b78a0",
+      "sha256": "03cb90a3cdbfc930a184b201961c6dfbcc87d69d5f9fa3ff0ff9e62920c12e0f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/26-settings/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "5b8480474d48a7384dee3b0cb0b090a451a7d3e8",
+      "sha256": "6be7b2b7cbc6db88bd70a688eac52bb1b2a0caa8a812f52f753e4087b2bb12f7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/26-settings/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8530d3db49d70424ed64baefb65f8c6f13f20d37",
+      "sha256": "32d8becf1bd912845c8ad076b0745b69e37723da69b5862bce98a234447cb685"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/27-searchable-list/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a208d5a4288e0ac43fa70e1d6cccf0fb40b6db27",
+      "sha256": "d10e122daf4212909a1fa68790475169f3ca8162b060591d24212da853e1cfbe"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/27-searchable-list/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "f456d2ba1ca478d8af9e127b54534c70c56337e3",
+      "sha256": "bbdd43f3b34f2d45d3cf3ddd120b3f01135392eaa98dfd5f88ea6a67af468e94"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/27-searchable-list/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3bfcceb0a4dc8709903f3d699abdba0233c03587",
+      "sha256": "0c7a3e9a95695db3b405bfe023e8a151d2c6f8fa5860bae21e5b4980f4ac56e6"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/28-input/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b2b654620df3870d6685506a4fd4ad1d59cc3e9e",
+      "sha256": "9fe64e37a0341476753986a98721529378d477b2d0469cdeedd35dd9702f65e1"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/28-input/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b08ee160f01caf94ec7447dbfdd737b833ed1206",
+      "sha256": "92c3de3013d3b7223a7933b93c28545be587f6d14ad8275be9b714472231dfe7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/28-input/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "f6403dab56bf7fed880db009132f2ddde9bd84d1",
+      "sha256": "b2987db0e22c60c81776ca77050ee54e0ebabdeda80934307f9c4e188eaa3632"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/29-textarea/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "e28f9bd8fdcf15770781557293619f9963ae9a37",
+      "sha256": "33d09492e546f30c4f88706f2cef5d73022af479a16bd3a96058a6a9abe8d159"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/29-textarea/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c1ed612096b07ac3d2ce8c7d85eea430962b7213",
+      "sha256": "5650d82db30211d252c25c0aa1d2348be90621d1174cb8b9bc823219bbb06871"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/29-textarea/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "603de580cb7811d7140d32606398ea16e70ba243",
+      "sha256": "c7d66acf47dac8fbc134f8c8c725eb4922625e3a3cc204f6f5d87a370fd1baa2"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/30-input-group/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c4c30dbe3c27d0c4abefb4e8020947201d20bb9a",
+      "sha256": "c4bdb2d5d15bc87eab8f9da0752103bc80b51ab2f5442846d238a39a61b91c59"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/30-input-group/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "868237d350b579bf82db317a2a6f0bbbaf8b0f2c",
+      "sha256": "e0c838d7e1041afa195772ff48111c67c221760d7cbe6536d370b8a52d4307fe"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/30-input-group/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "1a57ea1464e884af69005284feadaef7bd4c5c15",
+      "sha256": "b47dc984d0143f7761bcaf5f652341b5174239f39eb8c930c962e07702697e9d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/31-number-input/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "becd5c0f5f6e5cea6840a3e8fea29bb105805224",
+      "sha256": "51c87dc28050762e4261cc9fb545e5ed03bc70ec6902cb5da4e670e07f8843e5"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/31-number-input/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "33cfb5b8b04e422a2aea85b3aaf879f6527369d2",
+      "sha256": "2462b967ecc4e6289d87201b774b942234b842c5536e95567cbd33380106bf66"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/31-number-input/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b0fe0b562e315e838a476cc3cff4c4a6cf6605ee",
+      "sha256": "0bb3dfa54ea3bae3ddabce1adec483439a9d409f8dc7f4e928b49d9ed8aa746b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/32-otp-input/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "7f5fcb3a3683d520b391d192f703644faf11ff07",
+      "sha256": "f8df104d6949f0a4a9ed07fa5a295c8a6e9225caf2f4ef07e8fbfbd30234d91b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/32-otp-input/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "89984cf2c8dbdb94f472e5cb08e7e6427d57be01",
+      "sha256": "eedc16ccc2305f572f54f8e6672bbdadf92b402ce84a671f8a6264b5881d9622"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/32-otp-input/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8997625b2b6516f85b2a464f8311b5032b28fd62",
+      "sha256": "dc2507211ed61bae43c13c8d559f9a95053a810431e5bf21e1a3c9434ff059dd"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/33-editor/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "650d3e763dc7b9260d02980468b7acf9b72fefe7",
+      "sha256": "fbd0d981c8d6e8c38b1c21c2aad9cca2370120c93c9332e18d040645f04f0067"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/33-editor/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "f8e1b5154ee6e84e3743e7de897094d8ada822fd",
+      "sha256": "563d0f4f18722b61fc9dca1fe6a2cd03038d5756653b501882d017fc4b569026"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/33-editor/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b3aaac69330d21033542f169b4daf154c94f2c99",
+      "sha256": "15cf9e5701390a07fe1c3912b4f211904b26d1e42fb182c758422d9ac93ece5e"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/34-editor-diff/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "e0589790083dea72dfc31ac1552c76d3bbca0c05",
+      "sha256": "c55ab357d06f883a9fda5405d24d9822291f4b697eded2f04b4ecea8706ee1f3"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/34-editor-diff/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "cd86761ae8fe876ce5bf47e75686f4cb3d8c410d",
+      "sha256": "cf079f3ac123ac74d57c18735404a27d737d7a0f4654174bbe6617d53d765227"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/34-editor-diff/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "9c5cacc2d7969270f596fe3a24bbaa7e8b1a05f3",
+      "sha256": "23a2cb4ef1ad63a43fab07bbf9e138336f6ef94d57035eb171d6c9c31fd78a66"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/35-form/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "1e6087dd6fb3f2d5bd2a4a6b0f7f202df2c76144",
+      "sha256": "23a6675bc2c8f424fa167073b5a8daf84bad4146afa738012d64ffd01ecfb804"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/35-form/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "0b17d4bcaed725d57671b7a2841bfc3551f36b75",
+      "sha256": "9a94678c70ef40910123d20c2db05c84d6b5264828f2d607f9c66cb7e095187d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/35-form/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "1c3e7ba79b539eda86fbc2f4f7c0f15e054c6ae1",
+      "sha256": "c4951ffa601f095fb1752d9c06a8e5ccfd3488c481e5baada98b106a57427d86"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/36-questionnaire/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "75bc041d0e9be7e34cbcc61506644a62cc2bd753",
+      "sha256": "5998c249b2bf647d8b1a3379d83f11f465ceb1ed2d74ded84982ef26f408e8f1"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/36-questionnaire/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "4cd84fc0b04244db4fcc45d3e3a2991e48b5cff5",
+      "sha256": "6de9e4d846d255b42d02a6081efb6fdb135131c676b1f85fb728beb30c5aa8bb"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/36-questionnaire/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a1f9c90c90faae3ddf171f6d40b1a5cb435b0c1c",
+      "sha256": "069e1a1eadf07a6256de93ea27c35db188aa521b3f7e47ea659c7224627b1990"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/37-calendar/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "fc075165ddd5e8b1e8fe4940d2ed70cc4808e104",
+      "sha256": "9fd42375e635b898e8c5ae0b43fbcc009dc9fac6bc30ddef4764fb7da7bfa33a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/37-calendar/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "889db78538f3c1de351109d36f626fcb2a51b31e",
+      "sha256": "0fda244827c1890e33038b96c65b63d9bbae2a8a1d03a0b77fd1402b4e3d0e0c"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/37-calendar/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "bd7772db0a846c8be47563a5fd06cb1eeed99b8e",
+      "sha256": "96bd1b455e71617f2c49eda921b85c43fe04e921fab6bdb4cfa6a856ea9c725f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/38-date-picker/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "af461957f55ec6d7b7fae7463d7c9432de54bfb1",
+      "sha256": "3f74fce603915df31466324b5b3fd9a981cbaef03f4dbf33024e0cd9ca35c219"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/38-date-picker/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a14ec919c13bc0f36c36cd1cdde1808bb1632222",
+      "sha256": "6f6e8f90d85894ddfb6823221f5ccf4e813d9b7f48ca86fdf80eb2b2e69c7001"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/38-date-picker/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "21e92fb8779ccb4cbb0e931a39ab8bdddadd96fd",
+      "sha256": "9853ea48e2462241dfab274a08f6ef501ecef9134f55bbdff1233f50e0bc2096"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/39-time-field/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "fc3b1bd0dfac31e93ccd5d1d1eeb57f342e2dd84",
+      "sha256": "67277019b8e8bf8278236571cfc97e597874b204bf7a68430d6866cf63958370"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/39-time-field/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "923bef699727056544eaaf44e2a885f9f78cd8cf",
+      "sha256": "9ca9d0aa3c91402911e7db4d3d3f0a55fa65f1b2f643e64f54639842275596f1"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/39-time-field/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a5e6a3e498d6307f5d3c7cc8717802564d975554",
+      "sha256": "19a00354f263c6fc5b31aba6fd28f436ae79b5410cc4326be62ed3a53d18fe78"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/40-color-picker/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ae7a433d3ceda9bf7e29d903e454286473d870d5",
+      "sha256": "78773bba0c8fe4de12d032e71f8e6502ba0608b717273c8ffec734de52fa377b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/40-color-picker/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "cd932f3e4e62d8dd30f7f72b0a3245fab570e055",
+      "sha256": "260797cfb4e9ae395bd4c488a6198855c3155a305d46b7476e8b0163474d8bfb"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/40-color-picker/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3000ef9ad4ed215e18cacca457bfd5db19391b21",
+      "sha256": "b33ac67abe1f16564247d14346889792e7978ed5742c3bb29e3f33572680e6e4"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/41-color-select/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "1d28d3bb5cba77295762b5662ffe2e6af0060e81",
+      "sha256": "35ce9ae1d2e481b2884f59c65bf8da2a2ea3399057f350889d9a530dfd12094d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/41-color-select/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "6a8aa0018deb123b1953d7d1b2d002729fabf286",
+      "sha256": "730597d1876036e29b4fc48d322f21cdfad3cfffdb079fdf7dede63df8068652"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/41-color-select/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "da9dc2df83885afdddb896838dcc6c7275973db4",
+      "sha256": "56ad9ed1dcada7089edadd30834b75e866016a49aeee501b97ab6e2eadb52c01"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/42-speech/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "999bdb2e414bdd3376fb28aedbbfc88925e81d53",
+      "sha256": "f88909908a1976982f2d378c9e318e72ebe97225c117f5fb9387f3b3f4047b00"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/42-speech/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "7df6f0707f743b8509354b2876c8aba8cc6ed033",
+      "sha256": "87adc1decd60bef6041169a734897926efbe0f299c0d5da820c3b614d73d96a7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/42-speech/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "5dd0bf7bfec9b84fb5d0adcfd228e3750be47c83",
+      "sha256": "cc447468fc1b19ef1299b0a7bebeaf52d4ab93b890bfd1739ec97fc272edabf8"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/43-speech-button/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "1b02b9d0f9dadf8b2d210425e4b2bb1aa9873a99",
+      "sha256": "39b28f0e73961dcf352ac60b8d137a23e26e3b8f6fb471f26d1ed6374bb6b522"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/43-speech-button/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "afdf363cdeaf9a268b61425dc86003842a868f83",
+      "sha256": "46ffe065669354f2bc4cc028224effbf6ac99cebc140b9f74534102103ea99f3"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/43-speech-button/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "470f5a6ef25c0c67a8f987f562638044356e5213",
+      "sha256": "2b8bdd14f8029ab659faad7b42aca893412155c606e008bec9446212034d473a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/44-speech-indicator/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "55eaa0bdaca3ad0e6457d3022c6c967b96d5d58a",
+      "sha256": "f5d7505ce75d4d6bba614f37300f71a0cae31f1a42b6759ca5d5cd4e39855196"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/44-speech-indicator/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "eb6c2f3c9d99bdb46fee25599e667d715aba74a0",
+      "sha256": "9352bb4fa23a9c8a07bcd6a5b5a739820e2c14c50e7ab5e6cc0e57fb438d4ab2"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/44-speech-indicator/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ad4d0de7943babab2c9c91c0f06e5e97d0800184",
+      "sha256": "ed6630f93c7530f01a85aa129622b6359455a29fd2b104fed1a66ce5b009cdff"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/45-speech-waveform/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "640544d93cfb4a5e55ed063b0af1145176d74671",
+      "sha256": "df3599d235b21611e74b6e01e0f8a97c2861ca865023c2fcd9b5de97dc8eb450"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/45-speech-waveform/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "bfd81d86eb3cf8f590ee9a070a4caec518371ce0",
+      "sha256": "bec2f82e7e912e3be65db15ec33d5d07436f94e2fc46e9bc660c8c2fdac1b2e1"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/45-speech-waveform/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "97f6f0124d44c5fc5a9809385ce0525c021841c4",
+      "sha256": "ccbd970489183309edbb16452aa77523c825bbd4a6c671c76083514d0f11f0dd"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/46-clipboard/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "94aa149a4e8aa61b137ef0691b58745db887f108",
+      "sha256": "64c0e163ed853a3a7b10366ae9a06fdb420f0e36117475affaed080ab33ee444"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/46-clipboard/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "9e3e1add68b6b9847b6f71584fcdb4e809e19679",
+      "sha256": "deebd649830eeb415090c6f135d79854728f9737ef49889ffd3d16c7d9cd2c7f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/46-clipboard/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a7bc2d9dbc64248c16144d664cbfa815c415218a",
+      "sha256": "5e63bdb11c6990cab6cdb057e5cf29641f59a72e79861161781e482ee68103de"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/47-label/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "6cbf27c1e60e6d08c65e7041ec596dc643e5c141",
+      "sha256": "753ca0dc30bf233a326d634e932bc34d908bc1b13ca5f79e1301d398f1da0c9b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/47-label/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2912b4becfaed42af6f7ed69d430ece11e971889",
+      "sha256": "bbebc2730908e753dad0b7e2a6ec57291fdab7318c4290fd5add4cab89149f91"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/47-label/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "44d3ed5459a6dc31ded0ea489ee7e6e2c51384a8",
+      "sha256": "ff3ab8d309df16dfe958c83868622004749d6c60cc9bc93f8adb070d4f392053"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/48-text/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "5ebd18e0c09fd26958817aafaa4d31487460abc0",
+      "sha256": "48af03262d939fac07c0cf1a557f7c62502d412cc05fe4739305fb08698e9f54"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/48-text/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "22d86312275e9b64d054148b58170c620325c096",
+      "sha256": "d82d95784260804d4d269dff23e070423ee7670f0f1d479fa159edaa1e2fce37"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/48-text/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "6efd638cf6c9a03308045648818f6bdef6365c1f",
+      "sha256": "002d80493c3505555efe9057e2208dd678ea90c6c4b8d361d6910ff7544dcb1c"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/49-link/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "d4226cca1ed1d8c85a76e0d9235f92a050de6aef",
+      "sha256": "7fe3ba7304c0565da29460dabaa596b71aa97f14c931441e266030ede0447d8d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/49-link/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "9da30836078c853ff72c8dc31093806cf2c5dfe8",
+      "sha256": "22c35784e6643776f295a801b45b3f9979533546405cafd9bab6d6e2cbdcfe83"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/49-link/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "dd4a914379162dc737e874733e2dfccdcb32a519",
+      "sha256": "430fdd35332f74b84094b98d15d40dec14e45f668316151642b5fd65ad91d385"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/50-description-list/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "49ecbba4fb452a931c347391d5a4a118f8fc7081",
+      "sha256": "3b7c17e74fbb90e290436c4169207b68f97f90b292390ac6910cc5423154565f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/50-description-list/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "18331417d19d097b1cb237c16c095caead1d2b78",
+      "sha256": "e931eedbd81520fe20c43b4c83e8dc9150f62982696e089dc4e91496c3d3a151"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/50-description-list/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c2120e239096007cf43b2fa4fc86f41f5ad761ca",
+      "sha256": "436d473d9bc253f55f76c77f576ffdf79076411f378c79a88ee5320c87b23bf3"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/51-live-region/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a9da1862337482220294a14f8e57e70fc008f071",
+      "sha256": "fed71c3324e7c44d7c2b9d6df8038389978d77c253fb191fcfa1036b4d8abed7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/51-live-region/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "55be89355d44c68f5f64d3ad1e7196cde1eacb2f",
+      "sha256": "e58c51c46aa0853ba4a236fee5b79dc737d6c8511f536b168a1428a14340c767"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/51-live-region/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "e139e0202ffac66aa3c2590755391fcd992108cd",
+      "sha256": "ed5f9ab812968827f4c817861419b007f867399d69fb3b74cacd70896f41ed9d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/52-accordion/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "d7350ec5d34fb2588dbdcbace29286cc1a51f1a2",
+      "sha256": "06ca0ae6aafa60a5572cf15750a95b6d24f6728c60b67a956fe6fe0d0bac5a58"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/52-accordion/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "02de491a1d4997fc7a485cf16ecda5d901c75fa0",
+      "sha256": "b0f9556b32a6096df3050cbbc7eb8bb45079441e710a7b61069609fc57cb284f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/52-accordion/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ad26d1be6c5e3f6bc417d129f4a097685b56f300",
+      "sha256": "2ccda1182333f21e42fb25a93549858066b770718d5090494d44f17de64df8fe"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/53-breadcrumb/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c64afce90ce2a599a597ad627d6a792956e4a6fc",
+      "sha256": "3d44aa837096bd8b13d6357797602473f31220bba8f26420ca9c9887d900e33a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/53-breadcrumb/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "26e5fb451230df2f2acc588bda1ddf4c96483b09",
+      "sha256": "0e1122df18de97fc4aed9002373e25b2589372ddbdbcf54c3be434ea847e56fd"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/53-breadcrumb/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "d39050ae287af67b77ec066e0e53c360cd57a857",
+      "sha256": "2712e058cf78506213cb4def7380f938c4efd2452d7a1bd52e91f63014525db3"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/54-collapsible/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "aa410586f614b267a158604c876ecdc0d7c5ec22",
+      "sha256": "9e34428913756d7c97593f50de6494f1aba6e479b4359140867db769f9596ae7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/54-collapsible/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "528825aa18af5d197aa72fc19fd077b007c3f5d6",
+      "sha256": "2e9287a1ed9b960b573112525452732c8a5fe15b29adf7a31bf78b07c32027b5"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/54-collapsible/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "88ff7cf5880d49d2138c27f48b41ad453a2dd7a1",
+      "sha256": "81c9c14192c6b5e6683bdcd170202c962758d7ddca43fcbe282b1570850e4e09"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/55-dock/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "dca264a6aa411b0a0b0667d7543b02d96bbbf688",
+      "sha256": "693aa7ba867bb2f99f6885722470bfb7926dd5379b457b8d0e8912c893a6a675"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/55-dock/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "02823332cd011c27f6d10f489db23dbf1f430622",
+      "sha256": "e46d4011dfe949c7b7f09ed0c8236e356dcfcb56025bd8f08421c429a063b120"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/55-dock/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "34b600bd4b189d85d4676d0ca166db9fb1b47e36",
+      "sha256": "96d0a674d6a5d7a9b77f8d88ae5e162f7dead422b0cadf41f1f265787ba784bb"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/56-grid-layout/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "831c0b0f9c0c82eedcef948d21cd5c00605a3da1",
+      "sha256": "3734a881c7df8b9a9890682a8cedf2539a8bec1d86700f592c32b19b482b76dd"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/56-grid-layout/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3d9033ae52a4049feff43487e90c36e0d1a9b64f",
+      "sha256": "baf745f1f906a5d5c4c97925bb7ccb88ec0a8cc9ed1d51810484cb103b464cf4"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/56-grid-layout/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "de82607ca76f4f0537c40ed7d7a5fa848f38eecf",
+      "sha256": "65747a3e0b6aefc29fa6bada65d9e4486c1510c293cd9c454d46e03024d65950"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/57-group-box/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "6df1cda690320b75e6deae36b9ea51f552205422",
+      "sha256": "6e1af12431d60971f8c5929809c0188abf4c508b58cfdf06337098274e69796d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/57-group-box/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b7e753fe1c43dd7a74f582e92c26ddf5dfa259c8",
+      "sha256": "415e6ff38cdfe8082c0fae07648347743cb7313a0cd52a332ba61324a99626a7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/57-group-box/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ab55baf9867cf3dbc5312dbb4625521d57450c7f",
+      "sha256": "c03eba6a2db247144034402778b71033c8441610d532643a11f69ea6746b7ff8"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/58-layout-direction/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "4a737ec6b49a6ed8ae3ac5ef7f6e647be91cf4b9",
+      "sha256": "ee6985b5c035f071525d10ddb092df4c1519c33ae1f84a87b2b79a30023e46d6"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/58-layout-direction/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2308dfda9215741cdb4b86627198a6fe53ea76f9",
+      "sha256": "88bf8ef31915fb9dcd10e9eb358656d1af39177b650c6c60a53f35e958f5ea4a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/58-layout-direction/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3883171bab74af77687e63ea836037daa9545302",
+      "sha256": "1cb043e9d76f8b62bfc1163690ca26cb142c705e13051f79a6cf6ac962ed7ee5"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/59-list/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2b7c465d12b80e946fcda91fd1a191d5f885939f",
+      "sha256": "af2144c5f608479a6e9611e7bb1333bd4d1e735df3d422635eb24fab7dfac1bf"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/59-list/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "53141223b7df49a5feacc91d622483a613cedc9a",
+      "sha256": "6e8c01c31eaf193593b3ca679a058d9b0bcb1ff6f3b24f7fa58a40286eec6343"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/59-list/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "d6f95d092ab397ce1a632888d4b1fe7d656ca281",
+      "sha256": "2bb11ae78562aca502e5034ab854fc1f3d2f504e7b951b7a4096cbf8d3c8cd31"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/60-virtual-list/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "876b07b7afc9e6ea8b2f9353d8e36fa6f2de7c32",
+      "sha256": "444a64e5222c15d43dc5d8e60613a485dd54a04ba9780173a53d31d2c3428112"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/60-virtual-list/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "61bad6f40447413d6216455aa11d9551253fef25",
+      "sha256": "15df02ee2cceb0bf482eb0aee3e269ef62fc6b786db6460d6417f00149efd1a6"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/60-virtual-list/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "532b6d2ad41e4b64e9098f5c63532a8660545ad2",
+      "sha256": "b78896689d1f381cebbde3ee5e74c3551c81627284adda9fe7a5361d58598ee1"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/61-resizable/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "130814e625803e78e52a514bfd98ad739fe15b86",
+      "sha256": "91ee7f1b245a39cdd0c5a86e6498888d913c4eef0dfa7e096560b6d7fbb20258"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/61-resizable/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2bb42f7743125cd75c07babd1dd40b9dfcc7c25e",
+      "sha256": "fe505fe956360f0d14b496c8a587c900aa2564cb230f60544597f60873fc9687"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/61-resizable/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "40826b22f94c5fc059a1e6a554e2ff181b0c8931",
+      "sha256": "55f50baf7ef1b45c57daae645abe9620add05977c05bbd9f0f8f09731db0b92c"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/62-reveal-tab-focus/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3d46d41cc531fcb59c169261090dbbe84ede6499",
+      "sha256": "9060d97ebf1939b92c1d1308ff8c4e025adf8a5fb2c8e5ac13e67573f00987f9"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/62-reveal-tab-focus/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "5be8cdc5aa23b75b3d05e1fc31e347c089d04782",
+      "sha256": "99cbd78af3ce48b02d9b72b40df2f443d26a11211404116b58b1a4c529722488"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/62-reveal-tab-focus/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2a10e04adc0b89257793dd4a48d031cf5fe67ba6",
+      "sha256": "c449a1ab230f6563d58009947f69352f7c374fe1f074448e9bbcaaf246a260a7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/63-scrollbar/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "65c609af7349f7748d3a9babfe83c1f1dfc80c2a",
+      "sha256": "552cb2c2403fb04b71de34da7f92c5bdd82b01e9f574e5d5be8868372d92697f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/63-scrollbar/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3a2f507a667b5cb35da80a2078fc468c844752a3",
+      "sha256": "5f887b3c232e92fdce96bc0949a0d3442910c8d5f9a7839883b86a5a5ce50442"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/63-scrollbar/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "025c084cf130a05a36bd94978b7d82c5bf64a316",
+      "sha256": "e2c40f6d7fb76e3b6d5df7c601137f246b63afa521130842c575fba4017721dc"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/64-separator/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "52f55b30ecc7c9cdc51f9bf95392d3e286873c7e",
+      "sha256": "6e755740113a0dfdb45672a99c052580059d8dfc610e72e3977e2bba85ce1d89"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/64-separator/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "641e0fbf49f48bb653ccbbb9c69c0ea222d1d186",
+      "sha256": "e81b79f1748bd50ba48153fc57e6b8370dac2e35e93775e8fb608d1752a84203"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/64-separator/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c8350e4a2ddc2e1461c6b8f504fc20bbbd8af12a",
+      "sha256": "4b5d51823a6ba0c3cc723e3857a8c9e39132d3a0c67e545f946c08e365c0eedb"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/65-sidebar/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b6cdb1335996198c01ca3be78e6758335174ea71",
+      "sha256": "e67d5f8a35dc6052385b151e64e4b8299b1760525c555b9f20e0cba894ff78b4"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/65-sidebar/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "d4e9cfcf77c30c896002f760d3fc72b3529aa0c4",
+      "sha256": "b946f4fb204fb162c015988c319d7c1217b49af650bb82a3a1e64d72700e34f7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/65-sidebar/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ddba231093f1240868fa73a82fb46ce82eb6a951",
+      "sha256": "1e3f781f866c1a2122c54cf8e21cd9db6daaa5a91d3b1565219ec4e0bf4df268"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/66-status-bar/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "df44429cbad8054f95efdd29615189fa72578576",
+      "sha256": "e36c0b1b570915740870e53df683037b603d5b45fa17c25cf5d3604c3635a116"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/66-status-bar/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "0cc8f68e9e3e31fcec73033b5607d9f00bd165fe",
+      "sha256": "31c597a419c4dd56b968f446c533c6f5bd7ce3577945d78f541f4dc699e10f2b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/66-status-bar/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ab7b41e403a46407646117373ddfd8ad8103879d",
+      "sha256": "68d0a9aa5e57946ae5186682ea2d11100e363f6e0a3a73631ae1ab130f67df2f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/67-table/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "e859cf7a267abbe64b34c9e7fe810da87d437a28",
+      "sha256": "599afae11e11a6bba3ff204badb3798e59aed8944c1296707478847551062638"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/67-table/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a04e55ee14557aa12ddff97d281ee55ff0e180a6",
+      "sha256": "571ec24b5e4350aaed62c3e59ddae910df94ed88efdb17b87b29b22b5b473eff"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/67-table/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "43dcdca4b7baa34a7e62f85ab7be1d2cfcdf0ef8",
+      "sha256": "dbc35b518e5f5ca67c345ad3196aa6ebaee398c10e3b1e152eca7748463ba3b1"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/68-data-table/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "4eaddce2b704dae0524fa4855763560ef52b70a4",
+      "sha256": "0bdbc433e03eacc12499522d0b6704548ac6b36bc88deecee6b716d1a03081d2"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/68-data-table/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "4c24f5d0239185863ec8d20a197f4aaa140ff5dc",
+      "sha256": "3f82ef6045f4c0d827511fe66bb023ad7f8f44f1012d9e77688d4b768a378010"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/68-data-table/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a4c92216076c00008e846f4c66e140bf652dad36",
+      "sha256": "dc2422f08aeea7ac7fbbbae1835fffc13b2b8a4fd546eaf493fe19bf4fb83a35"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/69-tabs/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "1be53523d75f236a08db9baf9fe071ac734bd3eb",
+      "sha256": "807bc2dce1fe2b61663ebeb19ee3438d633635bc67386c594ad1d24edd47c60e"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/69-tabs/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "4c049addf86c4aaef00405af0fae395a51c5b8f8",
+      "sha256": "59815d5b1a515b9c4d2edbefcd1342a89359c2faadadb72d3c616f370bc9ae5f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/69-tabs/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ead9db3988d1be9920e1fbb3d0a710b8cac2dd5b",
+      "sha256": "fab725686dbb3e6f318bcedd8dbbd336b6d23c38664be205cebfcb27ee5436c0"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/70-tree/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "db183b2201f7346bbd77e2bd86222f98dcee952b",
+      "sha256": "bbb47c0a6e2ba4dfe8459fd9dd0602d5f7e13ae9ff3c5b302f10bbcbe7bf018d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/70-tree/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "e9e7001464041898975d36f241b0ab6d6b27ca80",
+      "sha256": "a50b56478c71c6cd17c1074eb905f6842ebc107ab7cddfeb6468bb2e26c30b02"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/70-tree/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3fc0cc7f88aec1dd2ea1e7a32101de3809d47897",
+      "sha256": "639f0f9be036e3bf4ff5bdc5288d57c6a0ed7dea24590065d61df6b5db48062a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/71-title-bar/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "aa0af1a09b6233cbea3db355dfd7dee7e33b9c9a",
+      "sha256": "a672b7bd27f7ca55eb0dba8dde4f61f9885800bc388fe19908f71994b5340df1"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/71-title-bar/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a22cfc9279be1b5b14a30131ba67a06413c4b3b4",
+      "sha256": "db659d26998e67681d4905a83cdbee4d3ee0c4db8663d4e0578678f0c7f4e58b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/71-title-bar/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "0c740e8c7f21a69606f6a1b7dab26981a222a825",
+      "sha256": "b61d7ade177a171dbc30f18ca7d55c7fe819c323659558d18cb1886629ece9a9"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/72-window-border/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3f0c9e561285f0be15f4b07905318ee026f0181e",
+      "sha256": "4937f8d9bb2dd16b7a6206d3de3db84f4948fe5458a978ece539acb2174ee69f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/72-window-border/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "864f7b4a742683057348a84e7e1f95019b8b696b",
+      "sha256": "05562863fb5748770c1e42c777333364f4b0a3da937faa7a5eb8822480931c94"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/72-window-border/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "edf12c81faa49e06b92c48fd77a3525db48f8a6d",
+      "sha256": "3e0d31a686f97b24c52f78a800c0d90429c54a68cf3745c641f9c48a31b83221"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/73-navigation-stack/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "0d7e16b744487fc6a137cad996d898ab3d09ccf3",
+      "sha256": "00a74cc01236c68c66542dd39554925b420fcc920244bf167abe6a3e5ea1edef"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/73-navigation-stack/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "18a8f5c04ffef40d4b451fba209b082718e8ff98",
+      "sha256": "4d90a31fd9a7590a77381df6407a37100561b584fa0e675b2e7a6b7accc4cd04"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/73-navigation-stack/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "9e5473e17b5cfb6fca5e0f92c00af2aa5281046a",
+      "sha256": "fd84a324e62f664672256264cf12962edf0573aad8e067000ffc06e4841e82ea"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/74-scroll/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "05ea752c8873c1db15c26d0598bc8972e8fb2d42",
+      "sha256": "0e00f499c12cfc1523e0377dda7480627f13eb858b4857b78d8745c97e956d59"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/74-scroll/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "4a17263e5d9a0b9419bd24f76671979113b826ff",
+      "sha256": "18edb2f5690d00b955753e0105ebfff62afd023be9f529dcc652948e0cfee3ed"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/74-scroll/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "0fbac2eb0c15777c1b3cded46c23e914db093930",
+      "sha256": "ef1cd5a9ad5b81789507f7436b267b729fef3f1af819fbb832671304a4055e11"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/75-alert/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ff62bbc1fc5bf0d7792b35d0b87f61052bcb7eb4",
+      "sha256": "ba71dab912d042733e55b4efdf87babc40a5dc8ea1d8ee5b7b76fd985f06ab69"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/75-alert/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "31dda78ce04b727b1dc04f363b24f65c6645172e",
+      "sha256": "fab3e5f9af5d08b4ed46c3bcef6e8684073c68d04a4da7ffd819bfe628f27980"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/75-alert/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a7927c8fb4bbb11d05100e6b39b1762997efa9b4",
+      "sha256": "f644a5f6fa428bc041d645930503a57c3d7d7e2f041f3d69a84685f6c636d998"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/76-alert-dialog/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "97e047869563ea82823495b154f21f8d5e5dda09",
+      "sha256": "0d74f11ffb9a470b40c89419c0bac4ef0b6ff1a19da379538809be2d862bbd42"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/76-alert-dialog/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "76a4142633838c962c8016a89f45e2b33a61895f",
+      "sha256": "fc01388778b6148207141a157ac8b07248d811a5c9a85df1e2a1104b797f4d09"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/76-alert-dialog/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8ea1e9be97efcac5ff96d5ae96f9c13faaf64346",
+      "sha256": "238784a92f9c60bcf3874c6a96cd66bfecb2a5dd6d9700dce8459a9f19ff0c2b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/77-attachment/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c97bf824a47949fd83b971f923946ad31453677c",
+      "sha256": "f113f64e6902af67dde001fa6397c0da38efada4850afadadbee7e891e825fa7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/77-attachment/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8c2ac05fb5f53a786070430280f0a188819c805e",
+      "sha256": "f36a725c7817b4c39e29b2e0ed657892b5565cceacec4182326ea6391e66ceb7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/77-attachment/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "48049180fba526f4ebb29dc6be15fc2ecb31c72f",
+      "sha256": "196b9c2329cd13627647d37bee77ca5db0a0550c109d1cf176fc76d30af89b4f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/78-bubble/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3f58686fe89c11677df80eb129f990f00f03bef1",
+      "sha256": "0e620654742e5bc7f7270547a305e7fb1ce854bc469feb2bc9c3cc16a9c27f1b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/78-bubble/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "25fda5e19c43dc0f407ad2f263bcd3ff3d109206",
+      "sha256": "72f63409645431603b56ba958d9402af8e0bf144336e7789c2274d79c9ac2d81"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/78-bubble/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "098139bbc8a58cc1e02e4ae510c6c3b5dda8e83e",
+      "sha256": "6691db200d64e32700fab1697797e007f488f1cf1b241fea75c65d46c95664f0"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/79-dialog/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "864b0376428f0b9229fb3da2a046ead225bb2927",
+      "sha256": "178a0b81c6197546f76bec914a8e4339def6e043ea84f1d577361c9de1ed2a49"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/79-dialog/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "940478ed557a3b179749cfac4064422e3e244f9d",
+      "sha256": "3c1ea331ac4f0b6c9f87ff072c83130cfe422bdb2efefc3138f4957be065b07e"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/79-dialog/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "067a59a1b2b9be3ef149ad99555d0efbf8ee1972",
+      "sha256": "eafd4e56d9fc98494e42007ffcc9bd2c9282f23e716c3fcd26c4534c5c6fa619"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/80-diff/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "0535ed4da0ddf21ef4d7c75f19b122e26d195d37",
+      "sha256": "17ede2b608a1f568e5aad2408312d442eb7a5acc9aac6e56173486b90e214978"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/80-diff/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "ae0a1874a6d105106085d63a6e5e6d946a282ee2",
+      "sha256": "5ed6bc8493a18c3211a4f5ae87fb91a26d115b89b8cd8b4f382705c1e5f9f6a2"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/80-diff/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "62ec524402212088325e4b1f983fdc102e38a5e3",
+      "sha256": "8792a9ea5d10a37ee1f01dfc1714e40bf81fdb3817cfa7248c09d9a4883ff40e"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/81-hover-card/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "0b454c9d06ddbcaa08529603bb7695795c02a2e8",
+      "sha256": "46e941375ac96861c655b8bfff3b705793b41af44205d20a74487e140e66271d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/81-hover-card/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c1631341f7b15f2f1c025c34e96222c2c4018657",
+      "sha256": "789d225525293c2b1b5a39c3b716530e0437c756baecf575a4d970a958f73a6c"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/81-hover-card/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "10e4b2f42adfdab2cedf59661fd22933044eb365",
+      "sha256": "970a57f36cde9134e5c039c9ed106f1f31221115546a30c87614fb85f6105efe"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/82-message/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "9720fd49e44dd195dbcd339e1e73f9f24236cf60",
+      "sha256": "09e65f62ec83886a29a87c1790582676d7c53ac7ece2d9f735870b905b2dc695"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/82-message/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3da3de00022795c1b6a0044ecd690f4be1de4b5c",
+      "sha256": "096668e6c1f4b934708a06676fba19d34c1d8c6b905b5079b49778b0024c4b37"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/82-message/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b4bb0e7136a02a7f024d3056d555afd20d28db07",
+      "sha256": "04b40a46991564c4d1a2c9de4b9720b6f46ac7e5b9ca7c036c89f30deb5b48ef"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/83-message-scroller/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "fefe0e8952e85c810514450278932c1632a40464",
+      "sha256": "b9a846e0f214db9a63eae20b1e47303f40a7bf97f6f7a6d5ff7506be5a5d124a"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/83-message-scroller/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "377b2dd827b896ccd7d28c4af5be82e8bf19f437",
+      "sha256": "74b5a16381948b90d36e74e84323f30016102acbfaaf027564ccac43b7ce5b51"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/83-message-scroller/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "28f6a058bf5255dcd41df9f742b5d44deb41707d",
+      "sha256": "250caa6275e1cea5fdeaa7c975389f08950c590c7c12147e0566237b6b061996"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/84-notification/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "0ad78811b3aae6425a6eea5e016a5970ad09af68",
+      "sha256": "1bf8649fc34cd736dc97cfda5a00e8e2e10e9677402bb4a81f4bea2fca4aa18c"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/84-notification/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "3ee480833f17123596da5e6f8ab52513de743983",
+      "sha256": "9ddf84ac10db4e17e509670d200d3cdea00d59ee5a213101b148e03cb48b6275"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/84-notification/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c0908a340b64178855c0fddfa1b83994cce60425",
+      "sha256": "295daac3c15a163a47ef1680c702164fd57966ab17832c32dcb72c1d0e52064b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/85-popover/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "614be12d289ad76e32c02fda6cd79ff718aac160",
+      "sha256": "3fb8baaa04b154718d6c0079d178ce7b12046f25e607042b685b74057854e3f5"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/85-popover/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "639090d2b29c142bc94d055abe080a4a5313cb61",
+      "sha256": "21501f63246aeef924582fea49212c0303c3f13245a02e6ee9b0fee9207cb21b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/85-popover/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "9d57129671140b67a52ad78d0b64888b66c465f1",
+      "sha256": "a046ec14acccb5c080f35fac2b4faea405f5a7bd8cb19325141da4bcfe2d0bd1"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/86-progress/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "36dea4d33983afefb5fc9e2cc9e0417e24e9e1ee",
+      "sha256": "6d3d8e7b5e6106360ec7ff959e2ba43f8209cf82d7db62c0f945aa90d8a284cd"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/86-progress/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "077639cc665d0851722df854592e3b525cd83bfc",
+      "sha256": "708def563d5786438d5c462bf9a12a4ed05bbbb8851362b2dfd6c2e591669a7e"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/86-progress/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "fd5516261428c346c833cfaf460e5e75848cfeb8",
+      "sha256": "461c017c32a6e05f31fca39cf60f0ea2a3c87516ba7e42d2212e436df34d911e"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/87-sheet/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "411ddcc51fdae0d14a9ca30633a0b2e2c6b10c4d",
+      "sha256": "07e54c994bdff36cd16a81bb8ccfd91d76a8eabb4575286459e6d39c2a04cbea"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/87-sheet/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "540f04dceb996e8e528765dd980ca2238a1b3f08",
+      "sha256": "703f40fa446a76a24d460768b884c3f343924097d0308ca236e68d5310b6ff1f"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/87-sheet/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "63f936fbe9b3fc483d05b661f764b8be1cf9a207",
+      "sha256": "c8366280d6713c81977269d3d9c882326d51d55a2d967d3fbd73b539d8cb89dd"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/88-shimmer/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "7fb2d62a7bfd4a22074a93fc7bdee48522f5e407",
+      "sha256": "6ab5bc12c15e5578bb50bcd2457813558c77ce9d3673045436941bb5cbc64543"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/88-shimmer/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "53064509a25b8daca7932897094c92d824a0f9ae",
+      "sha256": "1056af2226ccea5d64aa19bd25159b8d83c3d1aded2b066cfaeba965f632658e"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/88-shimmer/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "fceb90362964e5d19f44477dca83022146add617",
+      "sha256": "62f546907c95bb4748c3f37cd1310c6b492d3a048b6d2ad5362cbb2cc3756edf"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/89-skeleton/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "80f3958c654bc2c9faad4e217a84ed8c4ea177c4",
+      "sha256": "071b93391b36eef8b74e48299f9240c8a973e458583b20f97a809a3dc9e14e78"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/89-skeleton/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2bb555a32df6540434bc0348793ca8f4d444b436",
+      "sha256": "a7ecf1936421abcf178345c2eaf34e1ace46af2cabfbb8b00ad468518c8e4050"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/89-skeleton/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "27cf4604100ec7cf9e4a192cd799de72288fed10",
+      "sha256": "98f2868ba4d035e60e7354982bf94b93d32ed34accd45b9c4a45aa43b4136eb0"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/90-spinner/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c20a80f1a8cbf0a3d56d8d41f2b8efc86b7fafdf",
+      "sha256": "723a72a79636a2fc5ced9ced4521962edbef218578c95ab13a5d62e40438ece3"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/90-spinner/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "96a94f685e9f113f556a3a80955f94cb1169b4c9",
+      "sha256": "2c97608b6c46fafeca328accb90408d9410429e08373d1fb7ecd8464c65e430e"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/90-spinner/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "5a8ff95889ffdd2578b3350e725871bdf9fb8eee",
+      "sha256": "02e0643adddc84bfe5845bb025e2f2f46ab08f7993c7fdac125e527d03bbf1cf"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/91-tooltip/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "73bc1f23d4a0d160975c0617c906a8d75352ca73",
+      "sha256": "18fd1ca07d11e549f0f8808d44a7c0aea9765e4031d38d8579637ca78b5b92a9"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/91-tooltip/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2ba9b6d42c45f4aa12c51e34534e23bc84c5950c",
+      "sha256": "d77c29ffa68c9b5e29e2e9301d2fbcd3c214132029cf0f9f2504e2075a68cbf8"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/91-tooltip/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "efbd917c5eed60ba927e03c6e26ee2d3248bbe6c",
+      "sha256": "09c132363b173703cadd80dd98c5c8d9a95de5b73862463e51656c78d4dbe5e8"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/92-empty/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "be3caad24739a6074b63198b1d9595111ab7be7b",
+      "sha256": "8258ebd8ab41784d383dc1012ca72674b50aefcd156031d1b76cce8d94b265f7"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/92-empty/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c376c36586e35a6e753d51b0f817e5cfa979c3b6",
+      "sha256": "c0cc706eca0455750634406fc3785b98ee7178437cea9de2b5c6ae7117434669"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/92-empty/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "053ccdec672e782136bd5c7f9972b8499d72ab16",
+      "sha256": "8c35a2bf5ea8bf32737e4f555f57ffa9e5097043dfddc7fff8a071e11ac780d9"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/93-popup/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "31121f76c642eb9bfa4995cfd21989b680ebf5cb",
+      "sha256": "cae22a5009f20a3cddf274bb0fde4c510803a225816baa0db307a772538ccd17"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/93-popup/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "8cb354764013d85a5bc294a4b7d61e1f3a0ddeff",
+      "sha256": "a70799d854e329e461e9ee77570bd370304dbc3fdce21a84c1149624516fe3ef"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/93-popup/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "5059df47344c132fd3147c0d619801bdffca6d06",
+      "sha256": "66395f366b2434c61684c93fbe25f6546ddb6d135a0ae0d95524a4fd2cc76ae0"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/94-toast/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "e2ff53fb9a5e0898d52924c3fae467b69500397c",
+      "sha256": "34975743b470d3a874fb7fb410f9355f7c6f51760ab7e1bf8bf50593f7602bf0"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/94-toast/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "e10e680de540647241b2c55576e8d7ec1a21152f",
+      "sha256": "c73f74cf191643dc783a93c157b663153984b105b234edb25f623bbbf82cce63"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/94-toast/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "852cbb9394e92d96ad32f220d4e46b73d5ca6e42",
+      "sha256": "74937b829360347be6f110100652b29cb56b9e4a0b2ea1c7a048c71561142ce6"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/95-history/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "93f8a8b4a72bfe660170f8aaed50191870c57098",
+      "sha256": "12e7c66f3d6049aae965d260360f8b805cb1d79b75d9ee9e8ee7e6acded1aa99"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/95-history/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c226155e20ff24bbde1d0044bfcd1e89921ab118",
+      "sha256": "dc71a825fae912c8ea2b3cb8351d650020e4ee8582121f77953ba874ec410b8e"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/95-history/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "327ec37a2e87bd135142f4f5b3bc1e24b4ce1ac7",
+      "sha256": "91871c5a34077b30b048a0500edcd36f2c337fff9b21a4e8986873dd6ed7e7d3"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/96-highlighter/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c607f980763470285fe03a56ea8dde981897a2bf",
+      "sha256": "8bd7e44c67d1ea5d568afdfbf2842e55b50c07eba7e51e41143cd68b7a4ff232"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/96-highlighter/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "a1a71cd7a72a00722689ec6e220f5715cafbb132",
+      "sha256": "f28adcd38945952cdd5f26b29a0843b1d4a3acbe74c2addcc63b66036b41902d"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/96-highlighter/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "1b34b43348c41b9ce14548ebb3b62ec1b87ed0a6",
+      "sha256": "1a261dd7b265f81eb86af6c996de4c1c8673fe3776d028a938b8aa3c3cd43c2e"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/97-touch-selection/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "75625bbebb5d35c12ec3ef42c1f800d19912b054",
+      "sha256": "df11da897905cbaa46be7cd8f078e9894c162ca811acd5498cdc7bea9af03828"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/97-touch-selection/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "f6870015bf6f7716132a6ef7874968433876fc9b",
+      "sha256": "0a5a2133e2221e41cf232b540e5393fcd573ccc6a3828932014b41c832f2f354"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/97-touch-selection/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "abf8bee2bcb8ece124349b80a15726aa9b2bc6d4",
+      "sha256": "b541742c80240d787c6978bb0fbac576dd274af358429c7e12d702a2bfb69ee5"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/98-welcome/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "c6f21c97cbce1af2ff1d7a794ce2f5980f5e66e8",
+      "sha256": "08bbb1c4ba2b7122bdb86ff39dd9840ba91d8f445ef16001b083cdac57716944"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/98-welcome/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b561cbedae300ef17936b647f2c8dec0f514908b",
+      "sha256": "88295b6c50752097384e5b962c036d2445eba71cae987d9f297e37d9db7753a4"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/98-welcome/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "55b57f8452478884ff78f821efe2d8ecb63f88c7",
+      "sha256": "a02b29689dae49cac55c4db0567461c89f395b4a11fbd7732aad32c8aed8c71b"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/99-avatar/features/01-base.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "b220bc5f244593825fca777c76ea0458b3d1375c",
+      "sha256": "ff66f34474d5d958bcfb3671d32d5645b0763db30aa403d2a7f911c7f1ec70b6"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/99-avatar/features/02-styled-component.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "f838921c750ae4d686af2f3cc942f53958983542",
+      "sha256": "fc8d939abbb3d40744f551c235b9f0529227f3ec7ac91f47ad621b82872ad4d5"
+    },
+    {
+      "path": ".workbenches/foundation_ui_platforms/stories/99-avatar/features/03-story.md",
+      "commit": "6f5ccc74967b9eb4ff83792fa545aa15e8a5d417",
+      "blob": "2d7793c50c37ef366a21d5cb029ef07ca1a03d7c",
+      "sha256": "61a8d640f28fa4f893c71c128df488128a80156f7957094ec7c31c874e53fcfa"
+    }
+  ]
+}

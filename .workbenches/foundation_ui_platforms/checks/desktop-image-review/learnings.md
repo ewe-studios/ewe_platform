@@ -8,7 +8,7 @@ The [section helper](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc
 The example centers the image in a rounded frame with a one-point border.
 The toolbar zoom control belongs to the panel shell. The image has no input action.
 
-The [Explorer plan](../../stories/04-navigate/plans/01-outcome-explorer.md) keeps demonstration data local.
+The [Explorer plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) keeps demonstration data local.
 The [Image panel](../../../../backends/foundation_ui/examples/component_explorer/src/panels/image.rs) explains the substitution.
 It uses the existing [search icon](../../../../backends/foundation_ui/examples/component_explorer/web/explorer-media/search.svg) through the public Picture control.
 Both modes resolve the same bundled file through the [desktop asset list](../../../../backends/foundation_ui/examples/component_explorer/src/media_files.rs).

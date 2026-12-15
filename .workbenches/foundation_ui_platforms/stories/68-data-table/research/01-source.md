@@ -1,0 +1,25 @@
+# DataTable source evidence
+
+## Question
+
+Which source defines this behavior, and where can a user observe it?
+
+## Evidence
+
+- [Kit source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/table/data_table.rs), pinned to revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+- [Explorer coverage](../../../checks/explorer-coverage/05-collections.md#datatable).
+
+The gallery registers [DataTableStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L86). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1314).
+
+## Questions and answers (Q&A)
+
+- **What should the example show?** The target cell enters the viewport.
+- **What else should the check observe?** Export the current data and compare the header and row values in the comma-separated values file.
+- **What is the record status?** These source observations support proposed checks.
+
+## Reference images
+
+These Kit captures show the panel layout and visible states.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/20-datatable.jpg)
+- [Dark Kit capture](../../../design/explorer-review/reference/dark/20-datatable.jpg)

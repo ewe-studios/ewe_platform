@@ -1,0 +1,40 @@
+# SpeechButton · Gallery story
+
+## Context
+
+The Kit registers [SpeechStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L136) for Speech. The SpeechButton example uses this shared story. The [source record](../research/01-source.md) lists the example and its visual references.
+
+## Scenarios
+
+```gherkin
+Feature: SpeechButton Gallery story
+
+  Rule: The user can operate the dictation button
+
+    Scenario: Operate the dictation button
+      Given With a custom recognizer is open and idle
+      When I activate its microphone twice
+      Then the first activation starts capture and the second ends it
+```
+
+## Verbs (actions)
+
+| Action | Effect |
+| --- | --- |
+| Operate the dictation button | The first activation starts capture and the second ends it. |
+
+## Scope
+
+Own the example setup and observation needed to operate the dictation button. The base and themed features own reusable behavior.
+
+## Laws
+
+L1. An activation acts on its own recognizer.
+
+## Invariants
+
+I1. An active session remains stoppable.
+
+## Verification
+
+Run the case in the preview and detail where available. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).

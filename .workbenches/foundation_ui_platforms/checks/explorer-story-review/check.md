@@ -26,4 +26,4 @@ cargo test --locked --offline --profile uat -p component_explorer \
 | [2451](https://github.com/ewe-studios/ewe_platform/issues/2451) | Open and leave each of the 28 cases. | The updated list shows “Retour aux scénarios”. The other cases show “Back to stories”. Each button restores the Stories gallery. |
 | 2451 | Switch between French, Japanese, Arabic and English. Return from the language case. | The button follows the selected language. Keyboard focus returns to the original card. |
 
-See the [review plan](../../stories/04-navigate/plans/01-outcome-explorer.md#desktop-review-corrections).
+See the [review plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#desktop-review-corrections).
