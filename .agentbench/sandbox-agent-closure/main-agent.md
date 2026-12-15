@@ -54,3 +54,35 @@ Resume in codex. Check previous assignments before replacing workers.
 ## 11 · active
 
 The owner requests matching names and a separate agentbench pull request. Local sandbox-workstream tracks origin/integration/sandbox-agent-closure for pull request 2492. The restart checks and all 19 tool hashes pass. The publication worker prepares both branches. The cleanup worker checks Dark Tower. Ten closure assignments follow publication. Issue 2076 still needs matching release artifacts.
+
+## 12 · active
+
+The publication worker delivers the matching recovery files in 2492 at 2af85dafb. Pull request 2497 contains only 24 agentbench files at b9e65cbc. The prior merge remains open locally. Merge review and issue reconciliation start the ten closure assignments. Dark Tower cleanup excludes live jobs and shared storage.
+
+## 13 · active
+
+The reviewer confirms that the seven original resolutions preserve both branches. The owner approves completing the pending master merge into sandbox-workstream and pushing to 2492. Keep both pull requests open. The release worker checks 2076. Issue reconciliation and Tower cleanup continue.
+
+## 14 · active
+
+Remote 2492 contains the signed merge f683d88bf with both expected parents. GitHub reports no conflict. The register has 70 open issues among 238. Five have high severity. Issue 2462 sits outside this register. The 12 preset checks pass. Issue 2076 requires signed inputs from one revision. Dependency and named workload checks continue.
+
+## 15 · active
+
+Dark Tower has 27709952000 more free bytes after removal of 720 inactive Cargo output directories. The repeat scan finds no eligible paths. Shared targets, active services, release evidence and the Windows disk remain intact. The deployment worker repeats the 39 checks for 2462.
+
+## 16 · active
+
+Both integrated locks omit crypto-bigint 0.5.5. Master retains it. Issues 447 and 2317 remain open. The named workload fixtures pass syntax and input checks. Issues 1784 and 2167 require hosted proof with two Access users. Local Cargo tests continue.
+
+## 17 · active
+
+Ten closure workers start in groups. The additional cleanup worker finishes. All seven Task 04 issues and 931 are closed. Six offline lifecycle checks and twelve named workload checks pass. Hosted Cloudflare proof remains open. The runtime and deployment workers verify remaining checks. The records worker reconciles the issue list.
+
+## 18 · active
+
+All four physical driver combinations have evidence. GitHub confirms 1561 is closed. The corrected register lists 70 open and 168 closed issues. The records worker verifies 25 links. Seven closure assignments finish. Two need hosted inputs. The deployment worker runs the remaining local tests.
+
+## 19 · active
+
+All 39 deployment checks pass on Apple Silicon at f683d88bf. Eight of ten closure assignments finish. Two require hosted evidence. No product implementation runs in this group. Issue 2462 still needs concurrent creation, separate token values and live acceptance. The next implementation decision concerns concurrent creation. Keep both pull requests open.
