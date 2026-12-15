@@ -105,6 +105,10 @@ If the provider revokes the grant, repeat the registration command with the same
 The operator accepts the replacement grant only if the verified host identity still matches.
 
 Without `--with-cf-access`, the command uses the control-plane bearer credential from `--token-file PATH`.
+The name after `hosts add cloudflare` is your local alias. It can differ from the Worker plane name.
+A current Worker returns its verified account, owner, and plane to the client. Use the same alias for later commands.
+Use a preview build that includes the current identity format on both the client and Worker.
+
 See [Cloudflare Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/).
 
 ### Update an existing container

@@ -397,7 +397,7 @@ fn create_target_help_lists_execution_targets_and_connection_options() {
 
 #[cfg(feature = "deploy-cloudflare-cli")]
 #[test]
-fn personal_cloudflare_create_defaults_to_the_control_plane_token() {
+fn personal_cloudflare_create_requires_an_owner_email_in_both_modes() {
     let project = std::env::temp_dir().join(format!("ewe-cf-default-{}", std::process::id()));
     std::fs::create_dir_all(&project).expect("create the empty project root");
     let project = project.to_str().expect("project path text");
@@ -412,10 +412,9 @@ fn personal_cloudflare_create_defaults_to_the_control_plane_token() {
             project,
         ],
     );
-    assert!(!output.status.success());
+    assert_eq!(output.status.code(), Some(2));
     let error = String::from_utf8_lossy(&output.stderr);
-    assert!(!error.contains("--email"), "{error}");
-    assert!(!error.contains("both --name and --email"), "{error}");
+    assert!(error.contains("provisioning needs --email"), "{error}");
 
     let access = invoke(
         UNIFIED,
@@ -428,7 +427,87 @@ fn personal_cloudflare_create_defaults_to_the_control_plane_token() {
         ],
     );
     assert_eq!(access.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&access.stderr).contains("--with-cf-access needs --email"));
+    assert!(String::from_utf8_lossy(&access.stderr).contains("provisioning needs --email"));
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
+fn personal_creation_rejects_a_different_alias_before_provider_access() {
+    use foundation_context::Ctx;
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::host_client::{
+        FileHostRegistry, HostEndpoint, HostIdentity, HostRegistration, HostRegistry,
+        RegisteredHost,
+    };
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+
+    let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    let project = root.path().join("deploy/cf");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("personal.toml"),
+        r#"
+project = "fixture"
+access_team = "fixture"
+worker_upload = "unused.bin"
+[plan]
+bindings = []
+migrations = []
+containers = []
+routes = []
+secrets = []
+[plan.worker]
+name = "fixture"
+main = "index.js"
+compatibility_date = "2026-05-12"
+"#,
+    )
+    .unwrap();
+    let ctx = Ctx::host();
+    let files = NativeFs::new(root.path()).unwrap();
+    let registry = FileHostRegistry::new(&ctx, files);
+    let account = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let owner = "alice@example.test";
+    let host = PersonalHostKey::new(account, owner, "dev").unwrap();
+    crate::pool::block_on(registry.insert_host(RegisteredHost {
+        registration: HostRegistration {
+            name: "saved-dev".parse().unwrap(),
+            endpoint: HostEndpoint::CloudflareToken {
+                url: "https://dev.example.test".into(),
+                host,
+            },
+            credential: "unused".into(),
+        },
+        identity: HostIdentity::new([7; 32]),
+    }))
+    .unwrap();
+
+    let output = Command::new(UNIFIED)
+        .args([
+            "create",
+            "cloudflare",
+            "--name",
+            "dev",
+            "--host",
+            "different-dev",
+            "--email",
+            owner,
+            "--account-id",
+            account,
+            "--project-root",
+        ])
+        .arg(root.path())
+        .env("EWE_SANDBOX_CONFIG_DIR", root.path())
+        .env("EWE_SANDBOX_REGISTRY_DIR", root.path())
+        .env_remove("CLOUDFLARE_API_TOKEN")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(125));
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        error.contains("already has a different saved host alias"),
+        "{error}"
+    );
 }
 
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
@@ -437,7 +516,7 @@ fn cloudflare_access_is_opt_in_for_create_and_registration() {
     use clap::Parser as _;
     use foundation_sandbox::cli::sandbox::SandboxCli;
 
-    let email_without_access = SandboxCli::try_parse_from([
+    SandboxCli::try_parse_from([
         "ewe_sandbox",
         "create",
         "cloudflare",
@@ -445,12 +524,10 @@ fn cloudflare_access_is_opt_in_for_create_and_registration() {
         "alice",
         "--email",
         "alice@example.com",
+        "--account-id",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     ])
-    .expect_err("--email needs --with-cf-access");
-    assert_eq!(
-        email_without_access.kind(),
-        clap::error::ErrorKind::MissingRequiredArgument
-    );
+    .expect("the token form with its owner and account override");
     SandboxCli::try_parse_from([
         "ewe_sandbox",
         "create",
@@ -462,8 +539,6 @@ fn cloudflare_access_is_opt_in_for_create_and_registration() {
         "alice@example.com",
     ])
     .expect("the Access form");
-    SandboxCli::try_parse_from(["ewe_sandbox", "create", "cloudflare", "--name", "alice"])
-        .expect("the token form");
 
     let missing_token = SandboxCli::try_parse_from([
         "ewe_sandbox",
@@ -1386,7 +1461,12 @@ fn cloudflare_refresh_refuses_legacy_and_missing_refresh_credentials() {
             HostEndpoint::CloudflarePersonal {
                 url: url.clone(),
                 session: PersonalHostSession {
-                    host: PersonalHostKey::new("personal", "owner@example.test").unwrap(),
+                    host: PersonalHostKey::new(
+                        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "owner@example.test",
+                        "personal",
+                    )
+                    .unwrap(),
                     signed_in_email: "owner@example.test".into(),
                     application: "application".into(),
                     audience: "audience".into(),

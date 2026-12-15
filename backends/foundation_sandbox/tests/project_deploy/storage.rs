@@ -1,0 +1,275 @@
+//! Prove that persistent deployment records and files have the same owner.
+
+use super::{definition, key, Ctx, DeploymentRegistry, DeploymentUpdate, RegistryError, ACCOUNT};
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_sandbox::{
+    project_deploy::storage::{DeploymentManager, DeploymentStore, DeploymentStoreProvider},
+    shared::personal_host::PersonalHostKey,
+};
+
+fn host(owner: &str) -> PersonalHostKey {
+    PersonalHostKey::new(ACCOUNT, owner, "dev").unwrap()
+}
+
+fn manager(
+    ctx: &Ctx,
+    path: &std::path::Path,
+    identity: &PersonalHostKey,
+    client: bool,
+) -> DeploymentManager {
+    let root = NativeFs::new(path).unwrap();
+    if client {
+        DeploymentManager::client(ctx, "project", root, identity.clone())
+    } else {
+        DeploymentManager::control_plane(ctx, "project", root, identity.clone())
+    }
+    .unwrap()
+}
+
+// WHY: Two clients can select identical domain keys and file names.
+// WHAT: Recreate both roles and read the original record and file for each identity.
+#[test]
+fn fresh_managers_reopen_only_their_bound_records_and_files() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let alice = host("alice@example.test");
+        let cases = [
+            (alice.clone(), true),
+            (host("bob@example.test"), true),
+            (
+                PersonalHostKey::new("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", alice.owner(), "dev")
+                    .unwrap(),
+                true,
+            ),
+            (
+                PersonalHostKey::new(ACCOUNT, alice.owner(), "prod").unwrap(),
+                true,
+            ),
+            (alice, false),
+        ];
+        for (index, (identity, client)) in cases.iter().enumerate() {
+            let provider = manager(&ctx, root.path(), identity, *client);
+            assert!(matches!(
+                provider.open(identity.clone()).await,
+                Err(RegistryError::Missing)
+            ));
+            let pair = provider.initialize().await.unwrap();
+            let mut record = definition("web");
+            record.account_id = identity.account().to_owned();
+            record.worker_name = format!("worker-{index}");
+            pair.repository().create(record).await.unwrap();
+            pair.files()
+                .create_directory_tree_async("projects/web".into(), 0o700)
+                .await
+                .unwrap();
+            pair.files()
+                .write_path_async(
+                    "projects/web/config.toml".into(),
+                    index.to_string().into_bytes(),
+                )
+                .await
+                .unwrap();
+        }
+        {
+            let provider = manager(&ctx, root.path(), &cases[0].0, true);
+            let pair = provider.initialize().await.unwrap();
+            let mut update = definition("web");
+            update.worker_name = "worker-updated".into();
+            pair.repository()
+                .compare_update(&key("web"), 1, DeploymentUpdate::Definition(update))
+                .await
+                .unwrap();
+            pair.files()
+                .write_path_async("projects/web/config.toml".into(), b"updated".to_vec())
+                .await
+                .unwrap();
+        }
+        for (index, (identity, client)) in cases.iter().enumerate() {
+            let provider = manager(&ctx, root.path(), identity, *client);
+            let pair = provider.open(identity.clone()).await.unwrap();
+            assert_eq!(pair.key(), identity);
+            let record = pair.repository().read(&key("web")).await.unwrap();
+            let value = if index == 0 {
+                String::from("updated")
+            } else {
+                index.to_string()
+            };
+            assert_eq!(record.definition.worker_name, format!("worker-{value}"));
+            assert_eq!(
+                pair.files()
+                    .read_file_prefix_async("projects/web/config.toml".into(), 10)
+                    .await
+                    .unwrap(),
+                value.as_bytes()
+            );
+            assert!(pair
+                .files()
+                .read_file_prefix_async("../repository/.binding".into(), 10)
+                .await
+                .is_err());
+        }
+    });
+}
+
+// WHY: A provider must reject a foreign requested key before opening any directory.
+// WHAT: Check both a fresh root and a root with two valid stores.
+#[test]
+fn foreign_key_and_unsafe_project_never_select_a_store() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let alice = host("alice@example.test");
+        let bob = host("bob@example.test");
+        let provider = manager(&ctx, root.path(), &alice, true);
+        assert!(DeploymentManager::client(
+            &ctx,
+            "../other",
+            NativeFs::new(root.path()).unwrap(),
+            alice.clone()
+        )
+        .is_err());
+        assert!(matches!(
+            provider.open(bob.clone()).await,
+            Err(RegistryError::Missing)
+        ));
+        assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0);
+        provider.initialize().await.unwrap();
+        manager(&ctx, root.path(), &bob, true)
+            .initialize()
+            .await
+            .unwrap();
+        assert!(matches!(
+            provider.open(bob).await,
+            Err(RegistryError::Missing)
+        ));
+    });
+}
+
+// WHY: Partial restore can pair a valid repository with another owner's files.
+// WHAT: Swap each half, remove it and revoke its marker. Neither open path may repair it.
+#[test]
+fn swapped_missing_and_revoked_halves_fail_closed() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        for half in ["files", "repository"] {
+            let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+            let alice = host("alice@example.test");
+            let bob = host("bob@example.test");
+            for identity in [&alice, &bob] {
+                let pair = manager(&ctx, root.path(), identity, true)
+                    .initialize()
+                    .await
+                    .unwrap();
+                pair.repository().create(definition("web")).await.unwrap();
+                pair.files()
+                    .write_path_async("marker".into(), identity.owner().as_bytes().to_vec())
+                    .await
+                    .unwrap();
+            }
+            let base = root.path().join("personal-deployments/client/project");
+            let a = base.join(alice.digest()).join(half);
+            let b = base.join(bob.digest()).join(half);
+            let saved = root.path().join("saved");
+            let provider = manager(&ctx, root.path(), &alice, true);
+            std::fs::rename(&a, &saved).unwrap();
+            assert!(provider.open(alice.clone()).await.is_err());
+            assert!(provider.initialize().await.is_err());
+            assert!(!a.exists());
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::symlink(&b, &a).unwrap();
+                assert!(provider.open(alice.clone()).await.is_err());
+                std::fs::remove_file(&a).unwrap();
+            }
+            std::fs::rename(&b, &a).unwrap();
+            assert!(matches!(
+                provider.open(alice.clone()).await,
+                Err(RegistryError::Storage)
+            ));
+            assert!(provider.initialize().await.is_err());
+            std::fs::rename(&a, &b).unwrap();
+            std::fs::rename(&saved, &a).unwrap();
+            let other = manager(&ctx, root.path(), &bob, true)
+                .open(bob.clone())
+                .await
+                .unwrap();
+            assert_eq!(
+                other.repository().read(&key("web")).await.unwrap().revision,
+                1
+            );
+            assert_eq!(
+                other
+                    .files()
+                    .read_file_prefix_async("marker".into(), 64)
+                    .await
+                    .unwrap(),
+                bob.owner().as_bytes()
+            );
+            std::fs::remove_file(a.join(".binding")).unwrap();
+            assert!(provider.open(alice.clone()).await.is_err());
+            assert!(provider.initialize().await.is_err());
+            assert!(!a.join(".binding").exists());
+        }
+    });
+}
+
+// WHY: Matching digests alone cannot prove that a saved owner matches the verified key.
+// WHAT: Keep the original digest and binding size. Replace each identity field independently.
+#[test]
+fn matching_digest_cannot_hide_another_identity_in_either_half() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let alice = host("alice@example.test");
+        manager(&ctx, root.path(), &alice, true)
+            .initialize()
+            .await
+            .unwrap();
+        let pair = root
+            .path()
+            .join("personal-deployments/client/project")
+            .join(alice.digest());
+        for half in ["files", "repository"] {
+            let marker = pair.join(half).join(".binding");
+            let saved = std::fs::read_to_string(&marker).unwrap();
+            for (current, foreign) in [
+                ("client", "clinic"),
+                ("project", "another"),
+                (
+                    half,
+                    if half == "files" {
+                        "other"
+                    } else {
+                        "wrong-half"
+                    },
+                ),
+                (alice.owner(), "carol@example.test"),
+                (alice.account(), "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+                (alice.name(), "lab"),
+                (r#""version":2"#, r#""version":1"#),
+            ] {
+                let edited = saved.replace(current, foreign);
+                assert_ne!(saved, edited);
+                assert_eq!(saved.len(), edited.len());
+                assert!(edited.contains(&alice.digest()));
+                std::fs::write(&marker, &edited).unwrap();
+                let provider = manager(&ctx, root.path(), &alice, true);
+                assert!(matches!(
+                    provider.open(alice.clone()).await,
+                    Err(RegistryError::Storage)
+                ));
+                assert!(matches!(
+                    provider.initialize().await,
+                    Err(RegistryError::Storage)
+                ));
+                assert_eq!(std::fs::read_to_string(&marker).unwrap(), edited);
+            }
+            std::fs::write(&marker, saved).unwrap();
+            manager(&ctx, root.path(), &alice, true)
+                .open(alice.clone())
+                .await
+                .unwrap();
+        }
+    });
+}

@@ -1,16 +1,20 @@
 # Provision a personal Cloudflare Worker
 
-Cloudflare Access checks the identity of each client that connects to the Worker.
+Cloudflare Access can check the identity of each client that connects to the Worker.
+In token mode, the Worker checks a private token.
 One deployment has its own Durable Objects and container application.
 A Durable Object holds the state for a sandbox or its index.
 
 ## Prepare the project
 
-Build the project Worker with the personal Access entry point.
+On the operator machine, build the project Worker with the personal entry point.
+Use a preview client and Worker that support the same current personal plane identity.
 Use the multipart output from a Wrangler dry run and a prepared Linux AMD64 image in Docker Engine.
 Find the Worker's module name in the build output.
 Give the provider token permission to manage Workers, Containers, and Access applications in the selected account.
 Keep the provider token in the environment as `CLOUDFLARE_API_TOKEN`.
+Set `CLOUDFLARE_ACCOUNT_ID` to the selected account identifier.
+Use `--account-id ID` to override it for one creation. A plan account, if present, must match.
 Keep values for project Worker secret references in the environment.
 
 Save the project plan to `deploy/cf/personal.toml` in the project root.
@@ -19,7 +23,6 @@ This example uses the sandbox-only Worker with its index and container class.
 
 ```toml
 project = "my-project"
-account_id = "0123456789abcdef0123456789abcdef"
 access_team = "my-team"
 worker_upload = "build/worker-upload.bin"
 
@@ -61,29 +64,30 @@ The personal plan does not attach existing shared routes or storage.
 Run from the project root.
 
 ```sh
-ewe_sandbox create cloudflare --name alice
-ewe_sandbox create --host alice --name web
-ewe_sandbox list --host alice
-ewe_sandbox stop --name web
+ewe_sandbox create cloudflare --name dev --host work-dev --email alice@example.com
+ewe_sandbox create --host work-dev --name web
+ewe_sandbox list --host work-dev
+ewe_sandbox stop --host work-dev --name web
 ```
 
-The default command uses the control-plane token `SANDBOX_TOKEN`.
+Creation requires the owner email in both authentication modes.
+The default command uses the control-plane token `SANDBOX_TOKEN`. Use a distinct token for each plane.
 It makes no Cloudflare Access request.
 Set `CLOUDFLARE_API_TOKEN` and `SANDBOX_TOKEN` before you run it.
-The client saves the verified endpoint under the host name.
-A second client can use the endpoint with `ewe_sandbox hosts add cloudflare --token-file PATH`.
+The client saves the verified endpoint under the alias. If you omit `--host`, the alias is the plane name.
+Use the saved alias for later operations. Only creation needs the owner email.
 
 Add `--with-cf-access` to protect the deployment with Cloudflare Access.
 
 ```sh
-ewe_sandbox create cloudflare --name alice --with-cf-access --email alice@example.com
+ewe_sandbox create cloudflare --name dev --host work-dev --with-cf-access --email alice@example.com
 ```
 
 Complete the Access sign-in in the browser for that command.
 The command waits 180 seconds for the sign-in by default.
 Add `--login-timeout SECONDS` to change the wait. The value must be from 1 to 3600.
 The email seeds the initial exact allow policy.
-The identity key is `(control plane, email)`.
+The versioned identity contains the account identifier, normalized owner email, and plane name, in that order.
 Repeat the command from the same project to reuse the recorded deployment.
 Change who can connect in the Cloudflare Access dashboard.
 Redeploy preserves the dashboard policy.
@@ -134,25 +138,25 @@ ewe_sandbox list --host personal-test
 ```
 
 The client stores your private sign-in separately from the host record.
-If the name matches several registrations, specify the owner and your signed-in email.
-
-```sh
-ewe_sandbox cloudflare refresh --host personal-test --owner owner@example.com --signed-in teammate@example.com
-```
-
+Use a distinct local alias for every registered plane or sign-in in this client profile.
 A failed renewal preserves the saved credential. If Access asks you to sign in again, repeat the registration command.
 
-Two owners can both register a Worker named `lab` in one client registry.
-Select the owner when you create, list, or stop sandboxes in that registry.
+Two owners can register separate Workers with the same plane name.
+Save each verified plane under a different alias.
 
 ```sh
-ewe_sandbox --host-owner alice@example.com create --host lab --name build
-ewe_sandbox --host-owner bob@example.com create --host lab --name build
-ewe_sandbox --host-owner alice@example.com list --host lab
-ewe_sandbox --host-owner bob@example.com stop --host lab --name build
+ewe_sandbox list --host alice-lab
+ewe_sandbox list --host bob-lab
+ewe_sandbox stop --host bob-lab --name build
 ```
 
-Add `--host-user EMAIL` if you have several sign-ins to one owner's Worker.
+## Check personal Worker identity locally
+
+Run the [local Access fixture](../../../../infrastructure/sandbox_worker/test/access-workload.mjs) on the Mac with Node.js and Wrangler 4.170.0.
+Use the built preview Worker module. The fixture uses synthetic sign-ins and does not deploy a Worker.
+Two Workers with the same plane name return different verified account and owner fields.
+A token for the other Access application fails. A Worker with no account binding fails before it returns an identity.
+The fixture closes both local Workers and the invalid binding fixture when it finishes.
 
 ## Verify two personal agent Workers
 

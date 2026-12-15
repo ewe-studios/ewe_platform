@@ -2,7 +2,7 @@
 
 The owner assigns the storage worker to `foundation_storage` and [issue #2465](https://github.com/ewe-studios/ewe_platform/issues/2465) in `foundation_db`.
 This brief proposes checks for [Story 04](../../stories/04-deploy-to-a-named-host/STORY.md#deployment-storage-isolation) and [the storage plan](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md).
-Implementation needs explicit owner approval. The proposed signatures need review. The agent service key remains open.
+The owner explicitly approves implementation of the plan in pull request #2475 on 2026-12-15. The agent service key remains open.
 
 ## Terms
 
@@ -23,7 +23,7 @@ Implementation needs explicit owner approval. The proposed signatures need revie
    Each host manager selects staging or streaming and owns order, recovery and cleanup.
    Keep credentials in the existing scoped credential store. Keep discovery free of secrets.
 
-## Proposed Rust contract
+## Approved Rust contract
 
 Use static dispatch. The compiler chooses each implementation from the provider type.
 A service adapter implements both traits with its own verified key and repository.
@@ -79,7 +79,7 @@ Worker R2 implements multipart upload and the last four methods in `wasm/wasm_st
 It inherits the whole-object read. A range call also collects its requested range.
 Require separate bounded read evidence before selecting Worker R2 for streamed downloads.
 
-### Implementation order after approval
+### Implementation order
 
 1. **Wrapper only, #2465.** Select the inner `&dyn BlobStore` exhaustively for each enabled variant.
    Forward the six omitted calls once, with unchanged arguments, streams, errors and results.
@@ -125,7 +125,7 @@ The host manager must verify length and digest before activation. Do not assume 
   Select a configured transfer limit below the test object size. Check every byte and release the reader after cancellation.
   For multipart uploads, check the configured part size and the maximum source chunk separately.
 
-## Proposed acceptance checks
+## Acceptance checks
 
 Register public tests in each affected crate's `tests/` tree.
 Use the Mac for macOS, Dark Tower for Linux and Windows, and a local Worker fixture for Worker bindings.
@@ -155,3 +155,35 @@ Use the Mac for macOS, Dark Tower for Linux and Windows, and a local Worker fixt
   Revoke one binding and retry after restart. Expect no access through cached handles.
   For valid bindings, verify each side recovers only its own records and files. Preserve distinct guest identifiers within one plane.
   At deployment, reject an interrupted or corrupt transfer before activation. Verify the host manager's cleanup.
+
+## Wrapper evidence
+
+The four new provider cases reproduce the missing tag, eager upload, whole download and unsupported listing before the repair.
+All 19 native cases pass on Apple Silicon macOS after the repair.
+The additional `provider_r2_moves_both_prefixes_before_their_tails` test passes on the same Mac.
+It holds back the final byte in each direction until the receiving side acknowledges the first bytes.
+The recording backend checks one-byte progress and early drop. A loopback R2 fixture checks all six forwarded operations.
+[Verification details](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#database-wrapper-implementation-for-2465)
+
+## Contract evidence
+
+The [core traits](../../../../backends/foundation_storage/src/lib.rs) use only the asynchronous filesystem trait.
+The [contract tests](../../../../backends/foundation_storage/tests/mod.rs) exercise a service adapter with an in-memory filesystem.
+The two tests pass on Apple Silicon macOS. The test adapter checks current authorization and both handle bindings.
+Each production adapter still needs its own isolation and persistent restart checks.
+
+## Native Sandbox adapter
+
+The [native manager](../../../../backends/foundation_sandbox/src/project_deploy/storage.rs) implements the shared provider contract.
+Configure the client and control plane separately after the caller verifies the complete personal host identity.
+Keep project inputs and credential storage at their existing roots.
+Call `initialize` only for authorized provisioning. Call `open` to resume a verified registration.
+
+The [adapter checks](../../../../backends/foundation_sandbox/tests/project_deploy/storage.rs) use five scopes on one physical root.
+They change one deployment named `web` and its file `projects/web/config.toml`.
+They then recreate each manager and verify the five independent results.
+The rejection checks exchange, remove and revoke each half. They also check foreign keys and unsafe paths.
+For #2462, the collision test keeps the saved digest and marker length unchanged.
+It changes each identity field, role, project and half name independently in both stores.
+Both opening and provisioning must reject every mismatch. Neither operation may change the marker.
+These tests exercise the Rust storage interface. The [personal host guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) covers the separate command workflow.

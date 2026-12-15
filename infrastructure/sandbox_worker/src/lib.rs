@@ -403,6 +403,17 @@ fn connect_error_response(
 }
 
 /// The probe answer of the Worker entry.
+fn personal_host_key(
+    env: &Env,
+) -> worker::Result<foundation_sandbox::shared::personal_host::PersonalHostKey> {
+    foundation_sandbox::shared::personal_host::PersonalHostKey::new(
+        &env.var("EWE_SANDBOX_ACCOUNT_ID")?.to_string(),
+        &env.var("EWE_SANDBOX_OWNER_EMAIL")?.to_string(),
+        &env.var("EWE_SANDBOX_HOST_NAME")?.to_string(),
+    )
+    .map_err(|_| worker::Error::RustError("invalid personal host bindings".into()))
+}
+
 fn probe_response(env: &Env) -> worker::Result<Response> {
     let capabilities = Capabilities {
         rootfs_container_image: true,
@@ -436,9 +447,15 @@ fn probe_response(env: &Env) -> worker::Result<Response> {
         .map(|value| value.to_string().parse())
         .transpose()
         .map_err(|error: SandboxError| worker::Error::RustError(error.to_string()))?;
+    let personal_host = if env.var("EWE_SANDBOX_OWNER_EMAIL").is_ok() {
+        Some(personal_host_key(env)?)
+    } else {
+        None
+    };
     Response::from_json(&ProbeResponse {
         reports: vec![report],
         host_identity,
+        personal_host,
         guest_arch: Some(foundation_sandbox::shared::spec::GuestArch::X86_64),
     })
 }
