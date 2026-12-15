@@ -266,3 +266,74 @@ fn prepared_deploy_rejects_invalid_entry_names_types_and_files_before_upload() {
         );
     }
 }
+
+#[cfg(feature = "cloudflare_access")]
+#[test]
+fn empty_reservation_keeps_initial_migrations_and_rejects_a_replaced_worker() {
+    use super::personal_access::worker_state;
+    let _pool = initialize_pool(4, None);
+    let directory = fixture_dir();
+    let bundle = bundle(&directory);
+    let (address, server) = mock_server_with(
+        vec![
+            (200, worker_state(WORKER, "new-id", false)),
+            (200, envelope(r#"[{"id":"edge-web","tag":"new-id"}]"#)),
+            (200, worker_state(WORKER, "new-id", false)),
+            (
+                200,
+                envelope(
+                    r#"{"id":"edge-web","tag":"new-id","deployment_id":"first","startup_time_ms":1}"#,
+                ),
+            ),
+            (
+                200,
+                envelope(
+                    r#"[{"id":"edge-web","tag":"new-id","migration_tag":"v1","deployment_id":"first"}]"#,
+                ),
+            ),
+            (200, worker_state(WORKER, "new-id", true)),
+            (200, envelope(r#"{"id":"version-2","resources":{}}"#)),
+            (200, envelope(r#"[{"id":"edge-web","tag":"other-id"}]"#)),
+        ],
+        |request| request,
+    );
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        WORKER,
+        format!("http://{address}"),
+        Secret::new("test-api-token"),
+    );
+    let ctx = Ctx::fixed(Arc::new(SimulatedClock::new(Duration::ZERO)));
+    block_on_future(async move {
+        let reservation = api.reserve_personal_worker().await.unwrap();
+        let bound = api.with_personal_worker(reservation.id().to_owned());
+        let mut plan = plan();
+        plan.migrations
+            .push(foundation_deployment_cloudflare::DoMigration {
+                tag: "v1".into(),
+                new_sqlite_classes: vec!["SandboxDo".into()],
+                renamed_classes: vec![],
+            });
+        bound
+            .stage_prepared_worker(&ctx, &plan, &bundle, &[])
+            .await
+            .unwrap();
+        bound
+            .stage_prepared_worker(&ctx, &plan, &bundle, &[])
+            .await
+            .expect("reuse the same Worker for an update");
+        assert!(matches!(
+            bound.stage_prepared_worker(&ctx, &plan, &bundle, &[]).await,
+            Err(DeployError::Conflict { .. })
+        ));
+    });
+    let requests = server.join().unwrap();
+    fs::remove_dir_all(directory).unwrap();
+    assert!(requests[2].starts_with(b"GET /accounts/account/workers/workers/new-id "));
+    assert!(requests[3].starts_with(b"PUT /accounts/account/workers/scripts/edge-web "));
+    assert_eq!(metadata(&requests[3])["migrations"]["new_tag"], "v1");
+    assert!(requests[6].starts_with(b"POST /accounts/account/workers/scripts/edge-web/versions "));
+    assert!(metadata(&requests[6]).get("migrations").is_none());
+    assert_eq!(requests.len(), 8);
+}

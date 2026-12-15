@@ -1086,8 +1086,8 @@ pub struct CreateTriggerResponse {
 
 /// `CreateWorkerRequest` type.
 ///
-/// Same shape as `super::shared::CreateWorkerRequestShape`.
-pub type CreateWorkerRequest = super::shared::CreateWorkerRequestShape;
+/// Same shape as `super::shared::NameObject`.
+pub type CreateWorkerRequest = super::shared::NameObject;
 
 /// `CreateWorkerResponse` type.
 ///
@@ -1696,8 +1696,8 @@ pub type DurableObjectsNamespaceListObjectsResponse =
 
 /// `EditWorkerRequest` type.
 ///
-/// Same shape as `super::shared::CreateWorkerRequestShape`.
-pub type EditWorkerRequest = super::shared::CreateWorkerRequestShape;
+/// Same shape as `super::shared::EditWorkerRequestShape`.
+pub type EditWorkerRequest = super::shared::EditWorkerRequestShape;
 
 /// `EditWorkerResponse` type.
 ///
@@ -3617,8 +3617,8 @@ pub type UpdateTriggerResponse = CreateTriggerResponse;
 
 /// `UpdateWorkerRequest` type.
 ///
-/// Same shape as `super::shared::CreateWorkerRequestShape`.
-pub type UpdateWorkerRequest = super::shared::CreateWorkerRequestShape;
+/// Same shape as `super::shared::EditWorkerRequestShape`.
+pub type UpdateWorkerRequest = super::shared::EditWorkerRequestShape;
 
 /// `UpdateWorkerResponse` type.
 ///
@@ -5007,8 +5007,8 @@ pub type WorkersVersionsUploadResponse = super::shared::ApiEnvelope<WorkersVersi
 
 /// `WorkersWorker` type.
 ///
-/// Same shape as `super::shared::CreateWorkerRequestShape`.
-pub type WorkersWorker = super::shared::CreateWorkerRequestShape;
+/// Same shape as `super::shared::EditWorkerRequestShape`.
+pub type WorkersWorker = super::shared::EditWorkerRequestShape;
 
 // =============================================================================
 // ARGS TYPES (per-endpoint)

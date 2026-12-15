@@ -18,6 +18,7 @@ use crate::host_client::HostName;
 use crate::native::deploy::{cloudflare_on_native_host, CloudflareAccount, CloudflareDeployment};
 use crate::native::workload::{DeployFiles, DeployInput, DeployProgress, DeployRequest};
 use crate::shared::ids::SlaveName;
+use crate::shared::personal_host::PersonalHostKey;
 use crate::shared::{host::SandboxHost, Secret, CLOUDFLARE_SANDBOX_IMAGE};
 
 /// Deploy a local workload or select a control plane deployment operation.
@@ -78,9 +79,15 @@ enum DeployTarget {
 
     /// Publish a Worker and a container from prepared artifacts.
     Cloudflare {
-        /// Worker and container application name.
+        /// Name of the personal control plane.
         #[arg(long, default_value = "ewe-sandbox")]
         name: String,
+        /// Exact owner email of the new control plane.
+        #[arg(long)]
+        email: String,
+        /// Override the configured Cloudflare account for this creation.
+        #[arg(long)]
+        account_id: Option<String>,
         /// JavaScript entry of the prebuilt Worker module bundle.
         #[arg(long)]
         worker_main: PathBuf,
@@ -137,22 +144,39 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
     if task.cancellation().is_cancelled() {
         return Err(TaskError::Cancelled);
     }
-    let (name, worker_main, guest_image, token_file, program_runtime) = match args.target {
-        None => return deploy_workload(task, args).await,
-        Some(DeployTarget::Fetch { host, name, path }) => {
-            return fetch_workload(task, host.as_ref(), &name, path).await;
-        }
-        Some(DeployTarget::Cloudflare {
-            name,
-            worker_main,
-            guest_image,
-            token_file,
-            program_runtime,
-        }) => (name, worker_main, guest_image, token_file, program_runtime),
-        Some(DeployTarget::Project { command }) => return project::run(task, command).await,
+    let (name, email, account_id, worker_main, guest_image, token_file, program_runtime) =
+        match args.target {
+            None => return deploy_workload(task, args).await,
+            Some(DeployTarget::Fetch { host, name, path }) => {
+                return fetch_workload(task, host.as_ref(), &name, path).await;
+            }
+            Some(DeployTarget::Cloudflare {
+                name,
+                email,
+                account_id,
+                worker_main,
+                guest_image,
+                token_file,
+                program_runtime,
+            }) => (
+                name,
+                email,
+                account_id,
+                worker_main,
+                guest_image,
+                token_file,
+                program_runtime,
+            ),
+            Some(DeployTarget::Project { command }) => return project::run(task, command).await,
+        };
+    let account_id = match account_id {
+        Some(id) => id,
+        None => required_env("CLOUDFLARE_ACCOUNT_ID")?,
     };
+    let identity =
+        PersonalHostKey::new(&account_id, &email, &name).map_err(TaskError::operation)?;
     let account = CloudflareAccount {
-        id: required_env("CLOUDFLARE_ACCOUNT_ID")?,
+        id: identity.account().to_owned(),
         token: Secret::new(required_env("CLOUDFLARE_API_TOKEN")?),
     };
     let host = SandboxHost::from_ctx(task.context()).map_err(TaskError::operation)?;
@@ -195,7 +219,7 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         task.context(),
         account,
         CloudflareDeployment {
-            name,
+            identity,
             worker_main,
             image: ContainerImage::LocalImage(guest_image),
             sandbox_token: Secret::new(sandbox_token),
@@ -209,7 +233,7 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         .first()
         .ok_or_else(|| input("the deployment has no guest image"))?;
     let command = format!(
-        "agent_sandbox create cloudflare container --image {} --connect {} --token-file {}",
+        "ewe_sandbox create cloudflare container --image {} --connect {} --token-file {}",
         quote(CLOUDFLARE_SANDBOX_IMAGE),
         quote(&result.worker_url),
         quote_path(&token_file),

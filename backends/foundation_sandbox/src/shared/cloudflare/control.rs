@@ -23,11 +23,13 @@ use foundation_netio::shared::http::{SendSafeBody, SimpleHeaders, SimpleOutgoing
 use futures::future::{select, Either};
 use futures::StreamExt;
 
+use super::storage::{WorkerBinding, WorkerDeploymentStore};
 use crate::shared::cloudflare::container_service::ContainerControlService;
 use crate::shared::cloudflare::driver::CloudflareContainerDriver;
 use crate::shared::cloudflare::exec::{DirectCallsFactory, DirectExecFileCalls};
 use crate::shared::cloudflare::transport::PortConnector;
 use foundation_db::core::storage_provider::BlobStore;
+use foundation_storage::DeploymentStore;
 
 use crate::shared::cloudflare::{blob_error, CloudflareConfig, CloudflareHost, DoSlaveConnector};
 use crate::shared::cloudflare::{CloudflareContainerControl, DoRecordStore};
@@ -481,6 +483,7 @@ pub enum StopReason {
 
 /// The shared state of one DO control plane.
 struct Inner {
+    deployment: Option<Arc<WorkerDeploymentStore>>,
     ctx: Ctx,
     host: CloudflareHost,
     manager: Arc<SandboxManager>,
@@ -755,6 +758,48 @@ impl DoControlPlane {
         id: Option<SandboxId>,
         limits: SandboxLimits,
     ) -> SandboxResult<Option<Self>> {
+        Self::open_bound(ctx, host, id, limits, None).await
+    }
+
+    /// Open the sandbox and its files under the verified Worker binding.
+    ///
+    /// # Errors
+    /// Fail before recovery if either view of the object cannot open.
+    pub async fn open_personal(
+        ctx: Ctx,
+        host: CloudflareHost,
+        id: Option<SandboxId>,
+        limits: SandboxLimits,
+        binding: &WorkerBinding,
+        deployment: Arc<WorkerDeploymentStore>,
+    ) -> SandboxResult<Option<Self>> {
+        deployment.verify_host(&host, binding)?;
+        if let Some(requested) = &id {
+            let saved = host
+                .storage
+                .get_blob(SANDBOX_ID_KEY)
+                .await
+                .map_err(|error| blob_error(&error))?;
+            if saved.is_some_and(|bytes| bytes != requested.as_str().as_bytes()) {
+                return Err(SandboxError::Unauthorized.into());
+            }
+        }
+        Self::open_bound(ctx, host, id, limits, Some(deployment)).await
+    }
+
+    /// Borrow the pair that the personal control plane uses for recovery.
+    #[must_use]
+    pub fn deployment(&self) -> Option<&WorkerDeploymentStore> {
+        self.inner.deployment.as_deref()
+    }
+
+    async fn open_bound(
+        ctx: Ctx,
+        host: CloudflareHost,
+        id: Option<SandboxId>,
+        limits: SandboxLimits,
+        deployment: Option<Arc<WorkerDeploymentStore>>,
+    ) -> SandboxResult<Option<Self>> {
         let id = match id {
             Some(id) => {
                 host.storage
@@ -791,11 +836,14 @@ impl DoControlPlane {
                 host.clone(),
                 Arc::clone(&connector) as Arc<dyn crate::shared::host::SlaveConnector>,
             ))];
-        let store = Arc::new(DoRecordStore::new(
-            Arc::clone(&host.storage),
-            Arc::clone(&host.index),
-            Arc::clone(&host.alarm),
-        ));
+        let store = Arc::new(match &deployment {
+            Some(pair) => pair.repository().clone(),
+            None => DoRecordStore::new(
+                Arc::clone(&host.storage),
+                Arc::clone(&host.index),
+                Arc::clone(&host.alarm),
+            ),
+        });
         if store
             .list()
             .await?
@@ -890,6 +938,7 @@ impl DoControlPlane {
         let accepted_create = super::accepted_create::AcceptedCreateSlot::new(host.storage.clone());
         Ok(Some(Self {
             inner: Arc::new(Inner {
+                deployment,
                 ctx,
                 host,
                 manager,

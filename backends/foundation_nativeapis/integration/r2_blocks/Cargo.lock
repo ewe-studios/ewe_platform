@@ -532,6 +532,7 @@ dependencies = [
  "tracing",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "web-sys",
  "zeroize",
 ]
 

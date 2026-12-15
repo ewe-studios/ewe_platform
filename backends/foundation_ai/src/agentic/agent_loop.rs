@@ -20,11 +20,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use foundation_compact::Instant;
 use foundation_context::env::EnvError;
-use foundation_context::Ctx;
+use foundation_context::{Clock, Ctx};
 use foundation_core::valtron::{
-    drive_iterator, park_on, CancelOutcome, CancellableFutureTask, DrivenTaskIterator,
-    EventReadinessPtr, FutureTask, Stream, StreamSpread, TaskIterator, TaskSpread, TaskStatus,
+    drive_iterator, park_on, share_readiness, AnyReadiness, CancelOutcome, CancellableFutureTask,
+    DrivenTaskIterator, EventReadiness, EventReadinessPtr, FutureTask, ReadinessWaker, Stream,
+    StreamSpread, TaskIterator, TaskSpread, TaskStatus,
 };
 use foundation_db::traits::DocumentStore;
 use foundation_db::{StorageError, StorageResult};
@@ -746,8 +748,7 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
         // code) terminates the turn at this boundary. Previously the Abort code
         // existed but nothing set it and the loop never read it — a stubbed
         // cancel path (spec-60 matrix 3.5).
-        if self.queues.is_aborted() {
-            self.queues.reset_cancel();
+        if self.queues.take_abort() {
             self.state = AgentLoopState::Ending;
             return TaskStatus::Pending(AgentProgress::SessionEnding);
         }
@@ -761,7 +762,7 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
         // Drain priority queue first.
         let priority_msgs = self.queues.drain_priority();
         if !priority_msgs.is_empty() {
-            self.queues.reset_cancel();
+            self.queues.reset_priority();
             for msg in priority_msgs {
                 self.push_user_message(msg);
             }
@@ -805,8 +806,7 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
 
     fn transition_inner_assemble(&mut self, ctx: Ctx) -> TaskStatus<SessionRecord, AgentProgress> {
         // Honor a hard abort mid-turn (before starting another generation).
-        if self.queues.is_aborted() {
-            self.queues.reset_cancel();
+        if self.queues.take_abort() {
             self.state = AgentLoopState::Ending;
             return TaskStatus::Pending(AgentProgress::SessionEnding);
         }
@@ -814,7 +814,7 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
         // Check priority queue — front-inject interruption.
         if self.queues.has_priority() {
             let msgs = self.queues.drain_priority();
-            self.queues.reset_cancel();
+            self.queues.reset_priority();
             for msg in msgs {
                 self.push_user_message(msg);
             }
@@ -954,6 +954,11 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
     }
 
     fn transition_inner_generate(&mut self, ctx: &Ctx) -> TaskStatus<SessionRecord, AgentProgress> {
+        if self.queues.take_abort() {
+            self.state = AgentLoopState::Ending;
+            return TaskStatus::Pending(AgentProgress::SessionEnding);
+        }
+
         // We need to take ownership of the state to pump the stream.
         let previous = mem::replace(&mut self.state, AgentLoopState::Done);
         let actual = previous.variant_name();
@@ -968,7 +973,12 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
         };
 
         // Pump one item from the stream.
-        let Some(item) = stream.next() else {
+        let item = stream.next();
+        if self.queues.take_abort() {
+            self.state = AgentLoopState::Ending;
+            return TaskStatus::Pending(AgentProgress::SessionEnding);
+        }
+        let Some(item) = item else {
             // Stream finished — run loop detection, extract tool calls.
             self.breaker.on_success();
             let collected = match with_text_protocol_tool_calls(collected, ctx) {
@@ -980,7 +990,7 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
 
         // Check for mid-generation steering interruption (OD-19-3).
         if self.queues.has_priority() {
-            self.queues.reset_cancel();
+            self.queues.reset_priority();
             let msgs = self.queues.drain_priority();
             for msg in msgs {
                 self.push_user_message(msg);
@@ -1012,15 +1022,28 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
                 TaskStatus::Ignore
             }
             Stream::Wait => {
-                // No token yet (the model stream is waiting on I/O): park until
-                // it has one rather than being re-polled in a loop.
-                let status = park_on(&mut *stream);
+                // Wait for model output or a hard abort.
+                let status = match park_on(&mut *stream) {
+                    TaskStatus::Depends(model) => TaskStatus::Depends(share_readiness(
+                        AnyReadiness::either(model, self.queues.abort_readiness()),
+                    )),
+                    status => status,
+                };
                 self.state = AgentLoopState::InnerGenerate { stream, collected };
                 status
             }
-            Stream::Delayed(d) => {
+            Stream::Delayed(delay) => {
                 self.state = AgentLoopState::InnerGenerate { stream, collected };
-                TaskStatus::Delayed(d)
+                if delay.is_zero() {
+                    return TaskStatus::Ignore;
+                }
+                let clock = ctx.clock();
+                let abort = self.queues.abort_readiness();
+                let Some(deadline) = clock.now().checked_add(delay) else {
+                    return TaskStatus::Depends(abort);
+                };
+                let retry = share_readiness(ModelDelay { clock, deadline });
+                TaskStatus::Depends(share_readiness(AnyReadiness::either(retry, abort)))
             }
             Stream::Spread(items) => {
                 for s in &items {
@@ -1388,11 +1411,10 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
             Err(error) => return TaskStatus::Ready(env_failure(&error)),
         };
 
-        if self.queues.is_aborted() {
+        if self.queues.take_abort() {
             for signal in &cancel_signals {
                 signal.store(true, Ordering::Release);
             }
-            self.queues.reset_cancel();
             self.state = AgentLoopState::Ending;
             return TaskStatus::Pending(AgentProgress::SessionEnding);
         }
@@ -1403,7 +1425,7 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
                 sig.store(true, Ordering::Release);
             }
             let msgs = self.queues.drain_priority();
-            self.queues.reset_cancel();
+            self.queues.reset_priority();
             for msg in msgs {
                 self.push_user_message(msg);
             }
@@ -1838,6 +1860,26 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
 
 // ---------------------------------------------------------------------------
 // TaskIterator impl
+
+struct ModelDelay {
+    clock: Arc<dyn Clock>,
+    deadline: Instant,
+}
+
+impl EventReadiness for ModelDelay {
+    fn is_ready(&self, _duration: Option<Duration>) -> bool {
+        self.clock.now() >= self.deadline
+    }
+
+    fn deadline(&self) -> Option<Instant> {
+        Some(self.deadline)
+    }
+
+    fn register(&self, _waker: &ReadinessWaker) -> bool {
+        // The executor wakes the task at the deadline.
+        true
+    }
+}
 
 impl<D, M> TaskIterator for AgentLoop<D, M>
 where

@@ -4,11 +4,12 @@ set -euo pipefail
 
 : "${CLOUDFLARE_ACCOUNT_ID:?Set the Cloudflare account identifier}"
 : "${CLOUDFLARE_API_TOKEN:?Set a Cloudflare deployment credential}"
+: "${EWE_DEMO_OWNER_EMAIL:?Set the exact owner email for this preview}"
 : "${EWE_DEMO_GUEST_IMAGE:?Stage a linux/amd64 image from the demo Dockerfile}"
 digest="$(docker image inspect --format '{{.Id}}' "$EWE_DEMO_GUEST_IMAGE")"
 [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-sandbox="${EWE_SANDBOX_BIN:-agent_sandbox}"
+sandbox="${EWE_SANDBOX_BIN:-ewe_sandbox}"
 module="${EWE_DEMO_WORKER_MAIN:-$repo_dir/build/index.js}"
 for tool in "$sandbox" python3; do
     command -v "$tool" >/dev/null
@@ -16,8 +17,10 @@ done
 [[ -f "$module" ]]
 "$sandbox" deploy cloudflare --help >/dev/null
 
-# The only resource names this test can delete include this run's random string.
-name="ewe-sandbox-rust-$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
+# The cleanup helper derives the resource name from this run's random plane name.
+plane="ewe-sandbox-rust-$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
+name="$(python3 "$repo_dir/test/remove-preview.py" "$plane" --personal --print-worker-name)"
+account="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | tr '[:upper:]' '[:lower:]')"
 registry_tag="$name-$name:${digest#sha256:}"
 umask 077
 scratch="$(mktemp -d "${EWE_DEMO_SCRATCH:-$repo_dir}/.rust-deploy.XXXXXX")"
@@ -31,7 +34,7 @@ cleanup() {
         "$sandbox" stop "$id" --connect "$url" --token-file "$scratch/token" || result=1
     fi
     if [[ -n "$started" ]]; then
-        if ! python3 "$repo_dir/test/remove-preview.py" "$name" --image-tag "${digest#sha256:}"; then
+        if ! python3 "$repo_dir/test/remove-preview.py" "$plane" --personal --image-tag "${digest#sha256:}"; then
             echo "Preview cleanup failed for $name." >&2
             result=1
         fi
@@ -54,7 +57,7 @@ PY
 export CI=1
 connect=()
 deploy() {
-    "$sandbox" deploy cloudflare --name "$name" --worker-main "$module" \
+    "$sandbox" deploy cloudflare --name "$plane" --email "$EWE_DEMO_OWNER_EMAIL" --worker-main "$module" \
         --guest-image "$EWE_DEMO_GUEST_IMAGE" --token-file "$scratch/token"
 }
 
@@ -75,7 +78,7 @@ url="$(awk '/^Address / { print $2 }' "$scratch/deploy.out")"
 [[ "$url" = https://"$name".*.workers.dev ]]
 connect=(--connect "$url" --token-file "$scratch/token")
 deployed_image="$(awk '/^Image / { print $2 }' "$scratch/deploy.out")"
-[[ "$deployed_image" = "registry.cloudflare.com/${CLOUDFLARE_ACCOUNT_ID}/$registry_tag" ]]
+[[ "$deployed_image" = "registry.cloudflare.com/$account/$registry_tag" ]]
 attempt=0
 until "$sandbox" list "${connect[@]}"; do
     (( attempt += 1 ))
@@ -132,8 +135,11 @@ PYPROBE
 fi
 "$sandbox" stop "$id" "${connect[@]}"
 id=""
-deploy | tee "$scratch/redeploy.out"
-[[ "$(awk '/^Address / { print $2 }' "$scratch/redeploy.out")" = "$url" ]]
+if deploy >"$scratch/redeploy.out" 2>&1; then
+    echo "Direct creation replaced an existing Worker." >&2
+    exit 1
+fi
+grep -Fq 'already occupies the personal deployment name' "$scratch/redeploy.out"
 "$sandbox" list "${connect[@]}"
-python3 "$repo_dir/test/remove-preview.py" "$name" --check-present
-echo "Rust deployment, sandbox authentication, guest lifecycle, and repeat deployment passed."
+python3 "$repo_dir/test/remove-preview.py" "$plane" --personal --check-present
+echo "Rust deployment, sandbox authentication, guest lifecycle, and occupied-name rejection passed."

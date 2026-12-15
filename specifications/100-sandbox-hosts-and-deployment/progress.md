@@ -1,5 +1,82 @@
 # Progress
 
+## Worker storage verification
+
+The sandbox and agent services use the verified personal control-plane key with separate storage providers.
+The sandbox keeps the existing guest and workload part keys. The agent keeps the existing principal and session identifiers.
+All 131 Cloudflare tests pass on Apple Silicon. Nine check sandbox storage. They cover restart, binding mismatches, damaged files and existing receipts.
+Five agent storage tests pass. They reopen four identities on disk and reject missing, foreign or exchanged data.
+The local Worker accepts the correct principal after restart. It rejects a different principal and reopens the original records.
+The local agent fixture omits optional archive sealing. Live provider acceptance remains open.
+The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#reopen-a-personal-deployment) describes the client check.
+
+## Personal plane storage on 15 December 2026
+
+The owner confirms that the existing control-plane identity selects the database and virtual filesystem.
+The [storage plan](deployment-storage.md) keeps the existing identifiers inside each service.
+The native adapter tests use fresh managers to reopen both client and control-plane files.
+On Apple Silicon, 23 focused checks pass for storage, restart, staging and recovery.
+The tests reject incomplete pairs, changed files and interrupted uploads.
+The revised fixtures use the correct Arm64 kernel header and compare canonical paths on macOS.
+The checks leave production restart policy unchanged.
+
+## Concurrent personal creation for #2462
+
+The [original story](../../.workbenches/sandbox-agent-closure/stories/04-deploy-to-a-named-host/STORY.md) records implementation approval on 9 December 2026.
+The direct and project commands reserve the Worker before an image push or a script upload.
+The project records the Worker identifier before the first upload. A retry checks the stored identity.
+A failed receipt write or direct deployment triggers a check of the new Worker before cleanup.
+The client keeps a deployed Worker. It refuses cleanup if the identifier or name changes.
+
+[Project provisioning and recovery](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict)
+and [direct deployment](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) describe the operator steps.
+On Apple Silicon macOS, the sandbox deployment selection passes all 41 tests in 23.96 seconds.
+The wider selection passes 96 tests in 23.76 seconds with the same binary. It includes the first 41 tests.
+It covers target selection, registration, named routing, project deployment, cloud identity, presets, and address reporting.
+The checks use local fixtures. They do not establish offsite reachability, published package availability, or live Cloudflare acceptance.
+
+```sh
+mise exec -- cargo test --locked -j 2 --profile uat -p foundation_sandbox --no-default-features \
+  --features "testing operator-cli" --test mod -- --test-threads=1 \
+  deploy:: personal cli::entry::cloudflare host_client:: address_reporter:: preset:: \
+  cli::entry::create_target cli::entry::named_create cli::entry::hosts_add cli::entry::ewe_sandbox_displays
+```
+
+The local Cloudflare provider suite passes all 26 tests in 71.46 seconds on the same Mac.
+Two clients submit the same name. The fixture returns one success and one conflict.
+The client rejects a different identifier or name. Only the empty reservation receives a delete request.
+The first upload includes the migration. The next upload reuses the Worker without repeating the migration.
+A changed Worker tag stops the next upload. No check uses a live provider account.
+
+```sh
+mise exec -- cargo test --locked -j 2 --profile uat -p foundation_deployment_cloudflare \
+  --no-default-features --features "zones cloudflare_access" --test container_api -- --test-threads=1
+```
+
+## Personal deployment checks for #2462
+
+Direct creation now requires the owner email. A command can override the configured account.
+Both personal token paths check the complete personal identity before listing guests.
+Project provisioning resolves the retained Worker secrets after the account and receipt checks.
+It resolves all required values before staging the upload or changing a provider resource.
+
+The [deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) covers the direct command and alias registration.
+On Apple Silicon macOS, all 39 deployment tests pass in 21.90 seconds with the authentication changes from `5e810cc12`.
+The wrong owner produces zero list requests. The correct identity produces one.
+The demonstration script passes syntax and offline name checks. No live resources were created.
+The earlier occupied-name check could not prevent simultaneous creation. The reservation checks above cover that race locally. Live acceptance remains open.
+
+```sh
+mise exec -- cargo test --locked -j 2 --profile uat -p foundation_sandbox --no-default-features --features "testing operator-cli" --test mod deploy:: -- --test-threads=1
+```
+
+## Worker reader dependency checks
+
+The integrated Worker reader for #2474 uses the existing `web-sys` package.
+Nine additional lockfiles now list it under `foundation_db`.
+Locked Cargo metadata passes for all 17 selected manifests on macOS.
+The checks include the 11 authentication locks, the Worker reader fixtures and other affected consumers.
+
 ## Native Sandbox store verification
 
 The [Task 07 manager](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#native-sandbox-adapter) uses the personal identity from `aff6d03ba` and the storage contract from `f49045279`.
@@ -39,7 +116,7 @@ The Worker reader remains separate under #2474. The next change adds the storage
 
 [Task 07](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#approved-rust-contract) proposes an asynchronous provider and a paired store.
 The storage worker owns wrapper issue #2465 and separate Worker read issue #2474.
-The owner explicitly approves Task 07 implementation under pull request #2475 on 2026-12-15. The agent service key remains open.
+The owner explicitly approves Task 07 implementation under pull request #2475 on 2026-12-15. Both services now use the existing personal control-plane key.
 
 On Apple Silicon macOS at `cb2efad8a`, all 15 existing native blob contract tests pass.
 The command uses the assigned target and shared compiler cache.
@@ -102,8 +179,8 @@ The plan includes equal-path isolation, restart, and selected-adapter bounded-st
 The owner selected `foundation_storage` for the generic contract.
 Sandbox and AgentRPC adapters use capabilities from `foundation_db` and `foundation_nativeapis` and reuse `foundation_vfs` traits.
 The generic core stays backend-neutral without a dependency cycle or required concrete backend.
-Sandbox and AgentRPC can use the contract with separate keys, repositories, and orchestration.
-The later Task 07 approval settles the core signatures. The agent service key remains open.
+Sandbox and AgentRPC use one verified personal plane key with separate repositories and files.
+The later Task 07 approval settles the core signatures. Both services now use the existing personal control-plane key.
 
 [Deployment storage plan](deployment-storage.md)
 
@@ -2533,3 +2610,10 @@ The earlier temporary router mapping is released. There is no active endpoint re
 A repeat needs an approved inbound User Datagram Protocol (UDP) route and a client on an independent network.
 Confirm receipt at the Tower listener and an authenticated List from a fresh client process.
 The owner defers the offsite repeat while the other native checks finish.
+
+## Worker read verification on 16 December 2026
+
+All 15 local Workerd tests pass on Apple Silicon for [#2474](https://github.com/ewe-studios/ewe_platform/issues/2474).
+Direct and wrapped reads keep at most two chunks outstanding. Both report a source error once and stop.
+The local run uses the current Worker template with the WebAssembly test output.
+[Issue #2514](https://github.com/ewe-studios/ewe_platform/issues/2514) tracks the stale path in the cached test runner.

@@ -261,6 +261,9 @@ impl JwtVerifier {
 }
 
 /// JWT signing key pair for the server module.
+///
+/// Version 0.0.20 uses key types from `jwt-simple` 0.15.
+/// Existing keys retain their encoded formats.
 pub enum JwtSigningKey {
     /// Ed25519 key pair (default, recommended).
     Ed25519(jwt_simple::prelude::Ed25519KeyPair),

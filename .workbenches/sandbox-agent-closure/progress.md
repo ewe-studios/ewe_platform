@@ -1,6 +1,68 @@
 # Closure progress
 
+## Verification on 15 December 2026
+
+Pull request #2497 brings the agentbench tools to master. The merge at `786ecc19f` keeps the latest sandbox records.
+Pull requests #2487 and #2496 contain no changes against master at `54707d037`.
+GitHub reports no merge conflicts for these requests or #2492.
+
+The personal sandbox and agent services each use the verified control-plane key for records and files.
+On the Mac, all 131 Cloudflare checks and five agent storage tests pass.
+Dark Tower checks `e71e2848d` on both systems. Linux passes 45 focused tests and Windows passes seven.
+Both systems reuse cached Rust compilations. The Windows guest returns to its stopped state.
+[Issue #2511](https://github.com/ewe-studios/ewe_platform/issues/2511) records the Windows command length limit and the temporary build setting.
+
 ## Current delivery on 15 December 2026
+
+All Sandbox workers use `.worktrees/sandbox-workstream` on local branch `sandbox-workstream`.
+The branch tracks `origin/integration/sandbox-agent-closure` for [pull request #2492](https://github.com/ewe-studios/ewe_platform/pull/2492).
+The integration owner publishes verified changes with `git push origin HEAD:refs/heads/integration/sandbox-agent-closure`.
+The [assignment register](../../.agentbench/sandbox-agent-closure/agents.json) supersedes the historical worktree tables.
+The authentication update at `5e810cc12` and nested lock corrections at `a10e1050b` pass 17 locked metadata checks.
+The [personal deployment checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462) pass all 39 tests on macOS.
+
+GitHub confirms the signed merge `f683d88bf` on the remote integration branch.
+Pull request #2492 is open without a merge conflict. Its merge state is blocked.
+At `f683d88bf`, the pull request comparison contains 98 files, 3,056 insertions, and 2,936 deletions.
+The whitespace check passes for that revision.
+[Merge delivery record](../../.agentbench/sandbox-agent-closure/workers/merge_delivery.md)
+
+The 238-issue register contains 70 open and 168 closed issues.
+The open issues include 5 high, 37 medium, 27 low, and 1 with no severity label.
+The five open high-severity issues are [#447](https://github.com/ewe-studios/ewe_platform/issues/447),
+[#1784](https://github.com/ewe-studios/ewe_platform/issues/1784),
+[#2076](https://github.com/ewe-studios/ewe_platform/issues/2076),
+[#2167](https://github.com/ewe-studios/ewe_platform/issues/2167), and
+[#2317](https://github.com/ewe-studios/ewe_platform/issues/2317).
+[#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) has no severity label.
+[#2462](https://github.com/ewe-studios/ewe_platform/issues/2462) is a separate open high-severity issue for personal Cloudflare identity.
+
+### Remaining acceptance
+
+- **Private runtime.** Complete the clean Linux and macOS installation checks and the Windows capability checks for Task 01.
+  The recorded Arm64 Firecracker boot completes the four driver and processor combinations for specification 92 feature 16.
+  [Runtime proof](../../.agentbench/sandbox-agent-closure/workers/runtime_proof.md)
+- **Agent lifecycle.** All seven Task 04 issues and #931 are closed. Accepted creation issues #2324 and #2327 are also closed.
+  The macOS receipt covers three cleanup tests, three deployment-name tests, and three syntax checks.
+  All seven streaming tests and 343 agent loop tests pass on the Mac. Service-owned continuation still needs a retrieval contract.
+  The standalone Worker build is absent from the checkout. The independent hosted proof remains open.
+  [Agent lifecycle record](../../.agentbench/sandbox-agent-closure/workers/agent_lifecycle.md)
+- **Named workloads.** At `f683d88bf`, six workload tests, four signed publication tests, and two named route tests pass locally.
+  The last Access preflight returned HTTP 403 and provider error 10000. The identity provider list was empty.
+  After two approved users can sign in, register two disposable projects with separate clients.
+  Verify four workload formats, ownership denials, and provider readback after cleanup.
+  [Named workload record](../../.agentbench/sandbox-agent-closure/workers/named_workloads.md)
+- **Personal owner identity.** The local reservation tests cover concurrent creation and retry with a saved identifier.
+  Live acceptance for #2462 remains open.
+  [Specification 100 progress](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462)
+- **Dependencies.** Both integration locks have the new authentication and cryptography packages. Master retains the older versions.
+  GitHub cancels integration audit run 49562444273. Both recorded Dependabot runs failed on 11 December.
+  Check the completed integration audit and verify master before closing #2317. Continue the resolver checks under #447.
+  [Dependency record](../../.agentbench/sandbox-agent-closure/workers/dependency_status.md)
+- **Dark Tower.** The worker removed 720 inactive Cargo output directories. A second inspection found no eligible paths.
+  The shared target, active service, Windows disk, and signed rehearsal evidence remain.
+  [Cleanup record](../../.agentbench/sandbox-agent-closure/workers/tower_cleanup.md)
+
 
 ### Task 06 preset catalog for #2076
 
@@ -11,7 +73,8 @@ On macOS, 12 focused Python tests, Bash syntax and Actionlint pass.
 The handoff tests simulate the build commands.
 
 [Run 49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158) uses `b9b978b8c`.
-It lacks `sandbox-preset-inputs`. No release run matches the reviewed master revision `4b5cd5176`.
+It lacks `sandbox-preset-inputs`. The reviewed draft version 0.0.10 has 36 assets and lacks a preset catalog and manifest signature.
+The worker found no newer Release binaries run. [Preset catalog record](../../.agentbench/sandbox-agent-closure/workers/preset_catalog.md)
 Keep [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) open.
 One revision must supply the following files and evidence.
 
@@ -25,8 +88,8 @@ One revision must supply the following files and evidence.
 
 The Worker and Cloudflare demo locks select `serde_json` 1.0.157 for [#2437](https://github.com/ewe-studios/ewe_platform/issues/2437).
 Both audits clear three vulnerability reports.
-Master `b22af4aa4` still needs the published authentication upgrades for [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317).
-Both Linux operator graphs retain the affected cryptography package.
+The earlier master review at `b22af4aa4` found that master still needed the published authentication upgrades for [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317).
+Both Linux operator graphs in that review retained the affected cryptography package.
 The [dependency audit](tasks/06-release-and-safety/dependency-audit.md#master-and-worker-verification-on-15-december-2026) records the remaining conditions for [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
 
 ### Task 01 private libkrun follow-up
@@ -146,8 +209,8 @@ That failure is outside the Sandbox scope and remains unchanged.
 At this readback, the protected environment had reviewer `influx6`, tag policy `agent_sandbox-v*`, no bypass, and no secret. The later approved staging push is recorded above.
 No further credential request or staging upload is authorized in this follow-up.
 
-The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 238 issue records. GitHub lists 84 open and 154 closed.
+### Historical assignments from the [earlier handoff](../resumables/sandbox-ai-rpc.progress.md)
+At that checkpoint, the register listed 84 open and 154 closed issues.
 
 | Worker | Worktree | Responsibility |
 |---|---|---|
@@ -164,7 +227,7 @@ Four locked metadata checks pass on the follow-up branch. The combined lockfile 
 The merged sandbox run passed 453 tests and failed the boundary scan because the importer used `block_on`. Candidate `446535b36` removes that wait and passes the boundary, importer, and registry tests. Keep #2260 open until the consolidated master gate passes.
 Agent commits `63af37471`, `8946beef5`, and `1b23e14ea` cover #931, #2262, #2264, and #2197. Windows run [49186095056](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056) passes 11 tests for #191. Issues #931, #191, #2006, #2196, #2197, #2262, and #2264 are closed on current master. #2131 is closed after exact master verification. #2132 remains open. #2226 passes its Android and Worker provider checks. Hosted two-owner acceptance remains open for #2167. Release `agent_sandbox-v0.0.10` remains a private draft.
 
-`host_specs` integrates in the existing Mac `closure-integration` worktree on `fix/2291-consolidated-follow-up`. The topic starts from master `673cf2719`.
+`host_specs` integrated in the former Mac `closure-integration` worktree on `fix/2291-consolidated-follow-up`. The topic starts from master `673cf2719`.
 The shared handoff owns the current assignment and issue state. This workbench keeps the lockfile cause and verification evidence.
 
 The owner orders `host_specs` to finish specification 77 before specification 99. `agent_specs` handles specification 83 before specification 92. `tower_checks` handles disk builder Task 02 before Task 100. These are ordered assignments, not active implementation claims.
@@ -677,6 +740,15 @@ The native disk image suite passes 14 acceptance tests at master `b22af4aa4`, in
 See the [Windows guide and evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification).
 The public current-package and physical-client checks remain open. The owner defers the offsite WireGuard repeat.
 
+### Authentication integration for issue 2317
+
+All 11 locks select the patched authentication dependencies.
+The linked operator, Worker, sandbox demo and remaining dependency tree checks pass.
+OpenSSL verifies all three old signatures and three new signatures.
+The Rust compatibility test verifies old tokens and signs and verifies new tokens with the same keys.
+The combined patch includes the runtime test dependency and authentication update.
+Keep issues #2317 and #447 open for master verification.
+
 ## Registry base and Linux guest verification
 
 The #2459 fixture now serves a tar archive that matches its declared media type.
@@ -687,3 +759,16 @@ See the [registry verification record](../../specifications/77-foundation-platfo
 The [hosted Firecracker run](https://github.com/ewe-studios/ewe_platform/actions/runs/49477456051) passes on master `1b5ba1e85`.
 It includes 469 sandbox tests, both operator-restart checks, and guest name resolution in the downloaded demo.
 The seven named Linux lint checks on the same revision support the closure of [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581).
+
+GitHub now shows #2496 as merged. Dark Tower Linux also passes seven checks at `786ecc19f`.
+Two tests cover image imports after disconnect. Five tests cover the agent storage provider.
+The compiler cache reports 710 disk hits and zero errors in this run.
+
+## Verification after the merge on 15 December 2026
+
+GitHub shows [#2492](https://github.com/ewe-studios/ewe_platform/pull/2492) and [#2487](https://github.com/ewe-studios/ewe_platform/pull/2487) on master.
+All 147 paths from #2492 match the tested branch at `43156c2d3`.
+Master revision `c62768359` passes all 15 focused release tests on Apple Silicon.
+The [producer digest checks](https://github.com/ewe-studios/ewe_platform/blob/c62768359/ci/test_sandbox_preset_handoff.py#L70-L126) close #2500.
+The hosted release still needs the signed version 6 catalog and matching guest files.
+The named workload check still needs two approved Cloudflare Access users.

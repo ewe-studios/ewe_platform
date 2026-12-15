@@ -100,11 +100,13 @@ Set the account and token described in the [operator guide](../../../../docs/san
 
 ```bash
 docker build --platform linux/amd64 --tag ewe-cf-demo:local .
-EWE_DEMO_GUEST_IMAGE=ewe-cf-demo:local test/rust-deploy.sh
+EWE_DEMO_OWNER_EMAIL=owner@example.com EWE_DEMO_GUEST_IMAGE=ewe-cf-demo:local test/rust-deploy.sh
 ```
 
-The test invokes `agent_sandbox deploy cloudflare` with a unique preview name.
-It checks the authenticated list, wrong token, create, execute, stop, and repeat deployment.
+Replace `owner@example.com` with the email address of the test control plane owner.
+The test invokes `ewe_sandbox deploy cloudflare` with this owner and a unique control plane name.
+It checks list, token rejection, create, execute, and stop.
+It verifies that a repeat creation fails and the first deployment remains available.
 It keeps the token in a private temporary file and removes the Worker, application, and registry image.
 The test uses the account and registry APIs for cleanup.
 The deployed preview uses the protected sandbox service. It needs the Worker secret `SANDBOX_TOKEN`.

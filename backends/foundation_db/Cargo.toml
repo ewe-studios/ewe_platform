@@ -50,6 +50,7 @@ async-channel = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }
 js-sys = { workspace = true, optional = true }
 wasm-bindgen-futures = { workspace = true, optional = true }
+web-sys = { workspace = true, optional = true, features = ["ReadableStream", "ReadableStreamDefaultReader"] }
 
 # worker 0.8 has no `durable_object` feature: `durable` and `sql` compile
 # unconditionally. The DO executor adds the one call that worker 0.8 does not
@@ -145,7 +146,7 @@ wasm = ["chrono/wasmbind"]
 wasm-bindgen-bindings = ["dep:wasm-bindgen", "dep:js-sys", "foundation_core/js-wasmbindgen"]
 
 # Wasm-bindgen storage trait implementations (calls CF JS APIs directly)
-wasm-bindgen-storage = ["wasm-bindgen-bindings", "wasm", "dep:wasm-bindgen-futures"]
+wasm-bindgen-storage = ["wasm-bindgen-bindings", "wasm", "dep:wasm-bindgen-futures", "dep:web-sys"]
 
 browser-storage = ["dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "wasm"]
 browser-turso = ["dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures"]

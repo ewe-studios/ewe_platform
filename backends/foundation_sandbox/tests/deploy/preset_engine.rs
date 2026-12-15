@@ -1,18 +1,20 @@
 //! Check when a project deployment opens a Docker Engine client.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-#[cfg(unix)]
 use foundation_context::Ctx;
+use foundation_core::valtron::{TaskIterator, TaskStatus};
 use foundation_deployment_cloudflare::deploy::ContainerImage;
 use foundation_netio::shared::client::http_client::{
     BoxedSseFutureStream, BoxedSseIterator, HttpClient,
 };
 use foundation_netio::shared::client::request::PreparedRequest;
-use foundation_netio::shared::client::request_task::HttpExchangeClientTask;
+use foundation_netio::shared::client::request_task::{
+    HttpExchange, HttpExchangeClientTask, HttpExchangePending,
+};
 use foundation_netio::shared::http::{
-    HttpClientError, SendSafeBody, SimpleHeaders, SimpleResponse, Status,
+    HttpClientError, SendSafeBody, SimpleHeader, SimpleHeaders, SimpleResponse, Status,
 };
 use foundation_netio::websocket::shared::client::{
     MessageDelivery, WebSocketClient, WebSocketConnectConfig,
@@ -21,13 +23,20 @@ use foundation_netio::websocket::shared::connector::{WebSocketConnector, WsExcha
 use foundation_netio::websocket::shared::error::WebSocketError;
 use foundation_netio::DynNetClient;
 use foundation_sandbox::native::deploy::{
-    cloudflare_project_host_for_image, CloudflareAccount, CloudflareDeploymentError,
+    cloudflare_project_host_for_image, verify_personal_control_plane, CloudflareAccount,
+    CloudflareDeploymentError,
 };
 use foundation_sandbox::project_deploy::tasks::PresetForm;
 use foundation_sandbox::project_deploy::{verify_deployment_address, DeploymentVerification};
 #[cfg(unix)]
 use foundation_sandbox::shared::ids::SandboxId;
-use foundation_sandbox::shared::Secret;
+use foundation_sandbox::shared::{
+    limits::SandboxLimits,
+    personal_host::PersonalHostKey,
+    rpc::messages::{ListResponse, ProbeResponse},
+    Secret,
+};
+use sha2::{Digest, Sha256};
 
 const ACCOUNT: &str = "a0123456789abcdef0123456789abcde";
 const WORKER: &str = "project-preview";
@@ -36,6 +45,9 @@ const WORKER: &str = "project-preview";
 #[derive(Default)]
 struct Api {
     requests: AtomicUsize,
+    lists: AtomicUsize,
+    probe: Option<ProbeResponse>,
+    request_bodies: Mutex<Vec<SendSafeBody>>,
 }
 
 impl Api {
@@ -103,8 +115,41 @@ impl HttpClient for Api {
         Err(HttpClientError::NotSupported)
     }
 
-    fn open_exchange(&self, _request: PreparedRequest) -> HttpExchangeClientTask {
-        panic!("the project deployment uses asynchronous HTTP")
+    fn open_exchange(&self, request: PreparedRequest) -> HttpExchangeClientTask {
+        let body = match request.url.path().rsplit('/').next() {
+            Some("Probe") => serde_json::to_vec(self.probe.as_ref().expect("fixture probe")),
+            Some("List") => {
+                self.lists.fetch_add(1, Ordering::SeqCst);
+                serde_json::to_vec(&ListResponse { sandboxes: vec![] })
+            }
+            _ => panic!("unexpected control-plane request"),
+        }
+        .unwrap();
+        // Keep the request reader alive while Connect sends the unary body.
+        self.request_bodies.lock().unwrap().push(request.body);
+        let mut headers = SimpleHeaders::new();
+        headers.insert(SimpleHeader::CONTENT_TYPE, vec!["application/json".into()]);
+        Box::new(Exchange(
+            [
+                HttpExchange::Head {
+                    status: Status::OK,
+                    headers,
+                },
+                HttpExchange::BodyChunk(body.into()),
+            ]
+            .into_iter(),
+        ))
+    }
+}
+
+struct Exchange(std::array::IntoIter<HttpExchange, 2>);
+
+impl TaskIterator for Exchange {
+    type Ready = HttpExchange;
+    type Pending = HttpExchangePending;
+
+    fn next_status(&mut self, _: Ctx) -> Option<TaskStatus<Self::Ready, Self::Pending>> {
+        self.0.next().map(TaskStatus::Ready)
     }
 }
 
@@ -142,6 +187,54 @@ fn registry_image() -> ContainerImage {
         tag: "docker.io/ewe/agent-rpc-worker".to_owned(),
         digest: Some(format!("sha256:{}", "a".repeat(64))),
     }
+}
+
+#[test]
+fn personal_readiness_lists_only_after_the_complete_identity_matches() {
+    crate::pool::block_on(async {
+        let key = PersonalHostKey::new(ACCOUNT, "owner@example.test", "dev").unwrap();
+        let worker = format!("ewe-ph-{}", &key.digest()[..56]);
+        let address = format!("https://{worker}.test.workers.dev");
+        let identity: foundation_sandbox::host_client::HostIdentity = format!(
+            "{:x}",
+            Sha256::new()
+                .chain_update(ACCOUNT)
+                .chain_update(b"\0")
+                .chain_update(&worker)
+                .finalize()
+        )
+        .parse()
+        .unwrap();
+        let other_owner = PersonalHostKey::new(ACCOUNT, "other@example.test", "dev").unwrap();
+        for (reported_key, succeeds) in [(other_owner, false), (key.clone(), true)] {
+            let api = Arc::new(Api {
+                probe: Some(ProbeResponse {
+                    reports: vec![],
+                    host_identity: Some(identity.clone()),
+                    personal_host: Some(reported_key),
+                    guest_arch: None,
+                }),
+                ..Api::default()
+            });
+            assert_eq!(
+                verify_personal_control_plane(
+                    &Ctx::host(),
+                    api.client(),
+                    &key,
+                    &address,
+                    Secret::new("fixture-control-token"),
+                    SandboxLimits {
+                        boot_timeout: std::time::Duration::from_secs(2),
+                        rpc_timeout: std::time::Duration::from_secs(1),
+                        ..SandboxLimits::default()
+                    },
+                )
+                .await,
+                succeeds
+            );
+            assert_eq!(api.lists.load(Ordering::SeqCst), usize::from(succeeds));
+        }
+    });
 }
 
 #[test]

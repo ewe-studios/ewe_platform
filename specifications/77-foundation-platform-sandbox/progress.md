@@ -2515,3 +2515,33 @@ The Linux log digest is `1a6e2e5844c66468a01d17fa6190e155fffa80120d1cdab6f48acd5
 On master `1b5ba1e85`, the [hosted sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/49477456051/job/152330309482) passes 469 tests.
 The tests recover a published service and two surviving guests after operator exit.
 The [downloaded demo](https://github.com/ewe-studios/ewe_platform/actions/runs/49477456051/job/152344791325) resolves `example.com` from both guests.
+
+## Image import disconnect checks on 15 December 2026
+
+[Issue #2499](https://github.com/ewe-studios/ewe_platform/issues/2499) tracks this change.
+
+The importer stops a partial Docker export when its observer disconnects.
+It completes disk publication after it receives all required input, even if the observer disconnects.
+The new checks hold the export before end of input and hold disk output reservation after end of input.
+Both disconnect checks pass on Apple Silicon macOS in the `operator-cli testing` test binary.
+Both checks also pass on Dark Tower Linux at `786ecc19f` in 0.20 seconds.
+The [test entry point](../../backends/foundation_sandbox/tests/mod.rs) enables the image suite only on Unix systems.
+Windows runs the storage tests separately.
+The early disconnect removes the partial archive and temporary container without publishing an image.
+The later disconnect publishes the tag and an intact disk after the observer leaves.
+The first image suite passes 98 checks. Its completion fixture exceeds ten seconds with a 64 mebibyte disk.
+The final completion fixture uses a one mebibyte disk and passes alongside the early disconnect check.
+
+[Image import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#observe-an-import)
+
+## Remaining verification and release outcomes
+
+The latest hosted Firecracker check supersedes the earlier pending service-recovery entries.
+Keep the other outcomes below open until their listed evidence exists.
+
+| Area | Remaining outcome |
+| --- | --- |
+| Feature 07, Cloudflare control plane | Record master verification of the virtual processor limit for issue #2364. |
+| Feature 17, Cloudflare Sandbox product | Record the local product check for issue #1526. Verify public port forwarding for issue #954. |
+| Cloudflare class selection | Repeat the two-class local Worker proof on the hosted provider for issue #952. |
+| Feature 24, named host slaves | Attach the verified examples to the owner-approved release tag. |

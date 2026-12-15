@@ -2,7 +2,7 @@
 
 The owner assigns the storage worker to `foundation_storage` and [issue #2465](https://github.com/ewe-studios/ewe_platform/issues/2465) in `foundation_db`.
 This brief proposes checks for [Story 04](../../stories/04-deploy-to-a-named-host/STORY.md#deployment-storage-isolation) and [the storage plan](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md).
-The owner explicitly approves implementation of the plan in pull request #2475 on 2026-12-15. The agent service key remains open.
+The owner explicitly approves implementation of the plan in pull request #2475 on 2026-12-15. The owner confirms that both services use the existing personal control-plane key.
 
 ## Terms
 
@@ -19,14 +19,14 @@ The owner explicitly approves implementation of the plan in pull request #2475 o
    Check partial writes. Use `foundation_nativeapis` implementations `MemoryFs` for tests and `NativeFs` for configured local roots.
    Extend reusable filesystem capabilities only if the isolation checks require them.
    Keep concrete backends outside the core. The native crate already optionally depends on the database crate.
-4. Sandbox and AgentRPC each own their verified keys, repositories, adapters and managers.
+4. Sandbox and AgentRPC share the verified personal plane key. Each service owns its repository, adapter and manager.
    Each host manager selects staging or streaming and owns order, recovery and cleanup.
    Keep credentials in the existing scoped credential store. Keep discovery free of secrets.
 
 ## Approved Rust contract
 
 Use static dispatch. The compiler chooses each implementation from the provider type.
-A service adapter implements both traits with its own verified key and repository.
+Each service implements both traits with the verified plane key and its own repository.
 Each provider instance has one configured role and storage root. Its caller supplies only the verified key.
 
 ```rust
@@ -187,3 +187,37 @@ For #2462, the collision test keeps the saved digest and marker length unchanged
 It changes each identity field, role, project and half name independently in both stores.
 Both opening and provisioning must reject every mismatch. Neither operation may change the marker.
 These tests exercise the Rust storage interface. The [personal host guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) covers the separate command workflow.
+
+## Worker integration checks for #2474
+
+The shared branch combines the Worker reader with the authentication versions from #2317.
+Nine nested lockfiles need the same `web-sys` dependency for `foundation_db`.
+The Mac checks 17 manifests with `cargo metadata --locked --format-version 1 --manifest-path <manifest>`.
+All pass. Each lockfile change adds one dependency entry and keeps every package version.
+
+## Personal Worker verification on 15 December
+
+The sandbox and agent services each open a repository and a filesystem under the verified key.
+All 131 local Cloudflare tests pass on the Mac. Nine check the sandbox storage provider.
+Five agent storage tests and both local Worker fixtures pass. Live provider checks remain open.
+Dark Tower tests the native code at `e71e2848d`. Linux passes 20 database tests, two storage tests and 23 sandbox tests.
+Windows passes both shared storage tests. Repeated compilations on both systems confirm cache hits.
+
+## Worker read verification on 16 December 2026
+
+The [Worker tests](../../../../backends/foundation_db/integration/wasm_cf/tests/wasm_cf.rs) measure bytes that the source emits before the consumer accepts them.
+Both direct and wrapped reads use six chunks of 16 bytes each.
+At most 32 bytes remain outstanding at the peak. At most 16 bytes remain outstanding after each read.
+The source receives no more requests while the consumer waits.
+A separate test rejects the next read after the first chunk. Both paths report one backend error and end the stream.
+All 15 local Workerd tests pass on Apple Silicon with the repository template.
+
+## Production integration ownership on 16 December 2026
+
+The [storage closure worker](../../../../.agentbench/sandbox-agent-closure/workers/storage_closure.md) owns the remaining integration and checks.
+Trace each supported service from its entry point to the selected records and files.
+Verify the native control plane and actual agent file operations separately.
+Preserve current keys, storage paths and restart policy.
+Check the transfer bound and cleanup through paired stores with a project larger than the configured limit.
+Record each service path and its evidence before closure. A provider test alone cannot establish production use.
+The standard Workerd runner also passes all 15 read and storage checks after a rebuild.

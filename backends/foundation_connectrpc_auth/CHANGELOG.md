@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-15
+
+### Changed
+
+- Use the public authentication types from `foundation_auth` 0.0.20.
+
 ## [0.0.2](https://github.com/ewe-studios/ewe_platform/compare/foundation_connectrpc_auth-v0.0.1...foundation_connectrpc_auth-v0.0.2) - 2026-12-02
 
 ### Other

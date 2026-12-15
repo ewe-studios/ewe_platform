@@ -19,7 +19,7 @@ use foundation_deployment_docker::generated::auth::AuthConfig;
 use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 
 use super::{
-    cloudflare, valid_token, worker_host_identity, CloudflareDeployment, CloudflareDeploymentError,
+    cloudflare, personal_worker_name, valid_token, CloudflareDeployment, CloudflareDeploymentError,
 };
 use crate::native::driver_files::{files, path_exists};
 use crate::shared::{limits::SandboxLimits, Secret};
@@ -88,19 +88,68 @@ pub async fn cloudflare_with_docker(
             "the Worker entry module is absent",
         ));
     }
-    let publish_context = ctx.fork();
-    publish_context.store(worker_host_identity(&account.id, &request.name));
-    let prepared =
-        cloudflare_project_host(engine, http.clone(), account, &request.name, image).await?;
-    let name = request.name.clone();
+    if request.identity.account() != account.id {
+        return Err(CloudflareDeploymentError::Input(
+            "the selected account differs from the personal identity",
+        ));
+    }
+    if !valid_token(&request.sandbox_token) {
+        return Err(CloudflareDeploymentError::Input(
+            "the sandbox token must contain visible ASCII characters",
+        ));
+    }
+    let name = personal_worker_name(&request.identity);
+    let prepared = cloudflare_project_host(engine, http.clone(), account, &name, image).await?;
+    if prepared
+        .api
+        .worker_tag(&name)
+        .await
+        .map_err(|source| CloudflareDeploymentError::Deploy {
+            worker: name.clone(),
+            source,
+        })?
+        .is_some()
+    {
+        return Err(CloudflareDeploymentError::Input(
+            "a Worker already occupies the personal deployment name",
+        ));
+    }
+    let reservation = prepared
+        .api
+        .reserve_personal_worker()
+        .await
+        .map_err(|source| CloudflareDeploymentError::Deploy {
+            worker: name.clone(),
+            source,
+        })?;
+    let api = Arc::new(
+        prepared
+            .api
+            .with_personal_worker(reservation.id().to_owned()),
+    );
     let outcome = cloudflare(
-        &publish_context,
-        prepared.deployment.clone(),
+        ctx,
+        prepared.deployment.clone().with_api(api),
         http,
         request,
+        &prepared.worker_url,
         limits.clone(),
     )
-    .await?;
+    .await;
+    let outcome = match outcome {
+        Ok(outcome) => outcome,
+        // A readiness failure already carries the deployed Worker.
+        Err(error @ CloudflareDeploymentError::Verify { .. }) => return Err(error),
+        Err(error) => {
+            if let Err(source) = reservation.release_if_empty().await {
+                return Err(CloudflareDeploymentError::Rollback {
+                    error: Box::new(error),
+                    source,
+                });
+            }
+            return Err(error);
+        }
+    };
     prepared
         .wait_for_placement(ctx, &name, outcome, &limits)
         .await

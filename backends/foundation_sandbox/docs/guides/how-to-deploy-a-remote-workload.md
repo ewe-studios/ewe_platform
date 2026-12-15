@@ -45,7 +45,7 @@ Build the image and give the runtime manifest to the project provisioning comman
 
 ```sh
 docker build --platform linux/amd64 -t ewe-python-project:local .
-ewe_sandbox deploy cloudflare --name ewe-python-project \
+ewe_sandbox deploy cloudflare --name ewe-python-project --email alice@example.com \
   --worker-main /path/to/sandbox_worker/build/index.js \
   --guest-image ewe-python-project:local \
   --token-file /path/to/private/control-token \
@@ -53,7 +53,20 @@ ewe_sandbox deploy cloudflare --name ewe-python-project \
 ```
 
 The deployment command publishes the prepared container and records its base and approved commands.
-This command verifies the bearer control plane. The current named client requires Cloudflare Access.
+The command reserves the Worker name before the upload. A competing creation stops before it publishes an image or script.
+After a failure, the command checks its new Worker by identifier and releases it only if it has no deployment.
+If the name is occupied, check the account with its administrator. Do not delete a Worker by name.
+The creation email binds the owner to the plane. The command verifies that identity through the bearer control plane.
+Set `CLOUDFLARE_ACCOUNT_ID` for the deployment account. Use `--account-id ID` to override it for this creation.
+Use the returned address and the private bearer file for direct commands.
+To use a local alias, register that same address and token file on your client.
+
+```sh
+ewe_sandbox cloudflare add edge --endpoint https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev --token-file /path/to/private/control-token
+ewe_sandbox list --host edge
+```
+
+Use a client and Worker build that support the current account, owner, and plane identity.
 
 ### Register an Access control plane
 

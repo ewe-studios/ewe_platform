@@ -186,3 +186,31 @@ async fn collect<T: 'static>(mut stream: foundation_db::AsyncStorageItemStream<'
     }
     items
 }
+
+#[test]
+fn do_sql_lists_literal_blob_prefixes_in_key_order() {
+    use foundation_db::BlobStore;
+    use futures_lite::StreamExt;
+
+    block_on(async {
+        let store = store();
+        for name in ["a_%/z", "a_%/a", "a_%/b", "a0x/c", "A_%/c", "b"] {
+            store.put_blob(name, b"v").await.unwrap();
+        }
+        for (cursor, limit, expected) in [
+            (None, None, vec!["a_%/a", "a_%/b", "a_%/z"]),
+            (Some("a_%/a"), Some(1), vec!["a_%/b"]),
+            (Some("a_%/c"), None, vec!["a_%/z"]),
+            (Some("A"), None, vec!["a_%/a", "a_%/b", "a_%/z"]),
+            (Some("b"), None, vec![]),
+            (None, Some(0), vec![]),
+        ] {
+            let mut stream = store.list_blobs_after("a_%/", cursor, limit).await.unwrap();
+            let mut names = Vec::new();
+            while let Some(item) = stream.next().await {
+                names.push(item.unwrap());
+            }
+            assert_eq!(names, expected);
+        }
+    });
+}

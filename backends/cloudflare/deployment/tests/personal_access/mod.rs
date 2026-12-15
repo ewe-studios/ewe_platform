@@ -177,3 +177,146 @@ fn refuses_a_reusable_or_replaced_policy_before_it_can_grant_access() {
         .iter()
         .all(|request| request.starts_with("GET ")));
 }
+
+fn worker_response(name: &str, id: &str) -> String {
+    worker_state(name, id, false)
+}
+
+pub(super) fn worker_state(name: &str, id: &str, deployed: bool) -> String {
+    envelope(
+        &json!({
+            "id": id, "name": name, "created_on": "2026-12-15T00:00:00Z",
+            "updated_on": "2026-12-15T00:00:00Z", "deployed_on": deployed.then_some("2026-12-15T00:00:00Z"),
+            "logpush": false, "observability": {}, "references": {}, "subdomain": {},
+            "tags": [], "tail_consumers": []
+        })
+        .to_string(),
+    )
+}
+
+#[test]
+fn concurrent_personal_creators_cannot_adopt_the_winning_worker() {
+    let _pool = initialize_pool(4, None);
+    let (address, server) = mock_server(vec![
+        (200, worker_response("dev", "winning-id")),
+        (
+            409,
+            r#"{"success":false,"errors":[{"code":10040,"message":"conflict"}]}"#.into(),
+        ),
+    ]);
+    let create = || {
+        GeneratedCloudflareApi::new(
+            HttpClientBuilder::new().build(),
+            "account",
+            "dev",
+            format!("http://{address}"),
+            Secret::new("test-token"),
+        )
+    };
+    let (one, two) = (create(), create());
+    let (left, right) = block_on_future(async move {
+        let (one, two) =
+            futures_lite::future::zip(one.reserve_personal_worker(), two.reserve_personal_worker())
+                .await;
+        (
+            one.map(|claim| claim.id().to_owned()),
+            two.map(|claim| claim.id().to_owned()),
+        )
+    });
+    let (winner, loser) = if left.is_ok() {
+        (left, right)
+    } else {
+        (right, left)
+    };
+    assert_eq!(winner.unwrap(), "winning-id");
+    assert!(matches!(
+        loser,
+        Err(foundation_deployment_cloudflare::DeployError::Conflict { .. })
+    ));
+    let requests = server.join().unwrap();
+    assert_eq!(requests.len(), 2);
+    for request in requests {
+        assert!(request.starts_with("POST /accounts/account/workers/workers "));
+        let body: Value = serde_json::from_str(request.split_once("\r\n\r\n").unwrap().1).unwrap();
+        assert_eq!(body, json!({"name": "dev"}));
+    }
+}
+
+#[test]
+fn reject_a_different_worker_before_staging() {
+    let _pool = initialize_pool(4, None);
+    let (address, server) = mock_server(vec![
+        (200, worker_response("other", "expected-id")),
+        (200, worker_response("dev", "other-id")),
+        (200, worker_response("other", "expected-id")),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "dev",
+        format!("http://{address}"),
+        Secret::new("test-token"),
+    );
+    block_on_future(async move {
+        assert!(api.reserve_personal_worker().await.is_err());
+        assert!(api.personal_worker_deployed("expected-id").await.is_err());
+        assert!(api.personal_worker_deployed("expected-id").await.is_err());
+    });
+    let requests = server.join().unwrap();
+    assert!(requests[1..]
+        .iter()
+        .all(|request| request.starts_with("GET /accounts/account/workers/workers/expected-id ")));
+}
+
+#[test]
+fn release_only_the_new_empty_worker_by_immutable_identifier() {
+    let _pool = initialize_pool(4, None);
+    let created = worker_response("dev", "new-id");
+    let deployed = worker_state("dev", "new-id", true);
+    let (address, server) = mock_server(vec![
+        (200, created.clone()),
+        (200, created.clone()),
+        (200, envelope("null")),
+        (200, created.clone()),
+        (200, deployed),
+        (200, created),
+        (200, worker_response("dev", "foreign-id")),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "dev",
+        format!("http://{address}"),
+        Secret::new("test-token"),
+    );
+    block_on_future(async move {
+        api.reserve_personal_worker()
+            .await
+            .unwrap()
+            .release_if_empty()
+            .await
+            .unwrap();
+        api.reserve_personal_worker()
+            .await
+            .unwrap()
+            .release_if_empty()
+            .await
+            .unwrap();
+        assert!(api
+            .reserve_personal_worker()
+            .await
+            .unwrap()
+            .release_if_empty()
+            .await
+            .is_err());
+    });
+    let requests = server.join().unwrap();
+    assert!(requests[2].starts_with("DELETE /accounts/account/workers/workers/new-id "));
+    assert_eq!(
+        requests
+            .iter()
+            .filter(|request| request.starts_with("DELETE "))
+            .count(),
+        1
+    );
+}

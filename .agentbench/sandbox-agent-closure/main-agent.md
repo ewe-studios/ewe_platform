@@ -94,3 +94,43 @@ The owner requests completion within one hour. The deadline is 15:37 Universal C
 ## 21 · active
 
 The owner confirms the existing control-plane identity scopes the database and virtual filesystem. Deployment, artifact and agent identifiers select entries inside that scope. Three storage workers own separate native, Worker and agent paths. Preserve current identities and records. The release worker verifies the agent reply and 15 local tests. Signed Linux release inputs remain unavailable.
+
+## 22 · active
+
+The owner requests concise summaries. The verified identity scopes both resources. All open pull requests merge cleanly against master. The storage branch at 44d7cf6c3 has no unique files. The agentbench branch at 147199407 merges cleanly into 1cb37713d. Production storage and cancellation tests continue.
+
+## 23 · active
+
+Both new native storage checks pass. The existing Apple Silicon restart fixture needs the correct kernel format. Issue 2503 tracks the repair. The native worker owns the two test files. Worker and agent storage share the portable filesystem. No new identity is necessary.
+
+## 24 · active
+
+Both final image disconnect cases pass on Apple Silicon. The wider run passes 98 cases before reducing the timeout fixture size. Dark Tower passes 15 release tests. Earlier images require the older input format. They cannot prove the current release. Keep the signed guest proof open.
+
+## 25 · active
+
+Dark Tower shares one disk between root and home. Sandbox builds account for 886.45 gigabytes in the initial physical scan. An external cleanup lowers usage to 54 percent. The diagnostic worker removes nothing. Preserve active builds and bound Windows disks. The full Worker now links. Storage integration tests continue.
+
+## 26 · active
+
+The provider reserves a new personal Worker before upload and rejects a concurrent creator. The 96 sandbox checks include 41 deployment checks. All 26 provider checks pass on Apple Silicon. A lost creation response needs administrator review. Live acceptance remains open.
+
+## 27 · active
+
+Native storage passes 23 focused checks after fixture repairs. Five agent storage tests pass. The local Worker reopens saved agent data after restart and rejects the wrong principal. The owner requests Linux and Windows runs on Dark Tower with verified sccache. Separate assignments check the existing hosts.
+
+## 28 · active
+
+Verified paired personal Worker storage, 131 local Cloudflare checks and five agent storage tests. Verified seven streaming and 343 agent loop checks. Linux passes 45 tests on e71e2848d with a cache hit. Windows extended tests continue.
+
+## 29 · active
+
+Windows passes seven storage tests with a process-only Cargo layout setting. Verified the stopped guest. Issue 2511 tracks the default layout. All three open pull requests have no merge conflicts. Linux checks the importer and agent stores at 786ecc19f.
+
+## 30 · active
+
+Linux passes two import and five agent storage tests at 786ecc19f with 710 cache hits and zero errors. GitHub shows 2496 merged and both remaining requests without conflicts. Live acceptance needs authorized users and matching signed release files.
+
+## 31 · active
+
+Verified all 147 merged paths and the 15 local Worker tests. Task 07 now measures peak outstanding bytes and terminal source errors through both readers. Master verification continues for five local fixes.

@@ -94,6 +94,31 @@ ewe_sandbox image rm imported-alpine
 
 The command prints `3.22.8` for the supplied Alpine archive. The final command removes the imported image.
 
+## Observe an import
+
+On the operator host, use a signed preview build with image import support.
+For a Docker source, make the image available in the local Docker Engine first.
+
+```sh
+ewe_sandbox image import docker:example-local --no-pull --tag observed-image
+ewe_sandbox image list
+ewe_sandbox image verify observed-image
+ewe_sandbox image rm observed-image
+```
+
+The operator reports when all input is available and the disk build starts.
+An application that embeds the importer can stop reading progress by dropping the import stream.
+If the application disconnects before the Docker export ends, the host removes the partial export and its temporary Docker container.
+If the application disconnects after all input is available, the host finishes the build and publishes the image.
+Use `image list` and `image verify` to check the result on the same host.
+Run `image rm` only if the image was published.
+
+Both disconnect checks pass on Apple Silicon macOS with a controlled Docker export.
+The early disconnect removes the partial export and container.
+The later disconnect completes the tagged disk, and the check reads an imported file from it.
+
+Ctrl-C in the operator requests explicit cancellation. Use the next section for that workflow.
+
 ## Cancel an import and remove its files
 
 Press Ctrl-C during import. The importer cancels the private build, waits for cleanup, removes its temporary Docker container, and publishes no image. Check the store and remove a completed image with these commands:

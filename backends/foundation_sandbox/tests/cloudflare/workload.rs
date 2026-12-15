@@ -24,7 +24,7 @@ use super::support::{block_on, simulated_ctx};
 
 const PYTHON_RECIPE: &[u8] = b"FROM oci:docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419\nCMD [\"python3\",\"server.py\"]\n";
 
-fn begin(bytes: &[u8]) -> WorkloadBegin {
+pub(super) fn begin(bytes: &[u8]) -> WorkloadBegin {
     WorkloadBegin {
         requirements: WorkloadRequirements {
             firecracker_launch: foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,

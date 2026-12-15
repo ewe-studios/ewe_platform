@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.20] - 2026-12-15
+
+### Security
+
+- Use `jwt-simple` 0.15.3 to remove the affected `crypto-bigint` 0.5 dependency.
+
+### Changed
+
+- Update the three JSON Web Token (JWT) signing-key variants to accept `jwt-simple` 0.15 key pairs.
+- Existing key encodings and signed tokens retain their formats.
+
 ## [0.0.18](https://github.com/ewe-studios/ewe_platform/compare/foundation_auth-v0.0.17...foundation_auth-v0.0.18) - 2026-12-02
 
 ### Added

@@ -125,6 +125,7 @@ impl SandboxIndexObject {
     /// # Errors
     /// Returns an error when the Worker cannot read or write the record or response.
     pub async fn fetch(&self, mut request: worker::Request) -> worker::Result<worker::Response> {
+        super::verified_worker_binding(&self.env)?;
         let path = request.path();
         let limit = self.limits.max_message_bytes;
         if let Some(tail) = path.strip_prefix(super::CLASS_ROUTE_PREFIX) {

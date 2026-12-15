@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
@@ -287,10 +287,10 @@ async fn provision(
         .filter(|token| !token.is_empty())
         .map(Secret::new)
         .ok_or_else(|| std::io::Error::other("CLOUDFLARE_API_TOKEN is required"))?;
-    let secrets = Arc::new(ProjectSecrets::from_environment(&manifest.plan)?);
+    let secrets = Arc::new(ProjectSecrets::from_plan(&manifest.plan)?);
     let upload = root.canonicalize_path_async(manifest.worker_upload).await?;
     let registry = FileRegistry::new(ctx, manifest.project, root)?;
-    let endpoint = registry
+    let (endpoint, control_token) = registry
         .provision_personal_worker(
             ctx,
             PersonalWorkerRequest {
@@ -327,13 +327,9 @@ async fn provision(
         )
         .await?;
     } else {
-        let token = std::env::var("SANDBOX_TOKEN")
-            .ok()
-            .filter(|token| !token.is_empty())
-            .map(Secret::new)
-            .ok_or_else(|| {
-                std::io::Error::other("SANDBOX_TOKEN is required without --with-cf-access")
-            })?;
+        let token = control_token.ok_or_else(|| {
+            std::io::Error::other("SANDBOX_TOKEN is required without --with-cf-access")
+        })?;
         super::hosts::register_cloudflare_with_token(
             ctx.clone(),
             name,
@@ -347,10 +343,10 @@ async fn provision(
     Ok(endpoint)
 }
 
-struct ProjectSecrets(BTreeMap<String, Secret>);
+struct ProjectSecrets(BTreeMap<String, OnceLock<Option<Secret>>>);
 
 impl ProjectSecrets {
-    fn from_environment(plan: &DeploymentPlan) -> Result<Self, std::io::Error> {
+    fn from_plan(plan: &DeploymentPlan) -> Result<Self, std::io::Error> {
         let mut secrets = BTreeMap::new();
         for reference in &plan.secrets {
             if reference.name == "CLOUDFLARE_API_TOKEN" {
@@ -363,11 +359,7 @@ impl ProjectSecrets {
                     "unsupported personal Worker secret source",
                 ));
             }
-            let value = std::env::var(&reference.name)
-                .ok()
-                .filter(|value| !value.is_empty())
-                .ok_or_else(|| std::io::Error::other("a project Worker secret is missing"))?;
-            secrets.insert(reference.name.clone(), Secret::new(value));
+            secrets.entry(reference.name.clone()).or_default();
         }
         Ok(Self(secrets))
     }
@@ -379,15 +371,24 @@ impl SecretStore for ProjectSecrets {
         name: &str,
         source: &SecretSource,
     ) -> DeployFuture<'_, Result<Secret, DeployError>> {
-        let value = self
+        let entry = self
             .0
             .get(name)
-            .filter(|_| *source == SecretSource::WorkerSecret)
-            .cloned();
+            .filter(|_| *source == SecretSource::WorkerSecret);
+        let value = entry.and_then(|entry| {
+            entry
+                .get_or_init(|| {
+                    std::env::var(name)
+                        .ok()
+                        .filter(|value| !value.is_empty())
+                        .map(Secret::new)
+                })
+                .clone()
+        });
         Box::pin(async move {
             value.ok_or_else(|| DeployError::InvalidPlan {
                 field: "secrets".into(),
-                reason: "unknown project Worker secret reference".into(),
+                reason: "a declared project Worker secret is unavailable".into(),
             })
         })
     }

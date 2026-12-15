@@ -1,36 +1,47 @@
 # Sandbox, artificial intelligence (AI) and agent remote procedure call (RPC) backlog
 
-15 December 2026 · master `ff0e58a2` · Open draft [#2361](https://github.com/ewe-studios/ewe_platform/pull/2361)
+15 December 2026 · Local branch `sandbox-workstream` · [Pull request #2492](https://github.com/ewe-studios/ewe_platform/pull/2492)
 
-This queue covers 238 tracked issues. GitHub lists 84 open and 154 closed.
-Open issues by severity are 15 high, 39 medium, 29 low, and 1 unspecified.
+Use `$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream` for all Sandbox worker tasks.
+The local branch tracks `origin/integration/sandbox-agent-closure`.
+The [current assignments](../../.agentbench/sandbox-agent-closure/agents.json) take precedence over old worktree names and issue owners below.
+GitHub confirms 70 open and 168 closed issues in the 238-issue register.
+The open issues include 5 high, 37 medium, 27 low, and 1 with no severity label.
+[#2462](https://github.com/ewe-studios/ewe_platform/issues/2462) is a separate open high-severity issue for personal Cloudflare identity.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
 ## Resume on either machine
 
-Master contains [#2321](https://github.com/ewe-studios/ewe_platform/pull/2321). The integration branch for current work is `fix/2324-2329-follow-up`.
+1. Read the project rules and the [workbench](../sandbox-agent-closure/WORKBENCH.md).
+2. Check the current assignment, earlier checkpoints and pending files before editing.
+3. Keep the existing checkout and branch. Coordinate independent files with `storage_owner`.
+4. Use the configured Cargo storage and wait for its normal locks.
+5. Record the machine, revision, tests, results, blockers and next check.
+6. Send exact paths and evidence to `storage_owner`. Only this worker commits and pushes the integrated changes.
 
-1. Fetch master and the consolidated branch.
-2. Read this handoff from the consolidated branch. Use the assigned worker directory and read its progress record.
-3. Check local changes before you switch branches. Preserve any uncommitted evidence.
-4. Use the configured Cargo storage and its normal locks.
-5. Record the machine, revision, tests, results, blockers, and next check.
-6. Send verified worker commits to the integration owner for the follow-up branch. Verify the remote revision after integration.
-
-The Mac uses `.worktrees/closure-integration` for integration. Worker directories are under `.worktrees`.
-Dark Tower uses `~/Dev/ewe_platform` for the main checkout and `~/Dev/ewe-worktrees/release-producer` for package checks.
 Use Dark Tower EweStore for Linux and Windows builds and tests. Windows covers the client and installation.
 Use the Mac for native macOS, Apple Silicon, and required Mac container checks. Use Kiri only for Mac containers.
-Verify the Kiri context before launch. Avoid Docker writes while Dark Tower root storage is full.
+Verify the Kiri context before launch. Check Dark Tower free space before Docker writes.
 
 ```sh
-git fetch origin master fix/2324-2329-follow-up
-git show origin/fix/2324-2329-follow-up:.workbenches/resumables/sandbox-ai-rpc.progress.md
+cd "$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream"
+test "$(git branch --show-current)" = sandbox-workstream || exit 1
+test "$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}')" = origin/integration/sandbox-agent-closure || exit 1
+git fetch origin master integration/sandbox-agent-closure
+git show origin/integration/sandbox-agent-closure:.workbenches/resumables/sandbox-ai-rpc.progress.md
 ```
 
-## Current delivery and scope
+## Shared delivery
+
+Pull request #2492 combines the identity, deployment storage, Worker reader, authentication and coordination changes.
+GitHub confirms the signed integration merge at `f683d88bf`. The pull request is open and its merge state is blocked.
+See the [closure checklist](../sandbox-agent-closure/closure-checklist.md) for the remaining acceptance gates.
+The native deployment suite passes all 39 tests on macOS. The 17 selected Cargo metadata checks pass.
+See [current verification](../../specifications/100-sandbox-hosts-and-deployment/progress.md) for the scope and open acceptance checks.
+
+## Historical delivery before consolidation
 
 [Master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868) contains merged [#2321](https://github.com/ewe-studios/ewe_platform/pull/2321).
 Draft [#2361](https://github.com/ewe-studios/ewe_platform/pull/2361) contains accepted creation, restart recovery, and local named Cloudflare ownership checks.
@@ -42,7 +53,7 @@ The current sandbox-only rehearsal passes all four platform package jobs, both n
 
 Plan run [49363989144](https://github.com/ewe-studios/ewe_platform/actions/runs/49363989144) fails on `backends/foundation_ui/examples/component_explorer/web/Cargo.lock`.
 Issue #2318 is closed and tracks this Component Explorer lock. No UI change is in scope.
-Both cf-agent-rpc example lock checks pass before the Component Explorer failure. Issue #2330 remains open until this draft merges.
+Both cf-agent-rpc example lock checks pass before the Component Explorer failure. At that checkpoint, issue #2330 awaited the merge.
 
 ### Independent release branch
 
@@ -75,8 +86,8 @@ Four targeted locked metadata checks pass, including Firecracker, Sandbox demo, 
 Issues #1626 and #1629 are closed after exact master verification.
 Keep branch fixes open until verification on master.
 
-The closure workbench lacks a root GOAL.md and separate STORY.md files for stories 02 and 03.
-The existing feature records contain the approved outcomes.
+At this checkpoint, the workbench lacked a root goal and story files for stories 02 and 03.
+The current workbench contains all three records.
 
 ## Earlier historical baseline
 
@@ -103,51 +114,50 @@ The Mac uses per-worktree Cargo homes and targets on MacSSD.
 
 ## Restart the coordinator
 
-This shared handoff is the current source for issue counts, owners, approvals, and next actions.
+Read the live assignment register and current pull request before using the historical issue lists.
 Worker records and previous workbenches retain detailed evidence. Their old totals and approval labels can be stale.
 Read the [closure workbench](../sandbox-agent-closure/WORKBENCH.md), its goal and story records, and the relevant feature plan before work.
 
 Load the project `AGENTS.md` before running tasks. If the worktree has no shared guide, read `$HOME/Dev/ewe_platform/.agents/AGENTS.md`. Use this tracked handoff path.
-Start in an assigned worktree. The Mac main checkout has local work, last observed at `5081fc908`.
-Read both the working copy and its Git diff before using this record there.
-Use the assigned worker worktree for a handoff topic. Only `host_specs` integrates it into the shared draft.
+The coordinator and workers share the linked checkout below.
 
 ```sh
-cd "$HOME/Dev/ewe_platform/.worktrees/closure-integration"
+cd "$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream"
+test "$(git branch --show-current)" = sandbox-workstream || exit 1
+test "$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}')" = origin/integration/sandbox-agent-closure || exit 1
 handoff=.workbenches/resumables/sandbox-ai-rpc.progress.md
 git status --short --branch
 git diff -- "$handoff"
 git diff --cached -- "$handoff"
 git fetch origin master
-gh pr view 2361 --json state,headRefName,headRefOid,baseRefOid,mergeable
+gh pr view 2492 --json state,headRefName,headRefOid,baseRefOid,mergeable
 git worktree list --porcelain
 ```
 
-If the draft is open, fetch its reported branch and compare the local and remote revisions.
+If the pull request is open, fetch its reported branch and compare the local and remote revisions.
 
 ```sh
-branch=fix/2324-2329-follow-up
+branch=integration/sandbox-agent-closure
 git fetch origin "$branch"
 git log --left-right --cherry-pick --oneline "origin/$branch...HEAD"
 git diff "origin/$branch" -- "$handoff"
 ```
 
 A difference is expected when someone has local notes. Inspect both versions and preserve unique changes.
-Compare the recorded base, local Git history, pending patches, and remote draft before switching branches.
-If the draft merged, verify the squash against freshly fetched master. Keep only commits with unique verified changes.
-The coordinator checks owner approvals and assigns one worker for each lane. Host worker `host_specs` is the sole integrator for the shared draft.
-The integrator starts the next approved draft from master in the existing integration worktree.
+Use local branch `sandbox-workstream` for every handoff. Do not switch branches or start another checkout.
+The coordinator confirms approvals and assigns separate files. Only `storage_owner` pushes to `origin/integration/sandbox-agent-closure`.
 A listed role is an assignment and may have no running command or session.
 After an interruption, check the local status, remote revision, job state, and the last worker receipt.
 Ask each current worker for the exact source, tests, proof location, blocker, and next action.
 Collect the reports before restarting any command or assigning the same work.
-Push only the assigned topic by fast-forward. Verify the remote revision, pull request scope, and relevant checks.
+Push with `git push origin HEAD:refs/heads/integration/sandbox-agent-closure`.
+Verify the remote revision, pull request scope, and relevant checks.
 For a main checkout refresh, the owner can stage the remote text separately and combine it with the local file.
 A remote read or background check does not authorize changing the main checkout or merging.
 
-### Current and historical ownership
+### Historical ownership before #2492
 
-Mac paths below are relative to `$HOME/Dev/ewe_platform/.worktrees`. Linux scratch paths are on Dark Tower.
+The following table records earlier assignments. Do not resume work in these directories.
 Current remote references and readbacks take priority over the last known values in this table. The role records give detailed receipts for the same owner assignments.
 
 | Lane | Worktree and last known branch or revision | Start here and stop condition |
@@ -171,14 +181,15 @@ Read their evidence and apply the current machine rules before reusing their com
 
 ### Build and proof commands
 
-On Mac, run native checks from the assigned worktree. Read [the MacSSD storage guide](../../docs/build-storage.md).
+On Mac, run native checks from `.worktrees/sandbox-workstream`. Read [the MacSSD storage guide](../../docs/build-storage.md).
 The setup command prints the worktree Cargo home and links its target.
 The registry and Git caches are shared through symlinks. Each worktree keeps separate Cargo locks.
 Allow ordinary lock contention. Do not override the target path or move data while a build uses it.
 
 ```sh
-unset CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR
-storage_home=$(scripts/build-storage.sh setup) && export CARGO_HOME="$storage_home"
+cd "$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream"
+test "$(mise exec -- printenv CARGO_HOME)" = /Volumes/MacSSD/worktrees/sandbox-workstream/cache
+test "$(readlink target)" = /Volumes/MacSSD/worktrees/sandbox-workstream/target
 readlink target
 scripts/build-storage.sh status
 docker --context kiri version --format '{{.Server.Os}} {{.Server.Arch}} {{.Server.Version}}'
@@ -259,9 +270,9 @@ The owner approves a breaking public tool interface for #191. Pass Valtron conte
 For #931, require typed `SecretRef` objects with `worker_secret` names or `secrets_store` bindings. Reject string inputs and migrate callers and fixtures. Specification 83 owns implementation and verification.
 The sandbox image verification Task 02 is approved and complete. Master includes disk integration through #2240. The remaining checks cover cancellation and Windows output.
 
-## Ownership
+## Historical ownership of the 237-issue register
 
-The current register covers 237 issues. GitHub lists 85 open and 152 closed.
+The earlier register covers 237 issues. GitHub lists 85 open and 152 closed.
 The coordinator assigns work to the named worker. The host worker integrates reviewed changes.
 
 | Worker | Worktree | Responsibility |
@@ -273,7 +284,7 @@ The coordinator assigns work to the named worker. The host worker integrates rev
 | `sandbox-recovery` | `sandbox-recovery` | Firecracker restart recovery for #1580 and completed Linux private libkrun verification for #1828 |
 | `sandbox-cloudflare` | `sandbox-cloudflare` | Cloudflare capabilities #952 through #957 |
 
-### Next actions by worker
+### Earlier actions by worker
 
 - `host_specs` completes the approved #2076 producer checks and monitors the current aggregate Plan run.
 - `agent_specs` owns hosted Access for #2167 and #1784 and the Google Cloud gates #2362 and #2363.
@@ -285,8 +296,8 @@ The coordinator assigns work to the named worker. The host worker integrates rev
 ## Completion rules
 
 - Work only in the assigned worktree. Keep the main checkout free of worker edits.
-- Use a separate branch for handoff changes. Never push directly to master.
-- Use the follow-up branch for the next verified changes. Wait for owner approval before any merge.
+- Keep all handoffs on local branch `sandbox-workstream`. Deliver to `origin/integration/sandbox-agent-closure`.
+- Submit verified changes through #2492. Wait for owner approval before any merge.
 
 - Check high severity issues first within each related group. Use the current worker queues after the verified #1637 fix.
 - Coordinate shared source files before edits. Only the integration owner updates the shared branch.
@@ -385,8 +396,8 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 
 | Issue | Severity | GitHub | Owner | Work state | Source title |
 | --- | --- | --- | --- | --- | --- |
-| [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Open | `agent_specs` | Authority handoff is on master through #2172. Draft #2361 checks two separate local project owners. Two approved hosted sign-ins remain. | Pass the verified Access principal to named Cloudflare workload handlers |
-| [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784) | high | Open | `agent_specs` | Draft #2361 verifies local named host and Worker build paths. Hosted acceptance still needs the approved Access identities. | Connect named sandbox deploy to Cloudflare workload formats |
+| [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Open | `agent_specs` | Authority handoff is on master through #2172. The integration branch passes two local named route tests. Two approved hosted sign-ins remain. | Pass the verified Access principal to named Cloudflare workload handlers |
+| [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784) | high | Open | `agent_specs` | The integration branch verifies local named host and Worker build paths. Hosted acceptance needs two approved Access identities. | Connect named sandbox deploy to Cloudflare workload formats |
 | [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Open | `agent_specs` | Check evidence | Handle initial Workers route propagation after named deployment |
 | [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Closed | `agent_specs` | GitHub closed the issue. See the linked report for its disposition. | Order Worker publication cleanup after the receipt settles |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Closed | `agent_specs` | Closed on master | Report the registry stage when a Cloudflare image push times out |
@@ -487,7 +498,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | Issue | Severity | GitHub | Owner | Work state | Source title |
 | --- | --- | --- | --- | --- | --- |
 | [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | unspecified | Open | `host_specs` | Local linked boot passed | Build a self-contained sandbox host with vendored Firecracker source |
-| [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) | low | Open | `sandbox-recovery` | Local Dark Tower and hosted AMD64 pass the named restart test, including recovery of two guests. Draft proof is in #2361. | Firecracker cannot reattach an existing guest after a daemon restart |
+| [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) | low | Closed | `sandbox-recovery` | Dark Tower and hosted AMD64 pass the named restart test, including recovery of two guests. | Firecracker cannot reattach an existing guest after a daemon restart |
 | [#1430](https://github.com/ewe-studios/ewe_platform/issues/1430) | medium | Open | `host_specs` | Linked route supersedes helper | foundation_sandbox: the test host cannot find the agent-fc-net binary |
 | [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Open | `host_specs` | Tower kernel tests passed | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Open | `host_specs` | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
@@ -533,12 +544,12 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Closed | `host_specs` | Exact master `c090346bc` passes all 30 `cli,testing` Create tests, including all three reported cases. | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Closed | `host_specs` | Master package and CLI checks pass. Unrelated image import ordering remains outside this issue. | Malformed sandbox create arguments break dependent package builds |
 | [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Closed | `host_specs` | Both strict all-targets Clippy profiles pass on master and the integrated branch. | Sandbox Clippy fails in feature combinations without the CLI |
-| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Open | `host_specs` | Draft passes seven strict Linux profiles and 16 focused tests. Keep open until exact master verification. | Sandbox finite feature profiles expose strict Clippy failures |
+| [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Closed | `host_specs` | Seven strict Linux profiles and 16 focused tests pass on the reviewed topic. | Sandbox finite feature profiles expose strict Clippy failures |
 | [#2128](https://github.com/ewe-studios/ewe_platform/issues/2128) | high | Closed | `host_specs` | Draft Clippy passed | Check the static libkrun archive request without a constant assertion |
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Closed | `host_specs` | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
 | [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Closed | `host_specs` | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |
 | [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Closed | `host_specs` | The strict runner check passes on master `c090346bc` with `cli,libkrun-runner` and all targets. | Initialize the retained libkrun firmware handle |
-| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Open | `host_specs` | Both Apple Silicon strict profiles pass. The dynamic private-libkrun smoke test passes 1/1 on Apple Silicon and Linux AMD64. Keep open until exact master verification. | Restore strict lint checks for two sandbox CLI profiles |
+| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Closed | `host_specs` | Both Apple Silicon strict profiles pass. The dynamic private libkrun smoke test passes on Apple Silicon and Linux AMD64. | Restore strict lint checks for two sandbox CLI profiles |
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Closed | `host_specs` | Draft profile checks passed | Gate the guest download fixture by the image installer |
 | [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Closed | `host_specs` | Draft physical verification passed | Lease the private writable disk for a jailed Firecracker image import |
 | [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Closed | `host_specs` | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |
@@ -616,8 +627,8 @@ Issue #2295 is outside this sandbox and dependency handoff.
 | [#2286](https://github.com/ewe-studios/ewe_platform/issues/2286) | low | Open | `agent_specs` | `agent_specs` owns the formatter check. | Pinned formatter rejects the reactor completion match |
 | [#2287](https://github.com/ewe-studios/ewe_platform/issues/2287) | medium | Open | `agent_specs` | `agent_specs` owns the sandbox CLI check. | Use the image manifest command when sandbox run omits a program |
 | [#2288](https://github.com/ewe-studios/ewe_platform/issues/2288) | high | Closed | `tower_checks` | Both disk packages are published and verified from the approved source. Clean offline consumer checks pass. | Sandbox Cargo package needs a public disk builder and signed timestamp reader |
-| [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) | high | Open | `agent_specs` | `agent_specs` owns the package compatibility checks. | Published dependencies lack APIs required by task and WireGuard packages |
-| [#2290](https://github.com/ewe-studios/ewe_platform/issues/2290) | high | Open | `agent_specs` | `agent_specs` owns the package dependency checks. | Unavailable versioned test dependencies block sandbox dependency packaging |
+| [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) | high | Closed | `agent_specs` | The package compatibility issue is closed in GitHub. | Published dependencies lack APIs required by task and WireGuard packages |
+| [#2290](https://github.com/ewe-studios/ewe_platform/issues/2290) | high | Closed | `agent_specs` | The package test-dependency issue is closed in GitHub. | Unavailable versioned test dependencies block sandbox dependency packaging |
 | [#2292](https://github.com/ewe-studios/ewe_platform/issues/2292) | low | Open | `agent_specs` | `agent_specs` owns the Cargo lockfile check with #447. | Release lockfiles pin withdrawn Serde 1.0.229 packages |
 | [#2293](https://github.com/ewe-studios/ewe_platform/issues/2293) | low | Open | `agent_specs` | `agent_specs` owns the AWS deployment package check. | AWS deployment package needs the published state reservation API |
 | [#2294](https://github.com/ewe-studios/ewe_platform/issues/2294) | low | Open | `agent_specs` | `agent_specs` owns the Sandbox provider fixture check. | Sandbox provider fixture rejects virtual CPU count before root validation |
@@ -634,13 +645,13 @@ Issue #2295 is outside this sandbox and dependency handoff.
 | [#2306](https://github.com/ewe-studios/ewe_platform/issues/2306) | medium | Open | `agent_specs` | `agent_specs` owns the transport package compatibility check. | ConnectRPC auth adapter needs authentication built with matching NetIO |
 | [#2307](https://github.com/ewe-studios/ewe_platform/issues/2307) | medium | Open | `agent_specs` | `agent_specs` owns the transport package compatibility check. | API common registry helpers need the same NetIO version as generated clients |
 | [#2308](https://github.com/ewe-studios/ewe_platform/issues/2308) | medium | Open | `agent_specs` | `agent_specs` owns the authentication package compatibility check. | Authentication package needs storage built with the same Context version |
-| [#2309](https://github.com/ewe-studios/ewe_platform/issues/2309) | high | Open | `agent_specs` | `agent_specs` owns the Cloudflare package compatibility check. | Cloudflare generated clients need a compatible version line for new NetIO types |
-| [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310) | high | Open | `agent_specs` | `agent_specs` owns the Tasks package compatibility check. | Tasks 0.1.2 changes the public Context type under an existing caret pin |
+| [#2309](https://github.com/ewe-studios/ewe_platform/issues/2309) | high | Closed | `agent_specs` | The Cloudflare package compatibility issue is closed in GitHub. | Cloudflare generated clients need a compatible version line for new NetIO types |
+| [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310) | high | Closed | `agent_specs` | The Tasks package compatibility issue is closed in GitHub. | Tasks 0.1.2 changes the public Context type under an existing caret pin |
 | [#2311](https://github.com/ewe-studios/ewe_platform/issues/2311) | medium | Open | `agent_specs` | `agent_specs` owns the catalog package compatibility check. | Sandbox catalog 0.1.1 changes legacy catalog decoding under the same caret line |
-| [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) | high | Open | `agent_specs` | WireGuard 0.0.12 publication, integrated operator pin, and registry-backed Sandbox 0.0.10 package are verified. GitHub remains open. | Sandbox operator package needs WireGuard with matching NetIO traits |
+| [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) | high | Closed | `agent_specs` | WireGuard 0.0.12 publication, the integrated operator pin, and the registry-backed Sandbox 0.0.10 package are verified. | Sandbox operator package needs WireGuard with matching NetIO traits |
 | [#2314](https://github.com/ewe-studios/ewe_platform/issues/2314) | high | Closed | `tower_checks` | Exact master `ff0e58a2` resolves the versioned dependency and linked metadata. | Duplicate ext4-view patch blocks linked Firecracker dependency resolution |
-| [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317) | high | Open | `host_specs` | Direct P-256 changes and non-UI locks are in draft #2361. The JWT-dependent curve follow-up is in the separate registry release branch. | Update the elliptic curve dependencies that retain crypto-bigint 0.5.5 in both sandbox graphs |
-| [#2319](https://github.com/ewe-studios/ewe_platform/issues/2319) | high | Open | `tower_checks` | `tower_checks` owns the linked Firecracker patch table and nested dependency verification. | Remove the duplicate ext4-view patch in the linked Firecracker manifest |
+| [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317) | high | Open | `host_specs` | Both integration locks select the published authentication upgrades and crypto-bigint 0.7.12. Master verification and the integration audit remain pending. | Update the elliptic curve dependencies that retain crypto-bigint 0.5.5 in both sandbox graphs |
+| [#2319](https://github.com/ewe-studios/ewe_platform/issues/2319) | high | Closed | `tower_checks` | The linked Firecracker patch issue is closed in GitHub. | Remove the duplicate ext4-view patch in the linked Firecracker manifest |
 
 ### Guest control and execution
 
@@ -661,11 +672,11 @@ Issue #2295 is outside this sandbox and dependency handoff.
 
 | Issue | Severity | GitHub | Owner | Work state | Source title |
 | --- | --- | --- | --- | --- | --- |
-| [#2324](https://github.com/ewe-studios/ewe_platform/issues/2324) | high | Open | `agent_specs` | Draft #2361 carries lost-acknowledgement, repeat-request, explicit cancellation and isolation proof. Master verification remains. | Retain an accepted Cloudflare sandbox creation after caller disconnect |
-| [#2327](https://github.com/ewe-studios/ewe_platform/issues/2327) | medium | Open | `sandbox-cloudflare` | Draft #2361 carries restart recovery and local control and lifetime proof. Master verification remains. | Reconcile accepted sandbox creation after a Durable Object restart |
-| [#2329](https://github.com/ewe-studios/ewe_platform/issues/2329) | low | Open | `agent_specs` | Draft #2361 carries owned proxy cleanup. Verify the local fixture from master after merge. | Remove Miniflare proxies owned by the local container class fixture |
-| [#2330](https://github.com/ewe-studios/ewe_platform/issues/2330) | high | Open | `agent_specs` | Both example lock checks pass on draft #2361. The current master lock still differs from the candidate. Keep open until the fix reaches master and exact-master verification passes. | Refresh cf-agent-rpc example lockfile |
+| [#2324](https://github.com/ewe-studios/ewe_platform/issues/2324) | high | Closed | `agent_specs` | The master Worker checks cover lost acknowledgement, repeat requests, and explicit cancellation. | Retain an accepted Cloudflare sandbox creation after caller disconnect |
+| [#2327](https://github.com/ewe-studios/ewe_platform/issues/2327) | medium | Closed | `sandbox-cloudflare` | The recorded native restart checks cover failure, cleanup retry, and preservation of a ready guest. | Reconcile accepted sandbox creation after a Durable Object restart |
+| [#2329](https://github.com/ewe-studios/ewe_platform/issues/2329) | low | Closed | `agent_specs` | Three local proxy cleanup tests and the fixture syntax check pass. The revised Kiri run remains pending. | Remove Miniflare proxies owned by the local container class fixture |
+| [#2330](https://github.com/ewe-studios/ewe_platform/issues/2330) | high | Closed | `agent_specs` | Both example lock checks passed on draft #2361. The older aggregate Plan stopped on the separate Component Explorer lock. | Refresh cf-agent-rpc example lockfile |
 | [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362) | medium | Open | `agent_specs` | Local emulator and secure fixtures pass. Confirm the billed test project, dedicated key ring, permissions, and destruction window before live proof. | Verify the native Google Cloud KMS gRPC client against an approved test project |
 | [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) | medium | Open | `agent_specs` | Use a fake provider to verify recovery after the first ownership save and rollback both fail. Preserve known ownership before another request. | Keep Google Cloud KMS test ownership if the first save and rollback both fail |
-| [#2364](https://github.com/ewe-studios/ewe_platform/issues/2364) | medium | Open | `sandbox-cloudflare` | Draft #2361 runs the supported CPU case and checks that an excessive CPU request starts no container. Verify on master after merge. | Cloudflare driver test expects more CPUs than the advertised limit |
+| [#2364](https://github.com/ewe-studios/ewe_platform/issues/2364) | medium | Closed | `sandbox-cloudflare` | The earlier draft tests an accepted processor count and rejects an excessive count before container startup. | Cloudflare driver test expects more CPUs than the advertised limit |
 | [#2365](https://github.com/ewe-studios/ewe_platform/issues/2365) | medium | Open | `sandbox-audit` | Evaluate the smoltcp update for the WireGuard and native networking graphs. The release audit traces both to heapless 0.8. | Update the sandbox networking dependency that retains heapless 0.8 |

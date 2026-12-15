@@ -1,5 +1,45 @@
 # Design evidence
 
+## Reopen the same storage after restart
+
+The control-plane key selects the storage scope. A saved agent instance identifies a record inside that scope.
+A second service identity would duplicate the existing selection.
+The host restart policy determines whether a stopped process starts again.
+The native tests expose two fixture errors. The Arm64 test kernel needs the correct header ([#2503](https://github.com/ewe-studios/ewe_platform/issues/2503)).
+The staging check must compare canonical paths on macOS ([#2507](https://github.com/ewe-studios/ewe_platform/issues/2507)).
+
+## Personal Worker creation and recovery for #2462
+
+A project lock covers one local store. Two clients with separate stores can both observe an unused Worker name.
+The [Cloudflare creation example](https://developers.cloudflare.com/terraform/additional-configurations/link-workers/) sends only the Worker name.
+The [pinned provider definition](../../artefacts/cloud_providers/cloudflare/openapi.json) gives `createWorker` conflict status 409 and code 10040 for an occupied name.
+The generated request previously required the identifier and timestamps that Cloudflare assigns.
+The first build compiled the old dependency before the build script regenerated it.
+The next build reads the corrected generated source. Keep both generated files with the correction.
+The [request correction](../../artefacts/cloud_providers/cloudflare/overlays/worker-create.json) separates the request from the Worker response.
+
+An empty Worker may appear in the script list before its first deployment.
+Check the immutable identifier and deployment state before choosing the upload operation.
+The first upload must include the initial Durable Object migrations.
+A project saves its receipt before the first upload. A retry checks the same identifier and name.
+Only a successful creation gives the caller a handle to release a new empty Worker.
+If the creation response is lost, the client has no identifier for safe cleanup. The administrator must check the account.
+
+## Personal deployment readiness
+
+The first readiness test dropped the request body reader while the client sent its request.
+The corrected fixture retains that reader until the exchange finishes.
+Check the personal key and host identifier before listing guests. A matching address alone cannot prove ownership.
+Resolve the complete secret set after checking the receipt. The provider otherwise pushes images before it notices a missing secret.
+An occupied-name check and a later upload are separate operations. A concurrent creator can claim the name between them.
+
+## Independent Worker lockfiles
+
+A new optional dependency affects each nested package that enables its feature.
+The Worker reader enabled `web-sys` through `wasm-bindgen-storage`.
+The original wrapper check did not exercise every nested consumer.
+Compare the affected dependency lists and run locked metadata after combining the branches.
+
 ## Native storage bindings
 
 One directory name cannot detect an exchanged repository or filesystem.
@@ -63,8 +103,8 @@ They reuse `foundation_vfs` traits and extend reusable foundation capabilities w
 Keep concrete dependencies outside the generic core to prevent cycles.
 Apply the same identity isolation tests to service adapters.
 Do not claim that every adapter streams. Test bounded streaming for selected streaming adapters.
-Sandbox and AgentRPC can use the generic contract with separate keys, repositories, and orchestration.
-Task 07 now defines the approved core signatures. The agent service key remains open.
+Sandbox and AgentRPC use one verified personal plane key with separate repositories and files.
+Task 07 now defines the approved core signatures. Both services now use the existing personal control-plane key.
 
 ## Cloudflare owner key decision (2026-12-15)
 
@@ -1691,3 +1731,15 @@ The route supports signed enrollment and an authenticated request from a fresh W
 The result verifies the Windows operator in a virtual machine. The physical Windows client check remains open.
 A router mapping and a client-side send do not establish delivery to the target listener.
 The previous offsite capture ends before a WireGuard peer handshake can start at Tower.
+
+## Personal Worker restart on 15 December
+
+The verified plane selects both storage providers. The sandbox still needs the guest identifier to open the correct record.
+The agent still needs the principal and session identifiers. Changing those keys would hide existing data after restart.
+The local fixtures check that a wrong binding fails and that the correct binding can reopen the saved data.
+
+## Worker read limits on 16 December 2026
+
+A stalled source checks cancellation. A stalled consumer checks whether the reader requests too much data.
+The test subtracts consumed bytes from emitted bytes after each source request.
+The peak counts outstanding payload bytes. It excludes memory that the runtime uses for other purposes.
