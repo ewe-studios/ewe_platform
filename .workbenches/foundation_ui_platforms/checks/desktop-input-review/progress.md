@@ -19,7 +19,7 @@ The panel uses these controls for its draft, formatting, appearance and locked f
 ### Desktop behavior
 
 Each desktop case exercises Local and signed Server modes on macOS.
-The [test module](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs) checks named controls and keyboard input.
+The [test module](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs) checks named controls and keyboard input.
 The first successful shared desktop run passes 73 selected checks, including eight Input checks. It excludes 46 other checks.
 
 The first run covers eight sections. The next run expands the set of checked behaviors.
@@ -56,8 +56,8 @@ Suggestion controls respond to the arrow keys. Enter can accept a match or submi
 ### Current result
 
 All fifteen desktop Input checks pass in the next shared run.
-The eight [original checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs) now check the separate rendered label.
-The seven [additional checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs) cover input purposes, composition, clipboard commands, inline references, search and completion.
+The eight [original checks](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs) now check the separate rendered label.
+The seven [additional checks](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs) cover input purposes, composition, clipboard commands, inline references, search and completion.
 The test restores the reference identifier after undo. The list accepts a highlighted match and unrestricted text separately.
 The variable field accepts the highlighted variable or submits the draft when no menu is open.
 
@@ -99,3 +99,23 @@ The action targets stay inside that column.
 
 The earlier combined run stops before these two tests. Only the focused run supplies this result.
 Text alignment, custom appearance, text color, icon actions and simulated remote lookup remain open.
+
+## 2026-12-16
+
+[Issue 2510](https://github.com/ewe-studios/ewe_platform/issues/2510) maps each of the eighteen original desktop tests to a replacement.
+The [migration record](../explorer-test-migration/input.md#desktop-behavior-and-rendering) lists each original assertion and its new owner.
+
+The shared steps preserve the keyboard and pointer clear paths.
+Typed targets let the same cases run with Local or in-process Server delivery.
+The renderer measures the exact desktop bounds and checks the separately announced draft label.
+The shared scenarios keep the focus, submitted text, private values and token reference assertions.
+
+The scoped Rust format check and standalone compiler metadata check pass on the arm64 Mac.
+The compiler expansion confirms 84 cases per mode and four renderer checks.
+The two story coverage checks and the source link check also pass.
+All 18 original checks and 172 replacements pass in the same Cargo test build on macOS.
+The 168 named cases and 22 renderer probes fail at their intended checks when a captured result changes.
+The final build passes all 172 replacements after the 18 original registrations and three source modules retire.
+Discovery lists 84 Local cases, 84 in-process Server cases, and four renderer checks for Input.
+The [desktop verification record](../explorer-test-migration/input.md#verification-of-the-desktop-split) gives the run times and assertions.
+Live signed Server, native devices, browser, Apple mobile, Android and Kit visual comparison require separate results.

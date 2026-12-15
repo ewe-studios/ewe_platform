@@ -560,3 +560,187 @@ Two unit tests and three integration tests pass on Mac. Three wrong expectations
 [Badge](checks/explorer-test-migration/badge.md) now has 17 shared scenarios and four renderer checks.
 The Mac filter passes 39 cases. Each of the 38 migrated cases rejects its controlled error.
 The remaining mixed cases still need separation before component implementation.
+
+## 16 December 2026 — Separate the simulated desktop checks
+
+[Pull request 2512](https://github.com/ewe-studios/ewe_platform/pull/2512) merges the Badge and Input corrections.
+The [Avatar migration](checks/explorer-test-migration/avatar.md) replaces three mixed tests with 13 shared scenarios and three renderer checks.
+Both delivery modes pass. Each of the 29 cases rejects a controlled error.
+Progress and Switch verification continues on Mac.
+
+[Pull request 2516](https://github.com/ewe-studios/ewe_platform/pull/2516) carries the next test corrections.
+The [Progress checks](checks/explorer-test-migration/progress-control.md) pass all 41 cases and reject all 41 controlled errors on Mac.
+Six workers now separate Stepper, Toggle, Radio, Checkbox, Slider and Tabs.
+
+The [Switch checks](checks/explorer-test-migration/switch.md) pass all 65 cases on Mac. They reject 65 controlled errors.
+Avatar, Progress and Switch together cover 64 shared scenarios in two delivery modes and seven renderer checks.
+
+## Six simulated desktop suites
+
+The six [migration records](checks/explorer-test-migration/headless.md) map 32 original checks to 319 shared scenarios and 17 renderer checks.
+Each shared scenario runs in Local and in-process Server modes.
+[Linux verification](checks/explorer-test-migration/linux.md) confirms all 32 originals, 392 revised checks and 655 controlled errors.
+The final Tabs renderer check also passes and rejects the incorrect label.
+Mac verification passes for Checkbox, Radio and Toggle. Stepper, Slider and Tabs remain in progress.
+[Issue 2519](https://github.com/ewe-studios/ewe_platform/issues/2519) tracks the hosted job time limit.
+
+[Slider](checks/explorer-test-migration/slider.md) passes 110 revised cases on Mac and Linux.
+[Stepper](checks/explorer-test-migration/stepper.md) passes 60 revised cases on both hosts.
+All 170 controlled errors fail as expected on Linux. The eight original tests now have verified replacements.
+
+[Tabs](checks/explorer-test-migration/tabs.md) completes the six-suite check.
+Mac discovery lists 997 tests after the removal of the 32 original registrations. All other names remain.
+All 655 replacement checks pass across the Mac runs. Linux rejects all 655 controlled errors.
+The [inventory](checks/explorer-test-migration/headless.md) has 169 of the 217 original checks left to review.
+Of these, 103 mix user outcomes and integration checks. Continue under [issue 2510](https://github.com/ewe-studios/ewe_platform/issues/2510).
+
+## Chart and Data Table integration checks
+
+The [Chart checks](checks/explorer-test-migration/chart-contracts.md) separate component drawing data from simulated desktop geometry.
+Six desktop checks and one drawing check pass on Mac. Three incorrect observations fail at the expected assertions.
+The [Data Table export checks](checks/explorer-test-migration/table-export.md) count destination creation calls and written bytes separately.
+Six Mac export checks pass. Both invalid requests detect an extra creation call.
+The desktop runner lists 998 checks. This count includes the new service checks.
+The original inventory has 166 tests left to review. Of these, 103 combine user outcomes and integration evidence.
+
+## Badge review links
+
+The [Badge review](checks/desktop-badge-review/progress.md) links five original tests to their source revision.
+The [migration record](checks/explorer-test-migration/badge.md) lists the current acceptance and renderer checks.
+The remote file matches the local revision. All five line numbers identify the original functions.
+
+## Badge document pin
+
+The Badge integration test now checks the document and pin in eight desktop configurations.
+The test uses two delivery modes, two reading directions and two window widths.
+On Mac, both registrations pass before retirement. The replacement detects a forced overlap and passes after restoration.
+The desktop runner now uses only the replacement for this geometry check.
+
+The [Badge acceptance scenario](checks/explorer-test-migration/badge.md) checks Document text, pin visibility and the Pinned name.
+All 41 Badge checks pass on Mac. Both delivery modes reject incorrect text and an incorrect accessible name.
+Both cases pass again after restoration. The desktop runner lists 1,000 tests and excludes the old layout case.
+The [inventory](checks/explorer-test-migration/headless.md) has 165 original tests left. Of these, 102 combine user outcomes and integration checks.
+
+## GridLayout drag and column checks
+
+The [GridLayout checks](checks/explorer-test-migration/grid-layout.md) cover blocked drops, successful moves and the one-column command.
+Three shared scenarios run in Local and in-process Server modes. One renderer check covers both modes.
+The original test and its seven replacements pass together on Mac.
+Five controlled faults cause eight expected failures. The clean rerun passes all seven replacements plus Rating and Pagination.
+The desktop runner lists 1,006 tests. The separate sample route still checks Reset.
+The inventory has 164 original checks left. Of these, 101 combine user outcomes and integration checks.
+
+## Rating and Pagination navigation
+
+The [Rating](checks/explorer-test-migration/rating-navigation.md) and [Pagination](checks/explorer-test-migration/pagination-navigation.md) checks separate pointer and keyboard outcomes from renderer measurements.
+Both original tests and all 20 replacements pass together on Mac.
+All 20 replacements reject incorrect observations. Both delivery modes detect the missing Enter action in the new Rating transition.
+The [verification record](checks/explorer-test-migration/headless.md#rating-and-pagination-verification-on-the-mac) includes the results after removal of the old layout module.
+All 20 replacements pass again. The runner lists 1,024 tests. The story check covers all 118 component stories.
+The inventory has 162 original tests left. Of these, 99 combine user outcomes and integration checks.
+
+## Image navigation and recovery
+
+The [Image migration](checks/explorer-test-migration/image.md) separates 24 user scenarios from three renderer checks.
+Each scenario runs in Local and in-process Server modes.
+The renderer checks the bundled vector, chart navigation and gallery preview in both modes.
+All 54 checks pass together on Mac. This includes the three original tests.
+All 51 replacements reject incorrect observations. Two additional checks detect incorrect counts for accessible roles and names.
+All 51 Image checks pass again after removal of the originals. The desktop runner lists 1,072 tests.
+The inventory has 159 original tests left. Of these, 97 combine user outcomes and integration checks.
+
+## Button and EditorDiff detail checks
+
+The [Button checks](checks/explorer-test-migration/button-detail.md) cover disabled input, repeated Save and Finish.
+The [EditorDiff checks](checks/explorer-test-migration/editor-diff.md) cover headings, line numbers and scrolling.
+Twelve shared scenarios run at two widths in each delivery mode. Two renderer checks cover paint and column geometry.
+The original and replacement tests pass together on Mac. All 50 replacements pass after removal of the originals.
+The desktop runner lists 1,120 tests. The inventory has 157 original tests left, including 95 mixed cases.
+
+## NumberInput checks
+
+The [NumberInput migration](checks/explorer-test-migration/number-input.md) replaces seven original checks with 49 shared scenarios and two renderer checks.
+Each scenario runs once in each delivery mode. All 107 checks pass together on Mac.
+The tests reject all 110 incorrect observations. All 100 replacements pass after removal of the originals.
+The separate quantity limit case also passes. The desktop runner lists 1,213 tests.
+The inventory has 150 original tests left. Of these, 94 combine user outcomes and integration checks.
+
+## DatePicker checks
+
+The [DatePicker checks](checks/explorer-test-migration/date-picker.md) replace seven original tests with 62 shared scenarios and three renderer checks.
+All 134 tests pass together on Mac. All 124 shared cases reject an incorrect observation.
+The three renderer checks detect incorrect results in each delivery mode.
+All 127 replacements and the separate settings form case pass after removal of the originals.
+The desktop runner lists 1,333 tests. The inventory has 143 original tests left, including 91 mixed cases.
+
+## Tree commands and selection
+
+The [Tree checks](checks/explorer-test-migration/tree.md) cover selection, menu commands, keyboard input and the return to the gallery.
+All 143 tests pass together on Mac. The tests detect 128 incorrect shared observations and 12 incorrect renderer observations.
+All 132 replacements and the separate collection viewport check pass after removal of the 11 originals.
+The desktop runner lists 1,454 tests. The inventory has 132 original tests left, including 81 mixed cases.
+
+## Calendar dates and navigation
+
+The [Calendar migration](checks/explorer-test-migration/calendar.md) replaces 11 original tests with 57 shared scenarios and five renderer checks.
+All 130 tests pass together on Mac. The replacements detect 128 incorrect observations.
+All 119 replacements pass after removal of the originals. The desktop runner lists 1,562 tests.
+The inventory has 121 original tests left. Of these, 73 combine user outcomes and integration checks.
+The [weekday evidence correction](https://github.com/ewe-studios/ewe_platform/issues/2535) changes only the source link in Story 37.
+
+## Popover focus and placement
+
+The [Popover migration](checks/explorer-test-migration/popover.md) replaces eight original tests with 152 acceptance cases and five renderer checks.
+All 165 tests pass together on Mac. The replacements detect 162 incorrect observations.
+All eight boundary registrations pass with their shared setup and detect wrong focus.
+All 157 replacements pass after removal of the originals. The desktop runner lists 1,711 tests.
+The inventory has 113 original tests left, including 67 mixed cases.
+
+## Sidebar navigation and focus
+
+The [Sidebar migration](checks/explorer-test-migration/sidebar.md) replaces eight original tests with 154 acceptance cases and two renderer checks.
+All 164 tests pass together on Mac. The replacements detect 160 incorrect observations.
+All 156 replacements pass after removal of the originals. The desktop runner lists 1,859 tests.
+The inventory has 105 original tests left, including 61 mixed cases.
+
+## Dialog focus and recovery
+
+The [Dialog migration](checks/explorer-test-migration/dialog.md) replaces six originals with 94 acceptance cases and four integration tests.
+All 104 tests pass together on Mac. The replacements detect 101 incorrect observations.
+All 98 replacements pass after removal of the originals. The desktop runner lists 1,951 tests.
+The inventory has 99 original tests left, including 55 mixed cases.
+
+## Input editing and formatting
+
+The [Input migration](checks/explorer-test-migration/input.md) replaces 18 originals with 168 acceptance cases and four renderer tests.
+All 190 checks pass together on Mac. The replacements detect 190 incorrect observations.
+All 172 replacements pass after removal of the originals. The desktop runner lists 2,105 tests.
+The inventory has 81 original tests left, including 46 mixed cases.
+
+## DataTable selection, navigation and export
+
+The [DataTable migration](checks/explorer-test-migration/datatable.md) replaces 13 originals with 156 acceptance cases and eight renderer tests.
+All 177 migration tests pass together on Mac. The replacements detect 196 incorrect observations.
+All 164 replacements and three existing export service tests pass after retirement. The runner lists 2,256 tests.
+The inventory has 68 original tests left, including 35 mixed cases.
+
+## Chart guides and report navigation
+
+The [Chart migration](checks/explorer-test-migration/chart-interactions.md) replaces three originals with 370 acceptance cases and four renderer checks.
+All 378 checks pass together on Mac, including the existing style test. The replacements detect 522 incorrect observations.
+All 374 replacements pass after retirement. The desktop runner lists 2,627 tests.
+The inventory has 65 original tests left, including 32 mixed cases.
+
+## Button variants and collection navigation
+
+The [Button variants](checks/explorer-test-migration/button-variants.md) and [collection workflows](checks/explorer-test-migration/collection-viewports.md) replace six originals.
+The 88 shared cases, six renderer tests, six originals and 34 existing Save checks pass together on Mac.
+The replacements detect 200 incorrect observations. All 128 retained checks pass after retirement.
+The desktop runner lists 2,715 tests. The inventory has 59 original tests left, including 28 mixed cases.
+
+## Gallery, messages and owned workflows
+
+The [Gallery](checks/explorer-test-migration/gallery-detail.md), [Message](checks/explorer-test-migration/message-samples.md) and [owned workflows](checks/explorer-test-migration/owned-outcomes.md) replace 11 originals.
+All 211 checks pass together on Mac. The replacements detect 352 incorrect observations.
+After retirement, 142 frame checks, 48 simulated desktop outcomes and ten integration checks pass.
+The desktop runner lists 2,904 tests. The inventory has 48 originals left, including 17 mixed cases.

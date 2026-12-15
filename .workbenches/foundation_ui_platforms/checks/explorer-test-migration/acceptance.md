@@ -52,6 +52,112 @@ Page identity, request counts and rendering measurements are separate from the u
 | [visuals.rs], next, descriptions and recovery | 101 Carousel and 104 Image. Move through images, read the current description and recover from an unavailable image. | Browser load and decode state, image metadata and capture are separate checks. |
 | [workspace.rs], return, overflow and narrow | 69 Tabs and 22 Popup Menu. Return to the saved notes, select an overflow tab once and keep the current selection when the narrow layout moves it into overflow. | Retained draft identity and narrow layout are complementary checks. |
 
+## Simulated desktop navigation cases
+
+These cases exercise pointer and keyboard input in Local and in-process Server modes.
+Each mode registers six Rating cases and three Pagination cases.
+
+| Source | Numbered story | Observations and related evidence |
+| --- | --- | --- |
+| [Rating navigation] | 12 Rating | Select star five with the pointer. Check locked focus and the unchanged locked rating. Move focus right. Check Enter with the fifth star selected and with four stars selected. |
+| [Pagination navigation] | 14 Pagination | Click Next for page two. Check locked focus. Use Enter on Next for page three. |
+| [Image scenarios] | 104 Image | Read each image description, recover from failure, and keep the preview state and search when returning from detail. See the [Image migration record](image.md). |
+
+[Image scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/image/spec.rs
+[Rating navigation]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/rating/navigation/mod.rs
+[Pagination navigation]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/navigation/mod.rs
+
+## Simulated desktop Tree cases
+
+The [Tree scenarios] check file selection, folder disclosure, menu navigation, command results, and return to the gallery.
+Each mode runs 63 cases. The [Tree migration record](tree.md) maps the cases to the original checks.
+
+[Tree scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs
+
+## Simulated desktop Calendar cases
+
+The [Calendar scenarios] check date selection and rejection, month movement, picker focus, independent examples, reset and Back.
+Each mode runs 57 cases. The [Calendar migration record](calendar.md) maps the cases to the original checks.
+
+[Calendar scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/calendar/spec.rs
+
+## Simulated desktop detail cases
+
+Each scenario runs at 1320 and 640 pixels in both Local and in-process Server modes.
+
+| Source | Numbered story | Observations and related evidence |
+| --- | --- | --- |
+| [Button detail scenarios] | 02 Button | Check rejected Enter and pointer input, one accepted Save, the rejected repeat, completion and the accepted count. See the [Button detail migration](button-detail.md). |
+| [EditorDiff detail scenarios] | 34 EditorDiff | Check both headings and source rows. Show and hide line numbers. Scroll down and back with fixed headings and aligned rows. See the [EditorDiff migration](editor-diff.md). |
+
+[Button detail scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/spec.rs
+[EditorDiff detail scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs
+
+## Simulated desktop Button variants and Collection Viewports
+
+The [Button variant scenarios] run 32 cases in each mode for 02 Button and 03 Button Group.
+They check named actions, focus, option combinations, progress, group selection and size choices.
+The [Button variant migration](button-variants.md) maps these observations to the original tests.
+
+The [Collection Viewports scenarios] run 12 cases in each mode for 59 List, 60 VirtualList, 68 DataTable, 70 Tree and 92 Empty.
+The [Collection migration](collection-viewports.md) covers batch loading, row restoration, search and file commands.
+
+[Button variant scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/desktop.rs
+[Collection Viewports scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/desktop.rs
+
+## Simulated desktop NumberInput cases
+
+| Source | Numbered story | Observations and related evidence |
+| --- | --- | --- |
+| [NumberInput scenarios] | 31 Number Input | Forty-nine named cases run per mode. Check signed edits, disabled targets, suffix help, range, decimal format, custom steps, and preview quantity. See the [NumberInput migration](number-input.md). |
+
+[NumberInput scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/number_input/spec.rs
+
+## Simulated desktop Date Picker cases
+
+| Source | Numbered story | Observations and related evidence |
+| --- | --- | --- |
+| [Date Picker scenarios] | 38 Date Picker, with 37 Calendar and 39 TimeField examples | Sixty-two cases run per mode. Check partial ranges, presets, disabled days, time changes, birthday limits, sizes and navigation. See the [migration record](date-picker.md). |
+
+[Date Picker scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/date_picker/spec.rs
+
+## Simulated desktop Popover cases
+
+The [Popover scenarios] check default opening, form drafts, list selection, context dismissal and asynchronous menus.
+They also check focus restoration at two widths and for all eight anchors.
+Each mode runs 76 scenarios. The [Popover migration record](popover.md) maps them to the original checks.
+
+[Popover scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/popover/spec.rs
+
+## Simulated desktop Sidebar cases
+
+The [Sidebar scenarios] check route selection and retention, layout options, disclosure, notifications and project creation.
+Each mode runs 77 scenarios. The [Sidebar migration record](sidebar.md) maps them to the original checks.
+
+[Sidebar scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/sidebar/spec.rs
+
+## Simulated desktop Dialog cases
+
+The [Dialog scenarios] check nested dismissal, draft retention, focus, restart choices, scrolling, table selection, clipboard text and action reach.
+Each mode runs 47 scenarios. The [Dialog migration record](dialog.md) maps them to the original checks.
+
+[Dialog scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/dialog/spec.rs
+
+## Simulated desktop Input cases
+
+The [Input scenarios] check text editing, independent drafts, masking, composed actions, context commands, suggestions, and size changes.
+Each mode runs 84 cases. The [Input migration record](input.md#desktop-behavior-and-rendering) maps them to the original checks.
+
+[Input scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/input/desktop.rs
+
+## Simulated desktop DataTable cases
+
+The [DataTable scenarios] check file identity, stock selection, navigation, table settings, loading, and export.
+Local and in-process Server each run 78 cases.
+The [DataTable migration record](datatable.md#assertion-map) maps them to the original checks.
+
+[DataTable scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/datatable/desktop.rs
+
 ## Shared desktop control cases
 
 The [shared control target] uses one specification per row.
@@ -65,6 +171,7 @@ The linked source lists the complete case names. Keep the registered outcomes wh
 | [Pagination] | 14 Pagination | Update the large result set once, keep disabled Page Four, return to the preceding page, and advance the compact example. |
 | [Rating] | 12 Rating | Reflect the new rating in green, reject changing the locked rating, lower a rating, change green independently, and keep values when stars resize. |
 | [Select] | 15 Select | Search, confirm, reopen to read selection, reject locked activation, clear, preserve groups, compare width, keep title and summary, read empty state, select region, resize and reset. See the [Select review](../desktop-select-review/check.md) for individual cases and open product gaps. |
+| [GridLayout] | 56 Grid Layout | Reject a drop onto an occupied cell, move Activity into an available cell, then use Enter to stack both cards in one column. Local and in-process Server cases run separately. |
 | [Tag] | 106 Tag | Read the same labels across variants, preserve the custom label, check shape and color examples, and keep Danger across sizes. Text and appearance are separate observations. |
 | [Tooltip] | 91 Tooltip | Removing the button offers Restore. Restoring the button brings back Remove Me. Hover delay, placement and spoken description need separate evidence. |
 
@@ -96,5 +203,27 @@ The linked source lists the complete case names. Keep the registered outcomes wh
 [Pagination]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/spec.rs
 [Rating]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/rating/spec.rs
 [Select]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/select/spec.rs
+[GridLayout]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/grid_layout/spec.rs
 [Tag]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tag/spec.rs
 [Tooltip]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tooltip/spec.rs
+
+## Simulated desktop Chart cases
+
+Guide, summary, visit and annual report actions appear in the [Chart scenarios].
+The seven chart family stories, numbered 110 to 116, link from [story 102](../../stories/102-chart/STORY.md).
+Local and in-process Server modes each run 185 cases from the [desktop Chart registration].
+To trace the original assertions, use the [Chart interaction record](chart-interactions.md).
+
+[Chart scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/chart/spec.rs
+[desktop Chart registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/chart/desktop.rs
+
+## Sample and workflow cases
+
+Each shared case opens a fresh fixture. Each case runs in Local and in-process Server mode.
+
+| Source | Cases per mode | Fixture and observations |
+| --- | --- | --- |
+| [Clipboard and Message samples](message-samples.md) | 8 | Simulated desktop. Clipboard copy and confirmation, the edited reply draft, and the sample response chunks. |
+| [Gallery detail](gallery-detail.md) | 12 | Simulated desktop. Catalog and detail queries, visible entries, selection, focus and return after resize. |
+| [Owned frame outcomes](owned-outcomes.md) | 71 | Action frames. Named nodes, text, labels and enabled state across 28 panels, nine Stories, categories and Share. |
+| [Detail Share](owned-outcomes.md#action-and-renderer-evidence) | 4 | Simulated desktop. Keyboard dismissal and opener focus after Cancel, Close and Escape. Check the access value after reopening. |

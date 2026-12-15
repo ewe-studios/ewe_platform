@@ -10,8 +10,8 @@ The working tree uses revision `e32935962` as its base.
 
 ## Acceptance tests
 
-[Seven checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs) exercise both delivery modes.
-The [original quantity check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L388) tests the upper limit.
+[Seven historical checks](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs) exercise both delivery modes.
+The [original quantity check](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L389-L401) tests the upper limit.
 
 | Case | Expected behavior |
 | --- | --- |
@@ -39,3 +39,10 @@ See [lessons](learnings.md).
 
 Check appearance, speech, event counts and exact spacing separately.
 The desktop checks do not cover a live network or other hosts.
+
+## 16 December 2026
+
+[Issue 2510](https://github.com/ewe-studios/ewe_platform/issues/2510) covers the test migration.
+The shared acceptance cases use the simulated desktop in Local and in-process Server modes.
+Two renderer tests preserve the grouped decimal and the six field measurements.
+The [migration record](../explorer-test-migration/number-input.md) maps the historical actions and checks to their current sources.

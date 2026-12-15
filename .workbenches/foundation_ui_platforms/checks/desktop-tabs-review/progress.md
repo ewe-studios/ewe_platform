@@ -8,7 +8,7 @@ The [approved plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb06
 
 The shared macOS runner uses a simulated desktop window.
 Local mode runs actions on the device. Signed Server mode sends actions with signed view state to the host.
-The [Tabs tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs) cover both modes.
+The [Tabs tests](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs) cover both modes.
 
 ## First run before the pinned source audit
 

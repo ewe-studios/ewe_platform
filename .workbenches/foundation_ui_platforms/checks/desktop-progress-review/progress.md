@@ -7,7 +7,8 @@ The [Explorer plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb06
 
 The shared macOS runner uses the working tree on `feature/ui-coverage-controls` from `e32935962`.
 Local mode runs actions on the device. Signed Server mode sends signed view state to the host.
-The [desktop tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs) request both modes without a window.
+The [original desktop tests](https://github.com/ewe-studios/ewe_platform/blob/1e5b638e28f3a483fc86c47cdeb6b46f57d29670/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs) request both modes without a window.
+See the [migration record](../explorer-test-migration/progress-control.md) for the current tests.
 The runner stores logs in `/Volumes/MacSSD/worktrees/ui-component-coverage/artefacts/review/detail-shell/`.
 
 ## Results
@@ -23,10 +24,10 @@ The log `reference-followup-progress-overlap-interrupted.log` contains no comple
 
 | Test | Checks after the source audit | Result |
 | --- | --- | --- |
-| [Presets](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L28) | Change the preview, open the detail, check four values and return. | Failed at the selected Button assertion on line 42. |
-| [Loading](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L55) | Click Loading. Change the value. Restore both percentages with Enter. | Failed at the selected Loading Button assertion on line 63. |
-| [Circular sizes](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L83) | Press Enter on each size and check the selected state and final width. | Failed at the initial Medium Button assertion on line 87. |
-| [Cancellation](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L104) | Compare Start, Cancel, Play, the first step, completion and Reset. | Passed in both modes. |
+| [Presets](https://github.com/ewe-studios/ewe_platform/blob/1e5b638e28f3a483fc86c47cdeb6b46f57d29670/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L28) | Change the preview, open the detail, check four values and return. | Failed at the selected Button assertion on line 42. |
+| [Loading](https://github.com/ewe-studios/ewe_platform/blob/1e5b638e28f3a483fc86c47cdeb6b46f57d29670/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L55) | Click Loading. Change the value. Restore both percentages with Enter. | Failed at the selected Loading Button assertion on line 63. |
+| [Circular sizes](https://github.com/ewe-studios/ewe_platform/blob/1e5b638e28f3a483fc86c47cdeb6b46f57d29670/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L83) | Press Enter on each size and check the selected state and final width. | Failed at the initial Medium Button assertion on line 87. |
+| [Cancellation](https://github.com/ewe-studios/ewe_platform/blob/1e5b638e28f3a483fc86c47cdeb6b46f57d29670/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L104) | Compare Start, Cancel, Play, the first step, completion and Reset. | Passed in both modes. |
 
 The [source audit](learnings.md) explains the fixed width and playback steps.
 Visual review remains open for both widths and both themes. No new captures belong to this check.

@@ -18,7 +18,8 @@ The rounded border and muted background need visual comparison.
 
 ## Desktop behavior
 
-The [existing Explorer check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L288-L297) requires Start to show 60 percent.
+The [original Explorer check](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L288-L297) requires Start to show 60 percent.
+The [owned workflow migration](../explorer-test-migration/owned-outcomes.md) maps the current checks.
 Reset returns to Sample upload. These commands have separate outcomes from initial entry and Play.
 
 The [timer](../../../../backends/foundation_ui_native/src/desktop/host/progress.rs) uses the desktop executor clock.

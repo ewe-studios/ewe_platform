@@ -18,9 +18,9 @@ The first group lacks its first portrait. The Remove image action is absent. Med
 
 | Test | Expected result |
 | --- | --- |
-| [Portrait](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L19) | Click Remove image to see JL. Back keeps JL in the preview. Enter restores the image and keeps focus. |
-| [Groups](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L62) | Show three and five images. Toggle the first ellipsis and +3 together. Keep the second ellipsis. |
-| [Sizes](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L94) | Change the images, placeholders and groups together. Keep both custom portraits at 100 pixels. Reset selects Medium. |
+| [Portrait](https://github.com/ewe-studios/ewe_platform/blob/b51745b8623bc52dd7a7b14ea98144d1a9147ad4/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L19) | Click Remove image to see JL. Back keeps JL in the preview. Enter restores the image and keeps focus. |
+| [Groups](https://github.com/ewe-studios/ewe_platform/blob/b51745b8623bc52dd7a7b14ea98144d1a9147ad4/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L62) | Show three and five images. Toggle the first ellipsis and +3 together. Keep the second ellipsis. |
+| [Sizes](https://github.com/ewe-studios/ewe_platform/blob/b51745b8623bc52dd7a7b14ea98144d1a9147ad4/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L94) | Change the images, placeholders and groups together. Keep both custom portraits at 100 pixels. Reset selects Medium. |
 | [Gallery](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_outcomes.rs#L367) | A failed image shows JL. Reset restores the image and hides +3. |
 
 The shared runner compiles the revised tests in `reference-followup-final-controls-green-compile.log`.
@@ -29,7 +29,8 @@ The revised tests add pointer input, keyboard focus, image labels and Back navig
 All three Avatar checks pass on macOS in both modes. See line 20 of `reference-followup-avatar-green.log`.
 The assigned Visual sample regression also passes. See `reference-followup-final-controls-regression.log`.
 
-The runner can repeat the checks from the worktree with this command.
+The runner used this command for the historical result.
+Use the [migration record](../explorer-test-migration/avatar.md) to run the current checks.
 
 ```sh
 target/uat/build/component_explorer/5075f0e4ae1ced1c/out/desktop_headless-5075f0e4ae1ced1c avatar_review:: sample_routes::assigned_visual_sample_outcomes --test-threads=1

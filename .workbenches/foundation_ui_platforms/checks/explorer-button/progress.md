@@ -24,12 +24,12 @@ The test log is `detail-shell/calendar-button-input-managed-red-retry.log` under
 Run these checks with the assigned worktree Cargo home and target on macOS.
 
 ```sh
-cargo test --locked --profile uat -p component_explorer \
+cargo test --locked -j 2 -p component_explorer \
   --features desktop-headless-acceptance --test desktop_headless -- \
-  button_variants:: panel_button_demonstrates_its_outcome
+  button::variants:: button_variants_integration:: button::desktop:: button_integration:: panel_button_demonstrates_its_outcome
 ```
 
-Each new check exercises Local and signed Server actions.
+The variant checks exercise Local and in-process Server actions.
 The layout checks use widths of 1320 and 640 points.
 Visual proof uses the no-window renderer in light and dark appearance.
 
@@ -42,3 +42,12 @@ The checks prove separate activation, disabled and loading behavior, segment ord
 Each size choice increases the measured Primary button height at both widths.
 The existing save and disabled paint regression tests pass in `detail-shell/reference-followup-managed-verification.log`.
 The prepared no-window comparison will run with the other component captures.
+
+## Variant and group test migration
+
+[Issue 2510](https://github.com/ewe-studios/ewe_platform/issues/2510) moves four desktop tests into acceptance and renderer checks.
+The [assertion map](../explorer-test-migration/button-variants.md) links the old tests and their replacements.
+The Mac target passes 32 Local tests, 32 in-process Server tests and five renderer tests.
+Each renderer test exercises both modes. The existing Save cases also pass.
+The controlled runs detect changes to 132 shared outcomes and 30 renderer measurements at their expected assertions.
+The final build passes after the four old tests retire.

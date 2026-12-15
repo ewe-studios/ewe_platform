@@ -19,7 +19,7 @@ The wider run in `reference-followup-next-panels-verification.log` stops before 
 Line 288 records one passing local [Switch integration check](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/switch.rs#L8).
 It sends the same value twice and observes one accepted change.
 
-The [gallery check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L213-L227) presses Space on Product updates in both modes.
+The [gallery check](https://github.com/ewe-studios/ewe_platform/blob/4ef63667b5c30af4f824c680ba8a367b299c05dc/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L213-L227) presses Space on Product updates in both modes.
 The detail shows one accepted change. Back returns focus to Switch and keeps Product updates on.
 Lines 95–98 of `reference-followup-fresh-switch.log` record the pass.
 
@@ -28,15 +28,19 @@ The binary fingerprint is `928f838f9c681ea2817eaca91f43d5212dd4928e45be995ade940
 
 | Log lines | Check | Observed result |
 | --- | --- | --- |
-| 3–18 | [Checkbox regression](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L228) | The disabled flag stays available for locked checkboxes. |
+| 3–18 | [Checkbox regression](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L228) | The disabled flag stays available for locked checkboxes. |
 | 19–22 | [Story outcome](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L148) | Clicking Product updates and a locked switch gives one accepted change. |
-| 23–66 | [Independent settings](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L75) | Each click changes one value. Space restores it and keeps focus and position. Five settings accept ten changes. |
-| 67–94 | [Locked settings](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L118) | All six report disabled. Four stay on and two stay off. Click and Enter produce zero accepted changes. |
-| 95–98 | [Preview and reset](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L208) | Preview and detail share one value. Back restores focus to Switch. Large persists. Reset restores Medium, zero changes and the initial values. |
-| 99–102 | [Track size and color](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L164) | Both long tracks keep the expected dimensions. Active colors differ. Six measured rows fit at widths of 640 and 1320 pixels. |
+| 23–66 | [Independent settings](https://github.com/ewe-studios/ewe_platform/blob/4ef63667b5c30af4f824c680ba8a367b299c05dc/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L75) | Each click changes one value. Space restores it and keeps focus and position. Five settings accept ten changes. |
+| 67–94 | [Locked settings](https://github.com/ewe-studios/ewe_platform/blob/4ef63667b5c30af4f824c680ba8a367b299c05dc/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L118) | All six report disabled. Four stay on and two stay off. Click and Enter produce zero accepted changes. |
+| 95–98 | [Preview and reset](https://github.com/ewe-studios/ewe_platform/blob/4ef63667b5c30af4f824c680ba8a367b299c05dc/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L208) | Preview and detail share one value. Back restores focus to Switch. Large persists. Reset restores Medium, zero changes and the initial values. |
+| 99–102 | [Track size and color](https://github.com/ewe-studios/ewe_platform/blob/4ef63667b5c30af4f824c680ba8a367b299c05dc/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L164) | Both long tracks keep the expected dimensions. Active colors differ. Six measured rows fit at widths of 640 and 1320 pixels. |
 
 Line 104 records five Switch passes and one Checkbox regression pass. No checks fail. The filter excludes 173 checks.
 The [reference findings](learnings.md) identify the required values and track sizes.
+
+## Current test locations
+
+The [Switch migration record](../explorer-test-migration/switch.md) maps each historical check to the current acceptance and renderer tests.
 
 ## Remaining checks
 

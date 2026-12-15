@@ -1,47 +1,204 @@
 //! Verify public Explorer routes through the simulated desktop host.
 
-mod avatar_review;
+#[path = "../acceptance/controls/avatar/mod.rs"]
+mod avatar;
+#[path = "../integration/panels/avatar_simulated_desktop.rs"]
+mod avatar_integration;
 #[path = "../acceptance/controls/badge/mod.rs"]
 mod badge;
 #[path = "../integration/panels/badge_simulated_desktop.rs"]
 mod badge_integration;
-mod button_variants;
-mod chart_review;
-mod checkbox_review;
-mod collection_viewports;
-mod datatable_review;
-mod datepicker_review;
-mod desktop_review_details;
-mod desktop_review_layout;
-mod detail_shell;
-mod dialog_review;
-mod image_review;
-mod input_examples;
-mod input_review;
-mod input_sizes;
-mod message_samples;
-mod number_input_review;
-mod owned_outcomes;
-mod popover_review;
-mod progress_review;
-mod radio_review;
+#[path = "../acceptance/controls/button/mod.rs"]
+mod button;
+#[path = "../integration/panels/button_simulated_desktop.rs"]
+mod button_integration;
+#[path = "../integration/panels/button_variants_simulated_desktop.rs"]
+mod button_variants_integration;
+#[path = "../acceptance/controls/calendar/mod.rs"]
+mod calendar;
+#[path = "../integration/panels/calendar_simulated_desktop.rs"]
+mod calendar_integration;
+#[path = "../acceptance/controls/chart/mod.rs"]
+mod chart;
+#[path = "../infra/chart_desktop.rs"]
+mod chart_desktop;
+#[path = "../integration/panels/chart_interactions_simulated_desktop.rs"]
+mod chart_integration;
+#[path = "../integration/panels/chart_simulated_desktop.rs"]
+mod chart_simulated_desktop;
+#[path = "../acceptance/controls/checkbox/mod.rs"]
+mod checkbox;
+#[path = "../integration/panels/checkbox_simulated_desktop.rs"]
+mod checkbox_integration;
+#[path = "../acceptance/controls/clipboard/mod.rs"]
+mod clipboard;
+#[path = "../integration/panels/collection_viewports_simulated_desktop.rs"]
+mod collection_viewports_integration;
+#[path = "../acceptance/workflows/collection_viewports/mod.rs"]
+mod collection_workflow;
+#[path = "../acceptance/controls/datatable/mod.rs"]
+mod datatable;
+#[path = "../integration/panels/datatable_simulated_desktop.rs"]
+mod datatable_integration;
+#[path = "../acceptance/controls/date_picker/mod.rs"]
+mod date_picker;
+#[path = "../integration/panels/date_picker_simulated_desktop.rs"]
+mod date_picker_integration;
+#[path = "../acceptance/controls/dialog/mod.rs"]
+mod dialog;
+#[path = "../integration/panels/dialog_simulated_desktop.rs"]
+mod dialog_integration;
+#[path = "../acceptance/controls/editor_diff/mod.rs"]
+mod editor_diff;
+#[path = "../integration/panels/editor_diff_simulated_desktop.rs"]
+mod editor_diff_integration;
+#[path = "../acceptance/workflows/gallery_detail/mod.rs"]
+mod gallery_detail;
+#[path = "../integration/panels/gallery_detail_simulated_desktop.rs"]
+mod gallery_detail_integration;
+#[path = "../acceptance/controls/grid_layout/mod.rs"]
+mod grid_layout;
+#[path = "../integration/panels/grid_layout_simulated_desktop.rs"]
+mod grid_layout_integration;
+#[path = "../acceptance/controls/image/mod.rs"]
+mod image;
+#[path = "../integration/panels/image_simulated_desktop.rs"]
+mod image_integration;
+#[path = "../acceptance/controls/input/mod.rs"]
+mod input;
+#[path = "../integration/panels/input_simulated_desktop.rs"]
+mod input_integration;
+#[path = "../acceptance/controls/message/mod.rs"]
+mod message;
+#[path = "../integration/panels/message_samples_simulated_desktop.rs"]
+mod message_samples_integration;
+#[path = "../acceptance/controls/message_scroller/mod.rs"]
+mod message_scroller;
+#[path = "../acceptance/controls/number_input/mod.rs"]
+mod number_input;
+#[path = "../integration/panels/number_input_simulated_desktop.rs"]
+mod number_input_integration;
+#[path = "../integration/panels/owned_outcomes_simulated_desktop.rs"]
+mod owned_outcomes_integration;
+#[path = "../acceptance/workflows/owned_outcomes/mod.rs"]
+mod owned_workflows;
+#[path = "../integration/panels/pagination_simulated_desktop.rs"]
+mod pagination_integration;
+#[path = "../acceptance/controls/pagination/navigation/mod.rs"]
+mod pagination_navigation;
+#[path = "../acceptance/controls/popover/mod.rs"]
+mod popover;
+#[path = "../integration/panels/popover_simulated_desktop.rs"]
+mod popover_integration;
+#[path = "../acceptance/controls/progress/mod.rs"]
+mod progress;
+#[path = "../integration/panels/progress_simulated_desktop.rs"]
+mod progress_integration;
+#[path = "../acceptance/controls/radio/mod.rs"]
+mod radio;
+#[path = "../integration/panels/radio_simulated_desktop.rs"]
+mod radio_integration;
+#[path = "../integration/panels/rating_simulated_desktop.rs"]
+mod rating_integration;
+#[path = "../acceptance/controls/rating/navigation/mod.rs"]
+mod rating_navigation;
 mod sample_outcomes;
 mod sample_routes;
 mod settings_forms;
-mod slider_review;
-mod sidebar_review;
+#[path = "../acceptance/controls/sidebar/mod.rs"]
+mod sidebar;
+#[path = "../integration/panels/sidebar_simulated_desktop.rs"]
+mod sidebar_integration;
+#[path = "../infra/simulated_avatar.rs"]
+mod simulated_avatar;
 #[path = "../infra/simulated_badge.rs"]
 mod simulated_badge;
-mod stepper_review;
-mod switch_review;
-mod tabs_review;
-mod toggle_review;
-mod tree_review;
+#[path = "../infra/simulated_button.rs"]
+mod simulated_button;
+#[path = "../infra/simulated_button_variants.rs"]
+mod simulated_button_variants;
+#[path = "../infra/simulated_calendar.rs"]
+mod simulated_calendar;
+#[path = "../infra/simulated_chart.rs"]
+mod simulated_chart;
+#[path = "../infra/simulated_checkbox.rs"]
+mod simulated_checkbox;
+#[path = "../infra/simulated_collection_viewports.rs"]
+mod simulated_collection_viewports;
+#[path = "../infra/simulated_datatable.rs"]
+mod simulated_datatable;
+#[path = "../infra/simulated_date_picker.rs"]
+mod simulated_date_picker;
+#[path = "../infra/simulated_dialog.rs"]
+mod simulated_dialog;
+#[path = "../infra/simulated_editor_diff.rs"]
+mod simulated_editor_diff;
+#[path = "../infra/simulated_gallery_detail.rs"]
+mod simulated_gallery_detail;
+#[path = "../infra/simulated_grid_layout.rs"]
+mod simulated_grid_layout;
+#[path = "../infra/simulated_image.rs"]
+mod simulated_image;
+#[path = "../infra/simulated_input.rs"]
+mod simulated_input;
+#[path = "../infra/simulated_message_samples.rs"]
+mod simulated_message_samples;
+#[path = "../infra/simulated_number_input.rs"]
+mod simulated_number_input;
+#[path = "../infra/simulated_owned_outcomes.rs"]
+mod simulated_owned_outcomes;
+#[path = "../infra/simulated_pagination.rs"]
+mod simulated_pagination;
+#[path = "../infra/simulated_popover.rs"]
+mod simulated_popover;
+#[path = "../infra/simulated_progress.rs"]
+mod simulated_progress;
+#[path = "../infra/simulated_radio.rs"]
+mod simulated_radio;
+#[path = "../infra/simulated_rating.rs"]
+mod simulated_rating;
+#[path = "../infra/simulated_sidebar.rs"]
+mod simulated_sidebar;
+#[path = "../infra/simulated_slider.rs"]
+mod simulated_slider;
+#[path = "../infra/simulated_stepper.rs"]
+mod simulated_stepper;
+#[path = "../infra/simulated_tabs.rs"]
+mod simulated_tabs;
+#[path = "../infra/simulated_toggle.rs"]
+mod simulated_toggle;
+#[path = "../infra/simulated_tree.rs"]
+mod simulated_tree;
+#[path = "../acceptance/controls/slider/mod.rs"]
+mod slider;
+#[path = "../integration/panels/slider_simulated_desktop.rs"]
+mod slider_integration;
+#[path = "../acceptance/controls/stepper/mod.rs"]
+mod stepper;
+#[path = "../integration/panels/stepper_simulated_desktop.rs"]
+mod stepper_integration;
+#[path = "../acceptance/controls/switch/mod.rs"]
+mod switch;
+#[path = "../integration/panels/switch_simulated_desktop.rs"]
+mod switch_integration;
+#[path = "../integration/table_export.rs"]
+mod table_export;
+#[path = "../acceptance/controls/tabs/mod.rs"]
+mod tabs;
+#[path = "../integration/panels/tabs_simulated_desktop.rs"]
+mod tabs_integration;
+#[path = "../acceptance/controls/toggle/mod.rs"]
+mod toggle;
+#[path = "../integration/panels/toggle_simulated_desktop.rs"]
+mod toggle_integration;
+#[path = "../acceptance/controls/tree/mod.rs"]
+mod tree;
+#[path = "../integration/panels/tree_simulated_desktop.rs"]
+mod tree_integration;
 
 use std::sync::Arc;
 
 use component_explorer::desktop_assets::{launch_assets, native_theme};
-use foundation_core::valtron::valtron_test;
 use foundation_ui_native::{
     desktop::{px, size, DesktopView, HeadlessDesktop},
     NativeCore, NativePlatform,
@@ -103,62 +260,4 @@ fn type_into(explorer: &mut HeadlessDesktop, name: &str, keys: &str) {
         }
     }
     explorer.press_key("enter");
-}
-
-// WHY: An Image preview and its detail share one state.
-// WHAT: Filter, fail the preview picture, open its detail, retry, reset and return.
-#[valtron_test]
-async fn named_image_preview_carries_its_state_through_detail_and_back() {
-    for server in [false, true] {
-        let mut explorer = explorer(server).await;
-        assert!(explorer.enter_named("catalog-components"));
-        assert!(explorer.named_bounds("gallery-card-Button").is_some());
-        type_into(&mut explorer, "component-search", "image");
-        assert!(explorer.named_bounds("gallery-card-Button").is_none());
-        assert!(
-            explorer.named_bounds("gallery-card-Image").is_some(),
-            "Image card, server = {server}"
-        );
-        let path = explorer
-            .resolved_image_path("gallery-image-sample")
-            .expect("Resolve the exact registered image key in either mode");
-        assert!(path.ends_with("desktop-media/visits.png"));
-        assert!(explorer.enter_named("gallery-image-fail"));
-        assert!(explorer
-            .resolved_image_path("gallery-image-sample")
-            .is_none());
-        assert_eq!(
-            explorer.image_source("gallery-image-sample").as_deref(),
-            Some("/explorer-media/unavailable.png")
-        );
-        let chevron = explorer.named_bounds("Image").expect("Draw Image chevron");
-        let point = chevron.center();
-        explorer.pointer_press(point);
-        explorer.pointer_release(point);
-        assert_eq!(
-            explorer.image_source("image-sample").as_deref(),
-            Some("/explorer-media/unavailable.png")
-        );
-        assert!(explorer.enter_named("image-retry"));
-        assert_eq!(
-            explorer.image_source("image-sample").as_deref(),
-            Some("/explorer-media/visits.png")
-        );
-        assert!(explorer.enter_named("image-fail"));
-        assert!(explorer.enter_named("image-reset"));
-        assert_eq!(
-            explorer.image_source("image-sample").as_deref(),
-            Some("/explorer-media/visits.png")
-        );
-        assert!(explorer.enter_named("panel-back"));
-        assert_eq!(
-            explorer.named_value("component-search").as_deref(),
-            Some("image")
-        );
-        assert_eq!(explorer.focused_name().as_deref(), Some("Image"));
-        assert_eq!(
-            explorer.image_source("gallery-image-sample").as_deref(),
-            Some("/explorer-media/visits.png")
-        );
-    }
 }

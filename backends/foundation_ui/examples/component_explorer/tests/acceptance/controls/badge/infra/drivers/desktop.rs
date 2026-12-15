@@ -1,5 +1,5 @@
 use super::super::super::protocol::{
-    BadgeExamples, BadgePanel, Examples, Inbox, InboxAction, Indicator, Size,
+    BadgeExamples, BadgePanel, DocumentBadge, Examples, Inbox, InboxAction, Indicator, Size,
 };
 use crate::simulated_badge::{accessible_names, open};
 use foundation_ui_native::desktop::HeadlessDesktop;
@@ -39,6 +39,14 @@ fn size_name(size: Size) -> &'static str {
 impl BadgePanel for DesktopBadge {
     async fn title(&mut self) -> Option<String> {
         self.0.named_text("panel-title")
+    }
+
+    async fn document_badge(&mut self) -> DocumentBadge {
+        DocumentBadge {
+            text: self.0.named_text("badge-document"),
+            pin_visible: self.0.named_bounds("badge-pinned").is_some(),
+            accessible_names: accessible_names(&self.0),
+        }
     }
 
     async fn inbox(&mut self) -> Inbox {

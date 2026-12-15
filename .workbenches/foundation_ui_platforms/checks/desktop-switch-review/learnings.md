@@ -40,5 +40,5 @@ The desktop accessibility tree reports the name, role and current value.
 Its diagnostic output omits the disabled flag.
 The simulated host reads that flag from the rendered control through AccessKit, the library that supplies accessibility information.
 The [desktop framework](https://github.com/zed-industries/gpui/blob/fea8ce27073b335f000ebc81ffcea82dd0711a47/crates/gpui/src/window.rs#L8162-L8204) supplies a pointer click for an accessibility click without a specific listener.
-The [tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs) do not measure spoken announcements or count network messages.
+Spoken announcements and network message counts remain outside the [simulated test evidence](../explorer-test-migration/switch.md).
 See [results and open checks](progress.md).
