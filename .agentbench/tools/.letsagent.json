@@ -1,0 +1,10 @@
+{
+  "agents/main-agent.md": "46b9946d394e8c14e4961a2e2b3d5281e12d89c3c3f1eb9f38a9ee3cb4e7b854",
+  "agents/state-writer.md": "4cc68204bc82e839c2af67b36c8fc81bc994a93097d981f6cb8f8498ffd38c01",
+  "agents/worker-agent.md": "c23a071c28f13ea251946910f7882e81af522aa09fb4d1c6dd97c4040967a3db",
+  "delivery.py": "b5fe7bcab69f4ebef9918200a2056b42b140cc81248d7ff91962efa4ddbf9917",
+  "hooks.py": "b844d3fd8cc3c439ed10500933d9d2a671b6c4295e1168a250177312f6f606db",
+  "letsagent.py": "e6d6f8282febfe7f5db7eb22f248dabfc550d306754cdb45e6ab3fef30aab43e",
+  "registry.py": "23237dd23d05564f94f232cbb87a79a15f260691e8dcdfca278466d9d0f13b71",
+  "templates/checkpoint.md": "f9519fcb7b6420bc662bc60d28680150a2b6f7a4f01a0c9919971807b1b45797"
+}
