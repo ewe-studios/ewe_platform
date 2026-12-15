@@ -46,4 +46,39 @@ The migration fixture reads the saved state and streams a reply after migration.
 Install the operator, register a control plane, select a driver, deploy an artifact, and reach the service.
 If two known hosts own the same sandbox name, select the host before executing a command.
 
+## Cloudflare owner identity
+
+When I create a Cloudflare control plane, I provide its owner email in token or Access mode.
+Access is optional. If I select it, creation verifies that the signed-in email matches the owner email.
+The identity key uses the versioned, length-prefixed fields `(Cloudflare account identifier, normalized owner email, control-plane name)` in that order.
+The account defaults to `CLOUDFLARE_ACCOUNT_ID`. I can override it with `--account-id` for this command only.
+Creation verifies that my credentials can access the selected account and perform the requested operations.
+The account can hold my `dev` and `prod` planes, each with separate state and credentials.
+Another owner can also have a `dev` plane in that account.
+I can also own `dev` in another account without sharing state or credentials.
+When another client registers an existing plane, it reads the owner binding from that plane.
+Later commands use the saved local host alias. They do not ask for the owner email again.
+An invitation lets another person use a grant. It does not change the control-plane owner.
+Old keys migrate only after the account, owner, and provider identity are verified.
+
+## Deployment storage isolation
+
+The client and control plane use the same provider contract with separate data stores.
+Each store pairs one repository and virtual filesystem for the verified deployment identity.
+Alice and Bob can both use `dev` and `web/config.toml` without sharing data.
+Alice can also use `dev` in another account without sharing data.
+After restart, each side opens its existing store through the saved verified identity.
+An unresolved identity fails before a store reads or writes data.
+Each host type's manager chooses staging or streaming and owns its operation order, recovery, and cleanup.
+The generic pairing contract does not impose one workflow on every host.
+Project streaming acceptance checks bounded chunks for selected streaming adapters.
+It does not claim that every adapter streams.
+Sandbox and AgentRPC may use the contract with separate keys, repositories, and orchestration.
+They do not share data by using the same abstraction.
+The generic contract lives in backend-neutral `foundation_storage`.
+Each service adapts existing database and filesystem capabilities to that contract.
+The adapters reuse `foundation_vfs` traits without requiring a concrete backend in the core.
+
+[Deployment storage plan](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md)
+
 [Goal](GOAL.md) · [Features and acceptance](../../../../specifications/100-sandbox-hosts-and-deployment/requirements.md)

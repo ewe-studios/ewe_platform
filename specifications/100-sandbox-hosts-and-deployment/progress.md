@@ -1,5 +1,32 @@
 # Progress
 
+## Cloudflare owner identity specification update (2026-12-15)
+
+The owner approved an account-first identity for personal Cloudflare control planes.
+Feature 05 now defines a versioned, length-prefixed key with account, normalized owner email, and plane name.
+The configured account is the default. A command-only account override does not change the environment.
+Access remains optional. Owner email is required only when creation makes a personal plane.
+Runtime implementation and acceptance remain pending under issue #2462.
+
+## Deployment storage architecture plan (2026-12-15)
+
+The storage worker owns `foundation_storage` and issue #2465 in `foundation_db`. Implementation awaits explicit approval.
+[Storage task and proposed checks](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md)
+
+The owner approved one storage contract for local, Cloudflare, and remote deployments.
+The plan defines host-specific `DeploymentManager` selection and typed `DeploymentStoreProvider` pairing.
+Each verified identity receives a paired repository and virtual filesystem.
+The client and control plane use separate data stores under the same contract.
+Each host manager owns its staging or streaming choice, operation order, recovery, and cleanup.
+The plan includes equal-path isolation, restart, and selected-adapter bounded-streaming acceptance.
+The owner selected `foundation_storage` for the generic contract.
+Sandbox and AgentRPC adapters use capabilities from `foundation_db` and `foundation_nativeapis` and reuse `foundation_vfs` traits.
+The generic core stays backend-neutral without a dependency cycle or required concrete backend.
+Sandbox and AgentRPC can use the contract with separate keys, repositories, and orchestration.
+AgentRPC's precise key and exact Rust signatures remain open. Runtime implementation remains pending.
+
+[Deployment storage plan](deployment-storage.md)
+
 ## Approval and assignment
 
 The owner approves implementation of all seven features on December 9, 2026.
@@ -1985,7 +2012,9 @@ The owner approved the target-namespaced preset feature and answered its open qu
 The catalog uses five keys: firecracker, libkrun, docker, cloudflareworker and cloudflarecontainer.
 Versions 4 and 5 are rejected. Version 6 always requires the agent preset.
 Version 6 also requires libkrun presets for both architectures. The external producer must supply them.
-The Access identity key is `(control plane, email)`.
+The Cloudflare owner identity is the versioned, length-prefixed tuple `(account identifier, normalized owner email, control-plane name)`.
+Access is optional. Creating a personal control plane requires owner email in both token and Access modes.
+Registration reads the existing plane's authenticated owner binding. Later commands use the saved host alias without asking for owner email again.
 Access is opt-in with `--with-cf-access`. No `--no-cloudflare-access` flag exists.
 A libkrun-only install stages the libkrun preset images.
 A container preset needs no `program` recipe.

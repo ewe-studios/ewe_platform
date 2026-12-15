@@ -170,6 +170,9 @@ Reject an Arm64 image in both Cloudflare variants.
 ### Cloudflare Access is opt-in
 
 The default Cloudflare deployment does not use Cloudflare Access.
+Creating a personal control plane requires `--email` in token and Access modes.
+Its identity is `(Cloudflare account identifier, normalized owner email, control-plane name)`.
+The identity uses a versioned, length-prefixed encoding in that order. Registration reads the existing plane's owner binding.
 
 - Add `--with-cf-access` to Cloudflare deployment and registration.
 - Without the flag, the deployment makes zero Access management requests.
@@ -179,8 +182,9 @@ The default Cloudflare deployment does not use Cloudflare Access.
 With `--with-cf-access`:
 
 - The deployer creates or updates the Access application and policy.
-- The deployment binds an individual email to the deployment.
-- The identity key is `(control plane, email)`.
+- Access creation verifies that the normalized owner email matches the authenticated subject.
+- The versioned, length-prefixed identity is `(Cloudflare account identifier, normalized owner email, control-plane name)`, in that order.
+- Registration reads the existing plane's authenticated owner binding. Later commands use the saved host alias without asking for owner email again.
 - The owner can selectively allow users.
 - The existing Access code and tests apply.
 
@@ -379,7 +383,7 @@ The worker adds the exact test names. The new tests must fail before the fix.
 | Catalog compatibility | Reject versions 4 and 5. Write version 6 only. |
 | Cloudflare preset keys | Use `cloudflareworker` and `cloudflarecontainer`. One base name can exist as both. |
 | Agent preset | Every version 6 catalog includes the agent preset. |
-| Access identity | The key is `(control plane, email)`. |
+| Cloudflare owner identity | Use `(account identifier, normalized owner email, control-plane name)` in a versioned length-prefixed key. Access remains optional. |
 | Access flag | Use `--with-cf-access`. No `--no-cloudflare-access` flag exists, and none is added. |
 | Libkrun | `deploy --preset` selects libkrun on a libkrun host. A libkrun-only install stages its preset images. |
 | Container program | A container preset does not need a `program` recipe. The image carries the program. |

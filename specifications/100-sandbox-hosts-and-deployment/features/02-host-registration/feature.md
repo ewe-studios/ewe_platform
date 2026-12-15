@@ -2,6 +2,9 @@
 
 **Status:** Approved for implementation. Acceptance is pending.
 
+Host registration uses the shared [deployment storage plan](../../deployment-storage.md).
+Discovery saves a local alias and verified identity. It does not save secrets.
+
 The [direct LAN plan](direct-lan.md) covers native HTTPS registration on the local network.
 
 ## Contract

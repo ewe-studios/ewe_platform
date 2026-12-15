@@ -1,5 +1,37 @@
 # Design evidence
 
+## Deployment storage architecture (2026-12-15)
+
+Issue #2465 identifies wrapper defaults that collect uploads and read whole objects. Check each transfer direction separately.
+[Storage task and proposed checks](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md)
+
+The verified deployment identity must select both its record repository and virtual filesystem.
+Using one contract does not mean the client and control plane share one data store.
+They use separate data with the same identity boundary.
+The Cloudflare account-owner-plane key remains account-first and versioned.
+Same paths and names remain isolated when owner or account differs.
+On restart, each side must reopen through the saved verified identity.
+Provider-owned roots prevent a caller from selecting another identity's files.
+Each host type's manager owns whether it stages or streams and its ordering, recovery, and cleanup.
+The generic pairing contract has no universal deployment workflow.
+The owner selected `foundation_storage` for the backend-neutral generic contract.
+Sandbox and AgentRPC adapters wrap `foundation_db` and `foundation_nativeapis` capabilities.
+They reuse `foundation_vfs` traits and extend reusable foundation capabilities when needed.
+Keep concrete dependencies outside the generic core to prevent cycles.
+Apply the same identity isolation tests to service adapters.
+Do not claim that every adapter streams. Test bounded streaming for selected streaming adapters.
+Sandbox and AgentRPC can use the generic contract with separate keys, repositories, and orchestration.
+AgentRPC's precise key and exact Rust signatures remain open.
+
+## Cloudflare owner key decision (2026-12-15)
+
+The owner identity must include the provider account because owner and plane names can repeat across accounts.
+Its canonical fields are account identifier, normalized owner email, then control-plane name.
+Use a new versioned, length-prefixed encoding. Keep the old encoding only for verified migration.
+The configured account is the default, and a command override must not change the environment.
+Access is optional and does not define ownership. A saved host alias selects a registered identity.
+Creation requires owner email in either authentication mode. Existing-plane registration reads its authenticated owner binding.
+
 The existing demo exports a guest disk and checksum. [Guest build guide](../../examples/sandbox-agent-demo/README.md)
 
 The separate Python example runs ordinary web services. [Python service](../../examples/firecracker-sandbox-demo/server.py)
@@ -1240,6 +1272,12 @@ The provider returns the Access audience after the Worker exists.
 The initial Worker version therefore needs a closed authentication gate before the final version can serve.
 The Worker verifies the assertion independently of the opaque native OAuth access token.
 The initial policy address stays with Access. It is absent from the Worker configuration.
+The permanent owner identity includes the Cloudflare account identifier, normalized owner email, and control-plane name, in that order.
+The key uses a versioned, length-prefixed encoding. A local host alias is only a selector.
+Owner email is required when creation makes a personal plane in either token or Access mode. Access stays optional.
+Existing-host registration reads its authenticated owner binding. Later commands use the saved alias and do not ask for owner email again.
+The configured `CLOUDFLARE_ACCOUNT_ID` is the default. A command-only `--account-id` override does not change the environment.
+Verify account access and required operations before mutation. Legacy keys require verified account, owner, and provider identity before migration.
 
 ### Keep provider budgets in the shared native setup
 
