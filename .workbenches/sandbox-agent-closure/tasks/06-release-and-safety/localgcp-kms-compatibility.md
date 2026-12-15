@@ -43,3 +43,8 @@ The existing Apple Silicon binary passes the wrong-key envelope regression again
 The run completes one test. The envelope rejects the wrong key and the emulator listener closes.
 The test source matches master at `b22af4aa4`. The binary uses the earlier locked build.
 [Master regression](https://github.com/ewe-studios/ewe_platform/blob/b22af4aa4e412f4ad192b508faf9920f9029457f/backends/foundation_gcp_kms/tests/gcp_grpc.rs#L64)
+
+The hosted Linux run at master `be398a401` executes the retained wrong-key check.
+The emulator regression passes and verifies service shutdown. This result preserves the existing upstream limitation.
+
+[Exact master key service run](https://github.com/ewe-studios/ewe_platform/actions/runs/49480711196)

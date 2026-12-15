@@ -2850,3 +2850,13 @@ The test source matches master at `b22af4aa4`. The binary predates that master r
 Issue #1117 stays open. The upstream report remains a local draft.
 
 [Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Upstream handlers](https://github.com/slokam-ai/localgcp/blob/851a7e08bb0981b207139131c8207f1bd10cd5b2/internal/kms/service.go#L159-L186) · [Master regression](https://github.com/ewe-studios/ewe_platform/blob/b22af4aa4e412f4ad192b508faf9920f9029457f/backends/foundation_gcp_kms/tests/gcp_grpc.rs#L64)
+
+## Exact master emulator regression for issue 1117
+
+The hosted Linux run uses master `be398a401` and the locked Cargo graph.
+It runs the wrong-key envelope regression and confirms local service shutdown.
+The run passes one emulator regression, five transport tests, and one generated-types test.
+Issue #1117 stays open because the emulator does not enforce the real service's authentication behavior.
+The upstream report stays local under Task 06 decision 23.
+
+[Exact master key service run](https://github.com/ewe-studios/ewe_platform/actions/runs/49480711196)

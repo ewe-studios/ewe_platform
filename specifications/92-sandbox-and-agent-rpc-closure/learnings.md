@@ -1926,3 +1926,11 @@ The upstream handlers still omit additional authenticated data (AAD).
 The local draft records both gaps for any later upstream report.
 
 [Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Upstream handlers](https://github.com/slokam-ai/localgcp/blob/851a7e08bb0981b207139131c8207f1bd10cd5b2/internal/kms/service.go#L159-L186) · [Master regression](https://github.com/ewe-studios/ewe_platform/blob/b22af4aa4e412f4ad192b508faf9920f9029457f/backends/foundation_gcp_kms/tests/gcp_grpc.rs#L64)
+
+## Hosted emulator verification on master
+
+Use the exact master run with a nonzero emulator test count for release evidence.
+The test checks envelope authentication and local emulator shutdown.
+The result gives no new proof of upstream symmetric key behavior.
+
+[Exact master key service run](https://github.com/ewe-studios/ewe_platform/actions/runs/49480711196)
