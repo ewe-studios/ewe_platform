@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 215,
+  "revision": 217,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1017,9 +1017,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Check accepted background command recovery when the caller deadline expires. Verify owner result retrieval under Task 04.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-workstream",
@@ -1112,10 +1112,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 71,
-    "last_event": 37,
-    "reviewed_through": 37,
-    "remaining_work": "blocked",
+    "sequence": 72,
+    "last_event": 38,
+    "reviewed_through": 38,
+    "remaining_work": "ready",
     "events": []
   },
   "main_agent": {
@@ -1125,7 +1125,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 34,
+    "revision": 35,
     "resume_required": true,
     "pending": false,
     "history": [

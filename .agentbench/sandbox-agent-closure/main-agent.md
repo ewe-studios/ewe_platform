@@ -146,3 +146,7 @@ The Mac operator passes all 23 focused checks. All Windows migration cases pass.
 ## 34 · active
 
 Linux passes 715 tests with no failures. Mac passes 23 operator and 14 smaller build checks. Windows passes 15 checks before the listener follow-up. Await the enrollment identity decision. Signed release inputs and approved hosted sign-ins remain unavailable.
+
+## 35 · active
+
+The controlled guest deadline test passes on Linux. The saved file remains available after timeout. Issue 2525 covers replay. Native enrollment migration, release checks and Worker verification continue.

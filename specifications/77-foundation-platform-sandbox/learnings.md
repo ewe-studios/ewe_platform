@@ -3447,3 +3447,9 @@ Copy the recipe archives into the catalog directory. The installer rejects symbo
 The staged Windows operator reports a failed Docker check without a configured Docker host.
 The default doctor exits 1 when no local driver is usable.
 The older version 0.0.9 baseline reported nested support.
+
+## Request deadline and command lifetime
+
+A dropped stream does not establish that the caller receives a deadline error.
+The new check waits for acceptance, observes the deadline error and then releases the guest command.
+The file read verifies a saved result. Replay of the original stream requires separate service support.

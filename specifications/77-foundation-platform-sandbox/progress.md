@@ -2582,3 +2582,11 @@ The staged install restores the firmware in a new private generation.
 Doctor passes again, and the Alpine guest prints `ready` after repair.
 The operator processes use a private home with no loader search variables.
 The test removes its private home and retains logs in `.tmp/spec77-private-runtime-20261216`.
+
+## Background command deadline on 16 December 2026
+
+Dark Tower Linux passes both background command checks in 3.51 seconds.
+A request deadline ends the caller wait after the guest accepts the command.
+A separate command finishes while the original command waits. A new owner request reads the file from the original command.
+[Issue #2525](https://github.com/ewe-studios/ewe_platform/issues/2525) tracks replay of the original output and exit event.
+See the [background command guide](../../backends/foundation_sandbox/docs/guides/how-to-check-background-command-deadlines.md).
