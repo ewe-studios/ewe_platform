@@ -1,0 +1,15 @@
+# TitleBar — Styled component plan
+
+Status: proposed.
+
+## Test plan
+
+1. Set up this case. macOS paints the window buttons.
+2. Display the title bar with its title and controls.
+3. Verify the result. The title content stays clear of the system buttons.
+
+
+## Implementation plan
+
+Render the configured variant. Compare the visible result in light and dark themes.
+Record the scenario evidence against [the feature](../features/02-styled-component.md).

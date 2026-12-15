@@ -1,0 +1,78 @@
+# Tooltip — Remove a hint with its control
+
+## Context
+
+A hint belongs to the first of two controls. I want to remove a hint with its control.
+
+## Product goals
+
+- Remove a hint with its control.
+- Keep the same outcome in Local and signed Server modes.
+
+## Owner's outcome
+
+The tip on Remove me is visible. I remove its trigger. The tip disappears and the next control can receive focus.
+
+## Start
+
+A hint belongs to the first of two controls. For the gallery example, the tip on Remove me is visible.
+
+## Behaviours
+
+- B1. When I move to the second control during the grace period, only the second hint remains.
+- B2. I focus Info. The hint stays separate from the Info control name.
+- B3. I remove its trigger. The tip disappears and the next control can receive focus.
+- B4. When the removed trigger reaches its delayed opening time, no orphan hint appears.
+
+## Examples
+
+### Positive example
+
+#### Narratives
+
+The tip on Remove me is visible. I remove its trigger. The tip disappears and the next control can receive focus.
+
+#### Activities
+
+1. I remove its trigger.
+2. Check that the tip disappears and the next control can receive focus.
+
+### Negative example
+
+#### Narratives
+
+I remove the trigger before its delay expires. When the removed trigger reaches its delayed opening time, no orphan hint appears.
+
+#### Activities
+
+1. Start with this condition. I remove the trigger before its delay expires.
+2. The removed trigger reaches its delayed opening time.
+3. Check that no orphan hint appears.
+
+## Entities and aggregates
+
+The Tooltip example keeps the trigger and its pending hint together. The application supplies the initial data.
+
+## End
+
+The tip disappears and the next control can receive focus. For the negative example, no orphan hint appears.
+
+## Features and plans
+
+- [Base behavior](features/01-base.md) · [Proposed plan](plans/01-base.md)
+- [Styled component](features/02-styled-component.md) · [Proposed plan](plans/02-styled-component.md)
+- [Gallery acceptance](features/03-story.md) · [Proposed plan](plans/03-story.md)
+
+## Checks
+
+[Check the written coverage](checks/01-coverage/check.md) · [Source evidence](research/01-source.md)
+
+## Authority and boundaries
+
+[Goal](../../GOAL.md) · [Reference examples](../../checks/explorer-coverage/07-dialogs.md#tooltip)
+
+Kit registers `TooltipStory` for this component. The proposed plans need owner approval before implementation.
+
+### Related children and dependencies
+
+[02-button](../02-button/STORY.md)

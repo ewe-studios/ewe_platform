@@ -1,0 +1,40 @@
+# NumberInput · Themed component
+
+## Context
+
+The themed NumberInput presents the state the base feature supplies. The [source record](../research/01-source.md) lists the visual references.
+
+## Scenarios
+
+```gherkin
+Feature: NumberInput Themed component
+
+  Rule: The user can show an unavailable increment
+
+    Scenario: Show an unavailable increment
+      Given the quantity is at its maximum
+      When I look at the step buttons
+      Then the increment button appears disabled and decrement stays available
+```
+
+## Verbs (actions)
+
+| Action | Effect |
+| --- | --- |
+| Show an unavailable increment | The increment button appears disabled and decrement stays available. |
+
+## Scope
+
+Own the appearance and accessibility needed to show an unavailable increment. The base contract owns value changes and effects.
+
+## Laws
+
+L1. The displayed step state agrees with the current value and bounds.
+
+## Invariants
+
+I1. A rejected step emits no value change.
+
+## Verification
+
+Render the case with the configured theme. Compare the output and inspect the accessibility tree where the case specifies it. See the [proposed plan](../plans/02-styled-component.md).

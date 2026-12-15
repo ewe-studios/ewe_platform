@@ -1,0 +1,56 @@
+# Resizable — Story
+
+## Context
+
+Follow a visible example from the component explorer.
+
+The gallery registers [ResizableStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L123). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/resizable_story.rs#L64).
+
+## Verbs (actions)
+
+- Choose “Reset left → 200”.
+
+## Scope
+
+Use the controls and examples named below in the component explorer or the linked shared example.
+
+## Laws
+
+- The left pane returns to 200 pixels.
+
+## Invariants
+
+- The divider preserves each pane’s configured minimum.
+
+## Scenarios
+
+```gherkin
+Rule: The left pane returns to 200 pixels
+
+  Scenario: The left pane returns to 200 pixels
+    Given The Programmatic Resize example has a 100 pixel left pane
+    When I choose “Reset left → 200”
+    Then The left pane returns to 200 pixels
+```
+
+```gherkin
+Rule: The right pane measures 80 pixels
+
+  Scenario: The right pane measures 80 pixels
+    Given The Programmatic Resize example has a right pane
+    When I choose “Compact right → 80”
+    Then The right pane measures 80 pixels
+```
+
+## Gallery acceptance checks
+
+- **Nested Panels**. Move a nested divider and compare the two child sizes. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/resizable_story.rs#L71-L110)
+- **Growing Panel**. Grow the open pane and check that the adjacent pane remains within its size limits. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/resizable_story.rs#L113-L134)
+- **Flex Behavior**. Toggle the left pane and compare flexible sizing with fixed sizing. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/resizable_story.rs#L149-L217)
+- **Programmatic Resize**. Exercise each Compact and Reset button. Compare each target pane width with the label. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/resizable_story.rs#L224-L296)
+
+## Verification
+
+Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
+
+- [Reference image 57-resizable](../../../design/explorer-review/reference/light/57-resizable.jpg)

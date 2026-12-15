@@ -1,5 +1,11 @@
 # Findings
 
+## Story ownership
+
+A source module can provide several controls. A gallery example can use several controls.
+Group each control by its outcome. Keep all three features with that control.
+The Kit revision adds RevealTabFocus to the gallery and reveal_tab_focus to Base.
+
 ## Component ownership
 
 The current forms module contains several controls. NumberInput already uses TextInput and two Button instances.

@@ -1,0 +1,65 @@
+# Dialog — Gallery acceptance
+
+## Context
+
+Kit registers `DialogStory` for this component. Use Default and Scrollable as the visual reference. These scenarios describe proposed Foundation outcomes.
+
+## Actions
+
+Open Other Dialog placed a second dialog above the first. I press Escape. Check that only Other Dialog closes and the first dialog remains.
+
+## Scope
+
+The gallery connects the example to user input. It leaves the application data under application control.
+
+## Laws
+
+- L1. I press Escape. Only Other Dialog closes and the first dialog remains.
+- L2. When I press Escape with keyboard dismissal disabled, the form stays open and Cancel remains available.
+
+## Invariants
+
+- I1. Only the top dialog can accept dismissal.
+
+## Scenarios
+
+```gherkin
+Feature: Dialog — Gallery acceptance
+  Rule: Only the top dialog can accept dismissal
+    Scenario: Cancel a form without losing work
+      Given Open Other Dialog placed a second dialog above the first
+      When I press Escape
+      Then only Other Dialog closes and the first dialog remains
+
+    Scenario: The form blocks Escape
+      Given the form blocks Escape
+      When I press Escape with keyboard dismissal disabled
+      Then the form stays open and Cancel remains available
+```
+
+## Verification
+
+Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
+Check all scenarios against their stated results. Record any difference before visual review.
+
+[Story](../STORY.md) · [Proposed plan](../plans/03-story.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
+
+[dark 23-dialog-open](../../../design/explorer-review/reference/dark/23-dialog-open.jpg) · [dark 23-dialog](../../../design/explorer-review/reference/dark/23-dialog.jpg) · [light 23-dialog-page2](../../../design/explorer-review/reference/light/23-dialog-page2.jpg) · [light 23-dialog](../../../design/explorer-review/reference/light/23-dialog.jpg)
+
+## Named acceptance checks
+
+Open each section in both delivery modes. Exercise its named controls and record the actual result beside the expected observation.
+Keep a capture for each layout. The source links identify examples only.
+
+| Section | Expected observation | Source |
+| --- | --- | --- |
+| Default | Escape closes only the top dialog. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L172-L262) |
+| Without title | Content starts without an empty heading. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L315-L332) |
+| Custom actions | Later leaves the application running. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L339-L392) |
+| Scrollable | The final line stays reachable inside the dialog. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L399-L428) |
+| Data table | The table responds inside the panel. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L435-L465) |
+| Padding | The custom inset separates content from the edge. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L469-L484) |
+| Custom style | The custom foreground stays legible against the surface. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L488-L504) |
+| Custom content | The narrow form keeps Cancel and Done visible. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L508-L556) |
+| Selectable text | A selected passage copies without the footer text. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L562-L610) |
+| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs) |

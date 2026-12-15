@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 74,
+  "revision": 105,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -549,6 +549,267 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "base_stories": {
+      "name": "base_stories",
+      "record": "workers/base_stories.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write Base stories and feature records from the Kit source.",
+      "status": "paused",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/base_stories",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "component_stories": {
+      "name": "component_stories",
+      "record": "workers/component_stories.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write themed Component stories and feature records from the Kit source.",
+      "status": "paused",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/component_stories",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "gallery_stories": {
+      "name": "gallery_stories",
+      "record": "workers/gallery_stories.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write acceptance stories for every Kit gallery and story registration.",
+      "status": "paused",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/gallery_stories",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "feedback": {
+      "name": "feedback",
+      "record": "workers/feedback.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write feedback component stories, features, plans and checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a2a-1800-7ba3-a2a4-7d5a830332fb",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "media": {
+      "name": "media",
+      "record": "workers/media.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write media component stories, features, plans and checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a2a-3d83-70c2-8da9-870d599e9196",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "controls": {
+      "name": "controls",
+      "record": "workers/controls.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write controls component stories, features, plans and checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/controls",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "forms": {
+      "name": "forms",
+      "record": "workers/forms.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write forms component stories, features, plans and checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/forms",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "layout": {
+      "name": "layout",
+      "record": "workers/layout.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write layout component stories, features, plans and checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/layout",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "mapping_check": {
+      "name": "mapping_check",
+      "record": "workers/mapping_check.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Independently verify the three feature groups and source coverage.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "01a27a2b-3b43-7653-839d-14c23444df42",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -558,7 +819,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 14,
+    "revision": 18,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -593,9 +854,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 23,
-    "last_event": 10,
-    "reviewed_through": 10,
+    "sequence": 38,
+    "last_event": 16,
+    "reviewed_through": 16,
     "remaining_work": "blocked",
     "events": []
   }

@@ -3,7 +3,7 @@
 ## 15 December 2026
 
 [Issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435) tracks the [Tag checklist](../explorer-coverage/06-visuals.md#tag).
-The [plan](../../stories/04-navigate/plans/01-outcome-explorer.md) requires both filled and outline tags to read Danger.
+The [plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) requires both filled and outline tags to read Danger.
 See the [source audit](learnings.md).
 
 The [scenarios](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tag/spec.rs) describe one comparison or size change each.

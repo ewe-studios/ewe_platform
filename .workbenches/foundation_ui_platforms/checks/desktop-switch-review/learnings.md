@@ -2,7 +2,7 @@
 
 ## What does each switch change?
 
-[Story 02](../../stories/02-choose/STORY.md) requires Product updates to start off.
+[Story 02](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/STORY.md) requires Product updates to start off.
 The [reference state](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L43-L54) starts it on.
 Explorer keeps the story value. One click turns it on.
 The adjacent Security alerts switch starts off and has its own value.

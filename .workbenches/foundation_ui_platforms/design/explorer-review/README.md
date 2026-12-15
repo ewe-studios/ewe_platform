@@ -13,7 +13,7 @@ Open the local Hypertext Markup Language (HTML) file in a browser to compare cap
 | [Compact baseline light](foundation/) | 84 components and 28 workflows at each of two widths, plus alternate states and galleries | [Detail shell verification](../../checks/desktop-detail-shell/progress.md#verification). |
 | [Compact baseline dark](overview.html#dark) | 13 representative captures at each of two widths | Same Foundation capture binary as the light set. |
 | [Reference follow-up](reference-followup/README.md) | Eight panels and the quantity correction workflow at two widths and in both themes, with alternate states | [Signed product revision](https://github.com/ewe-studios/ewe_platform/commit/3bea8267d2e829559577bf4d439cbbc5d24c9d9d) |
-| [Plan baselines](baseline/) | Prior Foundation Calendar at both widths and the original reference captures used in the plan | [Approved Explorer task brief](../../stories/04-navigate/plans/01-outcome-explorer.md). |
+| [Plan baselines](baseline/) | Prior Foundation Calendar at both widths and the original reference captures used in the plan | [Approved Explorer task brief](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md). |
 
 The compact baseline Foundation captures use simulated desktop windows and the macOS Metal renderer. The 1320 × 1000 and 640 × 760 dimensions are logical points, with two pixels per point.
 

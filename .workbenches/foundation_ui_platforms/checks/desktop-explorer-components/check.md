@@ -27,7 +27,7 @@ cargo test --locked --offline --profile uat -p component_explorer \
 - Confirm new sample access and a note. Check the local result.
 - Use the simulated desktop viewport to check scroll and focus restoration.
 
-See the [approved task brief](../../stories/04-navigate/plans/01-outcome-explorer.md#phase-2-task-brief).
+See the [approved task brief](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#phase-2-task-brief).
 
 ## Hosted desktop run
 

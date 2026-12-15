@@ -9,38 +9,40 @@ stack: [rust, swift, kotlin, javascript]
 
 [Foundation runtime catalog](runtime-catalog.md) · Find the package that owns each operation and the checks for each delivery path.
 
-## Component and Base catalog
+## Read the Kit stories
 
-The [component explorer plan](plans/component-explorer.md) defines one application for the shared control cases.
-The [navigation feature](stories/04-navigate/features/01-outcome.md) keeps the selected view and focus.
-The owner approves the [two sections](stories/04-navigate/plans/01-outcome-explorer.md) and [84 demonstrations](source-map.md#explorer-reference-update) for implementation on 14 December 2026.
+Start with [Story 01](stories/01-read-in-my-language/STORY.md) for internationalization.
+Every other [numbered story](#order) owns the three features of one component.
+A headless control supplies behavior without a theme. A theme supplies visual choices.
+Use the [source assignments](source-map.md) to find the owner of a shared module or example.
 
-[Explorer coverage checklist](checks/explorer-coverage/README.md) · Track every panel, reference variant, and workflow case.
+| Feature | Responsibility |
+| --- | --- |
+| 01 Base | State, actions, limits, accessibility and failure behavior |
+| 02 Styled component | Theme, layout, named parts and composition with public controls |
+| 03 Story | Observable outcomes from Kit demonstrations across applicable hosts |
 
-[Explorer desktop capture review](design/explorer-review/README.md) · Compare current Foundation captures with the GPUI Kit reference.
+A composite control reuses its children. For example, NumberInput uses TextInput and two Button instances.
+Keep each expected result in one scenario. The host driver supplies input and returns observations.
+A written scenario gives the requirement. Host execution supplies separate evidence.
 
-[Full component list with named parts](catalog.md) · [Source map](source-map.md) · [Web component review](web-components.md) · [Verification status](handoff.md)
+The diagram shows the feature order inside one story.
 
-Open a story number for its rules, source lines and validation steps. The columns list the exact Kit module names.
-One module can supply several controls. For example, `button` supplies Button, ButtonGroup, DropdownButton, Toggle and ToggleGroup.
+```mermaid
+flowchart LR
+  A[Component story] --> B[Base behavior]
+  B --> C[Themed component]
+  C --> D[Gallery acceptance]
+  D --> E[Checks on applicable hosts]
+```
 
-| Story | Components | Base layer |
-| --- | --- | --- |
-| [01 Read in my language](stories/01-read-in-my-language/catalog.md) | `component_traits`, `element_ext`, `global_state`, `inspector`, `label`, `live_region`, `root`, `sizing`, `styled`, `text`, `theme` | `a11y_disabled`, `actions`, `animation`, `async_util`, `component_traits`, `element_ext`, `event`, `global_state`, `layout_direction`, `macos_accessibility`, `measure`, `motion`, `observe`, `reduce_motion`, `root`, `state_style`, `styled`, `text`, `theme`, `theme_tokens`, `test_support` |
-| [02 Change a setting](stories/02-choose/catalog.md) | `button`, `checkbox`, `combobox`, `command`, `kbd`, `menu`, `native_menu`, `radio`, `searchable_list`, `select`, `setting`, `slider`, `switch`, `toolbar` | `button`, `checkbox`, `combobox`, `radio`, `radio_group`, `select`, `slider`, `switch`, `toggle`, `toggle_group`, `toolbar`, `value_mapping` |
-| [03 Correct a value](stories/03-enter/catalog.md) | `color_picker`, `form`, `input`, `questionnaire`, `rating`, `speech`, `stepper`, `time` | `calendar`, `color_picker`, `date_picker`, `input`, `number_input`, `otp_input`, `questionnaire`, `time_field` |
-| [04 Return to my workspace](stories/04-navigate/catalog.md) | `title_bar`, `window_border`, `accordion`, `breadcrumb`, `collapsible`, `dock`, `grid_layout`, `group_box`, `link`, `resizable`, `separator`, `sidebar`, `status_bar`, `tab` | `accordion`, `collapsible`, `dock`, `grid_layout`, `link`, `nav_stack`, `resizable`, `tabs` |
-| [05 Find a row in a long list](stories/05-inspect/catalog.md) | `index_path`, `virtual_list`, `empty`, `list`, `pagination`, `scroll`, `table`, `tree` | `auto_scroll`, `index_path`, `list_settings`, `overscroll`, `pagination`, `scroll_bounce`, `scrollable_mask`, `scrollbar`, `table`, `tree`, `virtual_list` |
-| [06 Browse visual information](stories/06-understand/catalog.md) | `icon`, `avatar`, `badge`, `carousel`, `chart`, `description_list`, `marker`, `plot`, `tag` | `avatar`, `geometry`, `plot` |
-| [07 Dismiss a dialog](stories/07-interrupt/catalog.md) | `beyond_window`, `window_ext`, `alert`, `dialog`, `hover_card`, `notification`, `popover`, `progress`, `sheet`, `shimmer`, `skeleton`, `spinner`, `tooltip` | `alert_dialog`, `beyond_window`, `dialog`, `focus_trap`, `hover_card`, `popover`, `popup`, `positioner`, `progress`, `sheet`, `toast`, `tooltip` |
-| [08 Recover a message](stories/08-edit/catalog.md) | `touch_selection`, `attachment`, `bubble`, `clipboard`, `diff`, `highlighter`, `history`, `message`, `message_scroller` | `history`, `selectable_text`, `text_boundary`, `text_selection`, `touch_selection`, `undo_history` |
+Use the [writing plan](tasks/01-component-stories/task.md), [test plan](plans/component-explorer.md) and [reference images](design/explorer-review/README.md).
+The [example review](checks/explorer-coverage/README.md) records individual variations and open questions.
 
 ## Purpose
 
 [Give people the same application outcomes on each platform](GOAL.md).
-The owner approves the plan and implementation on 13 December 2026.
-The owner requests a separate worktree and an independent review without tools.
-Approval covers the work. Each result still needs evidence.
+The owner approves the three-feature structure for writing. Implementation requires separate approval.
 
 ## Terms
 
@@ -53,7 +55,9 @@ Approval covers the work. Each result still needs evidence.
 ## Inputs
 
 Read the local Kit checkout at `/Volumes/MacSSD/GitSources/src.Rust/src.gpui/gpui-kit`.
-Use revision `e4017e99e9bf629be9122f70dd29906b9c702b71`.
+Use revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d` for the three Kit story layers.
+The earlier eight workflow inventories use revision `e4017e99e9bf629be9122f70dd29906b9c702b71`.
+The current source adds the Base focus helper and its gallery example.
 Use the [study](../ewe_desktop_ui/research/gpui-kit.md), [Base](../ewe_desktop_ui/research/gpui-kit-base.md),
 [Components](../ewe_desktop_ui/research/gpui-kit-components.md) and [language study](../ewe_desktop_ui/research/gpui-kit-i18n.md).
 Read each demonstration before assigning an outcome. A demonstration supplies examples. A host test supplies evidence.
@@ -125,29 +129,142 @@ Use browser elements, SwiftUI or UIKit, Android Compose or platform controls, an
 Prefer the native capability that supplies the required semantics. Document missing behavior and test any substitute.
 Keep Kit types out of shared libraries. Check existing Foundation capabilities before adding a type.
 
-## Component stories
-
-Use [one story per component](stories/04-navigate/plans/01-outcome-explorer.md#one-story-per-component).
-Each component owns all its features. Composite controls reuse the public components from their child stories.
-See [NumberInput](stories/components/number_input/STORY.md) for a composite example.
-Keep component code and tests in `backends/foundation_ui/`. Assign one component folder per worker in the shared checkout.
-
 ## Order
 
-The [delivery index](source-map.md) maps the original modules to the eight workflows below. Component stories own individual control behavior.
-Read the story catalog before changing a control. It pairs each rule with source evidence and a validation step.
-The feature files describe the user outcomes. The plans describe implementation. The handoff records actual results.
+01. [Read in my language](stories/01-read-in-my-language/STORY.md)
 
-| Step | User outcome | First evidence |
-| --- | --- | --- |
-| 01 | [Read in my language](stories/01-read-in-my-language/STORY.md) | Change a command while the file name stays intact |
-| 02 | [Change a setting](stories/02-choose/STORY.md) | Activate once and keep a disabled choice unchanged |
-| 03 | [Correct a value](stories/03-enter/STORY.md) | Keep entered values during correction |
-| 04 | [Return to my workspace](stories/04-navigate/STORY.md) | Restore the selected view and focus |
-| 05 | [Find a row in a long list](stories/05-inspect/STORY.md) | Follow a selection across pages |
-| 06 | [Browse visual information](stories/06-understand/STORY.md) | Read an alternative when content fails |
-| 07 | [Dismiss a dialog](stories/07-interrupt/STORY.md) | Return focus after dismissal |
-| 08 | [Recover a message](stories/08-edit/STORY.md) | Recover a draft and retry a failed attachment |
+### Controls
+
+- 02 · [Button](stories/02-button/STORY.md)
+- 03 · [ButtonGroup](stories/03-button-group/STORY.md)
+- 04 · [DropdownButton](stories/04-dropdown-button/STORY.md)
+- 05 · [Toggle](stories/05-toggle/STORY.md)
+- 06 · [ToggleGroup](stories/06-toggle-group/STORY.md)
+- 07 · [Checkbox](stories/07-checkbox/STORY.md)
+- 08 · [Radio](stories/08-radio/STORY.md)
+- 09 · [RadioGroup](stories/09-radio-group/STORY.md)
+- 10 · [Switch](stories/10-switch/STORY.md)
+- 11 · [Slider](stories/11-slider/STORY.md)
+- 12 · [Rating](stories/12-rating/STORY.md)
+- 13 · [Stepper](stories/13-stepper/STORY.md)
+- 14 · [Pagination](stories/14-pagination/STORY.md)
+- 15 · [Select](stories/15-select/STORY.md)
+- 16 · [Combobox](stories/16-combobox/STORY.md)
+- 17 · [Command](stories/17-command/STORY.md)
+- 18 · [Kbd](stories/18-kbd/STORY.md)
+- 19 · [Menu](stories/19-menu/STORY.md)
+- 20 · [AppMenuBar](stories/20-app-menu-bar/STORY.md)
+- 21 · [ContextMenu](stories/21-context-menu/STORY.md)
+- 22 · [PopupMenu](stories/22-popup-menu/STORY.md)
+- 23 · [NativeMenu](stories/23-native-menu/STORY.md)
+- 24 · [Toolbar](stories/24-toolbar/STORY.md)
+- 25 · [ToolbarGroup](stories/25-toolbar-group/STORY.md)
+- 26 · [Settings](stories/26-settings/STORY.md)
+- 27 · [SearchableList](stories/27-searchable-list/STORY.md)
+
+### Forms
+
+- 28 · [Input](stories/28-input/STORY.md)
+- 29 · [Textarea](stories/29-textarea/STORY.md)
+- 30 · [InputGroup](stories/30-input-group/STORY.md)
+- 31 · [NumberInput](stories/31-number-input/STORY.md)
+- 32 · [OtpInput](stories/32-otp-input/STORY.md)
+- 33 · [Editor](stories/33-editor/STORY.md)
+- 34 · [EditorDiff](stories/34-editor-diff/STORY.md)
+- 35 · [Form](stories/35-form/STORY.md)
+- 36 · [Questionnaire](stories/36-questionnaire/STORY.md)
+- 37 · [Calendar](stories/37-calendar/STORY.md)
+- 38 · [DatePicker](stories/38-date-picker/STORY.md)
+- 39 · [TimeField](stories/39-time-field/STORY.md)
+- 40 · [ColorPicker](stories/40-color-picker/STORY.md)
+- 41 · [ColorSelect](stories/41-color-select/STORY.md)
+- 42 · [Speech](stories/42-speech/STORY.md)
+- 43 · [SpeechButton](stories/43-speech-button/STORY.md)
+- 44 · [SpeechIndicator](stories/44-speech-indicator/STORY.md)
+- 45 · [SpeechWaveform](stories/45-speech-waveform/STORY.md)
+- 46 · [Clipboard](stories/46-clipboard/STORY.md)
+- 47 · [Label](stories/47-label/STORY.md)
+- 48 · [Text](stories/48-text/STORY.md)
+- 49 · [Link](stories/49-link/STORY.md)
+- 50 · [DescriptionList](stories/50-description-list/STORY.md)
+- 51 · [LiveRegion](stories/51-live-region/STORY.md)
+
+### Layout
+
+- 52 · [Accordion](stories/52-accordion/STORY.md)
+- 53 · [Breadcrumb](stories/53-breadcrumb/STORY.md)
+- 54 · [Collapsible](stories/54-collapsible/STORY.md)
+- 55 · [Dock](stories/55-dock/STORY.md)
+- 56 · [GridLayout](stories/56-grid-layout/STORY.md)
+- 57 · [GroupBox](stories/57-group-box/STORY.md)
+- 58 · [LayoutDirection](stories/58-layout-direction/STORY.md)
+- 59 · [List](stories/59-list/STORY.md)
+- 60 · [VirtualList](stories/60-virtual-list/STORY.md)
+- 61 · [Resizable](stories/61-resizable/STORY.md)
+- 62 · [RevealTabFocus](stories/62-reveal-tab-focus/STORY.md)
+- 63 · [Scrollbar](stories/63-scrollbar/STORY.md)
+- 64 · [Separator](stories/64-separator/STORY.md)
+- 65 · [Sidebar](stories/65-sidebar/STORY.md)
+- 66 · [StatusBar](stories/66-status-bar/STORY.md)
+- 67 · [Table](stories/67-table/STORY.md)
+- 68 · [DataTable](stories/68-data-table/STORY.md)
+- 69 · [Tabs](stories/69-tabs/STORY.md)
+- 70 · [Tree](stories/70-tree/STORY.md)
+- 71 · [TitleBar](stories/71-title-bar/STORY.md)
+- 72 · [WindowBorder](stories/72-window-border/STORY.md)
+- 73 · [NavigationStack](stories/73-navigation-stack/STORY.md)
+- 74 · [Scroll](stories/74-scroll/STORY.md)
+
+### Feedback
+
+- 75 · [Alert](stories/75-alert/STORY.md)
+- 76 · [AlertDialog](stories/76-alert-dialog/STORY.md)
+- 77 · [Attachment](stories/77-attachment/STORY.md)
+- 78 · [Bubble](stories/78-bubble/STORY.md)
+- 79 · [Dialog](stories/79-dialog/STORY.md)
+- 80 · [Diff](stories/80-diff/STORY.md)
+- 81 · [HoverCard](stories/81-hover-card/STORY.md)
+- 82 · [Message](stories/82-message/STORY.md)
+- 83 · [MessageScroller](stories/83-message-scroller/STORY.md)
+- 84 · [Notification](stories/84-notification/STORY.md)
+- 85 · [Popover](stories/85-popover/STORY.md)
+- 86 · [Progress](stories/86-progress/STORY.md)
+- 87 · [Sheet](stories/87-sheet/STORY.md)
+- 88 · [Shimmer](stories/88-shimmer/STORY.md)
+- 89 · [Skeleton](stories/89-skeleton/STORY.md)
+- 90 · [Spinner](stories/90-spinner/STORY.md)
+- 91 · [Tooltip](stories/91-tooltip/STORY.md)
+- 92 · [Empty](stories/92-empty/STORY.md)
+- 93 · [Popup](stories/93-popup/STORY.md)
+- 94 · [Toast](stories/94-toast/STORY.md)
+- 95 · [History](stories/95-history/STORY.md)
+- 96 · [Highlighter](stories/96-highlighter/STORY.md)
+- 97 · [TouchSelection](stories/97-touch-selection/STORY.md)
+
+### Media
+
+- 98 · [Welcome](stories/98-welcome/STORY.md)
+- 99 · [Avatar](stories/99-avatar/STORY.md)
+- 100 · [Badge](stories/100-badge/STORY.md)
+- 101 · [Carousel](stories/101-carousel/STORY.md)
+- 102 · [Chart](stories/102-chart/STORY.md)
+- 103 · [Icon](stories/103-icon/STORY.md)
+- 104 · [Image](stories/104-image/STORY.md)
+- 105 · [Marker](stories/105-marker/STORY.md)
+- 106 · [Tag](stories/106-tag/STORY.md)
+- 107 · [ThemeColors](stories/107-theme-colors/STORY.md)
+- 108 · [Shell](stories/108-shell/STORY.md)
+- 109 · [Plot](stories/109-plot/STORY.md)
+- 110 · [AreaChart](stories/110-area-chart/STORY.md)
+- 111 · [BarChart](stories/111-bar-chart/STORY.md)
+- 112 · [LineChart](stories/112-line-chart/STORY.md)
+- 113 · [PieChart](stories/113-pie-chart/STORY.md)
+- 114 · [RadarChart](stories/114-radar-chart/STORY.md)
+- 115 · [CandlestickChart](stories/115-candlestick-chart/STORY.md)
+- 116 · [SankeyChart](stories/116-sankey-chart/STORY.md)
+- 117 · [Inspector](stories/117-inspector/STORY.md)
+- 118 · [Root](stories/118-root/STORY.md)
+- 119 · [AvatarGroup](stories/119-avatar-group/STORY.md)
 
 ## Skills
 
@@ -169,7 +286,7 @@ Use `letsbegin/guides/acceptance-test-infrastructure.md` to separate scenarios f
 The owner puts corrections to all existing Explorer tests before component implementation.
 Use specification by example for existing and new acceptance tests.
 Use the Rust testing guide for Rust tests.
-Review the [correction plan](stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) before changes.
+Review the [correction plan](plans/component-explorer.md#correct-existing-tests-first) before changes.
 
 1. Write one short scenario for each observable outcome. Cover unsuccessful actions separately.
 2. Use the [Hello suite](../../backends/foundation_ui_native/tests/acceptance/hello/) as the Rust example for `tests/acceptance/`.
@@ -184,7 +301,7 @@ Review the [correction plan](stories/04-navigate/plans/01-outcome-explorer.md#co
 
 ### Run the same scenarios on each host
 
-Use the [test classification](stories/04-navigate/plans/01-outcome-explorer.md#one-scenario-per-user-outcome).
+Use the [test classification](plans/component-explorer.md#one-scenario-per-user-outcome).
 Share each acceptance scenario across applicable hosts. Treat the headless desktop as a driver.
 Separate isolated rules and integration contracts from user outcomes.
 
@@ -200,7 +317,7 @@ Desktop remains the current priority. Record other hosts as pending.
 
 ## Verification
 
-Run the [offline source map check](checks/source-map/check.md) to verify the story records and local source coverage.
+Run the [story coverage check](checks/story-coverage/check.md) to verify the story records and local source coverage.
 Use the [desktop inspection check](checks/gpui-inspection/check.md) to verify the optional observer and the native fixture exports.
 Use the [browser Turso check](checks/browser-turso/check.md) to verify private database queries and reopen behavior.
 Write one Rust specification per outcome. Run every scenario through each host in local and server modes.

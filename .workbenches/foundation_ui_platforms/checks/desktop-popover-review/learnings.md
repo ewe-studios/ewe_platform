@@ -2,7 +2,7 @@
 
 ## Where does focus go after dismissal?
 
-[Story 07](../../stories/07-interrupt/features/01-outcome.md) requires the draft to survive dismissal and focus to return to the opening command.
+[Story 07](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/features/01-outcome.md) requires the draft to survive dismissal and focus to return to the opening command.
 A trigger is the control that opens a popup. The [reference form and list](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L55-L150) each own a focus target.
 The form keeps its input when it closes. The list has ten items, numbered 0 through 9.
 

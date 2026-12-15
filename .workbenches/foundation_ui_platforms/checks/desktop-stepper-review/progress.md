@@ -3,7 +3,7 @@
 ## 15 December 2026
 
 [Issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435) tracks the [Stepper checklist](../explorer-coverage/03-forms.md#stepper).
-The [plan](../../stories/04-navigate/plans/01-outcome-explorer.md) requires the current step to survive a change of orientation.
+The [plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) requires the current step to survive a change of orientation.
 
 The shared macOS runner stores logs in `/Volumes/MacSSD/worktrees/ui-component-coverage/artefacts/review/detail-shell/`.
 Both tests fail before implementation in `reference-followup-toggle-stepper-avatar-progress-baseline.log`.

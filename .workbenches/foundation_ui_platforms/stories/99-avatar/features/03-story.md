@@ -1,0 +1,75 @@
+# Feature: Avatar — Story
+
+## Context
+
+This example tracks the portrait and fallback. Kit registers `AvatarStory` for this panel. Compare named and unnamed portraits. Fail the named image separately from removing it. Check the user and building symbols.
+
+## Scenarios
+
+```gherkin
+Feature: Recognize a person without a portrait
+
+  Rule: The fallback depends on the supplied identity
+
+    Scenario: B4 — I compare the three fallback examples
+      Given the Avatar panel has a Fallback section
+      When I compare the three fallback examples
+      Then I see JL, a user symbol and a building symbol
+
+    Scenario: B5 — I restore the named portrait
+      Given Jason Lee has no portrait
+      When I restore the named portrait
+      Then Jason Lee has his portrait again
+```
+
+## Verbs (actions)
+
+| Behaviour | Trigger | Effect |
+| --- | --- | --- |
+| B4 | I compare the three fallback examples | I see JL, a user symbol and a building symbol |
+| B5 | I restore the named portrait | Jason Lee has his portrait again |
+
+## Scope
+
+The gallery owns the example data and navigation. The component supplies the visible result.
+
+## Laws
+
+L1. The fallback depends on the supplied identity.
+
+## Invariants
+
+I1. An available portrait takes priority over initials.
+I2. Repeating an observation leaves the portrait and fallback unchanged.
+
+## Verification
+
+Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
+Check every stated result. A reviewer compares the observations with the [source index](../research/01-source.md).
+The [coverage check](../checks/01-coverage/check.md) verifies the records only.
+
+### Named acceptance checks
+
+[Explorer sections](../../../checks/explorer-coverage/06-visuals.md#avatar) · [Reference images](../research/01-source.md#reference-images)
+
+Record the actual observation and capture for each row in Local and signed Server modes.
+Compare preview and detail. Report any missing example separately.
+The observations below define expectations. They do not report product results.
+
+| Named check | Expected observation | Source |
+| --- | --- | --- |
+| 01 Image | Remove and restore the named portrait. The unnamed portrait stays unchanged. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L80-L89) |
+| 02 Fallback | Compare the three missing portraits. The row shows JL, a user symbol and a building symbol. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L92-L101) |
+| 03 Group | Read the first six portraits with the default limit. Only the first three appear. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L104-L121) |
+| 04 Limited group | Read the eleven portraits with a limit of five. Five portraits precede the ellipsis. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L115-L121) |
+| 05 Custom shape | Measure the portrait. Its width is 100 pixels and its corner radius is 20 pixels. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L124-L131) |
+| 06 Custom style | Inspect the 100-pixel portrait. A three-pixel border and shadow surround it. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L134-L143) |
+| 07 Toolbar | Change the shared size. Standard portraits measure 16, 24, 48 and 80 pixels while custom sizes stay fixed. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L580-L610) |
+
+## Code layout
+
+See the [proposed plan](../plans/03-story.md) for the test and production boundaries.
+
+## Implementation
+
+Implementation requires owner approval. [Return to the story](../STORY.md).

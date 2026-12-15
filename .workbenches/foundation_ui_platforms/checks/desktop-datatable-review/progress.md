@@ -3,7 +3,7 @@
 ## 15 December 2026
 
 [Issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435) tracks the [checklist](../explorer-coverage/05-collections.md#datatable).
-The [desktop plan](../../stories/04-navigate/plans/01-outcome-explorer.md) covers the [row story](../../stories/05-inspect/STORY.md).
+The [desktop plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) covers the [row story](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/STORY.md).
 The [reference audit](learnings.md) describes the stock table and the causes of the failures.
 
 The shared macOS runner uses a simulated desktop in the assigned worktree.

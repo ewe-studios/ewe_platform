@@ -1,0 +1,45 @@
+# Attachment — Base behavior
+
+## Context
+
+The headless example tracks the draft file and its current upload attempt without a visual theme. These scenarios describe proposed Foundation outcomes.
+
+## Actions
+
+Photo.png has a network error in my draft. I retry the file. Check that one attempt starts for the existing file.
+
+## Scope
+
+The base defines state and action results without drawing the control.
+
+## Laws
+
+- L1. I retry the file. One attempt starts for the existing file.
+- L2. When the removed file reports success late, the file stays absent and no success announcement occurs.
+
+## Invariants
+
+- I1. A late result cannot restore a removed file.
+
+## Scenarios
+
+```gherkin
+Feature: Attachment — Base behavior
+  Rule: A late result cannot restore a removed file
+    Scenario: Remove a failed upload safely
+      Given photo.png has a network error in my draft
+      When I retry the file
+      Then one attempt starts for the existing file
+
+    Scenario: I remove the file during retry
+      Given I remove the file during retry
+      When the removed file reports success late
+      Then the file stays absent and no success announcement occurs
+```
+
+## Verification
+
+Read the public state and action count after each step. Use no theme.
+Check all scenarios against their stated results. Record any difference before visual review.
+
+[Story](../STORY.md) · [Proposed plan](../plans/01-base.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)

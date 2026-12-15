@@ -1,0 +1,91 @@
+# Form
+
+## Context
+
+I use Form to edit one form field while retaining neighboring drafts. The [workbench goal](../../GOAL.md) covers the same workflow across platforms.
+
+## Product goals
+
+- Let me edit one form field while retaining neighboring drafts.
+- Keep the same outcome in Local and signed Server modes where the gallery supports them.
+
+## Owner's outcome
+
+I can edit one form field while retaining neighboring drafts and verify the result in the component gallery.
+
+## Start
+
+I open the Form example or its shared host in the gallery.
+
+## Behaviours
+
+- Change only email.
+- Retain names when moving labels.
+- Reflow without discarding drafts.
+
+## Examples
+
+### Example Change only email
+
+I replace Email with pat@example.test. Email changes and Bio and birthday retain their drafts.
+
+#### Narratives
+
+1. Email, Bio and birthday have drafts.
+2. I replace Email with pat@example.test.
+3. Email changes and Bio and birthday retain their drafts.
+
+#### Activities
+
+- Change only email.
+
+### Example Retain names when moving labels
+
+I enable horizontal labels. Email moves beside the control and still names it.
+
+#### Narratives
+
+1. The form shows Email above its control.
+2. I enable horizontal labels.
+3. Email moves beside the control and still names it.
+
+#### Activities
+
+- Retain names when moving labels.
+
+### Example Reflow without discarding drafts
+
+I change the column count. The drafts remain and the Email label still names the same control.
+
+#### Narratives
+
+1. The Form example has horizontal labels and edited Email and Bio drafts.
+2. I change the column count.
+3. The drafts remain and the Email label still names the same control.
+
+#### Activities
+
+- Reflow without discarding drafts.
+
+## Entities and aggregates
+
+Field draft, label association, and column layout. The gallery connects these entities in the example.
+
+## End
+
+I can check that the drafts remain and the Email label still names the same control.
+
+## Checks
+
+| Order | Check | Trigger | Purpose |
+| --- | --- | --- | --- |
+| 01 | [Coverage](checks/01-coverage/check.md) | during-writing | Check that the numbered story has all required records. |
+
+- [Base behavior](features/01-base.md) and its [proposed plan](plans/01-base.md).
+- [Themed component](features/02-styled-component.md) and its [proposed plan](plans/02-styled-component.md).
+- [Gallery story](features/03-story.md) and its [proposed plan](plans/03-story.md).
+- [Source evidence and reference images](research/01-source.md).
+
+## Authority and boundaries
+
+The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.

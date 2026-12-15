@@ -104,3 +104,19 @@ The headless target mixes acceptance behavior and rendering evidence. The owner 
 ## 14 · active
 
 The owner places all component code in foundation_ui. Each component has one story, its own features and a module directory. Composite controls reuse their child components. Shared scenarios use host drivers. The revised plan awaits approval. NumberInput illustrates the structure.
+
+## 15 · active
+
+The owner requests separate Base, themed Component and gallery acceptance stories. Three workers cover the current Kit source at 18cbaf6b64be0cc9d06115526bec6abb172bd21d. Check coverage by name and preserve the eight workflows. Product edits still await approval.
+
+## 16 · active
+
+The owner stops all three writers. The draft uses unnumbered layer folders. The skill requires numbered outcome stories. Only the Button draft and a temporary Base script exist from this pass. No complete coverage check or publication.
+
+## 17 · active
+
+The owner approves a numbered story with three features per component. Five writers cover 118 components. The source mapping check passes. Review the gallery sections before delivery. Keep product work on hold.
+
+## 18 · active
+
+All five writers complete 118 component stories. The source check covers 298 entries. Story 01 retains its text, features and plans. Three links in its supporting index follow replacement stories. No product results or implementation approval. The prior layer assignments are obsolete.

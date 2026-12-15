@@ -1,6 +1,6 @@
 # Desktop component detail shell
 
-The [approved detail plan](../../stories/04-navigate/plans/01-outcome-explorer.md#desktop-component-details) keeps the Components and Stories galleries.
+The [approved detail plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#desktop-component-details) keeps the Components and Stories galleries.
 
 The first headless run failed all three new checks for the expected reasons.
 The wide search and fixed description were absent. The wide rail search could not receive focus.

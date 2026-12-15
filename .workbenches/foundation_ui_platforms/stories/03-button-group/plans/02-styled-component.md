@@ -1,0 +1,20 @@
+# Proposed plan for Styled Button Group
+
+Status: Proposed.
+
+## Implementation
+
+- Set up the fixture so a horizontal Button Group contains three adjacent buttons.
+- Use the public control interface to perform the action in the [scenario](../features/02-styled-component.md).
+- Expose the result for inspection so the check can confirm that only the outside ends have rounded corners.
+
+## Test
+
+- Start with a fresh fixture and confirm the starting state.
+- Inspect the themed view in light and dark themes at wide and narrow widths.
+- Verify that only the outside ends have rounded corners.
+- Record the input path and observed result. Keep the result pending until the check runs.
+
+## Reference
+
+Use the [source evidence](../research/01-source.md).

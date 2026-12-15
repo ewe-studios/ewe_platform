@@ -3,7 +3,7 @@
 ## 15 December 2026
 
 [Issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435) tracks the [Switch checklist](../explorer-coverage/02-settings.md#switch).
-The [Explorer plan](../../stories/04-navigate/plans/01-outcome-explorer.md) requires tests before implementation.
+The [Explorer plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) requires tests before implementation.
 The shared macOS runner uses a simulated desktop.
 The first check uses the working tree based on `b6f92fda5`.
 The Switch files stay unchanged during the move from `16f189932` to `a543cfb5c`.

@@ -2,8 +2,8 @@
 
 ## 15 December 2026
 
-The [catalog](../../stories/02-choose/catalog.md) asks readers to distinguish plus, minus and Escape.
-The [Explorer plan](../../stories/04-navigate/plans/01-outcome-explorer.md) covers the desktop panel.
+The [catalog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/catalog.md) asks readers to distinguish plus, minus and Escape.
+The [Explorer plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) covers the desktop panel.
 [Issue 2489](https://github.com/ewe-studios/ewe_platform/issues/2489) tracks the [source gaps](learnings.md).
 
 The [specification](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/kbd/spec.rs) defines nine scenarios.

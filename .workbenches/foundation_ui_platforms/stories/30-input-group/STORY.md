@@ -1,0 +1,91 @@
+# InputGroup
+
+## Context
+
+I use InputGroup to edit a field and use its adjacent actions. The [workbench goal](../../GOAL.md) covers the same workflow across platforms.
+
+## Product goals
+
+- Let me edit a field and use its adjacent actions.
+- Keep the same outcome in Local and signed Server modes where the gallery supports them.
+
+## Owner's outcome
+
+I can edit a field and use its adjacent actions and verify the result in the component gallery.
+
+## Start
+
+I open the InputGroup example or its shared host in the gallery.
+
+## Behaviours
+
+- Select the address.
+- Keep actions distinct.
+- Compare enabled and disabled actions.
+
+## Examples
+
+### Example Select the address
+
+I invoke Select all. The selection covers example.test.
+
+#### Narratives
+
+1. The address field contains example.test.
+2. I invoke Select all.
+3. The selection covers example.test.
+
+#### Activities
+
+- Select the address.
+
+### Example Keep actions distinct
+
+I move focus from the field to the button. Only the button shows action focus.
+
+#### Narratives
+
+1. The address and Select all button share one frame.
+2. I move focus from the field to the button.
+3. Only the button shows action focus.
+
+#### Activities
+
+- Keep actions distinct.
+
+### Example Compare enabled and disabled actions
+
+I click disabled Search. Search produces zero actions and the field value stays the same.
+
+#### Narratives
+
+1. The Validation and disabled section shows disabled Search.
+2. I click disabled Search.
+3. Search produces zero actions and the field value stays the same.
+
+#### Activities
+
+- Compare enabled and disabled actions.
+
+## Entities and aggregates
+
+Address field, text selection, and adjacent button. The gallery connects these entities in the example.
+
+## End
+
+I can check that Search produces zero actions and the field value stays the same.
+
+## Checks
+
+| Order | Check | Trigger | Purpose |
+| --- | --- | --- | --- |
+| 01 | [Coverage](checks/01-coverage/check.md) | during-writing | Check that the numbered story has all required records. |
+
+- [Base behavior](features/01-base.md) and its [proposed plan](plans/01-base.md).
+- [Themed component](features/02-styled-component.md) and its [proposed plan](plans/02-styled-component.md).
+- [Gallery story](features/03-story.md) and its [proposed plan](plans/03-story.md).
+- [Source evidence and reference images](research/01-source.md).
+
+## Authority and boundaries
+
+The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.

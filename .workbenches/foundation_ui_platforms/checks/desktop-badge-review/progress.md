@@ -3,7 +3,7 @@
 ## 15 December 2026
 
 [Issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435) covers the [Badge examples](../explorer-coverage/06-visuals.md#badge).
-The [Explorer plan](../../stories/04-navigate/plans/01-outcome-explorer.md#continue-the-desktop-checklist) requires acceptance tests before implementation.
+The [Explorer plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#continue-the-desktop-checklist) requires acceptance tests before implementation.
 The shared macOS runner uses a simulated desktop on branch `feature/ui-coverage-controls`.
 Local mode runs actions on the device. Signed Server mode sends signed view state to the server.
 

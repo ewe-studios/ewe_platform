@@ -1,0 +1,65 @@
+# Tooltip — Gallery acceptance
+
+## Context
+
+Kit registers `TooltipStory` for this component. Use Button and Removed trigger as the visual reference. These scenarios describe proposed Foundation outcomes.
+
+## Actions
+
+The tip on Remove me is visible. I remove its trigger. Check that the tip disappears and the next control can receive focus.
+
+## Scope
+
+The gallery connects the example to user input. It leaves the application data under application control.
+
+## Laws
+
+- L1. I remove its trigger. The tip disappears and the next control can receive focus.
+- L2. When the removed trigger reaches its delayed opening time, no orphan hint appears.
+
+## Invariants
+
+- I1. A hint requires a live trigger.
+
+## Scenarios
+
+```gherkin
+Feature: Tooltip — Gallery acceptance
+  Rule: A hint requires a live trigger
+    Scenario: Remove a hint with its control
+      Given the tip on Remove me is visible
+      When I remove its trigger
+      Then the tip disappears and the next control can receive focus
+
+    Scenario: I remove the trigger before its delay expires
+      Given I remove the trigger before its delay expires
+      When the removed trigger reaches its delayed opening time
+      Then no orphan hint appears
+```
+
+## Verification
+
+Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
+Check all scenarios against their stated results. Record any difference before visual review.
+
+[Story](../STORY.md) · [Proposed plan](../plans/03-story.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
+
+[light 82-tooltip](../../../design/explorer-review/reference/light/82-tooltip.jpg)
+
+## Named acceptance checks
+
+Open each section in both delivery modes. Exercise its named controls and record the actual result beside the expected observation.
+Keep a capture for each layout. The source links identify examples only.
+
+| Section | Expected observation | Source |
+| --- | --- | --- |
+| Button | Info shows the binding while Search keeps its own hint. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L79-L103) |
+| Show delay | Immediate appears before Slow. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L106-L124) |
+| Checkbox | The hint leaves Remember me unchanged. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L127-L134) |
+| Radio | Opening the hint does not select the option. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L137-L144) |
+| Switch | The switch state stays unchanged while reading. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L147-L153) |
+| Toggle | The Bold hint does not toggle formatting. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L156-L167) |
+| Clipboard | Showing the hint does not copy text. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L170-L176) |
+| Custom content | The supplied content appears beside its trigger. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L179-L190) |
+| Removed trigger | Removing the trigger closes its tip. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L193-L220) |
+| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs) |

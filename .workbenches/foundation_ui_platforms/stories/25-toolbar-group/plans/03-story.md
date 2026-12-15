@@ -1,0 +1,20 @@
+# Proposed plan for Toolbar Group gallery example
+
+Status: Proposed.
+
+## Implementation
+
+- Set up the fixture so Bold and Italic are both pressed in Formatting.
+- Use the public control interface to perform the action in the [scenario](../features/03-story.md).
+- Expose the result for inspection so the check can confirm that Italic remains pressed in Formatting.
+
+## Test
+
+- Start with a fresh fixture and confirm the starting state.
+- Exercise the example in Local and signed Server modes where supported.
+- Verify that Italic remains pressed in Formatting.
+- Record the input path and observed result. Keep the result pending until the check runs.
+
+## Reference
+
+Use the [source evidence](../research/01-source.md).

@@ -24,4 +24,4 @@ The lowering must reject a flag value outside the Boolean type.
 The generated language bindings and browser bundle must match the schema.
 The Apple and Android copies must match the wire package copies.
 
-See the [expanded Explorer plan](../../stories/04-navigate/plans/01-outcome-explorer.md) and the [check results](progress.md).
+See the [expanded Explorer plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) and the [check results](progress.md).

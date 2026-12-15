@@ -2,7 +2,7 @@
 
 ## Test correction references
 
-The [test plan](../stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) keeps the existing desktop layout.
+The [test plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) keeps the existing desktop layout.
 Use the [desktop preview](gallery/desktop-review-proposal.png) to locate each example.
 These light images show the reference examples. They do not prove behavior.
 
@@ -27,7 +27,7 @@ People can use the sample or open the complete example. The owner approves the p
 [Current browser capture](gallery/baseline.png) · [Desktop proposal](gallery/gallery-desktop.png) · [Phone proposal](gallery/gallery-phone.png)
 
 The design examples illustrate intended coverage. Only registered, working panels appear in the application.
-The [gallery plan](../stories/04-navigate/plans/01-outcome-gallery.md) defines interactions and verification.
+The [gallery plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-gallery.md) defines interactions and verification.
 
 ### Desktop
 
@@ -189,11 +189,11 @@ The file menu has opened once. The refreshed entry reads `Archive` and the selec
 
 [Desktop before](stories/before-desktop.png) · [Desktop proposal](stories/gallery.png) · [Phone before](stories/before-phone.png) · [Phone proposal](stories/phone.png)
 
-The [Stories plan](../stories/04-navigate/plans/01-outcome-gallery.md#stories-tab) covers all 28 cases.
+The [Stories plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-gallery.md#stories-tab) covers all 28 cases.
 Each card shows the starting state of one case. The arrow opens that case.
 
 ## Share a file
 
 [Desktop before](share/before-desktop.png) · [Desktop proposal](share/desktop.png) · [Phone before](share/before-phone.png) · [Phone proposal](share/phone.png)
 
-The [dialog plan](../stories/07-interrupt/plans/01-outcome-share.md) uses sample data. The application sends no files or messages.
+The [dialog plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/plans/01-outcome-share.md) uses sample data. The application sends no files or messages.

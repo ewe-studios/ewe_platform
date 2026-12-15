@@ -3,7 +3,7 @@
 ## 15 December 2026
 
 [Issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435) tracks the [Radio examples](../explorer-coverage/02-settings.md#radio).
-The [Explorer plan](../../stories/04-navigate/plans/01-outcome-explorer.md) requires Express to stay selected after a pickup attempt.
+The [Explorer plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) requires Express to stay selected after a pickup attempt.
 The shared macOS runner uses a simulated desktop and the working tree based on `1431a9807`.
 Local mode runs actions on the device. Signed Server mode sends signed view state to an in-process service.
 

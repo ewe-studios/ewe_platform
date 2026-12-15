@@ -1,0 +1,42 @@
+# Dropdown Button behavior
+
+## Context
+
+The base control specifies the Dropdown Button result for a consumer that has no renderer.
+
+[Source evidence](../research/01-source.md)
+
+## Scenarios
+
+```gherkin
+Feature: Dropdown Button behavior
+
+  Rule: The alternatives open and no primary Export action fires
+
+    Scenario: Activate only the arrow
+      Given Export offers a primary action and an arrow
+      When I activate only the arrow
+      Then the alternatives open and no primary Export action fires
+```
+
+## Verbs (actions)
+
+I activate only the arrow.
+
+## Scope
+
+Use values and input events. Theme, layout and gallery navigation belong to later features.
+
+## Laws
+
+When I activate only the arrow, the alternatives open and no primary Export action fires.
+
+## Invariants
+
+Opening alternatives emits no primary action.
+
+## Verification
+
+Observe the control through its public behavior contract without a renderer.
+Set up the scenario and record the observed result.
+See the [proposed check and implementation plan](../plans/01-base.md).

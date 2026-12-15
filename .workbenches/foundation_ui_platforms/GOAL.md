@@ -3,7 +3,7 @@
 I can use the same commands, read my language, and keep my work when I change the language.
 I use the controls and input methods that I know on each device.
 
-[Component and Base catalog for all eight stories](catalog.md)
+[Base behavior, themed controls, gallery examples and workflows](WORKBENCH.md#read-the-kit-stories)
 
 ## What we want
 

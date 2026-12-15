@@ -1,6 +1,6 @@
 # Desktop Avatar source audit
 
-The [panel outcome](../../stories/06-understand/catalog.md) requires image removal and group overflow.
+The [panel outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/06-understand/catalog.md) requires image removal and group overflow.
 The original action supplies an invalid image. Removal omits the source entirely.
 The [public Avatar control](../../../../backends/foundation_ui/src/components/visuals.rs#L298-L330) then renders JL as text.
 The desktop loader handles failed images separately. Both paths need tests.

@@ -1,0 +1,62 @@
+# Scrollbar — Story
+
+## Context
+
+Follow a visible example from the component explorer.
+
+The gallery registers [ScrollbarStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L125). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L110).
+
+## Verbs (actions)
+
+- Select TopLeft from Placement while BottomRight is active.
+
+## Scope
+
+Use the controls and examples named below in the component explorer or the linked shared example.
+
+## Laws
+
+- The vertical track moves left and the horizontal track moves to the top.
+
+## Invariants
+
+- Moving one thumb preserves the offset on the other axis.
+
+## Scenarios
+
+```gherkin
+Rule: The vertical track moves left and the horizontal track moves to the top
+
+  Scenario: The vertical track moves left and the horizontal track moves to the top
+    Given The Wide data set overflows horizontally and vertically
+    When I select TopLeft from Placement while BottomRight is active
+    Then The vertical track moves left and the horizontal track moves to the top
+```
+
+```gherkin
+Rule: The vertical movement leaves the horizontal offset at its new position
+
+  Scenario: The vertical movement leaves the horizontal offset at its new position
+    Given The Wide data set has a nonzero horizontal offset
+    When I drag the vertical thumb
+    Then The vertical movement leaves the horizontal offset at its new position
+```
+
+## Gallery acceptance checks
+
+- **Track placement**. Check both track edges for each placement option below. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L33)
+- **Datasets**. Check how each dataset affects overflow and the visible item range. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L127)
+- **Top left**. The vertical track is left and the horizontal track is top. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L33)
+- **Top right**. Both tracks appear along the top and right edges respectively for horizontal and vertical scrolling. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L33)
+- **Bottom left**. The vertical track is left and the horizontal track is bottom. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L33)
+- **Bottom right**. The vertical track is right and the horizontal track is bottom. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L33)
+- **Standard**. Observe the ordinary thumb size for overflow on a standard dataset. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L127)
+- **Wide**. Wide exposes a horizontal thumb when its content extends past the viewport. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L127)
+- **Stress**. Stress keeps the final rows reachable and renders the visible range. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L127)
+- **Short**. Short has no draggable thumb on an axis where the content fits. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L127)
+
+## Verification
+
+Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
+
+- [Reference image 59-scrollbar](../../../design/explorer-review/reference/light/59-scrollbar.jpg)

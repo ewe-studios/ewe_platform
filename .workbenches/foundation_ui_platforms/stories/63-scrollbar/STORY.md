@@ -1,0 +1,61 @@
+# Scrollbar
+
+## Context
+
+I use the component explorer to learn how Scrollbar works.
+
+## Product goals
+
+- Reach all corners of content and see where I am.
+- Make this result observable. The vertical track moves left and the horizontal track moves to the top.
+
+## Owner's outcome
+
+As an application user, I want to reach all corners of content and see where I am.
+
+## Start
+
+The Wide data set overflows horizontally and vertically.
+
+## Behaviours
+
+- The last row appears and the horizontal offset stays fixed.
+- Each thumb appears on its own track and represents its own offset.
+
+## Examples
+
+### Narratives
+
+1. The Wide data set overflows horizontally and vertically.
+2. Select TopLeft from Placement while BottomRight is active.
+3. The vertical track moves left and the horizontal track moves to the top.
+
+### Activities
+
+- Check the main interaction from the explorer.
+- Switch to Short and check that any fitting axis has no draggable thumb.
+
+## Entities and aggregates
+
+- The example owns its inputs and reports the visible result.
+- Scrollbar groups the state used in the example. Both axes overflow and the vertical thumb is at the top.
+
+## End
+
+The vertical track moves left and the horizontal track moves to the top.
+
+## Checks
+
+- [Coverage check](checks/01-coverage/check.md)
+- [Source evidence](research/01-source.md)
+
+## Authority and boundaries
+
+The [workbench goal](../../GOAL.md) defines the user outcome.
+The linked source defines the reference behavior. The plans remain proposed.
+
+| Feature | Proposed plan |
+| --- | --- |
+| [Base](features/01-base.md) | [Plan](plans/01-base.md) |
+| [Styled component](features/02-styled-component.md) | [Plan](plans/02-styled-component.md) |
+| [Story](features/03-story.md) | [Plan](plans/03-story.md) |

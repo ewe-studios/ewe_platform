@@ -1,0 +1,78 @@
+# Carousel — Move through a collection
+
+## Context
+
+Kit registers `CarouselStory` for this panel.
+The example tracks the ordered items and current position.
+
+## Product goals
+
+I can move through a collection in local and server views.
+I can change the display language without losing my work.
+
+## Owner's outcome
+
+I can move through a collection. One bounded move changes the position by at most one.
+
+## Start
+
+The first of three items is active.
+
+## Behaviours
+
+- B1. I choose Next. The second item becomes active.
+- B2. I try Next at the last item without looping. The last item stays active.
+- B3. I reach the last item in a bounded row. The Next control looks disabled and cannot advance.
+- B4. I press Right on the first item. The second item and its caption appear together.
+- B5. I choose Previous on the second item. The first item returns.
+
+## Examples
+
+### Example 1 — Move through a collection
+
+#### Narratives
+
+1. I choose Next.
+2. I check that the second item becomes active.
+
+#### Activities
+
+- I press Right on the first item.
+- I confirm that the second item and its caption appear together.
+
+### Example 2 — I try Next at the last item without looping
+
+The bounded collection shows item three of three.
+
+#### Narratives
+
+1. I try Next at the last item without looping.
+2. I check that the last item stays active.
+
+#### Activities
+
+- I try Next at the last item without looping.
+- Check that the last item stays active.
+
+## Entities and aggregates
+
+The Carousel example groups the ordered items and current position. The application supplies the content.
+The base behavior determines the result. The themed view presents it.
+
+## End
+
+One bounded move changes the position by at most one. Opposite moves restore the original item away from the bounds.
+
+## Checks
+
+[01 Coverage](checks/01-coverage/check.md) runs during-writing.
+It checks records. Product verification needs separate evidence.
+
+## Authority and boundaries
+
+The application owns the data. The gallery owns its examples. The theme controls presentation only.
+[Source index](research/01-source.md) · [Workbench goal](../../GOAL.md)
+
+- [Base](features/01-base.md) · [Proposed plan](plans/01-base.md)
+- [Styled component](features/02-styled-component.md) · [Proposed plan](plans/02-styled-component.md)
+- [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)

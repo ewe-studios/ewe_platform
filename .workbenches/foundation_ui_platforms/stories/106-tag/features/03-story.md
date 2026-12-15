@@ -1,0 +1,74 @@
+# Feature: Tag — Story
+
+## Context
+
+This example tracks the status meaning and label. Kit registers `TagStory` for this panel. Count 44 tags across Default, Outline, Rounded, Square and Colors. Check that the color list excludes Gray.
+
+## Scenarios
+
+```gherkin
+Feature: Recognize a status across tag styles
+
+  Rule: The shared size reaches every tag group
+
+    Scenario: B4 — I change the shared size from Medium to Large
+      Given the shared size is Medium
+      When I change the shared size from Medium to Large
+      Then the labels grow across all five groups
+
+    Scenario: B5 — I compare Rounded and Square
+      Given the Tag panel is open
+      When I compare Rounded and Square
+      Then the square tags have no rounded corners
+```
+
+## Verbs (actions)
+
+| Behaviour | Trigger | Effect |
+| --- | --- | --- |
+| B4 | I change the shared size from Medium to Large | the labels grow across all five groups |
+| B5 | I compare Rounded and Square | the square tags have no rounded corners |
+
+## Scope
+
+The gallery owns the example data and navigation. The component supplies the visible result.
+
+## Laws
+
+L1. The shared size reaches every tag group.
+
+## Invariants
+
+I1. A style change preserves the status meaning.
+I2. Repeating an observation leaves the status meaning and label unchanged.
+
+## Verification
+
+Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
+Check every stated result. A reviewer compares the observations with the [source index](../research/01-source.md).
+The [coverage check](../checks/01-coverage/check.md) verifies the records only.
+
+### Named acceptance checks
+
+[Explorer sections](../../../checks/explorer-coverage/06-visuals.md#tag) · [Reference images](../research/01-source.md#reference-images)
+
+Record the actual observation and capture for each row in Local and signed Server modes.
+Compare preview and detail. Report any missing example separately.
+The observations below define expectations. They do not report product results.
+
+| Named check | Expected observation | Source |
+| --- | --- | --- |
+| 01 Default | Read seven labels from Tag to Custom. Danger precedes Success. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L59-L73) |
+| 02 Outline | Compare the seven outlined labels with Default. Their order stays the same. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L76-L106) |
+| 03 Rounded | Inspect six rounded labels. Their ends are fully rounded. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L109-L148) |
+| 04 Square | Compare six square labels with Rounded. All corners are square. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L151-L190) |
+| 05 Colors | Count 18 colored tags. Gray is absent. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L193-L206) |
+| 06 Panel settings | Apply each toolbar size from XSmall through Large. All five groups change together. | [Reference](../../../checks/explorer-coverage/06-visuals.md#tag) |
+
+## Code layout
+
+See the [proposed plan](../plans/03-story.md) for the test and production boundaries.
+
+## Implementation
+
+Implementation requires owner approval. [Return to the story](../STORY.md).

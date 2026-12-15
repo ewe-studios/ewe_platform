@@ -1,0 +1,47 @@
+# WindowBorder — Story
+
+## Context
+
+Follow a visible example from the component explorer.
+
+The Kit gallery has no dedicated WindowBorder registration. Use the [shared desktop window frame](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/window_border.rs).
+
+## Verbs (actions)
+
+- Tile the left edge.
+
+## Scope
+
+Use the controls and examples named below in the component explorer or the linked shared example.
+
+## Laws
+
+- The tiled edge loses its outer inset.
+
+## Invariants
+
+- A tiled edge has no outer inset.
+
+## Scenarios
+
+```gherkin
+Rule: The tiled edge loses its outer inset
+
+  Scenario: The tiled edge loses its outer inset
+    Given The desktop host uses a window border with an untiled left edge
+    When I tile the left edge
+    Then The tiled edge loses its outer inset
+```
+
+```gherkin
+Rule: Width increases and height stays fixed
+
+  Scenario: Width increases and height stays fixed
+    Given A supported desktop window has a free right edge
+    When I drag the right edge to the right
+    Then Width increases and height stays fixed
+```
+
+## Verification
+
+Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

@@ -1,0 +1,15 @@
+# Sidebar — Base plan
+
+Status: proposed.
+
+## Test plan
+
+1. Set up this case. A nested route is selected while the sidebar is closed.
+2. Open the sidebar.
+3. Verify the result. The same route is selected.
+
+
+## Implementation plan
+
+Use a headless fixture. Exercise the supported operation and read the resulting state.
+Record the scenario evidence against [the feature](../features/01-base.md).

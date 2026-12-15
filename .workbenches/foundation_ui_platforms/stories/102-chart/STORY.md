@@ -1,0 +1,80 @@
+# Chart — Read values across chart families
+
+## Context
+
+Kit registers `ChartStory` for this panel.
+The example tracks the series and summary.
+
+## Product goals
+
+I can read values across chart families in local and server views.
+I can change the display language without losing my work.
+
+## Owner's outcome
+
+I can read values across chart families. Each summary follows its own series.
+
+## Start
+
+A report contains cash flow and product scores.
+
+## Behaviours
+
+- B1. I change one product score. The summary reports the new score.
+- B2. I read the report without a pointer. The signed cash flow remains available in the summary.
+- B3. I compare the surplus and deficit bars. The bars extend on opposite sides of zero.
+- B4. I scroll from Visitors to Traffic Sources. A pie follows the stacked area display.
+- B5. I scroll past the candle examples. The income statement flows follow the four candle cards.
+
+## Examples
+
+### Example 1 — Read values across chart families
+
+#### Narratives
+
+1. I change one product score.
+2. I check that the summary reports the new score.
+
+#### Activities
+
+- I scroll from Visitors to Traffic Sources.
+- I confirm that a pie follows the stacked area display.
+
+### Example 2 — I read the report without a pointer
+
+A report contains signed cash flows.
+
+#### Narratives
+
+1. I read the report without a pointer.
+2. I check that the signed cash flow remains available in the summary.
+
+#### Activities
+
+- I read the report without a pointer.
+- Check that the signed cash flow remains available in the summary.
+
+## Entities and aggregates
+
+The Chart example groups the series and summary. The application supplies the content.
+The base behavior determines the result. The themed view presents it.
+
+## End
+
+Each summary follows its own series. Scrolling preserves the order of chart groups.
+
+## Checks
+
+[01 Coverage](checks/01-coverage/check.md) runs during-writing.
+It checks records. Product verification needs separate evidence.
+
+## Authority and boundaries
+
+The application owns the data. The gallery owns its examples. The theme controls presentation only.
+[Source index](research/01-source.md) · [Workbench goal](../../GOAL.md)
+
+- [Base](features/01-base.md) · [Proposed plan](plans/01-base.md)
+- [Styled component](features/02-styled-component.md) · [Proposed plan](plans/02-styled-component.md)
+- [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)
+
+[Plot](../109-plot/STORY.md) · [AreaChart](../110-area-chart/STORY.md) · [BarChart](../111-bar-chart/STORY.md) · [LineChart](../112-line-chart/STORY.md) · [PieChart](../113-pie-chart/STORY.md) · [RadarChart](../114-radar-chart/STORY.md) · [CandlestickChart](../115-candlestick-chart/STORY.md) · [SankeyChart](../116-sankey-chart/STORY.md)

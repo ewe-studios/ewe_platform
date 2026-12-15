@@ -1,0 +1,50 @@
+# Dropdown Button gallery example
+
+## Context
+
+The Kit gallery registers [DropdownButtonStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L92) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit capture, light 26-dropdownbutton](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg)
+
+## Scenarios
+
+```gherkin
+Feature: Dropdown Button gallery example
+
+  Rule: The alternatives close and the last action display stays unchanged
+
+    Scenario: Dismiss the Export alternatives
+      Given the Export alternatives are open
+      When I press Escape
+      Then the alternatives close and the last action display stays unchanged
+```
+
+## Verbs (actions)
+
+I press Escape.
+
+## Scope
+
+Use a gallery fixture with the reference example. The gallery owns its route and example state.
+
+## Laws
+
+When I press Escape, the alternatives close and the last action display stays unchanged.
+
+## Invariants
+
+Dismissal preserves the last action.
+
+## Verification
+
+Exercise the example in Local and signed Server modes where supported.
+Set up the scenario and record the observed result.
+See the [proposed check and implementation plan](../plans/03-story.md).
+
+## Gallery acceptance checks
+
+- **Basic split.** Confirm Export reports Exported current view. Confirm the arrow lists the CSV and PDF alternatives. [dropdown_button_story.rs:137](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dropdown_button_story.rs#L137-L161)
+- **Inner button options.** Confirm Save shows its loading state and offers Save as new file and Save as template. [dropdown_button_story.rs:164](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dropdown_button_story.rs#L164-L189)
+- **Inherited styling.** Confirm Open latest and its arrow inherit styling from their shared split button. [dropdown_button_story.rs:192](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dropdown_button_story.rs#L192-L220)

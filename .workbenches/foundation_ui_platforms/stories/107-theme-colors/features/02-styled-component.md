@@ -1,0 +1,51 @@
+# Feature: ThemeColors — Styled component
+
+## Context
+
+This example tracks the preview and active theme. Compare light and dark themes with the same content.
+
+## Scenarios
+
+```gherkin
+Feature: Preview colors before applying a theme
+
+  Rule: Preview colors stay within the sample until application
+
+    Scenario: B3 — I compare the dark preview with the window
+      Given the active window uses a light theme
+      When I compare the dark preview with the window
+      Then the samples use dark colors while the surrounding window stays light
+```
+
+## Verbs (actions)
+
+| Behaviour | Trigger | Effect |
+| --- | --- | --- |
+| B3 | I compare the dark preview with the window | the samples use dark colors while the surrounding window stays light |
+
+## Scope
+
+The themed component owns visible layout and color. The base behavior owns the result.
+
+## Laws
+
+L1. Preview colors stay within the sample until application.
+
+## Invariants
+
+I1. Only an explicit application changes the active theme.
+I2. Repeating an observation leaves the preview and active theme unchanged.
+
+## Verification
+
+Run each scenario with independent data. Compare visible content, geometry and accessible names at both widths.
+Check every stated result. A reviewer compares the observations with the [source index](../research/01-source.md).
+The [coverage check](../checks/01-coverage/check.md) verifies the records only.
+
+## Code layout
+
+See the [proposed plan](../plans/02-styled-component.md) for the test and production boundaries.
+
+## Implementation
+
+Implementation requires owner approval. [Return to the story](../STORY.md).

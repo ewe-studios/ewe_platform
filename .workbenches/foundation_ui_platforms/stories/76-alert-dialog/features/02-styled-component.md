@@ -1,0 +1,47 @@
+# AlertDialog — Styled component
+
+## Context
+
+The themed view presents the pending decision and its allowed actions. These scenarios describe proposed Foundation outcomes.
+
+## Actions
+
+The discard confirmation is open. I inspect the Discard Draft footer. Check that Discard uses the danger style and Cancel has an outline.
+
+## Scope
+
+The theme controls appearance, layout and accessible names. Base retains the action rules.
+
+## Laws
+
+- L1. I inspect the Discard Draft footer. Discard uses the danger style and Cancel has an outline.
+- L2. When I open Continue without Title, the body remains readable without an empty heading.
+
+## Invariants
+
+- I1. A blocked choice never commits the destructive action.
+
+## Scenarios
+
+```gherkin
+Feature: AlertDialog — Styled component
+  Rule: A blocked choice never commits the destructive action
+    Scenario: Keep control of a destructive choice
+      Given the discard confirmation is open
+      When I inspect the Discard Draft footer
+      Then Discard uses the danger style and Cancel has an outline
+
+    Scenario: The confirmation has no title
+      Given the confirmation has no title
+      When I open Continue without Title
+      Then the body remains readable without an empty heading
+```
+
+## Verification
+
+Compare the rendered parts and accessible names in light and dark themes at narrow and wide widths.
+Check all scenarios against their stated results. Record any difference before visual review.
+
+[Story](../STORY.md) · [Proposed plan](../plans/02-styled-component.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
+
+[light 04-alertdialog](../../../design/explorer-review/reference/light/04-alertdialog.jpg)

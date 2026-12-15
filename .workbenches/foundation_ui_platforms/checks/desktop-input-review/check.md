@@ -6,7 +6,7 @@ scope: Edit independent drafts in the Input panel and the quantity correction st
 
 # Check short text and form correction
 
-Use the [Input checklist](../explorer-coverage/03-forms.md#input) and the [correction story](../../stories/03-enter/STORY.md).
+Use the [Input checklist](../explorer-coverage/03-forms.md#input) and the [correction story](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/STORY.md).
 Compare the [first reference page](../../design/explorer-review/reference/light/36-input-visual-only.jpg),
 [formatting examples](../../design/explorer-review/reference/light/36-input-visual-only-page2.jpg)
 and [advanced editing examples](../../design/explorer-review/reference/light/36-input-visual-only-page3.jpg).

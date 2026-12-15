@@ -1,6 +1,6 @@
 # Explorer Button acceptance
 
-The approved [desktop plan](../../stories/04-navigate/plans/01-outcome-explorer.md#continue-the-reference-examples-after-the-desktop-corrections) defines the Button follow-up.
+The approved [desktop plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#continue-the-reference-examples-after-the-desktop-corrections) defines the Button follow-up.
 The [coverage checklist](../explorer-coverage/02-settings.md#button) links each named example to the reference.
 [Issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435) tracks the remaining component coverage.
 

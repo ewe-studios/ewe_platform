@@ -1,0 +1,80 @@
+# Avatar — Recognize a person without a portrait
+
+## Context
+
+Kit registers `AvatarStory` for this panel.
+The example tracks the portrait and fallback.
+
+## Product goals
+
+I can recognize a person without a portrait in local and server views.
+I can change the display language without losing my work.
+
+## Owner's outcome
+
+I can recognize a person without a portrait. An available portrait takes priority over initials.
+
+## Start
+
+Jason Lee has a portrait and initials.
+
+## Behaviours
+
+- B1. I request his identity. The portrait takes priority.
+- B2. I remove his portrait. The initials JL replace the missing portrait.
+- B3. I compare the custom shape and custom style. Both portraits measure 100 pixels and only the custom style has a three-pixel border.
+- B4. I compare the three fallback examples. I see JL, a user symbol and a building symbol.
+- B5. I restore the named portrait. Jason Lee has his portrait again.
+
+## Examples
+
+### Example 1 — Recognize a person without a portrait
+
+#### Narratives
+
+1. I request his identity.
+2. I check that the portrait takes priority.
+
+#### Activities
+
+- I compare the three fallback examples.
+- I confirm that I see JL, a user symbol and a building symbol.
+
+### Example 2 — I remove his portrait
+
+Jason Lee has a named portrait.
+
+#### Narratives
+
+1. I remove his portrait.
+2. I check that the initials JL replace the missing portrait.
+
+#### Activities
+
+- I remove his portrait.
+- Check that the initials JL replace the missing portrait.
+
+## Entities and aggregates
+
+The Avatar example groups the portrait and fallback. The application supplies the content.
+The base behavior determines the result. The themed view presents it.
+
+## End
+
+An available portrait takes priority over initials. The fallback depends on the supplied identity.
+
+## Checks
+
+[01 Coverage](checks/01-coverage/check.md) runs during-writing.
+It checks records. Product verification needs separate evidence.
+
+## Authority and boundaries
+
+The application owns the data. The gallery owns its examples. The theme controls presentation only.
+[Source index](research/01-source.md) · [Workbench goal](../../GOAL.md)
+
+- [Base](features/01-base.md) · [Proposed plan](plans/01-base.md)
+- [Styled component](features/02-styled-component.md) · [Proposed plan](plans/02-styled-component.md)
+- [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)
+
+[AvatarGroup](../119-avatar-group/STORY.md)

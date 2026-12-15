@@ -2,7 +2,7 @@
 
 ## When does a range change?
 
-[Story 03](../../stories/03-enter/STORY.md) requires a correction to preserve other values.
+[Story 03](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/STORY.md) requires a correction to preserve other values.
 A draft holds a selection until the user confirms it.
 The [Explorer](../../../../backends/foundation_ui/examples/component_explorer/src/panels/forms_samples.rs) keeps one editor for each of the eleven examples.
 The preview shares the empty range editor with the detail.

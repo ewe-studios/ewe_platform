@@ -13,7 +13,7 @@ These captures show Local sample states. The corresponding checks exercise Local
 The unfiltered macOS run passes all 136 headless tests and all 46 integration tests.
 No tests failed or were ignored.
 The [review overview](../README.md) links the earlier Foundation and GPUI Kit captures.
-The [desktop continuation brief](../../../stories/04-navigate/plans/01-outcome-explorer.md#continue-the-reference-examples-after-the-desktop-corrections) records the reviewed scope.
+The [desktop continuation brief](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#continue-the-reference-examples-after-the-desktop-corrections) records the reviewed scope.
 
 ## Checks and observations
 

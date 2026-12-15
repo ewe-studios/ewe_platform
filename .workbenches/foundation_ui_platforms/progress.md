@@ -1,12 +1,25 @@
 # Progress
 
-## Correct existing tests first
+## Story verification on 15 December 2026
 
-The owner requests ten assignments for test corrections before component work.
-Each component gets a story, features and a module in `foundation_ui`.
-The [NumberInput example](stories/components/number_input/STORY.md) maps existing evidence. The other component stories still need mapping.
-The eight existing workflow stories retain their agreed outcomes.
-The [updated plan](stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) awaits approval.
+Five writers complete 118 new component stories. Story 01 keeps its text, features and plans.
+Three links in its supporting index now point to the replacement stories.
+The new records contain 354 feature documents, 497 written scenarios, 354 proposed plans and 118 story checks.
+The [coverage check](checks/story-coverage/check.md) passes on the Mac with Python 3.
+Run `python3 -B checks/story-coverage/check.py` from this workbench.
+The check covers 82 Base modules, 87 Component modules, 45 showcase examples and 84 gallery registrations.
+The Component count includes inline actions. Shared examples do not require a separate gallery registration.
+The local document links resolve. Source coverage does not establish host behavior.
+Review the proposed plans before implementation. The earlier desktop observation failure remains open.
+
+## One story per component
+
+Story 01 keeps the original internationalization requirements.
+The owner requests a separate numbered story for each component. Five writers share the same checkout.
+The three features cover Base behavior, the styled component and the gallery example.
+Use the [assignment plan](tasks/01-component-stories/task.md) and the [source map](source-map.md).
+The current scope covers story records and checks. Implementation awaits approval.
+The [test plan](plans/component-explorer.md#correct-existing-tests-first) keeps existing test corrections ahead of product changes.
 The inventory includes five Cargo targets and the Apple mobile test target.
 The owner requests one shared specification across surfaces. The revised plan classifies each assertion before migration.
 The read-only review counts 217 headless test declarations. No test files move during planning.
@@ -55,7 +68,7 @@ The compiled output keeps sorted keys. Restoring the inputs restores the origina
 The source map check passes for eight stories, 28 scenarios, 83 Kit panels and 45 Base examples.
 Automatic template extraction needs the shared classifier and a matching consumer proof.
 
-[Change a setting](stories/02-choose/STORY.md) has [Rust cases](../../backends/foundation_ui_native/tests/acceptance/choose/desktop.rs) for an enabled switch and a locked switch.
+[Change a setting](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/STORY.md) has [Rust cases](../../backends/foundation_ui_native/tests/acceptance/choose/desktop.rs) for an enabled switch and a locked switch.
 The cases check the Foundation frame, the change action and the named update on macOS.
 The Android core and Swift renderer tests check disabled and duplicate change requests.
 [Headless Chrome](checks/chrome-switch/check.md) checks Tab, Space, touch, focus, accessible state and the locked switch.
@@ -371,14 +384,14 @@ The standard WebAssembly build completes. All five headless Chromium tests pass 
 The browser checks cover Local and Server delivery, pointer and Space input, reset, French labels, and two independent tabs.
 Both Switch checks pass in the combined run. An earlier Local Switch check finished its assertions before Chromium returned status 2.
 The pinned Kit source check passes for eight stories, 28 scenarios, and 62 documents.
-[Settings evidence](stories/02-choose/evidence.md)
+[Settings evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/evidence.md)
 
 ## Correct a quantity in Component Explorer
 
 The form cases use the shared `TextInput` and whole-number parser.
 They update the named feedback and keep the draft fields mounted.
 The desktop-enabled Rust integration suite passes 18 checks. The two form cases pass headless Chromium in Local and Server modes.
-[Form evidence](stories/03-enter/evidence.md)
+[Form evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/evidence.md)
 
 ## Keep a workspace selected
 
@@ -386,7 +399,7 @@ Component Explorer has return, overflow and narrow workspace cases.
 The selected key stays independent of the printed order. The note field keeps its identity during a tab change.
 Eight Base tests and 20 desktop-enabled integration tests pass. The standard browser build includes the Explorer stylesheet.
 Both Chromium modes pass in the combined run. Earlier runs finished their assertions before Chromium returned status 2 on close.
-[Workspace evidence](stories/04-navigate/evidence.md)
+[Workspace evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/evidence.md)
 
 ## Keep a selected row while its page changes
 
@@ -394,7 +407,7 @@ Component Explorer has long, empty, and insertion collection cases.
 A named subtree replacement clears disposed row handles and keeps the other controls mounted.
 Ten Base tests, 19 Explorer Rust integration tests and the focused runtime replacement test pass on macOS.
 Headless Chromium passes the three collection cases in each delivery mode.
-[Collection evidence](stories/05-inspect/evidence.md)
+[Collection evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/evidence.md)
 
 ## Browse charts, keep a draft, and recover an attachment
 
@@ -418,7 +431,7 @@ An earlier combined run reaches the scenario assertions in all 17 checks. Six ch
 The final standard build passes all 17 headless Chromium checks on macOS.
 It verifies the caption stays visible after the failed image load in Local and Server modes.
 [Browser shutdown issue #2272](https://github.com/ewe-studios/ewe_platform/issues/2272)
-See the [image evidence](stories/06-understand/evidence.md), [dialog evidence](stories/07-interrupt/evidence.md) and [attachment evidence](stories/08-edit/evidence.md).
+See the [image evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/06-understand/evidence.md), [dialog evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/evidence.md) and [attachment evidence](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/08-edit/evidence.md).
 
 ## Story 01 desktop overlap verification
 
@@ -467,7 +480,7 @@ The legacy export example passes its Rust documentation test.
 ## Explorer demonstration plan
 
 The owner agrees to keep eight stories and add 84 demonstrations.
-On 14 December 2026 the owner answers “yes” to approval of the [plan](stories/04-navigate/plans/01-outcome-explorer.md) and implementation.
+On 14 December 2026 the owner answers “yes” to approval of the [plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) and implementation.
 Commit `84d89d418` contains the reviewed plan and layouts. Work starts with navigation and Checkbox.
 The proposal preserves 28 workflow cases. No new panel has a verification result from this review.
 
