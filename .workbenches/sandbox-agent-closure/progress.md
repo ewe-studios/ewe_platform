@@ -12,6 +12,8 @@ Both Linux operator graphs retain the affected cryptography package.
 The [dependency audit](tasks/06-release-and-safety/dependency-audit.md#master-and-worker-verification-on-15-december-2026) records the remaining conditions for [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
 Issue [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) is closed.
 The master operator archive and independent Sandbox 0.0.10 registry consumer build with WireGuard 0.0.12 and NetIO 0.0.21.
+Issue [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) is closed after both caller archives pass verification.
+Issue [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310) is closed after both registry consumers pass the Context type check.
 
 ### Task 01 private libkrun follow-up
 

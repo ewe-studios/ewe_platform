@@ -170,16 +170,20 @@ That issue tracks an evaluation of `smoltcp` 0.14.0 with `heapless` 0.9.4.
 Cargo 1.98.0 resolves the normalized master archives for Tasks 0.2.0, WireGuard 0.0.12, ConnectRPC 0.0.20, Authentication 0.0.19, Deployment Platform 0.2.0, and Cloudflare Deployment 0.3.0.
 The archive manifests show the dependency changes for [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) and [#2290](https://github.com/ewe-studios/ewe_platform/issues/2290).
 The Tasks 0.2.0 archive passes full package verification with Core 0.0.28 and Native APIs 0.0.19.
+The WireGuard 0.0.12 archive passes full package verification with Native APIs 0.0.19 and NetIO 0.0.21.
+Issue [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) is closed.
 ConnectRPC resolves WireGuard 0.0.12 in its test dependencies.
 The ConnectRPC overlay test passes on Apple Silicon.
 The archive of Authentication omits the two path-only cloud provider test dependencies.
 The Deployment Platform archive omits the path-only Sandbox test dependency.
+All six Deployment Platform sandbox provider tests pass on Apple Silicon.
 The [Amazon Web Services](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566518) and [Google Cloud](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566464) key management tests pass at `b22af4aa4`.
 
 For [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310), a fresh consumer with a Tasks 0.1.1 caret requirement selects Tasks 0.1.1 and Context 0.0.5.
 The registry lists Tasks 0.1.2 as withdrawn.
 The old consumer compiles a call to `TaskRunner::new` with its direct Context dependency on Apple Silicon.
-The new consumer resolves Tasks 0.2.0 and Context 0.0.6.
+The new consumer compiles the same call with Tasks 0.2.0 and Context 0.0.6.
+Issue [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310) is closed.
 
 For [#2309](https://github.com/ewe-studios/ewe_platform/issues/2309), the old default-feature consumer resolves Cloudflare Deployment 0.2.4, Zones and Access 0.1.3, and NetIO 0.0.17.
 The registry lists the incompatible Zones 0.1.4 as withdrawn.
