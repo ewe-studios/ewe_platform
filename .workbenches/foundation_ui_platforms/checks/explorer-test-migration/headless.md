@@ -2,13 +2,14 @@
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
 It now has 162 linked rows.
-Of these, 65 rows remain pending and 97 completed rows stay for traceability.
-Of the pending rows, 32 are mixed user outcome and integration evidence.
+Of these, 59 rows remain pending and 103 completed rows stay for traceability.
+Of the pending rows, 28 are mixed user outcome and integration evidence.
 The completed rows cover two Chart style checks, invalid DataTable export, Button detail, and EditorDiff detail.
 They also cover three Chart interaction checks.
 They also cover seven NumberInput checks, seven Date Picker checks, eleven Tree checks, and eleven Calendar checks.
 They include eight Popover checks, eight Sidebar checks, and six Dialog checks.
 The completed rows include 13 DataTable checks.
+The completed rows include four Button variant checks and two Collection Viewports checks.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
@@ -41,6 +42,8 @@ The desktop target discovers 1,859 tests after the Sidebar migration.
 The desktop target discovers 1,951 tests after the Dialog migration.
 The desktop target discovers 2,105 tests after the Input migration.
 The desktop target discovers 2,256 tests after the DataTable migration.
+The desktop target discovers 2,627 tests after the Chart interaction migration.
+The desktop target discovers 2,715 tests after the Button variants and Collection Viewports migrations.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -61,8 +64,8 @@ The hosted runner needs a timing result to establish whether it reaches the job 
   Keep the frame checks until a reviewer maps the visible outcome and the frame evidence to their replacements.
 - Tag in `assigned_visual_sample_outcomes` tests the existing style toggle and label. The color list and five groups need separate native evidence.
 - The Share preview and detail checks remain in `owned_outcomes`. Preserve file size, draft, access edit, focus, and hit targets as separate observations.
-- Button detail and `button_variants` both exercise disabled input.
-  The [Button detail renderer](button-detail.md) keeps the face comparisons. The variant checks keep their own action evidence.
+- [Button detail](button-detail.md) and the [Button variant cases](button-variants.md) both exercise disabled input.
+  The Button detail renderer keeps the face comparisons. The variant cases keep their own action evidence.
 - [Rating](rating-navigation.md), [Pagination](pagination-navigation.md), and [GridLayout](grid-layout.md) have separate acceptance and renderer checks. Keep the live desktop input checks.
 - `settings_forms` repeats some panel outcomes from control-specific modules. Verify names, routes, initial values, reset, and input methods before retiring any check.
 - Native accessibility trees, real operating system input, and delivery over the external signed connection require their own evidence.
@@ -84,12 +87,16 @@ It also runs the dedicated Badge renderer checks.
 
 ## button_variants
 
+The [Button variants migration](button-variants.md) maps the original assertions to the replacements.
+Each mode runs 32 [acceptance cases](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/desktop.rs).
+The [renderer checks](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/button_variants_simulated_desktop.rs) each exercise both delivery modes.
+
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`button_variants_and_outlines_each_send_their_named_action`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L43) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | **A** Button variants and outlines each send their named action |
-| [`button_variants_keep_disabled_loading_selected_and_compact_independent`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L77) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | **A** Button variants keep disabled loading selected and compact independent. **I** bounds or layout |
-| [`button_reference_sections_have_reachable_named_controls_and_progress`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L144) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | **A** Button reference sections have reachable named controls and progress. **I** bounds or layout |
-| [`button_reference_selection_group_switches_between_single_and_multiple`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L286) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | **A** Button reference selection group switches between single and multiple |
+| [`button_variants_and_outlines_each_send_their_named_action`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L43) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | Retired. Button variants and outlines each send their named action |
+| [`button_variants_keep_disabled_loading_selected_and_compact_independent`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L77) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | Retired. Button variants keep disabled loading selected and compact independent. **I** bounds or layout |
+| [`button_reference_sections_have_reachable_named_controls_and_progress`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L144) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | Retired. Button reference sections have reachable named controls and progress. **I** bounds or layout |
+| [`button_reference_selection_group_switches_between_single_and_multiple`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L286) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | Retired. Button reference selection group switches between single and multiple |
 
 ## Chart interaction retirement
 
@@ -113,10 +120,14 @@ It runs the simulated desktop integration tests in a separate module.
 
 ## collection_viewports
 
+The [Collection Viewports migration](collection-viewports.md) maps the original assertions to the replacements.
+Each mode runs 12 [acceptance cases](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/desktop.rs).
+The [renderer check](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/collection_viewports_simulated_desktop.rs) exercises both delivery modes.
+
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`collection_viewports_load_and_restore_named_rows_in_both_modes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs#L40) | [59](../../stories/59-list/STORY.md), [60](../../stories/60-virtual-list/STORY.md), [67](../../stories/67-table/STORY.md), [68](../../stories/68-data-table/STORY.md), [70](../../stories/70-tree/STORY.md) | Both | **A** Collection viewports load and restore named rows. **I** bounds or layout |
-| [`collection_search_and_tree_context_use_named_actions_in_both_modes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs#L103) | [59](../../stories/59-list/STORY.md), [60](../../stories/60-virtual-list/STORY.md), [67](../../stories/67-table/STORY.md), [68](../../stories/68-data-table/STORY.md), [70](../../stories/70-tree/STORY.md) | Both | **A** Collection search and tree context use named actions. **I** bounds or layout |
+| [`collection_viewports_load_and_restore_named_rows_in_both_modes`](https://github.com/ewe-studios/ewe_platform/blob/d2fc40b41856a0af9963691270b9556cbbcd16a3/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs#L40) | [60](../../stories/60-virtual-list/STORY.md), [63](../../stories/63-scrollbar/STORY.md), [68](../../stories/68-data-table/STORY.md) | Both | Retired. Collection viewports load and restore named rows. **I** bounds or layout |
+| [`collection_search_and_tree_context_use_named_actions_in_both_modes`](https://github.com/ewe-studios/ewe_platform/blob/d2fc40b41856a0af9963691270b9556cbbcd16a3/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs#L103) | [59](../../stories/59-list/STORY.md), [70](../../stories/70-tree/STORY.md), [92](../../stories/92-empty/STORY.md) | Both | Retired. Collection search and tree context use named actions. **I** bounds or layout |
 
 ## datatable_review
 

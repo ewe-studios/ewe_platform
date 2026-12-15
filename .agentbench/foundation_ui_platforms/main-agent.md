@@ -368,3 +368,15 @@ Reviewed Share focus, frame checks and category evidence. Verify with Message an
 ## 80 · active
 
 Verified Chart guide parity and separate geometry checks. Start Button and Collection.
+
+## 81 · active
+
+Reviewed sample routes and fixture limitation. Require the real desktop build before retirement.
+
+## 82 · active
+
+Settings and forms coverage reviewed. All remaining original modules have proposed replacements. Require runtime checks and historical links.
+
+## 83 · active
+
+Reviewed default viewport correction and exact discovery. Start workflow verification.

@@ -730,3 +730,10 @@ The [Chart migration](checks/explorer-test-migration/chart-interactions.md) repl
 All 378 checks pass together on Mac, including the existing style test. The replacements detect 522 incorrect observations.
 All 374 replacements pass after retirement. The desktop runner lists 2,627 tests.
 The inventory has 65 original tests left, including 32 mixed cases.
+
+## Button variants and collection navigation
+
+The [Button variants](checks/explorer-test-migration/button-variants.md) and [collection workflows](checks/explorer-test-migration/collection-viewports.md) replace six originals.
+The 88 shared cases, six renderer tests, six originals and 34 existing Save checks pass together on Mac.
+The replacements detect 200 incorrect observations. All 128 retained checks pass after retirement.
+The desktop runner lists 2,715 tests. The inventory has 59 original tests left, including 28 mixed cases.

@@ -49,7 +49,8 @@ The panel stores the context target separately.
 ### Verification
 
 The macOS run uses the working changes on `7f7aaefba`.
-In `reference-followup-tree-expanded-verification.log`, all eight Tree tests and the [collection regression](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs#L103) pass.
+In `reference-followup-tree-expanded-verification.log`, all eight Tree tests and the [original collection regression](https://github.com/ewe-studios/ewe_platform/blob/d2fc40b41856a0af9963691270b9556cbbcd16a3/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs#L103) pass.
+The [collection migration](../explorer-test-migration/collection-viewports.md) maps the file actions to the current checks.
 Three unrelated Input tests fail in this run. Both delivery modes pass the Tree checks.
 
 - Right-click highlights the target without changing selection. Copy Path uses that target. The highlight clears and focus returns.

@@ -12,7 +12,8 @@ mod badge_integration;
 mod button;
 #[path = "../integration/panels/button_simulated_desktop.rs"]
 mod button_integration;
-mod button_variants;
+#[path = "../integration/panels/button_variants_simulated_desktop.rs"]
+mod button_variants_integration;
 #[path = "../acceptance/controls/calendar/mod.rs"]
 mod calendar;
 #[path = "../integration/panels/calendar_simulated_desktop.rs"]
@@ -29,7 +30,10 @@ mod chart_simulated_desktop;
 mod checkbox;
 #[path = "../integration/panels/checkbox_simulated_desktop.rs"]
 mod checkbox_integration;
-mod collection_viewports;
+#[path = "../integration/panels/collection_viewports_simulated_desktop.rs"]
+mod collection_viewports_integration;
+#[path = "../acceptance/workflows/collection_viewports/mod.rs"]
+mod collection_workflow;
 #[path = "../acceptance/controls/datatable/mod.rs"]
 mod datatable;
 #[path = "../integration/panels/datatable_simulated_desktop.rs"]
@@ -98,12 +102,16 @@ mod simulated_avatar;
 mod simulated_badge;
 #[path = "../infra/simulated_button.rs"]
 mod simulated_button;
+#[path = "../infra/simulated_button_variants.rs"]
+mod simulated_button_variants;
 #[path = "../infra/simulated_calendar.rs"]
 mod simulated_calendar;
 #[path = "../infra/simulated_chart.rs"]
 mod simulated_chart;
 #[path = "../infra/simulated_checkbox.rs"]
 mod simulated_checkbox;
+#[path = "../infra/simulated_collection_viewports.rs"]
+mod simulated_collection_viewports;
 #[path = "../infra/simulated_datatable.rs"]
 mod simulated_datatable;
 #[path = "../infra/simulated_date_picker.rs"]

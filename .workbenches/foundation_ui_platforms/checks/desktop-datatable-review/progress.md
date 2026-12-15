@@ -58,7 +58,7 @@ All other DataTable checks use both delivery modes.
 | [Two viewports](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L470) | Moving one list keeps the other list at its previous position. |
 | [Wheel and edges](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L497) | Horizontal motion leaves the rows still. Vertical movements of 56 and 1,024 pixels test both edges. |
 | [Gallery export](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L569) | The preview needs the same destination as the detail. Its output and detail share the reverse order. |
-| [Collection regressions](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs) | The original two checks exercise loading, row restoration, scrolling, search and file actions. |
+| [Original collection regressions](https://github.com/ewe-studios/ewe_platform/blob/d2fc40b41856a0af9963691270b9556cbbcd16a3/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs) | The two checks exercise loading, row restoration, scrolling, search and file actions. See the [replacement checks](../explorer-test-migration/collection-viewports.md). |
 
 ## 16 December 2026
 

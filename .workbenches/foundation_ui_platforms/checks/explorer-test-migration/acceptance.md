@@ -93,6 +93,18 @@ Each scenario runs at 1320 and 640 pixels in both Local and in-process Server mo
 [Button detail scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/spec.rs
 [EditorDiff detail scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs
 
+## Simulated desktop Button variants and Collection Viewports
+
+The [Button variant scenarios] run 32 cases in each mode for 02 Button and 03 Button Group.
+They check named actions, focus, option combinations, progress, group selection and size choices.
+The [Button variant migration](button-variants.md) maps these observations to the original tests.
+
+The [Collection Viewports scenarios] run 12 cases in each mode for 59 List, 60 VirtualList, 68 DataTable, 70 Tree and 92 Empty.
+The [Collection migration](collection-viewports.md) covers batch loading, row restoration, search and file commands.
+
+[Button variant scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/desktop.rs
+[Collection Viewports scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/desktop.rs
+
 ## Simulated desktop NumberInput cases
 
 | Source | Numbered story | Observations and related evidence |
