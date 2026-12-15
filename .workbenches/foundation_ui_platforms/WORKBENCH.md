@@ -142,6 +142,43 @@ The feature files describe the user outcomes. The plans describe implementation.
 | 07 | [Dismiss a dialog](stories/07-interrupt/STORY.md) | Return focus after dismissal |
 | 08 | [Recover a message](stories/08-edit/STORY.md) | Recover a draft and retry a failed attachment |
 
+## Skills
+
+Paths start in the ewe-skills package's `skills/` directory.
+
+| Skill | Path | Use when |
+| --- | --- | --- |
+| lets-begin | `letsbegin/SKILL.md` | Start or resume a workbench. |
+| lets-begin-story | `letsbegin/story/SKILL.md` | Discuss and write a story. |
+| spec-by-example | `letsbegin/story/spec-by-example/SKILL.md` | Write a story and its features. |
+| Rust Testing Excellence | `rust/testing/SKILL.md` | Write Rust tests. |
+| Code Verification | `systemic-verification/code-verification/SKILL.md` | Verify a change before a commit. |
+
+Use `letsbegin/guides/interface-acceptance-plan.md` to agree on workloads, performance budgets and evidence.
+Use `letsbegin/guides/acceptance-test-infrastructure.md` to separate scenarios from host operations.
+
+### New acceptance tests from 15 December 2026
+
+Every worker follows the lets-begin coordinator, story, specification-by-example and acceptance test infrastructure guides in ewe-skills.
+Use the Rust testing guide for Rust tests. Keep existing tests unchanged for separate review.
+Apply these rules to every new scenario, including additions to existing components.
+
+1. Match the user outcome to the story, feature, examples, laws and Gherkin scenarios.
+2. Resolve open decisions with the owner. Obtain approval for the technical plan, reference assets and acceptance criteria.
+3. Write the executable specification in `tests/acceptance/`. Use the [Hello suite](../../backends/foundation_ui_native/tests/acceptance/hello/) as the reference.
+4. Let each scenario call only the domain-specific language (DSL). The DSL owns aliases, action order, expected values and assertions.
+5. Keep selectors, keys, frames and host operations in a typed protocol driver. Return observations to the DSL.
+6. Keep shared helpers, utilities and fixtures under `tests/infra/`. Each fixture owns one driver and isolates its test data.
+7. Ask a fresh reviewer to compare the executable specification with the agreed examples and laws.
+8. Obtain owner agreement on the feature and executable specification. Commit and lock them before implementation.
+9. Reproduce the failure. Change the product until the acceptance test passes. Never change a locked test to obtain a pass.
+10. Add unit tests in `tests/units/` for full coverage of the supporting logic. Then test external boundaries in `tests/integration/`.
+11. Use fresh agents for the required checks. Record the host, mode, command, results and gaps.
+
+Report missing approvals or failed checks to the coordinator. Keep the affected feature open.
+Check the lock, repeatability, parallel isolation and detection of changes to each production operation before closing a feature.
+Desktop remains the current priority. Record other hosts as pending.
+
 ## Verification
 
 Run the [offline source map check](checks/source-map/check.md) to verify the story records and local source coverage.

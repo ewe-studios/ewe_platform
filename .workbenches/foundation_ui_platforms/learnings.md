@@ -1,5 +1,11 @@
 # Findings
 
+## Index
+
+| Identifier | Topic | Unit | Date |
+| --- | --- | --- | --- |
+| [L1](#l1) | Visible selection and locked state | Story 02, Select | 15 December 2026 |
+
 ## 13 December 2026
 
 A source module can export a control, several parts, state, and events.
@@ -374,3 +380,8 @@ Use `/catalog/frame` for the interactive native catalog. The published Android p
 A registered detail and a passing outcome test verify only the exercised behavior.
 A reference section can contain several examples. Dynamic rows can also share one behavior.
 The [coverage checklist](checks/explorer-coverage/README.md) links reference settings and source labels to the audit of each distinct result.
+
+## L1
+
+Checking the stored fruit alone → a wrong label or an open locked picker can pass unnoticed.
+Check both [visible outcomes](checks/explorer-coverage/02-settings.md#select) through the [domain language](WORKBENCH.md#skills).
