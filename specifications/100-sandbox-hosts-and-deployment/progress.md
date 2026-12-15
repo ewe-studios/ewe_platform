@@ -13,7 +13,8 @@ The database wrapper passes the all-target check and strict focused Clippy with 
 
 The wrapper selects one blob backend and forwards all ten methods.
 The six missing overrides now preserve streaming reads, streaming writes, ranges, entity tags, conditional writes and ordered listing.
-All 19 native blob contract tests pass on Apple Silicon macOS with the command below.
+All 20 native blob contract tests pass on Apple Silicon macOS with the command below.
+A fifth provider test checks progress. The loopback server and caller each receive data before the other side releases the final byte.
 Four new cases cover conditional versions, upload progress, lazy reads and ranges, and all six operations through local R2.
 The Worker reader remains separate under #2474. The next change adds the storage contract.
 

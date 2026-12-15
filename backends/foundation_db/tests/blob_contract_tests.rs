@@ -267,6 +267,10 @@ fn respond_body(stream: &mut TcpStream, status: &str, extra: &[(&str, &str)], bo
 /// Each chunk is `{size-in-hex}\r\n{data}\r\n`; a zero-size chunk ends the
 /// body, optionally followed by trailer lines.
 fn read_chunked_body(reader: &mut BufReader<TcpStream>) -> Vec<u8> {
+    read_chunks(reader, |_| {})
+}
+
+fn read_chunks(reader: &mut BufReader<TcpStream>, mut on_chunk: impl FnMut(&[u8])) -> Vec<u8> {
     let mut out = Vec::new();
     loop {
         let mut size_line = String::new();
@@ -289,6 +293,7 @@ fn read_chunked_body(reader: &mut BufReader<TcpStream>) -> Vec<u8> {
         reader.read_exact(&mut chunk).unwrap();
         let mut crlf = [0u8; 2];
         reader.read_exact(&mut crlf).unwrap();
+        on_chunk(&chunk);
         out.extend_from_slice(&chunk);
     }
     out
@@ -655,4 +660,96 @@ async fn provider_forwards_blob_operations() {
             .await,
         Err(StorageError::PreconditionFailed(_))
     ));
+}
+
+/// Accept one loopback request without reading its body.
+fn accept_headers(listener: &TcpListener, method: &str) -> BufReader<TcpStream> {
+    let mut input = BufReader::new(listener.accept().unwrap().0);
+    let mut line = String::new();
+    input.read_line(&mut line).unwrap();
+    assert!(line.starts_with(method), "{line}");
+    loop {
+        line.clear();
+        assert_ne!(input.read_line(&mut line).unwrap(), 0);
+        if line == "\r\n" {
+            break;
+        }
+        if line.trim_end().eq_ignore_ascii_case("expect: 100-continue") {
+            input
+                .get_mut()
+                .write_all(b"HTTP/1.1 100 Continue\r\n\r\n")
+                .unwrap();
+        }
+    }
+    input
+}
+
+// WHY: A successful round trip alone cannot distinguish streaming from whole-body buffering.
+// WHAT: Neither side releases the last byte until the other side receives the first bytes.
+#[valtron_test(timeout = 30_000)]
+async fn provider_r2_moves_both_prefixes_before_their_tails() {
+    use futures_util::task::AtomicWaker;
+    use std::sync::atomic::AtomicBool;
+    use std::task::Poll;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let store = foundation_db::StorageProvider::from_r2(R2Store::new_blob_with_base_url(
+        "token", "acct", "bucket", "blobs", &base,
+    ));
+    let upload = Arc::new((AtomicBool::new(false), AtomicWaker::new()));
+    let ack = upload.clone();
+    let (release, wait) = std::sync::mpsc::channel();
+    let prefix = vec![42u8; 64 * 1024];
+    let expected = prefix.clone();
+    let server = thread::spawn(move || {
+        let mut request = accept_headers(&listener, "PUT ");
+        let mut bytes = read_chunks(&mut request, |chunk| {
+            if !chunk.is_empty() {
+                ack.0.store(true, Ordering::Release);
+                ack.1.wake();
+            }
+        });
+        let last = [bytes.pop().unwrap()];
+        assert_eq!(last, [99]);
+        assert_eq!(bytes, expected);
+        respond_body(request.get_mut(), "200 OK", &[], b"{}");
+        drop(request);
+
+        let mut response = accept_headers(&listener, "GET ").into_inner();
+        write!(
+            response,
+            "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+            bytes.len() + 1
+        )
+        .unwrap();
+        response.write_all(&bytes).unwrap();
+        wait.recv_timeout(std::time::Duration::from_secs(15))
+            .unwrap();
+        response.write_all(&last).unwrap();
+    });
+
+    let tail = futures_util::stream::once(std::future::poll_fn(move |cx| {
+        upload.1.register(cx.waker());
+        if upload.0.load(Ordering::Acquire) {
+            Poll::Ready(Ok(vec![99]))
+        } else {
+            Poll::Pending
+        }
+    }));
+    let body = futures_lite::stream::once(Ok(prefix.clone())).chain(tail);
+    store
+        .put_blob_stream("entry", None, Box::pin(body))
+        .await
+        .unwrap();
+    let mut result = store.get_blob_stream("entry").await.unwrap();
+    let first = result.next().await.unwrap().unwrap();
+    assert_eq!(first.first(), Some(&42));
+    assert!(prefix.starts_with(&first));
+    release.send(()).unwrap();
+    let mut received = first;
+    received.extend(collect_bytes(result).await);
+    assert_eq!(received.pop(), Some(99));
+    assert_eq!(received, prefix);
+    server.join().unwrap();
 }

@@ -11,6 +11,8 @@ The test adapter initially reopened a revoked binding. Checking authorization on
 The old wrapper returned no tag after a write. It pulled the next upload byte before the backend consumed the first.
 A range or stream could trigger a whole read. Native R2 listing returned an unsupported error through the wrapper.
 The recording store rejects whole-object operations. A separate loopback R2 test exercises production backend selection.
+The first two-way progress fixture mistook the chunk length for body bytes. Its server now acknowledges decoded chunks.
+The caller withholds the upload tail until the server reads data. The server withholds the download tail until the caller reads data.
 
 ## Deployment storage architecture (2026-12-15)
 

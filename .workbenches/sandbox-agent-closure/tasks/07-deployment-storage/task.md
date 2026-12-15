@@ -160,6 +160,8 @@ Use the Mac for macOS, Dark Tower for Linux and Windows, and a local Worker fixt
 
 The four new provider cases reproduce the missing tag, eager upload, whole download and unsupported listing before the repair.
 All 19 native cases pass on Apple Silicon macOS after the repair.
+The additional `provider_r2_moves_both_prefixes_before_their_tails` test passes on the same Mac.
+It holds back the final byte in each direction until the receiving side acknowledges the first bytes.
 The recording backend checks one-byte progress and early drop. A loopback R2 fixture checks all six forwarded operations.
 [Verification details](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#database-wrapper-implementation-for-2465)
 
