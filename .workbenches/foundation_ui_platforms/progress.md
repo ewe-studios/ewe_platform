@@ -6,7 +6,11 @@ The owner requests ten assignments for test corrections before component work.
 The [updated plan](stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) awaits approval.
 The inventory includes five Cargo targets and the Apple mobile test target.
 The first Linux run stops at the isolated display check. It gives no component result.
-The next run sets the required marker inside the isolated display.
+The retry uses the required marker. A concurrent check shares the accessibility service and invalidates the full results.
+Two clean Linux runs use separate runtime directories and displays. Each runs one Alert example.
+Local and signed Server both stop at `panel-description` after the route press. Neither reaches the Alert action.
+[Issue 2498](https://github.com/ewe-studios/ewe_platform/issues/2498) tracks this blocker.
+Dark Tower keeps the logs in `~/EweStore/foundation_ui/desktop-baseline-20ca03c41.94wuy8/`.
 
 ## 15 December 2026 — New desktop acceptance tests
 

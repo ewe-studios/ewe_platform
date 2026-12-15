@@ -19,3 +19,7 @@ Run the unchanged desktop cases serially on Dark Tower for diagnostic evidence o
 ## 3 · active
 
 Run the unchanged desktop cases one at a time on Dark Tower. Record diagnostic results only.
+
+## 4 · blocked
+
+Both clean Linux checks time out at panel-description after the Alert route opens. Neither reaches the component action. Concurrent displays shared the accessibility service during the earlier run. Discard those counts. Keep the isolated logs in desktop-baseline-20ca03c41.94wuy8.

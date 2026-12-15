@@ -6,6 +6,7 @@ A search check can miss an extra choice when the driver only requests known resu
 Read the complete visible list before checking its contents.
 A display setting alone does not isolate keyboard input. Run one case at a time on an isolated display.
 A setup failure gives no evidence about component behavior.
+Separate displays can share an accessibility service. Give each session a private runtime directory.
 
 ## Index
 
