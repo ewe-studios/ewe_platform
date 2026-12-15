@@ -96,3 +96,7 @@ The coordinator verifies 19 manifest entries and all worker record paths. The se
 ## 12 · active
 
 Issue #2498 blocks the desktop run. The shared test support assignment starts with panel-description after plan approval. Pull request #2496 contains only .agentbench. Pull request #2476 carries the plan. No implementation approval yet.
+
+## 13 · active
+
+The headless target mixes acceptance behavior and rendering evidence. The owner asks about its checks. No architecture decision or plan approval follows from the question.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 63,
+  "revision": 67,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -462,6 +462,35 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "headless_audit": {
+      "name": "headless_audit",
+      "record": "workers/headless_audit.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Read the desktop_headless tests and report actual checks, examples, limitations and overlap.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/headless_audit",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -471,7 +500,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 12,
+    "revision": 13,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -506,9 +535,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 17,
-    "last_event": 7,
-    "reviewed_through": 7,
+    "sequence": 19,
+    "last_event": 8,
+    "reviewed_through": 8,
     "remaining_work": "blocked",
     "events": []
   }
