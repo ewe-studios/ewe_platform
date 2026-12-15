@@ -763,3 +763,12 @@ The seven named Linux lint checks on the same revision support the closure of [#
 GitHub now shows #2496 as merged. Dark Tower Linux also passes seven checks at `786ecc19f`.
 Two tests cover image imports after disconnect. Five tests cover the agent storage provider.
 The compiler cache reports 710 disk hits and zero errors in this run.
+
+## Verification after the merge on 15 December 2026
+
+GitHub shows [#2492](https://github.com/ewe-studios/ewe_platform/pull/2492) and [#2487](https://github.com/ewe-studios/ewe_platform/pull/2487) on master.
+All 147 paths from #2492 match the tested branch at `43156c2d3`.
+Master revision `c62768359` passes all 15 focused release tests on Apple Silicon.
+The [producer digest checks](https://github.com/ewe-studios/ewe_platform/blob/c62768359/ci/test_sandbox_preset_handoff.py#L70-L126) close #2500.
+The hosted release still needs the signed version 6 catalog and matching guest files.
+The named workload check still needs two approved Cloudflare Access users.
