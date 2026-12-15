@@ -10,8 +10,9 @@ Use the assigned worktree and configured Cargo storage.
 
 ```sh
 cargo test --locked --offline --profile uat -p component_explorer --test integration
-cargo test --locked --offline --profile uat -p component_explorer \
-  --features desktop-headless-acceptance --test desktop_headless settings_forms::
+cargo test --locked -j 2 -p component_explorer \
+  --features desktop-headless-acceptance --test desktop_headless -- \
+  settings_workflows:: settings_forms_integration:: calendar:: calendar_integration::
 ```
 
 - Compare the mounted card keys to the 84 reference names. Fail on a missing, extra, or repeated key.
@@ -25,6 +26,7 @@ cargo test --locked --offline --profile uat -p component_explorer \
 - Select a category in each catalog section. Switch sections and check that each selection stays active.
 - Check that an older Android connection can use Menu. Check that Combobox shows an update notice.
 
+The [Settings and Forms migration](../explorer-test-migration/settings-forms.md) lists the original and current tests.
 The desktop acceptance target uses a simulated window. It sends keys and pointer actions to that window.
 
 See the [Settings catalog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/catalog.md), [Forms catalog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/catalog.md), and [Explorer task brief](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#phase-2-task-brief).

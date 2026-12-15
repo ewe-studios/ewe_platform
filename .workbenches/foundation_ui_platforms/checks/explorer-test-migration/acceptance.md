@@ -272,3 +272,15 @@ Each shared case opens a fresh fixture. Each case runs in Local and in-process S
 [Message Scroller registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/message_scroller/desktop.rs
 [Gallery detail registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/desktop.rs
 [Owned outcome registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/owned_outcomes/desktop.rs
+
+## Simulated desktop sample routes and Settings and Forms
+
+| Source | Cases per mode | Observations |
+| --- | --- | --- |
+| [Sample route registrations] | 230 | Check control and Story outcomes, focus, language, selection, assets and return. [Migration record](sample-routes.md) |
+| [Settings and Forms registrations] | 70 | Check drafts, search, pressed keys, setting changes, validation, receipts and categories. [Migration record](settings-forms.md) |
+
+Each case starts a fresh Local or in-process Server fixture.
+
+[Sample route registrations]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/sample_routes/desktop.rs
+[Settings and Forms registrations]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/desktop.rs

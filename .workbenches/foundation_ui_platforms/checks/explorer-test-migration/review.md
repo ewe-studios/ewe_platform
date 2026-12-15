@@ -15,7 +15,7 @@ A registration counts one runner entry. Several entries run a group of actions o
 | Apple mobile | 10 | [XCTest methods][apple] register two language batches, two keyboard, two VoiceOver and four held or unfocused reply checks. Each language batch runs seven named cases. |
 | `desktop_acceptance` | One executable | The [Cargo target][explorer-cargo] has `harness = false` and `test = false`. The [desktop runner][desktop-runner] calls the Local and Server sequences. |
 | `controls_spec`, enable `desktop-acceptance` | 114 | Seven [control specifications][shared-controls] register 57 Local and 57 signed Server entries. See the [signed desktop table](acceptance.md#shared-desktop-control-cases). |
-| `desktop_headless`, enable `desktop-headless-acceptance` | 2,904 | The [suite root][headless-root] registers simulated acceptance, frame, renderer and service checks. The [headless inventory](headless.md#mac-discovery-and-job-budget) records Mac discovery. |
+| `desktop_headless`, enable `desktop-headless-acceptance` | 3,480 | The [suite root][headless-root] registers simulated acceptance, frame, renderer and service checks. The [headless inventory](headless.md#mac-discovery-and-job-budget) records Mac discovery. |
 | `integration`, default Server feature | 47 | At `7475ca071`, the [integration root][integration-root] registers tests in 21 files. The [Server session module][sessions] contributes 13 default entries. |
 | `integration`, add `desktop` | 2 | One signed Switch state check and one workspace tab decoder check. The test source has 49 entries across both features. |
 
@@ -26,9 +26,10 @@ The Apple runner can select one language batch at a time. Its named language cas
 Android gives the runner a separate entry for each named device case and mode.
 The native service fixture checks provide transport evidence. Native focus and input need a separate device run.
 
-The Mac suite registers 1,307 simulated desktop acceptance cases and 71 owned action-frame cases per delivery mode.
-A further 100 checks cover renderer, fixture, service and frame replay behavior.
-Sample Routes and Settings and Forms account for the remaining 48 legacy entries.
+The Mac suite registers 1,607 simulated desktop acceptance cases and 71 owned action-frame cases per delivery mode.
+A further 124 checks cover renderer, fixture, service and frame replay behavior.
+The 2,904-entry baseline contains 48 original Sample Route and Settings and Forms tests.
+The [Sample Route](sample-routes.md) and [Settings and Forms](settings-forms.md) migrations replace those tests.
 The 217 entries in the original headless inventory are the baseline before migration.
 
 ## Foundation library registration totals

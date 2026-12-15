@@ -623,3 +623,13 @@ The empty query example uses `~` so one Backspace clears it. The single result e
 The native search bar stops the application when it receives infinite width.
 The compressed fit gives 393 by 56 points. The expanded fit gives 10,000 by 56 points.
 An explicit width of 320 points stays at 320 points.
+
+## Preserve observations in one Explorer session
+
+A replay that checks input success alone can miss changed results after a related route.
+The Sample route integration tests use the shared steps to read observations after each input in the same session.
+The scoped executor keeps a native desktop session on its owning thread.
+The scroll tests read the restored query, focus and measured position.
+The mixed checkbox replay reads the accepted count, selected files, accessible state and returned focus.
+
+The original and replacement test names identify separate sets. Compare both sets to detect accidental removal of unrelated tests.

@@ -21,7 +21,7 @@ The first group lacks its first portrait. The Remove image action is absent. Med
 | [Portrait](https://github.com/ewe-studios/ewe_platform/blob/b51745b8623bc52dd7a7b14ea98144d1a9147ad4/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L19) | Click Remove image to see JL. Back keeps JL in the preview. Enter restores the image and keeps focus. |
 | [Groups](https://github.com/ewe-studios/ewe_platform/blob/b51745b8623bc52dd7a7b14ea98144d1a9147ad4/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L62) | Show three and five images. Toggle the first ellipsis and +3 together. Keep the second ellipsis. |
 | [Sizes](https://github.com/ewe-studios/ewe_platform/blob/b51745b8623bc52dd7a7b14ea98144d1a9147ad4/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L94) | Change the images, placeholders and groups together. Keep both custom portraits at 100 pixels. Reset selects Medium. |
-| [Gallery](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_outcomes.rs#L367) | A failed image shows JL. Reset restores the image and hides +3. |
+| [Gallery](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_outcomes.rs#L367) | A failed image shows JL. Reset restores the image and hides +3. |
 
 The shared runner compiles the revised tests in `reference-followup-final-controls-green-compile.log`.
 The executable has fingerprint `3072ba8907a032d4e305c757bb4d5109f81071efde056b1661d2320ffd82c9c9`.

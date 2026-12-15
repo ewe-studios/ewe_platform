@@ -79,6 +79,13 @@ A platform value or a desktop decoder gives platform-specific frame evidence.
 | [Gallery detail renderer] | Simulated desktop renderer in both modes | Measure independent rail scrolling, fixed compact heading and viewport bounds, and selected row containment. | [Shared Gallery cases](gallery-detail.md) read navigation, selection and focus. |
 | [Owned outcome renderer and frames] | Local and in-process Server | Four checks replay action frames for panels, stories, categories and Gallery Share. One check measures Detail Share at two widths. | [Owned outcomes](owned-outcomes.md) record 142 distinct action-frame entries and eight simulated input entries. |
 
+### Simulated desktop Sample route and Settings and Forms checks
+
+| Source | Delivery and boundary | Assertion | Relation to acceptance |
+| --- | --- | --- | --- |
+| [Sample route renderer] | Simulated desktop in both modes | 19 checks replay named routes and measure media, layout, scroll and focus. The route checks keep one session. | The [Sample route migration](sample-routes.md) maps the shared outcomes and retained native evidence. |
+| [Settings and Forms renderer] | Simulated desktop in both modes | Five checks measure results and fields. They check the mixed checkbox and visit the six workflow routes in one session. | The [Settings and Forms migration](settings-forms.md) maps the shared and renderer checks. |
+
 ## Foundation shared and component tests
 
 The [Foundation test targets] register 2 unit, 42 shared, 53 component, 3 behavior matrix and 6 desktop inspection tests.
@@ -180,3 +187,6 @@ The desktop Select case reads the complete visible results, native selection and
 [Switch renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/switch_simulated_desktop.rs
 [Tabs renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/tabs_simulated_desktop.rs
 [Toggle renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/toggle_simulated_desktop.rs
+
+[Sample route renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/sample_routes_simulated_desktop.rs
+[Settings and Forms renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/settings_forms_simulated_desktop.rs

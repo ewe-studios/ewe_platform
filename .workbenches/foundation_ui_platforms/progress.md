@@ -789,3 +789,12 @@ The renderer now uses native fitting sizes for missing and infinite width reques
 All three SearchFieldTests pass on the Apple mobile simulator version 27.0.
 The test run uses a temporary package manifest that excludes the desktop observer. The repository manifest stays unchanged.
 The [catalog layout stall](https://github.com/ewe-studios/ewe_platform/issues/2551) still prevents verification of the full navigation path.
+
+## Sample route and Settings and Forms test migration
+
+The Mac verifies 48 original tests and 624 replacements in one build.
+All 664 probes fail at the assertion for the changed result.
+The final build discovers 3,480 tests. The 624 replacement tests are running after the original tests retire.
+See the [Sample route](checks/explorer-test-migration/sample-routes.md) and [Settings and Forms](checks/explorer-test-migration/settings-forms.md) records.
+
+The [independent inventory](checks/explorer-test-migration/review.md) distinguishes 142 frame checks from 3,214 simulated input cases and 124 integration checks.

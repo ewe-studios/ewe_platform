@@ -77,7 +77,7 @@ These checks do not measure speech output or count emitted effects.
 [registrations]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/number_input/desktop.rs
 [renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/number_input_simulated_desktop.rs
 [infra]: ../../../../backends/foundation_ui/examples/component_explorer/tests/infra/simulated_number_input.rs
-[forms]: ../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs
+[forms]: https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs
 [helpers]: https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L7-L32
 [default]: https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L34-L57
 [disabled]: https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L59-L79
@@ -87,3 +87,5 @@ These checks do not measure speech output or count emitted effects.
 [custom]: https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L146-L164
 [quantity]: https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L166-L199
 [earlier]: https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L389-L401
+
+The [Settings and Forms migration](settings-forms.md) maps the current quantity workflow cases.

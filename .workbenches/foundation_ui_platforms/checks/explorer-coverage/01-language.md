@@ -6,7 +6,8 @@
 
 [Feature 01-command](../../stories/01-read-in-my-language/features/01-command.md) · [Feature 02-catalog](../../stories/01-read-in-my-language/features/02-catalog.md) · [Plan 01-command](../../stories/01-read-in-my-language/plans/01-command.md) · [Plan 02-catalog](../../stories/01-read-in-my-language/plans/02-catalog.md)
 
-Existing evidence is available in the [family headless checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L16). Match each assertion to a row before closing it.
+The [Sample route migration](../explorer-test-migration/sample-routes.md) maps current evidence.
+The original evidence is in the [family headless checks](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L16). Match each assertion to a row before closing it.
 
 ## Panels
 
