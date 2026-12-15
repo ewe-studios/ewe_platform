@@ -9,6 +9,12 @@ Prepare the required kernel and guest files before you start a sandbox.
 Use the [Firecracker demo recipes](../../examples/firecracker-sandbox-demo/README.md) to prepare `vmlinux` and `rootfs.ext4`.
 Run from the directory that contains these two files.
 
+To run a downloaded demo bundle on the Linux host, use the documented `run.sh` command.
+The script checks the bundle, creates private local storage, and copies the verified image and kernel into that storage.
+Dark Tower Linux passes this check with the guest and kernel from hosted run `49619129534`.
+Both guests report kernel `6.1.155`, reach the public test endpoint, and return distinct service replies.
+The script stops both guests and verifies removal of their run directories and published ports.
+
 ```sh
 ewe_sandbox run --driver firecracker --kernel ./vmlinux --rootfs ./rootfs.ext4 \
   -- /usr/bin/python3 --version

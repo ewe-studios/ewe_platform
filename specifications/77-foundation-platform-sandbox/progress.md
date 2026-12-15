@@ -2603,3 +2603,11 @@ The [installation record](../../backends/foundation_sandbox/docs/guides/how-to-i
 The preview uses a disposable key. Linux installs the operator, Firecracker runtime and both x86-64 guest images.
 The privileged installer stops at the root directory permissions. [Issue 2532](https://github.com/ewe-studios/ewe_platform/issues/2532) tracks this check.
 A separate guest boot succeeds with a temporary copy. The check removes its temporary files and control group.
+
+## Downloaded Firecracker demo on 16 December 2026
+
+[Issue 2540](https://github.com/ewe-studios/ewe_platform/issues/2540) records the producer metadata in the demo checksums.
+The Dark Tower replay uses the downloaded binaries, guest disk and kernel from [run 49619129534](https://github.com/ewe-studios/ewe_platform/actions/runs/49619129534).
+It removes two checksum entries for missing producer files in a temporary copy.
+The corrected packaging step checks all 12 portable entries.
+The [two-guest check](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md) passes networking, service replies and cleanup.

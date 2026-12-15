@@ -59,6 +59,12 @@ else
     install -m 0755 -- "$cli" "$out/agent_sandbox"
 fi
 
+copy_named_kernel() {
+    local source=$1 target=$2
+    mkdir -p -- "$target"
+    cp -R --sparse=always -- "$source/entries" "$source/tags" "$source/Kernelfile.lock" "$target/"
+}
+
 build_guest_artifacts() {
     guest_root="$work/root"
     mkdir -- "$guest_root"
@@ -77,7 +83,9 @@ build_guest_artifacts() {
     # The formatter reads the staged package files with their original permissions.
     # The generated image moves to the artifact directory before the staging tree goes.
     cache="$work/cache"
-    image_key=$(sudo env EWE_SANDBOX_CACHE_DIR="$cache" "$out/agent_sandbox" image create \
+    image_key=$(sudo env EWE_SANDBOX_CONFIG_DIR="$work/image-config" \
+        EWE_SANDBOX_STATE_DIR="$work/image-state" EWE_SANDBOX_CACHE_DIR="$cache" \
+        EWE_SANDBOX_REGISTRY_DIR="$work/image-registry" "$out/agent_sandbox" image create \
         --from-dir "$guest_root" --size-mib "$DEMO_IMAGE_SIZE_MIB")
     [[ "$image_key" =~ ^[a-f0-9]{32}$ ]]
     printf 'agent_sandbox image create stored %s.\n' "$image_key"
@@ -92,9 +100,12 @@ build_guest_artifacts() {
     printf 'The ext4 image contains the Python binary, certificate bundle, and service source.\n'
 
     if [[ ${EWE_DEMO_NAMED_KERNEL:-0} == 1 ]]; then
-        bash "$demo_dir/kernel/build-named.sh" "$out/agent_sandbox" "$out/cache" "$work/kernel-recipe"
+        EWE_SANDBOX_CONFIG_DIR="$work/kernel-config" \
+            EWE_SANDBOX_STATE_DIR="$work/kernel-state" EWE_SANDBOX_REGISTRY_DIR="$work/kernel-registry" \
+            bash "$demo_dir/kernel/build-named.sh" "$out/agent_sandbox" "$work/kernel-cache" "$work/kernel-recipe"
         base_store="$out/cache/images/store/$image_key"
         mkdir -p -- "$base_store"
+        copy_named_kernel "$work/kernel-cache/kernel-build" "$out/cache/kernel-build"
         mv -- "$out/rootfs.ext4" "$base_store/rootfs.ext4"
         sudo cp -- "$cache/images/store/$image_key/manifest.json" "$base_store/manifest.json"
         sudo chown "$(id -u):$(id -g)" "$base_store/manifest.json"
@@ -108,7 +119,9 @@ if [[ -n "${EWE_DEMO_REUSE_GUESTS:-}" ]]; then
     prior=$(cd -- "$EWE_DEMO_REUSE_GUESTS" && pwd)
     (cd -- "$prior" && sha256sum --strict --check SHA256SUMS)
     if [[ -f "$prior/named-base-key" ]]; then
-        cp -R --sparse=always -- "$prior/cache" "$out/cache"
+        mkdir -- "$out/cache"
+        cp -R --sparse=always -- "$prior/cache/images" "$out/cache/"
+        copy_named_kernel "$prior/cache/kernel-build" "$out/cache/kernel-build"
         cp -- "$prior/named-base-key" "$out/named-base-key"
     else
         for file in rootfs.ext4 vmlinux kernel-release kernel-provenance.txt; do

@@ -834,3 +834,8 @@ The [production run](https://github.com/ewe-studios/ewe_platform/actions/runs/49
 The older draft stays private under a separate name. All 36 files retain their original digests.
 The later [storage merge](https://github.com/ewe-studios/ewe_platform/pull/2518) uses `f12ea9fc9`.
 The production tag excludes that merge.
+
+## Downloaded demo repair
+
+The [Firecracker replay](../../specifications/77-foundation-platform-sandbox/progress.md#downloaded-firecracker-demo-on-16-december-2026) passes on Dark Tower.
+The [follow-up pull request](https://github.com/ewe-studios/ewe_platform/pull/2544) includes the test discovery and demo repairs.

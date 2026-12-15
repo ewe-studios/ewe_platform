@@ -3465,3 +3465,9 @@ The caller test cannot verify continued service work after a disconnect.
 The offline installer needs every matching guest archive from the catalog, including Python.
 A diagnostic boot with a copied operator cannot verify the privileged installation path.
 The production key rejects the temporary signature. The version 6 catalog remains mandatory for release.
+
+## Portable demo contents
+
+A producer storage binding belongs to its original host. The downloaded demo needs its own binding.
+The installer prepares tools. The image list command initializes local storage before the demo copies verified payloads.
+Only image data, kernel entries, tags and the recipe lock belong in the portable cache.
