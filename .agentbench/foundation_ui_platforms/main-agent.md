@@ -136,3 +136,7 @@ The owner approves the component plans and implementation on 15 December 2026. F
 ## 22 · active
 
 The shared observer supports Select and Tag evidence. Linux reports client geometry. The four integrated route probes pass. Continue the component checks and the existing test inventory.
+
+## 23 · active
+
+The catalog opens Button and Alert in both modes on Linux. Review the inventories and signed Select timeouts. Keep component changes on hold.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 132,
+  "revision": 136,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -933,9 +933,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Resolve issue 2498 in the shared desktop test driver and verify both delivery modes on Dark Tower.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1071,6 +1071,35 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "inventory_review": {
+      "name": "inventory_review",
+      "record": "workers/inventory_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Independently compare the Explorer test inventory and Foundation host coverage to current test registrations. Report exact gaps before component work.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/inventory_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -1080,7 +1109,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 22,
+    "revision": 23,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1115,9 +1144,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 52,
-    "last_event": 21,
-    "reviewed_through": 21,
+    "sequence": 54,
+    "last_event": 22,
+    "reviewed_through": 22,
     "remaining_work": "ready",
     "events": []
   }

@@ -427,3 +427,9 @@ The [coverage checklist](checks/explorer-coverage/README.md) links reference set
 
 Checking the stored fruit alone → a wrong label or an open locked picker can pass unnoticed.
 Check both [visible outcomes](checks/explorer-coverage/02-settings.md#select) through the [domain language](WORKBENCH.md#skills).
+
+## Check the target position before desktop input
+
+The native tree includes offscreen cards. The Alert button center was 8,449 pixels down in a 935-pixel window.
+Check the search text and the button center before clicking. A matching name alone does not prove reachability.
+[Rapid typing](https://github.com/ewe-studios/ewe_platform/issues/2505) can still leave the draft and results out of sync.

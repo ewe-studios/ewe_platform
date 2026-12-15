@@ -4,7 +4,6 @@ use super::super::super::protocol::{Hint, Keyboard, Keycap, ShortcutReader, Shor
 
 use crate::infra::{
     DesktopDriver, ElementRole, ElementSelector, Example, WindowObservation, WindowRequest,
-    WindowStep,
 };
 use foundation_ui_native::infrastructure::testing::desktop::BorderSample;
 
@@ -55,14 +54,18 @@ impl ShortcutReader for DesktopDriver {
     }
 
     async fn find_preview(&mut self, title: &str, hints: &[Hint]) -> Shortcuts {
+        let window = self.search_example(title).await;
         let mut request = read_hints("gallery-", hints);
-        request.steps = vec![
-            WindowStep::Press {
-                id: "component-search".into(),
+        request.window = Some(window);
+        request.absent = vec![
+            text("kbd-plus".into()),
+            ElementSelector {
+                id: "panel-back".into(),
+                role: ElementRole::Button,
+                require_bounds: false,
+                border: None,
             },
-            WindowStep::TypeText { text: title.into() },
         ];
-        request.absent = vec![text("kbd-plus".into())];
         observe(self.observe(request).await, "gallery-", hints)
     }
 }

@@ -526,3 +526,12 @@ Native adaptive layout, focus, scroll, and remaining platform checks are open.
 The [coverage checklist](checks/explorer-coverage/README.md) tracks all 84 panel keys and 28 workflow routes.
 It maps 385 reference sections, 15 directly composed panels, and 38 Chart cards.
 The first checks cover the verified Calendar and Button differences. Each row remains open until it has matching behavior and visual evidence.
+
+## 15 December 2026 — Correct Explorer tests
+
+The owner approves the [component plan](plans/component-explorer.md). The lock check covers 354 feature documents.
+The [catalog check](checks/desktop-navigation/check.md) passes four Linux route and preview tests.
+Three of fourteen representative acceptance cases pass. Both Local Select cases pass in a separate run.
+[Signed Select](https://github.com/ewe-studios/ewe_platform/issues/2508) still times out after navigation.
+[Rating, Pagination and Tooltip](https://github.com/ewe-studios/ewe_platform/issues/2509) need example changes.
+The test review precedes product changes.

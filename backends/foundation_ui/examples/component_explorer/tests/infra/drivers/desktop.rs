@@ -1,15 +1,16 @@
-use std::{env, process::Command, time::Duration};
+use std::{env, future::Future, pin::Pin, process::Command, time::Duration};
 
 use foundation_context::Ctx;
 use foundation_ui_native::infrastructure::testing::{
     desktop::{
-        DesktopApplication, ElementRole, ElementSelector, WindowObservation, WindowRequest,
-        WindowStep,
+        DesktopApplication, DesktopFormOptions, ElementRole, ElementSelector, TextChange,
+        WindowObservation, WindowRequest, WindowStep,
     },
     ServerStub,
 };
 
 pub(crate) enum Example {
+    Button,
     Select,
     Rating,
     Pagination,
@@ -22,6 +23,7 @@ pub(crate) enum Example {
 impl Example {
     fn route(self) -> &'static str {
         match self {
+            Self::Button => "Button",
             Self::Select => "Select",
             Self::Rating => "Rating",
             Self::Pagination => "Pagination",
@@ -81,26 +83,71 @@ impl DesktopDriver {
         Ok(())
     }
 
-    pub(crate) async fn open_example(&mut self, example: Example) {
-        let name = example.route();
-        self.observe(WindowRequest {
-            steps: vec![
-                press("component-search"),
-                WindowStep::TypeText { text: name.into() },
-            ],
-            required: vec![selector(name, ElementRole::Button)],
-            ..WindowRequest::default()
+    pub(crate) fn open_example(
+        &mut self,
+        example: Example,
+    ) -> Pin<Box<dyn Future<Output = WindowObservation> + Send + '_>> {
+        // Keep the native future type out of the generated scenario tests.
+        Box::pin(async move {
+            let name = example.route();
+            let window = self.search_example(name).await;
+            self.observe(WindowRequest {
+                window: Some(window),
+                steps: vec![press(name)],
+                required: vec![
+                    selector("panel-description", ElementRole::Text),
+                    selector("panel-back", ElementRole::Button),
+                ],
+                ..WindowRequest::default()
+            })
+            .await
         })
-        .await;
-        self.observe(WindowRequest {
-            steps: vec![press(name)],
-            required: vec![
-                selector("panel-description", ElementRole::Text),
-                selector("panel-back", ElementRole::Button),
-            ],
-            ..WindowRequest::default()
-        })
-        .await;
+    }
+
+    pub(crate) async fn search_example(&mut self, name: &str) -> u64 {
+        let search = "component-search";
+        let field = selector(search, ElementRole::TextField);
+        let mut query = self
+            .observe(WindowRequest {
+                steps: vec![press(search)],
+                required: vec![field.clone()],
+                ..WindowRequest::default()
+            })
+            .await
+            .elements[search]
+            .text
+            .clone();
+        assert!(query.is_empty(), "Open the example from a fresh catalog");
+
+        // Wait for each native edit before sending the next key.
+        for character in name.chars() {
+            let previous = query.clone();
+            query.push(character);
+            let result = self
+                .observe(WindowRequest {
+                    steps: vec![WindowStep::TypeText {
+                        text: character.to_string(),
+                    }],
+                    required: vec![field.clone()],
+                    text_change: Some(TextChange {
+                        id: search.into(),
+                        previous,
+                    }),
+                    ..WindowRequest::default()
+                })
+                .await;
+            assert_eq!(result.elements[search].text, query, "Type the example name");
+        }
+        self.observe_until(
+            WindowRequest {
+                required: vec![field, selector(name, ElementRole::Button)],
+                ..WindowRequest::default()
+            },
+            DesktopFormOptions::default().interval,
+            |window| window.elements[search].text == name && button_is_in_window(window, name),
+        )
+        .await
+        .window
     }
 
     pub(crate) async fn observe(&mut self, request: WindowRequest) -> WindowObservation {
@@ -141,6 +188,20 @@ impl DesktopDriver {
         server?;
         Ok(())
     }
+}
+
+fn button_is_in_window(window: &WindowObservation, name: &str) -> bool {
+    let (Some(viewport), Some(button)) = (window.window_bounds, window.elements[name].bounds)
+    else {
+        return false;
+    };
+    // Native accessibility can report bounds for a card outside the window.
+    let x = button.x + button.width / 2.0;
+    let y = button.y + button.height / 2.0;
+    x >= viewport.x
+        && x < viewport.x + viewport.width
+        && y >= viewport.y
+        && y < viewport.y + viewport.height
 }
 
 fn selector(id: &str, role: ElementRole) -> ElementSelector {

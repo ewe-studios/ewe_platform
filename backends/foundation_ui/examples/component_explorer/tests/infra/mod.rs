@@ -2,6 +2,7 @@
 
 mod drivers;
 mod fixtures;
+mod navigation;
 
 pub(crate) use drivers::desktop::{DesktopDriver, Example};
 pub(crate) use fixtures::desktop::{LocalDesktopFixture, SignedDesktopFixture};
