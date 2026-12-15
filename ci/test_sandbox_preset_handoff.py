@@ -1,5 +1,7 @@
 """Exercise the release workflow with local files and simulated build commands."""
 
+import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -85,6 +87,40 @@ class PresetHandoffTests(unittest.TestCase):
             result = subprocess.run(["bash", "-c", script], env=env, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn(b"buildx", result.stdout)
+
+    def test_docker_index_matches_both_producer_digests(self):
+        repository = "docker.io/example/preset"
+        block = WORKFLOW.split("          images=()", 1)[1].split("      - name:", 1)[0]
+        script = textwrap.dedent("""
+            set -euo pipefail
+            docker() {
+              if [[ "$3" == inspect ]]; then cat "$RUNNER_TEMP/index.json"; fi
+            }
+            images=()
+        """) + textwrap.dedent(block)
+        env = dict(os.environ, RUNNER_TEMP=str(self.root), DOCKER_REPOSITORY=repository,
+                   image_tag="test", GITHUB_OUTPUT=str(self.root / "output"))
+        descriptors = []
+        for arch, oci_arch, digit in (("x86_64", "amd64", "1"), ("aarch64", "arm64", "2")):
+            directory = self.root / f"native-{arch}"
+            directory.mkdir()
+            digest = "sha256:" + digit * 64
+            (directory / f"docker-image-{arch}.txt").write_text(f"{repository}@{digest}\n")
+            descriptors.append({"platform": {"os": "linux", "architecture": oci_arch}, "digest": digest})
+        index_path = self.root / "index.json"
+        index_path.write_text(json.dumps({"manifests": descriptors}))
+        result = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = hashlib.sha256(index_path.read_bytes()).hexdigest()
+        self.assertEqual((self.root / "output").read_text(), f"docker_image={repository}@sha256:{expected}\n")
+
+        (self.root / "output").unlink()
+        descriptors[1]["digest"] = "sha256:" + "3" * 64
+        index_path.write_text(json.dumps({"manifests": descriptors}))
+        result = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("producer digests", result.stderr)
+        self.assertFalse((self.root / "output").exists())
 
     def test_four_disks_and_separate_worker(self):
         self.assertEqual(len(list(self.archives.iterdir())), 8)

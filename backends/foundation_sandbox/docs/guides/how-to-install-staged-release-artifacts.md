@@ -131,8 +131,9 @@ Get `agent-rpc-worker.tar.gz` and its checksum from `sandbox-worker-archive` in 
 The catalog job checks the commit and tag. It rebuilds all seven preset entries and compares both manifests.
 A manual package run without `sandbox-preset-inputs` cannot verify the complete version 6 catalog.
 
-On 15 December 2026, five macOS handoff tests pass with simulated build commands.
-They cover separate Worker delivery, missing inputs, stale source records, manifest changes and Docker digest selection.
+On 15 December 2026, six macOS handoff tests pass with simulated build commands.
+They cover separate Worker delivery, missing inputs, stale source records, and manifest changes.
+They verify Docker digest selection and reject an index whose image digests differ from the producer digests.
 The protected upload and installation still need verification on the release runners.
 
 A stable Sandbox tag needs these repository settings:

@@ -1916,3 +1916,10 @@ Do not use an explicit destructor, because it can unload libkrun before its depe
 The private runtime test proves dynamic dependency loading with loader variables cleared.
 No static libkrun archive was available for the Apple Silicon static link path.
 The separate Dark Tower run verifies the same seven-file source patch on Linux x86_64.
+
+## Docker index verification for feature 17
+
+An index can contain both required architectures but refer to different images.
+Compare each index entry with the digest from the producer for that architecture.
+Hash the verified index bytes to get the digest for the release catalog.
+The producer disables provenance attestations so each upload supplies a single platform manifest.
