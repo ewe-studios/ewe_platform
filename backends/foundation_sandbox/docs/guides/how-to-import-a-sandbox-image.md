@@ -31,7 +31,7 @@ The same command accepts a gzip-compressed tar archive. It also accepts a Docker
 
 The build command writes portable guest files to a `builds` directory inside its context.
 The context can use a relative or absolute path.
-The image store must contain the base image named by the `FROM` step.
+The image store must contain the local base image named in this example.
 
 Run these commands on the operator host from a directory outside the build context.
 

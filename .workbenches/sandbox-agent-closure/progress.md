@@ -662,6 +662,7 @@ The public current-package and physical-client checks remain open. The owner def
 
 The #2459 fixture now serves a tar archive that matches its declared media type.
 Both Apple Silicon image profiles pass the Sandboxfile test and seven registry tests per profile.
+The focused Linux AMD64 Sandboxfile test also passes.
 See the [registry verification record](../../specifications/77-foundation-platform-sandbox/progress.md#registry-base-fixture-verification).
 
 The [hosted Firecracker run](https://github.com/ewe-studios/ewe_platform/actions/runs/49477456051) passes on master `1b5ba1e85`.
