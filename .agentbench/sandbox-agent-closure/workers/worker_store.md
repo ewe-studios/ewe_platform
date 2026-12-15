@@ -41,3 +41,15 @@ Evidence: target/worker-store-metadata.log, target/worker-store-pinned.log and t
 The Mac builds and links the full Worker with the pinned Rust linker. The temporary launcher is gone. The local Miniflare fixture passes token and Access checks, same-name staging, and rejection of cross-project requests. The verified full build passes again. The local Worker module is infrastructure/sandbox_worker/target/worker-store-build. The newest deployment suite binary ends in 9830a88c1bab03a8 and predates the latest tests by 23 seconds. Its test list has no cloudflare::storage cases. Wait for queued Cargo as requested.
 
 Evidence: target/worker-store-pinned.log, target/worker-store-miniflare.log, target/worker-store-verified.log, target/worker-store-tests.log
+
+## 7 · verifying
+
+The native sandbox tests now compile. The Worker rebuild includes the separate agent database fix. The local authentication and same-name staging fixture passes again on that build. Both locked compilation checks pass with the address and stored guest checks included. Both temporary launchers are gone.
+
+Evidence: target/worker-store-rebuild.log, target/worker-store-miniflare-rebuilt.log, target/worker-store-verified.log and target/worker-store-entry-verified.log
+
+## 8 · verifying
+
+Confirmed the linked module includes the row count fix in foundation_ai_agentrpc/src/host/storage.rs at line 208. The source timestamp is 23:18:25 local. The build recompiles foundation_ai_agentrpc and sandbox_worker. It writes infrastructure/sandbox_worker/target/worker-store-build/index_bg.wasm at 23:21:41 local. I give agent_store that directory and confirm the fixture passes on this bundle. Native compilation runs.
+
+Evidence: target/worker-store-rebuild.log and target/worker-store-miniflare-rebuilt.log

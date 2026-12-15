@@ -114,3 +114,7 @@ Dark Tower shares one disk between root and home. Sandbox builds account for 886
 ## 26 · active
 
 The provider reserves a new personal Worker before upload and rejects a concurrent creator. The 96 sandbox checks include 41 deployment checks. All 26 provider checks pass on Apple Silicon. A lost creation response needs administrator review. Live acceptance remains open.
+
+## 27 · active
+
+Native storage passes 23 focused checks after fixture repairs. Five agent storage tests pass. The local Worker reopens saved agent data after restart and rejects the wrong principal. The owner requests Linux and Windows runs on Dark Tower with verified sccache. Separate assignments check the existing hosts.

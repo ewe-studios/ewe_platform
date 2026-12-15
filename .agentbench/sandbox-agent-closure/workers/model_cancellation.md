@@ -19,3 +19,9 @@ Evidence: cargo test --locked --profile uat -p foundation_ai_agentrpc --test con
 The Apple Silicon parked-model check passes. The reconnect test reproduces issue #2504. The new turn returns an empty result after reading the old turn abort. The fix gives each turn a separate abort signal and makes model timer waits interruptible. Mac verification is in progress.
 
 Evidence: Native Connect transport reproduced #2501 before the fix. The in-process service reproduced #2504 while the prior model waited. The parked HTTP/2 test passed after the abort wake fix.
+
+## 3 · verifying
+
+All seven native Connect streaming checks pass on Apple Silicon macOS. The old model stops during its timer wait. A new turn on the same instance emits text and completes. The existing agent loop regression suite is compiling.
+
+Evidence: cargo test --locked --profile uat -p foundation_ai_agentrpc --test connect_stream_tests -- --test-threads=1 passed seven tests. The new delayed, parked, and immediate reconnect tests pass.

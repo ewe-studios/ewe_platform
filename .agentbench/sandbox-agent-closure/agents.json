@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 174,
+  "revision": 184,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -639,7 +639,7 @@
       "role": "worker",
       "assignment": "Implement missing controlled model generation disconnect tests under the approved Task 04 cancellation policy.",
       "status": "verifying",
-      "revision": 2,
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -696,9 +696,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Integrate paired native control-plane storage",
-      "status": "verifying",
-      "revision": 4,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 5,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -726,7 +726,7 @@
       "role": "worker",
       "assignment": "Integrate Cloudflare Worker paired storage",
       "status": "verifying",
-      "revision": 6,
+      "revision": 8,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -754,9 +754,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement paired storage for the agent service",
-      "status": "verifying",
-      "revision": 7,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 8,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -864,6 +864,64 @@
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
       "harness": "codex"
+    },
+    "tower_storage": {
+      "name": "tower_storage",
+      "record": "workers/tower_storage.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run the integrated storage and deployment checks on Dark Tower with the current approved source.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/tower_storage",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "tower_windows": {
+      "name": "tower_windows",
+      "record": "workers/tower_windows.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run Windows storage verification on Dark Tower with verified sccache settings.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/tower_windows",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -878,9 +936,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 59,
-    "last_event": 27,
-    "reviewed_through": 27,
+    "sequence": 63,
+    "last_event": 29,
+    "reviewed_through": 29,
     "remaining_work": "ready",
     "events": []
   },
@@ -891,7 +949,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 26,
+    "revision": 27,
     "resume_required": true,
     "pending": false,
     "history": [

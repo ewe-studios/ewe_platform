@@ -2,7 +2,7 @@
 
 The owner assigns the storage worker to `foundation_storage` and [issue #2465](https://github.com/ewe-studios/ewe_platform/issues/2465) in `foundation_db`.
 This brief proposes checks for [Story 04](../../stories/04-deploy-to-a-named-host/STORY.md#deployment-storage-isolation) and [the storage plan](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md).
-The owner explicitly approves implementation of the plan in pull request #2475 on 2026-12-15. The agent service key remains open.
+The owner explicitly approves implementation of the plan in pull request #2475 on 2026-12-15. The owner confirms that both services use the existing personal control-plane key.
 
 ## Terms
 
@@ -19,14 +19,14 @@ The owner explicitly approves implementation of the plan in pull request #2475 o
    Check partial writes. Use `foundation_nativeapis` implementations `MemoryFs` for tests and `NativeFs` for configured local roots.
    Extend reusable filesystem capabilities only if the isolation checks require them.
    Keep concrete backends outside the core. The native crate already optionally depends on the database crate.
-4. Sandbox and AgentRPC each own their verified keys, repositories, adapters and managers.
+4. Sandbox and AgentRPC share the verified personal plane key. Each service owns its repository, adapter and manager.
    Each host manager selects staging or streaming and owns order, recovery and cleanup.
    Keep credentials in the existing scoped credential store. Keep discovery free of secrets.
 
 ## Approved Rust contract
 
 Use static dispatch. The compiler chooses each implementation from the provider type.
-A service adapter implements both traits with its own verified key and repository.
+Each service implements both traits with the verified plane key and its own repository.
 Each provider instance has one configured role and storage root. Its caller supplies only the verified key.
 
 ```rust

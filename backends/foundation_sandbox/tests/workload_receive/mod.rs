@@ -24,7 +24,7 @@ use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::limits::{ArtifactLimits, SandboxLimits};
 use foundation_sandbox::shared::spec::GuestArch;
 
-fn context() -> Ctx {
+pub(super) fn context() -> Ctx {
     crate::pool::pool();
     let ctx = Ctx::host();
     let env = foundation_core::env::system(&ctx).expect("test environment");
@@ -32,12 +32,17 @@ fn context() -> Ctx {
     ctx
 }
 
-fn image() -> (Vec<u8>, Vec<u8>) {
+fn image(arch: GuestArch) -> (Vec<u8>, Vec<u8>) {
     let mut disk = vec![0; 2048];
     disk[1080..1082].copy_from_slice(&[0x53, 0xef]);
     let mut kernel = vec![0; 64];
-    kernel[..6].copy_from_slice(b"\x7fELF\x02\x01");
-    kernel[18..20].copy_from_slice(&[62, 0]);
+    match arch {
+        GuestArch::X86_64 => {
+            kernel[..6].copy_from_slice(b"\x7fELF\x02\x01");
+            kernel[18..20].copy_from_slice(&[62, 0]);
+        }
+        GuestArch::Aarch64 => kernel[56..60].copy_from_slice(b"ARM\x64"),
+    }
     (disk, kernel)
 }
 
@@ -48,7 +53,12 @@ fn member(bytes: &[u8]) -> WorkloadMember {
     }
 }
 
-fn make_bundle(disk: &[u8], kernel: &[u8], expected: WorkloadMember) -> (WorkloadBegin, Vec<u8>) {
+fn make_bundle(
+    arch: GuestArch,
+    disk: &[u8],
+    kernel: &[u8],
+    expected: WorkloadMember,
+) -> (WorkloadBegin, Vec<u8>) {
     let recipe = b"FROM image:ewe/alpine:3.22.8\n";
     let manifest = WorkloadManifest {
         sandboxfile_sha256: sha256_hex(recipe),
@@ -92,7 +102,7 @@ fn make_bundle(disk: &[u8], kernel: &[u8], expected: WorkloadMember) -> (Workloa
             kind: WorkloadKind::Guest {
                 target: GuestBundleTarget {
                     driver: DriverId::Firecracker,
-                    arch: GuestArch::X86_64,
+                    arch,
                 },
             },
         },
@@ -106,18 +116,9 @@ fn make_bundle(disk: &[u8], kernel: &[u8], expected: WorkloadMember) -> (Workloa
 // The serve tests use this helper. A build without the serve tests skips it.
 #[cfg(all(unix, feature = "testing"))]
 pub(super) fn guest_upload() -> foundation_sandbox::shared::guest_deploy::WorkloadStream {
-    let (disk, mut kernel) = image();
     let arch = GuestArch::host();
-    if arch == GuestArch::Aarch64 {
-        kernel[18..20].copy_from_slice(&[183, 0]);
-    }
-    let (mut begin, bytes) = make_bundle(&disk, &kernel, member(&kernel));
-    begin.requirements.kind = WorkloadKind::Guest {
-        target: GuestBundleTarget {
-            driver: DriverId::Firecracker,
-            arch,
-        },
-    };
+    let (disk, kernel) = image(arch);
+    let (begin, bytes) = make_bundle(arch, &disk, &kernel, member(&kernel));
     Box::pin(futures::stream::iter([
         WorkloadUpload::Begin(begin),
         WorkloadUpload::Chunk(bytes),
@@ -132,14 +133,18 @@ fn decoded(bytes: &[u8]) -> DecodedUpload<'static> {
     Box::pin(futures::stream::iter(chunks))
 }
 
-async fn assert_clean(ctx: &Ctx, host: &MemoryFs) {
+async fn assert_clean(ctx: &Ctx, host: &impl AsyncVfsFileSystem, expected: &[&str]) {
     let root = host
         .open_directory_async("/".to_string())
         .await
         .expect("host root");
     for _ in 0..40 {
         let entries = root.list_async().await.expect("host directory entries");
-        if entries.len() == 1 && entries[0].name == "retained" {
+        if entries.len() == expected.len()
+            && entries
+                .iter()
+                .all(|entry| expected.contains(&entry.name.as_str()))
+        {
             return;
         }
         ctx.timer()
@@ -154,8 +159,9 @@ fn workload_receive_verifies_separate_virtual_filesystems() {
     let ctx = context();
     let client = MemoryFs::new(ctx.clone());
     let host = Arc::new(MemoryFs::new(ctx.clone()));
-    let (disk, kernel) = image();
-    let (begin, bytes) = make_bundle(&disk, &kernel, member(&kernel));
+    let arch = GuestArch::X86_64;
+    let (disk, kernel) = image(arch);
+    let (begin, bytes) = make_bundle(arch, &disk, &kernel, member(&kernel));
     crate::pool::block_on(async {
         client
             .write_file_async("/only-client.tar.gz".to_string(), bytes)
@@ -196,7 +202,7 @@ fn workload_receive_verifies_separate_virtual_filesystems() {
             kernel
         );
         drop(stage);
-        assert_clean(&ctx, &host).await;
+        assert_clean(&ctx, host.as_ref(), &["retained"]).await;
         assert_eq!(
             host.read_file_async("/retained".to_string())
                 .await
@@ -210,52 +216,59 @@ fn workload_receive_verifies_separate_virtual_filesystems() {
 fn workload_receive_rejects_short_upload_and_changed_kernel() {
     let ctx = context();
     let host = Arc::new(MemoryFs::new(ctx.clone()));
-    let (disk, kernel) = image();
+    crate::pool::block_on(reject_damaged_uploads(&ctx, host, &["retained"]));
+}
+
+pub(super) async fn reject_damaged_uploads<F: AsyncVfsFileSystem + 'static>(
+    ctx: &Ctx,
+    host: Arc<F>,
+    expected_files: &[&str],
+) {
+    let arch = GuestArch::X86_64;
+    let (disk, kernel) = image(arch);
     let expected = WorkloadMember {
         length: kernel.len() as u64,
         sha256: sha256_hex(b"wrong checksum"),
     };
-    let (begin, bytes) = make_bundle(&disk, &kernel, expected);
-    crate::pool::block_on(async {
-        host.write_file_async("/retained".to_string(), b"old deployment".to_vec())
-            .await
-            .expect("existing host file");
-        let limits = SandboxLimits::default();
-        let artifacts = ArtifactLimits::default();
-        let short = &bytes[..bytes.len() - 1];
-        let result = stage_workload(
-            &ctx,
-            Arc::clone(&host),
-            &begin,
-            decoded(short),
-            &limits,
-            &artifacts,
-        )
-        .await;
-        assert!(matches!(
-            result
-                .err()
-                .expect("truncated upload fails")
-                .current_context(),
-            SandboxError::InvalidSpec { .. }
-        ));
-        assert_clean(&ctx, &host).await;
-        let result = stage_workload(
-            &ctx,
-            Arc::clone(&host),
-            &begin,
-            decoded(&bytes),
-            &limits,
-            &artifacts,
-        )
-        .await;
-        assert!(matches!(
-            result
-                .err()
-                .expect("modified kernel fails")
-                .current_context(),
-            SandboxError::ArtifactHashMismatch { .. }
-        ));
-        assert_clean(&ctx, &host).await;
-    });
+    let (begin, bytes) = make_bundle(arch, &disk, &kernel, expected);
+    host.write_file_async("/retained".to_string(), b"old deployment".to_vec())
+        .await
+        .expect("existing host file");
+    let limits = SandboxLimits::default();
+    let artifacts = ArtifactLimits::default();
+    let short = &bytes[..bytes.len() - 1];
+    let result = stage_workload(
+        ctx,
+        Arc::clone(&host),
+        &begin,
+        decoded(short),
+        &limits,
+        &artifacts,
+    )
+    .await;
+    assert!(matches!(
+        result
+            .err()
+            .expect("truncated upload fails")
+            .current_context(),
+        SandboxError::InvalidSpec { .. }
+    ));
+    assert_clean(ctx, host.as_ref(), expected_files).await;
+    let result = stage_workload(
+        ctx,
+        Arc::clone(&host),
+        &begin,
+        decoded(&bytes),
+        &limits,
+        &artifacts,
+    )
+    .await;
+    assert!(matches!(
+        result
+            .err()
+            .expect("modified kernel fails")
+            .current_context(),
+        SandboxError::ArtifactHashMismatch { .. }
+    ));
+    assert_clean(ctx, host.as_ref(), expected_files).await;
 }

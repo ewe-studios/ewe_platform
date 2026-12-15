@@ -75,7 +75,7 @@ Each host type's manager chooses staging or streaming and owns its operation ord
 The generic pairing contract does not impose one workflow on every host.
 Project streaming acceptance checks bounded chunks for selected streaming adapters.
 It does not claim that every adapter streams.
-Sandbox and AgentRPC may use the contract with separate keys, repositories, and orchestration.
+Both services use the verified personal control-plane key. Each service keeps its own records and files.
 They do not share data by using the same abstraction.
 The generic contract lives in backend-neutral `foundation_storage`.
 Each service adapts existing database and filesystem capabilities to that contract.

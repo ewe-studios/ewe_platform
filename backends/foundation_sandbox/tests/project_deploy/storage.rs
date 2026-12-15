@@ -273,3 +273,134 @@ fn matching_digest_cannot_hide_another_identity_in_either_half() {
         }
     });
 }
+
+// WHY: A failed upload must leave the last verified records and files available after restart.
+// WHAT: Reject incomplete and corrupt uploads in the control plane. Reopen both roles independently.
+#[cfg(feature = "workload-delivery")]
+#[test]
+fn failed_transfers_preserve_control_plane_records_and_files_across_restart() {
+    use crate::workload_receive::{context, reject_damaged_uploads};
+
+    crate::pool::block_on(async {
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let identity = host("alice@example.test");
+        {
+            let ctx = context();
+            let client = manager(&ctx, root.path(), &identity, true)
+                .initialize()
+                .await
+                .unwrap();
+            client.repository().create(definition("web")).await.unwrap();
+            client
+                .files()
+                .write_path_async("retained".into(), b"client".to_vec())
+                .await
+                .unwrap();
+            let plane = manager(&ctx, root.path(), &identity, false)
+                .initialize()
+                .await
+                .unwrap();
+            for name in ["web", "worker"] {
+                let mut record = definition(name);
+                record.worker_name = format!("plane-{name}");
+                plane.repository().create(record).await.unwrap();
+            }
+            reject_damaged_uploads(
+                &ctx,
+                std::sync::Arc::new(plane.files().clone()),
+                &[".binding", "retained"],
+            )
+            .await;
+        }
+        for (client, expected_file, prefix) in [
+            (true, "client", "project"),
+            (false, "old deployment", "plane"),
+        ] {
+            let ctx = context();
+            let pair = manager(&ctx, root.path(), &identity, client)
+                .open(identity.clone())
+                .await
+                .unwrap();
+            assert_eq!(
+                pair.files()
+                    .read_file_prefix_async("retained".into(), 64)
+                    .await
+                    .unwrap(),
+                expected_file.as_bytes()
+            );
+            for name in ["web", "worker"] {
+                let result = pair.repository().read(&key(name)).await;
+                if client && name == "worker" {
+                    assert!(matches!(result, Err(RegistryError::Missing)));
+                    continue;
+                }
+                let record = result.unwrap();
+                assert_eq!(record.revision, 1);
+                assert_eq!(record.definition.worker_name, format!("{prefix}-{name}"));
+            }
+        }
+    });
+}
+
+// WHY: An interrupted publication must never make a partial pair available.
+// WHAT: Restart with a staged directory, a foreign role and a truncated binding in each half.
+#[test]
+fn control_plane_rejects_unpublished_pairs_and_incomplete_or_client_bindings() {
+    crate::pool::block_on(async {
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let identity = host("alice@example.test");
+        for client in [true, false] {
+            let pair = manager(&Ctx::host(), root.path(), &identity, client)
+                .initialize()
+                .await
+                .unwrap();
+            pair.repository().create(definition("web")).await.unwrap();
+            pair.files()
+                .write_path_async("retained".into(), b"verified".to_vec())
+                .await
+                .unwrap();
+        }
+        let base = root.path().join("personal-deployments");
+        let plane = base.join("control-plane/project").join(identity.digest());
+        let client = base.join("client/project").join(identity.digest());
+        let stage = plane.with_file_name(".stage-000000000001");
+        std::fs::rename(&plane, &stage).unwrap();
+        let restart = || manager(&Ctx::host(), root.path(), &identity, false);
+        assert!(matches!(
+            restart().open(identity.clone()).await,
+            Err(RegistryError::Missing)
+        ));
+        assert!(!plane.exists());
+        std::fs::rename(stage, &plane).unwrap();
+        for half in ["repository", "files"] {
+            let marker = plane.join(half).join(".binding");
+            let saved = std::fs::read(&marker).unwrap();
+            let foreign = std::fs::read(client.join(half).join(".binding")).unwrap();
+            for invalid in [foreign.as_slice(), &saved[..saved.len() - 1], &[]] {
+                std::fs::write(&marker, invalid).unwrap();
+                assert!(matches!(
+                    restart().open(identity.clone()).await,
+                    Err(RegistryError::Storage)
+                ));
+                assert!(matches!(
+                    restart().initialize().await,
+                    Err(RegistryError::Storage)
+                ));
+                assert_eq!(std::fs::read(&marker).unwrap(), invalid);
+            }
+            std::fs::write(marker, saved).unwrap();
+        }
+        let pair = restart().open(identity).await.unwrap();
+        assert_eq!(
+            pair.repository().read(&key("web")).await.unwrap().revision,
+            1
+        );
+        assert_eq!(
+            pair.files()
+                .read_file_prefix_async("retained".into(), 64)
+                .await
+                .unwrap(),
+            b"verified"
+        );
+    });
+}

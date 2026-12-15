@@ -51,10 +51,22 @@ The client stores its registrations, routes, and credential references locally.
 The control plane stores its own deployment and guest records.
 Neither side opens the other side's filesystem.
 
-Sandbox and AgentRPC can use this generic contract.
-Each service defines its own verified key, repository, and orchestration.
-The shared contract does not imply shared data.
-AgentRPC's precise identity key remains open.
+On a personal Cloudflare plane, Sandbox and the agent service use the same verified control-plane key.
+The account identifier, normalized owner email and plane name select the storage scope, in that order.
+Each service keeps its own repository and virtual filesystem.
+Deployment names, sandbox identifiers, agent instances and session identifiers select data inside that scope.
+A restart reopens the existing records. It does not create a new identity.
+Other hosts retain their existing identity rules.
+
+```mermaid
+flowchart TD
+    P[Verified personal control plane] --> S[Sandbox repository and files]
+    P --> A[Agent service repository and files]
+    S --> D[Deployments and artifacts]
+    A --> I[Instances and sessions]
+```
+
+The same verified identity selects separate resources for each service.
 
 Prefer reusable capabilities from `foundation_db` and `foundation_nativeapis`.
 Reuse `foundation_vfs` traits. Extend these crates when a reusable capability is missing.

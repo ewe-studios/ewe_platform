@@ -39,3 +39,9 @@ The first local Miniflare run rejects a valid indexed insert. The cursor reports
 All five agent storage tests pass on macOS. The linked native library includes the index write count correction. Test coverage includes disk restart with four identities, stale keys, exchanged and missing bindings, incomplete initialization and foreign session data. The local Worker fixture still needs the corrected linked module.
 
 Evidence: cargo test --locked --offline -p foundation_ai_agentrpc --no-default-features --features multi,agent-storage --test agent_storage_tests. See .agentbench/sandbox-agent-closure/agent_store-test.log.
+
+## 8 · completed
+
+Completed the personal agent provider, Worker integration, native tests and local Miniflare fixture. Reuse the verified PersonalHostKey and existing principal, instance, session and memory keys. Preserve current records only after scope and session checks. Reject missing or mixed bindings, partial initialization and personal imports. No native standalone change. Five native tests pass. The rebuilt Worker creates, restarts, rejects the wrong principal and reopens with status codes 200, 200, 503 and 200. The fixture omits optional archive sealing. No live provider runs. Rust formatting, JavaScript syntax and whitespace checks pass. Six locked metadata checks pass. Include root, cf-agent-rpc and cf-sandbox-demo lockfiles. The Worker storage agent owns the infrastructure lock. Review the new files src/host/storage.rs, tests/agent_storage_tests.rs and tests/agent_storage_worker.mjs with the tracked changes. No commits per assignment.
+
+Evidence: See .agentbench/sandbox-agent-closure/agent_store-{check,test,miniflare}.log and target/worker-store-full.log. The Mac runs cargo test --locked --offline -p foundation_ai_agentrpc --no-default-features --features multi,agent-storage --test agent_storage_tests and node backends/foundation_ai_agentrpc/tests/agent_storage_worker.mjs with the rebuilt local Worker.

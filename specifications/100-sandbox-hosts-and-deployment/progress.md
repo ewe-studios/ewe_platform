@@ -1,5 +1,15 @@
 # Progress
 
+## Personal plane storage on 15 December 2026
+
+The owner confirms that the existing control-plane identity selects the database and virtual filesystem.
+The [storage plan](deployment-storage.md) keeps the existing identifiers inside each service.
+The native adapter tests use fresh managers to reopen both client and control-plane files.
+On Apple Silicon, 23 focused checks pass for storage, restart, staging and recovery.
+The tests reject incomplete pairs, changed files and interrupted uploads.
+The revised fixtures use the correct Arm64 kernel header and compare canonical paths on macOS.
+The checks leave production restart policy unchanged.
+
 ## Concurrent personal creation for #2462
 
 The [original story](../../.workbenches/sandbox-agent-closure/stories/04-deploy-to-a-named-host/STORY.md) records implementation approval on 9 December 2026.
@@ -96,7 +106,7 @@ The Worker reader remains separate under #2474. The next change adds the storage
 
 [Task 07](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#approved-rust-contract) proposes an asynchronous provider and a paired store.
 The storage worker owns wrapper issue #2465 and separate Worker read issue #2474.
-The owner explicitly approves Task 07 implementation under pull request #2475 on 2026-12-15. The agent service key remains open.
+The owner explicitly approves Task 07 implementation under pull request #2475 on 2026-12-15. Both services now use the existing personal control-plane key.
 
 On Apple Silicon macOS at `cb2efad8a`, all 15 existing native blob contract tests pass.
 The command uses the assigned target and shared compiler cache.
@@ -159,8 +169,8 @@ The plan includes equal-path isolation, restart, and selected-adapter bounded-st
 The owner selected `foundation_storage` for the generic contract.
 Sandbox and AgentRPC adapters use capabilities from `foundation_db` and `foundation_nativeapis` and reuse `foundation_vfs` traits.
 The generic core stays backend-neutral without a dependency cycle or required concrete backend.
-Sandbox and AgentRPC can use the contract with separate keys, repositories, and orchestration.
-The later Task 07 approval settles the core signatures. The agent service key remains open.
+Sandbox and AgentRPC use one verified personal plane key with separate repositories and files.
+The later Task 07 approval settles the core signatures. Both services now use the existing personal control-plane key.
 
 [Deployment storage plan](deployment-storage.md)
 

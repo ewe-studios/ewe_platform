@@ -1,5 +1,13 @@
 # Design evidence
 
+## Reopen the same storage after restart
+
+The control-plane key selects the storage scope. A saved agent instance identifies a record inside that scope.
+A second service identity would duplicate the existing selection.
+The host restart policy determines whether a stopped process starts again.
+The native tests expose two fixture errors. The Arm64 test kernel needs the correct header ([#2503](https://github.com/ewe-studios/ewe_platform/issues/2503)).
+The staging check must compare canonical paths on macOS ([#2507](https://github.com/ewe-studios/ewe_platform/issues/2507)).
+
 ## Personal Worker creation and recovery for #2462
 
 A project lock covers one local store. Two clients with separate stores can both observe an unused Worker name.
@@ -95,8 +103,8 @@ They reuse `foundation_vfs` traits and extend reusable foundation capabilities w
 Keep concrete dependencies outside the generic core to prevent cycles.
 Apply the same identity isolation tests to service adapters.
 Do not claim that every adapter streams. Test bounded streaming for selected streaming adapters.
-Sandbox and AgentRPC can use the generic contract with separate keys, repositories, and orchestration.
-Task 07 now defines the approved core signatures. The agent service key remains open.
+Sandbox and AgentRPC use one verified personal plane key with separate repositories and files.
+Task 07 now defines the approved core signatures. Both services now use the existing personal control-plane key.
 
 ## Cloudflare owner key decision (2026-12-15)
 
