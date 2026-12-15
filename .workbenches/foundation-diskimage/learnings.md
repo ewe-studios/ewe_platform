@@ -141,3 +141,17 @@ Each output passes filesystem and payload checks.
 The older comparison binary fails three current runs but has unknown source provenance and earlier successful runs.
 Do not attribute that variable result to the repaired source or use it as the fixed baseline.
 The native builder comparison completes three runs.
+
+## Public reader and image-builder packages for #2288
+
+A local Cargo patch is not included when Cargo packages a dependent crate.
+The sandbox package needs the timestamp fix as a normal registry dependency.
+Publish a separately named fork and keep its Rust library name `ext4_view`.
+Include the upstream source revision, package digest, license files, and timestamp change in the published archive.
+The disk builder also needs a public 0.0.1 package because Cargo resolves optional dependencies in packaged features.
+The package consumer must resolve both registry dependencies without the workspace patch.
+
+The upstream superblock fixture uses Git Large File Storage (Git LFS).
+A direct source download can return a short pointer file instead of the 1024-byte fixture.
+Check its declared object hash before packaging and tests.
+The signed timestamp reader passes the negative fractional timestamp `-1.5` through a built image.

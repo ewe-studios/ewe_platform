@@ -34,7 +34,7 @@ use crate::native::driver_files::{
 };
 use crate::native::firecracker::client::FirecrackerClient;
 use crate::native::firecracker::generated::boot_source::BootSource;
-use crate::native::firecracker::generated::default::InstanceInfo;
+use crate::native::firecracker::generated::default::{InstanceInfo, InstanceInfoState};
 use crate::native::firecracker::generated::drives::Drive;
 use crate::native::firecracker::generated::machine_config::MachineConfiguration;
 use crate::native::firecracker::generated::network_interfaces::NetworkInterface;
@@ -57,7 +57,7 @@ use crate::shared::spec::{
 use crate::shared::BoxFuture;
 use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
 use foundation_nativeapis::shared::vfs::{
-    AsyncVfsDirectory as _, AsyncVfsFileSystem as _, VfsFileType,
+    AsyncVfsDirectory as _, AsyncVfsFileSystem as _, VfsError, VfsFileType,
 };
 
 /// The lowest Firecracker version that this driver accepts.
@@ -621,17 +621,136 @@ impl SandboxDriver for FirecrackerDriver {
         ctx: Ctx,
         record: &StoredRecord,
     ) -> BoxFuture<'_, SandboxResult<Option<Substrate>>> {
-        let id = record.id.clone();
+        let record = record.clone();
         Box::pin(async move {
+            if record.driver != DriverId::Firecracker {
+                return Ok(None);
+            }
             let host = SandboxHost::from_ctx(&ctx)?;
-            let run_dir = host.run_root(&ctx).await?.join(id.as_str());
-            files(&ctx)?
-                .remove_directory_tree_async(run_dir)
-                .await
-                .map_err(|error| file_error("remove Firecracker run directory", error))?;
-            Ok(None)
+            let run_dir = host.run_root(&ctx).await?.join(record.id.as_str());
+            let fs = files(&ctx)?;
+            let Some(pid) = live_monitor_pid(&host, &fs, &run_dir).await? else {
+                return Ok(None);
+            };
+            // The network helper loses its frame channel with the operator.
+            if record.spec.network != NetworkMode::None || !record.spec.published_tcp.is_empty() {
+                return Ok(None);
+            }
+            // The jail supervisor owns its own sockets and control channel.
+            #[cfg(feature = "cli")]
+            if super::jailer::policy(&ctx, record.spec.firecracker_launch)?.is_some() {
+                return Ok(None);
+            }
+            #[cfg(not(feature = "cli"))]
+            if !record.spec.firecracker_launch.is_default() {
+                return Ok(None);
+            }
+            let uds = run_dir.join("v.sock");
+            let endpoint = SlaveEndpoint::FirecrackerVsock {
+                uds: uds.clone(),
+                port: SLAVE_VSOCK_PORT,
+            };
+            if record.endpoint.as_ref() != Some(&endpoint) {
+                return Ok(None);
+            }
+            let api_path = run_dir.join("fc.sock");
+            let limits = &record.spec.limits;
+            let Some(process) = host.processes.recover(
+                ctx.clone(),
+                pid,
+                &[&api_path, &uds],
+                limits.start_retry_backoff,
+            )?
+            else {
+                return Ok(None);
+            };
+            let api = (self.api_factory)(&ctx, &api_path, limits)?;
+            let timer = ctx
+                .require_env()
+                .ok()
+                .and_then(|env| env.timer())
+                .ok_or(SandboxError::HostNotConfigured)?;
+            let timeout = timer.sleep_until(ctx.clone(), ctx.clock().now() + limits.rpc_timeout);
+            let Either::Left((result, _)) = select(api.describe_instance(), timeout).await else {
+                return Ok(None);
+            };
+            let info = result?;
+            if !info.app_name.eq_ignore_ascii_case("firecracker")
+                || info.id != record.id.as_str()
+                || !matches!(info.state, InstanceInfoState::Running)
+                || process.try_wait()?.is_some()
+            {
+                return Ok(None);
+            }
+            let (image, fstype) = match &record.spec.rootfs {
+                RootFs::Ext4Image(path) => (path, FsType::Ext4),
+                RootFs::SquashfsImage(path) => (path, FsType::Squashfs),
+                _ => return Ok(None),
+            };
+            let mode = record.spec.root_mode;
+            let lock = if mode == RootMode::Writable {
+                let image = child_path(&fs, image.clone()).await?;
+                Some(writable_root_lock(&fs, &image).await?)
+            } else {
+                None
+            };
+            Ok(Some(Substrate {
+                endpoint,
+                root: RootSetup {
+                    source: RootSource::BlockDevice {
+                        device: ROOT_DEVICE.to_string(),
+                        fstype,
+                    },
+                    mode,
+                },
+                mounts: Vec::new(),
+                handle: Box::new(FcHandle::new(ctx, process, fs, run_dir, lock, None)),
+            }))
         })
     }
+}
+
+/// Only remove a dead monitor directory when neither socket remains.
+async fn live_monitor_pid(
+    host: &SandboxHost,
+    fs: &NativeFs,
+    run_dir: &Path,
+) -> SandboxResult<Option<u32>> {
+    let path = run_dir.join("pid");
+    let missing = |error: &VfsError| {
+        matches!(error, VfsError::NotFound { .. })
+            || matches!(error, VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound)
+    };
+    // Read one byte beyond the longest decimal process identifier.
+    let bytes = match fs
+        .read_file_prefix_async(path, u64::from(u32::MAX.ilog10()) + 2)
+        .await
+    {
+        Ok(bytes) => bytes,
+        Err(error) if missing(error.current_context()) => return Ok(None),
+        Err(error) => return Err(file_error("read Firecracker process identifier", error).into()),
+    };
+    let Some(pid) = std::str::from_utf8(&bytes)
+        .ok()
+        .and_then(|text| text.parse::<u32>().ok())
+        .filter(|pid| *pid != 0 && pid.to_string().as_bytes() == bytes)
+    else {
+        return Ok(None);
+    };
+    if host.processes.is_running(pid) {
+        return Ok(Some(pid));
+    }
+    for socket in ["fc.sock", "v.sock"] {
+        match fs.stat_path_async(run_dir.join(socket)).await {
+            Ok(_) => return Ok(None),
+            Err(error) if missing(error.current_context()) => {}
+            Err(error) => return Err(file_error("check Firecracker socket", error).into()),
+        }
+    }
+    fs.remove_directory_tree_async(run_dir.to_owned())
+        .await
+        .map_err(|error| file_error("remove dead Firecracker run directory", error))?;
+    Ok(None)
 }
 
 /// One step of the launch.

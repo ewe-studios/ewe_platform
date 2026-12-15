@@ -14,6 +14,13 @@ The GitHub release API creates an unpublished draft without creating a Git tag.
 The remote archive can be downloaded and hashed to verify the upload.
 Replace draft assets if their source revision changes before approval.
 
+## Offline version 6 catalog proof
+
+The focused release-tool fixture builds seven preset rows and checks the version 6 catalog offline.
+It uses fixture archives and digest-pinned image references. It proves catalog structure only.
+A manual `sandbox_only` run skips image staging and version 6 catalog generation.
+The release still needs owner-issued push-only registry access and a successful stable-tag workflow run.
+
 ## Linux Arm64 build environment
 
 Kiri runs Linux Arm64 containers and mounts the assigned worktree.

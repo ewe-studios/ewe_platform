@@ -1657,3 +1657,11 @@ The request backend refuses absent, empty, or invalid credentials before a key s
 A metadata source must be selected explicitly. A failed supplied source never selects metadata.
 
 [Issue 1484](https://github.com/ewe-studios/ewe_platform/issues/1484)
+
+### Accepted creation and response ownership
+
+The existing Create stream emits an accepted event before the guest becomes ready.
+The response still owns the preparation future.
+The entry Worker generates a new sandbox identifier for each request.
+Keep a durable, owner-scoped identity before notifying a caller of acceptance.
+A retry cannot use a fresh random identity as an operation key.

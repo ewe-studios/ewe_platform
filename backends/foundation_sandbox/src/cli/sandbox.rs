@@ -245,8 +245,8 @@ pub struct RunArgs {
     /// Where the control plane is.
     #[command(flatten)]
     pub connect: HostConnectArgs,
-    /// The program and its arguments, after `--`.
-    #[arg(last = true, required = true, num_args = 1..)]
+    /// The program and its arguments, after `--`. An imported local image can supply them.
+    #[arg(last = true, num_args = 1..)]
     pub program: Vec<String>,
 }
 
@@ -821,6 +821,11 @@ async fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
     let local = !args.connect.has_endpoint();
     #[cfg(feature = "deploy-cloudflare-cli")]
     let local = local || (args.connect.host.is_none() && args.connect.uses_named_route(&ctx));
+    let use_image_command = args.program.is_empty();
+    if use_image_command && (!local || (args.spec.image.is_none() && args.spec.image_key.is_none()))
+    {
+        return usage("run needs a program after -- or a local imported image");
+    }
     let provider = if local {
         match LocalSandboxCommandEnv::from_ctx(&ctx) {
             Ok(local) => local
@@ -846,12 +851,13 @@ async fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
         Ok(spec) => spec,
         Err(code) => return code,
     };
-    let stdin_piped = !std::io::stdin().is_terminal();
-    let mut command = Command::new(&args.program);
-    command.stdin = if stdin_piped {
-        StdinMode::Piped
-    } else {
+    if use_image_command && !matches!(spec.rootfs, RootFs::Image(_)) {
+        return usage("run needs a program after -- or a local imported image");
+    }
+    let stdin = if std::io::stdin().is_terminal() {
         StdinMode::Null
+    } else {
+        StdinMode::Piped
     };
     eprintln!("agent_sandbox: creating the sandbox");
     let run = match SandboxRun::create(provider.as_ref(), spec, print_create_progress).await {
@@ -859,18 +865,30 @@ async fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
         Err(error) => return failure(&error),
     };
     let signals = start_signal_task(&ctx);
-    let report = match run
-        .execute(command, async move |handle| {
-            run_events(ctx, handle, limits, signals, CommandScope::NewSandbox).await
-        })
-        .await
-    {
+    let drive = async move |handle| {
+        run_events(ctx, handle, limits, signals, CommandScope::NewSandbox).await
+    };
+    let result = if use_image_command {
+        run.execute_image(stdin, drive).await
+    } else {
+        let mut command = Command::new(args.program);
+        command.stdin = stdin;
+        run.execute(command, drive).await
+    };
+    let report = match result {
         Ok(report) => report,
         Err(error) => {
             if let Err(cleanup) = error.cleanup {
                 eprintln!("agent_sandbox: the sandbox kill failed: {cleanup}");
             }
-            return failure(&error.cause);
+            return match error.cause.current_context() {
+                SandboxError::InvalidSpec { field, reason }
+                    if use_image_command && field == "cmd" =>
+                {
+                    usage(reason)
+                }
+                _ => failure(&error.cause),
+            };
         }
     };
     match report.end {

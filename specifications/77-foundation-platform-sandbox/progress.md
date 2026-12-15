@@ -2323,3 +2323,63 @@ The archived guest proof on candidate `eb8ee827c` prints Alpine 3.22.8 without a
 The same run command code is present in both revisions.
 
 [Image guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) · [Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Local routing issue](https://github.com/ewe-studios/ewe_platform/issues/1572)
+
+## Firecracker recovery on 14 December 2026
+
+[Task 03](../../.workbenches/sandbox-agent-closure/tasks/03-operator-and-runtime/task.md#firecracker-recovery-checks-for-1580) updates the original feature 05 restart behavior.
+The driver returns a handle only for a verified surviving monitor.
+The Linux Arm64 run passes 33 driver tests and seven manager restore tests.
+A live guest restart with a published service remains open under #1580.
+
+## Cloudflare container classes, issue 952
+
+The deployment plan checks class names, application names and image pins before deployment.
+The library selects a configured control by its full image reference.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local checks.
+The stock Worker still exports one sandbox class. Hosted acceptance remains open.
+
+## Interactive terminals, issue 953
+
+The library streams terminal events through the execution handle.
+The session applies the disconnect policy only before exit.
+The macOS fixture passes. The stock Worker has no terminal provider.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md).
+
+## Private service access, issue 954
+
+The Access service route checks the saved owner and service port before it forwards the request.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.
+
+## Portable filesystem snapshots, issue 955
+
+The host can export a guest directory and restore the archive into a fresh guest. Runtime state remains unsupported.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.
+
+## Outbound destinations, issue 956
+
+The provider must enforce the configured policy or reject restricted networking. The stock provider rejects it before startup.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.
+
+## Private bucket backups, issue 957
+
+The private bucket adapter saves and restores directory backups. Direct bucket mounts remain unavailable.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the local results.
+
+## Shipped Worker class selection, issue 952
+
+The Worker selects two configured pinned images through one endpoint.
+The macOS fixture starts both Linux containers and verifies different replies and image digests.
+See [Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md) for the result.
+
+## Imported image run commands
+
+The local operator runs the stored command when the caller omits the program.
+An explicit program takes priority.
+The operator releases the guest when its image has no stored command.
+
+On Apple Silicon, the operator fixture passes three cases with the change.
+It checks an explicit override, a stored command, and cleanup when the command is missing.
+It also checks usage errors before guest creation for remote runs and runs without an image.
+The [unmodified master revision](https://github.com/ewe-studios/ewe_platform/commit/673cf2719caa51689373e2ee98d313f55695c64f) passes both earlier command-line cases.
+
+[Image import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) · [Issue #2287](https://github.com/ewe-studios/ewe_platform/issues/2287)

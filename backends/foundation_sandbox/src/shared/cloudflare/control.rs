@@ -720,7 +720,39 @@ impl DoControlPlane {
         Err(SandboxError::StreamLost.into())
     }
 
-    #[cfg(target_family = "wasm")]
+    /// Fetch the selected private service as a verified workload owner.
+    /// Read the owner and port from this object's storage. Never accept a caller port.
+    ///
+    /// # Errors
+    /// Reject absent or foreign identities before any container request.
+    /// Report missing services, invalid ports and provider errors.
+    pub async fn fetch_private_service(
+        &self,
+        caller: Option<&super::workload::WorkloadOwner>,
+        request: crate::shared::container::PortRequest,
+    ) -> SandboxResult<crate::shared::container::PortResponse> {
+        let caller = caller.ok_or(SandboxError::Unauthorized)?;
+        let host = &self.inner.host;
+        let slot = super::workload::WorkloadSlot::new(
+            Arc::clone(&host.storage),
+            Arc::clone(&host.alarm),
+            super::workload::CloudflareWorkloadLimits::default(),
+        );
+        if slot.bound_owner().await?.as_ref() != Some(caller) {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        let port = slot
+            .read_service_port()
+            .await?
+            .ok_or_else(|| SandboxError::NotFound {
+                what: "workload service".into(),
+            })?;
+        if port == 0 || port == host.config.slave_port {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        self.fetch_workload_port(port, request).await
+    }
+
     pub(crate) async fn fetch_workload_port(
         &self,
         port: u16,

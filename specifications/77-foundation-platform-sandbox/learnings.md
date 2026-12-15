@@ -3279,3 +3279,54 @@ The current image run requires an explicit program. The existing feature specifi
 the image manifest command when the caller omits the program.
 
 [Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Manifest command issue](https://github.com/ewe-studios/ewe_platform/issues/2287)
+
+## Firecracker recovery on 14 December 2026
+
+The original driver deletes the run directory before it checks the monitor.
+The saved process number alone can identify a different process after reuse.
+A Linux process descriptor keeps the selected process identity stable across later signals.
+Check the owner of both sockets and the running instance before the manager contacts the guest.
+The network helper loses its frame channel when the operator exits.
+Its published listeners close with that operator.
+
+## Cloudflare container classes, issue 952
+
+The native adapter kept the image digest. Wrangler discarded it and wrote only the repository or tag.
+Both adapters now use one function to format the reference.
+A Durable Object owns one container. Select an existing class control before startup.
+A digest identifies the manifest. A service reply checks which container receives the request.
+
+## Interactive terminals, issue 953
+
+Piped input alone cannot resize a terminal.
+A provider must support terminal allocation and resize before the session starts.
+Continuation must retain the input writer and event stream. Dropping the writer can close standard input.
+
+## Private service access, issue 954
+
+An initial restore can consume the fixture reply during a guest probe. Restore before creation as the Worker does.
+
+## Portable filesystem snapshots, issue 955
+
+The existing guest unpacker accepts streamed archive chunks. Its portable Unix reader also applies them to a test directory on macOS.
+
+## Outbound destinations, issue 956
+
+A provider must check the current policy before reattaching to an existing container. A startup check alone misses that path.
+
+## Private bucket backups, issue 957
+
+The first nested stream failed a Rust lifetime check. A single stream reads one bucket object at a time.
+A host needs the saved record to restore a backup after restart. Keep this record in trusted storage.
+
+## Route class selection in the Worker, issue 952
+
+Existing sandbox identifiers use a fixed format. Store the alternate class in the index to preserve that format.
+Docker saves compressed layers in some image archives. Compare each uncompressed layer digest with the image configuration.
+
+## Commands from imported images
+
+The local sandbox handle supplies its verified image manifest.
+Reuse that handle to resolve the command and stop the sandbox if the manifest has no command.
+Use one simulated guest per successful run in the command-line regression.
+This gives each assertion its own scripted exit and cleanup record.

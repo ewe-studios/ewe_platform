@@ -7,7 +7,6 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 description = "Build Linux disk images from ordered archive layers"
-publish = false
 
 [dependencies]
 blocking.workspace = true

@@ -35,6 +35,21 @@ For agent turns, use the [Cloudflare model demo](../../examples/cf-sandbox-demo/
 For separate custom workloads, use the [Cloudflare project example](../../examples/cf-sandbox-project/README.md).
 See the [Cloudflare acceptance record](README.md#cloudflare) for deployment and local test coverage.
 
+## Check two pinned container classes
+
+A class fixes the image that its containers run. A digest identifies the exact image manifest.
+Ask your Worker host administrator for the endpoint, both pinned image references and both expected service replies.
+The [Worker configuration guide](../../../../infrastructure/sandbox_worker/README.md#use-two-pinned-container-images) shows the required bindings.
+
+On your client, use the commands above for each image. Pass the same Worker endpoint and the class image reference to `--image`.
+Run the service check in each sandbox and compare its reply with the expected value.
+Stop both sandboxes with `ewe_sandbox stop` as shown above.
+
+The [local check](../../../../infrastructure/sandbox_worker/test/container-classes.mjs) needs Node.js, Wrangler, Kiri and a local Linux container image that contains the sandbox guest.
+From the repository root, set `EWE_WRANGLER_BIN` to Wrangler's entry file and `EWE_WORKER_MODULE_DIR` to the built Worker module directory.
+Set `EWE_CLASS_FIXTURE_BASE` to the local image tag. Set up [the Kiri client](../../../../docs/build-storage.md#local-mac-containers).
+Run `node infrastructure/sandbox_worker/test/container-classes.mjs`. The check uses two different manifests and reads each reply through the same Worker.
+
 ## Create progress and disconnects
 
 Create streams progress until the sandbox is ready.
@@ -79,3 +94,70 @@ The default placement deadline is ten minutes. The default polling interval is t
 A project can configure both values with `SandboxLimits::with_cloudflare_placement`.
 Placement logs report scheduling, starting, healthy, and failed instance counts.
 The guest boot timeout applies after placement.
+
+## Interactive terminals
+
+The stock Worker supports ordinary commands. Use the client commands above for that workflow.
+It has no pseudo-terminal (PTY) provider. The operator has no interactive terminal flag for this host.
+
+A custom host can supply a `TerminalProvider` to `TerminalSession::open`.
+Use a running container, a command, nonzero rows and columns, and a disconnect policy.
+Write input with `write`, change the dimensions with `resize`, and read `next_event` until exit.
+With `Terminate`, a disconnect ends the process. With `Continue`, the provider retains the process and streams.
+Release retained sessions on the provider when they finish. Stop the sandbox with the client command above.
+Without a provider, opening a terminal returns `UnsupportedCapability` for `pty` before the command starts.
+
+## Private services
+
+On the client, use a preview operator and an Access host that runs the [example program](how-to-deploy-a-remote-workload.md).
+The example registers the host as `edge` and deploys the service as `verified`.
+Sign in as the owner. Read the private service through the host.
+
+```sh
+ewe_sandbox deploy fetch --host edge --name verified /version
+```
+
+Expect `cloudflare-project-a-python`. The host selects the saved service port.
+An anonymous request or a different user cannot read the private reply.
+After the check, run `ewe_sandbox stop --host edge --name verified` as the owner.
+The local macOS check uses an in-memory service. It does not contact a hosted Worker.
+
+## Filesystem snapshots
+
+Use a preview library host with two sandbox handles. The source guest needs the tape archive utility (`tar`).
+The destination guest needs the unpack operation and permission to set file owners.
+Create an empty directory on the fresh guest first.
+Pause application writes while you export the source directory.
+On the host, pass the stream from `export_snapshot` with `SnapshotKind::Filesystem` to `restore_snapshot`.
+Wait for completion before you use the restored files. Discard a partial destination if the operation fails.
+Compare the files, owners, groups and permissions in the destination guest.
+Stop both disposable sandboxes with the client commands above.
+A runtime snapshot would also save running processes. The provider returns `UnsupportedCapability` for that request.
+The operator has no Cloudflare snapshot subcommand.
+
+## Outbound destinations
+
+A custom host needs a provider that intercepts all guest traffic and blocks direct internet access.
+Configure `CloudflareConfig::with_outbound` with the allowed secure origins.
+An origin includes the scheme, host and port. For example, `https://service.example` uses port 443.
+The default redirect budget is zero. Use `with_redirects` to permit checked redirects.
+The provider must disable automatic redirects and check every destination before sending the request.
+
+The stock Worker cannot enforce this policy. A request for restricted host networking returns `UnsupportedCapability` before startup.
+Keep networking disabled when the workload needs no outbound traffic.
+A failed capability check creates no container. Stop successful disposable runs with the client command above.
+
+## Bucket backups
+
+Use the filesystem snapshot prerequisites above. The Worker host needs a private Cloudflare R2 object bucket.
+Bind the bucket to the host only. Keep its credentials outside the guest.
+Wrap the binding in `WorkerBackupBucket` and pass it to `DirectoryBackup::save` with the verified owner and source handle.
+Save the returned `BackupRecord` in trusted host storage. Never accept a backup record from a client.
+After a restart, use `DirectoryBackup::reopen` with that record and the same bucket.
+
+Use `restore` with the verified owner, a fresh sandbox handle and an empty destination directory.
+Expect the same file contents, numeric owners and permissions. Another owner cannot restore or remove the backup.
+If the digest check fails, discard the partial destination.
+Use `remove` as the owner to delete the backup parts. Delete the saved record after successful cleanup.
+Stop disposable sandboxes with the client command above.
+The library supports object backups. The operator does not mount a bucket as a guest directory.

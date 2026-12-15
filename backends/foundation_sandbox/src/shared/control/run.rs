@@ -67,7 +67,32 @@ impl SandboxRun {
         command: Command,
         drive: impl AsyncFnOnce(ExecHandle) -> RunEnd<T>,
     ) -> Result<RunReport<T>, RunExecError> {
-        let handle = match self.0.exec(command).await {
+        self.execute_resolved(Ok(command), drive).await
+    }
+
+    #[cfg(feature = "cli")]
+    pub(crate) async fn execute_image<T>(
+        self,
+        stdin: crate::shared::command::StdinMode,
+        drive: impl AsyncFnOnce(ExecHandle) -> RunEnd<T>,
+    ) -> Result<RunReport<T>, RunExecError> {
+        let command = self.0.image_command().map(|mut command| {
+            command.stdin = stdin;
+            command
+        });
+        self.execute_resolved(command, drive).await
+    }
+
+    async fn execute_resolved<T>(
+        self,
+        command: SandboxResult<Command>,
+        drive: impl AsyncFnOnce(ExecHandle) -> RunEnd<T>,
+    ) -> Result<RunReport<T>, RunExecError> {
+        let opened = match command {
+            Ok(command) => self.0.exec(command).await,
+            Err(error) => Err(error),
+        };
+        let handle = match opened {
             Ok(handle) => handle,
             Err(cause) => {
                 return Err(RunExecError {

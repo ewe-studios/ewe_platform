@@ -1,0 +1,25 @@
+# Tower checks learnings
+
+The success line formatted fixed environment and secret names. The scanner flagged the flow as sensitive output, although it exposed no credential value.
+A fixed success message removes the formatting flow and avoids claiming that the secret value was displayed.
+Test the exact emitted message with a synthetic credential fixture. Do not access a real credential for this check.
+
+Two owner-approved requests were made. Wrangler 4.144.0 returned a generic validation or storage failure. Wrangler 4.170.0 matched the configured account and managed registry, but its JWT did not expose the `access` claim expected by the validator.
+The 4.170.0 response passed the basic future-expiry check, but its requested lifetime and permissions could not be verified.
+Neither request was confirmed stored. Either temporary credential may remain valid. No further request was made. Do not retry when validation or storage fails.
+Capture command output only in memory. Validate all fields before sending the JSON secret to GitHub through standard input.
+Test each parsing, validation, expiry, and storage failure path with synthetic values before the next owner-approved request.
+Cloudflare documents an opaque registry password. Its credential response does not document effective permissions or expiry.
+The registry uses a Basic challenge at `/v2/`. This check proves login only. It does not prove push-only scope.
+Use the requested permissions and lifetime in the API call, then apply a local deadline from request start.
+Reject a documented identity mismatch, malformed response, explicit conflicting permission or expiry, unexpected Basic challenge, failed login, or redirect.
+Disable proxies and redirects so the API token and registry login stay on their fixed endpoints.
+Check that the protected GitHub secret does not exist before requesting a credential. Send the new secret only through standard input.
+Do not retry after a provider response when validation or storage fails. A temporary credential may remain active.
+Test the complete success and failure paths with synthetic transport and credentials. Do not run live auth for these tests.
+The 18-test suite covers control characters in API tokens, malformed challenges, redirects, failed login, and secret-storage checks.
+
+One later approved registry request returned documented account and host fields. Basic login passed at the expected `/v2/` challenge.
+The request asked for push permission. The documented response does not prove effective permissions or exact expiry.
+The local deadline uses the requested 90-day duration. One staging push confirmed that this credential can push the selected image.
+Do not report this as independent proof that the credential has no other rights.

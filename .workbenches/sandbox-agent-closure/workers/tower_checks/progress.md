@@ -1,0 +1,41 @@
+# Tower checks progress
+
+## Credential issuer output finding
+
+The high-severity CodeQL finding in [PR #2321](https://github.com/ewe-studios/ewe_platform/pull/2321) concerns the success output in `ci/issue_cloudflare_registry_push_credential.py`.
+The output used formatting for fixed names. It did not contain credential data.
+The success message is now a fixed literal. A synthetic test checks the exact output.
+The credential fixture suite passes 18 tests, and `git diff --check` passes.
+No real credentials were read, issued, or stored.
+
+The fix is on branch `fix/2321-codeql-credential-output`, based on `2faf5aa01`.
+It awaits review and integration through PR #2321.
+
+## Protected registry credential setup
+
+Responsible worker: `tower_checks`.
+
+Two owner-approved issuance attempts were made. Wrangler 4.144.0 returned a generic validation or storage failure.
+Wrangler 4.170.0 used the configured account, `registry.cloudflare.com`, push-only scope, and 129600 requested minutes.
+Its response matched the configured account and registry host. Its password decoded as a JWT with a future integer expiry.
+The JWT did not provide a verifiable non-empty `access` claim. The check stopped before permission and requested-duration validation.
+Neither attempt was confirmed stored. The actual permission and expiry remain unknown for both. Either request may have created a temporary credential that remains valid.
+No further request was made. No credential value was printed or saved in a file. No other Cloudflare login or credential was accessed.
+
+The existing release issue [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076#issuecomment-7700646663) records the blocker.
+The provider documents only `account_id`, `registry_host`, `username`, and `password` in the credential response.
+The issuer now treats the password as opaque, records a conservative local deadline, and checks Basic login at the fixed registry root.
+The Basic login proves authentication only. It does not prove the granted permission or provider expiry.
+The synthetic suite passes 18 tests. It covers the API request, Basic login, validation, failure, and stdin-only storage path.
+No live credential or login was used during the synthetic tests.
+
+## One staging upload on 14 December 2026
+
+One later owner-approved request asked for push permission and 129600 minutes.
+The issuer checked the documented account and registry fields, then verified Basic login at the fixed registry root.
+This verified login only. The documented response does not prove effective permissions or provider expiry.
+The protected GitHub environment secret was stored successfully. Metadata was verified at 14:59:55 UTC.
+The local deadline is 14 March 2027. No secret value is recorded here.
+One local image push succeeded for `registry.cloudflare.com/88ed2dbb1a668225d78a1fac7fc34d40/agent-rpc-worker:staging-2321-570a25b7c9de-20261214`.
+The registry digest is `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
+No retry, stable release tag, hosted release, or Worker deployment ran.

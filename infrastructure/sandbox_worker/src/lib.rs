@@ -12,6 +12,7 @@
 mod access;
 #[cfg(feature = "agent")]
 mod agent_do;
+mod classes;
 mod index_do;
 mod sandbox_do;
 
@@ -48,7 +49,7 @@ pub use foundation_sandbox::cloudflare::{
     WorkerSandboxIndex, INDEX_BINDING, INDEX_PREFIX, LIST_PATH, SANDBOX_BINDING, SANDBOX_ID_HEADER,
 };
 pub use index_do::SandboxIndexDo;
-pub use sandbox_do::SandboxDo;
+pub use sandbox_do::{AlternateSandboxDo, SandboxDo};
 
 /// The binding of the agent instance Durable Object.
 pub const AGENT_BINDING: &str = "AGENT_RUNTIME";
@@ -239,31 +240,36 @@ async fn handle_authorized(
             forward(&env, INDEX_BINDING, "index", &request, &body, None).await
         }
         RouteTarget::NewSandbox => {
+            let binding = match classes::select(&env, &body) {
+                Ok(binding) => binding,
+                Err(error) => {
+                    return connect_error_response(&request, &body, error.current_context().clone())
+                }
+            };
             let id = SandboxId::generate(&ctx());
-            forward(
-                &env,
-                SANDBOX_BINDING,
-                id.as_str(),
-                &request,
-                &body,
-                Some(&id),
-            )
-            .await
+            if binding == classes::ALTERNATE_BINDING {
+                if let Err(error) = classes::reserve(&env, &id).await {
+                    return connect_error_response(
+                        &request,
+                        &body,
+                        error.current_context().clone(),
+                    );
+                }
+            }
+            forward(&env, binding, id.as_str(), &request, &body, Some(&id)).await
         }
         RouteTarget::WorkloadActivate(id)
         | RouteTarget::Sandbox(id)
         | RouteTarget::Container(id) => {
             // Step 5: forward and return the response as it is. A container
             // call reaches the same Durable Object as a scoped sandbox call.
-            let response = forward(
-                &env,
-                SANDBOX_BINDING,
-                id.as_str(),
-                &request,
-                &body,
-                Some(&id),
-            )
-            .await?;
+            let binding = match classes::binding(&env, &id).await {
+                Ok(binding) => binding,
+                Err(error) => {
+                    return connect_error_response(&request, &body, error.current_context().clone())
+                }
+            };
+            let response = forward(&env, binding, id.as_str(), &request, &body, Some(&id)).await?;
             if response.status_code() == 404 {
                 // A scoped call to a sandbox whose DO has no record removes the
                 // stale index entry (invariant I6).
@@ -353,7 +359,7 @@ async fn forward(
     body: &[u8],
     sandbox_id: Option<&SandboxId>,
 ) -> worker::Result<Response> {
-    let stub = if binding == SANDBOX_BINDING {
+    let stub = if matches!(binding, SANDBOX_BINDING | classes::ALTERNATE_BINDING) {
         foundation_sandbox::cloudflare::sandbox_object_stub(env, binding, name)?
     } else {
         env.durable_object(binding)?.get_by_name(name)?
