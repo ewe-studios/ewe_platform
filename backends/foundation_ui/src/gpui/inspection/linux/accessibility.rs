@@ -90,9 +90,10 @@ impl Accessibility {
         &self,
         window: &AccessibleProxy<'_>,
         request: &WindowRequest,
+        frame: ElementBounds,
     ) -> Result<BTreeMap<(String, ElementRole), ElementObservation>, BoxError> {
         let mut elements = BTreeMap::new();
-        if request.required.is_empty() && request.absent.is_empty() {
+        if request.required.is_empty() && request.absent.is_empty() && request.collect.is_empty() {
             return Ok(elements);
         }
         let selectors = request.required.iter().chain(&request.absent);
@@ -111,11 +112,26 @@ impl Accessibility {
                 Role::RadioButton => ElementRole::RadioButton,
                 _ => continue,
             };
-            if selectors
+            let exact = selectors
                 .clone()
-                .any(|selector| selector.id == id && selector.role == role)
-            {
+                .any(|selector| selector.id == id && selector.role == role);
+            let collected = request.collect.iter().any(|group| group.matches(&id, role));
+            if exact || collected {
                 let observed = element(self, &node, role).await?;
+                if !exact {
+                    let states = node.get_state().await?;
+                    if !states.contains(State::Showing)
+                        || !states.contains(State::Visible)
+                        || !observed.bounds.is_some_and(|rect| {
+                            rect.x < frame.width
+                                && rect.y < frame.height
+                                && rect.x + rect.width > 0.0
+                                && rect.y + rect.height > 0.0
+                        })
+                    {
+                        continue;
+                    }
+                }
                 if elements.insert((id.clone(), role), observed).is_some() {
                     return Err(format!("More than one element has identifier {id:?}").into());
                 }
@@ -137,24 +153,7 @@ impl Accessibility {
             if node.accessible_id().await? != id {
                 continue;
             }
-            let proxy = node.inner();
-            let interfaces = node.get_interfaces().await?;
-            if !interfaces.contains(Interface::Component) {
-                return Ok(None);
-            }
-            let source = ComponentProxy::builder(proxy.connection())
-                .destination(proxy.destination())?
-                .path(proxy.path())?
-                .cache_properties(CacheProperties::No)
-                .build()
-                .await?;
-            let (x, y, width, height) = source.get_extents(CoordType::Window).await?;
-            return Ok((width > 0 && height > 0).then_some(ElementBounds {
-                x: x.into(),
-                y: y.into(),
-                width: width.into(),
-                height: height.into(),
-            }));
+            return component_bounds(&node).await;
         }
         Ok(None)
     }
@@ -197,7 +196,6 @@ async fn element(
     node: &AccessibleProxy<'_>,
     role: ElementRole,
 ) -> Result<ElementObservation, BoxError> {
-    let proxy = node.inner();
     let interfaces = node.get_interfaces().await?;
     let mut text = if role == ElementRole::TextField {
         text_content(node).await?
@@ -227,23 +225,7 @@ async fn element(
     if role != ElementRole::TextField && text.is_empty() && interfaces.contains(Interface::Text) {
         text = text_content(node).await?;
     }
-    let bounds = if interfaces.contains(Interface::Component) {
-        let source = ComponentProxy::builder(proxy.connection())
-            .destination(proxy.destination())?
-            .path(proxy.path())?
-            .cache_properties(CacheProperties::No)
-            .build()
-            .await?;
-        let (x, y, width, height) = source.get_extents(CoordType::Window).await?;
-        (width > 0 && height > 0).then_some(ElementBounds {
-            x: x.into(),
-            y: y.into(),
-            width: width.into(),
-            height: height.into(),
-        })
-    } else {
-        None
-    };
+    let bounds = component_bounds(node).await?;
     let states = node.get_state().await?;
     let state = if matches!(role, ElementRole::Checkbox | ElementRole::RadioButton) {
         Some(if states.contains(State::Indeterminate) {
@@ -257,12 +239,33 @@ async fn element(
         None
     };
     Ok(ElementObservation {
+        role: Some(role),
         text,
         bounds,
         border: None,
         state,
         enabled: Some(states.contains(State::Enabled)),
     })
+}
+
+async fn component_bounds(node: &AccessibleProxy<'_>) -> Result<Option<ElementBounds>, BoxError> {
+    let proxy = node.inner();
+    if !node.get_interfaces().await?.contains(Interface::Component) {
+        return Ok(None);
+    }
+    let source = ComponentProxy::builder(proxy.connection())
+        .destination(proxy.destination())?
+        .path(proxy.path())?
+        .cache_properties(CacheProperties::No)
+        .build()
+        .await?;
+    let (x, y, width, height) = source.get_extents(CoordType::Window).await?;
+    Ok((width > 0 && height > 0).then_some(ElementBounds {
+        x: x.into(),
+        y: y.into(),
+        width: width.into(),
+        height: height.into(),
+    }))
 }
 
 async fn text_content(node: &AccessibleProxy<'_>) -> Result<String, BoxError> {

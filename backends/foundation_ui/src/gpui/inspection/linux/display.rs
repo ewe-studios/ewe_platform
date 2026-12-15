@@ -1,5 +1,6 @@
 use std::{env, ffi::OsStr, io, time::Duration};
 
+use super::ElementBounds;
 use async_io::Timer;
 use async_process::Command;
 use serde::Deserialize;
@@ -15,6 +16,7 @@ pub(super) struct Window {
     pub title: String,
     pub region: Option<String>,
     pub focused: bool,
+    pub bounds: ElementBounds,
 }
 
 impl Display {
@@ -189,8 +191,31 @@ async fn x11_windows(pid: u32, timeout: Duration) -> io::Result<Vec<Window>> {
             .and_then(|value| value.strip_prefix('"')?.strip_suffix('"'))
             .unwrap_or_default()
             .to_owned();
+        let geometry = tool(
+            "xdotool",
+            ["getwindowgeometry", "--shell", address],
+            timeout,
+        )
+        .await?;
+        let geometry = std::str::from_utf8(&geometry)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        let dimension = |key: &str| {
+            geometry
+                .lines()
+                .find_map(|line| line.strip_prefix(key))
+                .and_then(|value| value.parse::<u32>().ok())
+                .filter(|value| *value > 0)
+                .map(f64::from)
+                .ok_or_else(|| io::Error::other(format!("Invalid {key} for X11 window {address}")))
+        };
         windows.push(Window {
             id,
+            bounds: ElementBounds {
+                x: 0.0,
+                y: 0.0,
+                width: dimension("WIDTH=")?,
+                height: dimension("HEIGHT=")?,
+            },
             title,
             region: None,
             focused: true,
@@ -247,6 +272,12 @@ fn sway_windows(root: SwayNode, pid: u32) -> Vec<Window> {
             let y = node.rect.y + client.y;
             windows.push(Window {
                 id: node.id,
+                bounds: ElementBounds {
+                    x: 0.0,
+                    y: 0.0,
+                    width: client.width as f64,
+                    height: client.height as f64,
+                },
                 title: node.name.unwrap_or_default(),
                 region: Some(format!("{x},{y} {}x{}", client.width, client.height)),
                 focused: node.focused,

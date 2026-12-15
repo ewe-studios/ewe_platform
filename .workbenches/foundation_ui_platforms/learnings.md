@@ -1,5 +1,10 @@
 # Findings
 
+## Window bounds
+
+The Linux accessibility root can omit its dimensions. The window manager supplies client dimensions.
+Use one coordinate system for the target and the window. A positive rectangle alone can describe an offscreen element.
+
 ## Desktop route verification
 
 A search field can display the final text while the gallery keeps the old list.

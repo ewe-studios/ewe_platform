@@ -132,3 +132,7 @@ The owner uses Kit captures as the visual standard. Remove 632 Foundation screen
 ## 21 · active
 
 The owner approves the component plans and implementation on 15 December 2026. Five workers correct the desktop observer, isolated jobs, collection evidence, Select and Alert and Tag checks. Finish the test review before component implementation.
+
+## 22 · active
+
+The shared observer supports Select and Tag evidence. Linux reports client geometry. The four integrated route probes pass. Continue the component checks and the existing test inventory.

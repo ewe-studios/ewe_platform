@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 130,
+  "revision": 132,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1020,9 +1020,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Collect complete desktop test observations across native hosts.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1080,7 +1080,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 21,
+    "revision": 22,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1115,9 +1115,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 51,
-    "last_event": 20,
-    "reviewed_through": 20,
+    "sequence": 52,
+    "last_event": 21,
+    "reviewed_through": 21,
     "remaining_work": "ready",
     "events": []
   }

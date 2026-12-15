@@ -1,5 +1,12 @@
 # Progress
 
+## Desktop observations
+
+The native inspection interface returns all visible matches by name prefix and role.
+A desktop test can read the selected state, disabled state and client bounds.
+Six inspection tests pass on macOS. Linux opens Alert and Button in both modes with the updated driver.
+The Windows observer still needs native execution. The route checks do not establish component behavior.
+
 ## Implementation approval on 15 December 2026
 
 The owner approves the component plans at `6f5ccc749`. The agreed order starts with existing test corrections.
