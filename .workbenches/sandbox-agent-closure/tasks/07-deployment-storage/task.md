@@ -202,3 +202,12 @@ All 131 local Cloudflare tests pass on the Mac. Nine check the sandbox storage p
 Five agent storage tests and both local Worker fixtures pass. Live provider checks remain open.
 Dark Tower tests the native code at `e71e2848d`. Linux passes 20 database tests, two storage tests and 23 sandbox tests.
 Windows passes both shared storage tests. Repeated compilations on both systems confirm cache hits.
+
+## Worker read verification on 16 December 2026
+
+The [Worker tests](../../../../backends/foundation_db/integration/wasm_cf/tests/wasm_cf.rs) measure bytes that the source emits before the consumer accepts them.
+Both direct and wrapped reads use six chunks of 16 bytes each.
+At most 32 bytes remain outstanding at the peak. At most 16 bytes remain outstanding after each read.
+The source receives no more requests while the consumer waits.
+A separate test rejects the next read after the first chunk. Both paths report one backend error and end the stream.
+All 15 local Workerd tests pass on Apple Silicon with the repository template.

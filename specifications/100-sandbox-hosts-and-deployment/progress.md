@@ -2610,3 +2610,10 @@ The earlier temporary router mapping is released. There is no active endpoint re
 A repeat needs an approved inbound User Datagram Protocol (UDP) route and a client on an independent network.
 Confirm receipt at the Tower listener and an authenticated List from a fresh client process.
 The owner defers the offsite repeat while the other native checks finish.
+
+## Worker read verification on 16 December 2026
+
+All 15 local Workerd tests pass on Apple Silicon for [#2474](https://github.com/ewe-studios/ewe_platform/issues/2474).
+Direct and wrapped reads keep at most two chunks outstanding. Both report a source error once and stop.
+The local run uses the current Worker template with the WebAssembly test output.
+[Issue #2514](https://github.com/ewe-studios/ewe_platform/issues/2514) tracks the stale path in the cached test runner.

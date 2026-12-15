@@ -22,7 +22,8 @@ use std::task::Poll;
 use foundation_db::traits::{BlobPutCondition, BlobRange, BlobStream};
 use foundation_db::{
     BlobStore, CfD1R2DocumentStore, D1WasmStorage, DataValue, DocumentStore, KVWasmStorage,
-    KeyValueStore, QueryStore, R2Bucket, R2WasmStorage, StorageBackend, StorageProvider,
+    KeyValueStore, QueryStore, R2Bucket, R2WasmStorage, StorageBackend, StorageError,
+    StorageProvider,
 };
 use foundation_db_wasm_cf_tests::{d1, kv, r2};
 use futures_lite::StreamExt;
@@ -63,25 +64,45 @@ async fn collect_blob_keys(store: &R2WasmStorage, prefix: &str) -> Vec<String> {
     keys
 }
 
+struct PendingPull {
+    resolve: js_sys::Function,
+    reject: js_sys::Function,
+}
+
+#[derive(Default)]
+struct BodyMetrics {
+    pulls: Cell<u32>,
+    emitted_bytes: Cell<usize>,
+    consumed_bytes: Cell<usize>,
+    peak_in_flight_bytes: Cell<usize>,
+}
+
 struct BodyProbe {
     stream: ReadableStream,
-    pulls: Rc<Cell<u32>>,
+    metrics: Rc<BodyMetrics>,
+    pending_pull: Rc<RefCell<Option<PendingPull>>>,
     cancelled: Rc<Cell<bool>>,
 }
 
 fn stalled_body(chunks: Vec<Vec<u8>>) -> BodyProbe {
     let chunks = Rc::new(RefCell::new(VecDeque::from(chunks)));
-    let pending_pull = Rc::new(RefCell::new(None::<js_sys::Function>));
-    let pulls = Rc::new(Cell::new(0_u32));
+    let pending_pull = Rc::new(RefCell::new(None::<PendingPull>));
+    let metrics = Rc::new(BodyMetrics::default());
     let cancelled = Rc::new(Cell::new(false));
 
     let pull = {
         let chunks = Rc::clone(&chunks);
         let pending_pull = Rc::clone(&pending_pull);
-        let pulls = Rc::clone(&pulls);
+        let metrics = Rc::clone(&metrics);
         Closure::<dyn FnMut(JsValue) -> Promise>::new(move |controller: JsValue| {
-            pulls.set(pulls.get() + 1);
+            metrics.pulls.set(metrics.pulls.get() + 1);
             if let Some(bytes) = chunks.borrow_mut().pop_front() {
+                let emitted_bytes = metrics.emitted_bytes.get() + bytes.len();
+                metrics.emitted_bytes.set(emitted_bytes);
+                let in_flight_bytes = emitted_bytes - metrics.consumed_bytes.get();
+                metrics
+                    .peak_in_flight_bytes
+                    .set(metrics.peak_in_flight_bytes.get().max(in_flight_bytes));
                 let controller: web_sys::ReadableStreamDefaultController =
                     controller.unchecked_into();
                 let bytes = Uint8Array::from(bytes.as_slice());
@@ -90,8 +111,8 @@ fn stalled_body(chunks: Vec<Vec<u8>>) -> BodyProbe {
                     .expect("enqueue test chunk");
                 return Promise::resolve(&JsValue::UNDEFINED);
             }
-            Promise::new(&mut |resolve, _reject| {
-                *pending_pull.borrow_mut() = Some(resolve);
+            Promise::new(&mut |resolve, reject| {
+                *pending_pull.borrow_mut() = Some(PendingPull { resolve, reject });
             })
         })
     };
@@ -100,8 +121,10 @@ fn stalled_body(chunks: Vec<Vec<u8>>) -> BodyProbe {
         let cancelled = Rc::clone(&cancelled);
         Closure::<dyn FnMut(JsValue)>::new(move |_reason| {
             cancelled.set(true);
-            if let Some(resolve) = pending_pull.borrow_mut().take() {
-                let _ = resolve.call0(&JsValue::UNDEFINED);
+            if let Some(pull) = pending_pull.borrow_mut().take() {
+                pull.resolve
+                    .call0(&JsValue::UNDEFINED)
+                    .expect("resolve cancelled pull");
             }
         })
     };
@@ -112,7 +135,8 @@ fn stalled_body(chunks: Vec<Vec<u8>>) -> BodyProbe {
     let stream = ReadableStream::new_with_underlying_source(&source).expect("test body stream");
     BodyProbe {
         stream,
-        pulls,
+        metrics,
+        pending_pull,
         cancelled,
     }
 }
@@ -314,7 +338,7 @@ async fn worker_r2_body_stream_returns_chunks_and_cancels_a_stalled_tail() {
         b"first chunk"
     );
     assert!(
-        probe.pulls.get() >= 1,
+        probe.metrics.pulls.get() >= 1,
         "the reader requests the first chunk"
     );
     poll_one_read_pending(&mut body).await;
@@ -325,6 +349,124 @@ async fn worker_r2_body_stream_returns_chunks_and_cancels_a_stalled_tail() {
         probe.cancelled.get(),
         "dropping the stream cancels the source"
     );
+}
+
+async fn check_stalled_consumer(store: &dyn BlobStore, probe: &BodyProbe, chunks: &[Vec<u8>]) {
+    let mut body = store.get_blob_stream("object").await.expect("stream body");
+    let chunk_bytes = chunks[0].len();
+    let total_bytes = chunk_bytes * chunks.len();
+
+    for (index, expected) in chunks.iter().enumerate() {
+        let chunk = body.next().await.expect("next item").expect("body chunk");
+        assert_eq!(&chunk, expected);
+        probe.metrics.consumed_bytes.set((index + 1) * chunk_bytes);
+
+        // The JavaScript stream can queue one chunk before the caller polls again.
+        yield_to_worker_loop().await;
+        let pulls = probe.metrics.pulls.get();
+        for _ in 0..4 {
+            yield_to_worker_loop().await;
+            assert_eq!(
+                probe.metrics.pulls.get(),
+                pulls,
+                "no reads during the stall"
+            );
+        }
+        assert!(
+            usize::try_from(pulls).unwrap() <= index + 2,
+            "the source pulls at most one chunk ahead of the caller"
+        );
+        assert!(
+            probe.metrics.emitted_bytes.get() - probe.metrics.consumed_bytes.get() <= chunk_bytes,
+            "at most one chunk remains in flight after the caller consumes a chunk"
+        );
+    }
+
+    let peak = probe.metrics.peak_in_flight_bytes.get();
+    assert_eq!(probe.metrics.emitted_bytes.get(), total_bytes);
+    assert!((chunk_bytes..=2 * chunk_bytes).contains(&peak));
+    assert!(
+        peak < total_bytes,
+        "the source never has a whole body in flight"
+    );
+    drop(body);
+    yield_to_worker_loop().await;
+    assert!(probe.cancelled.get(), "drop cancels the stalled tail");
+}
+
+async fn check_rejected_source(store: &dyn BlobStore, probe: &BodyProbe) {
+    let mut body = store.get_blob_stream("object").await.expect("stream body");
+    assert_eq!(
+        body.next().await.expect("first item").expect("first chunk"),
+        b"first chunk"
+    );
+    poll_one_read_pending(&mut body).await;
+    yield_to_worker_loop().await;
+    probe
+        .pending_pull
+        .borrow_mut()
+        .take()
+        .expect("pending source pull")
+        .reject
+        .call1(
+            &JsValue::UNDEFINED,
+            &JsValue::from_str("test source rejected"),
+        )
+        .expect("reject the source pull");
+
+    let error = body
+        .next()
+        .await
+        .expect("terminal error")
+        .expect_err("source read fails");
+    let StorageError::Backend(message) = error else {
+        panic!("expected a backend error, got {error:?}");
+    };
+    assert!(message.contains("R2 body read failed"));
+    assert!(message.contains("test source rejected"));
+    let pulls = probe.metrics.pulls.get();
+    assert!(body.next().await.is_none(), "the error ends the stream");
+    yield_to_worker_loop().await;
+    assert_eq!(
+        probe.metrics.pulls.get(),
+        pulls,
+        "no retry after the terminal error"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn worker_r2_direct_and_wrapped_reads_stay_bounded_during_consumer_stalls() {
+    let chunks: Vec<_> = (0_u8..6).map(|index| vec![index; 16]).collect();
+    let direct = stalled_body(chunks.clone());
+    let storage = R2WasmStorage::new(bucket_for_body(direct.stream.clone()), "bounded-read")
+        .with_max_read_chunk_bytes(16)
+        .with_max_read_body_bytes(96);
+    check_stalled_consumer(&storage, &direct, &chunks).await;
+
+    let wrapped = stalled_body(chunks.clone());
+    let provider = StorageProvider::new(StorageBackend::R2Wasm {
+        bucket: bucket_for_body(wrapped.stream.clone()),
+        prefix: "bounded-read".to_string(),
+    })
+    .await
+    .expect("R2 provider");
+    check_stalled_consumer(&provider, &wrapped, &chunks).await;
+}
+
+#[wasm_bindgen_test]
+async fn worker_r2_direct_and_wrapped_reads_preserve_terminal_source_errors() {
+    let direct = stalled_body(vec![b"first chunk".to_vec()]);
+    let storage = R2WasmStorage::new(bucket_for_body(direct.stream.clone()), "reject-read");
+    check_rejected_source(&storage, &direct).await;
+
+    let wrapped = stalled_body(vec![b"first chunk".to_vec()]);
+    let provider = StorageProvider::new(StorageBackend::R2Wasm {
+        bucket: bucket_for_body(wrapped.stream.clone()),
+        prefix: "reject-read".to_string(),
+    })
+    .await
+    .expect("R2 provider");
+    check_rejected_source(&provider, &wrapped).await;
 }
 
 #[wasm_bindgen_test]

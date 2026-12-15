@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 198,
+  "revision": 200,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -929,9 +929,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify peak bytes, stalled reads and source errors for direct and wrapped Worker downloads on macOS under Task 07.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-workstream",
@@ -958,10 +958,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 67,
-    "last_event": 33,
-    "reviewed_through": 33,
-    "remaining_work": "blocked",
+    "sequence": 68,
+    "last_event": 34,
+    "reviewed_through": 34,
+    "remaining_work": "ready",
     "events": []
   },
   "main_agent": {
@@ -971,7 +971,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 30,
+    "revision": 31,
     "resume_required": true,
     "pending": false,
     "history": [
