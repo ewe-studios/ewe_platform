@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 322,
+  "revision": 330,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -2354,9 +2354,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify Calendar outcomes, retire eleven settings forms cases after parity, and repair the historic weekday link under issue 2535.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -2434,6 +2434,64 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "sidebar_examples": {
+      "name": "sidebar_examples",
+      "record": "workers/sidebar_examples.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate eight Sidebar cases into shared scenarios and desktop renderer checks for issue 2510. Preserve route and focus across placement changes.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/sidebar_examples",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "sidebar_verify": {
+      "name": "sidebar_verify",
+      "record": "workers/sidebar_verify.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify Sidebar replacements and controlled faults. Retire the eight original cases after parity under issue 2510.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/sidebar_verify",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -2443,7 +2501,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 63,
+    "revision": 65,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -2478,9 +2536,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 148,
-    "last_event": 70,
-    "reviewed_through": 70,
+    "sequence": 152,
+    "last_event": 72,
+    "reviewed_through": 72,
     "remaining_work": "ready",
     "events": []
   }

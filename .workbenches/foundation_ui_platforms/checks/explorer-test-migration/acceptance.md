@@ -74,6 +74,13 @@ Each mode runs 63 cases. The [Tree migration record](tree.md) maps the cases to 
 
 [Tree scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs
 
+## Simulated desktop Calendar cases
+
+The [Calendar scenarios] check date selection and rejection, month movement, picker focus, independent examples, reset and Back.
+Each mode runs 57 cases. The [Calendar migration record](calendar.md) maps the cases to the original checks.
+
+[Calendar scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/calendar/spec.rs
+
 ## Simulated desktop detail cases
 
 Each scenario runs at 1320 and 640 pixels in both Local and in-process Server modes.

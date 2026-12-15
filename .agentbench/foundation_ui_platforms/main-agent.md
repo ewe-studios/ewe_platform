@@ -300,3 +300,11 @@ The Popover mapping preserves the historical checks. Verify the cases after Tree
 ## 63 · active
 
 The Tree suite and collection viewport check pass after retirement. Continue Calendar and Popover. There are 132 original tests left.
+
+## 64 · active
+
+Sidebar passes static checks. Continue Calendar and Popover before Sidebar runtime verification.
+
+## 65 · active
+
+Calendar preserves the original cases and historical evidence. The inventory has 121 tests left. Continue with Popover and Sidebar.

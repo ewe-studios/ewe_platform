@@ -679,3 +679,11 @@ The [Tree checks](checks/explorer-test-migration/tree.md) cover selection, menu 
 All 143 tests pass together on Mac. The tests detect 128 incorrect shared observations and 12 incorrect renderer observations.
 All 132 replacements and the separate collection viewport check pass after removal of the 11 originals.
 The desktop runner lists 1,454 tests. The inventory has 132 original tests left, including 81 mixed cases.
+
+## Calendar dates and navigation
+
+The [Calendar migration](checks/explorer-test-migration/calendar.md) replaces 11 original tests with 57 shared scenarios and five renderer checks.
+All 130 tests pass together on Mac. The replacements detect 128 incorrect observations.
+All 119 replacements pass after removal of the originals. The desktop runner lists 1,562 tests.
+The inventory has 121 original tests left. Of these, 73 combine user outcomes and integration checks.
+The [weekday evidence correction](https://github.com/ewe-studios/ewe_platform/issues/2535) changes only the source link in Story 37.

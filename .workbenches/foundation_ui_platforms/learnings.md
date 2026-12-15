@@ -540,3 +540,9 @@ The renderer checks the accessible selection for the dates in the open calendar.
 A menu can open correctly the first time and keep state from an earlier command when it opens again.
 The shared setup checks the target and the closed Copy submenu after each reopen.
 The renderer checks the accessible roles after the same commands.
+
+## Keep the date and the event count distinct
+
+An unchanged date alone cannot prove that a disabled day emits no change event.
+The migrated tests preserve their original dates. The specific 4 March example and the event count need separate evidence.
+The Calendar weekday link now uses the revision that contains the original test at the recorded line.

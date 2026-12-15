@@ -13,6 +13,10 @@ mod button;
 #[path = "../integration/panels/button_simulated_desktop.rs"]
 mod button_integration;
 mod button_variants;
+#[path = "../acceptance/controls/calendar/mod.rs"]
+mod calendar;
+#[path = "../integration/panels/calendar_simulated_desktop.rs"]
+mod calendar_integration;
 #[path = "../infra/chart_desktop.rs"]
 mod chart_desktop;
 mod chart_review;
@@ -78,6 +82,8 @@ mod simulated_avatar;
 mod simulated_badge;
 #[path = "../infra/simulated_button.rs"]
 mod simulated_button;
+#[path = "../infra/simulated_calendar.rs"]
+mod simulated_calendar;
 #[path = "../infra/simulated_checkbox.rs"]
 mod simulated_checkbox;
 #[path = "../infra/simulated_date_picker.rs"]
