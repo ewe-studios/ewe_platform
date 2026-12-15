@@ -1,5 +1,20 @@
 # Progress
 
+## Native Sandbox store verification
+
+The [Task 07 manager](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#native-sandbox-adapter) uses the personal identity from `aff6d03ba` and the storage contract from `f49045279`.
+All six project deployment tests pass on Apple Silicon macOS.
+The complete file registry profile passes all 49 tests. Strict Clippy passes on all targets with dependencies excluded.
+Three new cases exercise restart, unauthorized selection and missing or exchanged halves.
+The tests recreate each manager against persistent files on disk.
+Locked metadata passes for the linked Firecracker host, Worker, sandbox example and agent example.
+The identity worker owns the personal provisioning call after the account check.
+Hosted access and live control-plane recovery remain separate checks.
+
+```sh
+mise exec -- cargo test --locked --offline -p foundation_sandbox --profile uat --no-default-features --features deployment-registry-files --test mod -- project_deploy:: --test-threads=1
+```
+
 ## Storage contract implementation
 
 The new `foundation_storage` package exports `DeploymentStore` and `DeploymentStoreProvider`.

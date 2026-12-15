@@ -1,5 +1,14 @@
 # Design evidence
 
+## Native storage bindings
+
+One directory name cannot detect an exchanged repository or filesystem.
+Each half carries a private marker with its role, project, half name and complete versioned identity digest.
+A new manager compares both markers before it releases either handle.
+It reads only the expected marker length and rejects a different size.
+Provisioning stages both halves under one lock and publishes them with one rename.
+Reopening never creates a missing half or repairs a revoked marker.
+
 ## Store pairing checks
 
 A shared Rust key type cannot prove that two handles belong to the same key value.
