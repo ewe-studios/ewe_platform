@@ -9,7 +9,6 @@ use crate::bootstrap;
 use crate::config::{GuestOs, get_profile};
 use crate::state;
 use crate::winrm::WinRM;
-use crate::winrm::elevated::ProgressCallback;
 use foundation_context::Ctx;
 
 type BoxedError = Box<dyn std::error::Error + Send + Sync>;
@@ -17,15 +16,17 @@ type BoxedError = Box<dyn std::error::Error + Send + Sync>;
 pub fn cmd_debloat(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), BoxedError> {
     let name = args.get_one::<String>("profile").unwrap();
     let profile = get_profile(name)
-        .map(|p| p.clone())
+        .cloned()
         .map_err(|e| format!("Unknown profile '{name}': {e}"))?;
 
     if profile.os != GuestOs::Windows {
-        return Err(format!("Debloat is only supported on Windows VMs").into());
+        return Err("Debloat is only supported on Windows VMs"
+            .to_string()
+            .into());
     }
 
     // Ensure VM is running
-    if !state::is_running(&profile.name) {
+    if !state::is_running(profile.name) {
         return Err(format!(
             "VM '{}' is not running. Start it first with `testbed start`",
             profile.name
@@ -33,7 +34,7 @@ pub fn cmd_debloat(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), Boxe
         .into());
     }
 
-    let vm_state = state::load(&profile.name).expect("is_running returned true but load failed");
+    let vm_state = state::load(profile.name).expect("is_running returned true but load failed");
 
     let winrm_port = vm_state
         .winrm_port
@@ -49,8 +50,8 @@ pub fn cmd_debloat(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), Boxe
         let w = WinRM::new(
             "127.0.0.1",
             winrm_port,
-            &profile.user,
-            &profile.pass,
+            profile.user,
+            profile.pass,
             ctx.clone(),
         );
         if w.ping() {
@@ -59,10 +60,6 @@ pub fn cmd_debloat(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), Boxe
         std::thread::sleep(Duration::from_secs(2));
     };
     eprintln!("  WinRM connected");
-
-    let _progress: ProgressCallback<'_> = Some(&|msg: &str| {
-        eprintln!("  {msg}");
-    });
 
     eprintln!("  Running debloat (this may take several minutes)...");
     bootstrap::windows::debloat_windows(&winrm).map_err(|e| format!("Debloat failed: {e}"))?;

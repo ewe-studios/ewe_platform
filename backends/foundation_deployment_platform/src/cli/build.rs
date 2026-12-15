@@ -19,7 +19,7 @@ type BoxedError = Box<dyn std::error::Error + Send + Sync>;
 
 fn resolve_profile(name: &str) -> std::result::Result<crate::config::VmProfile, BoxedError> {
     get_profile(name)
-        .map(|p| p.clone())
+        .cloned()
         .map_err(|e| Box::new(e) as BoxedError)
 }
 
@@ -45,9 +45,8 @@ fn ensure_vm_running(
     ctx: &Ctx,
 ) -> Result<ResolvedPorts, BoxedError> {
     // Check if there's existing state with a live PID
-    if state::is_running(&profile.name) {
-        let vm_state =
-            state::load(&profile.name).expect("is_running returned true but load failed");
+    if state::is_running(profile.name) {
+        let vm_state = state::load(profile.name).expect("is_running returned true but load failed");
         eprintln!(
             "  VM '{}' already running (PID {:?})",
             profile.name, vm_state.pid
@@ -89,14 +88,14 @@ fn ensure_bootstrapped(
 
     eprintln!("  Bootstrapping VM...");
     let logger = Arc::new(
-        BootstrapLogger::new(&profile.name, ctx)
+        BootstrapLogger::new(profile.name, ctx)
             .map_err(|e| format!("Failed to create bootstrap logger: {e}"))?,
     );
 
     match profile.os {
         GuestOs::Linux | GuestOs::MacOS => {
             let mut session =
-                crate::ssh::connect_from_port(ports.ssh_port, &profile.user, profile.os)
+                crate::ssh::connect_from_port(ports.ssh_port, profile.user, profile.os)
                     .map_err(|e| format!("SSH connection failed: {e}"))?;
             crate::bootstrap::bootstrap(profile, &mut session, &logger, None)?;
         }
@@ -106,7 +105,7 @@ fn ensure_bootstrapped(
     }
 
     // Update state to mark as bootstrapped
-    if let Ok(mut state) = state::load(&profile.name) {
+    if let Ok(mut state) = state::load(profile.name) {
         state.bootstrapped = true;
         let _ = state::save(&state);
     }
@@ -115,7 +114,7 @@ fn ensure_bootstrapped(
     Ok(())
 }
 
-/// Bootstrap Windows VM (WinRM phase + SSH phase).
+/// Bootstrap Windows VM (`WinRM` phase + SSH phase).
 fn bootstrap_windows(
     profile: &crate::config::VmProfile,
     logger: &BootstrapLogger,
@@ -132,7 +131,7 @@ fn bootstrap_windows(
     let timeout = Duration::from_secs(300);
     loop {
         if logger.clock().now().duration_since(start) > timeout {
-            return Err(format!("Timed out waiting for WinRM after {:?}", timeout).into());
+            return Err(format!("Timed out waiting for WinRM after {timeout:?}").into());
         }
         let winrm = WinRM::new(
             "127.0.0.1",
@@ -156,7 +155,7 @@ fn bootstrap_windows(
         logger.ctx().clone(),
     );
     let progress_cb: ProgressCallback<'_> = Some(&|msg: &str| {
-        eprintln!("    {}", msg);
+        eprintln!("    {msg}");
     });
 
     // Phase 1: WinRM
@@ -170,7 +169,7 @@ fn bootstrap_windows(
         if logger.clock().now().duration_since(start) > timeout {
             return Err("Timed out waiting for SSH".into());
         }
-        if crate::ssh::connect_from_port(ports.ssh_port, &profile.user, profile.os).is_ok() {
+        if crate::ssh::connect_from_port(ports.ssh_port, profile.user, profile.os).is_ok() {
             break;
         }
         std::thread::sleep(Duration::from_secs(5));
@@ -178,7 +177,7 @@ fn bootstrap_windows(
     eprintln!("  SSH ready");
 
     // Phase 2: SSH
-    let mut session = crate::ssh::connect_from_port(ports.ssh_port, &profile.user, profile.os)
+    let mut session = crate::ssh::connect_from_port(ports.ssh_port, profile.user, profile.os)
         .map_err(|e| format!("SSH connection failed: {e}"))?;
     crate::bootstrap::windows::bootstrap_windows_ssh_phase(
         profile,
@@ -228,7 +227,7 @@ pub fn cmd_build(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), BoxedE
 
     // Connect via SSH
     eprintln!("Connecting to VM via SSH...");
-    let mut session = crate::ssh::connect_from_port(ports.ssh_port, &profile.user, profile.os)
+    let mut session = crate::ssh::connect_from_port(ports.ssh_port, profile.user, profile.os)
         .map_err(|e| format!("SSH connection failed: {e}"))?;
 
     // Run the build
@@ -238,9 +237,9 @@ pub fn cmd_build(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), BoxedE
     let artifact_dir = match crate::build::build_in_vm(&profile, &mut session, &project_path) {
         Ok(dir) => dir,
         Err(crate::config::TestbedError::BuildFailed { target, code }) => {
-            eprintln!("\nBuild failed for target {} (exit code: {})", target, code);
-            eprintln!("Check logs with: testbed logs {} --errors", name);
-            return Err(format!("Build failed with exit code {}", code).into());
+            eprintln!("\nBuild failed for target {target} (exit code: {code})");
+            eprintln!("Check logs with: testbed logs {name} --errors");
+            return Err(format!("Build failed with exit code {code}").into());
         }
         Err(e) => {
             return Err(format!("Build error: {e}").into());
@@ -260,12 +259,8 @@ pub fn cmd_build(args: &ArgMatches, ctx: &Ctx) -> std::result::Result<(), BoxedE
             eprintln!("\nArtifacts:");
             for entry in entries.flatten() {
                 if let Ok(meta) = entry.metadata() {
-                    let size_mb = meta.len() as f64 / 1_048_576.0;
-                    eprintln!(
-                        "  {:.2} MB  {}",
-                        size_mb,
-                        entry.file_name().to_string_lossy()
-                    );
+                    let size_mb = crate::cli::format::scaled_bytes(meta.len(), 1_048_576, 2);
+                    eprintln!("  {size_mb} MB  {}", entry.file_name().to_string_lossy());
                 }
             }
         }
