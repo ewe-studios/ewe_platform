@@ -513,6 +513,261 @@ fr = "Annuler la tâche"
 ja = "処理を取り消す"
 ar = "إلغاء المهمة"
 
+["Example text"]
+fr = "Exemple de texte"
+ja = "サンプルテキスト"
+ar = "نص تجريبي"
+
+["Clear text"]
+fr = "Effacer le texte"
+ja = "テキストを消去"
+ar = "مسح النص"
+
+["Email"]
+fr = "Adresse électronique"
+ja = "メールアドレス"
+ar = "البريد الإلكتروني"
+
+["Centered text"]
+fr = "Texte centré"
+ja = "中央揃えのテキスト"
+ar = "نص متوسط"
+
+["Right-aligned text"]
+fr = "Texte aligné à droite"
+ja = "右揃えのテキスト"
+ar = "نص بمحاذاة اليمين"
+
+["Monospace text"]
+fr = "Texte à chasse fixe"
+ja = "等幅テキスト"
+ar = "نص ثابت العرض"
+
+["Accent text"]
+fr = "Texte en couleur"
+ja = "強調テキスト"
+ar = "نص مميز"
+
+["Focused value"]
+fr = "Valeur du champ actif"
+ja = "フォーカス中の値"
+ar = "قيمة الحقل النشط"
+
+["No public value"]
+fr = "Aucune valeur publique"
+ja = "公開値なし"
+ar = "لا توجد قيمة عامة"
+
+["Clear draft"]
+fr = "Effacer le brouillon"
+ja = "下書きを消去"
+ar = "مسح المسودة"
+
+["Currency"]
+fr = "Montant"
+ja = "金額"
+ar = "المبلغ"
+
+["Reference code"]
+fr = "Code de référence"
+ja = "参照コード"
+ar = "الرمز المرجعي"
+
+["Decimal number"]
+fr = "Nombre décimal"
+ja = "小数"
+ar = "عدد عشري"
+
+["Disabled field"]
+fr = "Champ désactivé"
+ja = "無効な項目"
+ar = "حقل معطّل"
+
+["Read-only field"]
+fr = "Champ en lecture seule"
+ja = "読み取り専用の項目"
+ar = "حقل للقراءة فقط"
+
+["Sample password"]
+fr = "Mot de passe fictif"
+ja = "パスワードの例"
+ar = "مثال لكلمة المرور"
+
+["Show password"]
+fr = "Afficher le mot de passe"
+ja = "パスワードを表示"
+ar = "إظهار كلمة المرور"
+
+["Hide password"]
+fr = "Masquer le mot de passe"
+ja = "パスワードを隠す"
+ar = "إخفاء كلمة المرور"
+
+["Username"]
+fr = "Identifiant"
+ja = "ユーザー名"
+ar = "اسم المستخدم"
+
+["Password"]
+fr = "Mot de passe"
+ja = "パスワード"
+ar = "كلمة المرور"
+
+["New password"]
+fr = "Nouveau mot de passe"
+ja = "新しいパスワード"
+ar = "كلمة المرور الجديدة"
+
+["One-time code"]
+fr = "Code à usage unique"
+ja = "ワンタイムコード"
+ar = "رمز لمرة واحدة"
+
+["Telephone"]
+fr = "Téléphone"
+ja = "電話番号"
+ar = "الهاتف"
+
+["URL"]
+fr = "URL"
+ja = "URL"
+ar = "عنوان الموقع"
+
+["Credit card number"]
+fr = "Numéro de carte"
+ja = "カード番号"
+ar = "رقم البطاقة"
+
+["Credit card expiration"]
+fr = "Expiration de la carte"
+ja = "カードの有効期限"
+ar = "تاريخ انتهاء البطاقة"
+
+["Credit card security code"]
+fr = "Code de sécurité de la carte"
+ja = "セキュリティコード"
+ar = "رمز أمان البطاقة"
+
+["Postal code"]
+fr = "Code postal"
+ja = "郵便番号"
+ar = "الرمز البريدي"
+
+["Content type"]
+fr = "Type de contenu"
+ja = "入力内容"
+ar = "نوع المحتوى"
+
+["Search text"]
+fr = "Rechercher du texte"
+ja = "テキストを検索"
+ar = "البحث عن نص"
+
+["Letters and digits"]
+fr = "Lettres et chiffres"
+ja = "英数字"
+ar = "أحرف وأرقام"
+
+["Search with actions"]
+fr = "Recherche avec actions"
+ja = "操作付き検索"
+ar = "بحث مع إجراءات"
+
+["Disabled search"]
+fr = "Recherche désactivée"
+ja = "無効な検索"
+ar = "بحث معطل"
+
+["Select all"]
+fr = "Tout sélectionner"
+ja = "すべて選択"
+ar = "تحديد الكل"
+
+["Search fields"]
+fr = "Champs de recherche"
+ja = "検索欄"
+ar = "حقول البحث"
+
+["Inline references"]
+fr = "Références intégrées"
+ja = "インライン参照"
+ar = "مراجع مضمنة"
+
+["Save draft"]
+fr = "Enregistrer le brouillon"
+ja = "下書きを保存"
+ar = "حفظ المسودة"
+
+["Restore draft"]
+fr = "Restaurer le brouillon"
+ja = "下書きを復元"
+ar = "استعادة المسودة"
+
+["Read only"]
+fr = "Lecture seule"
+ja = "読み取り専用"
+ar = "للقراءة فقط"
+
+["Disabled"]
+fr = "Désactivé"
+ja = "無効"
+ar = "معطل"
+
+["References"]
+fr = "Références"
+ja = "参照"
+ar = "مراجع"
+
+["Field actions"]
+fr = "Actions du champ"
+ja = "フィールドの操作"
+ar = "إجراءات الحقل"
+
+["Custom action"]
+fr = "Action personnalisée"
+ja = "カスタム操作"
+ar = "إجراء مخصص"
+
+["Copy"]
+fr = "Copier"
+ja = "コピー"
+ar = "نسخ"
+
+["Paste"]
+fr = "Coller"
+ja = "貼り付け"
+ar = "لصق"
+
+["Cancel"]
+fr = "Annuler"
+ja = "キャンセル"
+ar = "إلغاء"
+
+["Field with context menu"]
+fr = "Champ avec menu contextuel"
+ja = "コンテキストメニュー付きの入力欄"
+ar = "حقل بقائمة سياق"
+
+["Search suggestions"]
+fr = "Suggestions de recherche"
+ja = "検索候補"
+ar = "اقتراحات البحث"
+
+["Type $ to complete a variable"]
+fr = "Tapez $ pour compléter une variable"
+ja = "$ を入力して変数を補完"
+ar = "اكتب $ لإكمال متغير"
+
+["Previous match"]
+fr = "Précédent"
+ja = "前の候補"
+ar = "السابق"
+
+["Next match"]
+fr = "Suivant"
+ja = "次の候補"
+ar = "التالي"
+
 ["Message draft"]
 fr = "Brouillon du message"
 ja = "メッセージの下書き"

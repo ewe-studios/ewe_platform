@@ -6,6 +6,7 @@ pub mod whole_number;
 
 pub mod tabs;
 
+pub mod input_format;
 pub mod layout;
 pub mod phone_mask;
 pub mod rows;

@@ -1,0 +1,67 @@
+---
+id: desktop-input-review
+trigger: workbench
+scope: Edit independent drafts in the Input panel and the quantity correction story
+---
+
+# Check short text and form correction
+
+Use the [Input checklist](../explorer-coverage/03-forms.md#input) and the [correction story](../../stories/03-enter/STORY.md).
+Compare the [first reference page](../../design/explorer-review/reference/light/36-input-visual-only.jpg),
+[formatting examples](../../design/explorer-review/reference/light/36-input-visual-only-page2.jpg)
+and [advanced editing examples](../../design/explorer-review/reference/light/36-input-visual-only-page3.jpg).
+The [existing compact panel](../../design/explorer-review/foundation/640x760-light/components/Input.png) has a draft and a phone field.
+
+## Run
+
+Use the assigned Cargo home and shared target. Run the test from the repository root.
+
+```sh
+cargo test --locked --offline --profile uat -p component_explorer \
+  --features desktop-headless-acceptance --test desktop_headless -- input_review::
+cargo test --locked --offline --profile uat -p component_explorer \
+  --features desktop-headless-acceptance --test integration -- panels::input::
+```
+
+The [desktop checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs) use Local and signed Server delivery.
+Each check opens a simulated desktop window.
+The [integration checks](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/input.rs) check submission, formatting and mobile view data.
+They do not open a mobile application.
+
+## Expected behavior
+
+| Check | Action | Expected result |
+| --- | --- | --- |
+| Mobile view data | Open Input for Android and iOS. | Both views keep the message and phone fields. Neither view contains a desktop focus readout. |
+| Format rules | Check signs, zeroes, partial groups and invalid symbols. | Accepted values keep precision. The formatter rejects unsupported symbols. |
+| Default | Clear the prefilled example after typing an email address. | The email field keeps the address and announces its email role. |
+| Clear on Escape | Submit a message. Edit the draft. Press Escape. Repeat by keyboard and pointer. Return to the gallery. | Only the draft clears. Focus returns to the field. The submission count stays at one. |
+| Quantity correction | Type a name. Submit 2001. Remove the final digit and submit again. | The form keeps the name, explains the error and accepts 200 once. |
+| Focused value | Switch focus between the draft, phone, password and reset button. | The readout follows unsubmitted public text. A password or button gives the fallback. |
+| Alignment, custom appearance and text color | Edit the centered, right-aligned, monospace and colored examples. | Each field stores its own edit. Reset restores the original values. Check appearance separately in the captures. |
+| Phone mask | Type digits with an extra letter and digit. Remove and replace the last digit. | Both readouts track the ten accepted digits. |
+| Currency | Type 12345.6789. | The raw number is 12345.678. The display groups the thousands. |
+| Mask pattern | Enter a code using three letters, three letters or digits, and three letters. | The display separates the groups. The raw code excludes separators. Invalid edits leave it unchanged. |
+| Validation | Type 12x.5. | The field retains 12.5. |
+| States | Attempt to edit locked fields. Reveal a sample password, then mask it again. | The disabled field rejects focus. The read-only field keeps its value. Only the revealed password appears in accessibility data. |
+
+See [progress](progress.md) and [findings](learnings.md) for verified results and open work.
+
+## Additional field examples
+
+Use the [additional desktop checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs).
+Run the same desktop command with `input_examples::` as its filter.
+
+| Check | Action | Expected result |
+| --- | --- | --- |
+| Content type | Edit each of the twelve fields. Inspect the accessibility tree before and after each private edit. | Each field keeps its own draft. Passwords and the card security code show one mask character per typed character. |
+| Prefix and suffix | Enter letters, digits and punctuation in the filtered search field. | The search field retains the letters and digits. The first field keeps its separate query. |
+| Composed states | Clear the enabled example. Try the disabled field and its clear action. | Focus returns to the enabled field. The disabled field keeps its value. |
+| Context menu | Press Shift+F10. Choose the custom action, copy the draft, then paste after a new letter. | The command applies to the current field. The clipboard contains its text. Escape closes the menu. |
+| Atomic inline tokens | Save the draft, remove the last image with Backspace and restore the saved draft. | The person reference survives. Restore recovers the same image reference. Read-only and disabled modes reject edits. |
+| List | Type `gpu`. Dismiss the matches. Continue typing, then select a result. | Escape keeps the draft. Selection applies to this field and returns focus. |
+| Completion | Type a dollar sign. Press Enter with a choice visible. | The variable replaces the query. The message submission count stays at zero. |
+| Rendered readout | Type `x` without submitting. | A separate text label exposes `x` in the painted accessibility tree. |
+| Token keyboard input | Press Shift+Left. Copy, delete and undo. | The clipboard contains the full image label. Undo restores the text and the reference identifier. |
+| List keyboard input | Press Down twice, then Up and Enter. Submit unmatched text after reset. | The selected row changes. Enter accepts the match. Unmatched text submits without changing the message. |
+| Free text | Type plain text in the variable field and press Enter. | The example reports the submitted text without modifying the message. |

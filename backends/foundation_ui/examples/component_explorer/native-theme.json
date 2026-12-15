@@ -1221,6 +1221,23 @@
     "background": ["#ffffff", "#232c3e"],
     "color": ["#17243c", "#f6f8fc"]
   },
+  "explorer-input-center": {
+    "text-align": ["center", "center"]
+  },
+  "explorer-input-right": {
+    "text-align": ["right", "right"]
+  },
+  "explorer-input-custom": {
+    "font-family": ["Menlo", "Menlo"],
+    "border-width": ["0", "0"],
+    "border-bottom-width": ["2", "2"],
+    "border-radius": ["0", "0"],
+    "background": ["#e5ebf5", "#283448"],
+    "border-color": ["#516787", "#b0c0de"]
+  },
+  "explorer-input-color": {
+    "color": ["#007080", "#62d5de"]
+  },
   "explorer-form-field": {
     "gap": ["5", "5"],
     "fill-width": ["true", "true"],

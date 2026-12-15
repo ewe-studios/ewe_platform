@@ -52,6 +52,10 @@ use foundation_resources::BundledLaunchAssets;
 pub use foundation_theme::GeneratedTheme;
 use foundation_theme::NativeStyleValues;
 use foundation_ui::shared::{
+    input_format::{
+        InputFormat, InputPurpose, CLEAR_FIELD, CLEAR_ON_ESCAPE, FOCUSED_VALUE, PUBLIC_DRAFT,
+        READ_ONLY,
+    },
     phone_mask::{PhoneMask, PHONE_MASK_CLASS, SELECTABLE_INPUT_CLASS, SELECT_ALL_INPUT_CLASS},
     slider::SliderDrag,
 };
@@ -694,6 +698,7 @@ struct Surface {
     utilities: Rc<NativeStyleValues>,
     image_paths: Option<ImagePathLookup>,
     inputs: BTreeMap<u32, String>,
+    focused_draft: Option<u32>,
     editor_drafts: BTreeMap<String, editor_input::Draft>,
     focus: BTreeMap<u32, gpui::FocusHandle>,
     button_focus: BTreeMap<ButtonFocusKey, gpui::FocusHandle>,
@@ -761,6 +766,7 @@ impl Surface {
             utilities,
             image_paths: None,
             inputs: BTreeMap::new(),
+            focused_draft: None,
             editor_drafts: BTreeMap::new(),
             focus: BTreeMap::new(),
             button_focus: BTreeMap::new(),
@@ -838,6 +844,18 @@ impl Surface {
         let Some(core) = self.core.clone() else {
             return;
         };
+        if event.event_name == "tap" && !self.popups.is_empty() {
+            if let Some((anchor, pane, _, _)) =
+                overlay_input::dismiss_action(self.view.root(), &self.popups, event.node_id).filter(
+                    |(anchor, _, _, _)| {
+                        tabs_focus::find_control(self.view.root(), anchor)
+                            .is_some_and(DesktopNode::is_text_field)
+                    },
+                )
+            {
+                self.overlay_input.wait_for_close(anchor, pane);
+            }
+        }
         let link = self.link_address(&reference, &event);
         let clipboard_value = (event.event_name == "tap")
             .then(|| find_node_id(self.view.root(), event.node_id))
@@ -1140,6 +1158,27 @@ impl Surface {
         cx.stop_propagation();
     }
 
+    fn display_text<'a>(&'a self, node: &'a DesktopNode) -> Option<&'a str> {
+        if super::keyboard::has_class(node, FOCUSED_VALUE) {
+            let field = self
+                .focused_draft
+                .and_then(|id| find_node_id(self.view.root(), id))
+                .filter(|field| {
+                    field.is_text_field()
+                        && !field.is_masked_input()
+                        && super::keyboard::has_class(field, PUBLIC_DRAFT)
+                });
+            if let Some(field) = field {
+                return self
+                    .inputs
+                    .get(&field.id())
+                    .map(String::as_str)
+                    .or_else(|| field.value());
+            }
+        }
+        color_input::text(node, self)
+    }
+
     fn input_value(&self, id: u32) -> String {
         self.inputs
             .get(&id)
@@ -1160,9 +1199,18 @@ impl Surface {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let value = if find_node_id(self.view.root(), event.node_id)
-            .is_some_and(|node| super::keyboard::has_class(node, PHONE_MASK_CLASS))
+        let Some(field) = find_node_id(self.view.root(), event.node_id) else {
+            return;
+        };
+        if !field.is_enabled() || super::keyboard::has_class(field, READ_ONLY) {
+            return;
+        }
+        if InputFormat::from_classes(field.classes())
+            .is_some_and(|format| format.display(&value).is_none())
         {
+            return;
+        }
+        let value = if super::keyboard::has_class(field, PHONE_MASK_CLASS) {
             let raw = PhoneMask::raw(&value);
             if raw == self.input_value(event.node_id) {
                 return;
@@ -1186,7 +1234,43 @@ impl Surface {
         }
     }
 
-    fn select_all_input(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+    fn input_addon(
+        &mut self,
+        name: &str,
+        edit: Option<InputEdit>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(edit) = edit {
+            let Some(field) = tabs_focus::find_control(self.view.root(), name).filter(|node| {
+                node.is_text_field()
+                    && node.is_enabled()
+                    && !super::keyboard::has_class(node, READ_ONLY)
+            }) else {
+                return;
+            };
+            let event = field.text_input_event("change");
+            let change = field.change_action().map(str::to_owned);
+            self.focus_node(event.node_id, window, cx);
+            let current = self.input_value(event.node_id);
+            let next = match edit {
+                InputEdit::Clear => String::new(),
+                InputEdit::Paste => {
+                    let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
+                        self.dismiss_overlay(window, cx);
+                        return;
+                    };
+                    let mut next = current.clone();
+                    next.extend(text.chars().filter(|ch| !matches!(ch, '\r' | '\n')));
+                    next
+                }
+            };
+            if current != next {
+                self.editor_drafts.remove(name);
+                self.edit_input(&event, next, change, window, cx);
+            }
+            return;
+        }
         let Some(field) = tabs_focus::find_control(self.view.root(), name).filter(|node| {
             node.is_text_field() && super::keyboard::has_class(node, SELECTABLE_INPUT_CLASS)
         }) else {
@@ -1595,11 +1679,13 @@ impl Render for Surface {
             self.focus_node(target, window, cx);
             self.focused_once = true;
         } else if !self.focused_once && self.modal_focus.current().is_none() {
-            if let Some(handle) = inputs.first().and_then(|id| self.focus.get(id)) {
+            let initial = self.focused_draft.as_ref().or_else(|| inputs.first());
+            if let Some(handle) = initial.and_then(|id| self.focus.get(id)) {
                 window.focus(handle, cx);
                 self.focused_once = true;
             }
         }
+        self.focused_draft = self.focused_node(window);
         let overlay_focus = self
             .focused_node(window)
             .and_then(|id| overlay_input::focused_local_anchor(self.view.root(), &self.popups, id));
@@ -1696,6 +1782,12 @@ impl Render for Surface {
             .children(modal)
             .children(self.error.as_deref().map(render_error))
     }
+}
+
+#[derive(Clone, Copy)]
+enum InputEdit {
+    Clear,
+    Paste,
 }
 
 fn dark_appearance(window: &Window) -> bool {
@@ -2004,6 +2096,10 @@ fn element_content(
         let accessible_value = node.display_value(surface.inputs.get(&id).map(String::as_str));
         let accessible_value = if super::keyboard::has_class(node, PHONE_MASK_CLASS) {
             PhoneMask::format(&accessible_value).into()
+        } else if let Some(format) = InputFormat::from_classes(node.classes()) {
+            format
+                .display(&accessible_value)
+                .map_or(accessible_value, Into::into)
         } else {
             accessible_value
         };
@@ -2015,6 +2111,12 @@ fn element_content(
         let selection = editor_name
             .and_then(|name| surface.editor_drafts.get(name))
             .and_then(|draft| draft.visible_selection(&shown));
+        let tokens = if masked {
+            Vec::new()
+        } else {
+            foundation_ui::shared::input_format::atomic_ranges(node.classes(), &accessible_value)
+                .collect::<Vec<_>>()
+        };
         let shown = if let Some(selection) = selection {
             gpui::StyledText::new(shown)
                 .with_highlights([(
@@ -2026,13 +2128,33 @@ fn element_content(
                     },
                 )])
                 .into_any_element()
+        } else if !tokens.is_empty() {
+            gpui::StyledText::new(shown)
+                .with_highlights(tokens.into_iter().map(|range| {
+                    (
+                        range,
+                        gpui::HighlightStyle {
+                            background_color: Some(
+                                gpui::rgb(if viewport.dark {
+                                    0x0031_4768
+                                } else {
+                                    0x00d8_e8fb
+                                })
+                                .into(),
+                            ),
+                            ..Default::default()
+                        },
+                    )
+                }))
+                .into_any_element()
         } else {
             shown.into_any_element()
         };
-        let search_icon = (node.kind() == NodeKind::SEARCH_INPUT
-            && style::value(node, &surface.utilities, "search-icon", viewport.dark)
-                == Some("true"))
-        .then(|| {
+        let has_search_icon = node.kind() == NodeKind::SEARCH_INPUT
+            && (super::keyboard::has_class(node, "input-search-icon")
+                || style::value(node, &surface.utilities, "search-icon", viewport.dark)
+                    == Some("true"));
+        let search_icon = has_search_icon.then(|| {
             let color = style::value(node, &surface.utilities, "placeholder-color", viewport.dark)
                 .and_then(|color| Rgba::try_from(color).ok())
                 .unwrap_or_else(|| gpui::rgb(0x006e_7c94));
@@ -2042,6 +2164,7 @@ fn element_content(
             view.px_3()
                 .py_2()
                 .rounded_md()
+                .overflow_hidden()
                 .border_2()
                 .border_color(gpui::rgb(0x0077_6985)),
             node,
@@ -2053,7 +2176,13 @@ fn element_content(
         } else if node.kind() == NodeKind::TEXTAREA {
             Role::MultilineTextInput
         } else {
-            Role::TextInput
+            match InputPurpose::from_classes(node.classes()) {
+                Some(InputPurpose::Email) => Role::EmailInput,
+                Some(InputPurpose::Telephone) => Role::PhoneNumberInput,
+                Some(InputPurpose::Url) => Role::UrlInput,
+                _ if super::keyboard::has_class(node, "input-search-icon") => Role::SearchInput,
+                _ => Role::TextInput,
+            }
         })
         .aria_label(node.label().unwrap_or("Text field").to_owned())
         .aria_disabled(!node.is_enabled())
@@ -2069,9 +2198,7 @@ fn element_content(
                 .map(|icon| div().flex_none().child(icon)),
         )
         .child(shown);
-        if node.kind() == NodeKind::SEARCH_INPUT
-            && style::value(node, &surface.utilities, "search-icon", viewport.dark) == Some("true")
-        {
+        if has_search_icon {
             field = field.flex().items_center().gap_3();
         }
         if accessible_value.is_empty() {
@@ -2085,8 +2212,29 @@ fn element_content(
         if !node.is_enabled() {
             return Some(field.opacity(0.6).into_any_element());
         }
+        let menu = node
+            .classes()
+            .split_ascii_whitespace()
+            .find_map(|class| class.strip_prefix("input-context-trigger-"))
+            .and_then(|name| tabs_focus::find_control(surface.view.root(), name))
+            .and_then(DesktopNode::tap_action)
+            .map(|(action, event)| (action.to_owned(), event));
+        let suggestion = |prefix: &str| {
+            node.classes()
+                .split_ascii_whitespace()
+                .find_map(|class| class.strip_prefix(prefix))
+                .and_then(|name| tabs_focus::find_control(surface.view.root(), name))
+                .and_then(DesktopNode::tap_action)
+                .map(|(action, event)| (action.to_owned(), event))
+        };
+        let previous_match = suggestion("input-up-");
+        let next_match = suggestion("input-down-");
+        let click_menu = menu.clone();
+        let clear_on_escape = super::keyboard::has_class(node, CLEAR_ON_ESCAPE);
+        let read_only = super::keyboard::has_class(node, READ_ONLY);
         let otp_input = node.otp_length().is_some();
         let newline_on_enter = node.inserts_newline_on_enter();
+        let editor_classes = editor_name.map(|_| node.classes().to_owned());
         let editor_name = editor_name.map(str::to_owned);
         let change = node.change_action().map(str::to_owned);
         let submit = node.submit_action().map(str::to_owned);
@@ -2101,6 +2249,16 @@ fn element_content(
                     .get(&id)
                     .expect("track the text field focus handle"),
             )
+            .on_mouse_down(
+                gpui::MouseButton::Right,
+                cx.listener(move |view, _, window, cx| {
+                    if let Some((action, event)) = &click_menu {
+                        view.focus_node(id, window, cx);
+                        view.activate(action.clone(), event.clone(), window, cx);
+                        cx.stop_propagation();
+                    }
+                }),
+            )
             .on_click(cx.listener(move |view, _, window, cx| {
                 if let Some(handle) = view.focus.get(&id) {
                     window.focus(handle, cx);
@@ -2112,6 +2270,43 @@ fn element_content(
                         return;
                     }
                     let name = key.keystroke.key.as_str();
+                    if name == "f10"
+                        && key.keystroke.modifiers.shift
+                        && key.keystroke.modifiers.number_of_modifiers() == 1
+                    {
+                        if let Some((action, event)) = &menu {
+                            view.activate(action.clone(), event.clone(), window, cx);
+                            cx.stop_propagation();
+                            return;
+                        }
+                    }
+                    if read_only {
+                        return;
+                    }
+                    if !key.keystroke.modifiers.modified() {
+                        let command = match name {
+                            "up" => previous_match.as_ref(),
+                            "down" => next_match.as_ref(),
+                            _ => None,
+                        };
+                        if let Some((action, event)) = command {
+                            view.activate(action.clone(), event.clone(), window, cx);
+                            cx.stop_propagation();
+                            return;
+                        }
+                    }
+                    if clear_on_escape
+                        && name == "escape"
+                        && !key.keystroke.modifiers.modified()
+                        && !view.input_value(id).is_empty()
+                    {
+                        if let Some(editor) = &editor_name {
+                            view.editor_drafts.remove(editor);
+                        }
+                        view.edit_input(&change_event, String::new(), change.clone(), window, cx);
+                        cx.stop_propagation();
+                        return;
+                    }
                     if otp_input {
                         if name == "enter" || name == "backspace" || name == "space" {
                             cx.stop_propagation();
@@ -2166,7 +2361,12 @@ fn element_content(
                     if let Some(editor) = &editor_name {
                         let current = view.input_value(id);
                         let draft = view.editor_drafts.entry(editor.clone()).or_default();
-                        match draft.key(&current, key, cx) {
+                        match draft.key(
+                            &current,
+                            editor_classes.as_deref().unwrap_or_default(),
+                            key,
+                            cx,
+                        ) {
                             editor_input::KeyResult::Changed(value) => {
                                 view.edit_input(&change_event, value, change.clone(), window, cx);
                                 cx.stop_propagation();
@@ -2417,20 +2617,30 @@ fn element_content(
                     }),
                 );
         } else if let Some(target) = node.value().filter(|_| {
-            node.is_enabled() && super::keyboard::has_class(node, SELECT_ALL_INPUT_CLASS)
+            node.is_enabled()
+                && (super::keyboard::has_class(node, SELECT_ALL_INPUT_CLASS)
+                    || super::keyboard::has_class(node, CLEAR_FIELD)
+                    || super::keyboard::has_class(node, "input-paste-field"))
         }) {
+            let edit = if super::keyboard::has_class(node, CLEAR_FIELD) {
+                Some(InputEdit::Clear)
+            } else if super::keyboard::has_class(node, "input-paste-field") {
+                Some(InputEdit::Paste)
+            } else {
+                None
+            };
             let target = target.to_owned();
             let click_target = target.clone();
             button = button
                 .cursor_pointer()
                 .focusable()
                 .on_click(cx.listener(move |view, _, window, cx| {
-                    view.select_all_input(&click_target, window, cx);
+                    view.input_addon(&click_target, edit, window, cx);
                 }))
                 .on_key_down(
                     cx.listener(move |view, key: &gpui::KeyDownEvent, window, cx| {
                         if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
-                            view.select_all_input(&target, window, cx);
+                            view.input_addon(&target, edit, window, cx);
                             cx.stop_propagation();
                         }
                     }),
@@ -2546,7 +2756,7 @@ fn element_content(
         );
     }
     if node.kind() == NodeKind::TEXT {
-        let text = node.text().unwrap_or_default();
+        let text = surface.display_text(node).unwrap_or_default();
         if super::keyboard::has_class(node, "sidebar-symbol") {
             return Some(view.child(text.to_owned()).into_any_element());
         }
@@ -2747,7 +2957,7 @@ fn element_content(
         return Some(view.child(region.surface.clone()).into_any_element());
     }
     Some(
-        view.children(color_input::text(node, surface).map(str::to_owned))
+        view.children(surface.display_text(node).map(str::to_owned))
             .children(
                 node.children()
                     .iter()

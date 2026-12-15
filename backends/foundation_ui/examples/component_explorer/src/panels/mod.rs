@@ -260,7 +260,7 @@ pub(super) fn render<const SERVER: bool>(
         Sample::Checkbox => checkbox::render::<SERVER>(&state.checkbox, render, surface),
         Sample::Switch => switch::render::<SERVER>(&state.switch, render, surface),
         Sample::Button => button::detail::<SERVER>(&state.button, render, surface),
-        Sample::Input => input::render::<SERVER>(&state.input, render),
+        Sample::Input => input::render::<SERVER>(&state.input, render, Site::Detail, surface),
         Sample::Tabs => tabs::render::<SERVER>(&state.tabs, render),
         Sample::Dialog => dialog::render::<SERVER>(&state.dialog, render),
         Sample::Family { renders, .. } => {
@@ -278,6 +278,9 @@ pub(super) fn preview<const SERVER: bool>(
     let mut view = match panel.sample {
         Sample::Checkbox => checkbox::preview::<SERVER>(&document.panel_state.checkbox, ctx),
         Sample::Button => button::preview::<SERVER>(&document.panel_state.button, ctx),
+        Sample::Input => {
+            input::render::<SERVER>(&document.panel_state.input, ctx, Site::Preview, surface)
+        }
         Sample::Tabs => tabs::preview::<SERVER>(&document.panel_state.tabs, ctx),
         Sample::Dialog => dialog::preview::<SERVER>(&document.panel_state.dialog, ctx),
         Sample::Family { renders, .. } => {
@@ -303,7 +306,7 @@ pub(super) fn preview<const SERVER: bool>(
                 .attributes
                 .push(("class".into(), "explorer-preview-switch-container".into()));
         }
-        Sample::Input => view.children.truncate(2),
+        Sample::Input => {}
         Sample::Button | Sample::Dialog | Sample::Tabs | Sample::Family { .. } => {}
     }
     namespace_preview(&mut view);
@@ -395,7 +398,11 @@ fn prefix_preview(view: &mut Html, names: &std::collections::BTreeSet<String>) {
         }
     });
     if let Some(class) = class {
-        view.attributes.push(("class".into(), class.into()));
+        if class == "explorer-preview-field" {
+            crate::catalog::sample_class(view, class);
+        } else {
+            view.attributes.push(("class".into(), class.into()));
+        }
     }
     for (attribute, value) in &mut view.attributes {
         match attribute.name() {

@@ -1,0 +1,69 @@
+# Input review progress
+
+## 2026-12-15
+
+Fifteen headless checks and three integration checks cover the outcomes in the [test record](check.md).
+The first shared build stopped before test execution because MacSSD had little free space.
+The second build stopped during storage maintenance. The next shared run uses the managed compiler cache.
+[Issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435) tracks remaining coverage.
+
+The managed desktop run executes eight Input checks before the control changes.
+Two checks pass. The phone field preserves digits, and the order form preserves the typed name.
+Six checks fail. Escape leaves `savedx` in the submitted field.
+The prefilled, formatting, appearance and locked examples are missing. The focused readout returns no text.
+
+The first change adds public field options and a named clear action.
+The desktop host uses the same change event for Escape and the clear action.
+The panel uses these controls for its draft, formatting, appearance and locked field examples.
+
+### Desktop behavior
+
+Each desktop case exercises Local and signed Server modes on macOS.
+The [test module](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs) checks named controls and keyboard input.
+The first successful shared desktop run passes 73 selected checks, including eight Input checks. It excludes 46 other checks.
+
+The first run covers eight sections. The next run expands the set of checked behaviors.
+
+### Integration checks
+
+The decimal and pattern check passes. The existing submission check also passes.
+The new mobile view check finds a desktop focus readout in the first mobile frame.
+The panel now creates this readout only for the desktop host.
+The next run passes all six selected integration checks, including all three Input checks. It excludes 40 other checks.
+The Android and iOS frames keep the phone and message fields and omit the desktop focus readout.
+The desktop readout still tracks public drafts. This check covers generated view data. It does not verify device rendering.
+
+### Additional desktop examples
+
+The five new checks initially fail because the panel lacks the corresponding controls.
+The next checks confirm that the search fields reject unsupported symbols and keep separate drafts.
+Backspace deletes one complete image reference. The save and restore actions preserve both reference identifiers.
+The content check must identify a password field by role and label. A separate text label can have the same name.
+
+The twelve content purposes pass in Local and signed Server modes.
+Both security code snapshots report three mask characters before editing and four afterwards.
+The context menu, copy and paste, list matches and variable insertion pass in both modes.
+
+### Further keyboard checks
+
+The first keyboard run finds three gaps.
+The rendered label omits the live draft. A named text query alone misses this error.
+The arrow keys do not highlight a match. Copy after Shift+Left does not select a complete reference.
+The next change routes the focused draft through the text renderer and exposes the current focus in the accessibility snapshot.
+The named editor now treats an atomic range as one unit for selection and deletion.
+Suggestion controls respond to the arrow keys. Enter can accept a match or submit unrestricted text.
+
+### Current result
+
+All fifteen desktop Input checks pass in the next shared run.
+The eight [original checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs) now check the separate rendered label.
+The seven [additional checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs) cover input purposes, composition, clipboard commands, inline references, search and completion.
+The test restores the reference identifier after undo. The list accepts a highlighted match and unrestricted text separately.
+The variable field accepts the highlighted variable or submits the draft when no menu is open.
+
+The [coverage checklist](../explorer-coverage/03-forms.md#input) still tracks layout, size variants and simulated remote lookup.
+The current suggestion list filters local sample values.
+
+The shared verification on 15 December 2026 passes 27 selected desktop checks and three selected integration checks.
+This includes all fifteen Input desktop checks and all three Input integration checks.
+The desktop filter excludes 109 other checks. The integration filter excludes 43 other checks. Neither run ignores a selected test.

@@ -261,8 +261,14 @@ impl HeadlessDesktop {
     /// Paint the current frame on the simulated platform and inspect its accessibility data.
     #[must_use]
     pub fn current_accessibility_tree(&self) -> Option<String> {
-        let view = self.0.read(|surface, _| surface.view.clone());
-        Self::accessibility_tree(view)
+        let (view, drafts, focus) = self.0.read(|surface, _| {
+            (
+                surface.view.clone(),
+                surface.inputs.clone(),
+                surface.focused_draft,
+            )
+        });
+        Self::accessibility_frame(view, None, drafts, focus)
     }
 
     /// Read text copied to the simulated platform clipboard.
@@ -315,7 +321,9 @@ impl HeadlessDesktop {
     /// Return the text of a visible named element.
     pub fn named_text(&mut self, name: &str) -> Option<String> {
         self.0.update(|surface, _, _| {
-            super::color_input::text(named(surface.view.root(), name)?, surface).map(str::to_owned)
+            surface
+                .display_text(named(surface.view.root(), name)?)
+                .map(str::to_owned)
         })
     }
 
@@ -473,14 +481,26 @@ impl HeadlessDesktop {
         view: DesktopView,
         core: Option<Arc<NativeCore>>,
     ) -> Option<String> {
+        Self::accessibility_frame(view, core, BTreeMap::new(), None)
+    }
+
+    fn accessibility_frame(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        drafts: BTreeMap<u32, String>,
+        focus: Option<u32>,
+    ) -> Option<String> {
         let mut cx = gpui::TestAppContext::single();
         let (_, window) = cx.add_window_view(move |_, _| {
-            Surface::new(
+            let mut surface = Surface::new(
                 view,
                 core,
                 Rc::default(),
                 super::route_history::DEFAULT_CAPACITY,
-            )
+            );
+            surface.inputs = drafts;
+            surface.focused_draft = focus;
+            surface
         });
         window.simulate_accessibility_activation();
         window.update(|window, cx| {
