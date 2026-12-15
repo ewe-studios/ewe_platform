@@ -352,3 +352,19 @@ Reviewed the two collection routes and exact wheel inputs. Verify alongside Butt
 ## 76 · active
 
 DataTable selection and export parity reviewed. Run Chart next.
+
+## 77 · active
+
+Reviewed local rejection and measured row scope. Verify with gallery detail workflow.
+
+## 78 · active
+
+Gallery ownership and route mapping reviewed. Verify alongside Message after Button.
+
+## 79 · active
+
+Reviewed Share focus, frame checks and category evidence. Verify with Message and Gallery.
+
+## 80 · active
+
+Verified Chart guide parity and separate geometry checks. Start Button and Collection.

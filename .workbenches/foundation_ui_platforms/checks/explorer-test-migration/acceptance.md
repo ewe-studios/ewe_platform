@@ -194,3 +194,13 @@ The linked source lists the complete case names. Keep the registered outcomes wh
 [GridLayout]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/grid_layout/spec.rs
 [Tag]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tag/spec.rs
 [Tooltip]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tooltip/spec.rs
+
+## Simulated desktop Chart cases
+
+Guide, summary, visit and annual report actions appear in the [Chart scenarios].
+The seven chart family stories, numbered 110 to 116, link from [story 102](../../stories/102-chart/STORY.md).
+Local and in-process Server modes each run 185 cases from the [desktop Chart registration].
+To trace the original assertions, use the [Chart interaction record](chart-interactions.md).
+
+[Chart scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/chart/spec.rs
+[desktop Chart registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/chart/desktop.rs

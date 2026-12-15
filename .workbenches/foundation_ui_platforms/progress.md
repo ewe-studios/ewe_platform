@@ -723,3 +723,10 @@ The [DataTable migration](checks/explorer-test-migration/datatable.md) replaces 
 All 177 migration tests pass together on Mac. The replacements detect 196 incorrect observations.
 All 164 replacements and three existing export service tests pass after retirement. The runner lists 2,256 tests.
 The inventory has 68 original tests left, including 35 mixed cases.
+
+## Chart guides and report navigation
+
+The [Chart migration](checks/explorer-test-migration/chart-interactions.md) replaces three originals with 370 acceptance cases and four renderer checks.
+All 378 checks pass together on Mac, including the existing style test. The replacements detect 522 incorrect observations.
+All 374 replacements pass after retirement. The desktop runner lists 2,627 tests.
+The inventory has 65 original tests left, including 32 mixed cases.

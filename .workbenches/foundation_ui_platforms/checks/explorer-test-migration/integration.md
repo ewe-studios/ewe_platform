@@ -31,6 +31,7 @@ A platform value or a desktop decoder gives platform-specific frame evidence.
 | [Date Picker renderer] | Simulated desktop renderer, Local and in-process Server | 38 Date Picker. Check the selected leap day, eight unselected blocked days and matching opener heights at both widths. | The [Date Picker migration record](date-picker.md) maps these checks to the original tests. |
 | [panel Badge] | Simulated desktop renderer | Story 100. Keep Pinned separate from Document and inside the panel at two widths, in both reading directions and delivery modes. | The shared Badge scenario checks Document text and the Pinned accessible name. Renderer bounds stay here. |
 | [Image renderer] | Simulated desktop renderer, Local and in-process Server | 104 Image. Check vector geometry and accessible names. Resolve chart assets through navigation, failure, retry, reset and gallery return. | The [Image migration record](image.md) maps the renderer observations and user outcomes. |
+| [Chart interaction renderer] | Simulated desktop renderer, Local and in-process Server | 102 Chart and stories 110 to 116. Check card order and size, signed bar directions, radar updates and annual flow geometry. | Four checks run both modes. See the source observations in the [Chart interaction record](chart-interactions.md). |
 | [NumberInput renderer] | Simulated desktop renderer, Local and in-process Server | 31 Number Input. Read the grouped decimal and measure six fields at 1320 and 640 pixels. | The [NumberInput migration](number-input.md) maps the renderer observations and user outcomes. |
 | [panel Input] | Local native frames and formatting rules | 28 Input. Commit a typed draft, preserve decimal precision and partial code grouping, and omit desktop focus text on mobile. | Formatting cases are unit evidence. Mobile frame differences and draft submission are integration. |
 | [Input renderer] | Simulated desktop renderer, Local and in-process Server | 28 Input and 30 Input Group. Check the separate accessible label, popup hit targets, measured heights, and the centered field column. | The [Input migration record](input.md#desktop-behavior-and-rendering) maps these checks to the original tests. |
@@ -121,6 +122,7 @@ The desktop Select case reads the complete visible results, native selection and
 [shared Tabs]: ../../../../backends/foundation_ui/tests/shared/tabs.rs
 [shared Plot]: ../../../../backends/foundation_ui/tests/shared/plot.rs
 [shared Plot variants]: ../../../../backends/foundation_ui/tests/shared/plot_variants.rs
+[Chart interaction renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_interactions_simulated_desktop.rs
 [Chart drawing]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_drawing.rs
 [web components]: ../../../../backends/foundation_ui/tests/components_tests.rs
 [behavior matrix]: ../../../../backends/foundation_ui/tests/behaviour_matrix_tests.rs

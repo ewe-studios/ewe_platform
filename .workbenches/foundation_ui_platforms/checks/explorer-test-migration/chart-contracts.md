@@ -1,7 +1,7 @@
 # Chart test migration
 
 Issue [#2510](https://github.com/ewe-studios/ewe_platform/issues/2510) moves two integration checks from
-[the desktop Chart review](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs).
+[the earlier desktop Chart review](https://github.com/ewe-studios/ewe_platform/blob/085a7ab3af6f2c5a375a0727c354dbd92112c4d6/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L271-L391).
 The [Chart story](../../stories/102-chart/STORY.md) and [Explorer plan](../../plans/component-explorer.md) define the scope.
 
 | Old test | Replacement | Test target and environment |
@@ -10,8 +10,8 @@ The [Chart story](../../stories/102-chart/STORY.md) and [Explorer plan](../../pl
 | `chart_gradients_change_opacity_and_preserve_per_bar_color` | [Bar drawing](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_drawing.rs#L5) | `integration` checks drawing data from the public component. It needs no desktop feature. |
 
 The desktop test scrolls named plots into view. It measures painted points relative to the plot origin.
-The [desktop fixtures](../../../../backends/foundation_ui/examples/component_explorer/tests/infra/chart_desktop.rs)
-also supply the same panel and scroll behavior to the retained tests.
+The [desktop fixture](../../../../backends/foundation_ui/examples/component_explorer/tests/infra/chart_desktop.rs)
+also supplies the panel and scroll behavior for the Chart interaction checks.
 
 | Original assertion group | Expected observation | Related feature |
 | --- | --- | --- |
@@ -26,18 +26,18 @@ also supply the same panel and scroll behavior to the retained tests.
 | Bar drawing | Opacity rises from the first band to the last. Monday and Tuesday have different colors only in the per-bar fill. | [BarChart style](../../stories/111-bar-chart/features/02-styled-component.md#scenarios) |
 
 The style examples give context for these measurements. The checks cover the listed geometry and drawing observations.
-The three existing reading order, update and reset, and [SankeyChart](../../stories/116-sankey-chart/STORY.md) annual flow tests stay in the desktop Chart review.
+The [Chart interaction migration](chart-interactions.md) maps the three retired review tests for reading order, visits and annual flows.
 
-## Verification
+## Earlier verification
 
-Run these commands on the arm64 Mac with the configured Cargo cache and worktree target.
+The earlier run used these commands on the arm64 Mac with the configured Cargo cache and worktree target.
 
 ```sh
 cargo test --locked -p component_explorer --test desktop_headless --features desktop-headless-acceptance chart_
 cargo test --locked -p component_explorer --test integration panels::chart_drawing::chart_gradients_change_opacity_and_preserve_per_bar_color -- --exact
 ```
 
-The desktop filter passed all six tests on macOS. The geometry test used both configured delivery modes.
+At this stage of the migration, the desktop filter passed all six tests on macOS. The geometry test used both configured delivery modes.
 The drawing test passed in the standard integration target. Both moved tests passed again after source restoration.
 A source comparison confirmed that both moved test bodies and all three retained review bodies match their original text.
 

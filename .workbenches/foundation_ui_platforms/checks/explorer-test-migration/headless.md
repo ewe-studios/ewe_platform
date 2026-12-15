@@ -2,9 +2,10 @@
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
 It now has 162 linked rows.
-Of these, 68 rows remain pending and 94 completed rows stay for traceability.
-Of the pending rows, 35 are mixed user outcome and integration evidence.
+Of these, 65 rows remain pending and 97 completed rows stay for traceability.
+Of the pending rows, 32 are mixed user outcome and integration evidence.
 The completed rows cover two Chart style checks, invalid DataTable export, Button detail, and EditorDiff detail.
+They also cover three Chart interaction checks.
 They also cover seven NumberInput checks, seven Date Picker checks, eleven Tree checks, and eleven Calendar checks.
 They include eight Popover checks, eight Sidebar checks, and six Dialog checks.
 The completed rows include 13 DataTable checks.
@@ -90,13 +91,17 @@ It also runs the dedicated Badge renderer checks.
 | [`button_reference_sections_have_reachable_named_controls_and_progress`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L144) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | **A** Button reference sections have reachable named controls and progress. **I** bounds or layout |
 | [`button_reference_selection_group_switches_between_single_and_multiple`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L286) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | **A** Button reference selection group switches between single and multiple |
 
-## chart_review
+## Chart interaction retirement
+
+See the mapping from the three retired tests to current checks in the [Chart interaction record](chart-interactions.md).
+The desktop target runs 185 shared cases per delivery mode and four renderer checks that exercise both modes.
+See the two earlier migrations in the [style record](chart-contracts.md).
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`chart_groups_keep_reading_order_and_interactive_guides`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L40) | [102](../../stories/102-chart/STORY.md), [110](../../stories/110-area-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [112](../../stories/112-line-chart/STORY.md), [113](../../stories/113-pie-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md), [115](../../stories/115-candlestick-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **A** Chart groups keep reading order and interactive guides. **I** bounds or layout, rendered accessibility attributes |
-| [`chart_signed_bars_and_radar_keep_prior_week_on_update_and_reset`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L106) | [102](../../stories/102-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md) | Both | **A** Update and reset the signed bars and radar without changing the prior week. **I** Accessible summaries and mark positions |
-| [`chart_annual_flow_guides_use_the_matching_report`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L181) | [102](../../stories/102-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **A** Each guide reads the matching annual report and flow. **I** Node rectangles, ribbon points, and summary associations |
+| [`chart_groups_keep_reading_order_and_interactive_guides`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L40) | [102](../../stories/102-chart/STORY.md), [110](../../stories/110-area-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [112](../../stories/112-line-chart/STORY.md), [113](../../stories/113-pie-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md), [115](../../stories/115-candlestick-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **A** Chart groups keep reading order and interactive guides. **I** Card placement and chart bounds |
+| [`chart_signed_bars_and_radar_keep_prior_week_on_update_and_reset`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L106) | [102](../../stories/102-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md) | Both | **A** Update and reset the signed bars and radar without changing the prior week. **I** Accessible summaries and mark positions |
+| [`chart_annual_flow_guides_use_the_matching_report`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L181) | [102](../../stories/102-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **A** Each guide reads the matching annual report and flow. **I** Node rectangles, ribbon points, and summary associations |
 | [`chart_styles_change_the_painted_geometry`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_simulated_desktop.rs#L9) | [102](../../stories/102-chart/STORY.md), [110](../../stories/110-area-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [112](../../stories/112-line-chart/STORY.md), [113](../../stories/113-pie-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md), [115](../../stories/115-candlestick-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **I** Painted chart mark and plot geometry for each style |
 | [`chart_gradients_change_opacity_and_preserve_per_bar_color`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_drawing.rs#L5) | [111](../../stories/111-bar-chart/STORY.md) | Draw | **I** Drawing colors, opacity and mark data |
 

@@ -575,3 +575,8 @@ The unit tests keep the decimal and pattern rules. Desktop tests check editing, 
 Sorting moves a row. Its position cannot identify the selected record.
 The shared checks follow the selected name and mark. The desktop checks read the accessible row.
 The export tests use a memory destination. Native file selection still needs a device check.
+
+## Keep Chart guide values tied to their report
+
+The same navigation steps apply to both years. Each year supplies its own expected values.
+The driver locates the first mark before dismissal. Hover must restore the label that the user first read.
