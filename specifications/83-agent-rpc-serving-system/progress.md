@@ -747,7 +747,6 @@ The reconnect test checks that the first model stops before its timer expires an
 All seven Connect streaming tests and 343 agent loop tests pass on Apple Silicon with macOS 27.2.1.
 The agent loop suite includes shell cancellation and priority steering.
 
-The continuation acceptance check remains open. Task 04 records the policy requirement.
 Task 07 uses the verified personal control-plane key for both services. Five agent storage tests and the local Worker restart check pass.
 
 [Issue #2501](https://github.com/ewe-studios/ewe_platform/issues/2501)
@@ -755,3 +754,22 @@ Task 07 uses the verified personal control-plane key for both services. Five age
 
 At `786ecc19f`, Dark Tower Linux passes all five native agent storage tests.
 The tests check restart and isolation on disk. The hosted two-owner check remains open.
+
+### Optional model turn continuation
+
+The service cancels an unfinished turn on disconnect by default.
+An operator can allow an accepted turn to finish in its existing conversation.
+The host registers a continuation task before model execution starts.
+The response transfers its existing turn stream to this task when the caller disconnects.
+The task keeps the original execution limits and instance claim.
+
+On Apple Silicon, nine Connect streaming checks pass.
+The following turn reads one complete answer from the first disconnected turn.
+The checks cover default cancellation, reconnect, execution timeout, explicit destruction, and native shutdown.
+The default native store keeps conversation history in process memory.
+The Worker uses its existing Durable Object store and lifetime controls.
+The locked WebAssembly Worker check passes on Apple Silicon.
+
+[Model continuation issue #2547](https://github.com/ewe-studios/ewe_platform/issues/2547)
+and [session teardown issue #2549](https://github.com/ewe-studios/ewe_platform/issues/2549) track the changes.
+[Agent service guide](../../backends/foundation_ai_agentrpc/README.md#continue-a-model-turn-after-disconnect)

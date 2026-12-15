@@ -1705,9 +1705,10 @@ The agent loop runs in a separate task. Before the fix, it checked abort before 
 It could continue to poll the active model after the response stream closed.
 A model that waited for input could also park the loop without an abort wake source.
 
-The local registry uses caller-owned generation. Task 04 also asks for a continuation policy.
-Continuation needs service-owned execution and a contract for retrieving results after reconnect.
-The local registry gives its response sole ownership of the turn stream.
+The original response owned the guarded turn stream.
+The optional policy transfers that stream to the service when the caller disconnects.
+Transferring one stream keeps the existing model execution, instance claim, timer, and session storage.
+The next turn reads the final answer from the same conversation.
 
 The personal agent service uses the same verified control-plane key as the sandbox.
 The principal and session identifiers still select records within that plane.
@@ -1718,3 +1719,8 @@ A reconnect started a second loop while the first model waited on a timer.
 The second loop consumed the shared abort. It returned an empty result.
 Each turn now has its own abort signal. Model waits can end on that signal or their original readiness condition.
 See [issue #2504](https://github.com/ewe-studios/ewe_platform/issues/2504).
+
+Destroying an instance requests an abort and then flushes the session history.
+The flush also reset the running turn's abort before the parked model could observe it.
+Session teardown now resets shared steering. The active turn keeps its own abort until it exits.
+See [issue #2549](https://github.com/ewe-studios/ewe_platform/issues/2549).

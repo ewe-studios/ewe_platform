@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 241,
+  "revision": 242,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1127,8 +1127,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement optional model continuation and verify both policies under Task 04.",
-      "status": "active",
-      "revision": 0,
+      "status": "verifying",
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [],

@@ -30,6 +30,10 @@ fn summary() -> TurnSummary {
 }
 
 fn wire(events: Vec<ModelTurnEvent>) -> Vec<Event> {
+    wire_with_limits(events, &TurnLimits::default())
+}
+
+fn wire_with_limits(events: Vec<ModelTurnEvent>, limits: &TurnLimits) -> Vec<Event> {
     let abort: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
     let guarded = guarded_turn(
         stream::iter(events),
@@ -37,7 +41,7 @@ fn wire(events: Vec<ModelTurnEvent>) -> Vec<Event> {
         abort,
         TurnShutdown::default(),
         Ctx::host(),
-        &TurnLimits::default(),
+        limits,
     );
     let mut guarded = Box::pin(guarded);
     let mut out = Vec::new();
@@ -48,6 +52,20 @@ fn wire(events: Vec<ModelTurnEvent>) -> Vec<Event> {
         }
     });
     out
+}
+
+#[test]
+fn a_ready_model_event_cannot_pass_an_expired_turn_limit() {
+    let events = wire_with_limits(
+        vec![
+            ModelTurnEvent::Text("too late".into()),
+            ModelTurnEvent::Done(summary()),
+        ],
+        &TurnLimits::default().with_max_duration(Some(std::time::Duration::ZERO)),
+    );
+    assert!(
+        matches!(events.as_slice(), [Event::Failed(failed)] if failed.message == "turn time limit")
+    );
 }
 
 #[test]

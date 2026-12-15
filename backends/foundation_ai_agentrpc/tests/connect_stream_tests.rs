@@ -1,4 +1,5 @@
 #![cfg(unix)]
+#![recursion_limit = "256"]
 //! T7 — `ChatStream` over Connect on real loopback TCP, proven unbuffered.
 //!
 //! WHY: a long answer must reach the client token by token, never assembled
@@ -23,11 +24,19 @@ use std::time::{Duration, Instant};
 use foundation_ai::agentic::testing::{mock_text, zero_usage, MockModelProvider};
 use foundation_ai::errors::GenerationResult;
 use foundation_ai::types::{
-    Messages, Model, ModelId, ModelInteraction, ModelParams, ModelProviderDescriptor, ModelSpec,
-    ModelState, ModelStreamBox, TextBasedFormatter, ToolFormatter, UsageReport,
+    Messages, Model, ModelId, ModelInteraction, ModelOutput, ModelParams, ModelProviderDescriptor,
+    ModelSpec, ModelState, ModelStreamBox, TextBasedFormatter, ToolFormatter, UsageReport,
+};
+use foundation_ai_agentrpc::core::config::{ModelDisconnectPolicy, TurnLimits};
+use foundation_ai_agentrpc::core::model::{
+    AgentRpcFuture, ModelCapabilities, ModelCatalog, ModelRequest,
+};
+use foundation_ai_agentrpc::host::native::{
+    NativeHost, NativeHostConfig, NativeSecurity, RunningServer,
 };
 use foundation_ai_agentrpc::proto::v1::__buffa::oneof::turn_event::Event;
 use foundation_ai_agentrpc::proto::v1::agent_service::AgentServiceClient;
+use foundation_ai_agentrpc::proto::v1::DestroyInstanceRequest;
 use foundation_ai_agentrpc::proto::v1::{ChatRequest, CreateInstanceRequest};
 use foundation_ai_agentrpc::{AgentRpcServer, ModelHandle};
 use foundation_ai_agentrpc::{Device, ModelKind};
@@ -46,6 +55,8 @@ struct Gate {
     seen: AtomicUsize,
     generations: AtomicUsize,
     generation_dropped: CancelSignal,
+    generation_finished: CancelSignal,
+    prompts: Mutex<Vec<Vec<Messages>>>,
     parked: Option<ParkedGate>,
     delay: Option<(Duration, CancelSignal)>,
 }
@@ -110,9 +121,14 @@ impl Model for GatedModel {
 
     fn stream(
         &self,
-        _interaction: ModelInteraction,
+        interaction: ModelInteraction,
         _specs: Option<ModelParams>,
     ) -> GenerationResult<ModelStreamBox> {
+        self.gate
+            .prompts
+            .lock()
+            .expect("model prompt lock")
+            .push(interaction.messages);
         Ok(Box::new(GatedStream {
             gate: Arc::clone(&self.gate),
             first_generation: self.gate.generations.fetch_add(1, Ordering::SeqCst) == 0,
@@ -173,6 +189,7 @@ impl Iterator for GatedStream {
         }
         if self.next == TOKENS.len() {
             self.done = true;
+            self.gate.generation_finished.cancel();
             return Some(Stream::Pending(ModelState::Finished));
         }
         if self.next > 0 && !self.gate.client_has_seen(self.next) {
@@ -467,6 +484,204 @@ async fn wait_for_signal(signal: &CancelSignal, ctx: &foundation_context::Ctx) -
         select(Box::pin(signal.cancelled()), timeout).await,
         Either::Left(_)
     )
+}
+
+struct GatedCatalog(ModelHandle);
+
+impl ModelCatalog for GatedCatalog {
+    fn capabilities(&self) -> ModelCapabilities {
+        ModelCapabilities {
+            kinds: Vec::new(),
+            models: Vec::new(),
+        }
+    }
+
+    fn resolve<'a>(&'a self, _request: &'a ModelRequest) -> AgentRpcFuture<'a, ModelHandle> {
+        Box::pin(async { Ok(self.0.clone()) })
+    }
+}
+
+async fn native_gated_host(
+    directory: &std::path::Path,
+    host_ctx: foundation_context::Ctx,
+    gate: Arc<Gate>,
+    turns: TurnLimits,
+) -> (RunningServer, AgentServiceClient) {
+    let catalog = GatedCatalog(ModelHandle::from_model(
+        "gated",
+        ModelKind::Candle,
+        Device::Cpu,
+        GatedModel { gate },
+    ));
+    let mut config = NativeHostConfig::default()
+        .with_state_dir(directory)
+        .with_bind("127.0.0.1:0")
+        .with_security(NativeSecurity::InsecurePlaintext)
+        .with_catalog(Arc::new(catalog))
+        .with_preload(false);
+    config.turns = turns;
+    config.http.shutdown_grace = Duration::from_millis(250);
+    let server = NativeHost::start(config, host_ctx)
+        .await
+        .expect("native host");
+    let client = h2_client(server.base_url());
+    client
+        .create_instance(
+            ctx(),
+            Request::new(CreateInstanceRequest {
+                name: "alpha".into(),
+                ..Default::default()
+            }),
+        )
+        .await
+        .expect("create instance");
+    (server, client)
+}
+
+fn chat_prompt(prompt: &str) -> Request<ChatRequest> {
+    Request::new(ChatRequest {
+        instance: "alpha".into(),
+        prompt: prompt.into(),
+        ..Default::default()
+    })
+}
+
+#[valtron_test(threads = 12)]
+async fn native_model_continuation_saves_the_same_turn_once() {
+    let directory = tempfile::tempdir().expect("state directory");
+    let host_ctx = foundation_core::env::host();
+    let gate = Arc::new(Gate {
+        parked: Some(ParkedGate::default()),
+        ..Gate::default()
+    });
+    let turns = TurnLimits::default().with_model_disconnect_policy(ModelDisconnectPolicy::Continue);
+    let (server, client) =
+        native_gated_host(directory.path(), host_ctx.clone(), Arc::clone(&gate), turns).await;
+    let mut stream = client
+        .chat_stream(ctx(), chat_prompt("first turn"))
+        .await
+        .expect("first stream");
+    let first = stream
+        .receive()
+        .await
+        .expect("first result")
+        .expect("first token");
+    assert!(matches!(first.event, Some(Event::Text(text)) if text == TOKENS[0]));
+    assert!(wait_for_signal(&gate.parked.as_ref().unwrap().registered, &host_ctx).await);
+    drop(stream);
+
+    match client.chat_stream(ctx(), chat_prompt("too early")).await {
+        Err(error) => assert_eq!(error.current_context().code(), Code::Aborted),
+        Ok(mut other) => {
+            let error = other
+                .receive()
+                .await
+                .expect_err("running turn still owns the instance");
+            assert_eq!(error.current_context().code(), Code::Aborted);
+        }
+    }
+    assert_eq!(gate.generations.load(Ordering::SeqCst), 1);
+    assert!(!gate.generation_dropped.is_canceled());
+    for _ in TOKENS {
+        gate.client_saw_one();
+    }
+    assert!(wait_for_signal(&gate.generation_finished, &host_ctx).await);
+
+    let deadline = host_ctx.clock().now() + GATE_TIMEOUT / 2;
+    loop {
+        match client
+            .chat(ctx(), chat_prompt("read the previous answer"))
+            .await
+        {
+            Ok(_) => break,
+            Err(error) if error.current_context().code() == Code::Aborted => {
+                assert!(
+                    host_ctx.clock().now() < deadline,
+                    "turn never released its claim"
+                );
+                foundation_context::timer::sleep_for(Duration::from_millis(10), &host_ctx).await;
+            }
+            Err(error) => panic!("following turn failed: {error}"),
+        }
+    }
+    assert_eq!(gate.generations.load(Ordering::SeqCst), 2);
+    let answer = TOKENS.concat();
+    {
+        let prompts = gate.prompts.lock().expect("model prompt lock");
+        let history = &prompts[1];
+        let answers = history.iter().filter(|message| {
+            matches!(message, Messages::Assistant { content: ModelOutput::Text(text), .. } if text.content == answer)
+        }).count();
+        assert_eq!(
+            answers, 1,
+            "the following turn reads one complete answer from history"
+        );
+    }
+    server.graceful_shutdown().expect("clean shutdown");
+}
+
+#[valtron_test(threads = 12)]
+async fn native_detached_models_still_stop_for_limits_destroy_and_shutdown() {
+    for reason in ["cancel", "deadline", "destroy", "shutdown"] {
+        let directory = tempfile::tempdir().expect("state directory");
+        let host_ctx = foundation_core::env::host();
+        let gate = Arc::new(Gate {
+            parked: Some(ParkedGate::default()),
+            ..Gate::default()
+        });
+        let mut turns = TurnLimits::default();
+        if reason != "cancel" {
+            turns = turns.with_model_disconnect_policy(ModelDisconnectPolicy::Continue);
+        }
+        if reason == "deadline" {
+            turns = turns.with_max_duration(Some(Duration::from_secs(3)));
+        }
+        let (server, client) =
+            native_gated_host(directory.path(), host_ctx.clone(), Arc::clone(&gate), turns).await;
+        let mut stream = client
+            .chat_stream(ctx(), chat_prompt("hold the model"))
+            .await
+            .expect("accept turn");
+        let first = stream
+            .receive()
+            .await
+            .expect("first result")
+            .expect("first token");
+        assert!(matches!(first.event, Some(Event::Text(text)) if text == TOKENS[0]));
+        assert!(wait_for_signal(&gate.parked.as_ref().unwrap().registered, &host_ctx).await);
+        drop(stream);
+        if reason == "destroy" {
+            client
+                .destroy_instance(
+                    ctx(),
+                    Request::new(DestroyInstanceRequest {
+                        name: "alpha".into(),
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .expect("destroy instance");
+        }
+        let mut server = Some(server);
+        if reason == "shutdown" {
+            server
+                .take()
+                .unwrap()
+                .graceful_shutdown()
+                .expect("clean shutdown");
+        }
+        assert!(
+            wait_for_signal(&gate.generation_dropped, &host_ctx).await,
+            "model did not stop for {reason}"
+        );
+        assert!(
+            !gate.generation_finished.is_canceled(),
+            "the model completed after {reason}"
+        );
+        if let Some(server) = server {
+            server.graceful_shutdown().expect("clean shutdown");
+        }
+    }
 }
 
 /// Connect streaming over HTTP/1.1: every event arrives, then `Done`.

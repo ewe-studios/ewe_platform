@@ -839,3 +839,9 @@ The production tag excludes that merge.
 
 The [Firecracker replay](../../specifications/77-foundation-platform-sandbox/progress.md#downloaded-firecracker-demo-on-16-december-2026) passes on Dark Tower.
 The [follow-up pull request](https://github.com/ewe-studios/ewe_platform/pull/2544) includes the test discovery and demo repairs.
+
+## Model continuation on 16 December 2026
+
+The [agent service](../../backends/foundation_ai_agentrpc/README.md#continue-a-model-turn-after-disconnect) cancels on disconnect by default.
+The optional continuation policy retains one answer in the same conversation.
+The native tests verify deadlines, instance destruction and service shutdown. The Worker build check passes.
