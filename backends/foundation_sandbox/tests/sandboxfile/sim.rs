@@ -646,7 +646,7 @@ fn progress_queue_bounds_a_paused_consumer() {
 #[test]
 fn build_from_oci() {
     use crate::images::registry_server::{
-        config_body, descriptor, manifest_body, FakeRegistry, OCI_CONFIG, OCI_MANIFEST,
+        config_body, descriptor, manifest_body, tar_with, FakeRegistry, OCI_CONFIG, OCI_MANIFEST,
     };
     use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
 
@@ -657,7 +657,7 @@ fn build_from_oci() {
     };
     let config = config_body(architecture, &serde_json::json!({"Cmd": ["/bin/sh"]}));
     let config_digest = registry.add_blob(config.clone());
-    let layer = b"a registry layer".to_vec();
+    let layer = tar_with("app", b"a registry layer");
     let layer_digest = registry.add_blob(layer.clone());
     let body = manifest_body(
         &descriptor(
@@ -680,6 +680,7 @@ fn build_from_oci() {
     );
     let options = BuildOptions {
         tag: Some("built".to_string()),
+        size_mib: 64,
         ..BuildOptions::default()
     };
     let image = harness

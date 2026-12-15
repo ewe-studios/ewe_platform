@@ -29,6 +29,23 @@ pub const OCI_MANIFEST: &str = "application/vnd.oci.image.manifest.v1+json";
 /// The media type of an image configuration.
 pub const OCI_CONFIG: &str = "application/vnd.oci.image.config.v1+json";
 
+/// Build a tar archive with one regular file.
+pub(crate) fn tar_with(path: &str, contents: &[u8]) -> Vec<u8> {
+    let mut builder = tar::Builder::new(Vec::new());
+    let mut header = tar::Header::new_gnu();
+    header.set_path(path).expect("the header path is set");
+    header.set_size(u64::try_from(contents.len()).unwrap());
+    header.set_mode(0o644);
+    header.set_uid(0);
+    header.set_gid(0);
+    header.set_mtime(0);
+    header.set_cksum();
+    builder
+        .append(&header, contents)
+        .expect("the file goes into the tar");
+    builder.into_inner().expect("the tar is complete")
+}
+
 /// One descriptor JSON object.
 #[must_use]
 pub fn descriptor(media_type: &str, digest: &str, size: u64) -> serde_json::Value {

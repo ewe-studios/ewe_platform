@@ -58,6 +58,15 @@ ewe_sandbox image rm app
 The command-line regression test builds from both relative and absolute contexts while its file provider uses a separate working directory.
 It checks that both exports stay inside the selected context.
 
+## Build from a registry image
+
+Use the same build command and cleanup steps on the operator host.
+In the Sandboxfile, use `FROM oci:<registry>/<image>@sha256:<digest>` for an image available to the operator.
+The build imports the registry layers into the local guest disk.
+The simulation check serves a valid tar layer from a local test registry.
+It checks that the build publishes an ext4 image and keeps the command and port from the Sandboxfile.
+[Verification record](../../../../specifications/77-foundation-platform-sandbox/progress.md#registry-base-fixture-verification)
+
 ## Boot the image on Linux
 
 Run these commands on the Linux execution host. The host needs a configured guest driver to run the image.
