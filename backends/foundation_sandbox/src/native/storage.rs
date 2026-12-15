@@ -38,21 +38,25 @@ pub struct NativeStorageMigration {
 
 impl NativeStorageMigration {
     /// The identity from the configured local registry.
+    #[must_use]
     pub fn identity(&self) -> &HostIdentity {
         &self.identity
     }
 
     /// The saved transport identity, when this installation has existing enrollment.
+    #[must_use]
     pub fn enrollment_identity(&self) -> Option<&HostIdentity> {
         self.enrollment_identity.as_ref()
     }
 
     /// The resolved directory for records.
+    #[must_use]
     pub fn state_dir(&self) -> &Path {
         &self.state_dir
     }
 
     /// The resolved directory for workload files.
+    #[must_use]
     pub fn cache_dir(&self) -> &Path {
         &self.cache_dir
     }
@@ -136,16 +140,19 @@ impl NativeDeploymentStore {
     }
 
     /// The identity presented by the managed enrollment listener.
+    #[must_use]
     pub fn managed_identity(&self) -> &HostIdentity {
         self.enrollment_identity.as_ref().unwrap_or(&self.identity)
     }
 
     /// The paired directory that holds native workload selection records.
+    #[must_use]
     pub fn state_files(&self) -> &NativeFs {
         &self.state
     }
 
     /// The paired directory that holds staged and verified workload files.
+    #[must_use]
     pub fn cache_files(&self) -> &NativeFs {
         &self.cache
     }
@@ -400,45 +407,15 @@ impl NativeDeploymentManager {
             }
             (None, _, _) => return Err(invalid("the configured native host identity is missing")),
         };
-        let enrollment_identity = if let Some(saved) = &anchor {
-            match &saved.roots.enrollment_identity {
-                Some(enrollment) if legacy_identity.as_ref() == Some(enrollment) => {
-                    Some(enrollment.clone())
-                }
-                None if legacy_identity
-                    .as_ref()
-                    .is_none_or(|legacy| legacy == &identity) =>
-                {
-                    None
-                }
-                _ => {
-                    return Err(invalid(
-                        "the expected enrollment identity changed or is missing",
-                    ))
-                }
-            }
-        } else {
-            legacy_identity
-        };
+        let enrollment_identity =
+            bound_enrollment_identity(anchor.as_ref(), legacy_identity, &identity)?;
         let roots = NativeStorageMigration {
             identity,
             enrollment_identity,
             state_dir: state.root().to_owned(),
             cache_dir: cache.root().to_owned(),
         };
-        check_identity(&self.ctx, roots.identity())?;
-        if expected.is_some_and(|expected| expected != roots.identity()) {
-            return Err(invalid(
-                "the requested identity differs from the configured native host",
-            ));
-        }
-        if let Some(anchor) = &anchor {
-            if anchor.version != VERSION || anchor.roots != roots {
-                return Err(invalid(
-                    "the registered native storage identity or directories differ",
-                ));
-            }
-        }
+        check_bound_roots(&self.ctx, anchor.as_ref(), &roots, expected)?;
         let locks = if matches!(&anchor, Some(anchor) if anchor.phase == Phase::Complete) {
             // Committed bindings are immutable. Concurrent readers need no write locks.
             None
@@ -460,15 +437,7 @@ impl NativeDeploymentManager {
             Some((registry_lock, first_lock, second_lock))
         };
 
-        if state.root() != cache.root()
-            && (role_marker_exists(&self.ctx, &state, CACHE_MARKER).await?
-                || role_marker_exists(&self.ctx, &cache, STATE_MARKER).await?)
-        {
-            return Err(invalid(
-                "a native storage root has the opposite role binding",
-            ));
-        }
-
+        check_root_roles(&self.ctx, &state, &cache).await?;
         let registry_bound = registry_bound || roots.enrollment_identity.is_none();
         let mut pair = LockedPair {
             ctx: &self.ctx,
@@ -504,6 +473,51 @@ impl NativeDeploymentManager {
             .map_err(|error| io("open a configured native storage directory", error))?
             .ok_or_else(|| invalid("a configured native storage directory is missing"))
     }
+}
+
+async fn check_root_roles(ctx: &Ctx, state: &NativeFs, cache: &NativeFs) -> SandboxResult<()> {
+    if state.root() != cache.root()
+        && (role_marker_exists(ctx, state, CACHE_MARKER).await?
+            || role_marker_exists(ctx, cache, STATE_MARKER).await?)
+    {
+        return Err(invalid("a native storage root has the opposite role binding"));
+    }
+    Ok(())
+}
+
+fn bound_enrollment_identity(
+    anchor: Option<&Anchor>,
+    legacy: Option<HostIdentity>,
+    identity: &HostIdentity,
+) -> SandboxResult<Option<HostIdentity>> {
+    let Some(saved) = anchor else {
+        return Ok(legacy);
+    };
+    match &saved.roots.enrollment_identity {
+        Some(enrollment) if legacy.as_ref() == Some(enrollment) => Ok(legacy),
+        None if legacy.as_ref().is_none_or(|legacy| legacy == identity) => Ok(None),
+        _ => Err(invalid("the expected enrollment identity changed or is missing")),
+    }
+}
+
+fn check_bound_roots(
+    ctx: &Ctx,
+    anchor: Option<&Anchor>,
+    roots: &NativeStorageMigration,
+    expected: Option<&HostIdentity>,
+) -> SandboxResult<()> {
+    check_identity(ctx, roots.identity())?;
+    if expected.is_some_and(|expected| expected != roots.identity()) {
+        return Err(invalid(
+            "the requested identity differs from the configured native host",
+        ));
+    }
+    if anchor.is_some_and(|anchor| anchor.version != VERSION || &anchor.roots != roots) {
+        return Err(invalid(
+            "the registered native storage identity or directories differ",
+        ));
+    }
+    Ok(())
 }
 
 impl DeploymentStoreProvider for NativeDeploymentManager {

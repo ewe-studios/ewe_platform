@@ -867,3 +867,6 @@ The live verification remains open. No billed resource starts during this check.
 
 The [key service recovery checks](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#key-service-cleanup-recovery-on-16-december-2026) pass.
 The selected cleanup command never starts a new deployment. The native provider still needs live verification.
+
+The [native recovery lint check](../../specifications/77-foundation-platform-sandbox/progress.md#native-recovery-lint-on-16-december-2026) passes for the reduced production build.
+The broader test target still reports warnings.

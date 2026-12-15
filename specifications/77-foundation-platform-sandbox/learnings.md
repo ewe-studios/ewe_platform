@@ -3489,3 +3489,6 @@ Name the in-memory operation for the event it returns. Keep the check for file r
 
 Dark Tower uses mode 0555 for its root directory. Only a root-owned Linux filesystem root ancestor can use this mode.
 The controlled prefix and all other ancestors still require mode 0755 and root ownership.
+
+The reduced operator omits Cloudflare deployment. Compile the deployment fields only with that feature.
+Keep the preset payloads on the heap to reduce the size of the selection value.

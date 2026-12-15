@@ -36,7 +36,8 @@ mod supported {
     use foundation_nativeapis::native::vfs::NativeFs;
     use futures::StreamExt as _;
 
-    use crate::native::workload::{prepare_upload, DeployFiles, DeployInput};
+    use crate::native::workload::{prepare_upload, DeployFiles, DeployInput, PreparedUpload};
+    use crate::shared::control::SandboxRpcClient;
     use crate::shared::error::SandboxError;
     use crate::shared::guest_deploy::{WorkloadKind, WorkloadRequirements, WorkloadUpload};
     use crate::shared::ids::UploadId;
@@ -112,6 +113,15 @@ mod supported {
             .operation
             .unwrap_or_else(|| format!("{}{}", UploadId::generate(ctx), UploadId::generate(ctx)));
         let operation = ImageBuildOperation { id };
+        send_context(client, prepared, operation, args.timeout).await
+    }
+
+    async fn send_context(
+        client: SandboxRpcClient,
+        prepared: PreparedUpload<NativeFs>,
+        operation: ImageBuildOperation,
+        timeout: Option<u64>,
+    ) -> i32 {
         eprintln!("ewe_sandbox: image build operation {}", operation.id);
         let frames = match prepared.frames(Arc::new(|_| {})).await {
             Ok(frames) => frames,
@@ -137,9 +147,7 @@ mod supported {
             };
             std::future::ready(outcome)
         });
-        let result = client
-            .submit_image_build(frames, args.timeout)
-            .await;
+        let result = client.submit_image_build(frames, timeout).await;
         if let Some(error) = frame_error
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

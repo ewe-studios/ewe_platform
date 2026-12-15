@@ -647,6 +647,7 @@ pub fn serve_bound(
     #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
     let ctx = {
         let listener = ctx.fork();
+        drop(ctx);
         drop(listener.insert(bound.shutdown()));
         listener
     };

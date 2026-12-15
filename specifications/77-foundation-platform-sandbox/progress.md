@@ -2649,3 +2649,12 @@ This build does not run the Windows tests.
 All 40 isolated installer tests pass on Dark Tower.
 The [staged installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) records the root permission check.
 The host permissions stay unchanged. The signed release still needs a separate installation check.
+
+## Native recovery lint on 16 December 2026
+
+Apple Silicon passes strict Clippy for the reduced operator library and binaries without dependency lint checks.
+Dark Tower passes 18 checks after the preset change. These include five preset checks and eight storage checks.
+The [test target warnings](https://github.com/ewe-studios/ewe_platform/issues/2556) and [drawing documentation](https://github.com/ewe-studios/ewe_platform/issues/2557) remain separate.
+
+The final Linux run passes all 23 selected tests with the same ten source and test files as macOS.
+The compiler cache reports 73 requests and no errors. The run covers both image policies and storage migration.

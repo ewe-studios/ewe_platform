@@ -25,7 +25,7 @@ use crate::shared::guest_deploy::{WorkloadBegin, WorkloadKind};
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::SandboxId;
 use crate::shared::limits::SandboxLimits;
-use crate::shared::rpc::image_build::{ImageBuildEvent, ImageBuildOperation};
+use crate::shared::rpc::image_build::{ImageBuildBegin, ImageBuildEvent, ImageBuildOperation};
 use crate::shared::sandboxfile::Sandboxfile;
 use crate::shared::spec::GuestArch;
 
@@ -50,16 +50,19 @@ pub struct ImageBuildDocker(pub Arc<dyn crate::native::docker::api::DockerApi>);
 
 impl ImageBuildServiceLimits {
     /// Set the accepted execution budget.
+    #[must_use]
     pub fn with_execution(mut self, value: Duration) -> Self {
         self.execution = value;
         self
     }
     /// Set the result retention period.
+    #[must_use]
     pub fn with_retention(mut self, value: Duration) -> Self {
         self.retention = value;
         self
     }
     /// Set the maximum number of concurrent builds.
+    #[must_use]
     pub fn with_concurrent(mut self, value: usize) -> Self {
         self.concurrent = value;
         self
@@ -238,11 +241,14 @@ impl AcceptedImageBuilds {
         ctx: Ctx,
         control: Arc<dyn SandboxProvider>,
         owner: WorkloadCaller,
-        operation: ImageBuildOperation,
-        begin: WorkloadBegin,
+        request: ImageBuildBegin,
         body: DecodedUpload<'_>,
         rpc: &SandboxLimits,
     ) -> SandboxResult<ImageBuildOperation> {
+        let ImageBuildBegin {
+            operation,
+            context: begin,
+        } = request;
         let name = record_name(&operation.id)?;
         let identity =
             serde_json::to_vec(&begin).map_err(|error| io("identify image build input", error))?;

@@ -113,7 +113,7 @@ fn fresh_pair_reopens_and_rejects_a_foreign_key() {
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].id, record_id);
         pair.repository().remove(&record_id).await.unwrap();
-        assert!(pair.repository().list().await.unwrap().is_empty());
+        assert_eq!(pair.repository().list().await.unwrap(), [] as [StoredRecord; 0]);
         assert_eq!(std::fs::read(cache.join("guest")).unwrap(), b"saved guest");
         assert!(
             DeploymentStoreProvider::open(&reopened, HostIdentity::new([7; 32]))

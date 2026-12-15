@@ -34,6 +34,7 @@ use super::support::{base_name, one_step, Harness};
 
 /// [Build an image on the sandbox control host](../../docs/guides/how-to-build-images-on-a-sandbox-host.md).
 #[test]
+#[allow(clippy::too_many_lines, reason = "One live listener lifecycle covers admission through restart")]
 fn service_owned_image_build_reconnects_and_denies_the_foreign_caller() {
     let _serial = crate::control::support::serial();
     let harness = Harness::new("service-owned-build");

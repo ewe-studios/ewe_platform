@@ -5,7 +5,7 @@ use std::{path::Path, sync::Arc};
 use foundation_context::Ctx;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFileSystem, SyncFs};
 use foundation_sandbox_release::preset::{
-    PresetEntry, PresetReference, PresetResolutionError, PresetTarget, resolve_preset,
+    PresetReference, PresetResolutionError, PresetTarget, resolve_preset,
 };
 
 use crate::host_client::NamedHostError;
@@ -32,7 +32,7 @@ pub fn target_for_driver(driver: DriverId) -> Option<PresetTarget> {
 /// One resolved preset and the path that deploys it.
 pub(super) enum PresetSelection {
     /// The native workload path uses the guest manifest and release images.
-    Native(WorkloadPreset),
+    Native(Box<WorkloadPreset>),
     /// The Cloudflare project path uses the Worker modules or a container image.
     Cloudflare(CloudflarePresetSelection),
 }
@@ -40,8 +40,10 @@ pub(super) enum PresetSelection {
 /// A resolved Cloudflare preset. The deployment authority supplies credentials.
 pub(super) struct CloudflarePresetSelection {
     /// The exact catalog entry for the selected form.
-    pub entry: PresetEntry,
+    #[cfg(feature = "deploy-cloudflare")]
+    pub entry: Box<foundation_sandbox_release::preset::PresetEntry>,
     /// The target list that supplied the entry.
+    #[cfg(feature = "deploy-cloudflare")]
     pub target: PresetTarget,
 }
 
@@ -71,7 +73,9 @@ pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
                 // Cloudflare targets never enter the native upload path.
                 if target.is_cloudflare() {
                     return Ok(PresetSelection::Cloudflare(CloudflarePresetSelection {
-                        entry: entry.clone(),
+                        #[cfg(feature = "deploy-cloudflare")]
+                        entry: Box::new(entry.clone()),
+                        #[cfg(feature = "deploy-cloudflare")]
                         target,
                     }));
                 }
@@ -100,7 +104,7 @@ pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
         background(move || archive::preset_manifest(&SyncFs::from_arc(fs), &project, &member))
             .await?;
     let startup = PresetStartup::for_entry(&entry, &bytes)?;
-    Ok(PresetSelection::Native(WorkloadPreset { entry, startup }))
+    Ok(PresetSelection::Native(Box::new(WorkloadPreset { entry, startup })))
 }
 
 #[cfg(all(unix, feature = "installer-runtime", feature = "images"))]

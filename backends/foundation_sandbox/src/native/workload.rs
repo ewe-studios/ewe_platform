@@ -514,7 +514,7 @@ where
         .ok_or_else(|| io_failure("the target did not report a guest architecture"))?;
     let preset = if let DeployInput::Preset { project, selector } = &request.input {
         match preset::resolve(ctx, &files.source, project, selector, &route.session.probe).await? {
-            preset::PresetSelection::Native(preset) => Some(preset),
+            preset::PresetSelection::Native(preset) => Some(*preset),
             preset::PresetSelection::Cloudflare(selected) => {
                 return deploy_cloudflare_preset(ctx, &request, &selected, &limits, progress);
             }

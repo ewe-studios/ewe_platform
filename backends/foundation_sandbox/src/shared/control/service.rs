@@ -216,9 +216,9 @@ impl ControlService {
         {
             use crate::native::workload_receive::WorkloadCaller;
             let caller = WorkloadCaller::from_call(ctx, self.workload_caller.as_ref()).ok()?;
-            return serde_json::to_string(&caller)
+            serde_json::to_string(&caller)
                 .ok()
-                .map(super::BackgroundExecCaller::verified);
+                .map(super::BackgroundExecCaller::verified)
         }
         #[cfg(not(all(not(target_family = "wasm"), feature = "workload-delivery")))]
         None
@@ -768,8 +768,7 @@ impl SandboxService for ControlService {
                 host.clone(),
                 Arc::clone(&self.control),
                 owner,
-                begin.operation,
-                begin.context,
+                begin,
                 Box::pin(body),
                 &self.limits,
             )
@@ -1365,8 +1364,7 @@ impl SandboxRpcClient {
         } else {
             ctx
         };
-        self.client
-            .image_build(ctx, upload)
+        Box::pin(self.client.image_build(ctx, upload))
             .await
             .map(|reply| reply.msg)
             .map_err(|error| SandboxError::from_connect(error.current_context()).into())
