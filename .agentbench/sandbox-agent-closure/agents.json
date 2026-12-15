@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 34,
+  "revision": 35,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -29,8 +29,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Finish Cloudflare identity and provisioning after the integration owner releases the sandbox files.",
-      "status": "waiting",
-      "revision": 5,
+      "status": "active",
+      "revision": 6,
       "resume_required": true,
       "pending": false,
       "history": [],

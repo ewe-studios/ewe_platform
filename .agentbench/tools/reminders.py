@@ -18,14 +18,21 @@ import scheduler
 
 BACKENDS = ("auto", "native", "system", "cron", "launchd", "windows")
 MAIN_HOOKS = ("SessionStart", "UserPromptSubmit", "PostToolUse")
+CURRENT_CHECK_INSTRUCTIONS = (
+    "Ignore expired or duplicate checks. For a current check, review every worker. "
+    "Only independent, approved work is ready. "
+    "Remember to check every agent. Do not leave any agent idle while approved work is ready. "
+    "Assign ready work to each idle agent now. Assign only approved work. "
+    "Resume tasks whose blockers have cleared. Respect owner holds. Avoid duplicate starts. "
+    "Preserve completed tasks. Use one owner for each shared file or overlapping edit. "
+    "Wait for required owner input before restarting blocked work."
+)
 CHECKLIST = (
     "Private coordination check. Am I coordinating and discussing architecture with the owner? "
+    + CURRENT_CHECK_INSTRUCTIONS + " "
     "Run independent assignments in parallel. Which agents have pending work? "
-    "Remember to check every agent. Do not leave any agent idle while approved work is ready. "
-    "Assign ready work to each idle agent now. "
-    "Check progress and resolve blockers. Assign only approved work. "
+    "Check progress and resolve blockers. "
     "If no approved work remains, collect handovers and release finished workers. "
-    "Wait for required owner input before restarting blocked work. "
     "Am I doing worker tasks myself? Delegate them unless the owner specifically asks me to perform them. "
     "Which available model meets each assignment's quality requirements at the lowest practical cost? "
     "Check skills and reasoning needs. Consider DeepSeek-Flash for simple work only if available and suitable. "
@@ -272,7 +279,7 @@ def _queue(root: Path, thread: str, binary: str | None, key: str) -> bool:
     try:
         prompt = ("Private coordination check. Run python3 -B .agentbench/tools/letsagent.py "
                   f"reminder-tick --key {key} --ack. Follow only a current checklist. "
-                  "Ignore an expired or duplicate check. Do not restart work.")
+                  + CURRENT_CHECK_INSTRUCTIONS)
         result = subprocess.run([binary, "queue", "--thread", thread, "--message", prompt],
                                 cwd=root, capture_output=True, timeout=15)
         return result.returncode == 0

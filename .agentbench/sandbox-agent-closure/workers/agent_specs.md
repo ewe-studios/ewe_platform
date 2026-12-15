@@ -31,3 +31,7 @@ Finish Cloudflare identity and provisioning after the integration owner releases
 ## 5 · waiting
 
 Use the shared worktree only after the integration owner releases the assigned files. Never change branches or commit independently.
+
+## 6 · active
+
+The integration owner releases the direct Cloudflare command files for editing and tests. Return the workspace for the authentication lock update after the tests.
