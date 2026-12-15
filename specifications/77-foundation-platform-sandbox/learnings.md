@@ -3478,3 +3478,8 @@ An image recipe can omit its startup command. A deployment still needs one.
 Both paths verify the archive before acceptance. Only the image builder accepts a recipe without a startup command.
 The guest retains command output and its verified owner together. A host restart can then reconnect to a surviving guest.
 An operator-only lookup table loses that binding at restart.
+
+## Firecracker test storage
+
+Staging assets before binding the host leaves the cache outside the selected storage pair.
+Use the host's artifact store. Give both recovery processes the same set of private registry, state and cache directories.

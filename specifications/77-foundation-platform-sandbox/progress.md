@@ -2629,3 +2629,9 @@ The owner reads the original output and exit code 19 without starting the comman
 The local Worker check uses two signed test identities and two Linux guests on Kiri.
 Each owner reads both output streams and exit code 19 twice. The service denies a foreign caller.
 Both guests stop. This test uses local identities. Hosted Cloudflare acceptance remains open.
+
+## Firecracker storage fixture on 16 December 2026
+
+The [linked Firecracker checks](../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md) pass on Dark Tower Linux with Firecracker 1.18.0.
+One command boot and two recovery checks pass. Both published services survive operator termination.
+Stopping one guest releases only its port. [Issue 2553](https://github.com/ewe-studios/ewe_platform/issues/2553) awaits integration.

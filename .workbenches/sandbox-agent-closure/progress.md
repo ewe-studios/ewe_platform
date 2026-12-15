@@ -853,3 +853,5 @@ The [agent test](../../backends/foundation_ai_agentrpc/examples/cf-agent-rpc/tes
 The [native operator and Worker](../../specifications/77-foundation-platform-sandbox/progress.md) recover command output and exit code 19.
 The image service accepts a complete context once. The original caller can read the result after the listener restarts.
 Hosted checks and production release verification remain open.
+
+Dark Tower passes the [Firecracker boot and both recovery tests](../../specifications/77-foundation-platform-sandbox/progress.md#firecracker-storage-fixture-on-16-december-2026).

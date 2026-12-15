@@ -87,6 +87,10 @@ The test passes on Linux AMD64 in continuous integration and on Dark Tower.
 Both runs use source revision `ea2d46d9b`.
 [Hosted result](https://github.com/ewe-studios/ewe_platform/actions/runs/49331097441/job/151800186990)
 
+The [native storage fixture fix](https://github.com/ewe-studios/ewe_platform/issues/2553) passes on Dark Tower Linux AMD64.
+The command boot and both recovery checks pass with Firecracker 1.18.0 and verified storage pairs.
+Each recovery check gives both operators the same private state, cache, and registry paths.
+
 ### Recover published services
 
 This check needs a Linux AMD64 host with Kernel-based Virtual Machine (KVM), `/dev/net/tun`, and unprivileged user and network namespaces.
