@@ -1,12 +1,21 @@
 # Progress
 
+## Storage contract implementation
+
+The new `foundation_storage` package exports `DeploymentStore` and `DeploymentStoreProvider`.
+Only `foundation_vfs` is a direct runtime dependency. The test adapter uses `MemoryFs`.
+Two contract tests pass on Apple Silicon macOS with `cargo test --locked --profile uat -p foundation_storage`.
+The fixture checks role and key isolation, reopening, missing handles, exchanged bindings and revocation.
+The tests reopen shared in-memory data. Persistent restart and service integration require the actual service adapters.
+The database wrapper passes the all-target check and strict focused Clippy with the native R2 test profile.
+
 ## Database wrapper implementation for #2465
 
 The wrapper selects one blob backend and forwards all ten methods.
 The six missing overrides now preserve streaming reads, streaming writes, ranges, entity tags, conditional writes and ordered listing.
 All 19 native blob contract tests pass on Apple Silicon macOS with the command below.
 Four new cases cover conditional versions, upload progress, lazy reads and ranges, and all six operations through local R2.
-The Worker reader remains separate under #2474. The storage contract follows this change.
+The Worker reader remains separate under #2474. The next change adds the storage contract.
 
 ## Deployment storage contract review (2026-12-15)
 

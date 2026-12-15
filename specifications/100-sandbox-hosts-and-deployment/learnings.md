@@ -1,5 +1,11 @@
 # Design evidence
 
+## Store pairing checks
+
+A shared Rust key type cannot prove that two handles belong to the same key value.
+The service adapter must verify both values and current authorization before returning a pair.
+The test adapter initially reopened a revoked binding. Checking authorization on every open fixes the fixture.
+
 ## Database wrapper verification
 
 The old wrapper returned no tag after a write. It pulled the next upload byte before the backend consumed the first.

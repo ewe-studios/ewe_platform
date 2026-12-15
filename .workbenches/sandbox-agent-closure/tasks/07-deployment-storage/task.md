@@ -162,3 +162,10 @@ The four new provider cases reproduce the missing tag, eager upload, whole downl
 All 19 native cases pass on Apple Silicon macOS after the repair.
 The recording backend checks one-byte progress and early drop. A loopback R2 fixture checks all six forwarded operations.
 [Verification details](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#database-wrapper-implementation-for-2465)
+
+## Contract evidence
+
+The [core traits](../../../../backends/foundation_storage/src/lib.rs) use only the asynchronous filesystem trait.
+The [contract tests](../../../../backends/foundation_storage/tests/mod.rs) exercise a service adapter with an in-memory filesystem.
+The two tests pass on Apple Silicon macOS. The test adapter checks current authorization and both handle bindings.
+Each production adapter still needs its own isolation and persistent restart checks.

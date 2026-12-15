@@ -8159,6 +8159,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_storage"
+version = "0.0.1"
+dependencies = [
+ "foundation_context",
+ "foundation_core",
+ "foundation_nativeapis",
+ "foundation_vfs",
+]
+
+[[package]]
 name = "foundation_tasks"
 version = "0.2.0"
 dependencies = [
