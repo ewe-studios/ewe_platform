@@ -633,3 +633,8 @@ The scroll tests read the restored query, focus and measured position.
 The mixed checkbox replay reads the accepted count, selected files, accessible state and returned focus.
 
 The original and replacement test names identify separate sets. Compare both sets to detect accidental removal of unrelated tests.
+
+## Match the simulator app to the source revision
+
+The installed Local app predates the Japanese label change. A test runner rebuild alone cannot update the app.
+The signed Server route verifies the focused command separately from the catalog return.

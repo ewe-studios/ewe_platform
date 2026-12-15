@@ -798,3 +798,9 @@ The final build discovers 3,480 tests. The 624 replacement tests are running aft
 See the [Sample route](checks/explorer-test-migration/sample-routes.md) and [Settings and Forms](checks/explorer-test-migration/settings-forms.md) records.
 
 The [independent inventory](checks/explorer-test-migration/review.md) distinguishes 142 frame checks from 3,214 simulated input cases and 124 integration checks.
+
+## Apple language verification
+
+The [Apple report](checks/explorer-test-migration/apple-language.md) records one passing signed Server command example and three passing search field tests.
+The 14 proposed Apple cases remain in the assigned worktree. Both original batches stay registered.
+The catalog layout stall and the Local fixture build prevent full verification.

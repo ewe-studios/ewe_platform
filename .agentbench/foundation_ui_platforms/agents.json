@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 419,
+  "revision": 421,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -3079,8 +3079,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Update independent inventory review and index all desktop outcomes and integration checks. Coordinate central edits after routes.",
-      "status": "active",
-      "revision": 0,
+      "status": "blocked",
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -3100,7 +3100,8 @@
       "worktree_name": "foundation_ui",
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "Three sizing tests and signed Focused Command pass. Issues 2551 and 2101 block full verification. See apple-language.md."
     },
     "catalog_search_verify": {
       "name": "catalog_search_verify",
@@ -3139,7 +3140,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 87,
+    "revision": 88,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -3174,9 +3175,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 196,
-    "last_event": 94,
-    "reviewed_through": 94,
+    "sequence": 197,
+    "last_event": 95,
+    "reviewed_through": 95,
     "remaining_work": "ready",
     "events": []
   }

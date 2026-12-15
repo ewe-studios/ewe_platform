@@ -396,3 +396,7 @@ Reviewed 14 shared actions, same-session evidence, and retries. Continue route a
 ## 87 · active
 
 Verified search fixture correction, preserved Backspace, navigation and focus. Continue desktop and Apple checks.
+
+## 88 · active
+
+Reviewed Apple simulator results. Keep the draft and both original batches until Local and Server verification pass.
