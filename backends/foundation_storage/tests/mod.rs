@@ -75,6 +75,10 @@ impl DeploymentStoreProvider for Provider {
         if record_key != &key || file_key != &key {
             return Err(OpenError::Mismatch);
         }
+        files
+            .stat_async("/".into())
+            .await
+            .map_err(|_| OpenError::Missing)?;
         Ok(Pair {
             key,
             records: Arc::clone(records),
