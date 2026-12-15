@@ -31,6 +31,7 @@ foundation_macros = { path = "../foundation_macros", version = "0.0.28" }
 # second secret type. `default-features = false` keeps the database, JWT and
 # signed-secret providers out of this crate.
 foundation_auth = { path = "../foundation_auth", version = "0.0.20", default-features = false }
+foundation_storage = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 async-trait = { workspace = true }
@@ -95,7 +96,6 @@ foundation_connectrpc_auth = { workspace = true, optional = true }
 # the slave (feature 01). The `signal` feature is also the platform handle that
 # `agent_sandbox` parks on; `fd` is added by the `slave` feature.
 foundation_nativeapis = { workspace = true, features = ["signal", "vfs-native"] }
-foundation_storage = { workspace = true, optional = true }
 # The `Provider` trait and its identifier types (feature 06). The trait stays in
 # the deployment crate; only the sandbox facade lives here (decision D1).
 foundation_deployment_platform = { path = "../foundation_deployment_platform", version = "0.2.0", optional = true }
@@ -107,6 +107,7 @@ foundation_diskimage = { path = "../foundation_diskimage", version = "0.0.1", op
 ext4-view = { workspace = true, optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
+foundation_nativeapis = { workspace = true, optional = true }
 foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.4.0", default-features = false, features = ["cloudflare_access"], optional = true }
 # The Connect client transport (`H1Transport`) and the shared HTTP types.
 # `wasm-fetch` adds the browser/Worker fetch client that `H1Transport` needs on
@@ -202,7 +203,7 @@ native-lan = ["control", "managed-oauth", "deployment-registry-files", "foundati
 # and the `NetClient` seam of the shared container transport.
 managed-oauth = ["dep:foundation_netio", "dep:url", "dep:zeroize"]
 cloudflare-grants = ["cloudflare", "dep:foundation_deployment_cloudflare"]
-cloudflare = ["control", "dep:url", "dep:foundation_db", "dep:foundation_netio", "dep:serde-wasm-bindgen", "dep:worker"]
+cloudflare = ["control", "dep:foundation_storage", "foundation_nativeapis/vfs-blob", "dep:url", "dep:foundation_db", "dep:foundation_netio", "dep:serde-wasm-bindgen", "dep:worker"]
 # `SandboxManager` (feature 02).
 control = ["dep:foundation_logging"]
 default = ["control", "firecracker", "artifacts", "artifacts-remote"]

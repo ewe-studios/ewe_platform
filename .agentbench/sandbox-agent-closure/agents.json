@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 184,
+  "revision": 193,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -638,9 +638,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement missing controlled model generation disconnect tests under the approved Task 04 cancellation policy.",
-      "status": "verifying",
-      "revision": 3,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 4,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -725,9 +725,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Integrate Cloudflare Worker paired storage",
-      "status": "verifying",
-      "revision": 8,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 9,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -871,9 +871,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Run the integrated storage and deployment checks on Dark Tower with the current approved source.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -900,8 +900,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Run Windows storage verification on Dark Tower with verified sccache settings.",
-      "status": "active",
-      "revision": 0,
+      "status": "verifying",
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -936,9 +936,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 63,
-    "last_event": 29,
-    "reviewed_through": 29,
+    "sequence": 66,
+    "last_event": 32,
+    "reviewed_through": 32,
     "remaining_work": "ready",
     "events": []
   },
@@ -949,7 +949,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 27,
+    "revision": 28,
     "resume_required": true,
     "pending": false,
     "history": [

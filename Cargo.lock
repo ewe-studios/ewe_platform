@@ -5846,6 +5846,7 @@ dependencies = [
  "foundation_nativeapis",
  "foundation_netio",
  "foundation_sandbox",
+ "foundation_storage",
  "futures",
  "futures-lite",
  "js-sys",

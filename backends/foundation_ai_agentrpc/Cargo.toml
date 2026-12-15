@@ -13,7 +13,8 @@ exclude = ["/examples/cloud-run-agent"]
 [dependencies]
 foundation_core = { path = "../foundation_core", version = "0.0.28" }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
-foundation_nativeapis = { workspace = true, features = ["signal"], optional = true }
+foundation_nativeapis = { workspace = true, optional = true }
+foundation_storage = { workspace = true, optional = true }
 # Local model backends stay opt-in (`candle` default, `gguf` adds llama.cpp):
 # the agentic layer, providers and `PreloadedProvider` need neither.
 foundation_ai = { path = "../foundation_ai", version = "0.0.11", default-features = false, optional = true }
@@ -133,7 +134,7 @@ model = ["dep:foundation_ai", "dep:foundation_netio", "foundation_netio/std"]
 # simulation build leaves this off (hosts.md section 3).
 multi = [
   "dep:qrcode",
-  "dep:foundation_nativeapis",
+  "foundation_nativeapis/signal",
   "dep:foundation_ai",
   "foundation_core/multi",
   "foundation_ai/multi",
@@ -173,8 +174,10 @@ worker = [
   "foundation_db/wasm-bindgen-storage",
   "foundation_db/workers-rs",
   "foundation_auth/wasm",
-  "sandbox",
+  "agent-storage",
 ]
+# The personal Worker and its native storage tests share one adapter.
+agent-storage = ["sandbox", "dep:foundation_storage", "foundation_nativeapis/vfs-blob", "dep:foundation_db"]
 # The spec 77 container handle: `AgentContainer` over `ContainerControl`
 # (spec 83 feature 06, T6). It compiles on native and on wasm.
 sandbox = ["dep:foundation_sandbox"]
@@ -385,3 +388,8 @@ required-features = ["multi"]
 name = "cloud-run-client"
 path = "examples/cloud_run_client.rs"
 required-features = ["multi"]
+
+[[test]]
+name = "agent_storage_tests"
+path = "tests/agent_storage_tests.rs"
+required-features = ["multi", "agent-storage"]

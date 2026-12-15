@@ -53,3 +53,9 @@ Evidence: target/worker-store-rebuild.log, target/worker-store-miniflare-rebuilt
 Confirmed the linked module includes the row count fix in foundation_ai_agentrpc/src/host/storage.rs at line 208. The source timestamp is 23:18:25 local. The build recompiles foundation_ai_agentrpc and sandbox_worker. It writes infrastructure/sandbox_worker/target/worker-store-build/index_bg.wasm at 23:21:41 local. I give agent_store that directory and confirm the fixture passes on this bundle. Native compilation runs.
 
 Evidence: target/worker-store-rebuild.log and target/worker-store-miniflare-rebuilt.log
+
+## 9 · completed
+
+All 131 local Cloudflare tests pass on the Mac. They include nine new storage tests. Alarm recovery reopens the existing guest and file. A wrong host or exchanged file handle fails before any write. Four identities reopen isolated records and files. The Worker keeps the existing namespace, guest, receipt and part keys. Both Worker compilation modes, the full link and local Miniflare pass. The bundle includes the agent row count fix. No live provider runs. Final sandbox files under backends/foundation_sandbox are Cargo.toml, src/cloudflare/{grants,index_do,mod,sandbox_do}.rs, src/shared/cloudflare/{control,mod,storage}.rs and tests/cloudflare/{mod,storage,workload}.rs. Include both new storage.rs files. Worker files under infrastructure/sandbox_worker are Cargo.lock, README.md, src/{lib,sandbox_do}.rs and test/access-workload.mjs. The agent_store worker owns src/agent_do.rs. The shared database and portable filesystem changes are in b35d79af7.
+
+Evidence: target/worker-store-{tests,suite,db,portable,metadata,verified,entry-verified,rebuild,miniflare-rebuilt}.log and infrastructure/sandbox_worker/target/worker-store-build/index_bg.wasm

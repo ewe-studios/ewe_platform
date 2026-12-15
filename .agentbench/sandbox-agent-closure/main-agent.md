@@ -118,3 +118,7 @@ The provider reserves a new personal Worker before upload and rejects a concurre
 ## 27 · active
 
 Native storage passes 23 focused checks after fixture repairs. Five agent storage tests pass. The local Worker reopens saved agent data after restart and rejects the wrong principal. The owner requests Linux and Windows runs on Dark Tower with verified sccache. Separate assignments check the existing hosts.
+
+## 28 · active
+
+Verified paired personal Worker storage, 131 local Cloudflare checks and five agent storage tests. Verified seven streaming and 343 agent loop checks. Linux passes 45 tests on e71e2848d with a cache hit. Windows extended tests continue.

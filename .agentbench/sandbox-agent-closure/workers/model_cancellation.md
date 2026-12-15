@@ -25,3 +25,9 @@ Evidence: Native Connect transport reproduced #2501 before the fix. The in-proce
 All seven native Connect streaming checks pass on Apple Silicon macOS. The old model stops during its timer wait. A new turn on the same instance emits text and completes. The existing agent loop regression suite is compiling.
 
 Evidence: cargo test --locked --profile uat -p foundation_ai_agentrpc --test connect_stream_tests -- --test-threads=1 passed seven tests. The new delayed, parked, and immediate reconnect tests pass.
+
+## 4 · completed
+
+Fixed active generation cancellation and the shared abort race on reconnect. The controlled Mac tests confirm that delayed and parked model streams stop. The replacement turn completes. Specification 83 records the results and open continuation and storage prerequisites.
+
+Evidence: On Apple Silicon macOS 27.2.1, all seven Connect streaming tests and 343 agent loop tests pass. The agent loop suite covers shell cancellation and priority steering. The two commands use the locked acceptance-test profile. Formatting and diff checks pass.

@@ -51,10 +51,21 @@ class FixtureService(BaseHTTPRequestHandler):
 server = HTTPServer(("0.0.0.0", ${fixturePort}), FixtureService)
 server.serve_forever()
 `;
+function projectFingerprint(account, email) {
+  const digest = createHash("sha256").update("ewe-sandbox-personal-host-v2");
+  for (const field of [account, email.toLowerCase(), "fixture"]) {
+    const length = Buffer.alloc(8);
+    length.writeBigUInt64BE(BigInt(Buffer.byteLength(field)));
+    digest.update(length).update(field);
+  }
+  const worker = "ewe-ph-" + digest.digest("hex").slice(0, 56);
+  return createHash("sha256").update(account).update(Buffer.of(0)).update(worker).digest("hex");
+}
+
 const actors = [
-  { app: "owner-a-fixture", email: "owner-a@example.test", sub: "owner-a", account: "a".repeat(32), project: "ab".repeat(32) },
-  { app: "owner-b-fixture", email: "owner-b@example.test", sub: "owner-b", account: "b".repeat(32), project: "ba".repeat(32) },
-];
+  { app: "owner-a-fixture", email: "owner-a@example.test", sub: "owner-a", account: "a".repeat(32) },
+  { app: "owner-b-fixture", email: "owner-b@example.test", sub: "owner-b", account: "b".repeat(32) },
+].map((actor) => ({ ...actor, project: projectFingerprint(actor.account, actor.email) }));
 
 function assertion(actor, changes = {}) {
   const now = Math.floor(Date.now() / 1000);
@@ -87,11 +98,13 @@ function start(actor) {
       SANDBOX_INDEX: { className: "SandboxIndexDo", useSQLite: true },
     },
     bindings: {
-      EWE_SANDBOX_ACCESS_MODE: "personal",
-      EWE_SANDBOX_ACCESS_TEAM: "fixture",
-      EWE_SANDBOX_ACCESS_AUDIENCE: actor.app,
+      ...(actor.token ? { SANDBOX_TOKEN: actor.token } : {
+        EWE_SANDBOX_ACCESS_MODE: "personal",
+        EWE_SANDBOX_ACCESS_TEAM: "fixture",
+        EWE_SANDBOX_ACCESS_AUDIENCE: actor.app,
+        EWE_SANDBOX_ACCESS_APPLICATION: actor.app,
+      }),
       ...(actor.account && { EWE_SANDBOX_ACCOUNT_ID: actor.account }),
-      EWE_SANDBOX_ACCESS_APPLICATION: actor.app,
       EWE_SANDBOX_HOST_NAME: "fixture",
       EWE_SANDBOX_OWNER_EMAIL: actor.email,
       SANDBOX_HOST_IDENTITY: actor.project,
@@ -260,14 +273,41 @@ const session = (worker, actor) => worker.dispatchFetch(sessionPath, {
   headers: { "CF-Access-JWT-Assertion": assertion(actor) },
 });
 const oldActor = { ...actors[0], app: "old-fixture", account: undefined };
-const oldWorker = start(oldActor);
-try {
-  const obsolete = await session(oldWorker, oldActor);
-  assert.equal(obsolete.status, 503);
-  await obsolete.body?.cancel();
-} finally {
-  await oldWorker.dispose();
+const mismatched = { ...actors[0], app: "wrong-owner", email: actors[1].email };
+for (const actor of [oldActor, mismatched]) {
+  const worker = start(actor);
+  try {
+    const denied = await session(worker, actor);
+    assert.equal(denied.status, 503);
+    await denied.body?.cancel();
+  } finally {
+    await worker.dispose();
+  }
 }
+
+for (const actor of [oldActor, mismatched, actors[0]]) {
+  const token = "local-worker-test";
+  const worker = start({ ...actor, token });
+  try {
+    const response = await worker.dispatchFetch("http://fixture.test" + service + "Probe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: "{}",
+    });
+    if (actor === actors[0]) {
+      assert.equal(response.status, 200, await response.clone().text());
+      assert.deepEqual((await response.json()).personal_host, {
+        version: 2, account: actor.account, owner: actor.email, name: "fixture",
+      });
+    } else {
+      assert.equal(response.status, 503);
+      await response.body?.cancel();
+    }
+  } finally {
+    await worker.dispose();
+  }
+}
+console.log("Token and Access reject incomplete identities and mismatched Worker fingerprints.");
 
 const workers = actors.map(start);
 try {

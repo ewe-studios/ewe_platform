@@ -39,7 +39,7 @@ downloads, driver requirements, and supported platforms are in the
 
 ## Cloudflare
 
-Use the [Cloudflare container guide](how-to-run-a-cloudflare-sandbox.md).
+Use the [Cloudflare container guide](how-to-run-a-cloudflare-sandbox.md) to [reopen a personal deployment](how-to-run-a-cloudflare-sandbox.md#reopen-a-personal-deployment).
 The [container example](../../examples/cf-sandbox-demo/README.md) and
 [project example](../../examples/cf-sandbox-project/README.md) cover related
 workflows. [Worker tests](../../tests/e2e_cloudflare/) and

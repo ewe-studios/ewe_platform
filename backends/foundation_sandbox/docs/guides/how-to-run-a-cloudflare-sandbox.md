@@ -112,6 +112,20 @@ Use a preview build that includes the current identity format on both the client
 
 See [Cloudflare Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/).
 
+### Reopen a personal deployment
+
+On the client machine, open a new terminal after registration.
+Run `ewe_sandbox list --host personal` again.
+The same alias selects the saved account, owner email and control plane.
+Check that the list shows the same sandbox identifiers if the workloads remain active.
+The sandbox and agent services reopen separate records and files for that plane.
+An identity mismatch stops the operation. Do not edit the stored identity.
+This check creates no new resources.
+
+The local Worker tests on macOS verify storage after restart and reject a different identity.
+They do not verify live Cloudflare access.
+See the [storage results](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#worker-storage-verification).
+
 ### Update an existing container
 
 Build the changed guest image and run the same project deployment command with its new tag.

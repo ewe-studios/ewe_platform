@@ -1731,3 +1731,9 @@ The route supports signed enrollment and an authenticated request from a fresh W
 The result verifies the Windows operator in a virtual machine. The physical Windows client check remains open.
 A router mapping and a client-side send do not establish delivery to the target listener.
 The previous offsite capture ends before a WireGuard peer handshake can start at Tower.
+
+## Personal Worker restart on 15 December
+
+The verified plane selects both storage providers. The sandbox still needs the guest identifier to open the correct record.
+The agent still needs the principal and session identifiers. Changing those keys would hide existing data after restart.
+The local fixtures check that a wrong binding fails and that the correct binding can reopen the saved data.

@@ -1,5 +1,15 @@
 # Progress
 
+## Worker storage verification
+
+The sandbox and agent services use the verified personal control-plane key with separate storage providers.
+The sandbox keeps the existing guest and workload part keys. The agent keeps the existing principal and session identifiers.
+All 131 Cloudflare tests pass on Apple Silicon. Nine check sandbox storage. They cover restart, binding mismatches, damaged files and existing receipts.
+Five agent storage tests pass. They reopen four identities on disk and reject missing, foreign or exchanged data.
+The local Worker accepts the correct principal after restart. It rejects a different principal and reopens the original records.
+The local agent fixture omits optional archive sealing. Live provider acceptance remains open.
+The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#reopen-a-personal-deployment) describes the client check.
+
 ## Personal plane storage on 15 December 2026
 
 The owner confirms that the existing control-plane identity selects the database and virtual filesystem.

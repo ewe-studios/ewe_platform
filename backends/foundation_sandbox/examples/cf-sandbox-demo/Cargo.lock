@@ -1863,8 +1863,10 @@ dependencies = [
  "foundation_db",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_nativeapis",
  "foundation_netio",
  "foundation_sandbox",
+ "foundation_storage",
  "futures",
  "js-sys",
  "prost",
@@ -2986,16 +2988,19 @@ dependencies = [
  "foundation_compact",
  "foundation_context",
  "foundation_core",
+ "foundation_db",
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
  "foundation_reactor",
  "foundation_vfs",
+ "futures-lite",
  "futures-util",
  "io-uring",
  "libc",
  "regex",
  "serde",
+ "serde_json",
  "tracing",
  "windows-sys 0.59.0",
 ]
@@ -3100,6 +3105,7 @@ dependencies = [
  "foundation_nativeapis",
  "foundation_netio",
  "foundation_sandbox_release",
+ "foundation_storage",
  "futures",
  "libc",
  "serde",
@@ -3118,6 +3124,13 @@ name = "foundation_sandbox_release"
 version = "0.2.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "foundation_storage"
+version = "0.0.1"
+dependencies = [
+ "foundation_vfs",
 ]
 
 [[package]]

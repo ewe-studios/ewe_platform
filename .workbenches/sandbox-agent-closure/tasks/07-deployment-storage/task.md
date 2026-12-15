@@ -194,3 +194,11 @@ The shared branch combines the Worker reader with the authentication versions fr
 Nine nested lockfiles need the same `web-sys` dependency for `foundation_db`.
 The Mac checks 17 manifests with `cargo metadata --locked --format-version 1 --manifest-path <manifest>`.
 All pass. Each lockfile change adds one dependency entry and keeps every package version.
+
+## Personal Worker verification on 15 December
+
+The sandbox and agent services each open a repository and a filesystem under the verified key.
+All 131 local Cloudflare tests pass on the Mac. Nine check the sandbox storage provider.
+Five agent storage tests and both local Worker fixtures pass. Live provider checks remain open.
+Dark Tower tests the native code at `e71e2848d`. Linux passes 20 database tests, two storage tests and 23 sandbox tests.
+Windows passes both shared storage tests. Repeated compilations on both systems confirm cache hits.
