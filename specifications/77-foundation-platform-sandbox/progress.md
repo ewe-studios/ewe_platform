@@ -2491,3 +2491,27 @@ GitHub closes [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580).
 
 The [downloaded demo job](https://github.com/ewe-studios/ewe_platform/actions/runs/49442566462/job/152206505352) still fails guest Domain Name System (DNS) resolution.
 [#2428](https://github.com/ewe-studios/ewe_platform/issues/2428) tracks that failure.
+
+## Registry base fixture verification
+
+Issue [#2459](https://github.com/ewe-studios/ewe_platform/issues/2459) reproduces on Apple Silicon at master `be398a401`.
+The Sandboxfile build fails with a short read before it can publish the disk image.
+A Linux AMD64 archive check reports a truncated header for the same fixture bytes.
+
+The fix uses the shared registry tar fixture and a 64 mebibyte disk.
+On Apple Silicon, both image feature profiles pass the Sandboxfile check and seven registry tests per profile.
+The profiles are `images,docker,testing,slave` and `images,docker,testing,slave,cli`.
+The baseline log digest is `809bf567f54875a128d3ea21fd53cc9b4d29545558db6d6792be280fa7eb90eb`.
+The fixed macOS log digest is `d9176c804a8237fb2837d83b45e06ab701a7ee3178fb425ab08aa08a3623bfeb`.
+The focused Linux AMD64 run also passes the Sandboxfile check with `images,docker,testing,slave`.
+It uses the repository CI image, locked dependencies, and a local test registry.
+The Linux test runs in Kiri with loopback access and does not start a guest.
+The tested patch digest is `6f6357aaa1b6a357405dcee05475afe57af3aa921562ee45413bb72873bb0e96`.
+The Linux log digest is `1a6e2e5844c66468a01d17fa6190e155fffa80120d1cdab6f48acd53192eb543`.
+[User guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#build-from-a-registry-image)
+
+## Firecracker guest proof after pull request 2438
+
+On master `1b5ba1e85`, the [hosted sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/49477456051/job/152330309482) passes 469 tests.
+The tests recover a published service and two surviving guests after operator exit.
+The [downloaded demo](https://github.com/ewe-studios/ewe_platform/actions/runs/49477456051/job/152344791325) resolves `example.com` from both guests.

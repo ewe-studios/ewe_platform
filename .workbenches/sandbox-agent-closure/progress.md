@@ -676,3 +676,14 @@ The Windows operator passes authenticated remote install check, signed enrollmen
 The native disk image suite passes 14 acceptance tests at master `b22af4aa4`, including the fractional timestamp before the Unix epoch.
 See the [Windows guide and evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification).
 The public current-package and physical-client checks remain open. The owner defers the offsite WireGuard repeat.
+
+## Registry base and Linux guest verification
+
+The #2459 fixture now serves a tar archive that matches its declared media type.
+Both Apple Silicon image profiles pass the Sandboxfile test and seven registry tests per profile.
+The focused Linux AMD64 Sandboxfile test also passes.
+See the [registry verification record](../../specifications/77-foundation-platform-sandbox/progress.md#registry-base-fixture-verification).
+
+The [hosted Firecracker run](https://github.com/ewe-studios/ewe_platform/actions/runs/49477456051) passes on master `1b5ba1e85`.
+It includes 469 sandbox tests, both operator-restart checks, and guest name resolution in the downloaded demo.
+The seven named Linux lint checks on the same revision support the closure of [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581).
