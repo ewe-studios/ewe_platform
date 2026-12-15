@@ -2,6 +2,9 @@
 
 **Status:** Approved for implementation. Acceptance is pending.
 
+Named routes use the shared [deployment storage plan](../../deployment-storage.md).
+The verified identity scopes records. Existing sandbox identifiers and names stay distinct inside that identity.
+
 ## Contract
 
 Enforce unique names within a host. Route an unqualified name only when the caller's registry identifies one sandbox.

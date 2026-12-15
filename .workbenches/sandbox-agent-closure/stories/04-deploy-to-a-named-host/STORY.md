@@ -61,4 +61,15 @@ Later commands use the saved local host alias. They do not ask for the owner ema
 An invitation lets another person use a grant. It does not change the control-plane owner.
 Old keys migrate only after the account, owner, and provider identity are verified.
 
+## Deployment storage isolation
+
+The client and control plane use the same provider contract with separate data stores.
+Each store pairs one repository and virtual filesystem for the verified deployment identity.
+Alice and Bob can both use `dev` and `web/config.toml` without sharing data.
+Alice can also use `dev` in another account without sharing data.
+After restart, each side opens its existing store through the saved verified identity.
+An unresolved identity fails before a store reads or writes data.
+
+[Deployment storage plan](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md)
+
 [Goal](GOAL.md) · [Features and acceptance](../../../../specifications/100-sandbox-hosts-and-deployment/requirements.md)

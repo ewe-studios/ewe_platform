@@ -8,6 +8,17 @@ The configured account is the default. A command-only account override does not 
 Access remains optional. Owner email is required only when creation makes a personal plane.
 Runtime implementation and acceptance remain pending under issue #2462.
 
+## Deployment storage architecture plan (2026-12-15)
+
+The owner approved one storage contract for local, Cloudflare, and remote deployments.
+The plan defines `DeploymentManager` and typed `DeploymentStoreProvider` selection.
+Each verified identity receives a paired repository and virtual filesystem.
+The client and control plane use separate data stores under the same contract.
+The plan includes equal-path isolation and restart acceptance.
+Runtime implementation, final crate location, exact Rust signatures, and lifecycle sequence remain undecided.
+
+[Deployment storage plan](deployment-storage.md)
+
 ## Approval and assignment
 
 The owner approves implementation of all seven features on December 9, 2026.

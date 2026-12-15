@@ -62,6 +62,43 @@ Keep credentials in the credential store. Registry records hold credential refer
 Store the sandbox identifier with its name and host identity. Host adapters publish supported workloads, artifact formats, architectures, and drivers.
 Reuse the existing deployment provider and project plans for infrastructure changes.
 
+### Deployment storage contract
+
+Use one `DeploymentManager` to select a store for each deployment identity.
+It exposes `get_cloudflare_store`, `get_local_store`, and `get_remote_store`.
+Each `DeploymentStoreProvider` has an associated typed `Key` and returns one paired repository and virtual filesystem (VFS).
+The key carries the verified identity. For Cloudflare, it uses the account-first key defined below.
+The repository and VFS use the same key and remain isolated from other identities.
+The client and control plane use the same provider contract. They use separate data stores.
+Reuse the existing repository, storage, and VFS traits. Do not add parallel storage traits.
+Provider-owned configuration selects storage roots. Callers cannot choose arbitrary roots.
+Do not fall back to a global store or another identity's store.
+Store secrets through the existing scoped credential store. Discovery keeps only a local alias and verified identity.
+
+```mermaid
+flowchart LR
+    M[DeploymentManager] --> C[get_cloudflare_store]
+    M --> L[get_local_store]
+    M --> R[get_remote_store]
+    C --> P[DeploymentStoreProvider]
+    L --> P
+    R --> P
+    P --> I[Typed verified identity key]
+    I --> S[One isolated repository and VFS]
+```
+
+Each provider returns one isolated repository and VFS for the selected identity.
+
+Give each Cloudflare plane a separate logical repository by default.
+A provider may share physical storage only when it enforces identity isolation for every read and write.
+Do not add a Durable Object or service for this contract.
+Keep domain records, such as guest names and identifiers, inside the existing repository model.
+The same relative path and record name under different identities must not expose or replace each other's data.
+A restart reopens the store with the same verified key and finds the same records.
+It must never create an empty global store or switch to another key.
+
+See the [deployment storage plan](deployment-storage.md) and the [owner story](../../.workbenches/sandbox-agent-closure/stories/04-deploy-to-a-named-host/STORY.md).
+
 ### Cloudflare personal control-plane identity
 
 Identify a plane with the versioned, length-prefixed tuple `(Cloudflare account identifier, normalized owner email, control-plane name)`, in that order.

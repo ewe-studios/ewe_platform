@@ -2,6 +2,9 @@
 
 **Status:** Approved for implementation. Acceptance is pending.
 
+Cloud host state follows the shared [deployment storage plan](../../deployment-storage.md).
+Each plane gets a separate logical repository by default, scoped by the full verified identity.
+
 ## Contract
 
 Register an existing endpoint with `ewe_sandbox hosts add cloudflare edge --endpoint <url> --token-file <path>`.

@@ -1,0 +1,133 @@
+# Deployment storage plan
+
+## Goal
+
+Keep each verified deployment identity's records and files separate.
+Reopen the same records after a client or control-plane restart.
+Use one storage contract for local, Cloudflare, and remote deployments.
+
+## Terms
+
+| Term | Meaning |
+|---|---|
+| Deployment identity | The verified provider account, owner, and control-plane name. |
+| Repository | The existing typed store for deployment and sandbox records. |
+| Virtual filesystem (VFS) | The injected view of files that belongs to one identity. |
+| Provider | The component that selects and opens storage for one identity. |
+
+The Cloudflare identity key uses the versioned, length-prefixed fields `(account, normalized owner email, control-plane name)` in that order.
+Other providers use their existing verified identity types.
+A local host alias selects an identity. It is not the identity key.
+
+## Contract
+
+`DeploymentManager` exposes these provider selections:
+
+```rust
+get_cloudflare_store(...)
+get_local_store(...)
+get_remote_store(...)
+```
+
+Each `DeploymentStoreProvider` declares an associated typed `Key`.
+The provider uses that key to return a paired repository and VFS.
+Both parts belong to the same verified identity.
+The plan does not select the final crate location or Rust method signatures.
+
+The client and control plane use the same provider contract.
+They open separate data stores for their roles.
+The client stores its registrations, routes, and credential references locally.
+The control plane stores its own deployment and guest records.
+Neither side opens the other side's filesystem.
+
+Reuse existing repository, database, key-value, credential, and VFS traits.
+Implement only the provider adapters and sandbox-specific storage behavior.
+Provider configuration selects storage roots. Callers do not pass roots.
+The provider fails when the selected identity cannot open its store.
+It never falls back to a global store, another identity, or an arbitrary caller path.
+
+Store secrets only through the existing credential store with the full identity scope.
+Discovery records the local alias and verified identity only.
+Discovery does not store or return secrets.
+
+Give each Cloudflare plane a separate logical repository by default.
+A provider can share physical storage only if every operation enforces identity isolation.
+Do not add a new Durable Object or service.
+Use the existing deployment and sandbox objects where the provider needs them.
+
+## Store selection
+
+```mermaid
+flowchart TD
+    A[Caller selects a saved alias] --> B[Resolve verified identity]
+    B --> C[DeploymentManager selects provider]
+    C --> D[Provider validates typed key]
+    D --> E[Open paired repository and VFS]
+    E --> F[Use existing domain keys for records]
+    E --> G[Use scoped credential references]
+```
+
+The alias resolves to one verified identity before the provider opens storage.
+
+The repository holds typed records. The VFS holds files for the same identity.
+Existing domain keys continue to identify guests, names, and artifacts inside that identity.
+The provider keeps the identity boundary outside caller-controlled paths.
+
+## Isolation examples
+
+### Same path and name under different identities
+
+Assume Alice owns `dev` and Bob owns `dev` in account `A`.
+Both planes save `projects/web/config.toml` and a guest named `web`.
+Each plane reads only its own file and guest record.
+Writing Alice's file cannot change Bob's file.
+
+Alice also owns `dev` in account `B`.
+That plane has a third repository and VFS, even though its owner and plane name match account `A`.
+
+### Restart
+
+Alice restarts the client and selects the saved alias for account `A`, owner Alice, plane `dev`.
+The manager resolves the same typed key and opens Alice's existing client store.
+The control plane independently reopens its store with the same verified identity.
+Both sides find their own existing records. Neither side uses a default store.
+
+### Same deployment, separate guests
+
+One plane can hold guests named `web` and `build`.
+Existing domain keys keep their guest records distinct inside that plane's repository.
+The paired VFS remains scoped to the plane. Guest-specific files use the existing guest identifiers and storage rules.
+
+## Acceptance
+
+```gherkin
+Scenario: Keep equal names separate by owner
+  Given Alice and Bob each own a plane named dev in account A
+  And both planes store projects/web/config.toml and a guest named web
+  When either owner reads or updates that path and guest
+  Then only that owner's repository and VFS change
+
+Scenario: Keep equal names separate by account
+  Given Alice owns dev in accounts A and B
+  And each plane stores the same path and guest name
+  When Alice selects either saved alias
+  Then the selected account's data is returned without data from the other account
+
+Scenario: Reopen one identity after restart
+  Given Alice has saved a file and guest in account A, plane dev
+  When the client and control plane restart
+  And Alice selects the saved alias
+  Then each side reopens its existing store for the verified identity
+  And neither side falls back to a global or different store
+
+Scenario: Reject an unresolved identity
+  Given a saved alias has no verified provider identity
+  When the manager requests a store
+  Then the provider returns an error before reading or writing data
+```
+
+## Boundaries left for a later plan
+
+This plan does not choose the final crate location or exact Rust signatures.
+It also does not choose the item 10 lifecycle sequence.
+Do not start runtime implementation until those decisions receive owner approval.

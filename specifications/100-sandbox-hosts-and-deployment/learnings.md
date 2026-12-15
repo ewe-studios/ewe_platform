@@ -1,5 +1,16 @@
 # Design evidence
 
+## Deployment storage architecture (2026-12-15)
+
+The verified deployment identity must select both its record repository and virtual filesystem.
+Using one contract does not mean the client and control plane share one data store.
+They use separate data with the same identity boundary.
+The Cloudflare account-owner-plane key remains account-first and versioned.
+Same paths and names remain isolated when owner or account differs.
+On restart, each side must reopen through the saved verified identity.
+Provider-owned roots prevent a caller from selecting another identity's files.
+The final crate location, exact Rust signatures, and item 10 lifecycle sequence remain open.
+
 ## Cloudflare owner key decision (2026-12-15)
 
 The owner identity must include the provider account because owner and plane names can repeat across accounts.
