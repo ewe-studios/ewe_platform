@@ -16,6 +16,7 @@ mod input_examples;
 mod input_review;
 mod input_sizes;
 mod message_samples;
+mod number_input_review;
 mod owned_outcomes;
 mod popover_review;
 mod radio_review;

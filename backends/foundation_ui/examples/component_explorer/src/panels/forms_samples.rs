@@ -1,9 +1,11 @@
 //! Demonstrate independent drafts and validated form controls.
 
+mod numbers;
+
 use std::{
     borrow::Cow,
     future::{ready, Future},
-    num::{NonZeroU64, NonZeroUsize},
+    num::NonZeroUsize,
 };
 
 use foundation_context::Ctx;
@@ -14,13 +16,9 @@ use foundation_ui::{
             HourCycle, OtpInput, Question, Questionnaire, RgbColor, Time, TimeField,
             TimeFieldLabels,
         },
-        Button, InputGroup, NumberInput, NumberInputRange, Rating, Speech, Step, Stepper,
-        TextInput, Textarea,
+        Button, InputGroup, NumberInput, Rating, Speech, Step, Stepper, TextInput, Textarea,
     },
-    shared::{
-        speech::{SpeechAttempt, SpeechError, SpeechRecognizer, SpeechState},
-        whole_number::WholeNumberFormat,
-    },
+    shared::speech::{SpeechAttempt, SpeechError, SpeechRecognizer, SpeechState},
 };
 use foundation_ui_runtime::{
     action::{
@@ -49,7 +47,7 @@ pub(super) struct State {
     label_below: bool,
     group_draft: String,
     group_search_count: u32,
-    number: u64,
+    number: numbers::Numbers,
     otp_entered: usize,
     questionnaire: Option<Questionnaire>,
     questionnaire_note: String,
@@ -80,7 +78,7 @@ impl Default for State {
             label_below: false,
             group_draft: "Initial text".into(),
             group_search_count: 0,
-            number: 8,
+            number: numbers::Numbers::default(),
             otp_entered: 0,
             questionnaire: None,
             questionnaire_note: String::new(),
@@ -1419,19 +1417,7 @@ fn entry_control<const SERVER: bool>(
                 foundation_ui_runtime::html! { <Stack>{draft}{locked}<Text id="input-group-search-count">{count}</Text></Stack> }
             }
         }
-        "NumberInput" => {
-            let range = NumberInputRange::new(
-                1..=10,
-                NonZeroU64::new(1).unwrap(),
-                WholeNumberFormat::new(&[','], '0'),
-            );
-            NumberInput::new(
-                TextInput::new("number-input-quantity", "Quantity"),
-                range,
-                action,
-            )
-            .render(state.number.to_string())
-        }
+        "NumberInput" => state.number.render(ctx, site, &action),
         "OtpInput" => {
             let active = otp(action.clone()).render();
             let mut locked = OtpInput::new(
@@ -1588,10 +1574,7 @@ fn fields(key: &str) -> &'static [&'static str] {
         ],
         "Form" => &["form-email", "form-bio", "form-birthday"],
         "InputGroup" => &["input-group-query"],
-        "NumberInput" => &[
-            "number-input-quantity-decrease",
-            "number-input-quantity-increase",
-        ],
+        "NumberInput" => numbers::FIELDS,
         "OtpInput" => &["otp-input-code"],
         "Questionnaire" => &[
             "questionnaire-profile-submit",
@@ -1782,11 +1765,14 @@ async fn change<const SERVER: bool, T>(
             },
             "InputGroup" => state.group_draft.clone_from(&event.input_value),
             "NumberInput" => {
-                state.number = value
-                    .parse::<u64>()
-                    .ok()
-                    .filter(|value| (1..=10).contains(value))
-                    .ok_or_else(|| input_error("Choose a quantity from 1 to 10"))?;
+                return numbers::change::<SERVER>(
+                    ctx,
+                    document,
+                    site,
+                    field,
+                    &event.event_name,
+                    value,
+                )
             }
             "OtpInput" => {
                 let mut control = otp(action::<SERVER>());

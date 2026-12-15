@@ -2,6 +2,8 @@
 
 ## Desktop layout proposal for 15 December 2026
 
+The owner puts desktop component behavior first. Defer layout, web, mobile and theme work until the desktop components pass acceptance.
+
 The owner approves this revision for desktop and web on 15 December 2026.
 
 Compare the [interactive proposal](../../../design/gallery/desktop-review-proposal.html) with the saved Switch examples in [light](../../../design/explorer-review/reference/light/73-switch.jpg) and [dark](../../../design/explorer-review/reference/dark/73-switch.jpg) themes.
@@ -328,3 +330,4 @@ Keep each uncovered reference example open until the matching checks pass.
 | [Popover](../../../checks/explorer-coverage/07-dialogs.md#popover) | Check boundary placement and return focus after dismissal. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/Popover.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/Popover.png) |
 | [Radio](../../../checks/explorer-coverage/02-settings.md#radio) | Preserve Express selection after disabled Pickup. Check focus return. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/Radio.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/Radio.png) |
 | [Badge](../../../checks/explorer-coverage/06-visuals.md#badge) | Check counts 3 and 103, capped values and the numberless dot. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/Badge.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/Badge.png) |
+| [NumberInput](../../../checks/explorer-coverage/03-forms.md#numberinput) | Check valid edits, step limits, suffixes and disabled inputs. | [Wide](../../../design/explorer-review/foundation/1320x1000-light/components/NumberInput.png) · [Narrow](../../../design/explorer-review/foundation/640x760-light/components/NumberInput.png) |

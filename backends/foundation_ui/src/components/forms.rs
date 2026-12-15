@@ -37,13 +37,14 @@ impl NumberInputRange {
     }
 }
 
-/// A named whole number field with independent decrease and increase actions.
+/// A named numeric field with independent decrease and increase actions.
 #[derive(Clone, Debug)]
-pub struct NumberInput {
+pub struct NumberInput<R = NumberInputRange> {
     field: TextInput,
-    range: NumberInputRange,
+    range: R,
     decrease: Button,
     increase: Button,
+    suffix: Option<Button>,
 }
 
 impl NumberInput {
@@ -55,23 +56,7 @@ impl NumberInput {
         range: NumberInputRange,
         step_action: impl Into<Cow<'static, str>>,
     ) -> Self {
-        let step_action = step_action.into();
-        let decrease = Button::new(
-            format!("{}-decrease", field.name()),
-            "Decrease",
-            step_action.clone(),
-        );
-        let increase = Button::new(
-            format!("{}-increase", field.name()),
-            "Increase",
-            step_action,
-        );
-        Self {
-            field,
-            range,
-            decrease,
-            increase,
-        }
+        Self::build(field, range, step_action.into())
     }
 
     /// Require a complete draft within the configured range.
@@ -94,21 +79,82 @@ impl NumberInput {
         let increase = current
             .map(|value| value.saturating_add(step).min(*self.range.allowed.end()))
             .filter(|candidate| Some(*candidate) != current);
-        let mut group =
-            Html::view_element("Stack", vec![("axis".into(), "horizontal".into())], false);
-        group.children = vec![
-            render_step(&self.decrease, decrease),
-            self.field.render(draft),
-            render_step(&self.increase, increase),
-        ];
-        group
+        self.render_values(
+            draft,
+            decrease.map(|n| n.to_string().into()),
+            increase.map(|n| n.to_string().into()),
+            true,
+        )
     }
 }
 
-fn render_step(button: &Button, value: Option<u64>) -> Html {
-    match value {
-        Some(value) => button.clone().with_value(value.to_string()).render(true),
-        None => button.render(false),
+impl NumberInput<()> {
+    /// Let the application supply signed or fractional step values.
+    #[must_use]
+    pub fn managed(field: TextInput, step_action: impl Into<Cow<'static, str>>) -> Self {
+        Self::build(field, (), step_action.into())
+    }
+
+    /// Show a draft and supply each available step as its own action value.
+    /// A missing step disables its button. A disabled group accepts no edits or actions.
+    #[must_use]
+    pub fn render_steps(
+        &self,
+        draft: impl Into<HtmlText>,
+        decrease: Option<HtmlText>,
+        increase: Option<HtmlText>,
+        enabled: bool,
+    ) -> Html {
+        self.render_values(draft.into(), decrease, increase, enabled)
+    }
+}
+
+impl<R> NumberInput<R> {
+    fn build(field: TextInput, range: R, action: Cow<'static, str>) -> Self {
+        let decrease = Button::new(
+            format!("{}-decrease", field.name()),
+            "Decrease",
+            action.clone(),
+        );
+        let increase = Button::new(format!("{}-increase", field.name()), "Increase", action);
+        Self {
+            field,
+            range,
+            decrease,
+            increase,
+            suffix: None,
+        }
+    }
+
+    /// Add a named action after the step buttons.
+    #[must_use]
+    pub fn with_suffix(mut self, button: Button) -> Self {
+        self.suffix = Some(button);
+        self
+    }
+
+    fn render_values(
+        &self,
+        draft: HtmlText,
+        decrease: Option<HtmlText>,
+        increase: Option<HtmlText>,
+        enabled: bool,
+    ) -> Html {
+        let step = |button: &Button, value: Option<HtmlText>| match value {
+            Some(value) if enabled => button.clone().with_value(value).render(true),
+            _ => button.render(false),
+        };
+        let mut group =
+            Html::view_element("Stack", vec![("axis".into(), "horizontal".into())], false);
+        group.children = vec![
+            step(&self.decrease, decrease),
+            self.field.render_enabled(draft, enabled),
+            step(&self.increase, increase),
+        ];
+        if let Some(suffix) = &self.suffix {
+            group.children.push(suffix.render(enabled));
+        }
+        group
     }
 }
 

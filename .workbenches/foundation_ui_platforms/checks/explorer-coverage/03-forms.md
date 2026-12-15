@@ -403,25 +403,32 @@ Catalog outcome. Activate Select all → the input text becomes selected. Activa
 
 Catalog outcome. Step to the upper range bound → the value reaches the bound and another step leaves it there.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+[Desktop review](../desktop-number-input-review/progress.md) · [Reference findings](../desktop-number-input-review/learnings.md).
 
-- [ ] **Default** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [number_input_story.rs:214](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L214-L218)
-- [ ] **Disabled** (Needs audit). Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [number_input_story.rs:221](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L221-L229)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [x] Verify the last valid signed integer after an incomplete edit.
+- [x] Verify disabled value 100 and independent help for the digit field.
+- [x] Check both limits and recovery from an invalid range edit.
+- [x] Check the two decimal digits, grouping and steps of 100.
+- [x] Check both directions across the step change at one.
+- [x] Verify the quantity preview, Back and Reset.
+
+- [ ] **Default** (Visual review open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [number_input_story.rs:214](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L214-L218)
+- [ ] **Disabled** (Visual review open). Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [number_input_story.rs:221](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L221-L229)
+  - [ ] **Source settings.** Compare these details in the visual review.
     - `disabled(true)`. [number_input_story.rs:228](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L228)
-- [ ] **Suffix** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [number_input_story.rs:232](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L232-L241)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Suffix** (Visual review open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [number_input_story.rs:232](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L232-L241)
+  - [ ] **Source settings.** Compare these details in the visual review.
     - `small()`. [number_input_story.rs:239](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L239)
     - `suffix(Button::new("info").text().icon(IconName::Info).xsmall())`. [number_input_story.rs:240](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L240)
     - `icon(IconName::Info)`. [number_input_story.rs:240](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L240)
     - `xsmall()`. [number_input_story.rs:240](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L240)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
+  - [x] **Suffix audit.** The reference Info control has no action. The Explorer displays help.
     - dynamic-label-or-id (1) [number_input_story.rs:240](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L240)
-- [ ] **Range** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [number_input_story.rs:244](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L244-L248)
-- [ ] **Number format** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [number_input_story.rs:251](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L251-L255)
-- [ ] **Custom style** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [number_input_story.rs:258](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L258-L268)
+- [ ] **Range** (Visual review open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [number_input_story.rs:244](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L244-L248)
+- [ ] **Number format** (Visual review open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [number_input_story.rs:251](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L251-L255)
+- [ ] **Custom style** (Visual review open). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [number_input_story.rs:258](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/number_input_story.rs#L258-L268)
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
+- [x] **Panel audit.** Six fields cover the reference actions. The independent quantity preview retains the original Explorer example.
 
 - [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
 
