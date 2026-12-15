@@ -102,3 +102,7 @@ The owner requests concise summaries. The verified identity scopes both resource
 ## 23 · active
 
 Both new native storage checks pass. The existing Apple Silicon restart fixture needs the correct kernel format. Issue 2503 tracks the repair. The native worker owns the two test files. Worker and agent storage share the portable filesystem. No new identity is necessary.
+
+## 24 · active
+
+Both final image disconnect cases pass on Apple Silicon. The wider run passes 98 cases before reducing the timeout fixture size. Dark Tower passes 15 release tests. Earlier images require the older input format. They cannot prove the current release. Keep the signed guest proof open.

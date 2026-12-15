@@ -31,3 +31,7 @@ The generator changes only the shared types and Workers output. Its first build 
 ## 6 · verifying
 
 15:02 UTC. The sandbox operation profile now has the shared lock. It has compiled or started 33 Cloudflare groups. The provider test follows in the queue. No new failures.
+
+## 7 · verifying
+
+15:08 UTC. The regenerated Cloudflare library and native sandbox library now compile. The sandbox integration test binary is building. The provider test job waits for this build. No provider mutation or changes to storage files.

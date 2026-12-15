@@ -2937,6 +2937,7 @@ fn progress_text(progress: &ImportProgress) -> String {
         },
         ImportProgress::CacheHit => "the image is already in the store".to_string(),
         ImportProgress::Filling { bytes } => format!("filling the image: {bytes} bytes"),
+        ImportProgress::InputComplete => "building the image from complete input".to_string(),
         ImportProgress::Committing => "committing the image".to_string(),
     }
 }

@@ -17,3 +17,15 @@ Trace recovery through the existing sandbox object and its sandbox and sandbox_i
 The portable WebAssembly check passes. All six database tests pass, including literal prefix, cursor and limit checks. The Worker verifies its provisioned fingerprint and all identity fields. Both handles share a private object and reject exchanged views before reading. Recovery checks the exact host storage, index and alarm. Workload staging uses the scoped file backend with its existing part keys. New tests cover mixed views, wrong hosts, restart and isolation. Native tests and Worker builds run on the Mac. The first full build finds a missing ResumeSignal import. The assigned worker fixes it. The full check is queued again.
 
 Evidence: target/worker-store-portable.log and target/worker-store-db.log
+
+## 3 · verifying
+
+The full Worker and the entry-only Worker both pass locked WebAssembly compilation. These checks include the new storage provider. The first Worker link cannot locate the toolchain library libLLVM.dylib. Retry with the local toolchain library path for this build only. The native sandbox suite waits for the normal build lock.
+
+Evidence: target/worker-store-full.log, target/worker-store-entry.log, target/worker-store-link.log and target/worker-store-tests.log
+
+## 4 · verifying
+
+The pinned linker workaround for issue #2478 now runs in a temporary directory in the Worker target. The launcher uses the Rust toolchain library path and cleans itself after the build. The Worker also verifies the requested object address and saved guest identifier. A bound workload from another project fails before recovery. Added tests for this rejection and a file spanning two storage blocks. The native suite remains queued on the shared target.
+
+Evidence: target/worker-store-pinned.log and target/worker-store-tests.log

@@ -173,6 +173,8 @@ pub enum ImportProgress {
         /// The export bytes sent so far.
         bytes: u64,
     },
+    /// All required input is available. The importer can build the disk.
+    InputComplete,
     /// The importer writes the manifest and commits the image.
     Committing,
 }
@@ -202,12 +204,14 @@ pub struct ImportReport {
 /// The progress stream of one import.
 ///
 /// It ends after one [`ImportEvent::Done`]. The import itself runs on the
-/// valtron pool to its end, so dropping the stream stops the progress reports
-/// but never strands the temporary container (invariant I4).
+/// valtron pool. Dropping the stream rejects incomplete input and starts cleanup.
+/// An import with complete input continues without an observer.
 pub struct ImportStream {
     /// The events that the import sends.
     events: futures::channel::mpsc::UnboundedReceiver<ImportEvent>,
     cancel: Option<oneshot::Sender<()>>,
+    /// Closing this sender signals that the caller stopped observing.
+    _observer: oneshot::Sender<()>,
 }
 
 impl std::fmt::Debug for ImportStream {
@@ -300,9 +304,8 @@ impl ImageImporter {
 
     /// Imports one source and returns its report.
     ///
-    /// The import runs on the valtron pool, so a caller that drops this future
-    /// still lets the import finish and remove its temporary container
-    /// (invariant I4). The result is then lost.
+    /// After the importer receives all required input, dropping this future
+    /// ends the wait and lets the importer finish.
     ///
     /// # Errors
     /// The typed error of the failed step (feature 13, section 6.2).
@@ -322,9 +325,8 @@ impl ImageImporter {
 
     /// Imports one source and reports its progress.
     ///
-    /// The import runs on the valtron pool. A caller that drops the stream
-    /// loses the progress values; the import still finishes and removes its
-    /// temporary container.
+    /// The import runs on the valtron pool. Dropping the stream rejects
+    /// incomplete input. After input is complete, the import continues.
     #[must_use]
     pub fn import_with_progress(
         &self,
@@ -336,6 +338,8 @@ impl ImageImporter {
         // error instead of a stream that ends with no result.
         let on_failure = sender.clone();
         let (cancel, cancelled) = oneshot::channel();
+        let (observer, disconnected) = oneshot::channel();
+        let disconnected = disconnected.map(|_| ()).boxed().shared();
         let cancelled = async move {
             if cancelled.await.is_err() {
                 std::future::pending::<()>().await;
@@ -345,7 +349,11 @@ impl ImageImporter {
         .shared();
         let importer = self.clone();
         let future = async move {
-            let sink = ProgressSink(sender.clone(), cancelled);
+            let sink = ProgressSink {
+                events: sender.clone(),
+                cancelled,
+                disconnected,
+            };
             let result = importer.import_inner(source, options, sink).await;
             let _ = sender.unbounded_send(ImportEvent::Done(Box::new(result)));
         };
@@ -362,6 +370,7 @@ impl ImageImporter {
         ImportStream {
             events,
             cancel: Some(cancel),
+            _observer: observer,
         }
     }
 
@@ -374,7 +383,13 @@ impl ImageImporter {
     ) -> SandboxResult<ImportReport> {
         let native_files = files(&self.ctx)?;
         progress.progress(ImportProgress::Identifying);
-        let identified = self.identify(source, &options, &progress).await?;
+        let identified = if matches!(source, ImageSource::Tar(_)) {
+            self.identify(source, &options, &progress).await?
+        } else {
+            progress
+                .wait_for_observer(self.identify(source, &options, &progress))
+                .await??
+        };
 
         let size_mib = self.size_mib(&options);
         let key = image_key(&identified.identity, identified.arch, size_mib);
@@ -451,20 +466,23 @@ impl ImageImporter {
         let max_archive = self.host.config.image_limits.max_archive_bytes;
         for (descriptor, kind) in &plan.layers {
             let mut reported = 0_u64;
-            let path = plan
-                .client
-                .fetch_blob(&plan.reference, descriptor, &mut |done| {
-                    // One progress value per MiB, so a large layer does not
-                    // fill the stream with one value for each chunk.
-                    if done.saturating_sub(reported) >= PROGRESS_STEP {
-                        reported = done;
-                        progress.progress(ImportProgress::Pulling {
-                            done,
-                            total: Some(descriptor.size),
-                        });
-                    }
-                })
-                .await?;
+            let mut on_progress = |done: u64| {
+                // Report each mebibyte to keep the event queue small.
+                if done.saturating_sub(reported) >= PROGRESS_STEP {
+                    reported = done;
+                    progress.progress(ImportProgress::Pulling {
+                        done,
+                        total: Some(descriptor.size),
+                    });
+                }
+            };
+            let path = progress
+                .wait_for_observer(plan.client.fetch_blob(
+                    &plan.reference,
+                    descriptor,
+                    &mut on_progress,
+                ))
+                .await??;
             progress.progress(ImportProgress::Pulling {
                 done: descriptor.size,
                 total: Some(descriptor.size),
@@ -515,12 +533,17 @@ impl ImageImporter {
                 };
                 let body = create_body(container, host);
                 let container_name = format!("ewe-import-{}", self.random_name()?);
+                progress.check_observer()?;
+                // Wait for the identifier so cleanup can remove the container.
                 let created = api
                     .create_container(&body, Some(&container_name))
                     .await
                     .map_err(map_error)?;
                 fill.container = Some((Arc::clone(api), created.id.clone()));
-                let export = api.container_export(&created.id).await.map_err(map_error)?;
+                let export = progress
+                    .wait_for_observer(api.container_export(&created.id))
+                    .await?
+                    .map_err(map_error)?;
                 let (path, stage) = self.store.create_builder_output().await?;
                 fill.stages.push(stage);
                 let spool = path.with_file_name("layer.tar");
@@ -561,6 +584,7 @@ impl ImageImporter {
         fill: &mut Fill,
         progress: &ProgressSink,
     ) -> SandboxResult<ImportReport> {
+        progress.progress(ImportProgress::InputComplete);
         let (output, stage) = self.store.create_builder_output().await?;
         fill.stages.push(stage);
         fill.work = Some(output.clone());
@@ -1036,15 +1060,19 @@ impl Fill {
 
 /// The import reports progress and accepts an explicit cancellation request.
 #[derive(Clone)]
-struct ProgressSink(UnboundedSender<ImportEvent>, Shared<BoxFuture<'static, ()>>);
+struct ProgressSink {
+    events: UnboundedSender<ImportEvent>,
+    cancelled: Shared<BoxFuture<'static, ()>>,
+    disconnected: Shared<BoxFuture<'static, ()>>,
+}
 
 impl ProgressSink {
     fn progress(&self, progress: ImportProgress) {
-        let _ = self.0.unbounded_send(ImportEvent::Progress(progress));
+        let _ = self.events.unbounded_send(ImportEvent::Progress(progress));
     }
 
     fn check_cancelled(&self) -> SandboxResult<()> {
-        if self.1.clone().now_or_never().is_some() {
+        if self.cancelled.clone().now_or_never().is_some() {
             return Err(import_cancelled());
         }
         Ok(())
@@ -1057,7 +1085,7 @@ impl ProgressSink {
         verify_cancelled: Arc<AtomicBool>,
     ) -> SandboxResult<Result<T, foundation_diskimage::BuildError>> {
         let operation = Box::pin(operation);
-        match select(self.1.clone(), operation).await {
+        match select(self.cancelled.clone(), operation).await {
             Either::Left(((), operation)) => {
                 cancellation.cancel();
                 verify_cancelled.store(true, Ordering::Release);
@@ -1072,15 +1100,43 @@ impl ProgressSink {
         }
     }
 
+    fn check_observer(&self) -> SandboxResult<()> {
+        if self.disconnected.clone().now_or_never().is_some() {
+            return Err(import_disconnected());
+        }
+        Ok(())
+    }
+
+    async fn wait_for_observer<T>(
+        &self,
+        operation: impl std::future::Future<Output = T>,
+    ) -> SandboxResult<T> {
+        match select(self.disconnected.clone(), Box::pin(operation)).await {
+            Either::Left(_) => Err(import_disconnected()),
+            Either::Right((result, _)) => Ok(result),
+        }
+    }
+
     async fn wait_for_source<T>(
         &self,
         operation: impl std::future::Future<Output = T>,
     ) -> SandboxResult<T> {
-        match select(self.1.clone(), Box::pin(operation)).await {
-            Either::Left(_) => Err(import_cancelled()),
-            Either::Right((result, _)) => Ok(result),
-        }
+        self.wait_for_observer(async {
+            match select(self.cancelled.clone(), Box::pin(operation)).await {
+                Either::Left(_) => Err(import_cancelled()),
+                Either::Right((result, _)) => Ok(result),
+            }
+        })
+        .await?
     }
+}
+
+fn import_disconnected() -> ErrorTrace<SandboxError> {
+    SandboxError::Io {
+        op: "import image".into(),
+        message: "the observer disconnected before the import received all input".into(),
+    }
+    .into()
 }
 
 fn import_cancelled() -> ErrorTrace<SandboxError> {

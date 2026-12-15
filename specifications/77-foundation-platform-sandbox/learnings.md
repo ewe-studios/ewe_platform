@@ -3416,3 +3416,22 @@ The registry accepts its digest and length because they match the supplied bytes
 The image reader then rejects the missing tar header.
 Use the same tar builder as the registry tests and calculate the digest from the archive.
 Use a small test disk to limit work when the build reads and hashes the image.
+
+## Image import observer lifetime
+
+[Issue #2499](https://github.com/ewe-studios/ewe_platform/issues/2499) tracks this change.
+
+The original importer treats observer loss as a pending cancellation signal.
+A Docker export can hold the temporary container and partial archive after its observer disconnects.
+Track the observer lifetime separately from explicit cancellation.
+During input transfer, close the pending read after observer loss and let the importer remove its private files.
+After input is complete, continue building and publishing the image.
+The first completion fixture used a 64 mebibyte disk and exceeded its ten-second wait under build load.
+Use a one mebibyte disk for the fixture archive and keep the same publication checks.
+
+## Separate local Worker proof from hosted acceptance
+
+The local Workerd and Kiri fixture verifies the command deadline and stored sandbox lifetime.
+A separate local fixture verifies two image classes through one Worker endpoint.
+Each result applies to the tested Worker and fixture.
+The hosted image class check and public port forwarding check require independent evidence.
