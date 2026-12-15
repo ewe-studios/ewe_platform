@@ -607,3 +607,8 @@ The translation loop checks each string in its own location.
 
 Each single action has its own setup. The translation traversal needs one session to verify state across all four languages.
 The isolation test needs two documents in the same service. A successful retry cannot prove reliable browser shutdown.
+
+## Count registrations by the test target
+
+An integration helper can run from the browser acceptance target. Its directory alone cannot establish which command runs it.
+The review separates the 142 frame registrations from simulated input. It checks the actual feature gates.

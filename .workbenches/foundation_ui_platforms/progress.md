@@ -769,3 +769,10 @@ The [browser evidence](checks/explorer-test-migration/browser-language.md) cover
 The runner also lists four host checks and one registration check. All 32 live cases detect the intended wrong observation.
 All 17 signed Server checks pass. Each Local run passes 14 of 15 cases.
 The three different cases that time out during shutdown pass on retry. [Issue 2550](https://github.com/ewe-studios/ewe_platform/issues/2550) remains open.
+
+## Independent registration review
+
+The [review](checks/explorer-test-migration/review.md) accounts for all 217 original desktop cases.
+It links 164 individually and maps 53 through migration records. The published desktop runner lists 2,904 tests.
+The default browser target lists 50 live Chromium checks and one registration check.
+The integration target lists 47 default cases. The desktop feature adds two more.

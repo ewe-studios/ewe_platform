@@ -6,22 +6,28 @@ The checks below exercise public state, emitted markup, reference frames, or tra
 
 ## Explorer integration
 
-The [Explorer integration target] uses the reference store and applies application frames unless the row specifies another boundary.
+The [Explorer integration target] has 49 test entries in 21 files at `7475ca071`.
+The default feature registers 47 entries. The `desktop` feature adds a signed Switch check and a workspace tab decoder check.
+The Server session module supplies 13 default entries, including the stateless catalog capability check.
+It uses the reference store and applies application frames unless the row specifies another boundary.
+The entries marked simulated desktop run through [desktop headless][headless suite].
+The [registration review](review.md) gives the counts for each target.
 Local tests drive registered actions through the native core. Signed Server tests use document action requests.
 A platform value or a desktop decoder gives platform-specific frame evidence.
 
 | Source or case family | Delivery and boundary | Assertion and numbered story | Relation to acceptance |
 | --- | --- | --- | --- |
 | [integration module], [local overlap] | Local native frames | 01 Read in my language. Named language cases retain private values. Both update orders preserve the translated label and refreshed list. Disposed controls cannot update a reopened view. | The two orders share browser and native outcome coverage. Frame ordering and disposed actions stay here. |
-| [catalog], [story catalog] | Local native frames and registry | 07 Checkbox and 73 Navigation Stack. Open the original workflow, retain checkbox selection, check registered cards, preserve search, and open all 28 story routes. | Browser catalog tests cover live navigation. The exact 84 reference keys and 28 story routes are structural evidence. |
+| [catalog], [story catalog] | Local native frames and registry | 07 Checkbox and the [Explorer plan](../../plans/component-explorer.md#structure). Open the workflow, retain selection, check cards, preserve search, and open all 28 story routes. | Browser catalog tests cover live navigation. The exact 84 reference keys and 28 story routes are structural evidence. |
 | [collection] | Local native frames | 60 Virtual List. Maintain row identity and selected row across bounded pages and insertion. | Browser acceptance checks visible selection. Named row identity stays here. |
 | [experience] | Local native frames | 101 Carousel and 104 Image keep the description through a missing image. 79 Dialog reports one terminal result. 77 Attachment and 82 Message preserve removal and draft through late results and full views. | Browser acceptance covers the same user outcomes. Frame replacement and replay remain integration. |
 | [order] | Local native frames | 31 Number Input and 35 Form. Reject invalid quantities, retain named fields and accept a corrected order once. | Live cases repeat validation. Field identity and frame feedback stay here. |
 | [settings] | Local native frames | 10 Switch and 26 Settings. Change once, preserve identity until reset, reject locked and stale commands. | Live cases check the visible count and focus. Duplicate and stale action handling stays here. |
 | [workspace] | Local native frames and desktop decoder | 69 Tabs and 22 Popup Menu. Tab and overflow share selected state. Desktop decoding applies the named update. | Live cases check the draft and visible tab. Decoder evidence stays here. |
-| [server sessions], signed setting, order and catalog cases | Signed Server session service and frame decoding | 10 Switch, 26 Settings, 35 Form and 73 Navigation Stack. Update one document, preserve order fields, mount the correct settings view, and open registered details. | Preserve token-bound inputs, mounted-view replacement and signed values through the desktop decoder. |
+| [server sessions], signed setting, order and catalog cases | Signed Server session service and frame decoding | 10 Switch, 26 Settings, 35 Form and the [Explorer plan](../../plans/component-explorer.md#structure). Update one document, preserve fields, mount settings and open registered details. | Preserve token-bound inputs, mounted-view replacement and signed values through the desktop decoder. |
 | [server sessions], document isolation, token expiration and collision | Signed Server session service | 01 and 73 have related document outcomes. No numbered component story defines token expiry and collision. | Service checks cover missing and invalid tokens, expiry, injected time and collision without eviction. Retain under session integration. |
 | [server sessions], direction and file updates | Signed Server frames with native platform capabilities | 01 and 58 Layout Direction. Android capabilities permit direction updates. File updates remain scoped to their document. | Native direction on screen and spoken labels remain separate host evidence. |
+| [Catalog capabilities] | Stateless Server frames | Compare Slider and Icon availability for browser and desktop clients at two protocol versions. | An unavailable action shows an update notice. A supported Slider exposes its range and step. |
 | [table export] | Service boundary, registered in `desktop_headless` | 68 Data Table. Reject unknown and oversized export requests before destination creation. A valid 100-row export confirms one creation and the expected rows. | Replaces the direct invalid-input check with two isolated rejection cases and a positive control. |
 | [DataTable renderer] | Simulated desktop renderer, Local and in-process Server | 68 DataTable. Check accessible selected rows, column and row geometry, independent viewports and wheel routing at the upper and lower edges. | The [DataTable migration record](datatable.md#assertion-map) maps the renderer and shared observations to the original checks. |
 | [panel root], [server sessions], detail inventory | Local and signed Server frames | Open all 28 Collection, Interrupt and Message detail routes in each delivery mode. | Route availability is structural coverage. Individual outcomes appear below. |
@@ -50,20 +56,37 @@ A platform value or a desktop decoder gives platform-specific frame evidence.
 | [Popover renderer] | Simulated desktop renderer, Local and in-process Server | 85 Popover. Check divider width, list viewport bounds, paint, window clipping and anchor placement. | The [Popover migration record](popover.md) maps the measurements to the original checks. |
 | [panel Messages] | Local native frames | 77 Attachment ignores late completion after removal. 78 Bubble marks a reaction. 80 Diff advances and disables navigation with unchanged text. 83 Message Scroller completes the sample reply. | Attachment race overlaps browser acceptance. The reaction property, diff classes and streamed text stay here. |
 
+### Additional simulated desktop renderer checks
+
+| Source | Entries | Boundary and observations |
+| --- | ---: | --- |
+| [Avatar renderer] | 3 | Measure portrait and member bounds. Check image sources and accessibility roles. [Avatar](avatar.md) |
+| [Chart style renderer] | 1 | Measure each rendered plot style and its painted marks. [Chart contracts](chart-contracts.md) |
+| [Checkbox renderer] | 3 | Check option containment and indicator sizes. A Local host fixture verifies link registration and error handling. [Checkbox](checkbox.md) |
+| [Progress renderer] | 1 | Measure the circular progress control at each size. [Progress](progress-control.md) |
+| [Radio renderer] | 2 | Check layout and paint by size. Check the desktop host contract for the optional description. [Radio](radio.md) |
+| [Slider renderer] | 4 | Check vertical track bounds and accessible labels and roles after reset. Two cases register separately in each delivery mode. [Slider](slider.md) |
+| [Stepper renderer] | 2 | Compare the step positions on each axis and check marker paint at each size. [Stepper](stepper.md) |
+| [Switch renderer] | 3 | Measure tracks, colors, viewport containment and keyboard position at two widths. [Switch](switch.md) |
+| [Tabs renderer] | 5 | Check tab lists, accessibility, width caps, drag coordinates and row layout. [Tabs](tabs.md) |
+| [Toggle renderer] | 1 | Measure the increase in Preview height at each size. [Toggle](toggle.md) |
+
 ### Simulated desktop sample and workflow checks
 
 | Source | Delivery and boundary | Assertion and numbered story | Relation to acceptance |
 | --- | --- | --- | --- |
 | [Message sample renderer] | Simulated desktop, Local and in-process Server. The rejection case uses a Local host fixture. | 46 Clipboard host error. 82 and 83 Message and MessageScroller repeat retry and stream in one session. Measure the earlier reading position. | The [Message sample mapping](message-samples.md) traces copy, draft and reply observations. |
 | [Gallery detail renderer] | Simulated desktop renderer in both modes | Measure independent rail scrolling, fixed compact heading and viewport bounds, and selected row containment. | [Shared Gallery cases](gallery-detail.md) read navigation, selection and focus. |
-| [Owned outcome renderer and frames] | Local and in-process Server | Four action-frame checks replay 28 panels, nine story routes, categories and Gallery Share. One simulated desktop check measures Detail Share at both widths. | [Owned outcomes](owned-outcomes.md) add 142 action-frame registrations and eight simulated desktop outcome registrations. |
+| [Owned outcome renderer and frames] | Local and in-process Server | Four checks replay action frames for panels, stories, categories and Gallery Share. One check measures Detail Share at two widths. | [Owned outcomes](owned-outcomes.md) record 142 distinct action-frame entries and eight simulated input entries. |
 
 ## Foundation shared and component tests
 
-The [Foundation test targets] register the shared state checks without a host, the web component and behavior checks, and the native observation checks.
+The [Foundation test targets] register 2 unit, 42 shared, 53 component, 3 behavior matrix and 6 desktop inspection tests.
+The [registration review](review.md#foundation-library-registration-totals) gives each Cargo target and its boundary.
 
 | Source | Layer | Case families and numbered story |
 | --- | --- | --- |
+| [Input unit tests] | Unit | 28 Input preserves decimal sign and precision. The pattern formatter retains partial code groups. |
 | [shared state] | Unit | 10 Switch accepts a new enabled value once. 07 Checkbox activates and computes mixed group state. 06 Toggle Group replaces or clears keys. 11 Slider clamps and scales a range. |
 | [shared Button], [shared Checkbox], [shared settings and forms] | Component contract | 02 Button and 07 Checkbox emit named enabled and locked markup. 31 Number Input preserves invalid drafts and steps in range. 18 Kbd preserves literal keys and host modifiers. 30 Input Group separates editor and addon actions. |
 | [shared slider], [whole number], [shared desktop layout] | Unit | 11 Slider covers pointer preview and commit, keyboard bounds, inverse mapping and paired thumbs. 31 Number Input covers grouping and range parsing. 55 Dock, 56 Grid Layout and 61 Resizable cover valid moves, restore and bounded resize. |
@@ -143,3 +166,17 @@ The desktop Select case reads the complete visible results, native selection and
 [Message sample renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/message_samples_simulated_desktop.rs
 [Gallery detail renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/gallery_detail_simulated_desktop.rs
 [Owned outcome renderer and frames]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/owned_outcomes_simulated_desktop.rs
+
+[headless suite]: ../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs
+[Catalog capabilities]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/server_sessions.rs#L426
+[Input unit tests]: ../../../../backends/foundation_ui/tests/units/input/mod.rs
+[Avatar renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/avatar_simulated_desktop.rs
+[Chart style renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_simulated_desktop.rs
+[Checkbox renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/checkbox_simulated_desktop.rs
+[Progress renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/progress_simulated_desktop.rs
+[Radio renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/radio_simulated_desktop.rs
+[Slider renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/slider_simulated_desktop.rs
+[Stepper renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/stepper_simulated_desktop.rs
+[Switch renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/switch_simulated_desktop.rs
+[Tabs renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/tabs_simulated_desktop.rs
+[Toggle renderer]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/toggle_simulated_desktop.rs

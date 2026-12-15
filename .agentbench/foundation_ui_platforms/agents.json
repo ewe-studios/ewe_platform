@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 414,
+  "revision": 416,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -3101,6 +3101,35 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "catalog_search_verify": {
+      "name": "catalog_search_verify",
+      "record": "workers/catalog_search_verify.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify issue 2545 with separate story and component queries and both Chromium deliveries.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/catalog_search_verify",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -3145,7 +3174,7 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 194,
+    "sequence": 195,
     "last_event": 93,
     "reviewed_through": 93,
     "remaining_work": "ready",
