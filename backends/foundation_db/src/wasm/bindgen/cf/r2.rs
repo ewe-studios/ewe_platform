@@ -94,6 +94,10 @@ unsafe impl Send for R2Object {}
 unsafe impl Sync for R2Object {}
 
 /// # Safety: `Send` and `Sync` on wasm32.
+unsafe impl Send for R2ObjectBody {}
+unsafe impl Sync for R2ObjectBody {}
+
+/// # Safety: `Send` and `Sync` on wasm32.
 unsafe impl Send for R2Objects {}
 unsafe impl Sync for R2Objects {}
 
@@ -103,9 +107,6 @@ extern "C" {
     #[wasm_bindgen(extends = Object)]
     #[derive(Clone, Debug)]
     pub type R2Object;
-
-    #[wasm_bindgen(method, js_name = arrayBuffer)]
-    pub fn array_buffer(this: &R2Object) -> js_sys::Promise;
 
     #[wasm_bindgen(method, getter)]
     pub fn size(this: &R2Object) -> f64;
@@ -123,6 +124,18 @@ extern "C" {
     /// The object's key, as a listing returns it.
     #[wasm_bindgen(method, getter)]
     pub fn key(this: &R2Object) -> String;
+}
+
+/// R2 object body returned by `R2Bucket::get()`.
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(extends = R2Object, extends = Object)]
+    #[derive(Clone, Debug)]
+    pub type R2ObjectBody;
+
+    /// The readable stream for the object body.
+    #[wasm_bindgen(method, getter)]
+    pub fn body(this: &R2ObjectBody) -> web_sys::ReadableStream;
 }
 
 /// R2 list output returned by `R2Bucket::list()`.

@@ -66,3 +66,17 @@ Most were direct formatting and reference suggestions.
 The remaining findings included lossy byte-size casts, PID sign casts, and command handlers that exceeded the line limit.
 Use integer byte scaling and helper functions to keep behavior predictable without lint suppressions.
 The assigned Cargo home already contains the managed compiler wrapper; direct `sccache --show-stats` needs the repository socket variables to inspect its service.
+
+## Issue #2474 Worker R2 bounded reads
+
+The R2 object body must use its readable stream. `arrayBuffer()` loads the entire object before the caller receives data.
+Check each JavaScript chunk length and the configured total before copying the chunk.
+Cancel the stream reader when the caller drops the stream or a limit fails.
+The Worker binding returns an R2 object body as a typed readable stream.
+
+The 20 mebibyte multipart test reads its uploaded body back.
+The new default read cap is 16 mebibytes, so the test must configure a matching limit.
+The initial local link failed because the pinned Rust linker could not load `libLLVM.dylib`.
+Homebrew `wasm-ld` worked through a command-scoped Cargo target linker variable.
+The managed per-worktree Cargo home remained unchanged and passed the repository's exact configuration check.
+The provider wrapper overlay from `9766640de` was temporary. Restore the original worktree file after the test.
