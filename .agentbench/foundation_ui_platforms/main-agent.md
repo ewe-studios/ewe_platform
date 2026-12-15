@@ -168,3 +168,11 @@ Pull requests 2476 and 2496 have merged. Pull request 2512 carries the test corr
 ## 30 · active
 
 Badge checks pass on Mac and reject every controlled error. Continue separating mixed desktop tests under issue 2510. Signed rapid typing remains open. Both original pull requests have merged.
+
+## 31 · active
+
+Three workers separate Avatar, Progress and Switch tests under issue 2510. Review the shared registrations in sequence. The approved feature documents stay unchanged.
+
+## 32 · active
+
+Avatar passes on Mac and rejects wrong observations. Progress and Switch continue on the same host. Publish these changes together after pull request 2512 merges.

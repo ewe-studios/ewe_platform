@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 159,
+  "revision": 168,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1216,6 +1216,93 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "avatar_split": {
+      "name": "avatar_split",
+      "record": "workers/avatar_split.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate Avatar and AvatarGroup user scenarios from renderer checks. Preserve three original test groups. Own registration and inventory for Avatar only.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/avatar_split",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "progress_split": {
+      "name": "progress_split",
+      "record": "workers/progress_split.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate Progress user scenarios from renderer tests. Retain all four original test groups, including cancel and restart.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/progress_split",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "switch_split": {
+      "name": "switch_split",
+      "record": "workers/switch_split.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate Switch acceptance and integration evidence including locked controls, focus, counts, size and color. Preserve all four test groups.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/switch_split",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -1225,7 +1312,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 30,
+    "revision": 32,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1260,9 +1347,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 66,
-    "last_event": 30,
-    "reviewed_through": 30,
+    "sequence": 70,
+    "last_event": 31,
+    "reviewed_through": 31,
     "remaining_work": "ready",
     "events": []
   }

@@ -29,11 +29,10 @@ This inventory records source evidence. Platform run results belong in the corre
 
 ## avatar_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`remove_and_restore_the_portrait_without_changing_the_other_examples`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L19) | [99](../../stories/99-avatar/STORY.md) | Both | **A** Remove and restore the portrait without changing the other examples. **I** rendered accessibility attributes, paint or image data |
-| [`groups_limit_members_and_keep_their_overflow_indicators_separate`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L62) | [119](../../stories/119-avatar-group/STORY.md) | Both | **A** Groups limit members and keep their overflow indicators separate. **I** bounds or layout, paint or image data |
-| [`toolbar_resizes_each_example_except_the_two_custom_portraits`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L94) | [99](../../stories/99-avatar/STORY.md), [119](../../stories/119-avatar-group/STORY.md) | Both | **A** Toolbar resizes each example except the two custom portraits. **I** bounds or layout, paint or image data |
+The [Avatar migration record](avatar.md) maps all three original functions for [Avatar](../../stories/99-avatar/STORY.md)
+and [AvatarGroup](../../stories/119-avatar-group/STORY.md).
+The desktop headless runner registers Local and in-process Server acceptance cases separately.
+It also runs the Avatar renderer checks.
 
 ## badge_review
 

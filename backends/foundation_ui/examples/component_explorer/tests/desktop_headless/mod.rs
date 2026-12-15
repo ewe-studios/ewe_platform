@@ -1,6 +1,9 @@
 //! Verify public Explorer routes through the simulated desktop host.
 
-mod avatar_review;
+#[path = "../acceptance/controls/avatar/mod.rs"]
+mod avatar;
+#[path = "../integration/panels/avatar_simulated_desktop.rs"]
+mod avatar_integration;
 #[path = "../acceptance/controls/badge/mod.rs"]
 mod badge;
 #[path = "../integration/panels/badge_simulated_desktop.rs"]
@@ -30,6 +33,8 @@ mod sample_routes;
 mod settings_forms;
 mod slider_review;
 mod sidebar_review;
+#[path = "../infra/simulated_avatar.rs"]
+mod simulated_avatar;
 #[path = "../infra/simulated_badge.rs"]
 mod simulated_badge;
 mod stepper_review;

@@ -560,3 +560,10 @@ Two unit tests and three integration tests pass on Mac. Three wrong expectations
 [Badge](checks/explorer-test-migration/badge.md) now has 17 shared scenarios and four renderer checks.
 The Mac filter passes 39 cases. Each of the 38 migrated cases rejects its controlled error.
 The remaining mixed cases still need separation before component implementation.
+
+## 16 December 2026 — Separate the simulated desktop checks
+
+[Pull request 2512](https://github.com/ewe-studios/ewe_platform/pull/2512) merges the Badge and Input corrections.
+The [Avatar migration](checks/explorer-test-migration/avatar.md) replaces three mixed tests with 13 shared scenarios and three renderer checks.
+Both delivery modes pass. Each of the 29 cases rejects a controlled error.
+Progress and Switch verification continues on Mac.

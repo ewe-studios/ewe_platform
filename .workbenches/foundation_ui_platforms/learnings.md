@@ -450,3 +450,8 @@ The unit tests pass raw values directly to the formatter. They cover valid draft
 The simulated desktop window cannot move between threads.
 The desktop registration runs the shared asynchronous Badge scenarios on the thread that owns the window.
 Local and in-process Server each use a fresh fixture.
+
+## Preserve the route before a keyboard action
+
+Avatar restores a portrait after the user returns to the gallery and reopens the panel.
+Check the initials after reopening. Press Enter once. Verify the restored image and the control that keeps focus.
