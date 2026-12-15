@@ -19,3 +19,9 @@ Evidence: The plan selects 162 Linux, 161 macOS and 134 Windows packages. Issue 
 Both test compilation fixes pass on Mac. Check the Windows image fixture separately.
 
 Evidence: The local plan and all 46 locks pass. Clippy passes for issues 2530 and 2531.
+
+## 3 · active
+
+Windows verifies both image digests with automatic line conversion enabled.
+
+Evidence: Issue 2533 passes on Windows. Issue 2534 blocks staging before the first chunk.

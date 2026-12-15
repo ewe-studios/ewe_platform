@@ -1961,3 +1961,9 @@ An explicit empty array in the client test reports any unexpected database calls
 
 The live provider test needs the model trait in scope even when the test does not run.
 The Mac build uses a command-specific compiler cache version. This lets the native build find the installed compiler wrapper.
+
+## Image manifest checks
+
+The container image digest includes each line ending.
+The Windows checkout added a carriage return before each line feed.
+The test now uses the same bytes on all systems.

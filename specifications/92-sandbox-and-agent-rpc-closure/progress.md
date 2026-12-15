@@ -2899,3 +2899,9 @@ The Mac checks the provider test with the `external-service-tests` feature. Clip
 The test imports the model trait that supplies the generation method.
 This check covers [issue 2531](https://github.com/ewe-studios/ewe_platform/issues/2531) without a live model request.
 The aggregate lock check passes all 46 declared manifests. No lock changes result from the check.
+
+## Windows image check on 16 December 2026
+
+Git preserves the original line endings for two image manifests.
+The pinned class test passes on Windows with automatic line conversion enabled.
+Both digest checks remain unchanged. [Issue 2533](https://github.com/ewe-studios/ewe_platform/issues/2533) records the failure.
