@@ -10,17 +10,18 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import adoption
 import delivery
 import hooks
 import registry
+import reminders
 
 
 def start(root: Path, args: argparse.Namespace) -> dict:
     if not args.session or not args.session.strip():
         raise ValueError("Specify the main session with --session.")
     registry.folder(root, args.workbench)
-    installed = hooks.install(root)
-    return dict(registry.start(root, args), installation=installed)
+    return registry.start(root, args)
 
 
 def commands() -> argparse.ArgumentParser:
@@ -28,14 +29,20 @@ def commands() -> argparse.ArgumentParser:
     parser.add_argument("--root", type=Path, help="Project checkout root")
     group = parser.add_subparsers(dest="command", required=True)
     session = os.getenv("CODEX_THREAD_ID") or os.getenv("CLAUDE_CODE_SESSION_ID")
-    for command in ("begin", "resume", "status", "register", "checkpoint", "stop", "destroy"):
+    for command in ("begin", "resume", "overtake", "status", "register", "checkpoint", "stop", "destroy"):
         sub = group.add_parser(command)
         sub.add_argument("--workbench", required=True)
-        sub.add_argument("--session", default=session)
+        sub.add_argument("--session", default=None if command == "overtake" else session)
         sub.set_defaults(handler=registry.manage)
-        if command in ("begin", "resume"):
+        if command in ("begin", "resume", "overtake"):
             sub.add_argument("--harness", choices=("codex", "claude"), required=True)
+            sub.add_argument("--scheduler", choices=reminders.BACKENDS,
+                             help="Select the main session reminder timer for outstanding work")
             sub.set_defaults(handler=start)
+            if command == "overtake":
+                sub.add_argument("--note", help="Confirmed initial handover from this conversation")
+                sub.add_argument("--worker", action="append", default=[], help="Verified live assignment as JSON")
+                sub.set_defaults(handler=adoption.adopt)
             if command == "resume":
                 sub.add_argument("--takeover", action="store_true", help="Confirm the previous owner no longer runs")
         if command == "register":
@@ -57,21 +64,29 @@ def commands() -> argparse.ArgumentParser:
             sub.add_argument("--writer")
             sub.add_argument("--evidence")
             sub.add_argument("--revision", type=int)
+            sub.add_argument("--review-through", type=int)
+            sub.add_argument("--remaining-work", choices=("ready", "blocked", "none"))
         if command in ("stop", "destroy"):
             sub.add_argument("--reason")
         if command == "stop":
             sub.add_argument("--verified", action="store_true", help="Confirm all workbench checks pass")
     hooks.add_commands(group)
     delivery.add_commands(group)
+    reminders.add_commands(group)
     return parser
 
 
 def main() -> int:
     args = commands().parse_args()
     try:
-        root = Path(registry.git(args.root or Path.cwd(), "rev-parse", "--show-toplevel")).resolve()
-        if args.root and args.root.resolve() != root:
-            raise ValueError("Pass the Git checkout root to --root.")
+        if args.command == "install" and args.writing_only and args.root:
+            root = args.root
+            if not root.is_dir() or root.resolve() != root.absolute():
+                raise ValueError("Pass an existing project directory without symbolic links to --root.")
+        else:
+            root = Path(registry.git(args.root or Path.cwd(), "rev-parse", "--show-toplevel")).resolve()
+            if args.root and args.root.resolve() != root:
+                raise ValueError("Pass the Git checkout root to --root.")
         result = args.handler(root, args)
         print(json.dumps(result, ensure_ascii=False))
         return 0
