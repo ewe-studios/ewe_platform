@@ -25,6 +25,8 @@ foundation_i18n = { workspace = true, features = ["context"] }
 foundation_ui = { workspace = true, features = ["components"] }
 foundation_ui_runtime.workspace = true
 foundation_ui_wire.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 foundation_core = { workspace = true, optional = true }
@@ -44,7 +46,6 @@ foundation_core.workspace = true
 foundation_netio.workspace = true
 foundation_ui_native.workspace = true
 foundation_ui_wire = { workspace = true, features = ["reference"] }
-serde_json.workspace = true
 
 [build-dependencies]
 foundation_i18n_build.workspace = true
