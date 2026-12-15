@@ -8,6 +8,7 @@ mod desktop_review_details;
 mod desktop_review_layout;
 mod detail_shell;
 mod dialog_review;
+mod image_review;
 mod input_examples;
 mod input_review;
 mod message_samples;
