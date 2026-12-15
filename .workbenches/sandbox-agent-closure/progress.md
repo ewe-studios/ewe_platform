@@ -759,3 +759,7 @@ See the [registry verification record](../../specifications/77-foundation-platfo
 The [hosted Firecracker run](https://github.com/ewe-studios/ewe_platform/actions/runs/49477456051) passes on master `1b5ba1e85`.
 It includes 469 sandbox tests, both operator-restart checks, and guest name resolution in the downloaded demo.
 The seven named Linux lint checks on the same revision support the closure of [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581).
+
+GitHub now shows #2496 as merged. Dark Tower Linux also passes seven checks at `786ecc19f`.
+Two tests cover image imports after disconnect. Five tests cover the agent storage provider.
+The compiler cache reports 710 disk hits and zero errors in this run.

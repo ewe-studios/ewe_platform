@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 196,
+  "revision": 197,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -939,7 +939,7 @@
     "sequence": 67,
     "last_event": 33,
     "reviewed_through": 33,
-    "remaining_work": "ready",
+    "remaining_work": "blocked",
     "events": []
   },
   "main_agent": {
@@ -949,7 +949,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 29,
+    "revision": 30,
     "resume_required": true,
     "pending": false,
     "history": [

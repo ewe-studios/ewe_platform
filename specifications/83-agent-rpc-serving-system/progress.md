@@ -752,3 +752,6 @@ Task 07 uses the verified personal control-plane key for both services. Five age
 
 [Issue #2501](https://github.com/ewe-studios/ewe_platform/issues/2501)
 [Issue #2504](https://github.com/ewe-studios/ewe_platform/issues/2504)
+
+At `786ecc19f`, Dark Tower Linux passes all five native agent storage tests.
+The tests check restart and isolation on disk. The hosted two-owner check remains open.

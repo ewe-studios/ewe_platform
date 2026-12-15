@@ -126,3 +126,7 @@ Verified paired personal Worker storage, 131 local Cloudflare checks and five ag
 ## 29 · active
 
 Windows passes seven storage tests with a process-only Cargo layout setting. Verified the stopped guest. Issue 2511 tracks the default layout. All three open pull requests have no merge conflicts. Linux checks the importer and agent stores at 786ecc19f.
+
+## 30 · active
+
+Linux passes two import and five agent storage tests at 786ecc19f with 710 cache hits and zero errors. GitHub shows 2496 merged and both remaining requests without conflicts. Live acceptance needs authorized users and matching signed release files.

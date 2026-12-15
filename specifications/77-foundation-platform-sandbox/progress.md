@@ -2524,6 +2524,9 @@ The importer stops a partial Docker export when its observer disconnects.
 It completes disk publication after it receives all required input, even if the observer disconnects.
 The new checks hold the export before end of input and hold disk output reservation after end of input.
 Both disconnect checks pass on Apple Silicon macOS in the `operator-cli testing` test binary.
+Both checks also pass on Dark Tower Linux at `786ecc19f` in 0.20 seconds.
+The [test entry point](../../backends/foundation_sandbox/tests/mod.rs) enables the image suite only on Unix systems.
+Windows runs the storage tests separately.
 The early disconnect removes the partial archive and temporary container without publishing an image.
 The later disconnect publishes the tag and an intact disk after the observer leaves.
 The first image suite passes 98 checks. Its completion fixture exceeds ten seconds with a 64 mebibyte disk.
@@ -2542,4 +2545,3 @@ Keep the other outcomes below open until their listed evidence exists.
 | Feature 17, Cloudflare Sandbox product | Record the local product check for issue #1526. Verify public port forwarding for issue #954. |
 | Cloudflare class selection | Repeat the two-class local Worker proof on the hosted provider for issue #952. |
 | Feature 24, named host slaves | Attach the verified examples to the owner-approved release tag. |
-| Task 04, image import | Repeat the Unix importer checks on Linux. Check whether the Windows test runner can exercise this fixture. |
