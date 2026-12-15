@@ -34,6 +34,11 @@ The coordinator lives in `.agents/ewe-skills/skills/letsbegin/SKILL.md`.
 - Stories hold user outcomes. Tasks hold work outside a story outcome, such as continuous integration (CI), tooling, dependencies, migrations, and hooks.
 - Checks are runnable evidence. A fresh agent runs every check.
 
+## Build tooling
+
+- [Local sccache workbench](sccache/WORKBENCH.md)
+- [Set up and use the MacSSD compiler cache](sccache/guide.md)
+
 ## Legacy specifications
 
 `specifications/` stays as a read-only record. Move one specification into a workbench only when the owner touches it.

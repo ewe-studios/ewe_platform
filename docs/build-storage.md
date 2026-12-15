@@ -35,6 +35,13 @@ Wait for all users of the old path to exit before moving it or changing its link
 Keep unique contents until you verify the MacSSD copy.
 Run setup again after the path is available.
 
+## Share Rust compilation results
+
+Run `mise install sccache` and `mise run sccache:setup-all` once for this repository on the Mac.
+The command configures eligible registered Cargo homes. Later storage setup also configures new worktrees.
+Each worktree keeps its own target and Cargo home.
+The [local sccache guide](../.workbenches/sccache/guide.md) explains how to preview changes, check reuse and reverse the setup.
+
 ## Local Mac containers
 
 Use Dark Tower for Linux and Windows work by default.
