@@ -18,33 +18,17 @@ Existing evidence is available in the [family headless checks](../../../../backe
 
 Catalog outcome. Remove the image and see JL. Enable ellipsis on the over-limit group and see it.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+The [desktop checks](../desktop-avatar-review/progress.md) cover Local and signed Server modes.
+The [source audit](../desktop-avatar-review/learnings.md) lists the settings and the remaining visual differences.
 
-- [ ] **Image** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [avatar_story.rs:80](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L80-L89)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)` (2 sites). [avatar_story.rs:87](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L87)
-- [ ] **Fallback** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [avatar_story.rs:92](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L92-L101)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)` (3 sites). [avatar_story.rs:95](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L95)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
-    - dynamic-label-or-id (1) [avatar_story.rs:99](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L99)
-- [ ] **Group** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [avatar_story.rs:104](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L104-L121)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)` (2 sites). [avatar_story.rs:112](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L112)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
-    - option-or-generator (2) [avatar_story.rs:113](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L113)
-- [ ] **Custom shape** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [avatar_story.rs:124](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L124-L131)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(px(100.))`. [avatar_story.rs:129](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L129)
-    - `rounded(px(20.))`. [avatar_story.rs:130](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L130)
-- [ ] **Custom style** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [avatar_story.rs:134](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L134-L143)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(px(100.))`. [avatar_story.rs:139](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L139)
-
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-  - 1 candidate sites. [avatar_story.rs:14](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L14)
-
-- [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
+- [ ] [Image](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L80-L89) Compare the named and unnamed portraits. Remove and restore the named image. Check Back and Reset.
+- [ ] [Fallback](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L92-L101) Compare JL, the user icon and the building icon. Check the separate image failure path.
+- [ ] [Group](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L104-L121) Show three of six. Toggle the ellipsis and check +3 on the initials group.
+- [ ] [Limited group](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L115-L121) Show five of eleven and retain the ellipsis. Check spacing and reading order.
+- [ ] [Custom shape](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L124-L131) Check the 100-pixel portrait and 20-pixel corners.
+- [ ] [Custom style](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L134-L143) Check the 100-pixel portrait, 3-pixel border and shadow.
+- [ ] [Toolbar](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L580-L610) Check 16, 24, 48 and 80 pixels. Keep the custom sizes fixed.
+- [ ] Compare preview and detail in both modes. Use the [finish rule](README.md#finish-rule).
 
 ### Badge
 

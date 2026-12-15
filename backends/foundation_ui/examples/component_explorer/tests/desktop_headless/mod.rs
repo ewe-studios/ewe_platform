@@ -1,5 +1,6 @@
 //! Verify public Explorer routes through the simulated desktop host.
 
+mod avatar_review;
 mod badge_review;
 mod button_variants;
 mod chart_review;

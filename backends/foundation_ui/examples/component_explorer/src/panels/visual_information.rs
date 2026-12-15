@@ -58,7 +58,8 @@ enum Loading {
 pub(super) struct State {
     image_failed: Option<usize>,
     image_position: CarouselState,
-    avatar_failed: bool,
+    portrait: Portrait,
+    avatar_size: AvatarSize,
     avatar_overflow: bool,
     badge_count: Option<usize>,
     badge_size: BadgeSize,
@@ -99,11 +100,20 @@ impl Family for Visuals {
                 state.image_failed = None;
                 state.image_position = CarouselState::default();
             }
-            ("Avatar", "fail") => state.avatar_failed = !state.avatar_failed,
+            ("Avatar", "fail") => state.portrait = state.portrait.toggle(Portrait::Failed),
+            ("Avatar", "remove") => state.portrait = state.portrait.toggle(Portrait::Removed),
             ("Avatar", "overflow") => state.avatar_overflow = !state.avatar_overflow,
             ("Avatar", "reset") => {
-                state.avatar_failed = false;
+                state.portrait = Portrait::Loaded;
+                state.avatar_size = AvatarSize::Medium;
                 state.avatar_overflow = false;
+            }
+            ("Avatar", choice) => {
+                state.avatar_size = AVATAR_SIZES
+                    .into_iter()
+                    .find(|(id, _)| *id == choice)
+                    .ok_or_else(|| input_error("Choose an avatar size"))?
+                    .1;
             }
             ("Badge", "count") => {
                 state.badge_count = Some(if state.unread() == 3 { 103 } else { 3 })
@@ -298,44 +308,236 @@ fn picture<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
     }
 }
 
-fn avatar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
-    let avatar = Avatar::new("avatar-jason", "Jason Lee").render(Some(
-        if state.avatar_failed {
-            INVALID_PORTRAIT
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Portrait {
+    #[default]
+    Loaded,
+    Failed,
+    Removed,
+}
+
+impl Portrait {
+    fn toggle(self, next: Self) -> Self {
+        if self == next {
+            Self::Loaded
         } else {
-            PORTRAIT
+            next
         }
-        .into(),
-    ));
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum AvatarSize {
+    XSmall,
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+const AVATAR_SIZES: [(&str, AvatarSize); 4] = [
+    ("size-xsmall", AvatarSize::XSmall),
+    ("size-small", AvatarSize::Small),
+    ("size-medium", AvatarSize::Medium),
+    ("size-large", AvatarSize::Large),
+];
+
+impl AvatarSize {
+    fn class(self) -> &'static str {
+        match self {
+            Self::XSmall => "avatar-xs",
+            Self::Small => "avatar-sm",
+            Self::Medium => "avatar-md",
+            Self::Large => "avatar-lg",
+        }
+    }
+}
+
+fn avatar_toolbar<const SERVER: bool>(size: AvatarSize, ctx: &Ctx) -> Html {
+    let choices = AVATAR_SIZES
+        .into_iter()
+        .map(|(command, option)| {
+            let label = match option {
+                AvatarSize::XSmall => foundation_i18n::text!(ctx, "XSmall"),
+                AvatarSize::Small => foundation_i18n::text!(ctx, "Small"),
+                AvatarSize::Medium => foundation_i18n::text!(ctx, "Medium"),
+                AvatarSize::Large => foundation_i18n::text!(ctx, "Large"),
+            };
+            sample_actions::button::<SERVER, Visuals>("Avatar", command, label)
+                .with_selected(size == option)
+                .render(true)
+        })
+        .collect::<Vec<_>>();
+    foundation_ui_runtime::html! {
+        <Stack axis="horizontal" spacing="6" class="avatar-row">{choices}</Stack>
+    }
+}
+
+fn avatar_placeholders(size: AvatarSize) -> Html {
+    use DrawingCommand::{Close, Cubic, Line, Move};
+    let icon = |id: &'static str, label: &'static str, commands| {
+        Icon::new(id, label)
+            .with_utility_classes(format!("avatar-fallback {}", size.class()))
+            .render_inline(vec![DrawingMark {
+                name: id.to_owned(),
+                color: 0x5276B8FF,
+                stroke_width: 0.06,
+                commands,
+            }])
+            .expect("Avatar placeholders use finite coordinates")
+    };
+    let user = icon(
+        "avatar-user",
+        "User",
+        vec![
+            Move([0.5, 0.18]),
+            Cubic([0.72, 0.18], [0.72, 0.5], [0.5, 0.5]),
+            Cubic([0.28, 0.5], [0.28, 0.18], [0.5, 0.18]),
+            Move([0.22, 0.80]),
+            Cubic([0.22, 0.5], [0.78, 0.5], [0.78, 0.80]),
+        ],
+    );
+    let building = icon(
+        "avatar-building",
+        "Building",
+        vec![
+            Move([0.3, 0.8]),
+            Line([0.3, 0.2]),
+            Line([0.7, 0.2]),
+            Line([0.7, 0.8]),
+            Close,
+            Move([0.42, 0.36]),
+            Line([0.58, 0.36]),
+            Move([0.42, 0.5]),
+            Line([0.58, 0.5]),
+            Move([0.5, 0.65]),
+            Line([0.5, 0.8]),
+        ],
+    );
+    let initials = sample_actions::with_class(
+        Avatar::new("avatar-initials", "Jason Lee").render(None),
+        size.class(),
+    );
+    foundation_ui_runtime::html! {
+        <Stack axis="horizontal" spacing="8">{initials}{user}{building}</Stack>
+    }
+}
+
+fn portrait_group(
+    group: &'static str,
+    total: usize,
+    limit: usize,
+    ellipsis: Option<&'static str>,
+    size: AvatarSize,
+) -> Html {
+    let members = (1..=total)
+        .map(|index| {
+            (
+                Avatar::new(format!("avatar-{group}-{index}"), ""),
+                Some(PORTRAIT.into()),
+            )
+        })
+        .collect::<Vec<_>>();
+    let mut row = AvatarGroup::new(format!("avatar-{group}"), NonZeroUsize::new(limit).unwrap())
+        .render(&members);
+    row.children = row
+        .children
+        .into_iter()
+        .map(|member| sample_actions::with_class(member, size.class()))
+        .collect();
+    if let Some(id) = ellipsis.filter(|_| total > limit) {
+        row.children.push(sample_actions::with_class(
+            Avatar::new(id, "⋯").render(None),
+            size.class(),
+        ));
+    }
+    sample_actions::with_class(row, "avatar-row")
+}
+
+fn avatar_groups<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+    let size = state.avatar_size;
+    let first = portrait_group(
+        "default",
+        6,
+        3,
+        state.avatar_overflow.then_some("avatar-default-ellipsis"),
+        size,
+    );
+    let second = portrait_group("limited", 11, 5, Some("avatar-ellipsis"), size);
+    let group = AvatarGroup::new("avatar-group", NonZeroUsize::new(3).unwrap());
+    let group = if state.avatar_overflow {
+        group.with_overflow("avatar-overflow-count")
+    } else {
+        group
+    };
+    let initials = group.render(&[
+        (Avatar::new("avatar-ana", "Ana Martins"), None),
+        (Avatar::new("avatar-lee", "Jason Lee"), None),
+        (Avatar::new("avatar-singh", "Simran Kaur"), None),
+        (Avatar::new("avatar-han", "Ji Han"), None),
+        (Avatar::new("avatar-yamada", "Hana Yamada"), None),
+        (Avatar::new("avatar-malik", "Sana Malik"), None),
+    ]);
+    let overflow = b::<SERVER>(
+        "Avatar",
+        "overflow",
+        foundation_i18n::text!(ctx, "Toggle overflow"),
+    );
+    foundation_ui_runtime::html! {
+        <Stack spacing="8" align="start">{first}{second}{initials}{overflow}</Stack>
+    }
+}
+
+fn avatar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+    let size = state.avatar_size;
+    let source = match state.portrait {
+        Portrait::Loaded => Some(PORTRAIT.into()),
+        Portrait::Failed => Some(INVALID_PORTRAIT.into()),
+        Portrait::Removed => None,
+    };
+    let avatar = sample_actions::with_class(
+        Avatar::new("avatar-jason", "Jason Lee").render(source),
+        size.class(),
+    );
+    let remove_label = if state.portrait == Portrait::Removed {
+        foundation_i18n::text!(ctx, "Restore image")
+    } else {
+        foundation_i18n::text!(ctx, "Remove image")
+    };
+    let remove = b::<SERVER>("Avatar", "remove", remove_label);
     let fail = b::<SERVER>(
         "Avatar",
         "fail",
         foundation_i18n::text!(ctx, "Change portrait"),
     );
-    let group = detail.then(|| {
-        let group = AvatarGroup::new("avatar-group", NonZeroUsize::new(3).unwrap());
-        let group = if state.avatar_overflow {
-            group.with_overflow("avatar-overflow-count")
-        } else {
-            group
-        };
-        group.render(&[
-            (Avatar::new("avatar-ana", "Ana Martins"), None),
-            (Avatar::new("avatar-lee", "Jason Lee"), None),
-            (Avatar::new("avatar-singh", "Simran Kaur"), None),
-            (Avatar::new("avatar-han", "Ji Han"), None),
-            (Avatar::new("avatar-yamada", "Hana Yamada"), None),
-            (Avatar::new("avatar-malik", "Sana Malik"), None),
-        ])
-    });
-    let overflow = detail.then(|| {
-        b::<SERVER>(
-            "Avatar",
-            "overflow",
-            foundation_i18n::text!(ctx, "Toggle overflow"),
-        )
-    });
-    foundation_ui_runtime::html! { <Stack spacing="8">{avatar}{fail}{group}{overflow}</Stack> }
+    if !detail {
+        return foundation_ui_runtime::html! { <Stack spacing="8">{avatar}{remove}{fail}</Stack> };
+    }
+    let toolbar = avatar_toolbar::<SERVER>(size, ctx);
+    let picture = |id: &'static str, class| {
+        sample_actions::with_class(Avatar::new(id, "").render(Some(PORTRAIT.into())), class)
+    };
+    let anonymous = picture("avatar-anonymous", size.class());
+    let placeholders = avatar_placeholders(size);
+    let groups = avatar_groups::<SERVER>(state, ctx);
+    let shape = picture("avatar-shape", "avatar-shape");
+    let style = picture("avatar-style", "avatar-style");
+    foundation_ui_runtime::html! {
+        <Stack spacing="8" align="start">
+            {toolbar}
+            <Text>Image</Text>
+            <Stack axis="horizontal" spacing="8">{avatar}{anonymous}</Stack>
+            <Stack axis="horizontal" spacing="8" class="avatar-row">{remove}{fail}</Stack>
+            <Text>Fallback</Text>
+            {placeholders}
+            <Text>Group</Text>
+            {groups}
+            <Stack axis="horizontal" spacing="16" class="avatar-row">
+                <Stack spacing="6"><Text>Custom shape</Text>{shape}</Stack>
+                <Stack spacing="6"><Text>Custom style</Text>{style}</Stack>
+            </Stack>
+        </Stack>
+    }
 }
 
 const BADGE_SIZES: [(&str, BadgeSize); 4] = [

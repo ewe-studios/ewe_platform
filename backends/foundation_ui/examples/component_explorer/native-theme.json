@@ -972,6 +972,44 @@
     "align-items": ["center", "center"],
     "justify-content": ["center", "center"]
   },
+  "avatar-row": {"flex-wrap": ["wrap", "wrap"]},
+  "avatar-xs": {
+    "width": ["16", "16"],
+    "height": ["16", "16"],
+    "border-radius": ["8", "8"],
+    "font-size": ["10", "10"]
+  },
+  "avatar-sm": {
+    "width": ["24", "24"],
+    "height": ["24", "24"],
+    "border-radius": ["12", "12"],
+    "font-size": ["12", "12"]
+  },
+  "avatar-md": {
+    "width": ["48", "48"],
+    "height": ["48", "48"],
+    "border-radius": ["24", "24"],
+    "font-size": ["14", "14"]
+  },
+  "avatar-lg": {
+    "width": ["80", "80"],
+    "height": ["80", "80"],
+    "border-radius": ["40", "40"],
+    "font-size": ["30", "30"]
+  },
+  "avatar-shape": {
+    "width": ["100", "100"],
+    "height": ["100", "100"],
+    "background": ["#dfeafb", "#344363"],
+    "border-radius": ["20", "20"]
+  },
+  "avatar-style": {
+    "width": ["100", "100"],
+    "height": ["100", "100"],
+    "border-radius": ["50", "50"],
+    "border-color": ["#182033", "#edf2fb"],
+    "border-width": ["3", "3"]
+  },
   "avatar-group": {
     "gap": ["8", "8"]
   },
