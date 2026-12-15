@@ -6,6 +6,7 @@ stores=$storage_root/worktrees
 shared_cache=$storage_root/rust/cache
 max_gb=${EWE_CACHE_MAX_GB:-80}
 force=0
+source "$(dirname "${BASH_SOURCE[0]}")/sccache-storage.sh"
 
 fail() {
   echo "$*" >&2
@@ -148,6 +149,11 @@ setup() {
   if [[ ! -e "$owner" ]]; then
     printf '%s\n' "$common_dir" > "$owner"
   fi
+  local install="$shared_cache/ewe-platform-sccache"
+  if [[ $(uname -s) == Darwin && -z ${CI:-}${GITHUB_ACTIONS:-} ]] &&
+      ewe_sccache_install_owned "$install" "$common_dir"; then
+    ewe_sccache_home_config "$home" "$install" yes add >&2
+  fi
   printf '%s\n' "$home"
 }
 
@@ -237,13 +243,92 @@ clean() {
   remove_storage "$store/target"
 }
 
+legacy_sccache_store() {
+  local store=$1 home="$1/cache" worktree
+  real_directory "$home" && [[ ! -e "$home/.ewe-repository" && ! -L "$home/.ewe-repository" &&
+    -f "$home/.ewe-worktree" && ! -L "$home/.ewe-worktree" ]] || return 1
+  IFS= read -r worktree < "$home/.ewe-worktree" || return 1
+  [[ "$worktree" == /* && "${worktree##*/}" == "${store##*/}" &&
+    -L "$worktree/target" && $(readlink "$worktree/target") == "$store/target" ]] &&
+    grep -Fxq -- "worktree $worktree" <<<"$registered_worktrees" &&
+    [[ $(git -C "$worktree" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) == "$common_dir" ]]
+}
+
+# Select the innermost registered checkout for each Cargo working directory.
+cargo_checkout() {
+  local path=$1 record checkout selected=''
+  while IFS= read -r record; do
+    [[ $record == 'worktree '* ]] || continue
+    checkout=${record#worktree }
+    if [[ $path == "$checkout" || $path == "$checkout"/* ]]; then
+      if (( ${#checkout} > ${#selected} )); then
+        selected=$checkout
+      fi
+    fi
+  done <<<"$registered_worktrees"
+  printf '%s\n' "$selected"
+}
+
+sccache_homes() {
+  local action=$1 mode=${2:-} apply=no store worktree live path active
+  local install="$shared_cache/ewe-platform-sccache"
+  [[ $(uname -s) == Darwin && -z ${CI:-}${GITHUB_ACTIONS:-} ]] || fail 'Use local macOS for shared sccache.'
+  case "$mode" in
+    --dry-run) ;;
+    '') apply=yes ;;
+    *) fail 'The optional argument is --dry-run.' ;;
+  esac
+  if [[ $apply == yes ]]; then
+    if [[ $action == add || -e "$install/repository" || -L "$install/repository" ]]; then
+      ewe_sccache_install_owned "$install" "$common_dir" || fail 'The shared cache is not installed for this repository.'
+    fi
+    if [[ $action == remove && -f "$install/repository" ]]; then
+      # Preserve the wrapper and the cache while removing the automatic opt-in.
+      rm "$install/repository"
+    fi
+  fi
+  live=$(lsof -a -c cargo -d cwd -Fn 2>/dev/null || :)
+  for store in "$stores"/*; do
+    real_directory "$store" || continue
+    if ! registered_store "$store"; then
+      [[ $action == add ]] && legacy_sccache_store "$store" || continue
+      printf 'Verified legacy ownership: %s\n' "$store"
+    fi
+    IFS= read -r worktree < "$store/cache/.ewe-worktree"
+    active=no
+    while IFS= read -r path; do
+      case "$path" in
+        "n$store"|"n$store"/*) active=yes ;;
+        "n$worktree"|"n$worktree"/*)
+          if [[ $(cargo_checkout "${path#n}") == "$worktree" ]]; then active=yes; fi ;;
+      esac
+    done <<<"$live"
+    if [[ $active == yes ]]; then
+      printf 'Defer active Cargo home: %s\n' "$store/cache"
+      continue
+    fi
+    if [[ $apply == yes && $action == add && ! -e "$store/cache/.ewe-repository" ]]; then
+      (umask 077; set -o noclobber; printf '%s\n' "$common_dir" > "$store/cache/.ewe-repository")
+    fi
+    ewe_sccache_home_config "$store/cache" "$install" "$apply" "$action"
+  done
+}
+
+sccache-install-homes() {
+  sccache_homes add "$@"
+}
+
+sccache-remove-homes() {
+  sccache_homes remove "$@"
+}
+
 if [[ "${1:-}" == --force ]]; then
   force=1
   shift
 fi
 
 case "${1:-}" in
-  setup|status|prune|clean)
+  setup|status|prune|clean|sccache-install-homes|sccache-remove-homes)
     repo=$(git rev-parse --show-toplevel)
     common_dir=$(git rev-parse --path-format=absolute --git-common-dir)
     require_storage
