@@ -1059,6 +1059,44 @@
   "static-table-cell": {
     "padding": ["8", "8"]
   },
+  "explorer-date-picker-actions": {
+    "grid-columns": ["2", "2"],
+    "grid-columns-medium": ["4", "4"],
+    "gap": ["6", "6"]
+  },
+  "explorer-date-picker-plain": {
+    "background": ["#eef2f8", "#293245"],
+    "border-width": ["0", "0"],
+    "border-radius": ["0", "0"]
+  },
+  "explorer-date-picker-xsmall": {
+    "width": ["280", "280"],
+    "height": ["30", "30"],
+    "min-height": ["30", "30"],
+    "padding-vertical": ["3", "3"],
+    "font-size": ["12", "12"]
+  },
+  "explorer-date-picker-small": {
+    "width": ["280", "280"],
+    "height": ["36", "36"],
+    "min-height": ["36", "36"],
+    "padding-vertical": ["3", "3"],
+    "font-size": ["13", "13"]
+  },
+  "explorer-date-picker-medium": {
+    "width": ["280", "280"],
+    "height": ["44", "44"],
+    "min-height": ["44", "44"],
+    "padding-vertical": ["3", "3"],
+    "font-size": ["15", "15"]
+  },
+  "explorer-date-picker-large": {
+    "width": ["280", "280"],
+    "height": ["52", "52"],
+    "min-height": ["52", "52"],
+    "padding-vertical": ["3", "3"],
+    "font-size": ["17", "17"]
+  },
   "explorer-calendar-layout": {
     "fill-width": ["true", "true"],
     "min-width": ["0", "0"],

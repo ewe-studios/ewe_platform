@@ -4,6 +4,7 @@ mod button_variants;
 mod chart_review;
 mod checkbox_review;
 mod collection_viewports;
+mod datepicker_review;
 mod desktop_review_details;
 mod desktop_review_layout;
 mod detail_shell;
