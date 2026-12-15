@@ -1,5 +1,27 @@
 # Verification findings
 
+## Closure evidence on 15 December 2026
+
+GitHub confirms that 14 issue rows changed from open to closed. No tracked row changed to open.
+The register contains 238 issues. Its 70 open issues exclude the separate personal owner issue #2462.
+A closed agent lifecycle issue can still have a separate hosted acceptance gate.
+The approved cancellation cases still need a complete set of controlled test receipts.
+[Issue inventory](../../.agentbench/sandbox-agent-closure/workers/issue_inventory.md) · [Lifecycle evidence](../../.agentbench/sandbox-agent-closure/workers/agent_lifecycle.md)
+
+A version 3 rehearsal verifies installation and guest startup for its staged artifacts.
+Version 6 requires same-revision private inputs and a signed catalog.
+The focused preset tests use simulated commands.
+[Preset catalog evidence](../../.agentbench/sandbox-agent-closure/workers/preset_catalog.md)
+
+Local named routing and signed publication verify separate owners in the fixtures.
+Hosted acceptance requires two approved users to sign in through the account's Access configuration.
+The last recorded preflight returned HTTP 403. The account had no configured identity provider in that readback.
+[Named workload evidence](../../.agentbench/sandbox-agent-closure/workers/named_workloads.md)
+
+The integration locks and master locks select different authentication and cryptography versions.
+The integration lock review can confirm the package selection. The master audit must confirm the target advisory result.
+[Dependency evidence](../../.agentbench/sandbox-agent-closure/workers/dependency_status.md)
+
 ## Sandbox checkout and delivery on 15 December 2026
 
 Local branch `sandbox-workstream` matches the checkout directory name.

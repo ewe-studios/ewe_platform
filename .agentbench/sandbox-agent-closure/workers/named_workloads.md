@@ -1,0 +1,21 @@
+# named_workloads
+
+Worktree: .worktrees/sandbox-workstream
+
+Workbench: sandbox-agent-closure
+
+## Assignment
+
+Verify named Cloudflare workloads and Access for issues 1784 and 2167 using the existing checks and proof records.
+
+## 1 · blocked
+
+Task 05 and specification 100 record local named routing, the three Worker build formats, and two local Python service owners. The merged branch contains the signed Worker fixture and authority handoff. Both issues still require hosted acceptance. The last recorded Access check returns HTTP status 403 and provider error 10000. The identity provider list is empty. Confirm Access works for two approved users in the existing account. Register two disposable projects with separate clients. Run the four formats and the ownership denials. Read back both provider scopes after cleanup.
+
+Evidence: Source f683d88bf contains merged #2361 and #2172. The four-format script passes Bash syntax and rejects missing and duplicate host inputs before invoking the operator. The signed Worker fixture passes Node syntax. The initial offline Cargo command fails during compiler cache startup. A command-only wrapper override resumes compilation. No hosted calls or credential reads.
+
+## 2 · blocked
+
+The offline build finishes at f683d88bf after a command-only compiler cache override. An empty environment verifies six workload tests, four signed publication authority tests, and two named route tests. The route tests verify separate owners in one account and saved route lookup after restart. The local signed Worker fixture uses two synthetic accounts. Bash and Node syntax checks pass. Missing and duplicate host inputs fail before the script invokes the operator.
+
+Evidence: Hosted acceptance requires two approved Access sign-ins in the existing account. The last recorded preflight returns HTTP 403 and provider error 10000. The identity provider list is empty. When access works, verify the four formats, ownership denials and cleanup readback on two temporary projects.

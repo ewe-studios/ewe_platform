@@ -9,6 +9,49 @@ The [assignment register](../../.agentbench/sandbox-agent-closure/agents.json) s
 The authentication update at `5e810cc12` and nested lock corrections at `a10e1050b` pass 17 locked metadata checks.
 The [personal deployment checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462) pass all 39 tests on macOS.
 
+GitHub confirms the signed merge `f683d88bf` on the remote integration branch.
+Pull request #2492 is open without a merge conflict. Its merge state is blocked.
+At `f683d88bf`, the pull request comparison contains 98 files, 3,056 insertions, and 2,936 deletions.
+The whitespace check passes for that revision.
+[Merge delivery record](../../.agentbench/sandbox-agent-closure/workers/merge_delivery.md)
+
+The 238-issue register contains 70 open and 168 closed issues.
+The open issues include 5 high, 37 medium, 27 low, and 1 with no severity label.
+The five open high-severity issues are [#447](https://github.com/ewe-studios/ewe_platform/issues/447),
+[#1784](https://github.com/ewe-studios/ewe_platform/issues/1784),
+[#2076](https://github.com/ewe-studios/ewe_platform/issues/2076),
+[#2167](https://github.com/ewe-studios/ewe_platform/issues/2167), and
+[#2317](https://github.com/ewe-studios/ewe_platform/issues/2317).
+[#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) has no severity label.
+[#2462](https://github.com/ewe-studios/ewe_platform/issues/2462) is a separate open high-severity issue for personal Cloudflare identity.
+
+### Remaining acceptance
+
+- **Private runtime.** Complete the clean Linux and macOS installation checks and the Windows capability checks for Task 01.
+  The recorded Arm64 Firecracker boot completes the four driver and processor combinations for specification 92 feature 16.
+  [Runtime proof](../../.agentbench/sandbox-agent-closure/workers/runtime_proof.md)
+- **Agent lifecycle.** All seven Task 04 issues and #931 are closed. Accepted creation issues #2324 and #2327 are also closed.
+  The macOS receipt covers three cleanup tests, three deployment-name tests, and three syntax checks.
+  The reviewed receipts leave gaps in controlled tests for the approved cancellation cases.
+  The standalone Worker build is absent from the checkout. The independent hosted proof remains open.
+  [Agent lifecycle record](../../.agentbench/sandbox-agent-closure/workers/agent_lifecycle.md)
+- **Named workloads.** At `f683d88bf`, six workload tests, four signed publication tests, and two named route tests pass locally.
+  The last Access preflight returned HTTP 403 and provider error 10000. The identity provider list was empty.
+  After two approved users can sign in, register two disposable projects with separate clients.
+  Verify four workload formats, ownership denials, and provider readback after cleanup.
+  [Named workload record](../../.agentbench/sandbox-agent-closure/workers/named_workloads.md)
+- **Personal owner identity.** The 39 macOS tests verify local behavior. The occupied-name check leaves a concurrent creation race.
+  Complete the race check and live acceptance for #2462.
+  [Specification 100 progress](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462)
+- **Dependencies.** Both integration locks have the new authentication and cryptography packages. Master retains the older versions.
+  Integration audit run 49562444273 was pending at review. Both recorded Dependabot runs failed on 11 December.
+  Check the completed integration audit and verify master before closing #2317. Continue the resolver checks under #447.
+  [Dependency record](../../.agentbench/sandbox-agent-closure/workers/dependency_status.md)
+- **Dark Tower.** The worker removed 720 inactive Cargo output directories. A second inspection found no eligible paths.
+  The shared target, active service, Windows disk, and signed rehearsal evidence remain.
+  [Cleanup record](../../.agentbench/sandbox-agent-closure/workers/tower_cleanup.md)
+
+
 ### Task 06 preset catalog for #2076
 
 The release workflow stages four disk archives and their checksums separately from the Worker archive.
@@ -18,7 +61,8 @@ On macOS, 12 focused Python tests, Bash syntax and Actionlint pass.
 The handoff tests simulate the build commands.
 
 [Run 49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158) uses `b9b978b8c`.
-It lacks `sandbox-preset-inputs`. No release run matches the reviewed master revision `4b5cd5176`.
+It lacks `sandbox-preset-inputs`. The reviewed draft version 0.0.10 has 36 assets and lacks a preset catalog and manifest signature.
+The worker found no newer Release binaries run. [Preset catalog record](../../.agentbench/sandbox-agent-closure/workers/preset_catalog.md)
 Keep [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) open.
 One revision must supply the following files and evidence.
 
@@ -32,8 +76,8 @@ One revision must supply the following files and evidence.
 
 The Worker and Cloudflare demo locks select `serde_json` 1.0.157 for [#2437](https://github.com/ewe-studios/ewe_platform/issues/2437).
 Both audits clear three vulnerability reports.
-Master `b22af4aa4` still needs the published authentication upgrades for [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317).
-Both Linux operator graphs retain the affected cryptography package.
+The earlier master review at `b22af4aa4` found that master still needed the published authentication upgrades for [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317).
+Both Linux operator graphs in that review retained the affected cryptography package.
 The [dependency audit](tasks/06-release-and-safety/dependency-audit.md#master-and-worker-verification-on-15-december-2026) records the remaining conditions for [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
 
 ### Task 01 private libkrun follow-up
@@ -154,7 +198,7 @@ At this readback, the protected environment had reviewer `influx6`, tag policy `
 No further credential request or staging upload is authorized in this follow-up.
 
 ### Historical assignments from the [earlier handoff](../resumables/sandbox-ai-rpc.progress.md)
-It tracks 238 issue records. GitHub lists 84 open and 154 closed.
+At that checkpoint, the register listed 84 open and 154 closed issues.
 
 | Worker | Worktree | Responsibility |
 |---|---|---|

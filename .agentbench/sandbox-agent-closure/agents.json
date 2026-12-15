@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 63,
+  "revision": 103,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -143,9 +143,9 @@
       "record": "workers/preset_catalog.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Verify release inputs against the integrated source. Keep production publication separate.",
+      "assignment": "Check the latest hosted release and run the approved local preset checks for issue 2076. Keep publication separate.",
       "status": "blocked",
-      "revision": 7,
+      "revision": 9,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -166,24 +166,30 @@
           "harness": "codex",
           "agent_id": null,
           "resume_id": null
+        },
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
         }
       ],
-      "worktree": null,
+      "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
-      "branch": null,
-      "agent_id": null,
+      "branch": "sandbox-workstream",
+      "agent_id": "/root/preset_catalog",
       "resume_id": null,
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
       "harness": "codex",
-      "blocker": "At 1a8476910 no release run supplies matching artifacts. At c857fd780 the 22 Rust checks and 51 Python checks pass.",
       "unverified_worktree": {
         "worktree": ".worktrees/sandbox-workstream",
         "branch": "integration/sandbox-agent-closure",
         "worktree_owned": false
       },
       "worktree_history": [],
-      "worktree_path": null,
-      "worktree_name": "Unassigned"
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "blocker": "All 12 focused Python tests pass on macOS arm64 at integration revision 2af85dafb. Run 49345326158 uses b9b978b8c and lacks sandbox-preset-inputs. Draft 0.0.10 targets a69e6e61e and has 36 assets without a preset catalog or manifest signature. No newer Release binaries run appears."
     },
     "docs_merge": {
       "name": "docs_merge",
@@ -254,9 +260,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Continue project artifact cleanup on Dark Tower. Protect active jobs, shared caches, sources and unique evidence.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -283,9 +289,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Publish the reviewed recovery changes and extract only .agentbench into a separate pull request to master.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -298,6 +304,268 @@
       "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
       "agent_id": "/root/publication",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "merge_review": {
+      "name": "merge_review",
+      "record": "workers/merge_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify the seven previous merge resolutions for 2492 against master and identify any lost changes.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/merge_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "issue_inventory": {
+      "name": "issue_inventory",
+      "record": "workers/issue_inventory.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Reconcile the linked issue register with live GitHub states and severity across specifications 77, 83, 92 and 100.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/issue_inventory",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "merge_delivery": {
+      "name": "merge_delivery",
+      "record": "workers/merge_delivery.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Complete the approved pending merge into sandbox-workstream and verify the remote head for 2492.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/merge_delivery",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "dependency_status": {
+      "name": "dependency_status",
+      "record": "workers/dependency_status.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify approved dependency maintenance and release readiness for 447 and 2317 against master and integration.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/dependency_status",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "named_workloads": {
+      "name": "named_workloads",
+      "record": "workers/named_workloads.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify named Cloudflare workloads and Access for issues 1784 and 2167 using the existing checks and proof records.",
+      "status": "blocked",
+      "revision": 2,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/named_workloads",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex",
+      "blocker": "Hosted acceptance requires two approved Access sign-ins in the existing account. The last recorded preflight returns HTTP 403 and provider error 10000. The identity provider list is empty. When access works, verify the four formats, ownership denials and cleanup readback on two temporary projects."
+    },
+    "owner_deploy": {
+      "name": "owner_deploy",
+      "record": "workers/owner_deploy.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify the approved personal deployment checks for 2462 and identify remaining acceptance work on the integrated revision.",
+      "status": "verifying",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/owner_deploy",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "agent_lifecycle": {
+      "name": "agent_lifecycle",
+      "record": "workers/agent_lifecycle.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Reconcile Task 04 and specifications 83 and 92 against live issue status and run available lightweight regression checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/agent_lifecycle",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "runtime_proof": {
+      "name": "runtime_proof",
+      "record": "workers/runtime_proof.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify specifications 77 and 92 driver and installation evidence against the current issue states and release checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/runtime_proof",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "closure_records": {
+      "name": "closure_records",
+      "record": "workers/closure_records.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Update the current workbench status and correct obsolete closure entries from the verified issue inventory and worker evidence.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/closure_records",
       "resume_id": null,
       "worktree_history": [],
       "worktree_path": ".worktrees/sandbox-workstream",
@@ -319,9 +587,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 19,
-    "last_event": 7,
-    "reviewed_through": 7,
+    "sequence": 41,
+    "last_event": 19,
+    "reviewed_through": 19,
     "remaining_work": "ready",
     "events": []
   },
@@ -332,7 +600,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 11,
+    "revision": 18,
     "resume_required": true,
     "pending": false,
     "history": [
