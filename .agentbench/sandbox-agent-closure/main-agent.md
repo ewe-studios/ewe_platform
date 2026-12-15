@@ -122,3 +122,7 @@ Native storage passes 23 focused checks after fixture repairs. Five agent storag
 ## 28 · active
 
 Verified paired personal Worker storage, 131 local Cloudflare checks and five agent storage tests. Verified seven streaming and 343 agent loop checks. Linux passes 45 tests on e71e2848d with a cache hit. Windows extended tests continue.
+
+## 29 · active
+
+Windows passes seven storage tests with a process-only Cargo layout setting. Verified the stopped guest. Issue 2511 tracks the default layout. All three open pull requests have no merge conflicts. Linux checks the importer and agent stores at 786ecc19f.

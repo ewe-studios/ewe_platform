@@ -27,3 +27,9 @@ Both foundation_storage integration tests pass on Windows for e71e2848d. Cargo a
 ## 5 · verifying
 
 The first focused project build stops at Windows error 206. Cargo supplies 295 dependency search paths in a command that exceeds the Windows process limit. The retry disables the experimental Cargo build directory layout in its process environment. It keeps the configured sccache wrapper and the same checked source.
+
+## 6 · completed
+
+Windows Server 2022 on Dark Tower passes both foundation_storage tests and all five focused native project storage tests at e71e2848d. The source archive digest matches on Mac, Tower, and the guest. A duplicate Rust compilation confirms one sccache hit and one miss. The core Cargo build adds 148 wrapper requests with zero cache errors. The focused project retry records 506 requests and zero cache errors. Its process sets CARGO_UNSTABLE_BUILD_DIR_NEW_LAYOUT=false to avoid Windows error 206. Medium issue #2511 records the first failure and workaround. The guest has no active build or second Secure Shell session before shutdown. Docker confirms the guest returns to its stopped state.
+
+Evidence: .tmp/tower-windows-e71e2848d/windows-foundation-storage.log, windows-project-storage.log, windows-project-storage-retry.log, windows-idle.log, windows-shutdown.log; archive SHA-256 53b9c2e5de86299e50de02b1829e4523fac87fcfaae687cfa867e34e30de9453; https://github.com/ewe-studios/ewe_platform/issues/2511

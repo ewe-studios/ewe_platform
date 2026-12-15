@@ -1,5 +1,17 @@
 # Closure progress
 
+## Verification on 15 December 2026
+
+Pull request #2497 brings the agentbench tools to master. The merge at `786ecc19f` keeps the latest sandbox records.
+Pull requests #2487 and #2496 contain no changes against master at `54707d037`.
+GitHub reports no merge conflicts for these requests or #2492.
+
+The personal sandbox and agent services each use the verified control-plane key for records and files.
+On the Mac, all 131 Cloudflare checks and five agent storage tests pass.
+Dark Tower checks `e71e2848d` on both systems. Linux passes 45 focused tests and Windows passes seven.
+Both systems reuse cached Rust compilations. The Windows guest returns to its stopped state.
+[Issue #2511](https://github.com/ewe-studios/ewe_platform/issues/2511) records the Windows command length limit and the temporary build setting.
+
 ## Current delivery on 15 December 2026
 
 All Sandbox workers use `.worktrees/sandbox-workstream` on local branch `sandbox-workstream`.
@@ -32,7 +44,7 @@ The five open high-severity issues are [#447](https://github.com/ewe-studios/ewe
   [Runtime proof](../../.agentbench/sandbox-agent-closure/workers/runtime_proof.md)
 - **Agent lifecycle.** All seven Task 04 issues and #931 are closed. Accepted creation issues #2324 and #2327 are also closed.
   The macOS receipt covers three cleanup tests, three deployment-name tests, and three syntax checks.
-  The reviewed receipts leave gaps in controlled tests for the approved cancellation cases.
+  All seven streaming tests and 343 agent loop tests pass on the Mac. Service-owned continuation still needs a retrieval contract.
   The standalone Worker build is absent from the checkout. The independent hosted proof remains open.
   [Agent lifecycle record](../../.agentbench/sandbox-agent-closure/workers/agent_lifecycle.md)
 - **Named workloads.** At `f683d88bf`, six workload tests, four signed publication tests, and two named route tests pass locally.
@@ -40,11 +52,11 @@ The five open high-severity issues are [#447](https://github.com/ewe-studios/ewe
   After two approved users can sign in, register two disposable projects with separate clients.
   Verify four workload formats, ownership denials, and provider readback after cleanup.
   [Named workload record](../../.agentbench/sandbox-agent-closure/workers/named_workloads.md)
-- **Personal owner identity.** The 39 macOS tests verify local behavior. The occupied-name check leaves a concurrent creation race.
-  Complete the race check and live acceptance for #2462.
+- **Personal owner identity.** The local reservation tests cover concurrent creation and retry with a saved identifier.
+  Live acceptance for #2462 remains open.
   [Specification 100 progress](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462)
 - **Dependencies.** Both integration locks have the new authentication and cryptography packages. Master retains the older versions.
-  Integration audit run 49562444273 was pending at review. Both recorded Dependabot runs failed on 11 December.
+  GitHub cancels integration audit run 49562444273. Both recorded Dependabot runs failed on 11 December.
   Check the completed integration audit and verify master before closing #2317. Continue the resolver checks under #447.
   [Dependency record](../../.agentbench/sandbox-agent-closure/workers/dependency_status.md)
 - **Dark Tower.** The worker removed 720 inactive Cargo output directories. A second inspection found no eligible paths.

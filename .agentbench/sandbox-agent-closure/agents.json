@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 194,
+  "revision": 196,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -900,9 +900,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Run Windows storage verification on Dark Tower with verified sccache settings.",
-      "status": "verifying",
-      "revision": 5,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 6,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -936,9 +936,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 66,
-    "last_event": 32,
-    "reviewed_through": 32,
+    "sequence": 67,
+    "last_event": 33,
+    "reviewed_through": 33,
     "remaining_work": "ready",
     "events": []
   },
@@ -949,7 +949,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 28,
+    "revision": 29,
     "resume_required": true,
     "pending": false,
     "history": [
