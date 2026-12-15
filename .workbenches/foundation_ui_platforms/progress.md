@@ -587,3 +587,9 @@ Mac verification passes for Checkbox, Radio and Toggle. Stepper, Slider and Tabs
 [Slider](checks/explorer-test-migration/slider.md) passes 110 revised cases on Mac and Linux.
 [Stepper](checks/explorer-test-migration/stepper.md) passes 60 revised cases on both hosts.
 All 170 controlled errors fail as expected on Linux. The eight original tests now have verified replacements.
+
+[Tabs](checks/explorer-test-migration/tabs.md) completes the six-suite check.
+Mac discovery lists 997 tests after the removal of the 32 original registrations. All other names remain.
+All 655 replacement checks pass across the Mac runs. Linux rejects all 655 controlled errors.
+The [inventory](checks/explorer-test-migration/headless.md) has 169 of the 217 original checks left to review.
+Of these, 103 mix user outcomes and integration checks. Continue under [issue 2510](https://github.com/ewe-studios/ewe_platform/issues/2510).

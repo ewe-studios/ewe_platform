@@ -17,9 +17,13 @@ This inventory records source evidence. Platform run results belong in the corre
 
 ## Mac discovery and job budget
 
-The revised Mac target discovers 1,029 tests in 0.03 seconds.
-It includes 655 replacement tests and the 32 original tests for Checkbox, Radio, Slider, Stepper, Tabs and Toggle.
-Retiring the 32 originals would leave 997 tests.
+The revised Mac target discovers 1,029 tests in 0.03 seconds before retirement.
+That count includes 655 replacement tests and 32 originals for Checkbox, Radio, Slider, Stepper, Tabs and Toggle.
+The final compiled target discovers 997 tests. The comparison removes only the 32 original registrations.
+The [Linux run](linux.md) checks all 655 controlled wrong results.
+All 655 replacement cases pass on the Mac across the clean runs and focused reruns.
+The Mac clean test runs span 40 minutes of wall time, including overlap, pauses and rebuilds.
+Each component migration record gives its elapsed test times.
 
 The [package job](../../../../ci/packages.toml) allows 105 minutes for the Explorer desktop targets.
 A serialized run of 997 tests has 6.32 seconds per test before the build and the other targets.
@@ -353,18 +357,9 @@ The desktop target registers Local and in-process Server cases independently.
 
 ## tabs_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`tabs_rows_support_pointer_keyboard_and_disabled_choices`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L67) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs rows support pointer keyboard and disabled choices. **I** rendered accessibility attributes |
-| [`tabs_more_keeps_one_selection_and_restores_focus`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L114) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs more keeps one selection and restores focus. **I** bounds or layout, rendered accessibility attributes |
-| [`tabs_editing_preserves_identity_and_handles_the_last_tab`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L157) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs editing preserves identity and handles the last tab. **I** bounds or layout |
-| [`tabs_size_and_width_change_layout_without_losing_selection`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L190) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs size and width change layout without losing selection. **I** bounds or layout |
-| [`tabs_drag_reorders_only_siblings_and_keeps_the_selected_document`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L329) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs drag reorders only siblings and keeps the selected document. **I** host effect or error data |
-| [`tabs_context_commands_use_the_invoked_tab`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L371) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs context commands use the invoked tab. **I** bounds or layout |
-| [`tabs_strip_icons_do_not_create_independent_actions`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L398) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs strip icons do not create independent actions. **I** bounds or layout |
-| [`tabs_static_examples_share_an_index_but_dynamic_choices_stay_independent`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L430) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs static examples share an index but dynamic choices stay independent |
-| [`tabs_more_menu_lists_every_choice_for_six_strips_only`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L464) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs more menu lists every choice for six strips only. **I** bounds or layout |
-| [`tabs_dynamic_add_scrolls_the_segmented_strip_to_the_new_tab`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L531) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs dynamic add scrolls the segmented strip to the new tab. **I** bounds or layout |
+The [Tabs migration record](tabs.md) maps the original tests.
+The desktop headless runner discovers Local and in-process Server scenarios separately.
+It runs the simulated desktop integration tests in a separate module.
 
 ## toggle_review
 

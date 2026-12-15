@@ -43,6 +43,10 @@ The fault helper returns 121 acceptance names and five renderer names.
 Each shared case has one trigger and at least one retained observation.
 On [Dark Tower](linux.md), all 247 replacement cases pass across the initial and revised runs.
 All 247 cases reject the controlled wrong results at the expected assertions.
-The final renderer case passes on the Mac in 36.56 seconds.
-The other Mac Tabs runs remain in progress. The original module stays registered until they pass.
+The Mac baseline passes 256 of 257 cases in 2,286.77 seconds.
+Ten of those passes come from the original module.
+The failed renderer case leaves the shared selection on the second tab before opening the next row.
+The revised Mac run passes all 59 selected cases in 383.87 seconds.
+The final renderer case also passes on the Mac in 36.56 seconds.
+The Mac results cover all 247 replacement cases across the baseline and revised runs.
 Live signed Server and live desktop, browser, Apple mobile and Android coverage remain pending.

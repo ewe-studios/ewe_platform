@@ -467,3 +467,9 @@ The first Slider setup reopens Options after locking. All 28 affected cases stop
 The original path opens Options once. The corrected tests verify rejected focus and pointer input before Reset.
 Tabs examples share a selected index. Restore the first choice before checking the next row.
 A test can pass in isolation and still miss a state change from the previous action.
+
+## Compare test names before removing the original functions
+
+The count alone cannot detect an unrelated missing test. Compare the full registration sets.
+The final comparison removes only the 32 original functions. All 655 new checks remain.
+The [job timing review](checks/explorer-test-migration/headless.md#mac-discovery-and-job-budget) separates local execution time from hosted runner capacity.

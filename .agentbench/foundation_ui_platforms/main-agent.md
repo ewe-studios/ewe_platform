@@ -208,3 +208,7 @@ Checkbox, Radio and Toggle meet their migration checks. Linux validates the revi
 ## 40 · active
 
 Slider and Stepper pass on both hosts. Linux rejects every controlled error. Retire eight originals and keep the Tabs originals until Mac verification finishes.
+
+## 41 · active
+
+The six new suites replace 32 original tests. All 655 cases pass across the Mac runs and reject controlled errors on Linux. Of 217 original tests, 169 remain for review. Issue 2510 tracks further corrections. Product work remains on hold.

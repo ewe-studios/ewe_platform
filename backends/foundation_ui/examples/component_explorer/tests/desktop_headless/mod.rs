@@ -14,8 +14,6 @@ mod chart_review;
 mod checkbox;
 #[path = "../integration/panels/checkbox_simulated_desktop.rs"]
 mod checkbox_integration;
-#[path = "../infra/simulated_checkbox.rs"]
-mod simulated_checkbox;
 mod collection_viewports;
 mod datatable_review;
 mod datepicker_review;
@@ -39,47 +37,48 @@ mod progress_integration;
 mod radio;
 #[path = "../integration/panels/radio_simulated_desktop.rs"]
 mod radio_integration;
-#[path = "../infra/simulated_radio.rs"]
-mod simulated_radio;
 mod sample_outcomes;
 mod sample_routes;
 mod settings_forms;
-#[path = "../acceptance/controls/slider/mod.rs"]
-mod slider;
-#[path = "../integration/panels/slider_simulated_desktop.rs"]
-mod slider_integration;
-#[path = "../infra/simulated_slider.rs"]
-mod simulated_slider;
 mod sidebar_review;
 #[path = "../infra/simulated_avatar.rs"]
 mod simulated_avatar;
 #[path = "../infra/simulated_badge.rs"]
 mod simulated_badge;
+#[path = "../infra/simulated_checkbox.rs"]
+mod simulated_checkbox;
 #[path = "../infra/simulated_progress.rs"]
 mod simulated_progress;
+#[path = "../infra/simulated_radio.rs"]
+mod simulated_radio;
+#[path = "../infra/simulated_slider.rs"]
+mod simulated_slider;
+#[path = "../infra/simulated_stepper.rs"]
+mod simulated_stepper;
+#[path = "../infra/simulated_tabs.rs"]
+mod simulated_tabs;
+#[path = "../infra/simulated_toggle.rs"]
+mod simulated_toggle;
+#[path = "../acceptance/controls/slider/mod.rs"]
+mod slider;
+#[path = "../integration/panels/slider_simulated_desktop.rs"]
+mod slider_integration;
 #[path = "../acceptance/controls/stepper/mod.rs"]
 mod stepper;
 #[path = "../integration/panels/stepper_simulated_desktop.rs"]
 mod stepper_integration;
-#[path = "../infra/simulated_stepper.rs"]
-mod simulated_stepper;
 #[path = "../acceptance/controls/switch/mod.rs"]
 mod switch;
 #[path = "../integration/panels/switch_simulated_desktop.rs"]
 mod switch_integration;
-mod tabs_review;
 #[path = "../acceptance/controls/tabs/mod.rs"]
 mod tabs;
 #[path = "../integration/panels/tabs_simulated_desktop.rs"]
 mod tabs_integration;
-#[path = "../infra/simulated_tabs.rs"]
-mod simulated_tabs;
 #[path = "../acceptance/controls/toggle/mod.rs"]
 mod toggle;
 #[path = "../integration/panels/toggle_simulated_desktop.rs"]
 mod toggle_integration;
-#[path = "../infra/simulated_toggle.rs"]
-mod simulated_toggle;
 mod tree_review;
 
 use std::sync::Arc;

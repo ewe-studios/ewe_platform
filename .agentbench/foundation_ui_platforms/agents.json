@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 209,
+  "revision": 212,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1455,9 +1455,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Separate tabs acceptance and renderer tests under issue 2510. Preserve all original outcomes for stories 69.",
-      "status": "verifying",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1484,9 +1484,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Coordinate shared registration, discovery and verification of six simulated desktop suites in the assigned checkout. Keep original coverage until proof.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1573,7 +1573,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 40,
+    "revision": 41,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1608,9 +1608,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 88,
-    "last_event": 40,
-    "reviewed_through": 40,
+    "sequence": 90,
+    "last_event": 42,
+    "reviewed_through": 42,
     "remaining_work": "ready",
     "events": []
   }
