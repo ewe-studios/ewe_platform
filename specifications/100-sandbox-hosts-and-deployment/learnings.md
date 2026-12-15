@@ -2,6 +2,9 @@
 
 ## Deployment storage architecture (2026-12-15)
 
+Issue #2465 identifies wrapper defaults that collect uploads and read whole objects. Check each transfer direction separately.
+[Storage task and proposed checks](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md)
+
 The verified deployment identity must select both its record repository and virtual filesystem.
 Using one contract does not mean the client and control plane share one data store.
 They use separate data with the same identity boundary.

@@ -10,6 +10,9 @@ Runtime implementation and acceptance remain pending under issue #2462.
 
 ## Deployment storage architecture plan (2026-12-15)
 
+The storage worker owns `foundation_storage` and issue #2465 in `foundation_db`. Implementation awaits explicit approval.
+[Storage task and proposed checks](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md)
+
 The owner approved one storage contract for local, Cloudflare, and remote deployments.
 The plan defines host-specific `DeploymentManager` selection and typed `DeploymentStoreProvider` pairing.
 Each verified identity receives a paired repository and virtual filesystem.
