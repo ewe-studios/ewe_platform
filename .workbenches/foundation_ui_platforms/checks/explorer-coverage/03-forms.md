@@ -551,15 +551,16 @@ Catalog outcome. Start an injected recognizer and cancel → no final text enter
 
 Catalog outcome. Select the second step → it becomes current. Change orientation → the same step stays current.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+[Desktop checks and limits](../desktop-stepper-review/progress.md) · [Source settings](../desktop-stepper-review/learnings.md)
+The four examples start on steps 2, 1, 3 and 1. Size and Disabled apply to all groups.
 
-- [ ] **Horizontal Stepper** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [stepper_story.rs:89](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L89-L104)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Horizontal Stepper** (Desktop verification open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [stepper_story.rs:89](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L89-L104)
+  - [x] **Source settings.** See the [group settings](../desktop-stepper-review/learnings.md).
     - `with_size(self.size)`. [stepper_story.rs:92](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L92)
     - `disabled(self.disabled)`. [stepper_story.rs:93](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L93)
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [stepper_story.rs:100](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L100)
-- [ ] **Icon Stepper** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [stepper_story.rs:107](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L107-L125)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Icon Stepper** (Desktop verification open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [stepper_story.rs:107](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L107-L125)
+  - [x] **Source settings.** See the [group settings](../desktop-stepper-review/learnings.md).
     - `with_size(self.size)`. [stepper_story.rs:110](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L110)
     - `disabled(self.disabled)`. [stepper_story.rs:111](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L111)
     - `icon(IconName::Calendar)`. [stepper_story.rs:115](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L115)
@@ -567,8 +568,8 @@ Catalog outcome. Select the second step → it becomes current. Change orientati
     - `icon(IconName::Frame)`. [stepper_story.rs:118](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L118)
     - `icon(IconName::Info)`. [stepper_story.rs:119](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L119)
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [stepper_story.rs:121](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L121)
-- [ ] **Vertical Stepper** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [stepper_story.rs:128](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L128-L156)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Vertical Stepper** (Desktop verification open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [stepper_story.rs:128](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L128-L156)
+  - [x] **Source settings.** See the [group settings](../desktop-stepper-review/learnings.md).
     - `vertical()`. [stepper_story.rs:130](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L130)
     - `with_size(self.size)`. [stepper_story.rs:131](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L131)
     - `disabled(self.disabled)`. [stepper_story.rs:132](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L132)
@@ -577,13 +578,13 @@ Catalog outcome. Select the second step → it becomes current. Change orientati
     - `icon(IconName::Folder)`. [stepper_story.rs:146](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L146)
     - `icon(IconName::CircleCheck)`. [stepper_story.rs:149](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L149)
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [stepper_story.rs:152](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L152)
-- [ ] **Text Center** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [stepper_story.rs:159](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L159-L189)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Text Center** (Desktop verification open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [stepper_story.rs:159](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L159-L189)
+  - [x] **Source settings.** See the [group settings](../desktop-stepper-review/learnings.md).
     - `with_size(self.size)`. [stepper_story.rs:161](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L161)
     - `disabled(self.disabled)`. [stepper_story.rs:162](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L162)
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [stepper_story.rs:185](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L185)
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
+- [x] **Panel settings.** The [toolbar](../desktop-stepper-review/learnings.md) sets four sizes and one shared disabled state.
 
 - [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
 

@@ -26,6 +26,7 @@ mod sample_routes;
 mod settings_forms;
 mod slider_review;
 mod sidebar_review;
+mod stepper_review;
 mod switch_review;
 mod tabs_review;
 mod tree_review;
