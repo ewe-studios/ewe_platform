@@ -138,7 +138,7 @@ The suite covers chunk limits, body limits, stalled-read cancellation, exact ran
 The 20 mebibyte test configures a matching read limit.
 The test command used the assigned Cargo home and a command-scoped linker override.
 The wrapper overlay was restored after the run. The pre-existing import-order change remains unchanged.
-The bounded-read changes and these records remain uncommitted on `fix/2474-worker-r2-bounded-reads`.
+The bounded-read changes and these records are committed as `efa5ed78f` on `fix/2474-worker-r2-bounded-reads`.
 
 The assigned Cargo home matches the managed MacSSD configuration byte for byte.
 Its configuration uses the assigned compiler wrapper and disables incremental `uat` builds.
