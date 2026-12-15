@@ -620,3 +620,12 @@ The [Badge acceptance scenario](checks/explorer-test-migration/badge.md) checks 
 All 41 Badge checks pass on Mac. Both delivery modes reject incorrect text and an incorrect accessible name.
 Both cases pass again after restoration. The desktop runner lists 1,000 tests and excludes the old layout case.
 The [inventory](checks/explorer-test-migration/headless.md) has 165 original tests left. Of these, 102 combine user outcomes and integration checks.
+
+## GridLayout drag and column checks
+
+The [GridLayout checks](checks/explorer-test-migration/grid-layout.md) cover blocked drops, successful moves and the one-column command.
+Three shared scenarios run in Local and in-process Server modes. One renderer check covers both modes.
+The original test and its seven replacements pass together on Mac.
+Five controlled faults cause eight expected failures. The clean rerun passes all seven replacements plus Rating and Pagination.
+The desktop runner lists 1,006 tests. The separate sample route still checks Reset.
+The inventory has 164 original checks left. Of these, 101 combine user outcomes and integration checks.

@@ -1,9 +1,9 @@
 # Desktop headless migration inventory
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
-It now has 168 linked rows.
-Of these, 165 rows remain pending and three completed rows stay for traceability.
-Of the pending rows, 102 are mixed user outcome and integration evidence.
+It now has 167 linked rows.
+Of these, 164 rows remain pending and three completed rows stay for traceability.
+Of the pending rows, 101 are mixed user outcome and integration evidence.
 The three completed rows are the two Chart style checks and the invalid DataTable export check.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
@@ -24,7 +24,7 @@ This inventory records source evidence. Platform run results belong in the corre
 The historical revised Mac target discovered 1,029 tests in 0.03 seconds before retirement.
 That count included 655 replacement tests and 32 originals for Checkbox, Radio, Slider, Stepper, Tabs and Toggle.
 The historical compiled target discovered 997 tests after removing those 32 registrations.
-The current desktop target discovers 1,000 tests after the three completed moves and Badge migration.
+The current desktop target discovers 1,006 tests after the three completed moves, Badge migration, and GridLayout migration.
 The [Linux run](linux.md) checked all 655 controlled wrong results.
 All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
 Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
@@ -46,7 +46,7 @@ The hosted runner needs a timing result to establish whether it reaches the job 
 - Tag in `assigned_visual_sample_outcomes` tests the existing style toggle and label. The color list and five groups need separate native evidence.
 - Dialog preview and detail overlap across `owned_outcomes` and `dialog_review`. Preserve file size, draft, access edit, focus, and hit targets as separate observations.
 - `desktop_review_details` and `button_variants` both check disabled input. Keep their distinct paint and variant action evidence.
-- `desktop_review_layout` and shared Rating and Pagination cases overlap at the user outcome. Keep geometry and live desktop input coverage separately.
+- `desktop_review_layout` overlaps with shared Rating and Pagination cases. Keep their geometry and live desktop input coverage separately. GridLayout now maps to [its acceptance and renderer checks](grid-layout.md).
 - `settings_forms` repeats some panel outcomes from control-specific modules. Verify names, routes, initial values, reset, and input methods before retiring any check.
 - Native accessibility trees, real operating system input, and delivery over the external signed connection require their own evidence.
 - `sample_outcomes.rs` defines assertion and action helpers for `sample_routes.rs`. It registers no test functions.
@@ -141,7 +141,6 @@ It runs the simulated desktop integration tests in a separate module.
 | --- | --- | --- | --- |
 | [`desktop_review_rating_keeps_both_final_choices_inside_the_panel`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_layout.rs#L33) | [12](../../stories/12-rating/STORY.md) | Both | **A** Both final choices fit and work. **I** Control and panel geometry |
 | [`desktop_review_pagination_keeps_next_visible_and_operable`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_layout.rs#L55) | [14](../../stories/14-pagination/STORY.md) | Both | **A** Next is visible and works. **I** Control and panel geometry |
-| [`desktop_review_grid_keeps_occupied_cell_and_move_target_inside_the_panel`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_layout.rs#L79) | [56](../../stories/56-grid-layout/STORY.md) | Both | **A** Move the occupied cell. **I** Cell and move target geometry |
 | Retired `desktop_review_badge_pin_leaves_the_attached_text_readable` | [100](../../stories/100-badge/STORY.md) | Both | Historical **I** geometry evidence. Its bounds and separation checks moved to the Badge renderer test. The separate Document and Pinned user outcome is registered in the Badge acceptance module. |
 
 ## detail_shell

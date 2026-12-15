@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 238,
+  "revision": 250,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1767,6 +1767,93 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "grid_cases": {
+      "name": "grid_cases",
+      "record": "workers/grid_cases.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Separate GridLayout drag and column outcomes into shared scenarios and a simulated driver for both delivery modes.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/grid_cases",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "grid_render": {
+      "name": "grid_render",
+      "record": "workers/grid_render.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Preserve GridLayout fit and row geometry as integration evidence. Register both suites, verify and retire the original after parity.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/grid_render",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "grid_map": {
+      "name": "grid_map",
+      "record": "workers/grid_map.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Map the GridLayout assertions to story 56 and update the inventory and evidence for issue 2510.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/grid_map",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -1776,7 +1863,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 46,
+    "revision": 49,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1811,9 +1898,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 104,
-    "last_event": 49,
-    "reviewed_through": 49,
+    "sequence": 110,
+    "last_event": 52,
+    "reviewed_through": 52,
     "remaining_work": "ready",
     "events": []
   }

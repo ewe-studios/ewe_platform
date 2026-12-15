@@ -65,6 +65,7 @@ The linked source lists the complete case names. Keep the registered outcomes wh
 | [Pagination] | 14 Pagination | Update the large result set once, keep disabled Page Four, return to the preceding page, and advance the compact example. |
 | [Rating] | 12 Rating | Reflect the new rating in green, reject changing the locked rating, lower a rating, change green independently, and keep values when stars resize. |
 | [Select] | 15 Select | Search, confirm, reopen to read selection, reject locked activation, clear, preserve groups, compare width, keep title and summary, read empty state, select region, resize and reset. See the [Select review](../desktop-select-review/check.md) for individual cases and open product gaps. |
+| [GridLayout] | 56 Grid Layout | Reject a drop onto an occupied cell, move Activity into an available cell, then use Enter to stack both cards in one column. Local and in-process Server cases run separately. |
 | [Tag] | 106 Tag | Read the same labels across variants, preserve the custom label, check shape and color examples, and keep Danger across sizes. Text and appearance are separate observations. |
 | [Tooltip] | 91 Tooltip | Removing the button offers Restore. Restoring the button brings back Remove Me. Hover delay, placement and spoken description need separate evidence. |
 
@@ -96,5 +97,6 @@ The linked source lists the complete case names. Keep the registered outcomes wh
 [Pagination]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/spec.rs
 [Rating]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/rating/spec.rs
 [Select]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/select/spec.rs
+[GridLayout]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/grid_layout/spec.rs
 [Tag]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tag/spec.rs
 [Tooltip]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tooltip/spec.rs

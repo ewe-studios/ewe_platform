@@ -29,6 +29,7 @@ A platform value or a desktop decoder gives platform-specific frame evidence.
 | [panel Input] | Local native frames and formatting rules | 28 Input. Commit a typed draft, preserve decimal precision and partial code grouping, and omit desktop focus text on mobile. | Formatting cases are unit evidence. Mobile frame differences and draft submission are integration. |
 | [panel Dialog], [panel Image], [panel Tabs] | Local native frames | 79 Dialog opens and closes by name. Share changes access after confirmation. 104 Image exposes source and alternative text. 69 Tabs keeps one selection and ignores repeats. | Share confirmation complements cancel and focus acceptance. Named destinations and duplicate selection stay here. |
 | [panel Collections] | Local native frames | 68 Data Table keeps Notes after sort and pagination. 92 Empty adds a file. 59 List selects Item 50. 14 Pagination advances and exposes a locked control. 63 Scrollbar changes side. 67 Table changes style. 70 Tree selects a nested file. 60 Virtual List restores and advances. | The pagination outcome overlaps the desktop spec. Named properties, distinct routes, and selection after frame updates belong here. |
+| [panel GridLayout] | Simulated desktop, Local and in-process Server | 56 Grid Layout. Keep both drop targets inside the panel at wide and narrow widths. Focus the column control. Press Enter. Check that Activity appears below Status. | User move results and the one-column cell arrangement belong to the [GridLayout acceptance cases](grid-layout.md). |
 | [panel Overlays] | Local native frames | 75 Alert removes the warning. 76 Alert Dialog dismisses after confirmation flow. 84 Notification deduplicates the first notice and shows the second. 85 Popover and 87 Sheet open and close. | Alert removal and modal visibility overlap live cases. Notice identity and named surface changes are complementary. |
 | [panel Messages] | Local native frames | 77 Attachment ignores late completion after removal. 78 Bubble marks a reaction. 80 Diff advances and disables navigation with unchanged text. 83 Message Scroller completes the sample reply. | Attachment race overlaps browser acceptance. The reaction property, diff classes and streamed text stay here. |
 
@@ -74,6 +75,7 @@ The desktop Select case reads the complete visible results, native selection and
 [panel Image]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/image.rs
 [panel Tabs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/tabs.rs
 [panel Collections]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/collections.rs
+[panel GridLayout]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/grid_layout_simulated_desktop.rs
 [panel Overlays]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/overlays.rs
 [panel Messages]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/messages.rs
 [Foundation test targets]: ../../../../backends/foundation_ui/Cargo.toml

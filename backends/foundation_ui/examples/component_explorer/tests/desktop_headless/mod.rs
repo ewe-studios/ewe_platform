@@ -25,6 +25,10 @@ mod desktop_review_details;
 mod desktop_review_layout;
 mod detail_shell;
 mod dialog_review;
+#[path = "../acceptance/controls/grid_layout/mod.rs"]
+mod grid_layout;
+#[path = "../integration/panels/grid_layout_simulated_desktop.rs"]
+mod grid_layout_integration;
 mod image_review;
 mod input_examples;
 mod input_review;
@@ -51,6 +55,8 @@ mod simulated_avatar;
 mod simulated_badge;
 #[path = "../infra/simulated_checkbox.rs"]
 mod simulated_checkbox;
+#[path = "../infra/simulated_grid_layout.rs"]
+mod simulated_grid_layout;
 #[path = "../infra/simulated_progress.rs"]
 mod simulated_progress;
 #[path = "../infra/simulated_radio.rs"]

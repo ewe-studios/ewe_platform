@@ -232,3 +232,15 @@ The Badge geometry check preserves all eight combinations. The overlap check rej
 ## 46 · active
 
 All 41 Badge checks pass. Both modes reject both wrong observations. The inventory has 165 remaining tests. Continue test corrections under issue 2510.
+
+## 47 · active
+
+All six shared GridLayout cases pass before retirement. Continue with controlled faults and the final inventory.
+
+## 48 · active
+
+The seven GridLayout replacements preserve both modes and all original observations. The two adjacent checks pass. Verify the final inventory.
+
+## 49 · active
+
+GridLayout links and counts match the current tests. The sample route retains Reset. Continue the remaining 164 original checks under issue 2510.
