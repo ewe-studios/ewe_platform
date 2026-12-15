@@ -6,7 +6,7 @@
 
 [Feature 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/features/01-outcome.md) · [Plan 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/plans/01-outcome.md)
 
-Existing evidence is available in the [family headless checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L315). Match each assertion to a row before closing it.
+Existing evidence is available in the [family headless checks](../explorer-test-migration/headless.md#settings_forms). Match each assertion to a row before closing it.
 
 ## Panels
 
@@ -21,7 +21,7 @@ Catalog outcome. Select a day in the next visible month → it is selected. Clic
 **Verified on 15 December 2026.** The compact Calendar detail shows three independent reference examples above the two-month travel example.
 The [signed desktop revision](https://github.com/ewe-studios/ewe_platform/commit/428342b6c0b55fe3a073c70ad04f61d7e0e057c5) passes 67 headless and 44 integration tests on macOS with zero ignored.
 The [Calendar record](../explorer-calendar/progress.md#inline-layout) identifies the Local and signed Server results.
-The latest [recurring-date test](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L831) also passes the Friday to Monday and Monday to Friday keyboard checks in both modes.
+The latest [recurring-date test](https://github.com/ewe-studios/ewe_platform/blob/428342b6c0b55fe3a073c70ad04f61d7e0e057c5/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L831-L870) also passes the Friday to Monday and Monday to Friday keyboard checks in both modes.
 
 Compare the result with the [Kit Calendar](../../design/explorer-review/reference/light/11-calendar.jpg).
 The earlier Foundation run shows the lower examples. It does not set the expected appearance.
@@ -31,7 +31,7 @@ The capture files are in [signed commit 26a1836ea](https://github.com/ewe-studio
 - [x] **Multiple months** (Verified local evidence). Reach the third month through horizontal scrolling. Select one date. Verify independent selection, reset and wheel axes. [Passing three-month test](https://github.com/ewe-studios/ewe_platform/blob/428342b6c0b55fe3a073c70ad04f61d7e0e057c5/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L750-L828). [calendar_story.rs:72](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L72-L80)
   - [x] **Three-month configuration.** The configured count maps to February, March and April. The [layout test](https://github.com/ewe-studios/ewe_platform/blob/428342b6c0b55fe3a073c70ad04f61d7e0e057c5/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L670-L714) checks both viewports.
     - `number_of_months(3)`. [calendar_story.rs:78](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L78)
-- [x] **Disabled dates** (Verified local evidence). Test recurring disabled Sundays, Wednesdays, and Saturdays by pointer and keyboard. Keep the accepted date unchanged. [Passing recurring-date test](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L831). [calendar_story.rs:83](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L83-L86)
+- [x] **Disabled dates** (Verified local evidence). Test recurring disabled Sundays, Wednesdays, and Saturdays by pointer and keyboard. Keep the accepted date unchanged. [Passing recurring-date test](https://github.com/ewe-studios/ewe_platform/blob/428342b6c0b55fe3a073c70ad04f61d7e0e057c5/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L831-L870). [calendar_story.rs:83](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L83-L86)
   - [x] Try each configured recurring rule independently. The test rejects all three weekdays in two weeks. Arrow input skips Wednesday and both weekend days. [calendar_story.rs:44](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L44)
 
 - [ ] **Panel-level audit.** Previous and next month, month selection, and year selection remain open. See [issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435).

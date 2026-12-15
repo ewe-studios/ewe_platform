@@ -1,4 +1,5 @@
 mod button;
+mod chart_drawing;
 mod collections;
 mod dialog;
 mod image;

@@ -15,8 +15,8 @@ Local mode runs actions on the device. Signed Server mode sends signed view stat
 
 | Check | Scope |
 | --- | --- |
-| [Selection](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/stepper_review.rs#L62) | Check all initial choices, pointer and keyboard input, descriptions, disabled accessibility flags, orientation changes and reset. |
-| [Size](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/stepper_review.rs#L120) | Check four sizes at 640 × 760 and 1320 × 1000. Measure the first indicator and check all horizontal bounds. |
+| [Selection](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/stepper_review.rs#L62) | Check all initial choices, pointer and keyboard input, descriptions, disabled accessibility flags, orientation changes and reset. |
+| [Size](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/stepper_review.rs#L120) | Check four sizes at 640 × 760 and 1320 × 1000. Measure the first indicator and check all horizontal bounds. |
 
 The Rust formatter reports no differences in the panel or test file. The local links in these records resolve.
 Both Stepper checks pass on macOS in both modes. See line 12 of `reference-followup-stepper-green.log`.

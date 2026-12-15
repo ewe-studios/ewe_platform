@@ -168,3 +168,223 @@ Pull requests 2476 and 2496 have merged. Pull request 2512 carries the test corr
 ## 30 · active
 
 Badge checks pass on Mac and reject every controlled error. Continue separating mixed desktop tests under issue 2510. Signed rapid typing remains open. Both original pull requests have merged.
+
+## 31 · active
+
+Three workers separate Avatar, Progress and Switch tests under issue 2510. Review the shared registrations in sequence. The approved feature documents stay unchanged.
+
+## 32 · active
+
+Avatar passes on Mac and rejects wrong observations. Progress and Switch continue on the same host. Publish these changes together after pull request 2512 merges.
+
+## 33 · active
+
+Progress passes and detects all controlled errors. The owner requests more parallel work. Six workers take Stepper, Toggle, Radio, Checkbox, Slider and Tabs in this checkout. Switch verification continues.
+
+## 34 · active
+
+Avatar, Progress and Switch pass 135 Mac checks. Each case rejects an incorrect observation. Six more component suites are in progress. Run their combined build when every test file parses.
+
+## 35 · active
+
+Six component workers supply 32 original test mappings. The Mac runs each suite in a separate process. Dark Tower verifies Linux from a clean copy. Retain all original checks until the replacements pass.
+
+## 36 · active
+
+Six component suites compile. The first run includes 613 replacements and 32 original checks. Linux and Mac reproduce the locked Slider setup failure. Review finds missing setup sequences and visible layout checks. Retain originals and recheck the affected cases.
+
+## 37 · active
+
+The review finds setup and observation gaps in six suites. Stepper, Toggle and Tabs sources include corrections. Keep all original cases until the revised checks pass.
+
+## 38 · active
+
+Linux verifies the revised cases and all 655 controlled errors. Mac passes Checkbox, Toggle and Radio. Complete the remaining Mac checks before retiring Slider, Stepper and Tabs.
+
+## 39 · active
+
+Checkbox, Radio and Toggle meet their migration checks. Linux validates the revised Slider, Stepper and Tabs checks. Keep their originals while the Mac completes verification. Issue 2519 tracks hosted runtime risk.
+
+## 40 · active
+
+Slider and Stepper pass on both hosts. Linux rejects every controlled error. Retire eight originals and keep the Tabs originals until Mac verification finishes.
+
+## 41 · active
+
+The six new suites replace 32 original tests. All 655 cases pass across the Mac runs and reject controlled errors on Linux. Of 217 original tests, 169 remain for review. Issue 2510 tracks further corrections. Product work remains on hold.
+
+## 42 · active
+
+The next three tests check integration only. Move the Chart drawing contract to the default integration target. Keep Chart geometry and Data Table export in the desktop job because they require desktop features. The export recorder checks calls and bytes separately.
+
+## 43 · active
+
+Chart and Data Table now have separate integration checks. All 13 focused Mac checks pass. Three original integration rows are complete. Continue the 166 remaining checks before component changes.
+
+## 44 · active
+
+All five historical Badge links identify their original checks. The current map lists their replacements. Continue the remaining 166 test reviews under issue 2510.
+
+## 45 · active
+
+The Badge geometry check preserves all eight combinations. The overlap check rejects the incorrect bounds. Continue the shared Badge checks and review records.
+
+## 46 · active
+
+All 41 Badge checks pass. Both modes reject both wrong observations. The inventory has 165 remaining tests. Continue test corrections under issue 2510.
+
+## 47 · active
+
+All six shared GridLayout cases pass before retirement. Continue with controlled faults and the final inventory.
+
+## 48 · active
+
+The seven GridLayout replacements preserve both modes and all original observations. The two adjacent checks pass. Verify the final inventory.
+
+## 49 · active
+
+GridLayout links and counts match the current tests. The sample route retains Reset. Continue the remaining 164 original checks under issue 2510.
+
+## 50 · active
+
+All 22 checks pass with both originals present. Continue controlled faults and verify discovery before publishing the replacements.
+
+## 51 · active
+
+The old layout module has no remaining checks. All 20 replacements pass. Continue the 162 original checks under issue 2510.
+
+## 52 · active
+
+The Image scenarios and renderer assertions match the original scope. Keep the original tests until Cargo and controlled faults confirm coverage.
+
+## 53 · active
+
+The 51 Image replacements pass after removal of three originals. The remaining 159 original tests include 97 mixed cases. Continue test correction under issue 2510.
+
+## 54 · active
+
+The source mappings preserve the two original detail tests. Wait for the combined Mac checks and controlled faults before retirement.
+
+## 55 · active
+
+NumberInput now has 49 shared scenarios and two renderer checks. Verify them after Button and EditorDiff. Keep both batches separate.
+
+## 56 · active
+
+Button and EditorDiff preserve the original input sequences. All 50 replacements pass. Continue with NumberInput and DatePicker under issue 2510.
+
+## 57 · active
+
+DatePicker source mapping and registrations pass static checks. Verify NumberInput before changing shared registrations for DatePicker.
+
+## 58 · active
+
+Tree passes static review. Complete NumberInput and DatePicker runtime verification before Tree registration.
+
+## 59 · active
+
+NumberInput passes the shared and renderer checks. Continue DatePicker and Tree. The inventory contains 150 remaining tests.
+
+## 60 · active
+
+Calendar static coverage maps all eleven cases. Verify the replacements after DatePicker and Tree. Correct the dated source link without changing the approved example.
+
+## 61 · active
+
+DatePicker passes all replacement checks. The 143 remaining original tests include 91 mixed cases. Continue with Tree and Calendar.
+
+## 62 · active
+
+The Popover mapping preserves the historical checks. Verify the cases after Tree and Calendar.
+
+## 63 · active
+
+The Tree suite and collection viewport check pass after retirement. Continue Calendar and Popover. There are 132 original tests left.
+
+## 64 · active
+
+Sidebar passes static checks. Continue Calendar and Popover before Sidebar runtime verification.
+
+## 65 · active
+
+Calendar preserves the original cases and historical evidence. The inventory has 121 tests left. Continue with Popover and Sidebar.
+
+## 66 · active
+
+Dialog passes static review. Keep the 47 cases per mode and four integration tests for runtime verification after Sidebar.
+
+## 67 · active
+
+Popover passes after retirement. Continue with Sidebar and Dialog. The inventory has 113 original tests left.
+
+## 68 · active
+
+Input passes static review. Continue Sidebar and Dialog before the Input runtime checks.
+
+## 69 · active
+
+Sidebar parity and open geometry scope reviewed. Verify Dialog and Input next.
+
+## 70 · active
+
+Dialog opener, draft, traversal and removal reviewed. Run Input next.
+
+## 71 · active
+
+Reviewed DataTable triggers, record identity and export split. Verify runtime parity before retirement.
+
+## 72 · active
+
+Chart fixture reuse and guide triggers reviewed. Queue for Mac verification after DataTable.
+
+## 73 · active
+
+Input verification and unit evidence reviewed. Start DataTable and prepare Chart verification.
+
+## 74 · active
+
+Reviewed Button variant inputs and parameter coverage. Verify after Chart.
+
+## 75 · active
+
+Reviewed the two collection routes and exact wheel inputs. Verify alongside Button after Chart.
+
+## 76 · active
+
+DataTable selection and export parity reviewed. Run Chart next.
+
+## 77 · active
+
+Reviewed local rejection and measured row scope. Verify with gallery detail workflow.
+
+## 78 · active
+
+Gallery ownership and route mapping reviewed. Verify alongside Message after Button.
+
+## 79 · active
+
+Reviewed Share focus, frame checks and category evidence. Verify with Message and Gallery.
+
+## 80 · active
+
+Verified Chart guide parity and separate geometry checks. Start Button and Collection.
+
+## 81 · active
+
+Reviewed sample routes and fixture limitation. Require the real desktop build before retirement.
+
+## 82 · active
+
+Settings and forms coverage reviewed. All remaining original modules have proposed replacements. Require runtime checks and historical links.
+
+## 83 · active
+
+Reviewed default viewport correction and exact discovery. Start workflow verification.
+
+## 84 · active
+
+Independent findings reviewed. Correct indexes after routes. Preserve frame scope and begin Chromium language isolation.
+
+## 85 · active
+
+Reviewed frame classification and preserved Share focus. Verify final route modules with parity corrections.

@@ -33,6 +33,7 @@ macro_rules! register_case {
 }
 
 register_delivery_modes!(
+    document_keeps_its_text_and_pin_status,
     inbox_starts_with_three_unread_messages,
     enter_caps_the_display_and_names_the_exact_count,
     enter_keeps_focus_on_inbox,

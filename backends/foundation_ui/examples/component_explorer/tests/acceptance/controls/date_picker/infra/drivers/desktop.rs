@@ -1,0 +1,120 @@
+//! Drive the Date Picker examples in either desktop delivery mode.
+
+use foundation_ui_native::desktop::HeadlessDesktop;
+
+use super::super::super::{
+    dsl::Start,
+    protocol::{Action, DatePickerPanel, Display, Picker, Size, Target, TimePart},
+};
+use crate::simulated_date_picker::{activate, click, open_detail, open_preview};
+
+pub(in crate::date_picker) struct DesktopDatePicker(HeadlessDesktop);
+
+impl DesktopDatePicker {
+    pub(in crate::date_picker) async fn setup(server: bool, start: Start) -> Self {
+        Self(match start {
+            Start::Detail => open_detail(server).await,
+            Start::FilteredGallery => open_preview(server).await,
+        })
+    }
+}
+
+fn picker_name(picker: Picker) -> &'static str {
+    match picker {
+        Picker::Default => "date-picker-default",
+        Picker::Filled => "date-picker-filled",
+        Picker::Range => "date-picker-range",
+        Picker::Interval => "date-picker-interval",
+        Picker::Excluded => "date-picker-excluded",
+        Picker::Custom => "date-picker-custom",
+        Picker::Minute => "date-picker-minute",
+        Picker::Seconds => "date-picker-seconds",
+        Picker::Twelve => "date-picker-twelve",
+        Picker::Birthday => "date-picker-birthday",
+        Picker::Plain => "date-picker-plain",
+        Picker::Preview => "gallery-date-picker-range",
+    }
+}
+
+fn day_name(picker: Picker, date: &str) -> String {
+    format!("{}-calendar-{date}", picker_name(picker))
+}
+
+fn target_name(target: Target) -> String {
+    match target {
+        Target::Open(picker) => format!("{}-open", picker_name(picker)),
+        Target::Confirm(picker) => format!("{}-confirm", picker_name(picker)),
+        Target::Day(picker, date) => day_name(picker, date),
+        Target::Preset(picker, days) => format!("{}-last-{days}", picker_name(picker)),
+        Target::Clear(picker) => format!("{}-clear", picker_name(picker)),
+        Target::Time(picker, part) => {
+            let part = match part {
+                TimePart::Hour => "hour",
+                TimePart::Minute => "minute",
+                TimePart::Second => "second",
+            };
+            format!("{}-time-{part}", picker_name(picker))
+        }
+        Target::ChooseSize(size) => {
+            let size = match size {
+                Size::ExtraSmall => "xsmall",
+                Size::Small => "small",
+                Size::Medium => "medium",
+                Size::Large => "large",
+            };
+            format!("date-picker-size-{size}")
+        }
+        Target::Detail => "DatePicker".to_owned(),
+    }
+}
+
+impl DatePickerPanel for DesktopDatePicker {
+    async fn act(&mut self, action: Action) -> Option<bool> {
+        match action {
+            Action::Enter(target) => return Some(activate(&mut self.0, &target_name(target))),
+            Action::Focus(target) => return Some(self.0.focus_named(&target_name(target))),
+            Action::ClickDay(picker, date) => click(&mut self.0, &day_name(picker, date)),
+            Action::TypeBirthday(date) => {
+                crate::type_into(&mut self.0, picker_name(Picker::Birthday), date);
+                self.0.redraw();
+            }
+            Action::Increment | Action::ConfirmFocused | Action::Escape => {
+                let key = match action {
+                    Action::Increment => "up",
+                    Action::ConfirmFocused => "enter",
+                    _ => "escape",
+                };
+                self.0.press_key(key);
+                self.0.redraw();
+            }
+        }
+        None
+    }
+
+    async fn display(&mut self, display: Display) -> Option<String> {
+        let name = match display {
+            Display::Value(picker) => format!("{}-value", picker_name(picker)),
+            Display::Result => "date-picker-result".to_owned(),
+            Display::PreviewResult => "gallery-date-picker-result".to_owned(),
+            Display::TimeResult => "date-picker-time-result".to_owned(),
+            Display::Changes => "date-picker-changes".to_owned(),
+        };
+        self.0.named_text(&name)
+    }
+
+    async fn draft(&mut self, picker: Picker) -> Option<String> {
+        self.0.named_value(picker_name(picker))
+    }
+
+    async fn expanded(&mut self, picker: Picker) -> Option<bool> {
+        self.0.named_expanded(&target_name(Target::Open(picker)))
+    }
+
+    async fn focused(&mut self, target: Target) -> bool {
+        self.0.focused_name().as_deref() == Some(target_name(target).as_str())
+    }
+
+    async fn can_focus(&mut self, target: Target) -> bool {
+        self.0.focus_named(&target_name(target))
+    }
+}

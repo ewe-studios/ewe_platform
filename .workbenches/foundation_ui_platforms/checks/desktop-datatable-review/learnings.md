@@ -2,7 +2,7 @@
 
 The [catalog](../explorer-coverage/05-collections.md#datatable) asks whether the same record stays selected after sorting and loading.
 A key identifies one record. Its position can change. A viewport is the visible part of a long table.
-The [tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs) check the row key, position, accessible state and number of batches.
+The [tests](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs) check the row key, position, accessible state and number of batches.
 
 ## Pinned reference audit
 
@@ -50,3 +50,12 @@ The [stock sample](../../../../backends/foundation_ui/examples/component_explore
 It displays columns in pages. Named controls resize and move columns. The sample sorts by identifier.
 Refresh changes values on activation. The sample appends batches without a timed network delay.
 The [progress record](progress.md) lists the remaining checks. A passing command check does not establish visual equivalence.
+
+## Test migration
+
+The shared cases replay the original preceding actions for each named trigger.
+The desktop driver reads the current report, selected state, focus result, or export bytes after that trigger.
+Changing one captured result before its comparison preserves the setup and checks the intended assertion.
+The renderer reads exact bounds and accessible rows in both delivery modes.
+The row and header probes test each height assertion independently.
+The three export service checks stay in the same test target and continue to call the public service directly.

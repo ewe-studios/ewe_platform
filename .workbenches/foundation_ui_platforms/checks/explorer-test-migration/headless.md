@@ -1,11 +1,21 @@
 # Desktop headless migration inventory
 
 This inventory starts from 217 test functions in `component_explorer --test desktop_headless` before migration.
+It now has 162 linked rows.
+Of these, 48 rows remain pending and 114 completed rows stay for traceability.
+Of the pending rows, 17 are mixed user outcome and integration evidence.
+The completed rows cover two Chart style checks, invalid DataTable export, Button detail, and EditorDiff detail.
+They also cover three Chart interaction checks.
+They also cover seven NumberInput checks, seven Date Picker checks, eleven Tree checks, and eleven Calendar checks.
+They include eight Popover checks, eight Sidebar checks, and six Dialog checks.
+The completed rows include 13 DataTable checks.
+The completed rows include four Button variant checks and two Collection Viewports checks.
+The completed rows include three Message sample, three Gallery detail and five owned outcome checks.
 The [test target](../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml) requires `desktop-headless-acceptance`.
 The [package job](../../../../ci/packages.toml) lists the target with that feature.
 The [suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers its modules and assembles the simulated desktop host.
 
-- **Both** means a simulated desktop runs the Local application and the Server application through an in-process service. It covers 211 cases.
+- **Both** means a simulated desktop runs the Local application and the Server application through an in-process service. It covered 211 cases before migration.
 - **Fixture** means a local host fixture supplies a specific action or view. It covers 4 cases.
 - **Draw** and **Service** mean a direct Rust component or service call runs without a desktop. Each covers one case.
 - **A** means a user outcome or a user-facing constraint. **I** means renderer, fixture, protocol, host, or service integration evidence.
@@ -15,242 +25,325 @@ These are simulated desktop runs on the native build host. Server cases use `bui
 A simulated hit target can prove reachability. Pixels, node fields, and service calls supply integration evidence.
 This inventory records source evidence. Platform run results belong in the corresponding verification records.
 
+## Mac discovery and job budget
+
+The historical revised Mac target discovered 1,029 tests in 0.03 seconds before retirement.
+That count included 655 replacement tests and 32 originals for Checkbox, Radio, Slider, Stepper, Tabs and Toggle.
+The historical compiled target discovered 997 tests after removing those 32 registrations.
+The desktop target discovered 1,006 tests after the three completed moves and the Badge and GridLayout migrations.
+The desktop target discovered 1,024 tests after the Rating and Pagination migrations.
+The desktop target discovered 1,072 tests after the Image migration.
+The desktop target discovered 1,120 tests after the Button and EditorDiff detail migrations.
+The desktop target discovered 1,213 tests after the NumberInput migration.
+The desktop target discovered 1,333 tests after the Date Picker migration.
+The desktop target discovered 1,454 tests after the Tree migration.
+The desktop target discovers 1,562 tests after the Calendar migration.
+The desktop target discovers 1,711 tests after the Popover migration.
+The desktop target discovers 1,859 tests after the Sidebar migration.
+The desktop target discovers 1,951 tests after the Dialog migration.
+The desktop target discovers 2,105 tests after the Input migration.
+The desktop target discovers 2,256 tests after the DataTable migration.
+The desktop target discovers 2,627 tests after the Chart interaction migration.
+The desktop target discovers 2,715 tests after the Button variants and Collection Viewports migrations.
+The desktop target discovers 2,904 tests after the Message samples, Gallery detail and owned outcome migrations.
+These migrations pass 142 action-frame checks, 48 simulated desktop outcome checks and 10 integration checks.
+The [Linux run](linux.md) checked all 655 controlled wrong results.
+All 655 replacement cases passed on the Mac across the historical clean runs and focused reruns.
+Those Mac clean test runs spanned 40 minutes of wall time, including overlap, pauses and rebuilds.
+Each component migration record gives its elapsed test times.
+
+The [package job](../../../../ci/packages.toml) allows 105 minutes for the Explorer desktop targets.
+A serialized run of 997 tests has 6.32 seconds per test before the build and the other targets.
+Four concurrent Mac processes used about 20 minutes and 37 seconds of processor time for 169 completed cases.
+This is about 7.3 processor seconds per case.
+At that rate, one serialized run would take about 122 minutes.
+This estimate uses processor time across the processes.
+The hosted runner needs a timing result to establish whether it reaches the job limit.
+[Issue 2519](https://github.com/ewe-studios/ewe_platform/issues/2519) tracks the hosted job time limit.
+
 ## Review boundaries
 
-- Alert and Pagination in `owned_outcomes` exercise old named frame actions. The shared `controls_spec` cases have different observations.
-  Keep the frame checks until a reviewer maps the visible outcome and the frame evidence to their replacements.
+- The [owned outcome migration](owned-outcomes.md) keeps Alert and Pagination observations and their named frame paths.
+  The shared `controls_spec` cases have different observations.
 - Tag in `assigned_visual_sample_outcomes` tests the existing style toggle and label. The color list and five groups need separate native evidence.
-- Dialog preview and detail overlap across `owned_outcomes` and `dialog_review`. Preserve file size, draft, access edit, focus, and hit targets as separate observations.
-- `desktop_review_details` and `button_variants` both check disabled input. Keep their distinct paint and variant action evidence.
-- `desktop_review_layout` and shared Rating and Pagination cases overlap at the user outcome. Keep geometry and live desktop input coverage separately.
+- The [owned Share checks](owned-outcomes.md#action-and-renderer-evidence) preserve file size, access edit, focus and hit targets. The separate Dialog checks preserve the draft.
+- [Button detail](button-detail.md) and the [Button variant cases](button-variants.md) both exercise disabled input.
+  The Button detail renderer keeps the face comparisons. The variant cases keep their own action evidence.
+- [Rating](rating-navigation.md), [Pagination](pagination-navigation.md), and [GridLayout](grid-layout.md) have separate acceptance and renderer checks. Keep the live desktop input checks.
 - `settings_forms` repeats some panel outcomes from control-specific modules. Verify names, routes, initial values, reset, and input methods before retiring any check.
 - Native accessibility trees, real operating system input, and delivery over the external signed connection require their own evidence.
 - `sample_outcomes.rs` defines assertion and action helpers for `sample_routes.rs`. It registers no test functions.
 
 ## avatar_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`remove_and_restore_the_portrait_without_changing_the_other_examples`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L19) | [99](../../stories/99-avatar/STORY.md) | Both | **A** Remove and restore the portrait without changing the other examples. **I** rendered accessibility attributes, paint or image data |
-| [`groups_limit_members_and_keep_their_overflow_indicators_separate`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L62) | [119](../../stories/119-avatar-group/STORY.md) | Both | **A** Groups limit members and keep their overflow indicators separate. **I** bounds or layout, paint or image data |
-| [`toolbar_resizes_each_example_except_the_two_custom_portraits`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/avatar_review.rs#L94) | [99](../../stories/99-avatar/STORY.md), [119](../../stories/119-avatar-group/STORY.md) | Both | **A** Toolbar resizes each example except the two custom portraits. **I** bounds or layout, paint or image data |
+The [Avatar migration record](avatar.md) maps all three original functions for [Avatar](../../stories/99-avatar/STORY.md)
+and [AvatarGroup](../../stories/119-avatar-group/STORY.md).
+The desktop headless runner registers Local and in-process Server acceptance cases separately.
+It also runs the Avatar renderer checks.
 
 ## badge_review
 
 The [Badge migration record](badge.md) maps all five original test functions for [Story 100](../../stories/100-badge/STORY.md).
+Its separate Document and Pinned outcome registers through the [Badge acceptance module](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/badge/desktop.rs).
 The desktop headless runner discovers Local and in-process Server acceptance cases separately.
 It also runs the dedicated Badge renderer checks.
 
 ## button_variants
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`button_variants_and_outlines_each_send_their_named_action`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L43) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | **A** Button variants and outlines each send their named action |
-| [`button_variants_keep_disabled_loading_selected_and_compact_independent`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L77) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | **A** Button variants keep disabled loading selected and compact independent. **I** bounds or layout |
-| [`button_reference_sections_have_reachable_named_controls_and_progress`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L144) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | **A** Button reference sections have reachable named controls and progress. **I** bounds or layout |
-| [`button_reference_selection_group_switches_between_single_and_multiple`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L286) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | **A** Button reference selection group switches between single and multiple |
-
-## chart_review
+The [Button variants migration](button-variants.md) maps the original assertions to the replacements.
+Each mode runs 32 [acceptance cases](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/desktop.rs).
+The [renderer checks](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/button_variants_simulated_desktop.rs) each exercise both delivery modes.
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`chart_groups_keep_reading_order_and_interactive_guides`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L75) | [102](../../stories/102-chart/STORY.md), [110](../../stories/110-area-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [112](../../stories/112-line-chart/STORY.md), [113](../../stories/113-pie-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md), [115](../../stories/115-candlestick-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **A** Chart groups keep reading order and interactive guides. **I** bounds or layout, rendered accessibility attributes |
-| [`chart_signed_bars_and_radar_keep_prior_week_on_update_and_reset`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L141) | [102](../../stories/102-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md) | Both | **A** Update and reset the signed bars and radar without changing the prior week. **I** Accessible summaries and mark positions |
-| [`chart_annual_flow_guides_use_the_matching_report`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L216) | [102](../../stories/102-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **A** Each guide reads the matching annual report and flow. **I** Node rectangles, ribbon points, and summary associations |
-| [`chart_styles_change_the_painted_geometry`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L271) | [102](../../stories/102-chart/STORY.md), [110](../../stories/110-area-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [112](../../stories/112-line-chart/STORY.md), [113](../../stories/113-pie-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md), [115](../../stories/115-candlestick-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **I** Painted chart mark and plot geometry for each style |
-| [`chart_gradients_change_opacity_and_preserve_per_bar_color`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L359) | [111](../../stories/111-bar-chart/STORY.md) | Draw | **I** Drawing colors, opacity and mark data |
+| [`button_variants_and_outlines_each_send_their_named_action`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L43) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | Retired. Button variants and outlines each send their named action |
+| [`button_variants_keep_disabled_loading_selected_and_compact_independent`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L77) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | Retired. Button variants keep disabled loading selected and compact independent. **I** bounds or layout |
+| [`button_reference_sections_have_reachable_named_controls_and_progress`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L144) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | Retired. Button reference sections have reachable named controls and progress. **I** bounds or layout |
+| [`button_reference_selection_group_switches_between_single_and_multiple`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/button_variants.rs#L286) | [02](../../stories/02-button/STORY.md), [03](../../stories/03-button-group/STORY.md) | Both | Retired. Button reference selection group switches between single and multiple |
+
+## Chart interaction retirement
+
+See the mapping from the three retired tests to current checks in the [Chart interaction record](chart-interactions.md).
+The desktop target runs 185 shared cases per delivery mode and four renderer checks that exercise both modes.
+See the two earlier migrations in the [style record](chart-contracts.md).
+
+| Test | Story | Mode | Assertion groups |
+| --- | --- | --- | --- |
+| [`chart_groups_keep_reading_order_and_interactive_guides`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L40) | [102](../../stories/102-chart/STORY.md), [110](../../stories/110-area-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [112](../../stories/112-line-chart/STORY.md), [113](../../stories/113-pie-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md), [115](../../stories/115-candlestick-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **A** Chart groups keep reading order and interactive guides. **I** Card placement and chart bounds |
+| [`chart_signed_bars_and_radar_keep_prior_week_on_update_and_reset`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L106) | [102](../../stories/102-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md) | Both | **A** Update and reset the signed bars and radar without changing the prior week. **I** Accessible summaries and mark positions |
+| [`chart_annual_flow_guides_use_the_matching_report`](https://github.com/ewe-studios/ewe_platform/blob/99fd05e4f08c8a4819a22ff119cb7fb1670b36a2/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/chart_review.rs#L181) | [102](../../stories/102-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **A** Each guide reads the matching annual report and flow. **I** Node rectangles, ribbon points, and summary associations |
+| [`chart_styles_change_the_painted_geometry`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_simulated_desktop.rs#L9) | [102](../../stories/102-chart/STORY.md), [110](../../stories/110-area-chart/STORY.md), [111](../../stories/111-bar-chart/STORY.md), [112](../../stories/112-line-chart/STORY.md), [113](../../stories/113-pie-chart/STORY.md), [114](../../stories/114-radar-chart/STORY.md), [115](../../stories/115-candlestick-chart/STORY.md), [116](../../stories/116-sankey-chart/STORY.md) | Both | **I** Painted chart mark and plot geometry for each style |
+| [`chart_gradients_change_opacity_and_preserve_per_bar_color`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/chart_drawing.rs#L5) | [111](../../stories/111-bar-chart/STORY.md) | Draw | **I** Drawing colors, opacity and mark data |
 
 ## checkbox_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`independent_options_accept_one_action_per_input`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L96) | [07](../../stories/07-checkbox/STORY.md) | Both | **A** Independent options accept one action per input. **I** rendered accessibility attributes |
-| [`project_files_and_workflow_keep_independent_mixed_states`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L169) | [07](../../stories/07-checkbox/STORY.md) | Both | **A** Project files and workflow keep independent mixed states. **I** rendered accessibility attributes |
-| [`disabled_choices_preserve_both_values_without_actions`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L228) | [07](../../stories/07-checkbox/STORY.md) | Both | **A** Disabled choices preserve both values without actions. **I** rendered accessibility attributes |
-| [`size_options_resize_the_indicator_without_toggling_it`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L254) | [07](../../stories/07-checkbox/STORY.md) | Both | **A** Size options resize the indicator without toggling it. **I** bounds or layout |
-| [`terms_link_is_independent_of_acceptance`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L287) | [07](../../stories/07-checkbox/STORY.md) | Both | **A** Terms link is independent of acceptance. **I** rendered accessibility attributes, host effect or error data |
-| [`links_require_registration_and_a_successful_action`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox_review.rs#L350) | [07](../../stories/07-checkbox/STORY.md) | Fixture | **A** Disabled links ignore input. **I** Registration, action rejection and queued link requests |
+The [Checkbox migration record](checkbox.md) maps the original tests.
+The desktop headless runner discovers Local and in-process Server scenarios separately.
+It runs the simulated desktop integration tests in a separate module.
 
 ## collection_viewports
 
+The [Collection Viewports migration](collection-viewports.md) maps the original assertions to the replacements.
+Each mode runs 12 [acceptance cases](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/desktop.rs).
+The [renderer check](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/collection_viewports_simulated_desktop.rs) exercises both delivery modes.
+
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`collection_viewports_load_and_restore_named_rows_in_both_modes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs#L40) | [59](../../stories/59-list/STORY.md), [60](../../stories/60-virtual-list/STORY.md), [67](../../stories/67-table/STORY.md), [68](../../stories/68-data-table/STORY.md), [70](../../stories/70-tree/STORY.md) | Both | **A** Collection viewports load and restore named rows. **I** bounds or layout |
-| [`collection_search_and_tree_context_use_named_actions_in_both_modes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs#L103) | [59](../../stories/59-list/STORY.md), [60](../../stories/60-virtual-list/STORY.md), [67](../../stories/67-table/STORY.md), [68](../../stories/68-data-table/STORY.md), [70](../../stories/70-tree/STORY.md) | Both | **A** Collection search and tree context use named actions. **I** bounds or layout |
+| [`collection_viewports_load_and_restore_named_rows_in_both_modes`](https://github.com/ewe-studios/ewe_platform/blob/d2fc40b41856a0af9963691270b9556cbbcd16a3/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs#L40) | [60](../../stories/60-virtual-list/STORY.md), [63](../../stories/63-scrollbar/STORY.md), [68](../../stories/68-data-table/STORY.md) | Both | Retired. Collection viewports load and restore named rows. **I** bounds or layout |
+| [`collection_search_and_tree_context_use_named_actions_in_both_modes`](https://github.com/ewe-studios/ewe_platform/blob/d2fc40b41856a0af9963691270b9556cbbcd16a3/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/collection_viewports.rs#L103) | [59](../../stories/59-list/STORY.md), [70](../../stories/70-tree/STORY.md), [92](../../stories/92-empty/STORY.md) | Both | Retired. Collection search and tree context use named actions. **I** bounds or layout |
 
 ## datatable_review
 
+The 13 original DataTable checks pass before retirement.
+The [DataTable migration record](datatable.md#assertion-map) maps their assertions to the shared cases and renderer checks.
+The separate export service cases stay registered.
+
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`datatable_sort_moves_the_key_and_scroll_appends_once`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L68) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable sort moves the key and scroll appends once. **I** bounds or layout |
-| [`datatable_preview_keeps_the_generated_file_name_in_detail_and_back`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L143) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable preview keeps the generated file name in detail and back |
-| [`datatable_stock_settings_keep_the_selected_record`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L161) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable stock settings keep the selected record |
-| [`datatable_navigation_selects_both_coordinates_and_wraps_only_on_request`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable navigation selects both coordinates and wraps only on request. **I** bounds or layout |
-| [`datatable_options_change_the_rendered_headers_rows_and_cells`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable options change the rendered headers rows and cells. **I** bounds or layout |
-| [`datatable_context_changes_size_and_lazy_loading_stops_at_completion`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L264) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable context changes size and lazy loading stops at completion. **I** bounds or layout |
-| [`datatable_no_export_destination_reports_an_error`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L291) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export reports a missing destination. **I** Error from the host surface |
-| [`datatable_export_writes_current_records_and_rejects_overwrite`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L350) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export honors available state and reports an existing file. **I** Row order, encoding and file contents |
-| [`datatable_invalid_export_cannot_create_a_file`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L383) | [68](../../stories/68-data-table/STORY.md) | Service | **I** Reject invalid export requests before storage writes |
-| [`datatable_record_fifty_survives_scroll_sort_and_keyboard_navigation`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L396) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable record fifty survives scroll sort and keyboard navigation. **I** bounds or layout |
-| [`datatable_all_size_height_and_capacity_choices_preserve_the_key`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L426) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable all size height and capacity choices preserve the key. **I** bounds or layout |
-| [`datatable_scrolling_one_viewport_keeps_the_other_range`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L483) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable scrolling one viewport keeps the other range. **I** bounds or layout |
-| [`datatable_wheel_moves_only_the_inner_rows_until_either_edge`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L510) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable wheel moves only the inner rows until either edge. **I** bounds or layout |
-| [`datatable_gallery_export_requires_a_destination_and_uses_the_shared_order`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L582) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export needs a destination and uses the displayed order. **I** Captured export contents and host errors |
+| [`datatable_sort_moves_the_key_and_scroll_appends_once`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L68) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable sort moves the key and scroll appends once. **I** bounds or layout |
+| [`datatable_preview_keeps_the_generated_file_name_in_detail_and_back`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L143) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable preview keeps the generated file name in detail and back |
+| [`datatable_stock_settings_keep_the_selected_record`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L161) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable stock settings keep the selected record |
+| [`datatable_navigation_selects_both_coordinates_and_wraps_only_on_request`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable navigation selects both coordinates and wraps only on request. **I** bounds or layout |
+| [`datatable_options_change_the_rendered_headers_rows_and_cells`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable options change the rendered headers rows and cells. **I** bounds or layout |
+| [`datatable_context_changes_size_and_lazy_loading_stops_at_completion`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L264) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable context changes size and lazy loading stops at completion. **I** bounds or layout |
+| [`datatable_no_export_destination_reports_an_error`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L291) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export reports a missing destination. **I** Error from the host surface |
+| [`datatable_export_writes_current_records_and_rejects_overwrite`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L350) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export honors available state and reports an existing file. **I** Row order, encoding and file contents |
+| [`unknown_export_cannot_create_a_file`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L63), [`export_above_row_limit_cannot_create_a_file`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L70), [`valid_export_creates_a_file_and_writes_rows`](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/table_export.rs#L80) | [68](../../stories/68-data-table/STORY.md) | Service | **I** Reject unknown and oversized requests before destination creation; confirm valid output with a positive control |
+| [`datatable_record_fifty_survives_scroll_sort_and_keyboard_navigation`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L383) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable record fifty survives scroll sort and keyboard navigation. **I** bounds or layout |
+| [`datatable_all_size_height_and_capacity_choices_preserve_the_key`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L413) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable all size height and capacity choices preserve the key. **I** bounds or layout |
+| [`datatable_scrolling_one_viewport_keeps_the_other_range`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L470) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable scrolling one viewport keeps the other range. **I** bounds or layout |
+| [`datatable_wheel_moves_only_the_inner_rows_until_either_edge`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L497) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Datatable wheel moves only the inner rows until either edge. **I** bounds or layout |
+| [`datatable_gallery_export_requires_a_destination_and_uses_the_shared_order`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L569) | [68](../../stories/68-data-table/STORY.md) | Both | **A** Export needs a destination and uses the displayed order. **I** Captured export contents and host errors |
 
 ## datepicker_review
 
-| Test | Story | Mode | Assertion groups |
+| Original test | Story | Mode | Verification record |
 | --- | --- | --- | --- |
-| [`partial_range_preserves_the_committed_value_and_other_pickers`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L50) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Partial range preserves the committed value and other pickers. **I** rendered accessibility attributes |
-| [`presets_and_clear_work_for_single_and_both_range_pickers`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L100) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Presets and clear work for single and both range pickers |
-| [`disabled_days_reject_input_without_changes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L144) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Disabled days reject input without changes. **I** rendered accessibility attributes |
-| [`date_and_time_editors_apply_changes_independently`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L182) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Date and time editors apply changes independently |
-| [`birthday_limits_apply_to_typed_dates`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L218) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Birthday limits apply to typed dates |
-| [`sizes_preserve_custom_picker_focus_and_value`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L248) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Sizes preserve custom picker focus and value. **I** bounds or layout |
-| [`preview_range_survives_navigation`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L278) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | **A** Preview range survives navigation |
+| [`partial_range_preserves_the_committed_value_and_other_pickers`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L50) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Partial range preserves the committed value and other pickers. The renderer checks the accessible button state. |
+| [`presets_and_clear_work_for_single_and_both_range_pickers`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L100) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Presets and clear work for single and both range pickers. |
+| [`disabled_days_reject_input_without_changes`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L144) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Disabled days reject input without changes. The renderer checks the accessible button state. |
+| [`date_and_time_editors_apply_changes_independently`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L182) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Date and time editors apply changes independently. |
+| [`birthday_limits_apply_to_typed_dates`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L218) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Birthday limits apply to typed dates. |
+| [`sizes_preserve_custom_picker_focus_and_value`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L248) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Sizes preserve custom picker focus and value. The renderer checks opener heights at both widths. |
+| [`preview_range_survives_navigation`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datepicker_review.rs#L278) | [38](../../stories/38-date-picker/STORY.md), [37](../../stories/37-calendar/STORY.md), [39](../../stories/39-time-field/STORY.md) | Both | Retired. Preview range survives navigation. |
 
 ## desktop_review_details
 
-| Test | Story | Mode | Assertion groups |
+| Original test | Story | Mode | Verification record |
 | --- | --- | --- | --- |
-| [`desktop_review_disabled_button_paint_matches_its_activation_state`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_details.rs#L26) | [02](../../stories/02-button/STORY.md) | Both | **A** Disabled buttons ignore input and Save enables Finish. **I** Scaled paint bounds and background mapping |
-| [`desktop_review_editor_diff_keeps_labeled_columns_aligned`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_details.rs#L68) | [34](../../stories/34-editor-diff/STORY.md) | Both | **A** Read both labeled revisions. **I** Column and gutter alignment |
+| [`desktop_review_disabled_button_paint_matches_its_activation_state`](https://github.com/ewe-studios/ewe_platform/blob/1839c5803b7d98b71850664bbe81cc1c98e11350/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_details.rs#L26) | [02](../../stories/02-button/STORY.md) | Both | Retired. The [Button detail migration](button-detail.md) records the input, count and scaled paint coverage. |
+| [`desktop_review_editor_diff_keeps_labeled_columns_aligned`](https://github.com/ewe-studios/ewe_platform/blob/1839c5803b7d98b71850664bbe81cc1c98e11350/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_details.rs#L68) | [34](../../stories/34-editor-diff/STORY.md) | Both | Retired. The [EditorDiff migration](editor-diff.md) records the labels, gutter actions, wheel input and column geometry. |
+
+### Detail verification on the Mac
+
+Both original tests pass in 171.39 seconds on Apple Silicon.
+The 52-case co-run passes in 420.61 seconds. It includes both originals and all 50 replacements.
+The revised Button case checks the accumulated count across all four rejected inputs.
+Its four registrations pass with the correct observation and fail with the wrong observation.
+
+The controlled run rejects one wrong observation in each of the 50 replacement cases.
+It covers 24 Local cases, 24 in-process Server cases and two renderer cases.
+After retirement, the same 50 replacements pass in 132.88 seconds.
+Discovery lists 1,120 tests and no original detail registrations.
 
 ## desktop_review_layout
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`desktop_review_rating_keeps_both_final_choices_inside_the_panel`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_layout.rs#L33) | [12](../../stories/12-rating/STORY.md) | Both | **A** Both final choices fit and work. **I** Control and panel geometry |
-| [`desktop_review_pagination_keeps_next_visible_and_operable`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_layout.rs#L55) | [14](../../stories/14-pagination/STORY.md) | Both | **A** Next is visible and works. **I** Control and panel geometry |
-| [`desktop_review_grid_keeps_occupied_cell_and_move_target_inside_the_panel`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_layout.rs#L79) | [56](../../stories/56-grid-layout/STORY.md) | Both | **A** Move the occupied cell. **I** Cell and move target geometry |
-| [`desktop_review_badge_pin_leaves_the_attached_text_readable`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/desktop_review_layout.rs#L129) | [100](../../stories/100-badge/STORY.md) | Both | **A** The attached text stays readable. **I** Bounds and separation |
+| Retired `desktop_review_rating_keeps_both_final_choices_inside_the_panel` | [12](../../stories/12-rating/STORY.md) | Both | Pointer activation, locked input, keyboard activation, and bounds map to the [Rating replacements](rating-navigation.md). |
+| Retired `desktop_review_pagination_keeps_next_visible_and_operable` | [14](../../stories/14-pagination/STORY.md) | Both | Pointer activation, locked focus, Enter, and bounds map to the [Pagination replacements](pagination-navigation.md). |
+| Retired `desktop_review_badge_pin_leaves_the_attached_text_readable` | [100](../../stories/100-badge/STORY.md) | Both | Historical **I** geometry evidence. Its bounds and separation checks moved to the Badge renderer test. The separate Document and Pinned user outcome is registered in the Badge acceptance module. |
 
-## detail_shell
+### Rating and Pagination verification on the Mac
+
+Both original functions passed before the migration.
+Both originals and all 20 replacements passed together in 50.69 seconds.
+The replacements include 18 acceptance registrations and two renderer tests.
+Each renderer test checks both delivery modes and both panel widths.
+
+All 20 controlled wrong observations reached their intended assertions.
+The renderer tests rejected a left overflow on the locked fifth star in Server mode.
+They also rejected a right overflow on editable Next in Local mode.
+Both overflow observations occurred at 640 pixels.
+Both Pagination Enter cases rejected a wrong editable Next focus result.
+
+With Enter suppressed, both Rating sequences still passed when the fifth star was already selected.
+Both four-to-five cases failed because the fifth star stayed clear.
+The migration keeps both Rating sequences.
+All 20 replacements passed in 68.69 seconds after source restoration and retirement.
+Test discovery found 1,024 distinct cases. It found no registrations from the retired module.
+The story coverage check reported zero problems across 118 stories.
+Scoped Rust formatting and `git diff --check` passed.
+
+## Gallery detail
+
+The [migration record](gallery-detail.md) maps the retired checks below to their current coverage.
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`detail_shell_search_and_selection_keep_the_gallery_state`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_shell.rs#L24) | [108](../../stories/108-shell/STORY.md) | Both | **A** Detail shell search and selection keep the gallery state. **I** bounds or layout |
-| [`detail_shell_keeps_the_heading_fixed_during_example_scroll`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_shell.rs#L74) | [108](../../stories/108-shell/STORY.md) | Both | **A** Detail shell keeps the heading fixed during example scroll. **I** bounds or layout |
-| [`detail_shell_resize_hides_rail_controls_and_keeps_back_reachable`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_shell.rs#L98) | [108](../../stories/108-shell/STORY.md) | Both | **A** Detail shell resize hides rail controls and keeps back reachable. **I** bounds or layout |
+| [`detail_shell_search_and_selection_keep_the_gallery_state`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_shell.rs#L24) | [108](../../stories/108-shell/STORY.md) | Both | **A** Detail shell search and selection keep the gallery state. **I** bounds or layout |
+| [`detail_shell_keeps_the_heading_fixed_during_example_scroll`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_shell.rs#L74) | [108](../../stories/108-shell/STORY.md) | Both | **A** Detail shell keeps the heading fixed during example scroll. **I** bounds or layout |
+| [`detail_shell_resize_hides_rail_controls_and_keeps_back_reachable`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_shell.rs#L98) | [108](../../stories/108-shell/STORY.md) | Both | **A** Detail shell resize hides rail controls and keeps back reachable. **I** bounds or layout |
 
 ## dialog_review
 
+The six original checks passed on macOS before retirement.
+The [Dialog migration record](dialog.md) maps their actions and observations to the replacements.
+
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`cancel_restores_each_opener_and_keeps_the_unsent_draft`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L50) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Cancel restores each opener and keeps the unsent draft. **I** rendered accessibility attributes |
-| [`untitled_and_restart_dialogs_report_one_choice`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L92) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Untitled and restart dialogs report one choice. **I** bounds or layout |
-| [`wheel_reaches_last_row_without_moving_footer_or_focus`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L126) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Wheel reaches last row without moving footer or focus. **I** bounds or layout |
-| [`table_selection_and_selectable_text_stay_in_the_current_dialog`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L168) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Table selection and selectable text stay in the current dialog. **I** host effect or error data |
-| [`padded_rounded_and_compact_dialogs_keep_actions_in_reach`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L209) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Padded rounded and compact dialogs keep actions in reach. **I** bounds or layout |
-| [`modal_traversal_skips_hidden_and_disabled_messages`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L280) | [79](../../stories/79-dialog/STORY.md) | Fixture | **A** Keyboard focus skips hidden and disabled controls. **I** Modal focus order in the host fixture |
+| [`cancel_restores_each_opener_and_keeps_the_unsent_draft`](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L50) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Cancel restores each opener and keeps the unsent draft. **I** rendered accessibility attributes |
+| [`untitled_and_restart_dialogs_report_one_choice`](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L92) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Untitled and restart dialogs report one choice. **I** bounds or layout |
+| [`wheel_reaches_last_row_without_moving_footer_or_focus`](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L126) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Wheel reaches last row without moving footer or focus. **I** bounds or layout |
+| [`table_selection_and_selectable_text_stay_in_the_current_dialog`](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L168) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Table selection and selectable text stay in the current dialog. **I** host effect or error data |
+| [`padded_rounded_and_compact_dialogs_keep_actions_in_reach`](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L209) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Padded rounded and compact dialogs keep actions in reach. **I** bounds or layout |
+| [`modal_traversal_skips_hidden_and_disabled_messages`](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dialog_review.rs#L280) | [79](../../stories/79-dialog/STORY.md) | Fixture | **A** Keyboard focus skips hidden and disabled controls. **I** Modal focus order in the host fixture |
 
 ## image_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`vector_example_centers_the_bundled_image_inside_the_detail`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/image_review.rs#L35) | [104](../../stories/104-image/STORY.md) | Both | **A** Vector example centers the bundled image inside the detail. **I** bounds or layout, rendered accessibility attributes, paint or image data |
-| [`failed_chart_retains_its_description_across_pointer_and_keyboard_navigation`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/image_review.rs#L138) | [104](../../stories/104-image/STORY.md) | Both | **A** Failed chart retains its description across pointer and keyboard navigation |
+The [Image migration record](image.md) maps the two former module cases and the former inline gallery case to [Story 104](../../stories/104-image/STORY.md).
+The desktop headless runner discovers Local and in-process Server acceptance cases separately.
+It runs three renderer cases for geometry, asset resolution and accessibility.
+The former chart navigation case also carried renderer evidence for source, asset resolution and accessibility.
 
 ## input_examples
 
+The 18 original Input checks pass before retirement.
+The [Input migration record](input.md#desktop-behavior-and-rendering) maps their assertions to the shared cases and renderer checks.
+
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`content_types_expose_distinct_labels_and_protect_sensitive_values`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L44) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Content types expose distinct labels and protect sensitive values. **I** rendered accessibility attributes |
-| [`search_prefix_and_suffix_preserve_other_values_and_reject_disabled_actions`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L106) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Search prefix and suffix preserve other values and reject disabled actions |
-| [`context_commands_target_the_current_input_and_restore_focus`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L139) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Context commands target the current input and restore focus. **I** bounds or layout, host effect or error data |
-| [`tokens_keep_identity_through_backspace_restore_and_disabled_state`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L173) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Tokens keep identity through backspace restore and disabled state |
-| [`suggestions_filter_and_insert_without_submitting_the_message`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L205) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Suggestions filter and insert without submitting the message. **I** bounds or layout |
-| [`token_keyboard_selection_copy_delete_and_undo_keep_identity`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L241) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Token keyboard selection copy delete and undo keep identity. **I** host effect or error data |
-| [`list_keys_highlight_a_match_and_submit_unrestricted_text`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L270) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** List keys highlight a match and submit unrestricted text |
-| [`suggestion_actions_fit_inside_the_popup_and_accept_pointer_input`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L311) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Suggestion actions fit inside the popup and accept pointer input |
+| [`content_types_expose_distinct_labels_and_protect_sensitive_values`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L44) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Content types expose distinct labels and protect sensitive values. **I** rendered accessibility attributes |
+| [`search_prefix_and_suffix_preserve_other_values_and_reject_disabled_actions`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L106) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Search prefix and suffix preserve other values and reject disabled actions |
+| [`context_commands_target_the_current_input_and_restore_focus`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L139) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Context commands target the current input and restore focus. **I** bounds or layout, host effect or error data |
+| [`tokens_keep_identity_through_backspace_restore_and_disabled_state`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L173) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Tokens keep identity through backspace restore and disabled state |
+| [`suggestions_filter_and_insert_without_submitting_the_message`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L205) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Suggestions filter and insert without submitting the message. **I** bounds or layout |
+| [`token_keyboard_selection_copy_delete_and_undo_keep_identity`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L241) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Token keyboard selection copy delete and undo keep identity. **I** host effect or error data |
+| [`list_keys_highlight_a_match_and_submit_unrestricted_text`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L270) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** List keys highlight a match and submit unrestricted text |
+| [`suggestion_actions_fit_inside_the_popup_and_accept_pointer_input`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_examples.rs#L311) | [28](../../stories/28-input/STORY.md), [30](../../stories/30-input-group/STORY.md) | Both | **A** Suggestion actions fit inside the popup and accept pointer input |
 
 ## input_review
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`escape_and_clear_action_only_empty_the_current_draft`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L9) | [28](../../stories/28-input/STORY.md) | Both | **A** Escape and clear action only empty the current draft. **I** bounds or layout |
-| [`correction_preserves_typed_name_and_submits_once`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L80) | [28](../../stories/28-input/STORY.md) | Both | **A** Correction preserves typed name and submits once |
-| [`phone_edits_preserve_raw_digits_and_update_the_readout`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L121) | [28](../../stories/28-input/STORY.md) | Both | **A** Phone edits preserve raw digits and update the readout |
-| [`formatted_fields_keep_independent_values_and_reject_invalid_edits`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L154) | [28](../../stories/28-input/STORY.md) | Both | **A** Formatted fields keep independent values and reject invalid edits |
-| [`locked_fields_ignore_edits_and_password_reveal_preserves_the_draft`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L199) | [28](../../stories/28-input/STORY.md) | Both | **A** Locked fields ignore edits and password reveal preserves the draft. **I** rendered accessibility attributes |
-| [`focused_value_tracks_the_selected_field_and_hides_masked_text`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L249) | [28](../../stories/28-input/STORY.md) | Both | **A** Focused value tracks the selected field and hides masked text. **I** rendered accessibility attributes |
-| [`default_fields_keep_separate_drafts_and_announce_the_email_role`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L287) | [28](../../stories/28-input/STORY.md) | Both | **A** Default fields keep separate drafts and announce the email role. **I** rendered accessibility attributes |
-| [`appearance_examples_are_editable_and_reset_independently_of_the_order`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L316) | [28](../../stories/28-input/STORY.md) | Both | **A** Appearance examples are editable and reset independently of the order |
+| [`escape_and_clear_action_only_empty_the_current_draft`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L9) | [28](../../stories/28-input/STORY.md) | Both | **A** Escape and clear action only empty the current draft. **I** bounds or layout |
+| [`correction_preserves_typed_name_and_submits_once`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L80) | [28](../../stories/28-input/STORY.md) | Both | **A** Correction preserves typed name and submits once |
+| [`phone_edits_preserve_raw_digits_and_update_the_readout`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L121) | [28](../../stories/28-input/STORY.md) | Both | **A** Phone edits preserve raw digits and update the readout |
+| [`formatted_fields_keep_independent_values_and_reject_invalid_edits`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L154) | [28](../../stories/28-input/STORY.md) | Both | **A** Formatted fields keep independent values and reject invalid edits |
+| [`locked_fields_ignore_edits_and_password_reveal_preserves_the_draft`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L199) | [28](../../stories/28-input/STORY.md) | Both | **A** Locked fields ignore edits and password reveal preserves the draft. **I** rendered accessibility attributes |
+| [`focused_value_tracks_the_selected_field_and_hides_masked_text`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L249) | [28](../../stories/28-input/STORY.md) | Both | **A** Focused value tracks the selected field and hides masked text. **I** rendered accessibility attributes |
+| [`default_fields_keep_separate_drafts_and_announce_the_email_role`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L287) | [28](../../stories/28-input/STORY.md) | Both | **A** Default fields keep separate drafts and announce the email role. **I** rendered accessibility attributes |
+| [`appearance_examples_are_editable_and_reset_independently_of_the_order`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_review.rs#L316) | [28](../../stories/28-input/STORY.md) | Both | **A** Appearance examples are editable and reset independently of the order |
 
 ## input_sizes
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`input_size_options_resize_the_fields_without_submitting_or_resetting`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_sizes.rs#L8) | [28](../../stories/28-input/STORY.md) | Both | **A** Input size options resize the fields without submitting or resetting |
-| [`input_fields_share_a_centered_column_at_both_widths`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_sizes.rs#L100) | [28](../../stories/28-input/STORY.md) | Both | **A** Input fields share a centered column. **I** bounds or layout |
+| [`input_size_options_resize_the_fields_without_submitting_or_resetting`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_sizes.rs#L8) | [28](../../stories/28-input/STORY.md) | Both | **A** Input size options resize the fields without submitting or resetting |
+| [`input_fields_share_a_centered_column_at_both_widths`](https://github.com/ewe-studios/ewe_platform/blob/58d5f80d9146e4e28e6f1a4e4a8b198c571b0fc1/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_sizes.rs#L100) | [28](../../stories/28-input/STORY.md) | Both | **A** Input fields share a centered column. **I** bounds or layout |
 
-## message_samples
+## Clipboard and Message samples
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`named_clipboard_copies_only_the_current_sample_value`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L20) | [46](../../stories/46-clipboard/STORY.md) | Both | **A** Named clipboard copies only the current sample value. **I** host effect or error data |
-| [`named_clipboard_rejection_keeps_the_clipboard_and_reports_the_error`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L64) | [46](../../stories/46-clipboard/STORY.md) | Fixture | **A** Report failure and preserve the clipboard. **I** Local action rejection through fixture |
-| [`named_message_retry_and_streaming_preserve_the_native_draft_and_viewport`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L84) | [82](../../stories/82-message/STORY.md), [83](../../stories/83-message-scroller/STORY.md) | Both | **A** Named message retry and streaming preserve the native draft and viewport. **I** bounds or layout |
-
-## mod
+The [migration record](message-samples.md) maps the retired checks below to their current coverage.
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`named_image_preview_carries_its_state_through_detail_and_back`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs#L106) | [104](../../stories/104-image/STORY.md), [108](../../stories/108-shell/STORY.md) | Both | **A** Named image preview carries its state through detail and back. **I** bounds or layout, paint or image data |
+| [`named_clipboard_copies_only_the_current_sample_value`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L20) | [46](../../stories/46-clipboard/STORY.md) | Both | **A** Named clipboard copies only the current sample value. **I** host effect or error data |
+| [`named_clipboard_rejection_keeps_the_clipboard_and_reports_the_error`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L64) | [46](../../stories/46-clipboard/STORY.md) | Fixture | **A** Report failure and preserve the clipboard. **I** Local action rejection through fixture |
+| [`named_message_retry_and_streaming_preserve_the_native_draft_and_viewport`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/message_samples.rs#L84) | [82](../../stories/82-message/STORY.md), [83](../../stories/83-message-scroller/STORY.md) | Both | **A** Named message retry and streaming preserve the native draft and viewport. **I** bounds or layout |
 
-## number_input_review
+## NumberInput migration
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`signed_steps_follow_the_last_valid_edit_and_leave_other_entries_alone`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L35) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Signed steps follow the last valid edit and leave other entries alone |
-| [`disabled_input_rejects_edits_and_steps`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L60) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Disabled input rejects edits and steps |
-| [`suffix_accepts_digits_and_keeps_help_independent`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L82) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Suffix accepts digits and keeps help independent |
-| [`range_disables_only_the_outward_step_and_recovers_from_invalid_edits`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L103) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Range disables only the outward step and recovers from invalid edits |
-| [`formatted_steps_keep_two_decimal_places_and_stop_at_zero`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L126) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Formatted steps keep two decimal places and stop at zero. **I** rendered accessibility attributes |
-| [`steps_change_at_one_without_rounding_drift`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L147) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Steps change at one without rounding drift |
-| [`quantity_preview_keeps_its_value_until_reset_at_both_widths`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L167) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Quantity preview keeps its value until reset |
-
-## owned_outcomes
+The [NumberInput migration](number-input.md) maps these seven historical checks to 100 replacements.
+The separate `settings_forms` quantity check stays active.
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`owned_panel_outcomes_and_resets_hold_locally_and_on_the_server`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L509) | [68](../../stories/68-data-table/STORY.md), [92](../../stories/92-empty/STORY.md), [59](../../stories/59-list/STORY.md), [14](../../stories/14-pagination/STORY.md), [63](../../stories/63-scrollbar/STORY.md), [67](../../stories/67-table/STORY.md), [70](../../stories/70-tree/STORY.md), [60](../../stories/60-virtual-list/STORY.md), [75](../../stories/75-alert/STORY.md), [76](../../stories/76-alert-dialog/STORY.md), [79](../../stories/79-dialog/STORY.md), [81](../../stories/81-hover-card/STORY.md), [84](../../stories/84-notification/STORY.md), [85](../../stories/85-popover/STORY.md), [86](../../stories/86-progress/STORY.md), [87](../../stories/87-sheet/STORY.md), [88](../../stories/88-shimmer/STORY.md), [89](../../stories/89-skeleton/STORY.md), [90](../../stories/90-spinner/STORY.md), [91](../../stories/91-tooltip/STORY.md), [77](../../stories/77-attachment/STORY.md), [78](../../stories/78-bubble/STORY.md), [46](../../stories/46-clipboard/STORY.md), [80](../../stories/80-diff/STORY.md), [34](../../stories/34-editor-diff/STORY.md), [33](../../stories/33-editor/STORY.md), [82](../../stories/82-message/STORY.md), [83](../../stories/83-message-scroller/STORY.md) | Both | **A** Panel outcomes and reset. **I** Named nodes, classes, action frames and disabled state |
-| [`nine_owned_workflow_outcomes_hold_locally_and_on_the_server`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L522) | [59](../../stories/59-list/STORY.md), [60](../../stories/60-virtual-list/STORY.md), [70](../../stories/70-tree/STORY.md), [76](../../stories/76-alert-dialog/STORY.md), [79](../../stories/79-dialog/STORY.md), [84](../../stories/84-notification/STORY.md), [77](../../stories/77-attachment/STORY.md), [82](../../stories/82-message/STORY.md) | Both | **A** Selection retention, interruption, and attachment results. **I** Apply action frames and inspect named nodes |
-| [`story_category_has_descriptions_and_survives_back_in_both_modes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L536) | [108](../../stories/108-shell/STORY.md) | Both | **A** Descriptions and category filters survive Back. **I** Apply action frames and inspect named cards |
-| [`gallery_share_opens_the_sample_dialog_in_both_modes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L563) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Show file size and close on Cancel. **I** Apply action frames and inspect named nodes |
-| [`share_dialog_fits_the_viewport_and_restores_the_opener`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L578) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Close or Escape restores the opener and discards the access edit. **I** Measured widths, positions and hit targets |
+| [`signed_steps_follow_the_last_valid_edit_and_leave_other_entries_alone`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L35) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Signed steps follow the last valid edit and leave other entries alone |
+| [`disabled_input_rejects_edits_and_steps`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L60) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Disabled input rejects edits and steps |
+| [`suffix_accepts_digits_and_keeps_help_independent`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L82) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Suffix accepts digits and keeps help independent |
+| [`range_disables_only_the_outward_step_and_recovers_from_invalid_edits`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L103) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Range disables only the outward step and recovers from invalid edits |
+| [`formatted_steps_keep_two_decimal_places_and_stop_at_zero`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L126) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Formatted steps keep two decimal places and stop at zero. **I** rendered accessibility attributes |
+| [`steps_change_at_one_without_rounding_drift`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L147) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Steps change at one without rounding drift |
+| [`quantity_preview_keeps_its_value_until_reset_at_both_widths`](https://github.com/ewe-studios/ewe_platform/blob/d4cd335ffd412747878bfd1991cfa0a132297d45/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/number_input_review.rs#L167) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Quantity preview keeps its value until reset. **I** Field geometry at two widths |
+
+## Owned outcomes
+
+The [migration record](owned-outcomes.md) maps the retired checks below to their current coverage.
+
+| Test | Story | Mode | Assertion groups |
+| --- | --- | --- | --- |
+| [`owned_panel_outcomes_and_resets_hold_locally_and_on_the_server`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L509) | [68](../../stories/68-data-table/STORY.md), [92](../../stories/92-empty/STORY.md), [59](../../stories/59-list/STORY.md), [14](../../stories/14-pagination/STORY.md), [63](../../stories/63-scrollbar/STORY.md), [67](../../stories/67-table/STORY.md), [70](../../stories/70-tree/STORY.md), [60](../../stories/60-virtual-list/STORY.md), [75](../../stories/75-alert/STORY.md), [76](../../stories/76-alert-dialog/STORY.md), [79](../../stories/79-dialog/STORY.md), [81](../../stories/81-hover-card/STORY.md), [84](../../stories/84-notification/STORY.md), [85](../../stories/85-popover/STORY.md), [86](../../stories/86-progress/STORY.md), [87](../../stories/87-sheet/STORY.md), [88](../../stories/88-shimmer/STORY.md), [89](../../stories/89-skeleton/STORY.md), [90](../../stories/90-spinner/STORY.md), [91](../../stories/91-tooltip/STORY.md), [77](../../stories/77-attachment/STORY.md), [78](../../stories/78-bubble/STORY.md), [46](../../stories/46-clipboard/STORY.md), [80](../../stories/80-diff/STORY.md), [34](../../stories/34-editor-diff/STORY.md), [33](../../stories/33-editor/STORY.md), [82](../../stories/82-message/STORY.md), [83](../../stories/83-message-scroller/STORY.md) | Both | **A** Panel outcomes and reset. **I** Named nodes, classes, action frames and disabled state |
+| [`nine_owned_workflow_outcomes_hold_locally_and_on_the_server`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L522) | [59](../../stories/59-list/STORY.md), [60](../../stories/60-virtual-list/STORY.md), [70](../../stories/70-tree/STORY.md), [76](../../stories/76-alert-dialog/STORY.md), [79](../../stories/79-dialog/STORY.md), [84](../../stories/84-notification/STORY.md), [77](../../stories/77-attachment/STORY.md), [82](../../stories/82-message/STORY.md) | Both | **A** Selection retention, interruption, and attachment results. **I** Apply action frames and inspect named nodes |
+| [`story_category_has_descriptions_and_survives_back_in_both_modes`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L536) | [108](../../stories/108-shell/STORY.md) | Both | **A** Descriptions and category filters survive Back. **I** Apply action frames and inspect named cards |
+| [`gallery_share_opens_the_sample_dialog_in_both_modes`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L563) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Show file size and close on Cancel. **I** Apply action frames and inspect named nodes |
+| [`share_dialog_fits_the_viewport_and_restores_the_opener`](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L578) | [79](../../stories/79-dialog/STORY.md) | Both | **A** Close or Escape restores the opener and discards the access edit. **I** Measured widths, positions and hit targets |
 
 ## popover_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`default_opens_once_and_returns_focus_after_escape_and_click`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L53) | [85](../../stories/85-popover/STORY.md) | Both | **A** Default opens once and returns focus after escape and click. **I** bounds or layout |
-| [`form_preserves_the_draft_across_cancel_and_submit`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L73) | [85](../../stories/85-popover/STORY.md) | Both | **A** Form preserves the draft across cancel and submit |
-| [`searchable_list_scrolls_and_closes_on_confirm_or_cancel`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L92) | [85](../../stories/85-popover/STORY.md) | Both | **A** Searchable list scrolls and closes on confirm or cancel. **I** bounds or layout, host effect or error data |
-| [`only_secondary_click_or_context_key_opens_the_dismiss_action`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L126) | [85](../../stories/85-popover/STORY.md) | Both | **A** Only secondary click or context key opens the dismiss action. **I** bounds or layout |
-| [`custom_style_changes_the_background_and_radius`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L165) | [85](../../stories/85-popover/STORY.md) | Both | **A** Custom style changes the background and radius. **I** paint or image data |
-| [`async_submenu_replaces_loading_with_three_distinct_actions`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L185) | [85](../../stories/85-popover/STORY.md) | Both | **A** Async submenu replaces loading with three distinct actions. **I** bounds or layout |
-| [`boundary_clamps_only_the_bounded_pane_at_both_widths`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L225) | [85](../../stories/85-popover/STORY.md) | Both | **A** Boundary clamps only the bounded pane |
-| [`arrow_and_eight_anchors_follow_the_trigger_edges`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L259) | [85](../../stories/85-popover/STORY.md) | Both | **A** Arrow and eight anchors follow the trigger edges. **I** bounds or layout |
-
-## progress_review
+The eight original checks retire after the replacements pass in both simulated modes.
+The [Popover migration record](popover.md) maps their actions and measurements.
 
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`presets_share_one_value_across_preview_and_detail`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L28) | [86](../../stories/86-progress/STORY.md) | Both | **A** Presets share one value across preview and detail |
-| [`loading_keeps_the_upload_value_and_hides_the_analysis_percentage`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L55) | [86](../../stories/86-progress/STORY.md) | Both | **A** Loading keeps the upload value and hides the analysis percentage |
-| [`circular_sizes_preserve_the_upload_and_expose_the_selection`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L83) | [86](../../stories/86-progress/STORY.md) | Both | **A** Circular sizes preserve the upload and expose the selection |
-| [`cancel_stops_both_displays_and_play_can_finish_again`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/progress_review.rs#L104) | [86](../../stories/86-progress/STORY.md) | Both | **A** Cancel stops both displays and play can finish again |
+| [`default_opens_once_and_returns_focus_after_escape_and_click`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L53) | [85](../../stories/85-popover/STORY.md) | Both | **A** Default opens once and returns focus after escape and click. **I** bounds or layout |
+| [`form_preserves_the_draft_across_cancel_and_submit`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L73) | [85](../../stories/85-popover/STORY.md) | Both | **A** Form preserves the draft across cancel and submit |
+| [`searchable_list_scrolls_and_closes_on_confirm_or_cancel`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L92) | [85](../../stories/85-popover/STORY.md) | Both | **A** Searchable list scrolls and closes on confirm or cancel. **I** bounds or layout, host effect or error data |
+| [`only_secondary_click_or_context_key_opens_the_dismiss_action`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L126) | [85](../../stories/85-popover/STORY.md) | Both | **A** Only secondary click or context key opens the dismiss action. **I** bounds or layout |
+| [`custom_style_changes_the_background_and_radius`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L165) | [85](../../stories/85-popover/STORY.md) | Both | **A** Custom style changes the background and radius. **I** paint or image data |
+| [`async_submenu_replaces_loading_with_three_distinct_actions`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L185) | [85](../../stories/85-popover/STORY.md) | Both | **A** Async submenu replaces loading with three distinct actions. **I** bounds or layout |
+| [`boundary_clamps_only_the_bounded_pane_at_both_widths`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L225) | [85](../../stories/85-popover/STORY.md) | Both | **A** Boundary clamps only the bounded pane |
+| [`arrow_and_eight_anchors_follow_the_trigger_edges`](https://github.com/ewe-studios/ewe_platform/blob/e4b4e86e7d0012a82a48ef58376cb303d48f592e/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/popover_review.rs#L259) | [85](../../stories/85-popover/STORY.md) | Both | **A** Arrow and eight anchors follow the trigger edges. **I** bounds or layout |
+
+## Progress
+
+The four former Progress tests move to [Progress test migration](progress-control.md).
 
 ## radio_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`pickup_keeps_express_and_billing_changes_independently`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L62) | [08](../../stories/08-radio/STORY.md), [09](../../stories/09-radio-group/STORY.md) | Both | **A** Pickup keeps express and billing changes independently. **I** bounds or layout |
-| [`tab_returns_to_the_selected_option_and_arrows_skip_pickup`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L96) | [08](../../stories/08-radio/STORY.md), [09](../../stories/09-radio-group/STORY.md) | Both | **A** Tab returns to the selected option and arrows skip pickup |
-| [`sizes_apply_to_both_groups_and_keep_their_selections`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L117) | [08](../../stories/08-radio/STORY.md), [09](../../stories/09-radio-group/STORY.md) | Both | **A** Sizes apply to both groups and keep their selections |
-| [`preview_and_detail_share_choices_until_reset`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L176) | [08](../../stories/08-radio/STORY.md), [09](../../stories/09-radio-group/STORY.md) | Both | **A** Preview and detail share choices until reset |
-| [`desktop_accepts_only_one_optional_radio_description`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L235) | [08](../../stories/08-radio/STORY.md), [09](../../stories/09-radio-group/STORY.md) | Fixture | **I** Validate permitted child nodes and reject duplicate or interactive children |
+The [Radio migration record](radio.md) maps the original tests.
+The desktop headless runner discovers Local and in-process Server scenarios separately.
+It runs the simulated desktop integration tests in a separate module.
 
 ## sample_routes
 
@@ -292,110 +385,101 @@ It also runs the dedicated Badge renderer checks.
 | [`panel_menu_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L278) | [19](../../stories/19-menu/STORY.md) | Both | **A** Select Search and read its result |
 | [`panel_native_menu_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L288) | [23](../../stories/23-native-menu/STORY.md) | Both | **A** The locked item does not run. The nested Report item reports an export |
 | [`panel_kbd_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L301) | [18](../../stories/18-kbd/STORY.md) | Both | **A** Read the Plus and Minus endings and an accepted Escape form |
-| [`panel_calendar_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L317) | [37](../../stories/37-calendar/STORY.md) | Both | **A** March first stays selected after a click on March second |
-| [`panel_date_picker_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L331) | [38](../../stories/38-date-picker/STORY.md) | Both | **A** A partial range cannot confirm. The complete range crosses into March |
-| [`panel_color_picker_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L344) | [40](../../stories/40-color-picker/STORY.md) | Both | **A** Hover preserves the original color. A click commits the red accent |
-| [`panel_form_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L362) | [35](../../stories/35-form/STORY.md) | Both | **A** Changing label display preserves the email, biography, and birthday drafts |
-| [`panel_input_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L380) | [28](../../stories/28-input/STORY.md) | Both | **A** The same phone edit supplies raw digits and a formatted number |
-| [`panel_number_input_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L390) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Repeated increase stops at ten |
-| [`panel_otp_input_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L404) | [32](../../stories/32-otp-input/STORY.md) | Both | **A** Read six entered digits. Typing after a locked-field click leaves the count unchanged |
-| [`panel_questionnaire_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L416) | [36](../../stories/36-questionnaire/STORY.md) | Both | **A** Report missing detail. Enter detail and read the submitted result |
-| [`panel_rating_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L435) | [12](../../stories/12-rating/STORY.md) | Both | **A** Select four stars. A click on a locked group leaves its three-star value |
-| [`panel_speech_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L446) | [42](../../stories/42-speech/STORY.md) | Both | **A** Cancel the sample and find no transcript. **I** bounds or layout |
-| [`panel_stepper_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L456) | [13](../../stories/13-stepper/STORY.md) | Both | **A** Changing the axis keeps the second step selected |
-| [`panel_textarea_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L466) | [29](../../stories/29-textarea/STORY.md) | Both | **A** Chat count updates independently. The Notes draft survives Back |
-| [`panel_time_field_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L482) | [39](../../stories/39-time-field/STORY.md) | Both | **A** The Up key changes the appointment seconds. It leaves the locked seconds at zero |
-| [`settings_and_forms_workflows_retain_their_six_cases_and_results`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L498) | [10](../../stories/10-switch/STORY.md), [31](../../stories/31-number-input/STORY.md), [35](../../stories/35-form/STORY.md) | Both | **A** Check three preference and three quantity workflows. Correct invalid quantity and preserve customer name |
-| [`catalog_section_tabs_use_arrows_and_manual_activation`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L557) | [69](../../stories/69-tabs/STORY.md), [108](../../stories/108-shell/STORY.md) | Both | **A** Catalog section tabs use arrows and manual activation |
-| [`checkbox_related_story_preserves_mixed_state_and_returns_to_its_card`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L582) | [07](../../stories/07-checkbox/STORY.md), [108](../../stories/108-shell/STORY.md) | Both | **A** Checkbox related story preserves mixed state and returns to its card. **I** rendered accessibility attributes |
-| [`settings_and_forms_details_use_readable_fields_in_both_modes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L624) | [26](../../stories/26-settings/STORY.md), [35](../../stories/35-form/STORY.md) | Both | **A** Settings and forms details use readable fields. **I** bounds or layout |
-| [`calendar_travel_preview_retains_the_latest_detail_date`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L674) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar travel preview retains the latest detail date |
-| [`calendar_month_navigation_keeps_the_selected_date`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L713) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar month navigation keeps the selected date. **I** bounds or layout |
-| [`calendar_month_navigation_pickers_keep_selection`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L737) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar month navigation pickers keep selection. **I** bounds or layout |
-| [`calendar_month_navigation_keeps_reference_examples_independent`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L792) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar month navigation keeps reference examples independent. **I** bounds or layout |
-| [`calendar_shows_four_ordered_examples_inline`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L830) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar shows four ordered examples inline. **I** bounds or layout |
-| [`calendar_single_month_selects_dates_with_keyboard_and_pointer`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L877) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar single month selects dates with keyboard and pointer. **I** bounds or layout |
-| [`calendar_multiple_months_scrolls_horizontally_and_keeps_one_date`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L910) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar multiple months scrolls horizontally and keeps one date. **I** bounds or layout, host effect or error data |
-| [`calendar_disabled_matcher_blocks_recurring_weekdays`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L991) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar disabled matcher blocks recurring weekdays. **I** rendered accessibility attributes |
-| [`calendar_detail_scrolls_to_the_last_date_in_a_narrow_window`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L1049) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar detail scrolls to the last date in a narrow window. **I** bounds or layout |
-| [`calendar_detail_aligns_weekday_columns_in_two_months`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L1087) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar detail aligns weekday columns in two months |
-| [`catalog_categories_remain_independent_between_sections`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L1115) | [108](../../stories/108-shell/STORY.md) | Both | **A** Catalog categories remain independent between sections. **I** bounds or layout |
+| [`panel_date_picker_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L317) | [38](../../stories/38-date-picker/STORY.md) | Both | **A** A partial range cannot confirm. The complete range crosses into March |
+| [`panel_color_picker_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L330) | [40](../../stories/40-color-picker/STORY.md) | Both | **A** Hover preserves the original color. A click commits the red accent |
+| [`panel_form_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L348) | [35](../../stories/35-form/STORY.md) | Both | **A** Changing label display preserves the email, biography, and birthday drafts |
+| [`panel_input_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L366) | [28](../../stories/28-input/STORY.md) | Both | **A** The same phone edit supplies raw digits and a formatted number |
+| [`panel_number_input_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L376) | [31](../../stories/31-number-input/STORY.md) | Both | **A** Repeated increase stops at ten |
+| [`panel_otp_input_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L390) | [32](../../stories/32-otp-input/STORY.md) | Both | **A** Read six entered digits. Typing after a locked-field click leaves the count unchanged |
+| [`panel_questionnaire_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L402) | [36](../../stories/36-questionnaire/STORY.md) | Both | **A** Report missing detail. Enter detail and read the submitted result |
+| [`panel_rating_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L421) | [12](../../stories/12-rating/STORY.md) | Both | **A** Select four stars. A click on a locked group leaves its three-star value |
+| [`panel_speech_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L432) | [42](../../stories/42-speech/STORY.md) | Both | **A** Cancel the sample and find no transcript. **I** bounds or layout |
+| [`panel_stepper_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L442) | [13](../../stories/13-stepper/STORY.md) | Both | **A** Changing the axis keeps the second step selected |
+| [`panel_textarea_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L452) | [29](../../stories/29-textarea/STORY.md) | Both | **A** Chat count updates independently. The Notes draft survives Back |
+| [`panel_time_field_demonstrates_its_outcome`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L468) | [39](../../stories/39-time-field/STORY.md) | Both | **A** The Up key changes the appointment seconds. It leaves the locked seconds at zero |
+| [`settings_and_forms_workflows_retain_their_six_cases_and_results`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L484) | [10](../../stories/10-switch/STORY.md), [31](../../stories/31-number-input/STORY.md), [35](../../stories/35-form/STORY.md) | Both | **A** Check three preference and three quantity workflows. Correct invalid quantity and preserve customer name |
+| [`catalog_section_tabs_use_arrows_and_manual_activation`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L543) | [69](../../stories/69-tabs/STORY.md), [108](../../stories/108-shell/STORY.md) | Both | **A** Catalog section tabs use arrows and manual activation |
+| [`checkbox_related_story_preserves_mixed_state_and_returns_to_its_card`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L568) | [07](../../stories/07-checkbox/STORY.md), [108](../../stories/108-shell/STORY.md) | Both | **A** Checkbox related story preserves mixed state and returns to its card. **I** rendered accessibility attributes |
+| [`settings_and_forms_details_use_readable_fields_in_both_modes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L610) | [26](../../stories/26-settings/STORY.md), [35](../../stories/35-form/STORY.md) | Both | **A** Settings and forms details use readable fields. **I** bounds or layout |
+| [`catalog_categories_remain_independent_between_sections`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L641) | [108](../../stories/108-shell/STORY.md) | Both | **A** Catalog categories remain independent between sections. **I** bounds or layout |
+
+## Retired Calendar tests
+
+The [Calendar migration record](calendar.md) maps the eleven original tests to the shared scenarios and renderer checks.
+
+| Original test | Story | Mode | Assertion groups |
+| --- | --- | --- | --- |
+| [`panel_calendar_demonstrates_its_outcome`](https://github.com/ewe-studios/ewe_platform/blob/20b2450aa66a32596bc773ded7cbccae07d73c1b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L317) | [37](../../stories/37-calendar/STORY.md) | Both | **A** March first stays selected after a click on March second |
+| [`calendar_travel_preview_retains_the_latest_detail_date`](https://github.com/ewe-studios/ewe_platform/blob/20b2450aa66a32596bc773ded7cbccae07d73c1b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L674) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar travel preview retains the latest detail date |
+| [`calendar_month_navigation_keeps_the_selected_date`](https://github.com/ewe-studios/ewe_platform/blob/20b2450aa66a32596bc773ded7cbccae07d73c1b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L713) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar month navigation keeps the selected date. **I** bounds or layout |
+| [`calendar_month_navigation_pickers_keep_selection`](https://github.com/ewe-studios/ewe_platform/blob/20b2450aa66a32596bc773ded7cbccae07d73c1b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L737) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar month navigation pickers keep selection. **I** bounds or layout |
+| [`calendar_month_navigation_keeps_reference_examples_independent`](https://github.com/ewe-studios/ewe_platform/blob/20b2450aa66a32596bc773ded7cbccae07d73c1b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L792) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar month navigation keeps reference examples independent. **I** bounds or layout |
+| [`calendar_shows_four_ordered_examples_inline`](https://github.com/ewe-studios/ewe_platform/blob/20b2450aa66a32596bc773ded7cbccae07d73c1b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L830) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar shows four ordered examples inline. **I** bounds or layout |
+| [`calendar_single_month_selects_dates_with_keyboard_and_pointer`](https://github.com/ewe-studios/ewe_platform/blob/20b2450aa66a32596bc773ded7cbccae07d73c1b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L877) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar single month selects dates with keyboard and pointer. **I** bounds or layout |
+| [`calendar_multiple_months_scrolls_horizontally_and_keeps_one_date`](https://github.com/ewe-studios/ewe_platform/blob/20b2450aa66a32596bc773ded7cbccae07d73c1b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L910) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar multiple months scrolls horizontally and keeps one date. **I** bounds or layout, host effect or error data |
+| [`calendar_disabled_matcher_blocks_recurring_weekdays`](https://github.com/ewe-studios/ewe_platform/blob/20b2450aa66a32596bc773ded7cbccae07d73c1b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L991) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar disabled matcher blocks recurring weekdays. **I** rendered accessibility attributes |
+| [`calendar_detail_scrolls_to_the_last_date_in_a_narrow_window`](https://github.com/ewe-studios/ewe_platform/blob/20b2450aa66a32596bc773ded7cbccae07d73c1b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L1049) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar detail scrolls to the last date in a narrow window. **I** bounds or layout |
+| [`calendar_detail_aligns_weekday_columns_in_two_months`](https://github.com/ewe-studios/ewe_platform/blob/20b2450aa66a32596bc773ded7cbccae07d73c1b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L1087) | [37](../../stories/37-calendar/STORY.md) | Both | **A** Calendar detail aligns weekday columns in two months |
 
 ## sidebar_review
 
+The eight original checks passed before retirement.
+The [Sidebar migration record](sidebar.md) maps their actions and observations to the replacements.
+
 | Test | Story | Mode | Assertion groups |
 | --- | --- | --- | --- |
-| [`sidebar_nested_selection_survives_collapse_preview_and_return`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L82) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar nested selection survives collapse preview and return. **I** bounds or layout |
-| [`sidebar_placement_and_modes_keep_the_active_route_reachable`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L114) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar placement and modes keep the active route reachable. **I** bounds or layout |
-| [`sidebar_platform_routes_and_locked_items`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L155) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar platform routes and locked items |
-| [`sidebar_dynamic_children_and_switch_keep_independent_state`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L220) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar dynamic children and switch keep independent state. **I** bounds or layout, rendered accessibility attributes |
-| [`sidebar_project_prompt_creates_one_named_route`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L247) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar project prompt creates one named route. **I** bounds or layout |
-| [`sidebar_workspace_summary_and_company_choices`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L268) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar workspace summary and company choices |
-| [`sidebar_disclosure_is_independent_of_selection_until_click_to_open`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L295) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar disclosure is independent of selection until click to open. **I** bounds or layout |
-| [`sidebar_context_commands_keep_the_route`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L321) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar context commands keep the route. **I** bounds or layout |
+| [`sidebar_nested_selection_survives_collapse_preview_and_return`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L82) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar nested selection survives collapse preview and return. **I** bounds or layout |
+| [`sidebar_placement_and_modes_keep_the_active_route_reachable`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L114) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar placement and modes keep the active route reachable. **I** bounds or layout |
+| [`sidebar_platform_routes_and_locked_items`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L155) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar platform routes and locked items |
+| [`sidebar_dynamic_children_and_switch_keep_independent_state`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L220) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar dynamic children and switch keep independent state. **I** bounds or layout, rendered accessibility attributes |
+| [`sidebar_project_prompt_creates_one_named_route`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L247) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar project prompt creates one named route. **I** bounds or layout |
+| [`sidebar_workspace_summary_and_company_choices`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L268) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar workspace summary and company choices |
+| [`sidebar_disclosure_is_independent_of_selection_until_click_to_open`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L295) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar disclosure is independent of selection until click to open. **I** bounds or layout |
+| [`sidebar_context_commands_keep_the_route`](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs#L321) | [65](../../stories/65-sidebar/STORY.md), [10](../../stories/10-switch/STORY.md) | Both | **A** Sidebar context commands keep the route. **I** bounds or layout |
 
 ## slider_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`default_and_range_respect_steps_and_coincident_endpoints`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs#L56) | [11](../../stories/11-slider/STORY.md) | Both | **A** Default and range respect steps and coincident endpoints |
-| [`reversed_capacity_duration_and_temperature_keep_separate_values`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs#L85) | [11](../../stories/11-slider/STORY.md) | Both | **A** Reversed capacity duration and temperature keep separate values |
-| [`speed_and_output_map_track_positions_and_boundaries`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs#L113) | [11](../../stories/11-slider/STORY.md) | Both | **A** Speed and output map track positions and boundaries |
-| [`color_channels_are_vertical_and_copy_the_latest_color`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs#L140) | [11](../../stories/11-slider/STORY.md) | Both | **A** Color channels are vertical and copy the latest color. **I** bounds or layout, host effect or error data |
-| [`options_lock_all_channels_without_changing_their_values`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs#L177) | [11](../../stories/11-slider/STORY.md) | Both | **A** Options lock all channels without changing their values. **I** rendered accessibility attributes |
-| [`speed_preview_and_detail_share_the_same_value`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs#L236) | [11](../../stories/11-slider/STORY.md) | Both | **A** Speed preview and detail share the same value |
+The [Slider migration record](slider.md) maps the original tests.
+The desktop headless runner discovers Local and in-process Server scenarios separately.
+It runs the simulated desktop integration tests in a separate module.
 
 ## stepper_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`stepper_groups_keep_independent_choices_across_orientation_and_disabled_input`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/stepper_review.rs#L62) | [13](../../stories/13-stepper/STORY.md) | Both | **A** Stepper groups keep independent choices across orientation and disabled input. **I** bounds or layout |
-| [`stepper_sizes_keep_the_current_step_at_both_widths`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/stepper_review.rs#L120) | [13](../../stories/13-stepper/STORY.md) | Both | **A** Stepper sizes keep the current step |
+The [Stepper migration record](stepper.md) maps the original tests.
+The desktop headless runner discovers Local and in-process Server scenarios separately.
+It runs the simulated desktop integration tests in a separate module.
 
-## switch_review
+## Switch
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`each_setting_changes_once_and_keeps_keyboard_focus`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L75) | [10](../../stories/10-switch/STORY.md) | Both | **A** Each setting changes once and keeps keyboard focus. **I** bounds or layout, rendered accessibility attributes |
-| [`locked_on_and_off_switches_ignore_pointer_and_keyboard`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L118) | [10](../../stories/10-switch/STORY.md) | Both | **A** Locked on and off switches ignore pointer and keyboard. **I** rendered accessibility attributes |
-| [`size_changes_keep_long_tracks_and_semantic_colors`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L164) | [10](../../stories/10-switch/STORY.md) | Both | **A** Size changes keep long tracks and semantic colors. **I** paint or image data |
-| [`preview_changes_reach_detail_and_reset_restores_defaults`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/switch_review.rs#L208) | [10](../../stories/10-switch/STORY.md) | Both | **A** Preview changes reach detail and reset restores defaults |
+The [Switch migration record](switch.md) maps the four former tests to the shared scenarios and separate renderer checks.
+The desktop target registers Local and in-process Server cases independently.
 
 ## tabs_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`tabs_rows_support_pointer_keyboard_and_disabled_choices`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L67) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs rows support pointer keyboard and disabled choices. **I** rendered accessibility attributes |
-| [`tabs_more_keeps_one_selection_and_restores_focus`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L114) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs more keeps one selection and restores focus. **I** bounds or layout, rendered accessibility attributes |
-| [`tabs_editing_preserves_identity_and_handles_the_last_tab`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L157) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs editing preserves identity and handles the last tab. **I** bounds or layout |
-| [`tabs_size_and_width_change_layout_without_losing_selection`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L190) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs size and width change layout without losing selection. **I** bounds or layout |
-| [`tabs_drag_reorders_only_siblings_and_keeps_the_selected_document`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L329) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs drag reorders only siblings and keeps the selected document. **I** host effect or error data |
-| [`tabs_context_commands_use_the_invoked_tab`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L371) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs context commands use the invoked tab. **I** bounds or layout |
-| [`tabs_strip_icons_do_not_create_independent_actions`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L398) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs strip icons do not create independent actions. **I** bounds or layout |
-| [`tabs_static_examples_share_an_index_but_dynamic_choices_stay_independent`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L430) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs static examples share an index but dynamic choices stay independent |
-| [`tabs_more_menu_lists_every_choice_for_six_strips_only`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L464) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs more menu lists every choice for six strips only. **I** bounds or layout |
-| [`tabs_dynamic_add_scrolls_the_segmented_strip_to_the_new_tab`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs#L531) | [69](../../stories/69-tabs/STORY.md) | Both | **A** Tabs dynamic add scrolls the segmented strip to the new tab. **I** bounds or layout |
+The [Tabs migration record](tabs.md) maps the original tests.
+The desktop headless runner discovers Local and in-process Server scenarios separately.
+It runs the simulated desktop integration tests in a separate module.
 
 ## toggle_review
 
-| Test | Story | Mode | Assertion groups |
-| --- | --- | --- | --- |
-| [`single_choices_replace_and_clear_within_their_group`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/toggle_review.rs#L69) | [05](../../stories/05-toggle/STORY.md), [06](../../stories/06-toggle-group/STORY.md) | Both | **A** Single choices replace and clear within their group |
-| [`formatting_and_icon_groups_keep_independent_pressed_values`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/toggle_review.rs#L102) | [05](../../stories/05-toggle/STORY.md), [06](../../stories/06-toggle-group/STORY.md) | Both | **A** Formatting and icon groups keep independent pressed values |
-| [`preview_and_size_changes_survive_navigation_until_reset`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/toggle_review.rs#L146) | [05](../../stories/05-toggle/STORY.md), [06](../../stories/06-toggle-group/STORY.md) | Both | **A** Preview and size changes survive navigation until reset |
+The [Toggle migration record](toggle.md) maps the original tests.
+The desktop headless runner discovers Local and in-process Server scenarios separately.
+It runs the simulated desktop integration tests in a separate module.
 
-## tree_review
+## Retired Tree review
 
-| Test | Story | Mode | Assertion groups |
+The [Tree migration record](tree.md) maps the eleven retired tests to the shared and renderer checks.
+
+| Test | Story | Mode | Replacement evidence |
 | --- | --- | --- | --- |
-| [`file_tree_commands_target_the_selected_file_and_dismiss_in_both_modes`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L29) | [70](../../stories/70-tree/STORY.md) | Both | **A** File tree commands target the selected file and dismiss. **I** bounds or layout, rendered accessibility attributes |
-| [`file_tree_preview_keeps_selection_and_discards_closed_menus`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L91) | [70](../../stories/70-tree/STORY.md) | Both | **A** File tree preview keeps selection and discards closed menus. **I** bounds or layout, rendered accessibility attributes |
-| [`folder_context_follows_focus_and_escape_returns_to_the_folder`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L134) | [70](../../stories/70-tree/STORY.md) | Both | **A** Folder context follows focus and escape returns to the folder. **I** bounds or layout |
-| [`secondary_click_targets_the_invoked_row_instead_of_the_previous_selection`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L162) | [70](../../stories/70-tree/STORY.md) | Both | **A** Secondary click targets the invoked row instead of the previous selection. **I** bounds or layout, paint or image data |
-| [`folder_menu_excludes_open_and_separates_delete`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L211) | [70](../../stories/70-tree/STORY.md) | Both | **A** Folder menu excludes open and separates delete. **I** bounds or layout, rendered accessibility attributes |
-| [`folder_row_toggles_on_click_and_space_selects_before_enter_rename`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L236) | [70](../../stories/70-tree/STORY.md) | Both | **A** Folder row toggles on click and space selects before enter rename. **I** bounds or layout |
-| [`file_tree_appearance_tracks_focus_depth_and_selected_path`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L284) | [70](../../stories/70-tree/STORY.md) | Both | **A** File tree appearance tracks focus depth and selected path. **I** bounds or layout, paint or image data |
-| [`select_item_replays_root_choices_and_skips_an_empty_tree`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L355) | [70](../../stories/70-tree/STORY.md) | Both | **A** Select item replays root choices and skips an empty tree |
-| [`tree_copy_arrows_accept_or_cancel_and_return_focus`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L369) | [70](../../stories/70-tree/STORY.md) | Both | **A** Tree copy arrows accept or cancel and return focus. **I** bounds or layout |
-| [`tree_commands_count_each_accepted_activation_once`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L415) | [70](../../stories/70-tree/STORY.md) | Both | **A** Tree commands count each accepted activation once. **I** bounds or layout |
-| [`tree_back_closes_transient_menus_and_keeps_selection`](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L453) | [70](../../stories/70-tree/STORY.md) | Both | **A** Tree back closes transient menus and keeps selection. **I** bounds or layout |
+| [`file_tree_commands_target_the_selected_file_and_dismiss_in_both_modes`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L29) | [70](../../stories/70-tree/STORY.md) | Both | **A** File tree commands target the selected file and dismiss. **I** bounds or layout, rendered accessibility attributes |
+| [`file_tree_preview_keeps_selection_and_discards_closed_menus`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L91) | [70](../../stories/70-tree/STORY.md) | Both | **A** File tree preview keeps selection and discards closed menus. **I** bounds or layout, rendered accessibility attributes |
+| [`folder_context_follows_focus_and_escape_returns_to_the_folder`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L134) | [70](../../stories/70-tree/STORY.md) | Both | **A** Folder context follows focus and escape returns to the folder. **I** bounds or layout |
+| [`secondary_click_targets_the_invoked_row_instead_of_the_previous_selection`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L162) | [70](../../stories/70-tree/STORY.md) | Both | **A** Secondary click targets the invoked row instead of the previous selection. **I** bounds or layout, paint or image data |
+| [`folder_menu_excludes_open_and_separates_delete`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L211) | [70](../../stories/70-tree/STORY.md) | Both | **A** Folder menu excludes open and separates delete. **I** bounds or layout, rendered accessibility attributes |
+| [`folder_row_toggles_on_click_and_space_selects_before_enter_rename`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L236) | [70](../../stories/70-tree/STORY.md) | Both | **A** Folder row toggles on click and space selects before enter rename. **I** bounds or layout |
+| [`file_tree_appearance_tracks_focus_depth_and_selected_path`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L284) | [70](../../stories/70-tree/STORY.md) | Both | **A** File tree appearance tracks focus depth and selected path. **I** bounds or layout, paint or image data |
+| [`select_item_replays_root_choices_and_skips_an_empty_tree`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L355) | [70](../../stories/70-tree/STORY.md) | Both | **A** Select item replays root choices and skips an empty tree |
+| [`tree_copy_arrows_accept_or_cancel_and_return_focus`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L369) | [70](../../stories/70-tree/STORY.md) | Both | **A** Tree copy arrows accept or cancel and return focus. **I** bounds or layout |
+| [`tree_commands_count_each_accepted_activation_once`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L415) | [70](../../stories/70-tree/STORY.md) | Both | **A** Tree commands count each accepted activation once. **I** bounds or layout |
+| [`tree_back_closes_transient_menus_and_keeps_selection`](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs#L453) | [70](../../stories/70-tree/STORY.md) | Both | **A** Tree back closes transient menus and keeps selection. **I** bounds or layout |

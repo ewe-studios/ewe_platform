@@ -450,3 +450,144 @@ The unit tests pass raw values directly to the formatter. They cover valid draft
 The simulated desktop window cannot move between threads.
 The desktop registration runs the shared asynchronous Badge scenarios on the thread that owns the window.
 Local and in-process Server each use a fresh fixture.
+
+## Preserve the route before a keyboard action
+
+Avatar restores a portrait after the user returns to the gallery and reopens the panel.
+Check the initials after reopening. Press Enter once. Verify the restored image and the control that keeps focus.
+
+## Keep state changes observable across fresh scenarios
+
+Switch cases reproduce earlier changes during setup. They check the next accepted change against the cumulative count.
+A disabled choice must retain its value and the count after pointer or keyboard input.
+
+## Preserve the initial state across related examples
+
+The first Slider setup reopens Options after locking. All 28 affected cases stop before the intended action.
+The original path opens Options once. The corrected tests verify rejected focus and pointer input before Reset.
+Tabs examples share a selected index. Restore the first choice before checking the next row.
+A test can pass in isolation and still miss a state change from the previous action.
+
+## Compare test names before removing the original functions
+
+The count alone cannot detect an unrelated missing test. Compare the full registration sets.
+The final comparison removes only the 32 original functions. All 655 new checks remain.
+The [job timing review](checks/explorer-test-migration/headless.md#mac-discovery-and-job-budget) separates local execution time from hosted runner capacity.
+
+## Check destination creation before checking exported bytes
+
+An empty buffer can mean that a service creates an empty file. Count each destination creation call.
+An invalid export must return an error, make zero creation calls and write zero bytes.
+A valid export creates the output once and writes 100 data rows in the control case.
+The export service needs the desktop feature. The desktop job can run the service checks without opening a window.
+
+## Preserve test history after a split
+
+A relative link stops working when a migration removes its test file.
+Link historical results to the tested revision. Use a separate link for the current checks.
+
+## Identify the source of a pin label
+
+The desktop driver can find the document text and the visible pin by name.
+The accessibility snapshot lists labels separately. It cannot identify which named control supplies the Pinned label.
+[Issue 2523](https://github.com/ewe-studios/ewe_platform/issues/2523) tracks a lookup for the named control in the rendered tree.
+
+## Check GridLayout placement after a drag
+
+The dashboard shows Ready before a drag and after a drop on an occupied cell.
+That message alone cannot prove that the cards stay separate.
+The desktop driver also reads the positions of both cards. The shared scenario checks their order and separation.
+The renderer check measures the available and occupied targets at two window widths.
+
+## Check a rating change with Enter
+
+The original Rating sequence selects five stars with a pointer before it checks Enter.
+Both simulated delivery modes keep five selected when the driver omits Enter.
+A second case starts at four stars and focuses the fifth star.
+Both modes reject the missing action because the fifth star stays clear.
+[Issue 2524](https://github.com/ewe-studios/ewe_platform/issues/2524) records the gap in the original check.
+
+## Separate Image recovery from file resolution
+
+The Image panel can show the right description while it selects the wrong file.
+The shared scenarios read the visible position and description after each action.
+The renderer checks the source, file availability and accessible names throughout the original navigation sequence.
+The historical desktop fixture uses an in-process service. It cannot establish that signed delivery works.
+
+## Check all rejected Button inputs on one panel
+
+Separate input checks show which activation the control rejects.
+A second check must also preserve the accumulated count after the original sequence.
+The setup tries Enter on Locked and Finish. It then clicks Locked.
+The final click on Finish leaves the count at zero.
+The renderer measures each background after the same rejected inputs.
+
+## Keep the NumberInput setup with the example
+
+Each named action uses the preceding steps as setup. The shared example states the expected value beside the action.
+The desktop driver handles window sizes, redraws and pointer positions.
+For a disabled control, the driver captures the pointer target before it tries to focus the control.
+This preserves the original click position even if the focus attempt changes the layout.
+
+## Distinguish a date draft from the confirmed value
+
+The first endpoint changes the draft. The committed value stays unchanged until confirmation.
+The DatePicker scenarios check the draft, the availability of Confirm and the result after Escape separately.
+The renderer checks the accessible selection for the dates in the open calendar.
+
+## Check the Tree menu after each command
+
+A menu can open correctly the first time and keep state from an earlier command when it opens again.
+The shared setup checks the target and the closed Copy submenu after each reopen.
+The renderer checks the accessible roles after the same commands.
+
+## Keep the date and the event count distinct
+
+An unchanged date alone cannot prove that a disabled day emits no change event.
+The migrated tests preserve their original dates. The specific 4 March example and the event count need separate evidence.
+The Calendar weekday link now uses the revision that contains the original test at the recorded line.
+
+## Share boundary behavior between window sizes
+
+The same Escape action returns focus to the trigger at both widths.
+The desktop fixtures select the window size. The shared example defines the actions and expected focus once.
+The exact position of the bounded and free panes remains a renderer check.
+
+## Check the Sidebar state at the time of measurement
+
+A route can keep its selection when focus moves to another item.
+Check the route and focus independently. The renderer measures the expanded rail on each side.
+These measurements leave the collapsed right rail unchecked.
+
+## Check the opener after each Dialog closes
+
+Escape in the second dialog must return focus to its opener in the first dialog.
+Cancel in the first dialog must return focus to the original opener and keep the draft.
+The desktop integration test checks the host focus order separately.
+
+## Compare Input results in the same build
+
+The older executable confirms the starting behavior. A single build runs the originals with their replacements to establish parity.
+The unit tests keep the decimal and pattern rules. Desktop tests check editing, focus, masking and layout.
+
+## Check the selected record after a sort
+
+Sorting moves a row. Its position cannot identify the selected record.
+The shared checks follow the selected name and mark. The desktop checks read the accessible row.
+The export tests use a memory destination. Native file selection still needs a device check.
+
+## Keep Chart guide values tied to their report
+
+The same navigation steps apply to both years. Each year supplies its own expected values.
+The driver locates the first mark before dismissal. Hover must restore the label that the user first read.
+
+## Preserve the original Button window
+
+The Save fixture sets the window height to 760 pixels. The original Button options use the default height of 900 pixels.
+The fixtures now share the gallery opening steps. Only cases that require a specific size resize the window.
+
+## Distinguish action frames from keyboard input
+
+A frame check reads the file size and verifies that Cancel removes the Share dialog body.
+The simulated keyboard check observes focus after Cancel, Close and Escape.
+The Explorer plan owns the gallery navigation workflow. Story 108 describes market prices.

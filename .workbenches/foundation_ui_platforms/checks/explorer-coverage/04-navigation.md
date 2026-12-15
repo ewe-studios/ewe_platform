@@ -333,11 +333,12 @@ Catalog outcome. Choose a feed → one feed panel becomes active. Re-select a fe
 
 Catalog outcome. Select a nested item → breadcrumb updates. Collapse and reopen → the same route stays active.
 
-**Desktop behavior, 15 December 2026.** All eight [Sidebar tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs) pass on macOS in local and signed server modes.
+**Desktop behavior, 15 December 2026.** All eight [Sidebar tests](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs) pass on macOS in local and signed server modes.
 The shared runner records seven passes in `reference-followup-sidebar-popover-focused.log`.
 The project check passes after the fix in `reference-followup-datatable-expanded-verification.log`.
 The focused repeat passes all eight tests together in 108.11 seconds. See `reference-followup-fresh-sidebar.log`, lines 3 to 222.
 See the [test results](../desktop-sidebar-review/progress.md) and [findings](../desktop-sidebar-review/learnings.md).
+The [migration record](../explorer-test-migration/sidebar.md) maps these checks to shared examples and desktop integration.
 
 - The disclosure control expands a group independently of selection until the user enables click to open.
 - Context commands preserve the current route.

@@ -28,3 +28,10 @@ The [image loader](../../../../backends/foundation_ui_native/src/desktop/host/im
 The [style handler](../../../../backends/foundation_ui_native/src/desktop/style.rs#L127-L209) lacks negative horizontal margins and a general shadow setting.
 The custom frame has a 20-pixel radius. The second frame has a 3-pixel border.
 The image crop, shadow and group overlap remain open.
+
+## Test migration
+
+The acceptance driver can report portrait presence, initials, member visibility and indicators from the simulated desktop.
+Renderer checks keep image sources, role fields and exact sizes.
+Both checks use the [same panel setup](../explorer-test-migration/avatar.md).
+The gallery's invalid-image case still covers load failure separately from removal.

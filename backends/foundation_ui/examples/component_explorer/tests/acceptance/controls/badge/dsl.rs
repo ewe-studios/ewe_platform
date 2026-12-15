@@ -1,7 +1,10 @@
-use super::protocol::{BadgeExamples, BadgePanel, Examples, Inbox, InboxAction, Size};
+use super::protocol::{
+    BadgeExamples, BadgePanel, DocumentBadge, Examples, Inbox, InboxAction, Size,
+};
 
 pub(super) struct BadgeDsl<'a, D> {
     panel: &'a mut D,
+    document_badge: Option<DocumentBadge>,
     inbox: Option<Inbox>,
     examples: Option<BadgeExamples>,
     selected: Option<bool>,
@@ -11,6 +14,7 @@ impl<'a, D: BadgePanel> BadgeDsl<'a, D> {
     pub(super) fn new(panel: &'a mut D) -> Self {
         Self {
             panel,
+            document_badge: None,
             inbox: None,
             examples: None,
             selected: None,
@@ -60,6 +64,10 @@ impl<'a, D: BadgePanel> BadgeDsl<'a, D> {
         );
     }
 
+    pub(super) async fn when_i_read_the_document_badge(&mut self) {
+        self.document_badge = Some(self.panel.document_badge().await);
+    }
+
     pub(super) async fn when_i_read_the_inbox(&mut self) {
         self.inbox = Some(self.panel.inbox().await);
     }
@@ -90,6 +98,16 @@ impl<'a, D: BadgePanel> BadgeDsl<'a, D> {
 
     pub(super) async fn when_i_select(&mut self, size: Size) {
         self.selected = self.panel.select_size(size).await;
+    }
+
+    pub(super) fn then_document_keeps_its_text_and_pin_status(&self) {
+        let badge = self
+            .document_badge
+            .as_ref()
+            .expect("Read the Document badge");
+        assert_eq!(badge.text.as_deref(), Some("Document"), "Read Document");
+        assert!(badge.pin_visible, "Show the Document pin");
+        check_names(&badge.accessible_names, &["Pinned"]);
     }
 
     pub(super) fn then_the_inbox_still_shows_three(&self) {

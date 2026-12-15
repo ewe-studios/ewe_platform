@@ -6,7 +6,8 @@
 
 [Feature 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/features/01-outcome.md) · [Plan 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/plans/01-outcome.md)
 
-Existing evidence is available in the [family headless checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L509). Match each assertion to a row before closing it.
+The [owned workflow migration](../explorer-test-migration/owned-outcomes.md) maps the current evidence.
+The original evidence is in the [family headless checks](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L509). Match each assertion to a row before closing it.
 
 ## Panels
 
@@ -25,9 +26,9 @@ Local mode runs on the device. Signed Server mode sends signed view state to the
 Export writes comma-separated values (CSV) to a client destination. Tests use a file in memory.
 
 - [x] [Selected key and next batch](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L68). Sort Notes, load Guide once and keep the same accessible row selected. Reset enables loading again.
-- [x] [Nested wheel input](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L510). Ignore horizontal motion. Keep the page still while rows move. Pass outward motion at both edges.
+- [x] [Nested wheel input](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L497). Ignore horizontal motion. Keep the page still while rows move. Pass outward motion at both edges.
 - [x] [Context commands](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L264). Secondary click changes size. Shift and F10 open actions for the focused row.
-- [x] [Preview and detail export](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L582). Require a destination and keep the chosen order across views.
+- [x] [Preview and detail export](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L569). Require a destination and keep the chosen order across views.
 - [ ] Compare the complete [stock fixture](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L87-L329), change colors and numeric formats.
 - [ ] Check [column fitting](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L507-L575), [two levels of groups](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L576-L669) and pinned columns.
 - [ ] Check every [context size](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L694-L712), double clicks and alternate sort keys.
@@ -38,13 +39,13 @@ The following groups stay open for visual and spoken checks. The marked steps co
 - [ ] **Reference behavior.** Toolbar controls set size, header height, row count, and extra columns. Exercise the applicable controls and assert the described result. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
 - [ ] **Reference behavior.** Options cover wraparound selection, column resize and order, sorting, and column, row, and cell selection. They also cover row headers, fixed columns, stripes, loading, lazy loading, refresh, group headers, and clearing selection. Exercise the applicable controls and assert the described result. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
 - [ ] **Reference behavior.** Go To scrolls to the top, bottom, or cells (5, 3) and (10, 7). Export CSV exports the data. Exercise the applicable controls and assert the described result. [data_table_story.rs:1654](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1654)
-- [ ] **Control size.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L426). Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
+- [ ] **Control size.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L413). Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
   - [x] Measure five row heights with the first key selected.
-- [ ] **Header height.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L426). Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
+- [ ] **Header height.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L413). Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
   - [x] Measure the default height and the 40 and 48 pixel choices.
-- [ ] **Row count.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L426). Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
+- [ ] **Row count.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L413). Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
   - [x] Keep the first key through all five counts. The million-row table leaves row 20 outside the first window.
-- [ ] **Extra columns.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L426). Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
+- [ ] **Extra columns.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L413). Change this setting while a record is selected. Verify the new table structure. [data_table_story.rs:1464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1464)
   - [x] Check totals after adding 4, 8, 16 and 32 columns. Remove them and check the original total.
 - [ ] **Loop selection.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L186). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
   - [x] Up stays on the first row by default. With looping, Up selects the last row.
@@ -52,7 +53,7 @@ The following groups stay open for visual and spoken checks. The marked steps co
   - [x] Disable and enable resizing. Increase the width of the Market cell.
 - [ ] **Column order.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
   - [x] Disable and enable movement. Move Market after Name and check both the cell position and the exported headings.
-- [ ] **Sorting.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L396). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
+- [ ] **Sorting.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L383). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
   - [x] Select file Notes with the pointer. Sort by title. In the stock table, check Down from 51 in reverse order.
 - [ ] **Column selection.** [Desktop check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/datatable_review.rs#L215). Exercise this option. Check the rendered table and named action where applicable. [data_table_story.rs:1577](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577)
   - [x] Disable and enable column selection. Check the selected control.
@@ -279,12 +280,13 @@ Catalog outcome. Inspect Status → it spans two columns. Change table style →
 
 Catalog outcome. Open a folder, select a file and invoke its menu → actions refer to that file. Collapse the folder → the file leaves the visible list.
 
-**Desktop behavior verified.** Eleven [headless checks](../desktop-tree-review/progress.md) pass on macOS in Local and signed Server modes.
-The [tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs) check the detail and preview, folder and file targets, keyboard focus, pointer input and accessible roles.
+**Historical desktop verification.** Eleven [headless checks](../desktop-tree-review/progress.md) pass on macOS in Local and signed Server modes.
+The [tests](https://github.com/ewe-studios/ewe_platform/blob/72c215aca682ed14db2645a424099b1dba9db5f0/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs) check the detail and preview, folder and file targets, keyboard focus, pointer input and accessible roles.
 The sample reports the chosen command and target. It leaves files and the clipboard unchanged.
 The [source audit](../desktop-tree-review/learnings.md#pinned-reference-audit) covers the panel and its helpers.
 [Final verification](../desktop-tree-review/progress.md#final-shared-verification) covers arrow navigation, command counts, focus return and Back.
 Screen reader checks, visual comparisons and fixture differences remain open.
+The [shared scenario migration](../explorer-test-migration/tree.md) records the current executable checks and their verification status.
 
 - [ ] **File tree** (Visual checks pending). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tree_story.rs:253](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L253-L336)
   - [x] **Source-setting audit.** The [row and frame notes](../desktop-tree-review/learnings.md#row-and-frame) identify the rounded surfaces and secondary path.

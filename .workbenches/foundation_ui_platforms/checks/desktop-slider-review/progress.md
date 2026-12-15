@@ -1,8 +1,9 @@
 # Desktop Slider acceptance
 
 The [settings checklist](../explorer-coverage/02-settings.md#slider) lists eight examples for [issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435).
-The [desktop tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs) exercise each example in local and signed server modes.
-The shared macOS runner uses the test filter `slider_review::`.
+The [desktop tests](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/slider_review.rs) exercise each example in local and signed server modes.
+The recorded macOS run uses the original filter `slider_review::`.
+See the [Slider migration record](../explorer-test-migration/slider.md) for the current filters.
 
 ## 15 December 2026
 

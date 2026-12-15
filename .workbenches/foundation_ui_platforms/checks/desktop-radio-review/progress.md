@@ -15,14 +15,14 @@ The frame check tests the desktop decoder directly. The other five checks run in
 
 | Log lines | Public check | Result |
 | --- | --- | --- |
-| 17 | [Description rules](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L235) | The desktop accepts zero or one text description. It rejects a second description and a nested button. |
-| 18–49 | [Pointer and accessibility](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L62) | Pickup stays disabled and Express stays checked. Monthly, Lifetime and Yearly each work. Standard works again. |
-| 50–65 | [Preview and Back](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L176) | Express carries into detail. Back focuses Radio. Reopening keeps Monthly. Reset restores Standard and Yearly. |
-| 66–101 | [Sizes and layout](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L117) | All six indicators measure 12, 14, 16 and 18 pixels at 640 × 760 and 1320 × 1000. Both selections stay unchanged. |
-| 102–109 | [Keyboard](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L96) | Tab reaches Yearly. Right selects Lifetime. Shift-Tab returns to Express. Up and Down skip Pickup. |
+| 17 | [Description rules](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L235) | The desktop accepts zero or one text description. It rejects a second description and a nested button. |
+| 18–49 | [Pointer and accessibility](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L62) | Pickup stays disabled and Express stays checked. Monthly, Lifetime and Yearly each work. Standard works again. |
+| 50–65 | [Preview and Back](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L176) | Express carries into detail. Back focuses Radio. Reopening keeps Monthly. Reset restores Standard and Yearly. |
+| 66–101 | [Sizes and layout](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L117) | All six indicators measure 12, 14, 16 and 18 pixels at 640 × 760 and 1320 × 1000. Both selections stay unchanged. |
+| 102–109 | [Keyboard](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L96) | Tab reaches Yearly. Right selects Lifetime. Shift-Tab returns to Express. Up and Down skip Pickup. |
 | 110–113 | [Existing delivery check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L162) | Enter selects Express. A click on Pickup keeps Express selected. |
 
-The [accessibility check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L27) verifies one radio button per label, its checked state and the disabled flag.
+The [accessibility check](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/radio_review.rs#L27) verifies one radio button per label, its checked state and the disabled flag.
 The pointer check verifies each description and its rendered dimensions.
 See [failure evidence and fixes](learnings.md).
 
