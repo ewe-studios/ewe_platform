@@ -2,6 +2,14 @@
 
 ## Current delivery on 15 December 2026
 
+### Task 06 sandbox dependency review
+
+The Worker and Cloudflare demo locks select `serde_json` 1.0.157 for [#2437](https://github.com/ewe-studios/ewe_platform/issues/2437).
+Both audits clear three vulnerability reports.
+Master `b22af4aa4` still needs the published authentication upgrades for [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317).
+Both Linux operator graphs retain the affected cryptography package.
+The [dependency audit](tasks/06-release-and-safety/dependency-audit.md#master-and-worker-verification-on-15-december-2026) records the remaining conditions for [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
+
 ### Task 01 private libkrun follow-up
 
 The approved #1828 change adds a bounded, signed inventory for private shared dependencies.

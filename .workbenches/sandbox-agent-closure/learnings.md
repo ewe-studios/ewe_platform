@@ -1,5 +1,13 @@
 # Verification findings
 
+## Task 06 sandbox dependency review
+
+The Cloudflare Worker and demo each resolve packages from their own lock file.
+Each lock needs the `serde_json` update to clear the three reports in [#2437](https://github.com/ewe-studios/ewe_platform/issues/2437).
+The package index and master can select different authentication versions.
+Record the source revision and dependency versions for every [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317) audit.
+Verify the integrated source before using a release audit to close an issue.
+
 ## Task 01 private runtime inventory
 
 The runtime descriptor must be included in the signed checksum manifest.
