@@ -44,19 +44,13 @@ struct MenuSample {
 }
 
 #[derive(Debug, Default)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "The controls store independent sample choices"
-)]
 pub(super) struct State {
     picker: BTreeMap<&'static str, Picker>,
     menu: BTreeMap<&'static str, MenuSample>,
     radio: RadioSample,
     slider: sliders::Examples,
     auto_update: bool,
-    week: bool,
-    bold: bool,
-    italic: bool,
+    toggle: ToggleSample,
     toolbar_bold: bool,
 }
 
@@ -141,10 +135,13 @@ impl Family for Commands {
                 state.slider.disabled = !state.slider.disabled;
                 state.slider.options = false;
             }
-            ("Toggle", "reset") => {
-                state.week = false;
-                state.bold = false;
-                state.italic = false;
+            ("Toggle", "reset") => state.toggle = ToggleSample::default(),
+            ("Toggle", command) => {
+                let (_, _, class) = TOGGLE_SIZES
+                    .iter()
+                    .find(|(id, _, _)| *id == command)
+                    .ok_or_else(|| input_error("Choose a toggle size"))?;
+                state.toggle.size = class;
             }
             ("Toolbar", "reset") => {
                 state.toolbar_bold = false;
@@ -339,6 +336,150 @@ fn render_radio<const SERVER: bool>(state: &RadioSample, site: Site) -> Html {
     }
 }
 
+const TOGGLE_SIZES: [(&str, &str, &str); 4] = [
+    ("size-xsmall", "XSmall", "button-demo-xs"),
+    ("size-small", "Small", "button-demo-small"),
+    ("size-medium", "Medium", "button-demo-medium"),
+    ("size-large", "Large", "button-demo-large"),
+];
+
+const PERIODS: [(&str, &str); 3] = [
+    ("toggle-day", "Day"),
+    ("toggle-week", "Week"),
+    ("toggle-month", "Month"),
+];
+const DENSITIES: [(&str, &str); 3] = [
+    ("toggle-compact", "Compact"),
+    ("toggle-comfortable", "Comfortable"),
+    ("toggle-spacious", "Spacious"),
+];
+const FORMATS: [(&str, &str); 3] = [
+    ("toggle-bold", "Bold"),
+    ("toggle-italic", "Italic"),
+    ("toggle-code", "Code"),
+];
+
+#[derive(Debug)]
+struct ToggleSample {
+    pressed: std::collections::BTreeSet<&'static str>,
+    size: &'static str,
+}
+
+impl Default for ToggleSample {
+    fn default() -> Self {
+        Self {
+            pressed: ["toggle-preview", "toggle-week"].into(),
+            size: "button-demo-medium",
+        }
+    }
+}
+
+impl ToggleSample {
+    fn change(&mut self, name: &'static str, checked: bool) {
+        if !checked {
+            self.pressed.remove(name);
+            return;
+        }
+        for group in [PERIODS, DENSITIES] {
+            if group.iter().any(|(id, _)| *id == name) {
+                for (id, _) in group {
+                    self.pressed.remove(id);
+                }
+            }
+        }
+        self.pressed.insert(name);
+    }
+
+    fn summary(&self, options: &[(&str, &str)]) -> String {
+        let labels = options
+            .iter()
+            .filter_map(|&(id, label)| self.pressed.contains(id).then_some(label))
+            .collect::<Vec<_>>();
+        if labels.is_empty() {
+            "None".into()
+        } else {
+            labels.join(", ")
+        }
+    }
+}
+
+fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
+    let row = |options: &[(&'static str, &'static str)], style: &'static str| {
+        options
+            .iter()
+            .map(|&(name, label)| {
+                let mut control = Toggle::new(name, label, change_action::<SERVER>())
+                    .render(state.pressed.contains(name), true);
+                crate::catalog::sample_class(&mut control, state.size);
+                crate::catalog::sample_class(&mut control, style);
+                control
+            })
+            .collect::<Vec<_>>()
+    };
+    let defaults = row(
+        &[
+            ("toggle-preview", "Preview"),
+            ("toggle-favorite", "★ Favorite"),
+        ],
+        "button-demo-ghost",
+    );
+    let default_row = foundation_ui_runtime::html! {
+        <Stack axis="horizontal" a11y_label="Default">{defaults}</Stack>
+    };
+    if matches!(site, Site::Preview) {
+        return default_row;
+    }
+    let sizes = TOGGLE_SIZES
+        .into_iter()
+        .map(|(command, label, class)| {
+            sample_actions::button::<SERVER, Commands>("Toggle", command, label)
+                .with_selected(state.size == class)
+                .render(true)
+        })
+        .collect::<Vec<_>>();
+    let ghost = row(
+        &[
+            ("toggle-ghost-bell", "🔔 Bell"),
+            ("toggle-ghost-inbox", "📥 Inbox"),
+            ("toggle-ghost-check", "✓ Check"),
+        ],
+        "button-demo-ghost",
+    );
+    let outline = row(
+        &[
+            ("toggle-outline-bell", "🔔 Bell"),
+            ("toggle-outline-inbox", "📥 Inbox"),
+            ("toggle-outline-check", "✓ Check"),
+        ],
+        "button-demo-default",
+    );
+    let segment = "button-demo-default button-demo-segment";
+    let formats = row(&FORMATS, segment);
+    let periods = row(&PERIODS, segment);
+    let densities = row(&DENSITIES, "button-demo-ghost");
+    let period = state.summary(&PERIODS);
+    let formatting = state.summary(&FORMATS);
+    foundation_ui_runtime::html! {
+        <Stack align="start">
+            <Stack axis="horizontal" a11y_label="Size">{sizes}</Stack>
+            <Text>{"Default"}</Text>
+            {default_row}
+            <Text>{"Variants"}</Text>
+            <Text>{"Ghost"}</Text>
+            <Stack axis="horizontal" a11y_label="Ghost">{ghost}</Stack>
+            <Text>{"Outline"}</Text>
+            <Stack axis="horizontal" a11y_label="Outline">{outline}</Stack>
+            <Text>{"Group"}</Text>
+            <Stack axis="horizontal" class="button-demo-joined" a11y_label="Formatting">{formats}</Stack>
+            <Text id="toggle-current-formatting">{formatting}</Text>
+            <Text>{"Single selection"}</Text>
+            <Stack axis="horizontal" class="button-demo-joined" a11y_label="Period">{periods}</Stack>
+            <Text id="toggle-current-period">{period}</Text>
+            <Stack axis="horizontal" a11y_label="Density">{densities}</Stack>
+        </Stack>
+    }
+}
+
 fn render<const SERVER: bool>(
     document: &Document,
     _ctx: &Ctx,
@@ -368,27 +509,7 @@ fn render<const SERVER: bool>(
             foundation_ui_runtime::html! { <Stack>{switch}<Text id="settings-auto-update-status">{status}</Text>{reset}</Stack> }
         }
         "Slider" => state.slider.render::<SERVER>(site, _ctx),
-        "Toggle" => {
-            let day = Toggle::new("toggle-day", "Day", action.clone()).render(!state.week, true);
-            let week = Toggle::new("toggle-week", "Week", action.clone()).render(state.week, true);
-            let bold = Toggle::new("toggle-bold", "Bold", action.clone()).render(state.bold, true);
-            let italic = Toggle::new("toggle-italic", "Italic", action).render(state.italic, true);
-            let period = if state.week { "Week" } else { "Day" };
-            let formatting = match (state.bold, state.italic) {
-                (true, true) => "Bold, Italic",
-                (true, false) => "Bold",
-                (false, true) => "Italic",
-                (false, false) => "None",
-            };
-            foundation_ui_runtime::html! {
-                <Stack>
-                    <Stack a11y_label="Period" axis="horizontal">{day}{week}</Stack>
-                    <Stack a11y_label="Formatting" axis="horizontal">{bold}{italic}</Stack>
-                    <Text id="toggle-current-period">{period}</Text>
-                    <Text id="toggle-current-formatting">{formatting}</Text>
-                </Stack>
-            }
-        }
+        "Toggle" => render_toggle::<SERVER>(&state.toggle, site),
         "Toolbar" => {
             let picker = render_picker::<SERVER>(key, state);
             let bold = Toggle::new("toolbar-bold", "Bold", action).render(state.toolbar_bold, true);
@@ -587,13 +708,10 @@ fn change<const SERVER: bool, T>(
                     .ok_or_else(|| input_error("Choose an enabled slider value"))?;
                 return site.refresh::<SERVER>(ctx, document, key, names);
             }
-            "Toggle" => match field {
-                Some("toggle-bold") => state.bold = checked()?,
-                Some("toggle-italic") => state.italic = checked()?,
-                Some("toggle-week") if checked()? => state.week = true,
-                Some("toggle-day") if checked()? => state.week = false,
-                _ => {}
-            },
+            "Toggle" => {
+                let name = field.ok_or_else(|| input_error("Choose a toggle"))?;
+                state.toggle.change(name, checked()?);
+            }
             "Toolbar" => state.toolbar_bold = checked()?,
             _ => return Err(input_error("Use a valid settings value")),
         }
@@ -613,10 +731,23 @@ fn fields(key: &str) -> &'static [&'static str] {
         "Settings" => &["settings-auto-update", "settings-auto-update-status"],
         "Slider" => sliders::FIELDS,
         "Toggle" => &[
+            "toggle-preview",
+            "toggle-favorite",
+            "toggle-ghost-bell",
+            "toggle-ghost-inbox",
+            "toggle-ghost-check",
+            "toggle-outline-bell",
+            "toggle-outline-inbox",
+            "toggle-outline-check",
             "toggle-day",
             "toggle-week",
+            "toggle-month",
+            "toggle-compact",
+            "toggle-comfortable",
+            "toggle-spacious",
             "toggle-bold",
             "toggle-italic",
+            "toggle-code",
             "toggle-current-period",
             "toggle-current-formatting",
         ],

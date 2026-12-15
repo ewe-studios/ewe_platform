@@ -29,6 +29,7 @@ mod sidebar_review;
 mod stepper_review;
 mod switch_review;
 mod tabs_review;
+mod toggle_review;
 mod tree_review;
 
 use std::sync::Arc;
