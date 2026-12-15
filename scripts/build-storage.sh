@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-storage_root=${EWE_STORAGE_ROOT:-/Volumes/MacSSD}
+source "$(dirname "${BASH_SOURCE[0]}")/sccache-storage.sh"
+
+storage_root=$(ewe_storage_root)
 stores=$storage_root/worktrees
 shared_cache=$storage_root/rust/cache
 max_gb=${EWE_CACHE_MAX_GB:-80}
 force=0
-source "$(dirname "${BASH_SOURCE[0]}")/sccache-storage.sh"
 
 fail() {
   echo "$*" >&2
@@ -15,7 +16,7 @@ fail() {
 
 usage() {
   cat <<'HELP'
-Manage the MacSSD Cargo storage for this repository.
+Manage the shared Cargo storage for this repository.
 
   setup            Prepare this worktree and print its Cargo home.
   status           Show sizes, stale entries and the size limit.
@@ -150,7 +151,7 @@ setup() {
     printf '%s\n' "$common_dir" > "$owner"
   fi
   local install="$shared_cache/ewe-platform-sccache"
-  if [[ $(uname -s) == Darwin && -z ${CI:-}${GITHUB_ACTIONS:-} ]] &&
+  if [[ -z ${CI:-}${GITHUB_ACTIONS:-} ]] &&
       ewe_sccache_install_owned "$install" "$common_dir"; then
     ewe_sccache_home_config "$home" "$install" yes add >&2
   fi
@@ -272,7 +273,7 @@ cargo_checkout() {
 sccache_homes() {
   local action=$1 mode=${2:-} apply=no store worktree live path active
   local install="$shared_cache/ewe-platform-sccache"
-  [[ $(uname -s) == Darwin && -z ${CI:-}${GITHUB_ACTIONS:-} ]] || fail 'Use local macOS for shared sccache.'
+  [[ -z ${CI:-}${GITHUB_ACTIONS:-} ]] || fail 'Use a local shell for shared sccache.'
   case "$mode" in
     --dry-run) ;;
     '') apply=yes ;;
