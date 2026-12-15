@@ -12,6 +12,7 @@ mod dialog_review;
 mod image_review;
 mod input_examples;
 mod input_review;
+mod input_sizes;
 mod message_samples;
 mod owned_outcomes;
 mod sample_outcomes;

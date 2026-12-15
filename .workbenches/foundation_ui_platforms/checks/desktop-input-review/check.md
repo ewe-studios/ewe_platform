@@ -80,3 +80,22 @@ Use `input_examples::suggestion_actions_fit_inside_the_popup_and_accept_pointer_
 7. Click six points inside the left edge of Previous match. Check that the first match is highlighted.
 8. Check that the field still contains `gpu` after each click.
 9. Review the popup border in light and dark captures at both widths.
+
+## Input sizes and field width
+
+Use the [size and width tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/input_sizes.rs).
+Select `input_sizes::` in the desktop test command.
+Use the [default reference](../../design/explorer-review/reference/light/36-input-visual-only.jpg) to compare the field column.
+
+1. Open Input in Local and signed Server modes at 640 by 760 and 1320 by 1000 points.
+2. Enter a message draft and a separate search query.
+3. Select XSmall, Small, Medium and Large in order.
+4. Verify that all 23 measured fields grow at each step. Check that Medium restores the initial heights.
+5. Verify that both drafts stay intact and that no submission occurs.
+6. Reset the example. Check the Medium selection and the initial field heights.
+7. Check that the phone field is centered within one point of the panel center.
+8. Compare both edges of each example row to the phone field. Check that separate action targets fit within that column.
+
+The focused `desktop_headless` test filter is `input_sizes::`.
+Both tests pass on macOS with no failures or ignored cases.
+These checks measure field bounds. They do not compare text alignment or colors.
