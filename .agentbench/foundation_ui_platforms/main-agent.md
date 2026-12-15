@@ -80,3 +80,15 @@ The owner identifies test writing as the issue before the pause. The previous co
 ## 8 · active
 
 Two reviewers check 56 scenarios and the desktop drivers. Issues #2493, #2494 and #2495 track the findings. The first decision concerns complete Select results and independent expectations. Discuss this with the owner before changes. Seven control assignments wait. No desktop case runs.
+
+## 9 · active
+
+The review is complete. The diagnostic run uses unchanged tests and a single test thread. The seven component assignments wait. Select test design still needs owner discussion. No approval for changes.
+
+## 10 · active
+
+The owner puts all existing Explorer tests before component changes. Prepare ten assignments. The current session supports three workers at a time. The owner requests a separate pull request for .agentbench alone. The inventory confirms five Cargo targets and the Apple mobile test target. Only Alert has a dark reference among the seven controls.
+
+## 11 · active
+
+The coordinator verifies 19 manifest entries and all worker record paths. The separate pull request contains only the tools and Foundation workbench records under .agentbench. The test correction plan awaits approval.

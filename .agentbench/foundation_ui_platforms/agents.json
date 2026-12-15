@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 47,
+  "revision": 61,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -293,9 +293,9 @@
       "record": "workers/desktop_baseline.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Run the 112 isolated desktop control cases on Dark Tower in both delivery modes. Report results and failures.",
-      "status": "paused",
-      "revision": 1,
+      "assignment": "Run the unchanged desktop cases serially on Dark Tower for diagnostic evidence only. Keep acceptance decisions open.",
+      "status": "active",
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -374,6 +374,93 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "existing_inventory": {
+      "name": "existing_inventory",
+      "record": "workers/existing_inventory.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inventory all existing Explorer tests and classify acceptance coverage before correction.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/existing_inventory",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "evidence_plan": {
+      "name": "evidence_plan",
+      "record": "workers/evidence_plan.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Check the existing evidence and reference assets for all seven controls before correction.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/evidence_plan",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "bench_check": {
+      "name": "bench_check",
+      "record": "workers/bench_check.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Check the proposed agentbench extraction against master and run isolated tool verification.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/bench_check",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -383,7 +470,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 8,
+    "revision": 11,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -418,10 +505,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 10,
-    "last_event": 3,
-    "reviewed_through": 3,
-    "remaining_work": "blocked",
+    "sequence": 16,
+    "last_event": 6,
+    "reviewed_through": 6,
+    "remaining_work": "ready",
     "events": []
   }
 }

@@ -1,5 +1,24 @@
 # Component explorer screens
 
+## Test correction references
+
+The [test plan](../stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) keeps the existing desktop layout.
+Use the [desktop preview](gallery/desktop-review-proposal.png) to locate each example.
+These light images show the reference examples. They do not prove behavior.
+
+- [03-alert](explorer-review/reference/light/03-alert.jpg)
+- [03-alert-page2](explorer-review/reference/light/03-alert-page2.jpg)
+- [38-kbd](explorer-review/reference/light/38-kbd.jpg)
+- [51-pagination](explorer-review/reference/light/51-pagination.jpg)
+- [56-rating](explorer-review/reference/light/56-rating.jpg)
+- [60-select](explorer-review/reference/light/60-select.jpg)
+- [60-select-page2](explorer-review/reference/light/60-select-page2.jpg)
+- [76-tag](explorer-review/reference/light/76-tag.jpg)
+- [82-tooltip](explorer-review/reference/light/82-tooltip.jpg)
+
+Only [Alert](explorer-review/reference/dark/03-alert.jpg) has a dark reference in this group.
+Keep the six missing dark references open. Do not infer visual results from labels.
+
 ## Interactive gallery proposal
 
 The owner requests a large rounded card for each component. Each card shows a preview, a name and a short description.

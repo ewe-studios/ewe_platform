@@ -157,12 +157,12 @@ Paths start in the ewe-skills package's `skills/` directory.
 Use `letsbegin/guides/interface-acceptance-plan.md` to agree on workloads, performance budgets and evidence.
 Use `letsbegin/guides/acceptance-test-infrastructure.md` to separate scenarios from host operations.
 
-### New acceptance tests from 15 December 2026
+### Existing and new acceptance tests
 
-The owner asks for the specification-by-example writing style for new acceptance tests.
-This instruction concerns how to write the tests. It does not restart the workbench process.
-Use the Rust testing guide for Rust tests. Keep existing tests unchanged for separate review.
-Apply these rules to every new scenario, including additions to existing components.
+The owner puts corrections to all existing Explorer tests before component implementation.
+Use specification by example for existing and new acceptance tests.
+Use the Rust testing guide for Rust tests.
+Review the [correction plan](stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) before changes.
 
 1. Write one short scenario for each observable outcome. Cover unsuccessful actions separately.
 2. Use the [Hello suite](../../backends/foundation_ui_native/tests/acceptance/hello/) as the Rust example for `tests/acceptance/`.

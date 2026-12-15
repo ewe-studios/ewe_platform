@@ -1,9 +1,17 @@
 # Progress
 
+## Correct existing tests first
+
+The owner requests ten assignments for test corrections before component work.
+The [updated plan](stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) awaits approval.
+The inventory includes five Cargo targets and the Apple mobile test target.
+The first Linux run stops at the isolated display check. It gives no component result.
+The next run sets the required marker inside the isolated display.
+
 ## 15 December 2026 — New desktop acceptance tests
 
 Use the [specification-by-example writing rules](WORKBENCH.md#skills) for all new desktop acceptance tests.
-Keep existing tests unchanged until the team finishes the components.
+The correction plan above replaces the earlier instruction to defer existing tests.
 The [Select example](checks/explorer-coverage/02-settings.md#select) requires a visible choice and a separate locked case.
 
 The macOS runner lists 112 tests across seven controls in `controls-spec-native-list-observer.log`.

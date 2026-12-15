@@ -1,5 +1,65 @@
 # Browse individual components and complete stories
 
+## Correct existing tests first
+
+**Status** — The owner sets the order. The revised plan awaits approval.
+This section replaces the earlier order for test and component changes.
+A scenario describes one result a person can observe.
+A driver operates the application and returns observations. A fixture owns the driver and its test data.
+A headless test runs without a visible window.
+
+The diagram shows the order for corrections and implementation.
+
+```mermaid
+flowchart LR
+  A[Map every existing test] --> B[Correct test evidence]
+  B --> C[Check failures and coverage]
+  C --> D{Independent review}
+  D -->|Test gap| B
+  D -->|Tests prove the agreed outcomes| E[Implement missing component behavior]
+  E --> F[Repeat the same checks]
+```
+
+### Ten assignments
+
+Use the existing shared checkout. Run up to three workers together. Give each shared file one editor.
+Use the [reference sheet](../../../design/component-explorer.md#test-correction-references) and the [coverage list](../../../checks/explorer-coverage/README.md).
+The seven control workers own their folders under `tests/acceptance/controls/`.
+The final three workers cover all remaining Explorer tests and shared files.
+
+| Worker | Scope and required evidence |
+| --- | --- |
+| 1. Select | Read every visible result. Check the actual selection, title, summary, disabled state and rejected changes. |
+| 2. Alert | Establish the initial state. Check zero dismissals before the first action. Compare restored spacing with the original. |
+| 3. Tag | Read the full ordered list. Check shapes and styles independently of element names. |
+| 4. Keyboard hints | Check labels, grouping, order and distinct placement. Keep literal labels separate from key combinations. |
+| 5. Pagination | Check the selected page, boundaries, disabled actions and count for each activation. |
+| 6. Rating | Check the selected value, accessible state and count. Keep visual fill evidence separate. |
+| 7. Tooltip | Cover hover, focus, timing and dismissal from the agreed examples. Button replacement alone cannot prove a tooltip. |
+| 8. Earlier acceptance tests | Map every remaining acceptance case, including desktop, browser, Android and Apple mobile tests. Replace custom scenario dispatch with standard registration. |
+| 9. Headless and integration tests | Review every test in both targets. Preserve lower-level contracts. Move user outcomes to shared scenarios without losing coverage. |
+| 10. Shared test support | Own fixtures, drivers, test entry points, build settings and job registration. Run one case per isolated display at a time. |
+
+### Correction and verification
+
+1. Map every existing test to its target, agreed example, expected outcome, host and delivery mode.
+2. Include `acceptance`, `integration`, `desktop_acceptance`, `desktop_headless`, `controls_spec` and the Apple mobile test target.
+3. Keep each old check until its replacement proves the same outcome. Record every retained, moved or replaced case.
+4. Use the [workbench steps](../../../WORKBENCH.md#existing-and-new-acceptance-tests). Compare the Hello and Greeting examples.
+5. Check the starting state in Given. Perform the action once in When. Check each retained observation separately in Then.
+6. Keep expected values in the domain language. Let the driver return typed observations without predicting the result.
+7. Use fresh data for each case. Keep host setup outside scenarios. Never repeat an action during polling.
+8. Check each corrected test against a controlled wrong result. Confirm that the check fails for the intended reason.
+9. Run Local and signed Server cases separately. Compare discovery with the inventory. Report missing hosts and unsupported observations.
+10. Use Dark Tower for Linux and Windows. Use the Mac for Apple tests. Record platform, command, counts, failures and evidence.
+11. Review [job coverage](https://github.com/ewe-studios/ewe_platform/issues/2493), [Select](https://github.com/ewe-studios/ewe_platform/issues/2494) and [Alert and Tag](https://github.com/ewe-studios/ewe_platform/issues/2495).
+12. Require independent review of the complete inventory. Separate setup failures, test defects and genuine product failures.
+13. Keep component work on hold while any test correction remains open. Preserve agreed behavior and report disputed examples.
+14. Freeze the reviewed specifications. Implement each missing behavior against its failing example. Repeat the checks without weakening expectations.
+
+Use the existing desktop design. Keep visual comparisons separate from behavior checks.
+Earlier layout approval does not approve this test revision.
+
 ## Desktop layout proposal for 15 December 2026
 
 The owner puts desktop component behavior first. Defer layout, web, mobile and theme work until the desktop components pass acceptance.
