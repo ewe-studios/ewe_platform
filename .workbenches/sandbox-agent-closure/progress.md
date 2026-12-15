@@ -855,3 +855,6 @@ The image service accepts a complete context once. The original caller can read 
 Hosted checks and production release verification remain open.
 
 Dark Tower passes the [Firecracker boot and both recovery tests](../../specifications/77-foundation-platform-sandbox/progress.md#firecracker-storage-fixture-on-16-december-2026).
+
+The [Linux regression run](../../specifications/77-foundation-platform-sandbox/progress.md#recovery-regression-checks-on-16-december-2026) passes with three focused reruns.
+Windows links the operator test target with the compiler cache enabled.

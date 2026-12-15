@@ -605,7 +605,7 @@ impl RetainedResult {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    fn read(&self, now: Instant, index: usize) -> Option<ExecResultEvent> {
+    fn retained_event(&self, now: Instant, index: usize) -> Option<ExecResultEvent> {
         let mut events = self.events();
         if now >= self.expires_at {
             *events = None;
@@ -938,7 +938,7 @@ impl SessionTable {
                 |(result, ctx, index)| async move {
                     let index = index?;
                     let event = match result.upgrade() {
-                        Some(result) => result.read(ctx.clock().now(), index)?,
+                        Some(result) => result.retained_event(ctx.clock().now(), index)?,
                         None => ExecResultEvent::Expired,
                     };
                     let next = match event {

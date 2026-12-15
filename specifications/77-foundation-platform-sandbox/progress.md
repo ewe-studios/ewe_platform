@@ -2635,3 +2635,11 @@ Both guests stop. This test uses local identities. Hosted Cloudflare acceptance 
 The [linked Firecracker checks](../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md) pass on Dark Tower Linux with Firecracker 1.18.0.
 One command boot and two recovery checks pass. Both published services survive operator termination.
 Stopping one guest releases only its port. [Issue 2553](https://github.com/ewe-studios/ewe_platform/issues/2553) awaits integration.
+
+## Recovery regression checks on 16 December 2026
+
+Dark Tower Linux passes 258 of 261 checks in the first run. The three remaining checks pass separately.
+Two listeners need independent cache paths. The guest check passes after the in-memory lookup changes its name.
+The [blocking call check](https://github.com/ewe-studios/ewe_platform/issues/2555) stays in place.
+Windows compiles and links the operator test target at bbc420010. The compiler cache reports 346 requests and no errors.
+This build does not run the Windows tests.

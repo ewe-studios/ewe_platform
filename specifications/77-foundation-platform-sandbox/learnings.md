@@ -3483,3 +3483,6 @@ An operator-only lookup table loses that binding at restart.
 
 Staging assets before binding the host leaves the cache outside the selected storage pair.
 Use the host's artifact store. Give both recovery processes the same set of private registry, state and cache directories.
+
+The guest lifecycle check looks for the text of a blocking read call.
+Name the in-memory operation for the event it returns. Keep the check for file reads.
