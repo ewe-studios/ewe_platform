@@ -93,6 +93,11 @@ pub async fn cloudflare_with_docker(
             "the selected account differs from the personal identity",
         ));
     }
+    if !valid_token(&request.sandbox_token) {
+        return Err(CloudflareDeploymentError::Input(
+            "the sandbox token must contain visible ASCII characters",
+        ));
+    }
     let name = personal_worker_name(&request.identity);
     let prepared = cloudflare_project_host(engine, http.clone(), account, &name, image).await?;
     if prepared
@@ -109,15 +114,42 @@ pub async fn cloudflare_with_docker(
             "a Worker already occupies the personal deployment name",
         ));
     }
+    let reservation = prepared
+        .api
+        .reserve_personal_worker()
+        .await
+        .map_err(|source| CloudflareDeploymentError::Deploy {
+            worker: name.clone(),
+            source,
+        })?;
+    let api = Arc::new(
+        prepared
+            .api
+            .with_personal_worker(reservation.id().to_owned()),
+    );
     let outcome = cloudflare(
         ctx,
-        prepared.deployment.clone(),
+        prepared.deployment.clone().with_api(api),
         http,
         request,
         &prepared.worker_url,
         limits.clone(),
     )
-    .await?;
+    .await;
+    let outcome = match outcome {
+        Ok(outcome) => outcome,
+        // A readiness failure already carries the deployed Worker.
+        Err(error @ CloudflareDeploymentError::Verify { .. }) => return Err(error),
+        Err(error) => {
+            if let Err(source) = reservation.release_if_empty().await {
+                return Err(CloudflareDeploymentError::Rollback {
+                    error: Box::new(error),
+                    source,
+                });
+            }
+            return Err(error);
+        }
+    };
     prepared
         .wait_for_placement(ctx, &name, outcome, &limits)
         .await

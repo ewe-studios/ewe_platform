@@ -35,3 +35,17 @@ The generator changes only the shared types and Workers output. Its first build 
 ## 7 · verifying
 
 15:08 UTC. The regenerated Cloudflare library and native sandbox library now compile. The sandbox integration test binary is building. The provider test job waits for this build. No provider mutation or changes to storage files.
+
+## 8 · verifying
+
+15:11 UTC. On Apple Silicon macOS the sandbox deployment selection passes 41 tests in 23.96 seconds. The broader selection with the same binary passes all 96 in 23.76 seconds. It covers all seven feature areas. The provider test builds now. Live provider, offsite and published product acceptance remain separate.
+
+## 9 · verifying
+
+15:16 UTC. All 96 sandbox checks pass. The provider regression job has the shared build lock and has reached the regenerated Workers, Access, zones and DNS crates. Waiting for the test binary and provider results.
+
+## 10 · completed
+
+The local #2462 fix and all seven feature selections pass on Apple Silicon macOS. Review 14 files including the untracked worker-create.json overlay, two generated outputs, generated_api.rs and its personal_access module, two provider test modules, native/deploy/{mod,docker}.rs, project_deploy/files/personal.rs, both deployment guides and spec 100 progress and learnings. A successful creation alone permits cleanup by immutable identifier. Lost creation responses require administrator review. No commits or live provider requests. Live acceptance, offsite routing and published release checks remain open.
+
+Evidence: 96 sandbox tests pass in 23.76 seconds including the 41 deploy tests. All 26 container_api tests pass in 71.46 seconds. Four new fixtures cover concurrent 409, rejection, empty reservation cleanup and initial migrations with a same-key retry. Guide example parsing, local links, rustfmt and git diff --check pass. See specifications/100-sandbox-hosts-and-deployment/progress.md and .spec100-{all,regenerated}.log.

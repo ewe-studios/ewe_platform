@@ -1,5 +1,22 @@
 # Design evidence
 
+## Personal Worker creation and recovery for #2462
+
+A project lock covers one local store. Two clients with separate stores can both observe an unused Worker name.
+The [Cloudflare creation example](https://developers.cloudflare.com/terraform/additional-configurations/link-workers/) sends only the Worker name.
+The [pinned provider definition](../../artefacts/cloud_providers/cloudflare/openapi.json) gives `createWorker` conflict status 409 and code 10040 for an occupied name.
+The generated request previously required the identifier and timestamps that Cloudflare assigns.
+The first build compiled the old dependency before the build script regenerated it.
+The next build reads the corrected generated source. Keep both generated files with the correction.
+The [request correction](../../artefacts/cloud_providers/cloudflare/overlays/worker-create.json) separates the request from the Worker response.
+
+An empty Worker may appear in the script list before its first deployment.
+Check the immutable identifier and deployment state before choosing the upload operation.
+The first upload must include the initial Durable Object migrations.
+A project saves its receipt before the first upload. A retry checks the same identifier and name.
+Only a successful creation gives the caller a handle to release a new empty Worker.
+If the creation response is lost, the client has no identifier for safe cleanup. The administrator must check the account.
+
 ## Personal deployment readiness
 
 The first readiness test dropped the request body reader while the client sent its request.

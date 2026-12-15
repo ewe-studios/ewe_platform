@@ -29,3 +29,15 @@ Evidence: target/worker-store-full.log, target/worker-store-entry.log, target/wo
 The pinned linker workaround for issue #2478 now runs in a temporary directory in the Worker target. The launcher uses the Rust toolchain library path and cleans itself after the build. The Worker also verifies the requested object address and saved guest identifier. A bound workload from another project fails before recovery. Added tests for this rejection and a file spanning two storage blocks. The native suite remains queued on the shared target.
 
 Evidence: target/worker-store-pinned.log and target/worker-store-tests.log
+
+## 5 · verifying
+
+All five manifests that depend on foundation_sandbox pass locked offline metadata checks. The pinned Worker link now compiles foundation_sandbox. The native storage tests wait on the shared target for about 19 minutes. No separate target is in use. Formatting, whitespace and fixture syntax checks pass. Next run the local Worker fixture and report the native test result.
+
+Evidence: target/worker-store-metadata.log, target/worker-store-pinned.log and target/worker-store-tests.log
+
+## 6 · verifying
+
+The Mac builds and links the full Worker with the pinned Rust linker. The temporary launcher is gone. The local Miniflare fixture passes token and Access checks, same-name staging, and rejection of cross-project requests. The verified full build passes again. The local Worker module is infrastructure/sandbox_worker/target/worker-store-build. The newest deployment suite binary ends in 9830a88c1bab03a8 and predates the latest tests by 23 seconds. Its test list has no cloudflare::storage cases. Wait for queued Cargo as requested.
+
+Evidence: target/worker-store-pinned.log, target/worker-store-miniflare.log, target/worker-store-verified.log, target/worker-store-tests.log

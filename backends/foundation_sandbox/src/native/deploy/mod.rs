@@ -63,6 +63,14 @@ pub enum CloudflareDeploymentError {
         /// Provider error for the failed step.
         source: DeployError,
     },
+    /// Both the deployment and its reservation cleanup fail.
+    #[display("{error}. Cannot release the Worker reservation ({source})")]
+    Rollback {
+        /// The initial deployment error.
+        error: Box<CloudflareDeploymentError>,
+        /// The cleanup error.
+        source: DeployError,
+    },
     /// The Worker exists. The application has no verified healthy placement.
     #[display("Cloudflare deployment {} exists at {} but its container is not ready", outcome.id, outcome.worker_url)]
     ContainerNotReady {

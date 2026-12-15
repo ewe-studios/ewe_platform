@@ -46,7 +46,7 @@ mod personal_access;
 mod personal_grant;
 mod rollouts;
 #[cfg(feature = "cloudflare_access")]
-pub use personal_access::PersonalAccessApplication;
+pub use personal_access::{PersonalAccessApplication, PersonalWorkerReservation};
 
 /// The generated calls of the Cloudflare API.
 #[derive(Clone)]
@@ -56,6 +56,8 @@ pub struct GeneratedCloudflareApi {
     worker_name: String,
     base_url: String,
     token: Secret,
+    #[cfg(feature = "cloudflare_access")]
+    personal_worker: Option<String>,
     upload_context: Option<Ctx>,
     rollout_timeout: Duration,
     rollout_interval: Duration,
@@ -77,6 +79,8 @@ impl GeneratedCloudflareApi {
             worker_name: worker_name.into(),
             base_url: base_url.into(),
             token,
+            #[cfg(feature = "cloudflare_access")]
+            personal_worker: None,
             upload_context: None,
             rollout_timeout: Duration::from_secs(600),
             rollout_interval: Duration::from_secs(2),
@@ -323,6 +327,33 @@ impl GeneratedCloudflareApi {
         let previous = scripts
             .iter()
             .find(|script| script.id.as_deref() == Some(script_name.as_str()));
+        #[cfg(feature = "cloudflare_access")]
+        let previous = if let Some(expected) = self.personal_worker.as_deref() {
+            if script_name != self.worker_name
+                || previous.is_some_and(|script| script.tag.as_deref() != Some(expected))
+            {
+                return Err(personal_access::identity_error(
+                    "the personal Worker identity changed",
+                ));
+            }
+            if self.personal_worker_deployed(expected).await? {
+                Some(previous.ok_or_else(|| {
+                    personal_access::identity_error("the deployed Worker is missing")
+                })?)
+            } else {
+                // An empty reservation still needs the first upload and its migrations.
+                if previous.is_some_and(|script| {
+                    script.deployment_id.is_some() || script.migration_tag.is_some()
+                }) {
+                    return Err(personal_access::identity_error(
+                        "the reserved Worker already has a deployment",
+                    ));
+                }
+                None
+            }
+        } else {
+            previous
+        };
         let desired_tag = plan.migrations.last().map(|step| step.tag.as_str());
         if previous.is_some_and(|script| script.migration_tag.as_deref() != desired_tag) {
             return Err(DeployError::Conflict {
@@ -376,6 +407,18 @@ impl GeneratedCloudflareApi {
         )
         .await
         .map_err(|error| stage_error("create Worker script", &error))?;
+        #[cfg(feature = "cloudflare_access")]
+        if let Some(expected) = self.personal_worker.as_deref() {
+            if !response.body.success
+                || !response.body.errors.is_empty()
+                || response.body.result.tag.as_deref() != Some(expected)
+                || response.body.result.id.as_deref() != Some(self.worker_name.as_str())
+            {
+                return Err(personal_access::identity_error(
+                    "the uploaded Worker identity changed",
+                ));
+            }
+        }
         if let Some(id) = response.body.result.deployment_id {
             return Ok(StagedWorker::FirstDeployment(DeploymentId::new(id)));
         }

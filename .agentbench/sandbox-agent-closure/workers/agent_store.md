@@ -23,3 +23,19 @@ The sandbox Worker check for wasm32-unknown-unknown passes with locked offline d
 ## 4 · verifying
 
 The native build now runs. I stop my queued duplicate Worker check. Worker storage owns the final integrated Worker check after the separate ResumeSignal change. The first locked Worker check passed at 14:59 UTC.
+
+## 5 · verifying
+
+Native agent check passes on macOS with multi and agent-storage. The integrated Worker check also passes after the shared fixes. The native test binary and the local Worker bundle both compile the agent crate. The local storage fixture will use a mock model and block external requests.
+
+Evidence: See .agentbench/sandbox-agent-closure/agent_store-check.log and target/worker-store-full.log.
+
+## 6 · verifying
+
+The first local Miniflare run rejects a valid indexed insert. The cursor reports two writes for one inserted row. I change the adapter to reject zero writes and verify the exact binding after both inserts. The new tests/agent_storage_worker.mjs checks initial creation, restart, wrong principal and reopening with no external provider. I requested a linked rebuild from worker_store. Native tests still compile.
+
+## 7 · verifying
+
+All five agent storage tests pass on macOS. The linked native library includes the index write count correction. Test coverage includes disk restart with four identities, stale keys, exchanged and missing bindings, incomplete initialization and foreign session data. The local Worker fixture still needs the corrected linked module.
+
+Evidence: cargo test --locked --offline -p foundation_ai_agentrpc --no-default-features --features multi,agent-storage --test agent_storage_tests. See .agentbench/sandbox-agent-closure/agent_store-test.log.

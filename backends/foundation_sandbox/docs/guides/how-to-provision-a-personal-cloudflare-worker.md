@@ -28,7 +28,7 @@ worker_upload = "build/worker-upload.bin"
 
 [plan]
 routes = []
-secrets = []
+secrets = [{ name = "SANDBOX_TOKEN", source = "worker_secret" }]
 
 [plan.worker]
 name = "my-project"
@@ -89,8 +89,25 @@ Add `--login-timeout SECONDS` to change the wait. The value must be from 1 to 36
 The email seeds the initial exact allow policy.
 The versioned identity contains the account identifier, normalized owner email, and plane name, in that order.
 Repeat the command from the same project to reuse the recorded deployment.
+Access mode removes the token reference before it reads secrets.
 Change who can connect in the Cloudflare Access dashboard.
 Redeploy preserves the dashboard policy.
+
+### Recover after a creation conflict
+
+The client reserves the Worker name before it publishes an image or script.
+If two independent clients request the same plane, only one can reserve the name.
+The other client stops. It cannot replace the first client's Worker.
+
+On the original client, repeat the same project command after an interrupted upload.
+Keep the project records. They bind the owner and account to the immutable Worker identifier.
+If the receipt write fails, the client tries to release only its new, empty Worker.
+If the creation reply is lost, check the selected account with its administrator.
+Do not remove a Worker based on its name alone.
+Use the [registration steps](how-to-deploy-a-remote-workload.md) to connect another client to the verified deployment.
+
+The [macOS checks](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#concurrent-personal-creation-for-2462) exercise this conflict with a local provider fixture.
+Live creation and recovery still need verification on an approved account.
 
 ## Give another user access
 

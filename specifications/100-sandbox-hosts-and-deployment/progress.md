@@ -1,5 +1,38 @@
 # Progress
 
+## Concurrent personal creation for #2462
+
+The [original story](../../.workbenches/sandbox-agent-closure/stories/04-deploy-to-a-named-host/STORY.md) records implementation approval on 9 December 2026.
+The direct and project commands reserve the Worker before an image push or a script upload.
+The project records the Worker identifier before the first upload. A retry checks the stored identity.
+A failed receipt write or direct deployment triggers a check of the new Worker before cleanup.
+The client keeps a deployed Worker. It refuses cleanup if the identifier or name changes.
+
+[Project provisioning and recovery](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict)
+and [direct deployment](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) describe the operator steps.
+On Apple Silicon macOS, the sandbox deployment selection passes all 41 tests in 23.96 seconds.
+The wider selection passes 96 tests in 23.76 seconds with the same binary. It includes the first 41 tests.
+It covers target selection, registration, named routing, project deployment, cloud identity, presets, and address reporting.
+The checks use local fixtures. They do not establish offsite reachability, published package availability, or live Cloudflare acceptance.
+
+```sh
+mise exec -- cargo test --locked -j 2 --profile uat -p foundation_sandbox --no-default-features \
+  --features "testing operator-cli" --test mod -- --test-threads=1 \
+  deploy:: personal cli::entry::cloudflare host_client:: address_reporter:: preset:: \
+  cli::entry::create_target cli::entry::named_create cli::entry::hosts_add cli::entry::ewe_sandbox_displays
+```
+
+The local Cloudflare provider suite passes all 26 tests in 71.46 seconds on the same Mac.
+Two clients submit the same name. The fixture returns one success and one conflict.
+The client rejects a different identifier or name. Only the empty reservation receives a delete request.
+The first upload includes the migration. The next upload reuses the Worker without repeating the migration.
+A changed Worker tag stops the next upload. No check uses a live provider account.
+
+```sh
+mise exec -- cargo test --locked -j 2 --profile uat -p foundation_deployment_cloudflare \
+  --no-default-features --features "zones cloudflare_access" --test container_api -- --test-threads=1
+```
+
 ## Personal deployment checks for #2462
 
 Direct creation now requires the owner email. A command can override the configured account.
@@ -11,7 +44,7 @@ The [deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-depl
 On Apple Silicon macOS, all 39 deployment tests pass in 21.90 seconds with the authentication changes from `5e810cc12`.
 The wrong owner produces zero list requests. The correct identity produces one.
 The demonstration script passes syntax and offline name checks. No live resources were created.
-The earlier occupied-name check cannot prevent simultaneous creation. Keep #2462 open for that race and live acceptance.
+The earlier occupied-name check could not prevent simultaneous creation. The reservation checks above cover that race locally. Live acceptance remains open.
 
 ```sh
 mise exec -- cargo test --locked -j 2 --profile uat -p foundation_sandbox --no-default-features --features "testing operator-cli" --test mod deploy:: -- --test-threads=1

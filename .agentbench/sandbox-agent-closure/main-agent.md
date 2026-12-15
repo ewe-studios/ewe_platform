@@ -106,3 +106,11 @@ Both new native storage checks pass. The existing Apple Silicon restart fixture 
 ## 24 · active
 
 Both final image disconnect cases pass on Apple Silicon. The wider run passes 98 cases before reducing the timeout fixture size. Dark Tower passes 15 release tests. Earlier images require the older input format. They cannot prove the current release. Keep the signed guest proof open.
+
+## 25 · active
+
+Dark Tower shares one disk between root and home. Sandbox builds account for 886.45 gigabytes in the initial physical scan. An external cleanup lowers usage to 54 percent. The diagnostic worker removes nothing. Preserve active builds and bound Windows disks. The full Worker now links. Storage integration tests continue.
+
+## 26 · active
+
+The provider reserves a new personal Worker before upload and rejects a concurrent creator. The 96 sandbox checks include 41 deployment checks. All 26 provider checks pass on Apple Silicon. A lost creation response needs administrator review. Live acceptance remains open.

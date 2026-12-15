@@ -53,6 +53,9 @@ ewe_sandbox deploy cloudflare --name ewe-python-project --email alice@example.co
 ```
 
 The deployment command publishes the prepared container and records its base and approved commands.
+The command reserves the Worker name before the upload. A competing creation stops before it publishes an image or script.
+After a failure, the command checks its new Worker by identifier and releases it only if it has no deployment.
+If the name is occupied, check the account with its administrator. Do not delete a Worker by name.
 The creation email binds the owner to the plane. The command verifies that identity through the bearer control plane.
 Set `CLOUDFLARE_ACCOUNT_ID` for the deployment account. Use `--account-id ID` to override it for this creation.
 Use the returned address and the private bearer file for direct commands.

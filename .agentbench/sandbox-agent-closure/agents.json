@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 158,
+  "revision": 174,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -667,9 +667,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own specification 100 through closure. Implement approved fixes for concurrent personal deployment and owner isolation under 2462. Run regression tests and update specification 100.",
-      "status": "verifying",
-      "revision": 7,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 10,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -697,7 +697,7 @@
       "role": "worker",
       "assignment": "Integrate paired native control-plane storage",
       "status": "verifying",
-      "revision": 3,
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -726,7 +726,7 @@
       "role": "worker",
       "assignment": "Integrate Cloudflare Worker paired storage",
       "status": "verifying",
-      "revision": 4,
+      "revision": 6,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -755,7 +755,7 @@
       "role": "worker",
       "assignment": "Implement paired storage for the agent service",
       "status": "verifying",
-      "revision": 4,
+      "revision": 7,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -842,9 +842,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Measure the full Dark Tower home filesystem and identify the largest space consumers",
-      "status": "active",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 6,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -878,9 +878,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 57,
-    "last_event": 25,
-    "reviewed_through": 25,
+    "sequence": 59,
+    "last_event": 27,
+    "reviewed_through": 27,
     "remaining_work": "ready",
     "events": []
   },
@@ -891,7 +891,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 24,
+    "revision": 26,
     "resume_required": true,
     "pending": false,
     "history": [
