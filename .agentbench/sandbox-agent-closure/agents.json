@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 16,
+  "revision": 17,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -93,8 +93,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Complete the version 6 preset catalog producer for #2076 and verify release inputs without publishing.",
-      "status": "active",
-      "revision": 1,
+      "status": "waiting",
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [
