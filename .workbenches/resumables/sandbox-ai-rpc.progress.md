@@ -1,8 +1,9 @@
 # Sandbox, artificial intelligence (AI) and agent remote procedure call (RPC) backlog
 
-15 December 2026 · Shared branch `integration/sandbox-agent-closure` · [Pull request #2492](https://github.com/ewe-studios/ewe_platform/pull/2492)
+15 December 2026 · Local branch `sandbox-workstream` · [Pull request #2492](https://github.com/ewe-studios/ewe_platform/pull/2492)
 
 Use `$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream` for all Sandbox worker tasks.
+The local branch tracks `origin/integration/sandbox-agent-closure`.
 The [current assignments](../../.agentbench/sandbox-agent-closure/agents.json) take precedence over old worktree names and issue owners below.
 The queue and counts are a snapshot from the earlier handoff. Check GitHub for current issue states.
 
@@ -27,6 +28,8 @@ Verify the Kiri context before launch. Avoid Docker writes while Dark Tower root
 
 ```sh
 cd "$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream"
+test "$(git branch --show-current)" = sandbox-workstream || exit 1
+test "$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}')" = origin/integration/sandbox-agent-closure || exit 1
 git fetch origin master integration/sandbox-agent-closure
 git show origin/integration/sandbox-agent-closure:.workbenches/resumables/sandbox-ai-rpc.progress.md
 ```
@@ -115,11 +118,12 @@ Worker records and previous workbenches retain detailed evidence. Their old tota
 Read the [closure workbench](../sandbox-agent-closure/WORKBENCH.md), its goal and story records, and the relevant feature plan before work.
 
 Load the project `AGENTS.md` before running tasks. If the worktree has no shared guide, read `$HOME/Dev/ewe_platform/.agents/AGENTS.md`. Use this tracked handoff path.
-The coordinator keeps the live session in the main checkout. Workers use only the shared checkout below.
+The coordinator and workers share the linked checkout below.
 
 ```sh
 cd "$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream"
-test "$(git branch --show-current)" = integration/sandbox-agent-closure
+test "$(git branch --show-current)" = sandbox-workstream || exit 1
+test "$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}')" = origin/integration/sandbox-agent-closure || exit 1
 handoff=.workbenches/resumables/sandbox-ai-rpc.progress.md
 git status --short --branch
 git diff -- "$handoff"
@@ -139,13 +143,14 @@ git diff "origin/$branch" -- "$handoff"
 ```
 
 A difference is expected when someone has local notes. Inspect both versions and preserve unique changes.
-Use the current branch for every handoff. Do not switch branches or start another checkout.
-The coordinator confirms approvals and assigns separate files. Only `storage_owner` writes to the shared branch.
+Use local branch `sandbox-workstream` for every handoff. Do not switch branches or start another checkout.
+The coordinator confirms approvals and assigns separate files. Only `storage_owner` pushes to `origin/integration/sandbox-agent-closure`.
 A listed role is an assignment and may have no running command or session.
 After an interruption, check the local status, remote revision, job state, and the last worker receipt.
 Ask each current worker for the exact source, tests, proof location, blocker, and next action.
 Collect the reports before restarting any command or assigning the same work.
-Use a fast-forward push to the shared branch. Verify the remote revision, pull request scope, and relevant checks.
+Push with `git push origin HEAD:refs/heads/integration/sandbox-agent-closure`.
+Verify the remote revision, pull request scope, and relevant checks.
 For a main checkout refresh, the owner can stage the remote text separately and combine it with the local file.
 A remote read or background check does not authorize changing the main checkout or merging.
 
@@ -290,7 +295,7 @@ The coordinator assigns work to the named worker. The host worker integrates rev
 ## Completion rules
 
 - Work only in the assigned worktree. Keep the main checkout free of worker edits.
-- Keep all handoffs on `integration/sandbox-agent-closure`. Never push directly to master.
+- Keep all handoffs on local branch `sandbox-workstream`. Deliver to `origin/integration/sandbox-agent-closure`.
 - Submit verified changes through #2492. Wait for owner approval before any merge.
 
 - Check high severity issues first within each related group. Use the current worker queues after the verified #1637 fix.

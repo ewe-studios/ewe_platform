@@ -2,10 +2,12 @@
 
 This workbench continues the closure work from specifications 77, 83, and 92.
 
-All Sandbox workers share `.worktrees/sandbox-workstream` on `integration/sandbox-agent-closure`.
+All Sandbox workers share `.worktrees/sandbox-workstream` on local branch `sandbox-workstream`.
+The local branch tracks `origin/integration/sandbox-agent-closure`.
 Use [pull request #2492](https://github.com/ewe-studios/ewe_platform/pull/2492) for delivery.
 Read the [assignment register](../../.agentbench/sandbox-agent-closure/agents.json) and [restart instructions](../resumables/sandbox-ai-rpc.progress.md#restart-the-coordinator).
 Coordinate file ownership before editing. Only `storage_owner` commits and pushes.
+Push with `git push origin HEAD:refs/heads/integration/sandbox-agent-closure`.
 
 | Item | Outcome | Next decision |
 | --- | --- | --- |

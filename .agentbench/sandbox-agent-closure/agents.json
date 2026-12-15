@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 49,
+  "revision": 63,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -10,18 +10,45 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own integration, shared files, commits and pushes. Verify each handoff before releasing separate files for parallel edits.",
-      "status": "active",
-      "revision": 6,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 7,
+      "resume_required": false,
       "pending": false,
-      "history": [],
+      "history": [
+        {
+          "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
+          "harness": "codex",
+          "agent_id": "01a27939-38e0-7a73-bf04-3eb8660947f9",
+          "resume_id": null
+        },
+        {
+          "session_id": "01a279fd-63b1-7d11-89f0-cbd4f41f26b0",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        },
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
       "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
-      "branch": "integration/sandbox-agent-closure",
-      "agent_id": "01a27939-38e0-7a73-bf04-3eb8660947f9",
+      "branch": "sandbox-workstream",
+      "agent_id": "/root/storage_owner",
       "resume_id": null,
-      "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
-      "harness": "codex"
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": ".worktrees/sandbox-workstream",
+        "branch": "integration/sandbox-agent-closure",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream"
     },
     "agent_specs": {
       "name": "agent_specs",
@@ -34,13 +61,21 @@
       "resume_required": false,
       "pending": false,
       "history": [],
-      "worktree": ".worktrees/sandbox-workstream",
+      "worktree": null,
       "worktree_owned": false,
-      "branch": "integration/sandbox-agent-closure",
+      "branch": null,
       "agent_id": "01a26f59-5ec6-74e1-a070-743721b95aef",
       "resume_id": null,
       "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
-      "harness": "codex"
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": ".worktrees/sandbox-workstream",
+        "branch": "integration/sandbox-agent-closure",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": null,
+      "worktree_name": "Unassigned"
     },
     "tower_checks": {
       "name": "tower_checks",
@@ -53,13 +88,21 @@
       "resume_required": false,
       "pending": false,
       "history": [],
-      "worktree": ".worktrees/sandbox-workstream",
+      "worktree": null,
       "worktree_owned": false,
-      "branch": "integration/sandbox-agent-closure",
+      "branch": null,
       "agent_id": "01a26f57-5e61-7713-b57b-3305927f8f99",
       "resume_id": null,
       "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
-      "harness": "codex"
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": ".worktrees/sandbox-workstream",
+        "branch": "integration/sandbox-agent-closure",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": null,
+      "worktree_name": "Unassigned"
     },
     "auth_adoption": {
       "name": "auth_adoption",
@@ -79,13 +122,21 @@
           "resume_id": null
         }
       ],
-      "worktree": ".worktrees/sandbox-workstream",
+      "worktree": null,
       "worktree_owned": false,
-      "branch": "integration/sandbox-agent-closure",
+      "branch": null,
       "agent_id": "01a2799f-dd31-7943-a6bf-43fe9e982870",
       "resume_id": "01a2799f-dd31-7943-a6bf-43fe9e982870",
       "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
-      "harness": "codex"
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": ".worktrees/sandbox-workstream",
+        "branch": "integration/sandbox-agent-closure",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": null,
+      "worktree_name": "Unassigned"
     },
     "preset_catalog": {
       "name": "preset_catalog",
@@ -103,16 +154,36 @@
           "harness": "codex",
           "agent_id": null,
           "resume_id": null
+        },
+        {
+          "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
+          "harness": "codex",
+          "agent_id": "01a279a0-32f9-7062-95bc-fa06070ba862",
+          "resume_id": "01a279a0-32f9-7062-95bc-fa06070ba862"
+        },
+        {
+          "session_id": "01a279fd-63b1-7d11-89f0-cbd4f41f26b0",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
         }
       ],
-      "worktree": ".worktrees/sandbox-workstream",
+      "worktree": null,
       "worktree_owned": false,
-      "branch": "integration/sandbox-agent-closure",
-      "agent_id": "01a279a0-32f9-7062-95bc-fa06070ba862",
-      "resume_id": "01a279a0-32f9-7062-95bc-fa06070ba862",
-      "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
+      "branch": null,
+      "agent_id": null,
+      "resume_id": null,
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
       "harness": "codex",
-      "blocker": "At 1a8476910 no release run supplies matching artifacts. At c857fd780 the 22 Rust checks and 51 Python checks pass."
+      "blocker": "At 1a8476910 no release run supplies matching artifacts. At c857fd780 the 22 Rust checks and 51 Python checks pass.",
+      "unverified_worktree": {
+        "worktree": ".worktrees/sandbox-workstream",
+        "branch": "integration/sandbox-agent-closure",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": null,
+      "worktree_name": "Unassigned"
     },
     "docs_merge": {
       "name": "docs_merge",
@@ -132,12 +203,107 @@
           "resume_id": null
         }
       ],
-      "worktree": ".worktrees/sandbox-workstream",
+      "worktree": null,
       "worktree_owned": false,
-      "branch": "fix/2465-docs-reconcile",
+      "branch": null,
       "agent_id": "01a279ae-0dfb-7983-9abc-3a115ce32215",
       "resume_id": null,
       "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
+      "harness": "codex",
+      "unverified_worktree": {
+        "worktree": ".worktrees/sandbox-workstream",
+        "branch": "fix/2465-docs-reconcile",
+        "worktree_owned": false
+      },
+      "worktree_history": [],
+      "worktree_path": null,
+      "worktree_name": "Unassigned"
+    },
+    "agentbench_check": {
+      "name": "agentbench_check",
+      "record": "workers/agentbench_check.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify the installed agentbench files and the scope for the separate pull request.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/agentbench_check",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "tower_cleanup": {
+      "name": "tower_cleanup",
+      "record": "workers/tower_cleanup.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Continue project artifact cleanup on Dark Tower. Protect active jobs, shared caches, sources and unique evidence.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/tower_cleanup",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "publication": {
+      "name": "publication",
+      "record": "workers/publication.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Publish the reviewed recovery changes and extract only .agentbench into a separate pull request to master.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": "/root/publication",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
       "harness": "codex"
     }
   },
@@ -153,9 +319,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 11,
-    "last_event": 5,
-    "reviewed_through": 5,
+    "sequence": 19,
+    "last_event": 7,
+    "reviewed_through": 7,
     "remaining_work": "ready",
     "events": []
   },
@@ -166,16 +332,33 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 8,
+    "revision": 11,
     "resume_required": true,
     "pending": false,
-    "history": [],
-    "worktree": null,
+    "history": [
+      {
+        "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
+        "harness": "codex",
+        "agent_id": null,
+        "resume_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32"
+      },
+      {
+        "session_id": "01a279fd-63b1-7d11-89f0-cbd4f41f26b0",
+        "harness": "codex",
+        "agent_id": null,
+        "resume_id": "01a279fd-63b1-7d11-89f0-cbd4f41f26b0"
+      }
+    ],
+    "worktree": ".worktrees/sandbox-workstream",
     "worktree_owned": false,
-    "branch": "master",
+    "branch": "sandbox-workstream",
     "agent_id": null,
-    "resume_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
-    "session_id": "01a26f56-58cd-7a60-9da0-a6b81c1edc32",
-    "harness": "codex"
+    "resume_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+    "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+    "harness": "codex",
+    "session_ended": false,
+    "worktree_history": [],
+    "worktree_path": ".worktrees/sandbox-workstream",
+    "worktree_name": "sandbox-workstream"
   }
 }

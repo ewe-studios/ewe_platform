@@ -11,6 +11,7 @@ import tempfile
 
 import registry
 import reminders
+import routing
 
 EVENTS = ("SessionStart", "UserPromptSubmit", "SubagentStart", "PostToolUse",
           "SubagentStop", "Stop", "PreCompact", "PostCompact", "SessionEnd")
@@ -72,17 +73,17 @@ def _validate(hooks: dict) -> None:
                         raise ValueError(f"Missing command for {event}.")
 
 
-def _ensure(groups: list[dict], command: str) -> list[dict]:
+def _ensure(groups: list[dict], command: str, previous: str = "") -> list[dict]:
     """Keep one unconditional command and preserve other handlers in place."""
     result = []
     found = False
     for group in groups:
         handlers = []
         for handler in group["hooks"]:
-            if handler.get("command") != command or handler["type"] != "command":
+            if handler.get("command") not in (command, previous) or handler["type"] != "command":
                 handlers.append(handler)
             elif not found and group.get("matcher") in (None, "", "*"):
-                managed = handler.copy()
+                managed = dict(handler, command=command)
                 for key in ("async", "asyncRewake", "once", "if"):
                     if managed.get(key):
                         del managed[key]
@@ -103,14 +104,17 @@ def _merge(path: Path, product: str, writing_only: bool) -> bytes:
         raise ValueError(f"Invalid settings in {path}")
     hooks = settings.setdefault("hooks", {})
     _validate(hooks)
-    command = ('python3 -B "$(git rev-parse --show-toplevel)/.agentbench/tools/letsagent.py" '
+    previous = ('python3 -B "$(git rev-parse --show-toplevel)/.agentbench/tools/letsagent.py" '
                f'hook --harness {product}')
+    command = ('hook="$(git rev-parse --git-common-dir)/letsagent-hook.py"; '
+               "[ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; "
+               f'python3 -B "$hook" hook --harness {product}')
     updated = hooks.copy()
     prompt = "UserPromptSubmit"
     updated[prompt] = _ensure(hooks.get(prompt, []), WRITING_COMMAND)
     if not writing_only:
         for event in EVENTS:
-            updated[event] = _ensure(updated.get(event, []), command)
+            updated[event] = _ensure(updated.get(event, []), command, previous)
     settings["hooks"] = updated
     content = json.dumps(settings, indent=2, ensure_ascii=False, allow_nan=False)
     if original is not None and updated == hooks:
@@ -138,7 +142,7 @@ def _runtime(root: Path) -> dict[Path, bytes]:
     scripts = Path(__file__).resolve().parent
     package = scripts.parent if scripts.name == "scripts" else scripts
     sources = {name: scripts / name for name in (
-        "letsagent.py", "registry.py", "delivery.py", "hooks.py", "reminders.py", "scheduler.py", "events.py", "adoption.py")}
+        "letsagent.py", "registry.py", "delivery.py", "hooks.py", "reminders.py", "scheduler.py", "events.py", "adoption.py", "routing.py", "dispatcher.py")}
     for guide in ("main-agent", "worker-agent", "state-writer"):
         sources[f"agents/{guide}.md"] = package / "agents" / f"{guide}.md"
     sources["templates/checkpoint.md"] = package / "templates/checkpoint.md"
@@ -160,12 +164,20 @@ def _runtime(root: Path) -> dict[Path, bytes]:
             if previous.get(name) != hashlib.sha256(path.read_bytes()).hexdigest():
                 raise ValueError(f"Preserve the local change before updating {path}")
     files[marker] = (json.dumps(hashes, sort_keys=True, indent=2) + "\n").encode()
+    dispatcher = _checked(routing.common(root), "letsagent-hook.py")
+    source = files[marker.parent / "dispatcher.py"]
+    if dispatcher.exists() and dispatcher.read_bytes() != source:
+        if previous.get("dispatcher.py") != hashlib.sha256(dispatcher.read_bytes()).hexdigest():
+            raise ValueError("Review the local hook dispatcher before replacing it.")
+    files[dispatcher] = source
     return files
 
 
 def install(root: Path, *, writing_only: bool = False) -> dict:
     """Validate both configurations and all destinations before the first write."""
     root = root.resolve()
+    if not writing_only:
+        registry.worktree_path(root)
     configs = {}
     for product, relative in SETTINGS.items():
         path = _checked(root, relative)
@@ -180,20 +192,7 @@ def _context(event: str, text: str) -> dict:
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
 
 
-def _bench(root: Path, product: str, session: str) -> str | None:
-    matches = []
-    for path in (root / ".agentbench").glob("*/agents.json"):
-        data = registry.load(root, path.parent.name)
-        main = data["main_agent"]
-        if (main["harness"] == product and main["session_id"] == session
-                and data["status"] not in {"stopped", "destroyed"}):
-            matches.append(path.parent.name)
-    if len(matches) > 1:
-        raise ValueError("More than one workbench uses this session. Resume one with a distinct session.")
-    return matches[0] if matches else None
-
-
-def _worker(root: Path, data: dict, payload: dict) -> dict | None:
+def _worker(root: Path, data: dict, payload: dict, caller: Path) -> dict | None:
     identifier = payload.get("agent_id")
     workers = data["agents"]
     if identifier is not None and not isinstance(identifier, str):
@@ -205,6 +204,8 @@ def _worker(root: Path, data: dict, payload: dict) -> dict | None:
     current = data["main_agent"]["session_id"]
     for agent in workers.values():
         if agent["agent_id"] == identifier and agent["session_id"] == current:
+            if caller != root and registry.worker_checkout(root, agent) != caller:
+                raise ValueError("The event came from another worker checkout.")
             return agent
     if any(old["agent_id"] == identifier and old["harness"] == data["main_agent"]["harness"]
            for agent in workers.values() for old in agent["history"]):
@@ -221,11 +222,15 @@ def _worker(root: Path, data: dict, payload: dict) -> dict | None:
         waiting = [a for a in waiting if (a["role"] == "state-writer") == writer_type]
     if len(waiting) == 1:
         target = waiting[0]
+        assigned = registry.worker_checkout(root, target)
+        if assigned and caller != root and caller != assigned:
+            raise ValueError("The launch differs from the reserved worker checkout.")
         return registry.register(root, data, target["name"], identifier,
-                                 parent=target["parent"], role=target["role"])
+                                 parent=target["parent"], role=target["role"],
+                                 worktree=str(assigned or caller), own_worktree=target.get("worktree_owned", False))
     name = "worker-" + hashlib.sha256(identifier.encode()).hexdigest()[:16]
     role = "state-writer" if writer_type else "worker"
-    return registry.register(root, data, name, identifier, role=role)
+    return registry.register(root, data, name, identifier, role=role, worktree=str(caller))
 
 
 def _maintenance(payload: dict) -> bool:
@@ -239,11 +244,11 @@ def _maintenance(payload: dict) -> bool:
                 ".agentbench/" in str(fields.get("file_path", "")))
 
 
-def _handle(root: Path, data: dict, payload: dict) -> dict:
+def _handle(root: Path, data: dict, payload: dict, caller: Path) -> dict:
     event = payload["hook_event_name"]
     new_worker = event == "SubagentStart" and not any(
         a["agent_id"] == payload.get("agent_id") for a in data["agents"].values())
-    agent = _worker(root, data, payload)
+    agent = _worker(root, data, payload, caller)
     if not agent or agent["status"] == "completed":
         return {}
     writer = agent["role"] == "state-writer"
@@ -251,8 +256,10 @@ def _handle(root: Path, data: dict, payload: dict) -> dict:
         data["main_agent"]["pending"] = True
         agent["pending"] = True
     role = "worker-agent" if agent["role"] == "worker" else agent["role"]
-    record = f".agentbench/{data['workbench']}/{agent['record']}"
-    base = (f"python3 -B .agentbench/tools/letsagent.py checkpoint --workbench {data['workbench']} "
+    directory = root / ".agentbench" if agent["role"] != registry.MAIN else Path(".agentbench")
+    record = directory / data["workbench"] / agent["record"]
+    script = shlex.quote(str(directory / "tools" / "letsagent.py"))
+    base = (f"python3 -B {script} checkpoint --workbench {data['workbench']} "
             f"--session {shlex.quote(data['main_agent']['session_id'])}")
     command = f"{base} --name {agent['name']}"
     review = (f"Check {record}. If decisions, assignments, results or next actions change, "
@@ -262,7 +269,7 @@ def _handle(root: Path, data: dict, payload: dict) -> dict:
         return _context(event, f"Read .agentbench/tools/agents/main-agent.md and {record}. "
                         "Resume this workbench before changing assignments.")
     if event in ("SessionStart", "SubagentStart"):
-        text = f"Read .agentbench/tools/agents/{role}.md and {record}. "
+        text = f"Read {directory}/tools/agents/{role}.md and {record}. "
         if writer:
             parent = registry.member(data, agent["parent"])
             return _context(event, text + f"Use {base} --name {parent['name']} --writer {agent['name']} "
@@ -302,8 +309,8 @@ def hook(root: Path, args) -> dict:
             and re.search(r"\b(?:letsagent|letsbegin|lets-begin)[ /]+overtake\b", prompt)):
         return _context("UserPromptSubmit", f"Use letsagent overtake in the verified target conversation. "
                         f"This {args.harness} session is {session}. Check identity and ownership before setup.")
-    name = _bench(root, args.harness, session)
-    if not name:
+    owner = routing.locate(root, session, harness=args.harness)
+    if not owner:
         if payload["hook_event_name"] == "SessionStart" and not payload.get("agent_id"):
             return _context("SessionStart", f"Session {session}. For letsagent work, read "
                             ".agentbench/tools/agents/main-agent.md. Ask which workbench to begin "
@@ -312,11 +319,24 @@ def hook(root: Path, args) -> dict:
                 re.search(r"\bletsagent[ /]", str(payload.get("prompt", "")))):
             return _context("UserPromptSubmit", f"Use session {session}. Ask for the workbench if unclear.")
         return {}
+    caller = root
+    root, name = owner
+    if payload.get("cwd"):
+        if not isinstance(payload["cwd"], str) or not Path(payload["cwd"]).is_absolute():
+            raise ValueError("Use an absolute hook working directory.")
+        source = routing.checkout(Path(payload["cwd"]))
+        if source != caller:
+            if caller != root or routing.common(source) != routing.common(root):
+                raise ValueError("The event belongs to another checkout.")
+            caller = source
+    if caller != root and not payload.get("agent_id"):
+        raise ValueError("Only the main checkout can deliver main-session events.")
     with registry.edit(root, name) as data:
+        routing.verify(root, data)
         if (data["main_agent"]["session_id"] != session or data["main_agent"]["harness"] != args.harness
                 or data["status"] in registry.CLOSED):
             return {}
-        result = _handle(root, data, payload)
+        result = _handle(root, data, payload, caller)
         event = payload["hook_event_name"]
         main = not payload.get("agent_id")
         if event == "SubagentStart" or (main and event in (*reminders.MAIN_HOOKS, "SessionEnd")):

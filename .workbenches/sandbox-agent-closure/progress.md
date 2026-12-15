@@ -2,8 +2,9 @@
 
 ## Current delivery on 15 December 2026
 
-All Sandbox workers use `.worktrees/sandbox-workstream` on `integration/sandbox-agent-closure` for [#2492](https://github.com/ewe-studios/ewe_platform/pull/2492).
-The integration owner publishes verified changes from this checkout.
+All Sandbox workers use `.worktrees/sandbox-workstream` on local branch `sandbox-workstream`.
+The branch tracks `origin/integration/sandbox-agent-closure` for [pull request #2492](https://github.com/ewe-studios/ewe_platform/pull/2492).
+The integration owner publishes verified changes with `git push origin HEAD:refs/heads/integration/sandbox-agent-closure`.
 The [assignment register](../../.agentbench/sandbox-agent-closure/agents.json) supersedes the historical worktree tables.
 The authentication update at `5e810cc12` and nested lock corrections at `a10e1050b` pass 17 locked metadata checks.
 The [personal deployment checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462) pass all 39 tests on macOS.

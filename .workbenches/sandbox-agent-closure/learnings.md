@@ -1,5 +1,12 @@
 # Verification findings
 
+## Sandbox checkout and delivery on 15 December 2026
+
+Local branch `sandbox-workstream` matches the checkout directory name.
+Its upstream, `origin/integration/sandbox-agent-closure`, provides the head branch for [pull request #2492](https://github.com/ewe-studios/ewe_platform/pull/2492).
+The restart check verifies both names.
+Use `git push origin HEAD:refs/heads/integration/sandbox-agent-closure` to select the pull request branch explicitly.
+
 ## Task 06 preset archives for #2076
 
 The pattern `agent-rpc-*.tar.gz` also selects `agent-rpc-worker.tar.gz`.
