@@ -43,7 +43,7 @@ Both parts belong to the same verified identity.
 The generic contract lives in `foundation_storage`.
 Its core remains independent of concrete storage backends.
 It defines provider and paired-store contracts, not host lifecycle operations.
-Exact Rust method signatures remain open.
+[Task 07 proposes Rust signatures](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#proposed-rust-contract) for review. They remain open.
 
 The client and control plane use the same provider contract.
 They open separate data stores for their roles.

@@ -1,5 +1,21 @@
 # Progress
 
+## Deployment storage contract review (2026-12-15)
+
+[Task 07](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#proposed-rust-contract) proposes an asynchronous provider and a paired store.
+The storage worker owns wrapper issue #2465 and separate Worker read issue #2474.
+The owner has not approved implementation of these proposals. The agent service key remains open.
+
+On Apple Silicon macOS at `cb2efad8a`, all 15 existing native blob contract tests pass.
+The command uses the assigned target and shared compiler cache.
+
+```sh
+mise exec -- cargo test --locked -p foundation_db --profile uat --no-default-features --features r2 --test blob_contract_tests -j 3
+```
+
+These tests exercise concrete stores. They do not prove wrapper dispatch or peak memory use.
+The local Worker baseline is in progress.
+
 ## Remove obsolete personal plane keys (2026-12-15)
 
 The owner removes migration and compatibility from the Cloudflare identity plan.

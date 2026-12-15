@@ -2,7 +2,7 @@
 
 The owner assigns the storage worker to `foundation_storage` and [issue #2465](https://github.com/ewe-studios/ewe_platform/issues/2465) in `foundation_db`.
 This brief proposes checks for [Story 04](../../stories/04-deploy-to-a-named-host/STORY.md#deployment-storage-isolation) and [the storage plan](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md).
-Implementation needs explicit owner approval. Exact Rust signatures and the agent service key remain open.
+Implementation needs explicit owner approval. The proposed signatures need review. The agent service key remains open.
 
 ## Terms
 
@@ -23,9 +23,44 @@ Implementation needs explicit owner approval. Exact Rust signatures and the agen
    Each host manager selects staging or streaming and owns order, recovery and cleanup.
    Keep credentials in the existing scoped credential store. Keep discovery free of secrets.
 
+## Proposed Rust contract
+
+Use static dispatch. The compiler chooses each implementation from the provider type.
+A service adapter implements both traits with its own verified key and repository.
+Each provider instance has one configured role and storage root. Its caller supplies only the verified key.
+
+```rust
+use core::future::Future;
+use foundation_vfs::AsyncVfsFileSystem;
+
+pub trait DeploymentStore {
+    type Key: Eq;
+    type Repository;
+    type Files: AsyncVfsFileSystem;
+
+    fn key(&self) -> &Self::Key;
+    fn repository(&self) -> &Self::Repository;
+    fn files(&self) -> &Self::Files;
+}
+
+pub trait DeploymentStoreProvider {
+    type Key: Eq;
+    type Store: DeploymentStore<Key = Self::Key>;
+    type Error;
+
+    fn open(&self, key: Self::Key) -> impl Future<Output = Result<Self::Store, Self::Error>>;
+}
+```
+
+The associated type enforces a common key type. It cannot prove that the two handles belong to the same identity.
+The adapter must check both bindings against the requested value before returning either handle.
+Keep constructors private to the adapter. Return a typed error on mismatch and release each opened handle.
+The manager resolves aliases and verifies authority first. It supplies separate providers for client and control-plane data.
+Do not impose thread transfer on every future. Require `Send` at boundaries that move work between threads.
+
 ## Database checks for #2465
 
-Line references use revision `79da028b1` under `backends/foundation_db/src`.
+Line references use revision `cb2efad8a` under `backends/foundation_db/src`.
 The wrapper in `storage_provider.rs:791–884` forwards only put, get, delete and existence checks.
 Check all six omissions against `core/storage_provider.rs:481–575`.
 
@@ -44,9 +79,54 @@ Worker R2 implements multipart upload and the last four methods in `wasm/wasm_st
 It inherits the whole-object read. A range call also collects its requested range.
 Require separate bounded read evidence before selecting Worker R2 for streamed downloads.
 
+### Implementation order after approval
+
+1. **Wrapper only, #2465.** Select the inner `&dyn BlobStore` exhaustively for each enabled variant.
+   Forward the six omitted calls once, with unchanged arguments, streams, errors and results.
+   Keep the existing whole-object operations. Do not collect, retry or emulate a missing operation in the wrapper.
+   Use the existing `test-hooks` feature for a recording backend. Exercise the same forwarding methods as production.
+   Accept an injected `R2Store` for the native loopback fixture. The current bucket constructor uses provider settings from the environment.
+2. **Backend checks.** Run the direct and wrapped tests below. Treat a default implementation as its documented behavior.
+   Exclude adapters without bounded operations from streaming selection. Reject an unsupported selection before consuming input.
+   Keep an unsupported listing error distinct from a successful empty listing.
+3. **Worker reads, [#2474](https://github.com/ewe-studios/ewe_platform/issues/2474).** Test this capability independently of wrapper dispatch.
+   Add a typed body getter to `src/wasm/bindgen/cf/r2.rs`. Current whole and range reads call `array_buffer` at lines 116 and 189 of `r2_wasm.rs`.
+   Evaluate `foundation_netio::wasm::client::stream::WasmByteStream` with `wasm-fetch` and its `read_wake_source`.
+   The database currently links NetIO only on native targets. Verify the Worker dependency graph before adopting it.
+   The reader limits queued chunks and can limit total body size. Neither limit proves a bound on each incoming chunk.
+   Enforce configured byte limits before copying host data. Cancel the reader on drop. Preserve asynchronous wakeups.
+   The core `JsReadableStreamIterator::with_capacity` also limits slots only. Never spin on its waiting result.
+4. **Pairing.** Add the contract and a common isolation suite. Apply the suite to each service adapter before manager integration.
+   Select Worker downloads for streaming only after their own proof passes.
+
+### Limits of delegation
+
+| Backend | Overrides at the reviewed revision |
+| --- | --- |
+| Native R2 | All six methods. Its blob listing gathers and sorts keys before returning them. Test body bounds separately. |
+| Worker R2 | Five methods. Multipart upload ignores declared length. Conditional writes check and then write without an atomic guarantee. |
+| Memory and file stores (`Memory`, `JsonFile`) | Entity tags, conditional writes and listing. Stream and range defaults still read or collect whole objects. |
+| Native D1 | Listing only. |
+| `MemoryJson`, `Turso`, `Libsql`, `D1Wasm`, `KVWasm` | None of the six. Delegation alone cannot add bounded body support. |
+
+The host manager must verify length and digest before activation. Do not assume that every backend verifies length.
+
+### Test targets
+
+- In `backends/foundation_db/tests/blob_contract_tests.rs`, keep the five checks for each of `memory_contract`, `file_contract` and `r2_contract`.
+  They use concrete backends. The existing `blob_put_streams_without_buffering` checks three pulls after completion and the final object.
+  Add `provider_forwards_blob_operations`, `provider_put_progresses_before_end` and `provider_get_progresses_before_end`.
+  For native R2, reuse `mock_blob_store` with `R2Store::new_blob_with_base_url`.
+  Signal receipt before the mock collects the request. Delay the final response chunk until the caller acknowledges the first chunk.
+- In `backends/foundation_db/integration/wasm_cf/tests/wasm_cf.rs`, retain `r2_blob_contract`, `r2_conditional_put_and_etag` and `r2_put_blob_stream_uploads_twenty_mib_in_parts`.
+  The multipart fixture counts four completed parts and reads back the whole body. It does not test a stream download.
+  Exercise `StorageBackend::R2Wasm` through the wrapper. Test upload progress separately from `worker_r2_read_stays_bounded`.
+  Use a stalled body source for the read. Fail on any whole-object or unbounded range conversion.
+  Select a configured transfer limit below the test object size. Check every byte and release the reader after cancellation.
+  For multipart uploads, check the configured part size and the maximum source chunk separately.
+
 ## Proposed acceptance checks
 
-Extend `backends/foundation_db/tests/blob_contract_tests.rs`. Counting all chunks after completion cannot detect eager collection.
 Register public tests in each affected crate's `tests/` tree.
 Use the Mac for macOS, Dark Tower for Linux and Windows, and a local Worker fixture for Worker bindings.
 
@@ -62,6 +142,8 @@ Use the Mac for macOS, Dark Tower for Linux and Windows, and a local Worker fixt
   Compare Alice and Bob in account A on plane `dev`, Alice in account B and Alice on plane `prod`.
   Change one pair. Verify all other records and files remain unchanged.
   Check separate client and control-plane stores and separate service stores.
+  Inject a matching repository and a different identity’s filesystem. Repeat with the identities reversed.
+  Expect a typed error, no returned handles and no record or file changes.
 - **Rejection.** Reject missing, ambiguous, mismatched and obsolete identities before data access.
   Require the current account, normalized owner email and plane name in token and Access modes.
   Resolve only verified current aliases. Test zero old path probes, credential access and outgoing commands on rejection.
@@ -70,5 +152,6 @@ Use the Mac for macOS, Dark Tower for Linux and Windows, and a local Worker fixt
   Reject traversal and caller-selected roots. Force either half to fail opening.
   Return no pair and never try a default or different store.
 - **Restart.** Recreate both managers independently. Resolve the saved alias to the same verified identity.
-  Verify each side recovers only its own records and files. Preserve distinct guest identifiers within one plane.
+  Revoke one binding and retry after restart. Expect no access through cached handles.
+  For valid bindings, verify each side recovers only its own records and files. Preserve distinct guest identifiers within one plane.
   At deployment, reject an interrupted or corrupt transfer before activation. Verify the host manager's cleanup.

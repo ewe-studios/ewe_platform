@@ -3,6 +3,9 @@
 ## Deployment storage architecture (2026-12-15)
 
 Issue #2465 identifies wrapper defaults that collect uploads and read whole objects. Check each transfer direction separately.
+Native R2 overrides all six omitted methods. Worker R2 inherits the whole-object read.
+[Issue #2474](https://github.com/ewe-studios/ewe_platform/issues/2474) tracks that separate Worker limitation.
+A count of completed chunks cannot show when the first chunk arrives. Hold the tail until the receiver confirms progress.
 [Storage task and proposed checks](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md)
 
 The verified deployment identity must select both its record repository and virtual filesystem.
