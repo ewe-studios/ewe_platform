@@ -759,6 +759,8 @@ fn render<const SERVER: bool>(
                 labels.map(Into::into),
             )
             .render(3, false);
+            let rate = sample_actions::with_class(rate, "explorer-wrapping-row");
+            let disabled = sample_actions::with_class(disabled, "explorer-wrapping-row");
             foundation_ui_runtime::html! { <Stack>{rate}{disabled}</Stack> }
         }
         "Speech" => Speech::new("speech-sample", "Speech input", action.clone(), action)

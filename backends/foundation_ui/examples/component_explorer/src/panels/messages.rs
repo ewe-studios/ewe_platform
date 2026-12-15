@@ -21,7 +21,7 @@ use foundation_ui_runtime::{
         typed_action_reference, RenderPlatform,
     },
 };
-use foundation_ui_wire::MountSurface;
+use foundation_ui_wire::{MountSurface, Platform};
 
 use crate::document::{input_error, with_state, Document};
 
@@ -366,11 +366,19 @@ fn diff<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     foundation_ui_runtime::html! { <Stack>{changes}{unchanged}</Stack> }
 }
 
-fn editor_diff<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+fn editor_diff<const SERVER: bool>(state: &State, ctx: &Ctx, desktop_detail: bool) -> Html {
     let original = (1..=20).map(|n| format!("Original sample line {n}"));
     let modified = (1..=20).map(|n| format!("Modified sample line {n}"));
-    let rows =
-        EditorDiff::new("editor-diff-revision", original, modified).render_scroll(state.gutters);
+    let revisions = EditorDiff::new("editor-diff-revision", original, modified);
+    let rows = if desktop_detail {
+        revisions.render_labeled_scroll(
+            state.gutters,
+            foundation_i18n::text!(ctx, "Original"),
+            foundation_i18n::text!(ctx, "Modified"),
+        )
+    } else {
+        revisions.render_scroll(state.gutters)
+    };
     let gutters = control::<SERVER>(
         "EditorDiff",
         "gutters",
@@ -479,8 +487,8 @@ fn message_scroller<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
 fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
-    _: MountSurface,
-    _: Site,
+    surface: MountSurface,
+    site: Site,
     key: &'static str,
 ) -> Html {
     let state = &document.panel_state.messages;
@@ -489,7 +497,15 @@ fn render<const SERVER: bool>(
         "Bubble" => bubble::<SERVER>(state, ctx),
         "Clipboard" => clipboard::<SERVER>(state, ctx),
         "Diff" => diff::<SERVER>(state, ctx),
-        "EditorDiff" => editor_diff::<SERVER>(state, ctx),
+        "EditorDiff" => editor_diff::<SERVER>(
+            state,
+            ctx,
+            surface == MountSurface::Native
+                && ctx
+                    .get::<Platform>()
+                    .is_some_and(|platform| *platform == Platform::Desktop)
+                && matches!(site, Site::Detail),
+        ),
         "Editor" => editor::<SERVER>(state, ctx),
         "Message" => message::<SERVER>(state, ctx),
         "MessageScroller" => message_scroller::<SERVER>(state, ctx),

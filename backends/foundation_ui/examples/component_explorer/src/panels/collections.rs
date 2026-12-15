@@ -556,6 +556,8 @@ fn pagination<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         row_action::<SERVER>(),
         false,
     );
+    let available = sample_actions::with_class(available, "explorer-wrapping-row");
+    let unavailable = sample_actions::with_class(unavailable, "explorer-wrapping-row");
     let number = page.current() + 1;
     let summary = foundation_i18n::text!(ctx, "Page {number} of 50", number = number);
     foundation_ui_runtime::html! {

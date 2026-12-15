@@ -277,7 +277,7 @@ fn screen<const SERVER: bool>(
             <NavigationTitle class="explorer-story-screen-title">Workspace</NavigationTitle>
             <Scroll>
                 <Stack align="start" padding="20" spacing="18">
-                    <Button id="show-catalog" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
+                    <Button id="show-catalog" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
                     <SheetTitle>{title}</SheetTitle>
                     {tabs}{menu}
                     <Stack id={NOTES_PANEL} hidden={hidden_notes}><Text>My notes</Text>{notes}</Stack>

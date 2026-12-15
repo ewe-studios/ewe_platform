@@ -196,7 +196,7 @@ fn screen<const SERVER: bool>(state: &Document, visuals: Visuals, ctx: &Ctx) -> 
             <NavigationTitle class="explorer-story-screen-title">Visual information</NavigationTitle>
             <Scroll>
                 <Stack align="start" padding="20" spacing="14">
-                    <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
+                    <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
                     <SheetTitle>{title}</SheetTitle>
                     <Text id={POSITION}>{position}</Text>
                     <Text id={DESCRIPTION}>{label}</Text>

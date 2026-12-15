@@ -596,7 +596,9 @@ async fn native_server_updates_keep_the_file_list_and_document_scope() {
 // WHAT: Open all 28 actions and return to the same catalog section after each case.
 #[valtron_test]
 async fn server_stories_open_all_twenty_eight_signed_case_routes() {
-    use super::story_catalog::{expect_card_inventory, visible_cards, CASE_GROUPS};
+    use super::story_catalog::{
+        expect_card_inventory, expect_story_return, visible_cards, CASE_GROUPS,
+    };
 
     let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
     let mut view = RefStore::new();
@@ -613,6 +615,7 @@ async fn server_stories_open_all_twenty_eight_signed_case_routes() {
                 visible_cards(&view).is_empty(),
                 "Leave the catalog for {case}"
             );
+            expect_story_return(&view, case);
             let restored = named_action(&server, &view, "show-catalog").await;
             assert!(view.receive(&restored), "Return from {case}");
             assert_eq!(named(&view, "catalog-stories")["props"]["CHECKED"], "true");

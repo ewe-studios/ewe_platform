@@ -23,6 +23,21 @@ fr = "Scénarios"
 ja = "シナリオ"
 ar = "القصص"
 
+["Back to stories"]
+fr = "Retour aux scénarios"
+ja = "シナリオに戻る"
+ar = "العودة إلى القصص"
+
+[Original]
+fr = "Original"
+ja = "元の内容"
+ar = "الأصل"
+
+[Modified]
+fr = "Modifié"
+ja = "変更後"
+ar = "المعدّل"
+
 ["Find in this section"]
 fr = "Rechercher dans cette section"
 ja = "このセクション内を検索"

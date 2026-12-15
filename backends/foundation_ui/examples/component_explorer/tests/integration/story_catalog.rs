@@ -104,6 +104,16 @@ pub(super) fn expect_card_inventory(store: &RefStore) {
     }
 }
 
+pub(super) fn expect_story_return(store: &RefStore, case: &str) {
+    // The updated list starts in French so a file update can preserve that language.
+    let label = if case == "updated-list" {
+        "Retour aux scénarios"
+    } else {
+        "Back to stories"
+    };
+    assert_eq!(named(store, "show-catalog")["text"], label, "{case}");
+}
+
 async fn search(core: &NativeCore, store: &mut RefStore, value: &str) {
     let control = named(store, "story-search");
     let mut input = EventInput::receiving_view();
@@ -144,6 +154,7 @@ async fn local_stories_open_all_twenty_eight_case_routes() {
         for case in cases {
             tap(&core, &mut store, case).await;
             assert!(visible_cards(&store).is_empty(), "Open {case}");
+            expect_story_return(&store, case);
             tap(&core, &mut store, "show-catalog").await;
             assert_eq!(named(&store, "catalog-stories")["props"]["CHECKED"], "true");
             assert!(visible_cards(&store).contains(*case), "Return to {case}");

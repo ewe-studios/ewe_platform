@@ -131,7 +131,11 @@ fn activate<const SERVER: bool, T>(
         if owns_save || owns_finish {
             let render_ctx = render_context(ctx, document);
             let mut sample = match site {
-                Site::Detail => render::<SERVER>(&document.panel_state.button, render_ctx.inner()),
+                Site::Detail => {
+                    let panel = super::by_key("Button")
+                        .ok_or_else(|| input_error("The Button sample is unavailable"))?;
+                    crate::catalog::detail_sample::<SERVER>(panel, document, &render_ctx)
+                }
                 Site::Preview => {
                     preview::<SERVER>(&document.panel_state.button, render_ctx.inner())
                 }

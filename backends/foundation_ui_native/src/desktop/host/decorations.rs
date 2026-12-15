@@ -30,12 +30,8 @@ pub(super) fn badge(
                 element(indicator, surface, viewport, direction, cx),
             )
         });
-    let layer = div().absolute().top_0();
-    let layer = match direction {
-        DesktopDirection::LeftToRight => layer.right_0(),
-        DesktopDirection::RightToLeft => layer.left_0(),
-    };
-    view.relative()
+    let view = view
+        .relative()
         .flex()
         .self_start()
         .children(node.text().map(str::to_owned))
@@ -43,8 +39,28 @@ pub(super) fn badge(
             contents
                 .iter()
                 .filter_map(|child| element(child, surface, viewport, direction, cx)),
-        )
-        .children(indicator.map(|indicator| layer.child(indicator)))
+        );
+    if node
+        .children()
+        .last()
+        .is_some_and(|child| has_class(child, "badge-icon"))
+    {
+        let row = match direction {
+            DesktopDirection::LeftToRight => view.flex_row(),
+            DesktopDirection::RightToLeft => view.flex_row_reverse(),
+        };
+        return row
+            .items_center()
+            .gap_1()
+            .children(indicator)
+            .into_any_element();
+    }
+    let layer = div().absolute().top_0();
+    let layer = match direction {
+        DesktopDirection::LeftToRight => layer.right_0(),
+        DesktopDirection::RightToLeft => layer.left_0(),
+    };
+    view.children(indicator.map(|indicator| layer.child(indicator)))
         .into_any_element()
 }
 

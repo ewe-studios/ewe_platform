@@ -1,6 +1,6 @@
 # Explorer desktop capture review
 
-[Open the comparison index](overview.html) · [Compare dark captures](overview.html#dark) · [Image checksums](images.tsv)
+[Open the comparison index](overview.html) · [Compare dark captures](overview.html#dark) · [Image checksums](images.tsv) · [Desktop corrections](corrections-2026-12-15/README.md)
 
 Open the local Hypertext Markup Language (HTML) file in a browser to compare captures. Search by component name, then select a thumbnail to open the original image. The index uses files in this directory and needs no server.
 
@@ -10,13 +10,13 @@ Open the local Hypertext Markup Language (HTML) file in a browser to compare cap
 | --- | --- | --- |
 | [GPUI Kit light reference](reference/light/) | 84 panel captures and 41 continuation pages | [Reference revision](https://github.com/longbridge/gpui-kit/tree/18cbaf6b64be0cc9d06115526bec6abb172bd21d). Three panels marked visual only require a build with debug assertions off in GPUI. See [issue 2441](https://github.com/ewe-studios/ewe_platform/issues/2441). |
 | [GPUI Kit dark reference](reference/dark/) | 12 panel captures and one open Dialog state | Same reference revision. |
-| [Current Foundation light](foundation/) | 84 components and 28 workflows at each of two widths, plus alternate states and galleries | [Detail shell verification](../../checks/desktop-detail-shell/progress.md#verification). |
-| [Current Foundation dark](overview.html#dark) | 13 representative captures at each of two widths | Same Foundation capture binary as the light set. |
+| [Compact baseline light](foundation/) | 84 components and 28 workflows at each of two widths, plus alternate states and galleries | [Detail shell verification](../../checks/desktop-detail-shell/progress.md#verification). |
+| [Compact baseline dark](overview.html#dark) | 13 representative captures at each of two widths | Same Foundation capture binary as the light set. |
 | [Plan baselines](baseline/) | Prior Foundation Calendar at both widths and the original reference captures used in the plan | [Approved Explorer task brief](../../stories/04-navigate/plans/01-outcome-explorer.md). |
 
-The current Foundation captures use simulated desktop windows and the macOS Metal renderer. The 1320 × 1000 and 640 × 760 dimensions are logical points, with two pixels per point.
+The compact baseline Foundation captures use simulated desktop windows and the macOS Metal renderer. The 1320 × 1000 and 640 × 760 dimensions are logical points, with two pixels per point.
 
-## Findings from the current Foundation capture
+## Findings from the compact baseline
 
 - The compact shell keeps the heading fixed and opens Input with its selected rail row visible.
 - Calendar shows three inline reference examples and the travel example below. [Month and year navigation parity remains open](https://github.com/ewe-studios/ewe_platform/issues/2435).

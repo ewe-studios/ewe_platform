@@ -422,3 +422,59 @@ async fn media_samples_fit_their_native_roles_and_story_layout() {
         assert!(desktop.resolved_image_path("visual-image").is_some());
     }
 }
+
+// A buyer sees the same allowed range before and after opening the form.
+#[valtron_test]
+async fn story_review_quantity_cards_match_the_form_and_accepted_limits() {
+    for server in [false, true] {
+        let mut desktop = explorer(server).await;
+        assert!(desktop.enter_named("catalog-stories"));
+        for (key, quantity) in [
+            ("quantity-range", "2000"),
+            ("quantity-correction", "1"),
+            ("quantity-trailing-text", "11"),
+        ] {
+            let hint = desktop.named_text(&format!("story-quantity-hint-{key}"));
+            assert_eq!(
+                hint.as_deref(),
+                Some("Enter a quantity from 1 to 2000."),
+                "{key}"
+            );
+            assert!(desktop.enter_named(key));
+            assert_eq!(desktop.named_text("quantity-feedback"), hint);
+            type_into(&mut desktop, "order-quantity", quantity);
+            assert_eq!(
+                desktop.named_text("order-receipt"),
+                Some(format!("Order quantity: {quantity}"))
+            );
+            assert!(desktop.enter_named("show-catalog"));
+            assert_eq!(desktop.focused_name().as_deref(), Some(key));
+        }
+    }
+}
+
+// A language change updates the return label without changing its destination.
+#[valtron_test]
+async fn story_review_return_label_tracks_the_language_and_restores_focus() {
+    for server in [false, true] {
+        let mut desktop = explorer(server).await;
+        assert!(desktop.enter_named("catalog-stories"));
+        assert!(desktop.enter_named("focused-command"));
+        for (locale, label) in [
+            ("language-fr", "Retour aux scénarios"),
+            ("language-ja", "シナリオに戻る"),
+            ("language-ar", "العودة إلى القصص"),
+            ("language-en", "Back to stories"),
+        ] {
+            assert!(desktop.invoke_named(locale));
+            assert_eq!(
+                desktop.named_text("show-catalog").as_deref(),
+                Some(label),
+                "{locale}"
+            );
+        }
+        assert!(desktop.enter_named("show-catalog"));
+        assert_eq!(desktop.focused_name().as_deref(), Some("focused-command"));
+        assert!(desktop.named_bounds("story-search").is_some());
+    }
+}

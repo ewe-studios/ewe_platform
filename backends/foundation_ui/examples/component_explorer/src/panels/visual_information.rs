@@ -333,8 +333,8 @@ fn badge<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
             BadgeContent::Dot,
         );
         let pin = Badge::new("badge-pinned", "Pinned").render(
-            foundation_ui_runtime::html! { <Text>Document</Text> },
-            BadgeContent::Icon(glyph("badge-pin", false)),
+            foundation_ui_runtime::html! { <Text id="badge-document">Document</Text> },
+            BadgeContent::Icon(pin_glyph()),
         );
         foundation_ui_runtime::html! { <Stack axis="horizontal" spacing="12">{dot}{pin}</Stack> }
     });
@@ -554,6 +554,27 @@ fn descriptions<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> H
         )
     });
     foundation_ui_runtime::html! { <Stack spacing="8">{sample}<Stack axis="horizontal" spacing="8">{vertical}{bordered}</Stack></Stack> }
+}
+
+fn pin_glyph() -> Html {
+    Icon::new("badge-pin", "")
+        .render_inline(vec![DrawingMark {
+            name: "pin".into(),
+            color: 0xFFFF_FFFF,
+            stroke_width: 0.09,
+            commands: vec![
+                DrawingCommand::Move([0.37, 0.18]),
+                DrawingCommand::Line([0.76, 0.54]),
+                DrawingCommand::Line([0.57, 0.62]),
+                DrawingCommand::Line([0.43, 0.76]),
+                DrawingCommand::Line([0.22, 0.55]),
+                DrawingCommand::Line([0.36, 0.41]),
+                DrawingCommand::Line([0.37, 0.18]),
+                DrawingCommand::Move([0.43, 0.60]),
+                DrawingCommand::Line([0.18, 0.86]),
+            ],
+        }])
+        .expect("Use a finite badge pin")
 }
 
 fn glyph(name: &'static str, alternate: bool) -> Html {

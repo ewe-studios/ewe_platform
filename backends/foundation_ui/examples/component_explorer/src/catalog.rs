@@ -774,7 +774,7 @@ fn panel_content<const SERVER: bool>(
     foundation_ui_runtime::html! { <Stack id="panel-content" class="explorer-detail-sample">{content}</Stack> }
 }
 
-fn detail_sample<const SERVER: bool>(
+pub(super) fn detail_sample<const SERVER: bool>(
     panel: &panels::Panel,
     state: &Document,
     render: &Context,

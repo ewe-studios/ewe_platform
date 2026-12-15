@@ -130,7 +130,7 @@ fn screen<const SERVER: bool>(state: &Document, settings: &Settings, render: &Co
             <NavigationTitle class="explorer-case-heading">Settings</NavigationTitle>
             <Scroll class="explorer-results">
                 <Stack class="explorer-detail" align="start">
-                    <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
+                    <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
                     <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
                     <Stack class="explorer-detail-sample explorer-case-fields" align="start">
                         <Stack axis="horizontal" align="center" spacing="10">{label}{product}</Stack>

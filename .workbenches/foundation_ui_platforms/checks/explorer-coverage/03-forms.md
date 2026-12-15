@@ -18,19 +18,25 @@ Existing evidence is available in the [family headless checks](../../../../backe
 
 Catalog outcome. Select a day in the next visible month → it is selected. Click a disabled day → selection stays.
 
-**Verified local evidence.** A valid March date stays selected after a blocked date click. See the [existing calendar outcome test](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L315).
-**Confirmed gap.** The current detail has two months and a fixed excluded date. The reference shows standalone one-month and three-month examples and repeats disabled weekdays.
+**Verified on 15 December 2026.** The compact Calendar detail shows three independent reference examples above the two-month travel example.
+The [signed desktop revision](https://github.com/ewe-studios/ewe_platform/commit/428342b6c0b55fe3a073c70ad04f61d7e0e057c5) passes 67 headless and 44 integration tests on macOS with zero ignored.
+The [Calendar record](../explorer-calendar/progress.md#inline-layout) identifies the Local and signed Server results.
+The latest [recurring-date test](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L831) also passes the Friday to Monday and Monday to Friday keyboard checks in both modes.
 
-- [ ] **Single month** (Confirmed gap). Select a valid date in a standalone one-month calendar. Verify selection and arrow-key navigation. [calendar_story.rs:66](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L66-L69)
-- [ ] **Multiple months** (Confirmed gap). Reach the third month through horizontal scrolling. Select one date and keep only one date selected. [calendar_story.rs:72](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L72-L80)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+See the [wide light capture](../../design/explorer-review/foundation/1320x1000-light/components/Calendar.png), [narrow light capture](../../design/explorer-review/foundation/640x760-light/components/Calendar.png), [wide dark capture](../../design/explorer-review/foundation/1320x1000-dark/components/Calendar.png), and [narrow dark capture](../../design/explorer-review/foundation/640x760-dark/components/Calendar.png).
+The [three-month and disabled-date view](../../design/explorer-review/foundation/1320x1000-light/components/Calendar-scrolled.png) and [end of the narrow page](../../design/explorer-review/foundation/640x760-light/components/Calendar-end.png) show the lower examples.
+The capture files are in [signed commit 26a1836ea](https://github.com/ewe-studios/ewe_platform/commit/26a1836ea578c2a58eb937a88e35802fd7984798).
+
+- [x] **Single month** (Verified local evidence). Select a valid date in a standalone one-month calendar. Verify selection, reset, focus and Back. [Passing single-month test](https://github.com/ewe-studios/ewe_platform/blob/428342b6c0b55fe3a073c70ad04f61d7e0e057c5/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L717-L747). [calendar_story.rs:66](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L66-L69)
+- [x] **Multiple months** (Verified local evidence). Reach the third month through horizontal scrolling. Select one date. Verify independent selection, reset and wheel axes. [Passing three-month test](https://github.com/ewe-studios/ewe_platform/blob/428342b6c0b55fe3a073c70ad04f61d7e0e057c5/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L750-L828). [calendar_story.rs:72](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L72-L80)
+  - [x] **Three-month configuration.** The configured count maps to February, March and April. The [layout test](https://github.com/ewe-studios/ewe_platform/blob/428342b6c0b55fe3a073c70ad04f61d7e0e057c5/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L670-L714) checks both viewports.
     - `number_of_months(3)`. [calendar_story.rs:78](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L78)
-- [ ] **Disabled dates** (Confirmed gap). Try the recurring disabled weekdays 0, 3, and 6 by pointer and keyboard. Keep the accepted date unchanged. [calendar_story.rs:83](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L83-L86)
-  - [ ] Try each configured recurring rule independently. Verify the same weekday stays disabled in another week and an adjacent allowed date works. [calendar_story.rs:44](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L44)
+- [x] **Disabled dates** (Verified local evidence). Test recurring disabled Sundays, Wednesdays, and Saturdays by pointer and keyboard. Keep the accepted date unchanged. [Passing recurring-date test](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L831). [calendar_story.rs:83](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L83-L86)
+  - [x] Try each configured recurring rule independently. The test rejects all three weekdays in two weeks. Arrow input skips Wednesday and both weekend days. [calendar_story.rs:44](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L44)
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
+- [ ] **Panel-level audit.** Previous and next month, month selection, and year selection remain open. See [issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435).
 
-- [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
+- [ ] Verify the matching gallery preview and detail states in Local and signed Server modes. The inline tests verify the detail. Use the [finish rule](README.md#finish-rule).
 
 ### ColorPicker
 

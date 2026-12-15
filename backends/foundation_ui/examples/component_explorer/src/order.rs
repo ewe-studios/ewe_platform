@@ -80,6 +80,17 @@ impl Order {
         }
     }
 
+    fn quantity_hint(&self, ctx: &Ctx) -> Cow<'static, str> {
+        let min = *self.allowed.start();
+        let max = *self.allowed.end();
+        foundation_i18n::text!(
+            ctx,
+            "Enter a quantity from {min} to {max}.",
+            min = min,
+            max = max
+        )
+    }
+
     fn set_quantity(&mut self, locale: Locale, draft: &str) {
         draft.clone_into(&mut self.quantity);
         let format = match locale {
@@ -112,12 +123,7 @@ fn feedback(order: &Order, ctx: &Ctx) -> Html {
                 max = max
             )
         }
-        None => foundation_i18n::text!(
-            ctx,
-            "Enter a quantity from {min} to {max}.",
-            min = min,
-            max = max
-        ),
+        None => order.quantity_hint(ctx),
     };
     let receipt = order.accepted.map_or_else(
         || foundation_i18n::text!(ctx, "No order submitted"),
@@ -164,7 +170,7 @@ fn screen<const SERVER: bool>(document: &Document, order: &Order, view: &Context
             <NavigationTitle class="explorer-case-heading">Order form</NavigationTitle>
             <Scroll class="explorer-results">
                 <Stack id="quantity-form" class="explorer-detail" align="start">
-                    <Button id="show-catalog" class="explorer-detail-back" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
+                    <Button id="show-catalog" class="explorer-detail-back" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
                     <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
                     <Stack class="explorer-detail-sample explorer-case-fields" align="start">
                         <Text class="explorer-detail-label">{customer_label}</Text>
@@ -312,7 +318,7 @@ pub(super) fn preview(case: OrderCase, ctx: &Ctx) -> Html {
         _ => "4 units",
     };
     let label = foundation_i18n::text!(ctx, "Order quantity");
-    let range = foundation_i18n::text!(ctx, "Enter 1 to 10 units");
+    let range = Order::new(case).quantity_hint(ctx);
     let mut draft = foundation_ui::components::TextInput::new(
         format!("story-quantity-{}", case.name),
         label.clone(),
@@ -325,7 +331,7 @@ pub(super) fn preview(case: OrderCase, ctx: &Ctx) -> Html {
         <Stack align="start" spacing="6">
             <Text>{label}</Text>
             {draft}
-            <Text class="explorer-story-preview-hint">{range}</Text>
+            <Text id={format!("story-quantity-hint-{}", case.name)} class="explorer-story-preview-hint">{range}</Text>
         </Stack>
     }
 }

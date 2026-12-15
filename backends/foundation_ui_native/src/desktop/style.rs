@@ -150,6 +150,7 @@ pub(super) fn apply<E: Styled>(
                     element.absolute().opacity(0.0).w(px(1.0)).h(px(1.0))
                 }
                 "fill-width" if value == "true" => element.w_full(),
+                "flex-wrap" if value == "wrap" => element.flex_wrap(),
                 "fill-height" if value == "true" => element.h_full(),
                 "text-align" if value == "center" => element.text_center(),
                 "width-share" if viewport.width >= MEDIUM_WIDTH => match value.parse::<f32>() {
@@ -181,6 +182,7 @@ pub(super) fn apply<E: Styled>(
                         "width" => element.w(size),
                         "height" => element.h(size),
                         "min-width" => element.min_w(size),
+                        "flex-basis" => element.flex_basis(size),
                         "min-height" => element.min_h(size),
                         "padding" | "padding-narrow" => element.p(size),
                         "padding-horizontal" => element.px(size),

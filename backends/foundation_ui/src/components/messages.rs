@@ -407,19 +407,65 @@ impl EditorDiff {
     /// Keep the line names stable when the caller changes the line-number gutter.
     #[must_use]
     pub fn render_scroll(&self, show_line_numbers: bool) -> Html {
+        self.render_scroll_rows(show_line_numbers, false)
+    }
+
+    /// Render named column headings above one viewport for both revisions.
+    #[must_use]
+    pub fn render_labeled_scroll(
+        &self,
+        show_line_numbers: bool,
+        original: impl Into<HtmlText>,
+        modified: impl Into<HtmlText>,
+    ) -> Html {
+        let mut heading = named("Stack", format!("{}-heading", self.name), None);
+        heading.attributes.extend([
+            ("axis".into(), "horizontal".into()),
+            ("class".into(), "editor-diff-row editor-diff-heading".into()),
+        ]);
+        heading.children.extend([
+            Self::revision_cell(format!("{}-heading-gutter", self.name), "".into()),
+            Self::revision_cell(format!("{}-original-heading", self.name), original.into()),
+            Self::revision_cell(format!("{}-modified-heading", self.name), modified.into()),
+        ]);
+        Self::style_columns(&mut heading);
+        let mut comparison = named("Stack", format!("{}-comparison", self.name), None);
+        comparison
+            .attributes
+            .push(("class".into(), "editor-diff-comparison".into()));
+        comparison
+            .children
+            .extend([heading, self.render_scroll_rows(show_line_numbers, true)]);
+        comparison
+    }
+
+    fn render_scroll_rows(&self, show_line_numbers: bool, labeled: bool) -> Html {
         let rows = (0..self.before.len().max(self.after.len())).map(|index| {
             let mut row = named("Stack", format!("{}-row-{index}", self.name), None);
             row.attributes.push(("axis".into(), "horizontal".into()));
-            if show_line_numbers {
+            if labeled {
+                let number = if show_line_numbers {
+                    (index + 1).to_string().into()
+                } else {
+                    "".into()
+                };
+                row.children.push(Self::revision_cell(
+                    format!("{}-line-number-{index}", self.name),
+                    number,
+                ));
+            } else if show_line_numbers {
                 row.children.push(text((index + 1).to_string().into()));
             }
             for (suffix, lines) in [("before", &self.before), ("after", &self.after)] {
-                let mut line = text(lines.get(index).cloned().unwrap_or_else(|| "".into()));
-                line.attributes.push((
-                    "id".into(),
-                    format!("{}-{suffix}-{index}", self.name).into(),
+                row.children.push(Self::revision_cell(
+                    format!("{}-{suffix}-{index}", self.name),
+                    lines.get(index).cloned().unwrap_or_else(|| "".into()),
                 ));
-                row.children.push(line);
+            }
+            if labeled {
+                row.attributes
+                    .push(("class".into(), "editor-diff-row".into()));
+                Self::style_columns(&mut row);
             }
             row
         });
@@ -429,9 +475,38 @@ impl EditorDiff {
             .iter_mut()
             .find(|(name, _)| name.name() == Some("class"))
         {
-            *classes = format!("{} {SELECTABLE_DOCUMENT_CLASS}", classes.as_ref()).into();
+            let layout = if labeled { " editor-diff-viewport" } else { "" };
+            *classes = format!("{} {SELECTABLE_DOCUMENT_CLASS}{layout}", classes.as_ref()).into();
         }
         viewport
+    }
+
+    fn revision_cell(name: String, label: HtmlText) -> Html {
+        let mut cell = text(label);
+        cell.attributes.push(("id".into(), name.into()));
+        cell
+    }
+
+    fn style_columns(row: &mut Html) {
+        let content = core::mem::take(&mut row.children);
+        row.children.extend(
+            content
+                .into_iter()
+                .zip([
+                    "editor-diff-gutter",
+                    "editor-diff-cell editor-diff-original",
+                    "editor-diff-cell editor-diff-modified",
+                ])
+                .map(|(child, class)| {
+                    let mut column = Html::view_element(
+                        "Stack",
+                        alloc::vec![("class".into(), class.into())],
+                        false,
+                    );
+                    column.children.push(child);
+                    column
+                }),
+        );
     }
 
     /// Render the two read-only lines at the shared document position.

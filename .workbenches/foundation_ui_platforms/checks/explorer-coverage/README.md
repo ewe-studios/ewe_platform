@@ -38,7 +38,7 @@ Initial [Explorer comparison snapshot](https://github.com/ewe-studios/ewe_platfo
 
 ## Work in order
 
-- [ ] [Calendar](03-forms.md#calendar). Add distinct one-month and horizontally scrollable three-month single-date examples. Add the recurring disabled weekdays.
+- [ ] [Calendar](03-forms.md#calendar). Three inline examples pass the 15 December 2026 desktop check. Five rows are complete. The month and year controls and the gallery preview comparison remain open.
 - [ ] [Button](02-settings.md#button). Cover all 12 reference demos, including per-style activation, shared option changes, and four determinate progress values.
 - [ ] [Input](03-forms.md#input). Compare all 18 sections. Prioritize phone and pattern masks, reset on Escape, inline tokens, list entries, and completion.
 - [ ] [Dialog](07-dialogs.md#dialog). Compare all nine sections. Prioritize custom actions, scroll, selectable content, and dismissal focus.

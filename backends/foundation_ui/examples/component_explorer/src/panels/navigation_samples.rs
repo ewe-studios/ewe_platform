@@ -480,7 +480,7 @@ fn grid<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
     let result = state.grid_last;
     foundation_ui_runtime::html! {
         <Stack spacing="8">{grid}<Text id="grid-layout-result">{result}</Text>
-            <Stack axis="horizontal" spacing="8">{edit}{reflow}{target}{occupied}</Stack>
+            <Stack axis="horizontal" class="explorer-wrapping-row" spacing="8">{edit}{reflow}{target}{occupied}</Stack>
         </Stack>
     }
 }

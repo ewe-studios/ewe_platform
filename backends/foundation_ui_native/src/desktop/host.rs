@@ -2221,6 +2221,17 @@ fn element_content(
                 });
             }
         }
+        if !node.is_enabled() {
+            let (fill, border, text) = if viewport.dark {
+                (0x002a_3344, 0x0047_566d, 0x00af_bacc)
+            } else {
+                (0x00e4_eaf2, 0x00b8_c4d6, 0x0050_6078)
+            };
+            button = button
+                .bg(gpui::rgb(fill))
+                .border_color(gpui::rgb(border))
+                .text_color(gpui::rgb(text));
+        }
         if let Some(icon) = style::value(node, &surface.utilities, "button-icon", viewport.dark) {
             if icon == "chevron.down" {
                 button = button.flex().items_center().justify_between().child("⌄");

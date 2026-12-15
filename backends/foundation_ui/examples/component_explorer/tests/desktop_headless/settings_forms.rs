@@ -864,8 +864,24 @@ async fn calendar_disabled_matcher_blocks_recurring_weekdays() {
         desktop.press_key("enter");
         desktop.redraw();
         assert_eq!(desktop.selected_flag(next), Some(true));
-        activate(&mut desktop, "calendar-reset-disabled");
+        let friday = "calendar-disabled-2028-02-04";
+        let monday = "calendar-disabled-2028-02-07";
+        assert!(desktop.focus_named(friday));
+        desktop.press_key("right");
+        assert_eq!(desktop.focused_name().as_deref(), Some(monday));
+        desktop.press_key("enter");
+        desktop.redraw();
+        assert_eq!(desktop.selected_flag(monday), Some(true));
         assert_eq!(desktop.selected_flag(next), Some(false));
+
+        desktop.press_key("left");
+        assert_eq!(desktop.focused_name().as_deref(), Some(friday));
+        desktop.press_key("enter");
+        desktop.redraw();
+        assert_eq!(desktop.selected_flag(friday), Some(true));
+        assert_eq!(desktop.selected_flag(monday), Some(false));
+        activate(&mut desktop, "calendar-reset-disabled");
+        assert_eq!(desktop.selected_flag(friday), Some(false));
     }
 }
 

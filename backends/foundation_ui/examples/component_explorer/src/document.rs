@@ -234,6 +234,7 @@ pub(super) const fn origin<const SERVER: bool>() -> Origin {
 pub(super) fn render_context(ctx: &Context, state: &Document) -> Context {
     let snapshot = ctx.inner().fork();
     snapshot.store(state.render_language());
+    snapshot.store(ctx.platform());
     if let Some(caps) = ctx.client_caps() {
         snapshot.store(caps.clone());
     }

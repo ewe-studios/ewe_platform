@@ -223,3 +223,26 @@ The local captures show the navigation and the example layouts. Open the [deskto
 
 Check the wide and narrow sizes above. Verify that the last example remains reachable.
 Track month and year navigation separately under [issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435).
+
+### Desktop review corrections
+
+Use the [approved detail layout and comparison images](../../../design/explorer-review/README.md).
+Keep the [eight outcomes](../../../WORKBENCH.md) and the existing application behavior.
+Use the [wide](../../../design/explorer-review/foundation/1320x1000-light/) and [narrow](../../../design/explorer-review/foundation/640x760-light/) captures as baselines.
+
+| Issue | Baseline | Required result |
+| --- | --- | --- |
+| 2444 and 2449 | Calendar and Input | Keep horizontal wheel input separate. Show the selected sidebar row. |
+| 2445 | Rating, Pagination and GridLayout | Keep the final label and action inside the panel. Keep each control reachable. |
+| 2446 | EditorDiff | Separate the original and modified text. Identify each side. |
+| 2447 | Quantity correction | Use the accepted quantity range in the preview and detail. Keep the other values during correction. |
+| 2450 | Button | Distinguish disabled controls. Reject activation until the action becomes available. |
+| 2451 | All 28 workflows | Use the same return label for the same destination. Restore the correct gallery. |
+| 2452 | Badge | Keep the pin clear of the text. Keep the pin visible in each theme. |
+
+1. Reproduce each open defect through the desktop test host.
+2. Check both Local and signed Server actions. Include keyboard, pointer and accessible states where applicable.
+3. Check the changed layouts at both widths and in both themes without opening a Foundation window.
+4. Record the tests and captures with the corresponding issues. Keep unrelated variant gaps open.
+
+The [desktop correction record](../../../checks/desktop-review-corrections/progress.md) links the passing tests and captures.

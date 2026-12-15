@@ -293,7 +293,7 @@ fn screen_content<const SERVER: bool>(
             <Scroll id="language-scroll">
                 <Stack id="language-content" class="explorer-language" align="start" padding="20" spacing="24">
                     <Stack id="language-header" align="start" spacing="12">
-                        <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Components</Button>
+                        <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
                         <SheetTitle id="language-heading">{title}</SheetTitle>
                     </Stack>
                     <Stack id="language-file-details" align="start" spacing="12">
