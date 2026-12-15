@@ -757,6 +757,7 @@ pub struct TreeEntry {
     key: String,
     label: HtmlText,
     children: Vec<Self>,
+    icon: Option<Html>,
     expanded: bool,
     enabled: bool,
 }
@@ -769,6 +770,7 @@ impl TreeEntry {
             key: key.into(),
             label: label.into(),
             children: Vec::new(),
+            icon: None,
             expanded: false,
             enabled: true,
         }
@@ -778,6 +780,13 @@ impl TreeEntry {
     #[must_use]
     pub fn with_enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
+        self
+    }
+
+    /// Show a decorative icon before the entry label.
+    #[must_use]
+    pub fn with_icon(mut self, icon: Html) -> Self {
+        self.icon = Some(icon);
         self
     }
 
@@ -797,6 +806,7 @@ pub struct Tree {
     entries: Vec<TreeEntry>,
     selected: Option<String>,
     expansion: Option<TreeExpansion>,
+    file_rows: bool,
     context_action: Option<Cow<'static, str>>,
 }
 
@@ -821,8 +831,17 @@ impl Tree {
             entries: entries.into_iter().collect(),
             selected: None,
             expansion: None,
+            file_rows: false,
             context_action: None,
         }
+    }
+
+    /// Enable file row input. A pointer click sends the row key.
+    /// Space sends `select:key`. Enter sends `rename:key` for the selected row.
+    #[must_use]
+    pub fn with_file_rows(mut self) -> Self {
+        self.file_rows = true;
+        self
     }
 
     /// Bind a named folder control to the application expansion action.
@@ -873,23 +892,66 @@ impl Tree {
         self.selected.as_deref()
     }
 
+    /// Return the zero-based position in the visible row order.
+    #[must_use]
+    pub fn selected_index(&self) -> Option<usize> {
+        fn find(rows: &[TreeEntry], key: &str, index: &mut usize) -> Option<usize> {
+            for entry in rows {
+                if entry.key == key {
+                    return Some(*index);
+                }
+                *index += 1;
+                if entry.expanded {
+                    if let Some(position) = find(&entry.children, key, index) {
+                        return Some(position);
+                    }
+                }
+            }
+            None
+        }
+        find(&self.entries, self.selected()?, &mut 0)
+    }
+
     /// Render the visible tree in depth-first order.
     #[must_use]
     pub fn render(&self) -> Html {
         let mut tree = named("List", self.name.clone(), None);
-        tree.attributes
-            .push(("class".into(), "collection-tree".into()));
-        self.render_entries(&self.entries, &mut tree.children);
+        let class = if self.file_rows {
+            "collection-tree file-tree"
+        } else {
+            "collection-tree"
+        };
+        tree.attributes.push(("class".into(), class.into()));
+        self.render_entries(&self.entries, &mut tree.children, 0);
         tree
     }
 
-    fn render_entries(&self, entries: &[TreeEntry], output: &mut Vec<Html>) {
+    fn render_entries(&self, entries: &[TreeEntry], output: &mut Vec<Html>, depth: usize) {
         for entry in entries {
-            let mut row = Button::new(entry.key.clone(), entry.label.clone(), self.action.clone())
-                .append_class("tree-item")
-                .with_value(entry.key.clone())
-                .with_selected(self.selected() == Some(entry.key.as_str()))
-                .render(entry.enabled);
+            let mut button =
+                Button::new(entry.key.clone(), entry.label.clone(), self.action.clone())
+                    .append_class("tree-item")
+                    .with_value(entry.key.clone())
+                    .with_selected(self.selected() == Some(entry.key.as_str()));
+            if self.file_rows {
+                button = button
+                    .with_utility_classes(format!("tree-item tree-file-row tree-depth-{depth}"));
+            }
+            let mut row = if let Some(icon) = &entry.icon {
+                let mut face = Html::view_element(
+                    "Stack",
+                    vec![
+                        ("axis".into(), "horizontal".into()),
+                        ("spacing".into(), "8".into()),
+                    ],
+                    false,
+                );
+                face.children
+                    .extend([icon.clone(), text(entry.label.clone())]);
+                button.render_with_content(face, entry.enabled)
+            } else {
+                button.render(entry.enabled)
+            };
             let expansion = self
                 .expansion
                 .as_ref()
@@ -913,7 +975,7 @@ impl Tree {
             if expansion.is_none() && context.is_none() {
                 output.push(row);
                 if entry.expanded {
-                    self.render_entries(&entry.children, output);
+                    self.render_entries(&entry.children, output, depth + 1);
                 }
                 continue;
             }
@@ -933,7 +995,12 @@ impl Tree {
                 .append_class("tree-toggle")
                 .with_value(format!("{operation}:{}", entry.key))
                 .render(entry.enabled);
-                row.attributes.push((
+                let trigger = if entry.icon.is_some() {
+                    &mut row.children[0]
+                } else {
+                    &mut row
+                };
+                trigger.attributes.push((
                     "expanded".into(),
                     if entry.expanded { "true" } else { "false" }.into(),
                 ));
@@ -943,7 +1010,7 @@ impl Tree {
             }
             branch.children.extend(context);
             if entry.expanded {
-                self.render_entries(&entry.children, &mut branch.children);
+                self.render_entries(&entry.children, &mut branch.children, depth + 1);
             }
             output.push(branch);
         }

@@ -866,6 +866,9 @@ impl<const SERVER: bool> RenderPlatform for SelectPanel<SERVER> {
                 state.check_event(target, &event)?;
             }
             if target == "panel-back" {
+                if state.selected_panel == Some("Tree") {
+                    state.panel_state.dismiss_tree_menu();
+                }
                 state.panel_open = false;
             } else {
                 let side_key = target.strip_prefix("panel-side-");

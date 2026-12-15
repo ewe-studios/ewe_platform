@@ -254,10 +254,15 @@ Catalog outcome. Inspect Status → it spans two columns. Change table style →
 
 Catalog outcome. Open a folder, select a file and invoke its menu → actions refer to that file. Collapse the folder → the file leaves the visible list.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+**Desktop behavior verified.** Eleven [headless checks](../desktop-tree-review/progress.md) pass on macOS in Local and signed Server modes.
+The [tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tree_review.rs) check the detail and preview, folder and file targets, keyboard focus, pointer input and accessible roles.
+The sample reports the chosen command and target. It leaves files and the clipboard unchanged.
+The [source audit](../desktop-tree-review/learnings.md#pinned-reference-audit) covers the panel and its helpers.
+[Final verification](../desktop-tree-review/progress.md#final-shared-verification) covers arrow navigation, command counts, focus return and Back.
+Screen reader checks, visual comparisons and fixture differences remain open.
 
-- [ ] **File tree** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tree_story.rs:253](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L253-L336)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **File tree** (Visual checks pending). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tree_story.rs:253](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L253-L336)
+  - [x] **Source-setting audit.** The [row and frame notes](../desktop-tree-review/learnings.md#row-and-frame) identify the rounded surfaces and secondary path.
     - `rounded(cx.theme().radius)` (2 sites). [tree_story.rs:279](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L279)
     - `secondary(item.id.clone())`. [tree_story.rs:333](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L333)
   - [ ] **Named choices.** Exercise each choice that is interactive. Record its selected value, dismissal, or disabled state.
@@ -267,12 +272,19 @@ Catalog outcome. Open a folder, select a file and invoke its menu → actions re
     - [ ] `Name` (`menu`). [tree_story.rs:305](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L305)
     - [ ] `Path` (`menu`). [tree_story.rs:306](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L306)
     - [ ] `Delete` (`menu`). [tree_story.rs:309](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L309)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
+  - [x] **Helper and data audit.** The [inventory](../desktop-tree-review/learnings.md#pinned-reference-audit) separates the desktop loader, browser fixture, row icons and conditional commands.
     - dynamic-label-or-id (1) [tree_story.rs:268](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L268) · option-or-generator (3) [tree_story.rs:302](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L302)
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [tree_story.rs:288](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L288)
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-  - 6 candidate sites. [tree_story.rs:117](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L117)
+- [x] **Panel source inventory.** The [audit](../desktop-tree-review/learnings.md#pinned-reference-audit) traces the six candidate sites from [line 117](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L117) through the toolbar and panel.
+- [ ] **Data.** Check empty loading, nested folders, exclusions and folder-first ordering. Explorer uses two fixed roots and one child. [Loader](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L81-L155)
+- [ ] **Select Item.** Check the outlined button with no roots and with several roots. It chooses one loaded root. [Toolbar](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L238-L251)
+- [ ] **Shortcut.** Enter selects a new row and requests Rename on the selected row. Verify the shortcut instructions in a capture. [Binding](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L25-L30)
+- [ ] **Row input.** Check folder click, drag cancellation and separate right-click highlighting. [Base input](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/tree.rs#L498-L542)
+- [ ] **Folder menu.** The folder excludes Open. Check the rendered menu against the reference. [Menu](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L300-L310)
+- [ ] **Menu navigation.** Arrow navigation through Copy passes. Compare the divider and focused items in a capture. [Component checks](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/tree.rs#L207-L260)
+- [ ] **Appearance.** Compare the instructions, three icon states, depth spacing, rounded rows and focus border. [Layout](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L253-L319)
+- [ ] **Selection details.** The index and path appear below the rows. Compare secondary text styling. [Readout](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L321-L334)
 
 - [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
 

@@ -844,6 +844,9 @@ impl Surface {
         let Some(core) = self.core.clone() else {
             return;
         };
+        if let Some((anchor, pane)) = collection_input::file_menu_return(self, event.node_id) {
+            self.overlay_input.wait_for_close(anchor, pane);
+        }
         if event.event_name == "tap" && !self.popups.is_empty() {
             if let Some((anchor, pane, _, _)) =
                 overlay_input::dismiss_action(self.view.root(), &self.popups, event.node_id).filter(
@@ -1084,6 +1087,10 @@ impl Surface {
             return true;
         }
         if let Some(target) = self.view.menu_key_target(focused, key) {
+            self.focus_node(target, window, cx);
+            return true;
+        }
+        if let Some(target) = collection_input::file_menu_target(self.view.root(), focused, key) {
             self.focus_node(target, window, cx);
             return true;
         }
@@ -2513,6 +2520,30 @@ fn element_content(
             button = button
                 .role(Role::TreeItem)
                 .aria_selected(node.tab_selected().unwrap_or(false));
+            if let Some(depth) = collection_input::file_row_depth(node) {
+                let inset = px(12. + 16. * depth);
+                button = match direction {
+                    DesktopDirection::LeftToRight => button.pl(inset),
+                    DesktopDirection::RightToLeft => button.pr(inset),
+                };
+                if node
+                    .name()
+                    .is_some_and(|name| surface.popups.contains_key(name))
+                {
+                    button = button
+                        .bg(gpui::rgb(if viewport.dark {
+                            0x0031_4874
+                        } else {
+                            0x00db_eafe
+                        }))
+                        .text_color(if viewport.dark {
+                            gpui::white()
+                        } else {
+                            gpui::black()
+                        })
+                        .border_color(gpui::rgb(0x003b_82f6));
+                }
+            }
         } else if super::keyboard::has_class(node, "data-table-header") {
             button = button.role(Role::ColumnHeader);
             if super::keyboard::has_class(node, "data-table-sort-ascending") {
@@ -2651,6 +2682,8 @@ fn element_content(
             let click_reference = reference.to_owned();
             let click_event = event.clone();
             let key_reference = reference.to_owned();
+            let file_row = super::keyboard::has_class(node, "tree-file-row");
+            let selected = node.tab_selected() == Some(true);
             button = button
                 .cursor_pointer()
                 .focusable()
@@ -2660,7 +2693,16 @@ fn element_content(
                 .on_key_down(
                     cx.listener(move |view, key: &gpui::KeyDownEvent, window, cx| {
                         if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
-                            view.activate(key_reference.clone(), event.clone(), window, cx);
+                            let mut input = event.clone();
+                            if file_row {
+                                let operation = if selected && key.keystroke.key == "enter" {
+                                    "rename"
+                                } else {
+                                    "select"
+                                };
+                                input.value = format!("{operation}:{}", input.value);
+                            }
+                            view.activate(key_reference.clone(), input, window, cx);
                             cx.stop_propagation();
                         }
                     }),
@@ -2764,6 +2806,13 @@ fn element_content(
             .role(Role::Label)
             .aria_label(node.label().unwrap_or(text).to_owned())
             .aria_value(text.to_owned());
+        if super::keyboard::has_class(node, "tree-file-secondary") {
+            label = label.text_sm().text_color(gpui::rgb(if viewport.dark {
+                0x00c6_d0e4
+            } else {
+                0x0049_5975
+            }));
+        }
         if super::keyboard::has_class(node, "avatar-fallback") {
             label = label.flex().items_center().justify_center();
         }
@@ -2797,6 +2846,28 @@ fn element_content(
         view = view.role(Role::TabList);
     } else if super::keyboard::has_class(node, "collection-tree") {
         view = view.role(Role::Tree);
+        if super::keyboard::has_class(node, "file-tree") {
+            let focused = surface
+                .focused_draft
+                .is_some_and(|id| find_node_id(node, id).is_some());
+            let border = match (focused, viewport.dark) {
+                (true, true) => 0x009a_b6ff,
+                (true, false) => 0x0024_57c5,
+                (false, true) => 0x0047_566d,
+                (false, false) => 0x00b8_c4d6,
+            };
+            view = view
+                .border_1()
+                .rounded_md()
+                .p_1()
+                .border_color(gpui::rgb(border));
+        }
+    } else if super::keyboard::has_class(node, "tree-file-divider") {
+        view = view.h(px(1.)).w_full().bg(gpui::rgb(if viewport.dark {
+            0x0047_566d
+        } else {
+            0x00b8_c4d6
+        }));
     } else if super::keyboard::has_class(node, "data-table")
         || super::keyboard::has_class(node, "static-table")
     {
