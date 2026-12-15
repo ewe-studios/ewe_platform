@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 14,
+  "revision": 16,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -68,7 +68,7 @@
       "role": "worker",
       "assignment": "Adopt published authentication dependencies for #2317 and verify the operator and Worker dependency trees.",
       "status": "active",
-      "revision": 0,
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -94,7 +94,7 @@
       "role": "worker",
       "assignment": "Complete the version 6 preset catalog producer for #2076 and verify release inputs without publishing.",
       "status": "active",
-      "revision": 0,
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [

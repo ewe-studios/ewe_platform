@@ -11,3 +11,7 @@ Workbench: sandbox-agent-closure
 ## Assignment
 
 Adopt published authentication dependencies for #2317 and verify the operator and Worker dependency trees.
+
+## 1 · active
+
+The workspace needs the matching foundation_ui_runtime test dependency for foundation_auth 0.0.20. The patch from 0c58bb8e7 applies cleanly. The interface owner receives the request for simultaneous integration. Verify in isolation. Keep the interface file outside the worker branch.
