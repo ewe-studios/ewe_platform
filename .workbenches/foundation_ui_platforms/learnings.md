@@ -648,3 +648,8 @@ The return action preserves the section and language of that document.
 
 Discovery checks the names that the test runner can execute. The last route run executes 624 of the 3,480 registered tests.
 The remaining tests need a full run to establish the total time for the desktop job.
+
+## Use the physical cache path for the fixture generator
+
+The fixture resolves the same cached generator source through its physical path.
+This avoids the relative template error without changing the shared registry link. The general build issue remains open.

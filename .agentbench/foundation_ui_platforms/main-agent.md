@@ -412,3 +412,7 @@ Verified direct route and current defaults. Continue clean desktop rerun.
 ## 91 · active
 
 Confirmed 600 shared cases and 24 integration checks after retirement. Continue Apple host verification.
+
+## 92 · active
+
+Verified current simulator bundle and isolated cache path. Continue runtime checks and full desktop execution.

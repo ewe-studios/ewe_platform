@@ -815,3 +815,9 @@ The Apple simulator still needs a fresh run.
 All 600 shared route cases and 24 integration checks pass on Mac after retirement.
 The final executable lists 3,480 tests. The focused run takes 1,061.41 seconds.
 The signed Apple simulator now opens Missing Command after the return to Stories. The remaining Apple checks continue.
+
+## Current Local simulator application
+
+The [Local fixture build](checks/explorer-test-migration/apple-local-build.md) uses the source that includes the direct story correction.
+The device and simulator libraries compile. The executable, signature and packaged resources pass inspection.
+The simulator run checks application behavior separately.
