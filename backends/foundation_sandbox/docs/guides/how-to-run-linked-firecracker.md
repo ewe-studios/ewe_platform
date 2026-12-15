@@ -148,6 +148,9 @@ printf '%s\n%s\n' "$first_reply" "$second_reply"
 ```
 
 The replies must be `first` and `second`.
+The automated [published-service check](../../tests/firecracker/e2e.rs) also checks guest DNS.
+One guest uses a configured DNS server. The other uses an explicit UDP forward on port 53.
+Both guests must name the private link address in `/etc/resolv.conf` before and after recovery.
 Stop the operator with a hard kill, then start it again with the same address and state directory.
 
 ```sh

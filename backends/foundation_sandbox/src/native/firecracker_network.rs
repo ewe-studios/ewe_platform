@@ -201,6 +201,15 @@ impl Default for GuestNetworkConfig {
 }
 
 impl GuestNetworkConfig {
+    pub(crate) fn dns_proxy_address(&self) -> Option<IpAddr> {
+        (!self.dns.is_empty()
+            || self
+                .udp_forwards
+                .iter()
+                .any(|forward| forward.guest_port == 53))
+        .then_some(self.host_ip.into())
+    }
+
     /// Override the guest interface name.
     #[must_use]
     pub fn with_interface(mut self, interface: impl Into<String>) -> Self {
@@ -728,9 +737,7 @@ impl NetworkRuntime {
                 .entry(53)
                 .or_insert_with(|| SocketAddr::new(IpAddr::V4(*server), 53));
         }
-        let dns_proxy = udp_targets
-            .contains_key(&53)
-            .then_some(config.host_ip.into());
+        let dns_proxy = config.dns_proxy_address();
         let mut datagrams: Vec<UdpRelay> = Vec::new();
         for (guest_port, host) in udp_targets {
             datagrams.push(UdpRelay::bind(&mut stack, config, guest_port, host)?);

@@ -78,6 +78,11 @@ Scenario: Recover two published guests
   Then only the first port becomes available
   And the second guest still replies
 
+Scenario: Keep DNS on the guest link after published recovery
+  Given one guest uses a configured DNS server and one has an explicit UDP port 53 forward
+  When the published guests start and the operator later recovers them
+  Then each guest names its private link address in `/etc/resolv.conf`
+
 Scenario: Reject a stale process or socket
   Given a saved identity no longer matches the live process or socket
   When the operator tries to restore or stop the guest

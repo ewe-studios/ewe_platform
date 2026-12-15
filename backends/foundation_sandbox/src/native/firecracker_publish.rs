@@ -581,7 +581,7 @@ fn register(launch: &Launch, root: &Path, namespace: u32, monitor: u32) -> io::R
             namespace,
             published: launch.config.published_tcp.clone(),
             writable: launch.writable_root.is_some(),
-            dns_proxy: (!launch.config.dns.is_empty()).then_some(launch.config.host_ip.into()),
+            dns_proxy: launch.config.dns_proxy_address(),
         },
     )?;
     file.sync_all()
