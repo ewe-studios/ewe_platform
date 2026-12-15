@@ -1916,3 +1916,13 @@ Do not use an explicit destructor, because it can unload libkrun before its depe
 The private runtime test proves dynamic dependency loading with loader variables cleared.
 No static libkrun archive was available for the Apple Silicon static link path.
 The separate Dark Tower run verifies the same seven-file source patch on Linux x86_64.
+
+## Emulator and envelope checks on 15 December 2026
+
+The wrong-key regression passes with localgcp 0.6.0.
+The application envelope rejects the returned bytes with an authentication error.
+This check gives no evidence that Cloud Key Management Service (KMS) rejects the request.
+The upstream handlers still omit additional authenticated data (AAD).
+The local draft records both gaps for any later upstream report.
+
+[Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Upstream handlers](https://github.com/slokam-ai/localgcp/blob/851a7e08bb0981b207139131c8207f1bd10cd5b2/internal/kms/service.go#L159-L186) · [Master regression](https://github.com/ewe-studios/ewe_platform/blob/b22af4aa4e412f4ad192b508faf9920f9029457f/backends/foundation_gcp_kms/tests/gcp_grpc.rs#L64)

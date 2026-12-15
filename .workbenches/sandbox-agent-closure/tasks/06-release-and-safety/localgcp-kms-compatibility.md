@@ -37,3 +37,9 @@ This report is a local draft. Publication requires owner authorization.
 On 14 December 2026, the locked Apple Silicon envelope regression passes with localgcp 0.6.0.
 The envelope returns an authentication error for the wrong key.
 The test confirms that the emulator listener closes after cleanup.
+
+On 15 December 2026, the latest release and upstream main remain unchanged.
+The existing Apple Silicon binary passes the wrong-key envelope regression again.
+The run completes one test. The envelope rejects the wrong key and the emulator listener closes.
+The test source matches master at `b22af4aa4`. The binary uses the earlier locked build.
+[Master regression](https://github.com/ewe-studios/ewe_platform/blob/b22af4aa4e412f4ad192b508faf9920f9029457f/backends/foundation_gcp_kms/tests/gcp_grpc.rs#L64)

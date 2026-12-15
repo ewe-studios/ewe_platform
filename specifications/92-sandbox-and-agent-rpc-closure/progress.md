@@ -2839,3 +2839,14 @@ Its seven-file source patch has SHA-256 digest
 `b8b97775211b00735f2dbb13a2c8cdc8a2ee0f36305e2da31a3a8f19ea44f5db`.
 The Linux run uses the locked `libkrun-runner` feature.
 Keep #2132 open until the topic reaches master and exact-master profiles pass.
+
+## Local emulator check for issue 1117
+
+On 15 December 2026, localgcp 0.6.0 remains the latest release.
+The upstream symmetric handlers still omit additional authenticated data (AAD).
+The retained envelope regression passes on Apple Silicon with the previously built locked test binary.
+The regression rejects the wrong key and confirms that the local service stops.
+The test source matches master at `b22af4aa4`. The binary predates that master revision.
+Issue #1117 stays open. The upstream report remains a local draft.
+
+[Issue 1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Upstream handlers](https://github.com/slokam-ai/localgcp/blob/851a7e08bb0981b207139131c8207f1bd10cd5b2/internal/kms/service.go#L159-L186) · [Master regression](https://github.com/ewe-studios/ewe_platform/blob/b22af4aa4e412f4ad192b508faf9920f9029457f/backends/foundation_gcp_kms/tests/gcp_grpc.rs#L64)
