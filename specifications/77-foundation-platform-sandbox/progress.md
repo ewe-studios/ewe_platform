@@ -2596,3 +2596,10 @@ See the [background command guide](../../backends/foundation_sandbox/docs/guides
 The macOS test passes when the caller closes the image build stream.
 The guest stops. The test confirms removal of the work disk and retention of the base image.
 [Issue 2527](https://github.com/ewe-studios/ewe_platform/issues/2527) tracks the service case in Task 04.
+
+## Signed preview verification on 16 December 2026
+
+The [installation record](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#version-0010-preview-verification) covers all 38 files from `a69e6e61e`.
+The preview uses a disposable key. Linux installs the operator, Firecracker runtime and both x86-64 guest images.
+The privileged installer stops at the root directory permissions. [Issue 2532](https://github.com/ewe-studios/ewe_platform/issues/2532) tracks this check.
+A separate guest boot succeeds with a temporary copy. The check removes its temporary files and control group.

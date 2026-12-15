@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 226,
+  "revision": 228,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -951,7 +951,7 @@
       "role": "worker",
       "assignment": "Own specification 77 closure. Verify each remaining requirement on master. Start approved local installation and runtime checks. Record evidence and external dependencies.",
       "status": "blocked",
-      "revision": 1,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -965,7 +965,7 @@
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
       "harness": "codex",
-      "blocker": ".tmp/spec77-private-runtime-20261216 and specification 77 progress"
+      "blocker": "Issue 2532 tracks the privileged installation check. Issue 2076 still needs the complete version 6 catalog."
     },
     "storage_closure": {
       "name": "storage_closure",
@@ -1113,9 +1113,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 73,
-    "last_event": 39,
-    "reviewed_through": 39,
+    "sequence": 74,
+    "last_event": 40,
+    "reviewed_through": 40,
     "remaining_work": "ready",
     "events": []
   },
@@ -1126,7 +1126,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 36,
+    "revision": 37,
     "resume_required": true,
     "pending": false,
     "history": [

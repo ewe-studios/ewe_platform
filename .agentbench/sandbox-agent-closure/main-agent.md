@@ -154,3 +154,7 @@ The controlled guest deadline test passes on Linux. The saved file remains avail
 ## 36 · active
 
 The caller cancellation check passes on macOS. Issue 2527 tracks the missing service operation. Continue migration, local checks and release verification.
+
+## 37 · active
+
+The isolated preview installation passes. Issue 2532 prevents full installation proof. Continue private image verification and Windows testing.

@@ -3459,3 +3459,9 @@ The file read verifies a saved result. Replay of the original stream requires se
 The local caller owns the image build stream.
 The service has no operation that accepts ownership of a build.
 The caller test cannot verify continued service work after a disconnect.
+
+## Preview installation on 16 December 2026
+
+The offline installer needs every matching guest archive from the catalog, including Python.
+A diagnostic boot with a copied operator cannot verify the privileged installation path.
+The production key rejects the temporary signature. The version 6 catalog remains mandatory for release.
