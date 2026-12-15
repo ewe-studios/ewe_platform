@@ -7,6 +7,8 @@ The Firecracker recovery test had many style lints and used wall-clock deadlines
 Some deployment registry profiles did not include the pool test module. Gate that module with the features that enable its callers.
 The stalled export fixture is used by the image import cancellation test. It is unused only in the Docker-only profile without `images`.
 Gate the enum variant, iterator, and match arm with the `images` feature. This keeps that profile clean and preserves the image import test.
+The accepted-create label is used only by code gated to WebAssembly or `testing`. Apply the same gate to the constant so the Cloudflare-only profile remains clean.
+An exhaustive Clippy profile can reveal a later feature failure after an earlier one is fixed. Record each feature combination and keep separate issues for unrelated failures.
 Run each exact feature profile after the fix. A single default profile does not cover the deployment, Worker, Firecracker, and Docker test configurations.
 
 ## Sandbox 0.0.10 release candidate
