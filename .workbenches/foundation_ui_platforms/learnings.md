@@ -1,5 +1,12 @@
 # Findings
 
+## Correct six Kit interaction records
+
+Folding hides only the inner lines. The closing brace stays visible. Import wrapping depends on the window width.
+The Replace shortcut opens Find in a read-only pane. It cannot enable replacement.
+Visitors shows independent values. Only Visitors by Device stacks the four device values.
+A mouse drag and a wheel gesture use different rules for equal distances.
+
 ## Review forty gallery headings and the Editor tabs
 
 The first scan ignores state images and separate example files. Input Group alone has twelve more sections in examples.rs.

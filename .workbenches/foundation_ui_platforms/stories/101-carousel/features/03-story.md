@@ -118,12 +118,30 @@ Searching for `carousel` leaves only **Carousel**. Keep the heading and status n
 ### Release a horizontal drag
 
 Press the primary button and drag. Movement of two pixels or less does not lock an axis.
-If vertical movement dominates initially, leave vertical scrolling to the surrounding page. Otherwise follow the horizontal drag.
+Once either distance exceeds two pixels, a larger vertical movement cancels the horizontal mouse drag.
+Equal mouse drag distances favor the carousel axis. Equal wheel distances favor vertical movement. Releasing a locked drag does not activate a button.
+Distinguish dragging with the mouse from scrolling with a trackpad.
 In Looping, pull outward from the first slide by at least one quarter of the viewport width to wrap to the last.
 Release from the current offset. The slide settles at its destination without jumping back to the start.
 The default spring response is 280 milliseconds. The final fraction of the movement can continue past that time.
 
 Kit sources under `crates` — `component/src/carousel/carousel.rs`, `component/src/carousel/state.rs`, `component/src/theme/motion.rs`, `base/src/motion.rs`.
+
+### Separate focus, scrolling and motion
+
+Clicking a horizontal arrow or a page from outside the group moves focus inside without drawing the keyboard focus ring.
+Keyboard activation leaves focus on the button while it stays available.
+Home and End act on the focused group. End shows 3, 4 and 5 in Multiple items and 2 above 3 in Vertical.
+A key for the other axis leaves the current cards unchanged. The page can still receive that key.
+
+A new outward scroll at a vertical boundary can move the page.
+A continuous scroll that moves the cards keeps its remaining movement inside the group.
+Cancelling a trackpad gesture restores its starting position. A wheel burst moves one position at most.
+A quiet interval of 28 milliseconds separates bursts.
+Reduced motion skips the settling animation. Keep the same final slide and page selection.
+
+See Kit `crates/component/src/carousel/scroll_mask.rs` lines 115–247 and `state.rs` lines 491–683.
+See `carousel.rs` lines 139–187 and 942–957 for keys and focus.
 
 ### Live Kit observation on Mac
 
@@ -132,7 +150,7 @@ Its pagination controls read Go to slide 1, Go to slide 2 and Go to slide 3.
 
 ### Symbols by state
 
-The default horizontal controls use [ChevronLeft](../../../design/kit-icons/chevron-left.svg) for previous and [ChevronRight](../../../design/kit-icons/chevron-right.svg) for next. Vertical controls use [ChevronUp](../../../design/kit-icons/chevron-up.svg) and [ChevronDown](../../../design/kit-icons/chevron-down.svg) respectively.
+The default horizontal controls use [ChevronLeft](../../../design/kit-icons/chevron-left.svg) for previous and [ChevronRight](../../../design/kit-icons/chevron-right.svg) for next. The Kit source assigns vertical controls [ChevronUp](../../../design/kit-icons/chevron-up.svg) and [ChevronDown](../../../design/kit-icons/chevron-down.svg) respectively.
 
 Kit source under `crates/component/src` — `carousel/carousel.rs`.
 ### Vertical controls at the default text size
@@ -199,7 +217,7 @@ I2. Repeating an observation leaves the ordered items and current position uncha
 | Section or state | Expected appearance |
 | --- | --- |
 | Basic, Multiple items, Looping and Controlled | ChevronLeft and ChevronRight flank the slides. Dim unavailable directions at the ends. Looping keeps both directions available. |
-| Custom controls and Vertical | Back and Forward replace the arrows. Vertical uses ChevronUp and ChevronDown above and below the slides. |
+| Custom controls and Vertical | Back and Forward replace the arrows. The 1600 × 1200 Vertical frame shows neither arrow. Use Up and Down to check navigation. |
 
 ### Light · Basic, Custom controls, Multiple items heading and description
 

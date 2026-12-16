@@ -37,7 +37,9 @@ Feature: Bubble in the component gallery
   Scenario: Choose Show less
     Given the review is expanded
     When I choose Show less
-    Then only the opening review sentence remains and Show more returns
+    Then the review retains “The accessibility review found two focus states that need more contrast.”
+    And both recommendations disappear and Show more returns with its paired chevrons
+    And all four grouped messages keep their text and order
 
   Scenario: Hover over the read indicator
     Given the message reads “The updated registry route is live.”
@@ -46,8 +48,13 @@ Feature: Bubble in the component gallery
 
   Scenario: Choose Show error details
     Given the build error is visible
-    When I choose Show error details
-    Then the popover reads Build command failed and explains that the workspace lockfile is missing
+    When I press the primary pointer button on Show error details
+    Then the popover shows “Build command failed” above “The workspace lockfile could not be found.”
+
+  Scenario: Release the error details button
+    Given the primary pointer button stays down on Show error details with the panel open
+    When I release it over the same control
+    Then the same panel stays open with the lockfile explanation
 
   Scenario: Click outside the popover
     Given the error details are open
@@ -101,9 +108,12 @@ Feature: Bubble in the component gallery
     Then Build command failed appears over “The workspace lockfile could not be found.”
 
   Scenario: Press Escape in the popover
-    Given the failure details are visible
+    Given I open the failure details with Enter from the focused information button
+    And Show less appears below both focus recommendations
     When I press Escape in the popover
     Then the details close and focus returns to Show error details
+    And both recommendations stay visible above Show less
+    And the counts stay at 👍 2 and ✨ 1
 
   Scenario: Read the secondary bubble
     Given Rich content is visible
@@ -143,7 +153,7 @@ Feature: Bubble in the component gallery
 
   Scenario: Activate Open the component documentation
     Given the component documentation link is visible
-    When I activate Open the component documentation
+    When I click Open the component documentation
     Then the browser opens https://gpui-kit.com/
 
   Scenario: Read the seven light surfaces
@@ -160,9 +170,9 @@ Feature: Bubble in the component gallery
     And the incoming pair shares a left edge and the outgoing pair shares a right edge
 
   Scenario: Focus Like this message
-    Given Back to components has focus when Bubble opens
+    Given the Reactions example is visible
     And Like this message is unselected with 👍 2 and the other reply shows ✨ 1
-    When I press Tab once
+    When I move keyboard focus to Like this message with Tab
     Then Like this message has visible keyboard focus
     And the counts stay at 👍 2 and ✨ 1 without a selection change
 
@@ -170,6 +180,7 @@ Feature: Bubble in the component gallery
     Given Like this message has focus with 👍 2 and ✨ 1 unchanged
     When I press Tab once
     Then Open report has visible keyboard focus
+    And the sparkle receives no keyboard focus
     And the documentation link sends no browser request
 
   Scenario: Focus the collapsed review
@@ -191,7 +202,7 @@ Feature: Bubble in the component gallery
     And “The build command could not finish.” stays visible without the failure details
 
   Scenario: Press Space on Like this message
-    Given Like this message has keyboard focus after one Tab from Back to components
+    Given Like this message has keyboard focus
     And the button is unselected with 👍 2 and the other reply shows ✨ 1
     When I press Space
     Then the counts stay at 👍 2 and ✨ 1 and the button stays unselected
@@ -228,3 +239,20 @@ Feature: Bubble in the component gallery
     When I inspect the file preview
     Then a 40 pixel square precedes design-notes.pdf above 2.4 MB · PDF
     And the long paragraph appears below the file tile in a separate gray bubble
+
+  Scenario: Keep the read status unchanged
+    Given the circled check belongs to “The updated registry route is live.”
+    When I click the circled check
+    Then the outgoing reply keeps its circled check
+    And no failure panel opens
+
+  Scenario Outline: Open failure details from the keyboard
+    Given Show error details has keyboard focus and the popover is closed
+    When I press <key>
+    Then “Build command failed” appears above “The workspace lockfile could not be found.”
+    And the red bubble still reads “The build command could not finish.”
+
+    Examples:
+      | key   |
+      | Enter |
+      | Space |

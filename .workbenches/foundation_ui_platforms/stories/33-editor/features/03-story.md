@@ -373,6 +373,25 @@ Scenario: Reject replacement in Readonly
   And the rest of the document stays unchanged
 ```
 
+### Editing checks that still need live evidence
+
+These expectations come from Kit source. Capture the selection, the folded lines and the completion menu separately.
+The source requests a 420 pixel tab strip. Check the visible underline and Options alignment at each window width.
+At 1141 by 1399 the second import wraps. At 1600 by 1200 both imports fit on single rows.
+
+- Drag across 72 on line 10. Replace only those digits. Undo and redo with Command+Z and Command+Shift+Z on Mac.
+- Double-click ProjectOverview to select the word. Triple-click to select the line. Shift-click to extend the selection.
+- For inline indentation, place the caret immediately before Self. Tab adds four spaces there.
+- Fold lines 9 through 11. Keep both boundary lines visible. Expand before testing insertion and undo separately.
+- Check the family name against installed fonts. A menu check alone cannot establish which font draws the text.
+- Open Options with suggestions visible. Check whether the list stays open before expecting the new matching mode to refresh it.
+- Compare each draft before and after changing tabs. Check selection and undo separately.
+- Verify history after enabling Readonly. The active editor clears its undo and redo history when it stops accepting edits.
+
+Read `crates/story/src/stories/editor_story.rs` lines 422–513 for the menu and toolbar.
+Under `crates/base/src/input/`, see `base/state.rs` lines 1601–1614 and 3052–3107 and `base/undo_manager.rs` lines 344–350.
+See `editor/indent.rs` lines 312–324 and 411–448 and `editor/display_map/fold_map.rs` lines 440–450.
+
 ### Kit window at 1600 × 1200
 
 The tab labels start at the left. Align Options with the right edge of the document.
