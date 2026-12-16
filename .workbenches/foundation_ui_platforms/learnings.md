@@ -1,5 +1,10 @@
 # Findings
 
+## Button and Icon at the same window width
+
+The custom button fixes the target width. The toolbar still determines the heart drawing size.
+A 24-pixel target alone gives no evidence of an 18-pixel drawing.
+
 ## Observed right pane minimum
 
 Compact right moves the divider 100 pixels in the live Mac window. Reset restores the starting position.
