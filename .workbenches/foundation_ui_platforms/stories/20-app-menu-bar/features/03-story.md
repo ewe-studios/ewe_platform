@@ -8,6 +8,32 @@ The menu belongs to the application window. The Menu story shows related control
 [Related Kit page](../../19-menu/features/03-story.md) · [Page measurements](../../19-menu/checks/04-acceptance/visuals.md)
 
 [Kit source and scope](../research/01-source.md)
+
+### Application menu groups
+
+Kit `story/src/app_menus.rs` defines four headings. Each slash below means a divider.
+
+| Heading | Items in order |
+| --- | --- |
+| Application title | About / Open... / Appearance, Language / Quit |
+| Edit | Undo, Redo / Cut, Copy, Paste / Delete, Delete Previous Word, Delete Next Word / Find / Select All |
+| Go | Go to..., Themes... |
+| Help | Documentation / Open Website |
+
+Documentation stays disabled. Open Website uses the same action as Open...
+Go to... opens the command palette. Themes... opens the theme chooser.
+Appearance lists Light and Dark. Language lists English, 简体中文 and Français.
+Each submenu checks the current choice. Update the application and window menus together.
+The window bar scrolls horizontally. Escape clears the active heading and restores the previous focus.
+
+```gherkin
+Scenario: Keep the language selection when the appearance changes
+  Given I select Français from Language
+  When I select Dark from Appearance
+  Then Appearance checks only Dark
+  And Language still checks only Français
+```
+
 <!-- shared-kit-end -->
 
 ## Context

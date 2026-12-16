@@ -17,6 +17,21 @@ Checked rows use [Check](../../../design/kit-icons/check.svg). External destinat
 Use [ChevronRight](../../../design/kit-icons/chevron-right.svg) for submenus in left-to-right layouts and [ChevronLeft](../../../design/kit-icons/chevron-left.svg) in right-to-left layouts.
 
 Kit source under `crates/component/src` — `menu/popup_menu.rs`.
+
+### Right-click regions
+
+Use the [three region menus and their results](../../19-menu/features/03-story.md#context-menu).
+The first region contains two lines. Both lines and the space between them open the same menu.
+The two lower regions have separate borders and identical short menus.
+
+```gherkin
+Scenario: Use the deepest numbered command
+  Given I open Settings, More, Even More and Deepest from the first region
+  When I choose Leaf 2
+  Then the result reads "You have clicked info: 2"
+  And neither lower region offers Settings
+```
+
 <!-- shared-kit-end -->
 
 ## Context

@@ -129,6 +129,98 @@ Checked rows use [Check](../../../design/kit-icons/check.svg). External destinat
 Use [ChevronRight](../../../design/kit-icons/chevron-right.svg) for submenus in left-to-right layouts and [ChevronLeft](../../../design/kit-icons/chevron-left.svg) in right-to-left layouts.
 
 Kit source under `crates/component/src` — `menu/popup_menu.rs`.
+
+### Open menu contents and results
+
+The image shows the closed controls. The following open states come from Kit `menu_story.rs`.
+In each sequence, a slash separates groups with a divider. A comma separates adjacent entries.
+
+#### Edit
+
+The minimum width is 250 pixels. Read down the menu in this order.
+
+1. About / Handle Click / Copy, Cut, Paste / Check Side None
+2. Search, Search (medium icon)
+3. Three custom rows / Disabled Item / Links / Other Links
+
+Start a new group at each numbered line. Both Search rows use the magnifier. The second sets the medium size.
+The first custom row stacks “Custom Element” over “This is sub-title”.
+The next row pairs “Custom Element” with smaller muted “checked” on one line.
+The last row shows the Info icon, “Custom” and smaller muted “element”.
+
+| Entry | Result |
+| --- | --- |
+| Handle Click | `You have clicked Handle Click` |
+| Copy, Cut, Paste | `You have clicked copy`, `You have clicked cut`, `You have clicked paste`, respectively |
+| Either Search | `You have clicked search all` |
+| First custom row | `You have clicked on custom element` |
+| Check Side or second custom row | Advance the shared check position once. |
+| Last custom row | `You have clicked info: 0` |
+| Disabled Item | Keep the previous result. |
+
+About and Links → GPUI Component open `https://github.com/longbridge/gpui-kit`. GPUI Component has the Github icon.
+After a divider, Links lists GPUI Kit and Zed. Their destinations are `https://gpui-kit.com` and `https://zed.dev`.
+Other Links lists Crates, Rust Docs / Nested. Crates opens `https://crates.io`. Rust Docs opens `https://docs.rs`.
+Nested contains Docs.rs / Deeper. Docs.rs opens the same documentation site. Deeper contains only GPUI Kit.
+
+#### Destructive Actions
+
+The minimum width is 220 pixels. Show Copy, Search, Rename / Close, Delete, Delete Permanently.
+Copy and Search retain their icons and results. Rename has no icon.
+Use the danger color for the last three items. Close uses Close. Both delete rows use Delete.
+Rename, Close and Delete show `You have clicked` followed by one space and the exact item name.
+Delete Permanently stays disabled.
+
+#### Context Menu
+
+Right-click the first region. Show About / Cut, Copy, Paste / This is a label, Check Side None / Settings / Search All.
+The label has no action. Search All gives the same result as Search.
+Right-click either lower region. Each offers only About / Item 1.
+
+| Branch | Contents in order |
+| --- | --- |
+| Settings | Info 0 / Item 1, Item 2 / More |
+| More | More Item 1, More Item 2 / Even More |
+| Even More | Deep Item 1, Deep Item 2 / Deepest |
+| Deepest | Leaf 1, Leaf 2 |
+
+A numbered choice shows `You have clicked info: N`. Replace N with its final digit.
+
+#### Scrollable
+
+Both menus use the upper right anchor, a 100 pixel minimum width and a 300 pixel height limit.
+Both display `Total 100 items`. Keep this caption even in the five-item example.
+The short menu has Item 0 through Item 4. Keep it compact.
+The long menu has positions 0 through 99. Put a divider before each multiple of five, including zero.
+Replace positions 9, 19, 29, 39, 49, 59, 69, 79, 89 and 99 with More followed by the number.
+Each branch contains `Item N copy` then `Item N duplicate`. Both report the same number as the parent.
+All other rows read `Item N`. Each reports its own number.
+
+```gherkin
+Scenario: Keep the same check position across menus
+  Given the Menu page starts with no check
+  When I select Check Side None in Edit
+  Then the result reads "You have used check at side: Some(Left)"
+  And the first context menu shows "Check Side Some(Left)" with a left check
+
+Scenario: Move the check to the other side
+  Given the left check is active
+  When I select the custom row labelled "Custom Element checked"
+  Then the result reads "You have used check at side: Some(Right)"
+  And the next Edit menu shows both checks on the right
+
+Scenario: Clear both checks
+  Given the right check is active
+  When I press Control Shift Alt T in the Menu page
+  Then the result reads "You have used check at side: None"
+  And both checks disappear
+
+Scenario: Keep the last submenu attached after scrolling
+  Given I scroll the long menu to More 99
+  When I choose Item 99 duplicate from More 99
+  Then the result reads "You have clicked info: 99"
+```
+
 <!-- kit-reference-end -->
 
 ## Context

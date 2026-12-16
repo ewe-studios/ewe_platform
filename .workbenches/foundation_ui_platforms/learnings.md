@@ -1,5 +1,10 @@
 # Findings
 
+## Menu choices and state
+
+The short scrollable menu shows the same total as the long one. Count its five choices independently.
+The two full native menus share Word Wrap. The smaller Share menu has no such choice.
+
 ## Text boundaries and grouped data
 
 The visible letters occupy less space than the control. Use the image measurements for label placement and the control dimensions for activation.
