@@ -1,5 +1,10 @@
 # Progress
 
+## Live Calendar, Pagination, Radio and Rating examples
+
+Four features record measured Mac states. Calendar follows keyboard selection across a disabled day.
+Pagination records the 44 choices and the resulting row after choosing 10.
+
 ## Kit data views and scrolling
 
 List, VirtualList, Table, Tree and DataTable now specify row contents, menu choices and navigation outcomes.
