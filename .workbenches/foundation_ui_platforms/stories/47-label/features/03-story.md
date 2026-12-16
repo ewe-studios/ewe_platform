@@ -102,6 +102,12 @@ Scenario: Distinguish prefix and substring highlights
 
 The desktop sidebar places **Label** at position 39, counting Introduction as the first page.
 Searching for `lab` leaves only **Label**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Options precedes Account details, Company address Optional and Workspace owner Administrator. Search labels starts empty. Mask starts off.
+The next examples include Design system documentation, AAA中文BB, Start aligned, Center aligned and End aligned.
+
 <!-- kit-reference-end -->
 
 ## Context

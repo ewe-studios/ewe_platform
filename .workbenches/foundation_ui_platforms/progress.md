@@ -1,5 +1,11 @@
 # Progress
 
+## Live gallery review
+
+The Mac gallery supplies direct observations for 53 of 84 pages. These include three open Menu states.
+Kbd and Radio expose no separate controls. The 31 remaining pages include these two pages.
+The reference review still needs more interaction and motion evidence.
+
 ## Original icon previews
 
 66 features now show the 84 original Kit drawings beside their references.

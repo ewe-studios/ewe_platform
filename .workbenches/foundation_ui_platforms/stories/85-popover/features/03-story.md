@@ -116,6 +116,12 @@ Scenario: Replace the loading row in the open submenu
 
 The desktop sidebar places **Popover** at position 52, counting Introduction as the first page.
 Searching for `popover` leaves only **Popover**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Popover, Default Open, Popup Form, Popup List, Right Click Popover, Style Popover and Async Menu precede two separate Open buttons.
+Arrow starts off. The eight positions read TopLeft, TopCenter, TopRight, LeftCenter, RightCenter, BottomLeft, BottomCenter and BottomRight.
+
 <!-- kit-reference-end -->
 
 ## Context

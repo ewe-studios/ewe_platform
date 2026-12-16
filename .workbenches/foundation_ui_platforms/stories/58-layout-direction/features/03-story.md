@@ -98,6 +98,13 @@ Scenario: Choose Layout Direction among matching titles
   And the sidebar search still contains "layout"
   And the body shows the Layout Direction example
 ```
+
+### Live Kit observation on Mac
+
+The action reads Switch to Right to Left. الحساب starts selected. الملف الشخصي and الإعدادات start clear.
+الاسم الكامل starts with مرحبا بالعالم. بحث… starts empty. The switch starts on, the slider at 30 and تذكرني off.
+The action row includes حفظ, إلغاء and التالي.
+
 <!-- kit-reference-end -->
 
 acceptance-source: backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/layout_direction/spec.rs

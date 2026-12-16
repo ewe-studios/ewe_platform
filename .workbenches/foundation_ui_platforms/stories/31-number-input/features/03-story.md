@@ -122,6 +122,12 @@ Scenario: Choose NumberInput among matching titles
 Use [Minus](../../../design/kit-icons/minus.svg) for decrease and [Plus](../../../design/kit-icons/plus.svg) for increase. Keep both symbols in place when a limit disables one direction.
 
 Kit source under `crates/component/src` — `input/number_input.rs`.
+
+### Live Kit observation on Mac
+
+Normal Integer starts at 1 with both directions available. Disabled shows 100 with both directions disabled.
+Unsized Integer starts empty with Decrement disabled. Range starts at 10 with Increment disabled and Decrement available.
+
 <!-- kit-reference-end -->
 
 ## Context

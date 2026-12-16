@@ -65,6 +65,11 @@ Scenario: Keep focus visible across nested scrolling
 
 The desktop sidebar places **Reveal Tab Focus** at position 58, counting Introduction as the first page.
 Searching for `reveal tab focus` leaves only **Reveal Tab Focus**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The first fourteen fields expose consecutive names from Value 1 through Value 14. Keep the numeric order across the visible boundary.
+
 <!-- kit-reference-end -->
 
 ## Context

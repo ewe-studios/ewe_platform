@@ -76,6 +76,12 @@ Scenario: Constrain both directions of a nested split
 
 The desktop sidebar places **Resizable** at position 57, counting Introduction as the first page.
 Searching for `resizable` leaves only **Resizable**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Hide Left and Use flex_none: ON precede the width controls.
+Compact left → 100 and Reset left → 200 precede Compact right → 80 and Reset right → 200.
+
 <!-- kit-reference-end -->
 
 ## Context

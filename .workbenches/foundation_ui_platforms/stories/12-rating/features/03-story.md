@@ -87,6 +87,12 @@ Searching for `rating` leaves only **Rating**. Keep the heading and status name 
 Use [StarFill](../../../design/kit-icons/star-fill.svg) for a filled star and [Star](../../../design/kit-icons/star.svg) for an empty star. Keep the five centers in place as the value changes.
 
 Kit source under `crates/component/src` — `rating.rs`.
+
+### Live Kit observation on Mac
+
+Size starts at Medium. The first five ratings report on, on, on, off and off.
+Each name includes its position and the total, from “Rate 1 out of 5” through “Rate 5 out of 5”. The disabled row follows.
+
 <!-- kit-reference-end -->
 
 ## Context

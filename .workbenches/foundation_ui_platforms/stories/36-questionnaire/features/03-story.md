@@ -131,6 +131,11 @@ Multiple choice stays on the current question. Reduced motion removes the timed 
 If the user changes questions during the hold, the earlier choice cannot advance the new question.
 
 Kit sources under `crates` — `base/src/questionnaire/state.rs`.
+
+### Live Kit observation on Mac
+
+The initial page exposes Submit. The window does not expose the individual question choices as separate named controls.
+
 <!-- kit-reference-end -->
 
 ## Context

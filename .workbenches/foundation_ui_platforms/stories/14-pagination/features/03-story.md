@@ -90,6 +90,13 @@ Searching for `pagination` leaves only **Pagination**. Keep the heading and stat
 Navigation uses [ChevronLeft](../../../design/kit-icons/chevron-left.svg) and [ChevronRight](../../../design/kit-icons/chevron-right.svg). Use [Ellipsis](../../../design/kit-icons/ellipsis.svg) for omitted pages. Keep the dots distinct from numbered destinations.
 
 Kit source under `crates/component/src` — `pagination.rs`.
+
+### Live Kit observation on Mac
+
+At Medium the first row reads Previous, 1, More pages, 4, 5, 6, More pages, 10, Next.
+The second starts with disabled Previous, then 1 through 5, More pages, 50 and Next.
+The third exposes only Previous and Next. The disabled example follows separately.
+
 <!-- kit-reference-end -->
 
 ## Context
