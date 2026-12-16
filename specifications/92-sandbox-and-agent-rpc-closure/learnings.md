@@ -2001,3 +2001,6 @@ Remove the lock only after the provider confirms that the original record is abs
 
 The implementation commit changes the negative example in scenario B6 along with the package references.
 Compare negative examples with the original goal table after a package rename.
+
+The original files in both formatter reports already pass. Check each full package with the pinned formatter.
+A method chain in the wire adapter and imports in the Worker storage module still fail on the candidate.

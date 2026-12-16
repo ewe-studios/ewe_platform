@@ -2969,3 +2969,12 @@ The workspace uses `foundation_ai_agentrpc` and `foundation_ai_agentrpc_dst`.
 The only agent server binary is `ai_agentrpc`. Seven lock files contain the current names.
 The scan at `49f34f49b` finds no obsolete crate path, package entry or binary source.
 No executable test changes for this correction.
+
+## Build checks on 16 December 2026
+
+The pinned Rust formatter passes both package checks for [#2273](https://github.com/ewe-studios/ewe_platform/issues/2273) and [#2283](https://github.com/ewe-studios/ewe_platform/issues/2283).
+The change wraps one method chain and sorts imports. The original eight reported files already pass.
+The [Windows diagnosis](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056/job/151314268462) matches 11 tests and passes the attempt for #2274.
+The [merged pool fix](https://github.com/ewe-studios/ewe_platform/commit/1b5ba1e85) passes strict Clippy with `address-reporter-service` on macOS for #2443.
+[Issue 1598](https://github.com/ewe-studios/ewe_platform/issues/1598) closes after the linked Firecracker release.
+The [host checks](../99-vendored-firecracker-host/progress.md) include both processor types, process cleanup, guest isolation and measured package sizes.

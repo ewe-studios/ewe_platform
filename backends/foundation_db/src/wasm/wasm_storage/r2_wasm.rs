@@ -12,10 +12,10 @@ use crate::wasm::bindgen::{R2Bucket, R2MultipartUpload, R2Object};
 use foundation_compact::SendWrapper;
 use futures_lite::StreamExt;
 use js_sys::{Array, Uint8Array};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
-use wasm_bindgen::JsCast;
+use std::sync::Arc;
 use wasm_bindgen::prelude::*;
+use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
 // ===========================================================================

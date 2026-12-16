@@ -923,3 +923,6 @@ The [installed agents](../../specifications/77-foundation-platform-sandbox/progr
 The [updated creation fixture](../../specifications/83-agent-rpc-serving-system/progress.md#local-creation-recovery-on-16-december-2026) passes the Kiri rerun without residual containers or tags.
 
 The [native selection checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-deployment-selection-on-16-december-2026) reproduce both deadline races and pass after the fix.
+
+The [build check review](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#build-checks-on-16-december-2026) confirms the merged test pool, Windows diagnosis and linked host.
+Issues #2443, #2274 and #1598 close. Both pinned formatter commands pass on the candidate.
