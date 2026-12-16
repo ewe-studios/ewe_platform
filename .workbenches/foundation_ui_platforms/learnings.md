@@ -1,5 +1,10 @@
 # Findings
 
+## Live Editor and Editor Diff interactions
+
+Find changes the available height in one pane. Vertical scrolling still follows the same source line in both panes.
+Closing Find returns the two change marks to the same height.
+
 ## Live Kit readings for the chart families
 
 A hidden axis label does not remove its candle. The June 6 candle remains readable between printed dates.

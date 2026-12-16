@@ -239,6 +239,49 @@ Kit source under `crates/component/src` — `input/search.rs`.
 | --- | --- |
 | Comparison toolbar | Gutter layout |
 
+
+### Search one pane and keep both documents aligned
+
+The live light Mac window measures 953 × 1038 pixels. The comparison frame spans x 271–936 and y 188–992.
+The center rule sits at x 603. The two headings start at x 284 and 616.
+Original and Modified each contain 64 source lines. Their text differs only at 10, 38, 44 and 51.
+Original matches the [Code example](../../33-editor/features/03-story.md#read-code-and-decorations-at-the-same-width).
+The two panes keep long lines on one row. Each line occupies 20 pixels vertically.
+
+The Options menu spans x 729–937 and y 179–303. Gutter layout labels the first group.
+Both on left precedes Facing center. Facing center starts checked. Icons before line numbers follows a divider.
+With Facing center, the Original line 10 number and minus center near x 566 and 591.
+The Modified plus and number center near x 616 and 642. Both marks share y 427.
+With Both on left, Original moves its minus to x 284 and its number near x 310.
+The Modified gutter stays fixed. The original text now starts near x 342.
+
+```gherkin
+Scenario: Find a word in Original alone
+  Given Both on left is active and I focus Original
+  When I press Command+F
+  Then a Find row opens below the Original heading only
+  And the empty counter reads 0/0 with both arrows dimmed
+  And Original line 10 moves down by 41 pixels
+  And Modified line 10 stays at y 427
+
+Scenario: Reveal a match beyond the right edge
+  Given I type schedule into the Original search and the counter reads 1/1
+  When I press Return
+  Then Original exposes the highlighted word near the end of line 38
+  And the top visible source line in both panes is 5
+  And Modified retains its own horizontal position
+  And the red line 38 centers near y 934 and the green line near y 893
+
+Scenario: Restore vertical alignment
+  Given the search exposes schedule on line 38
+  When I press Escape
+  Then the Find row disappears
+  And both changed rows align near y 893
+  And the original sentence remains horizontally scrolled to its ending
+```
+
+The temporary height difference belongs to the Find row. Keep all four change markers associated with their source lines.
+
 <!-- kit-reference-end -->
 
 ## Context
