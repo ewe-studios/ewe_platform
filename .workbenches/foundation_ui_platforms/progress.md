@@ -1,5 +1,10 @@
 # Progress
 
+## Observed right pane minimum
+
+Issue #2612 replaces the requested width with the measured width in the Resizable outcome.
+The story, plan, evidence and feature now distinguish the 80-pixel command from the 100-pixel minimum.
+
 ## Menu alternatives and example values
 
 Dialog includes No animation. DatePicker covers fixed day offsets and Tabs covers all three closing commands.

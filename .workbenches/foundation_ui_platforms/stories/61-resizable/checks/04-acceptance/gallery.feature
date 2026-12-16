@@ -53,8 +53,9 @@ Feature: Resizable in the component gallery
 
   Scenario: Choose Compact right
     Given the right side is at its starting width
-    When I choose Compact right
-    Then Right becomes 80 pixels wide and Center grows
+    When I choose Compact right → 80
+    Then Right becomes 100 pixels wide
+    And Center grows by 100 pixels while Left stays at 200 pixels
 
   Scenario: Choose Reset right
     Given I chose Compact right → 80
