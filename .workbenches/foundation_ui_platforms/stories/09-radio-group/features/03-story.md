@@ -10,6 +10,31 @@ Keep the vertical delivery choices separate from the horizontal billing choices.
 [Kit source and scope](../research/01-source.md)
 
 ![radio group in the Kit gallery, 55-radio with light theme](../../../design/explorer-review/reference/light/55-radio.jpg)
+
+### Independent delivery and billing choices
+
+Both groups span 320 pixels. Delivery stacks the following three choices with 12-pixel gaps.
+Put each smaller muted description below its label.
+
+| Choice | Description | Initial state |
+| --- | --- | --- |
+| Standard delivery | Arrives in 3–5 business days. | Selected |
+| Express delivery | Arrives the next business day. | Available |
+| Store pickup | Unavailable for this order. | Disabled |
+
+Billing cycle spreads Monthly, Yearly and Lifetime across one row. Yearly starts selected.
+In the [Medium example](../../08-radio/features/03-story.md), the delivery circles measure 16 pixels.
+Their centers sit at x 546 on y 265, 313 and 361. Billing centers sit at x 546, 674 and 790 on y 518.
+
+```gherkin
+Scenario: Keep the delivery choice when pickup is unavailable
+  Given I choose Express delivery
+  And I change billing from Yearly to Lifetime
+  When I press Store pickup
+  Then Express delivery remains the only selected delivery
+  And Lifetime remains the only selected billing choice
+```
+
 <!-- shared-kit-end -->
 
 ## Context

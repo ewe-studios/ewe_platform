@@ -1,5 +1,10 @@
 # Findings
 
+## Shared controls and exact Command searches
+
+The stock query “a” returns nine matches. The initial visible rows omit the final two until scrolling.
+The speech button, compact level strip and full-width wave use separate scales. The active speech details come from source only.
+
 ## Correct the LineChart reference images
 
 Monthly Revenue uses bars. Monthly Recurring Revenue uses a line and a separate data series.
