@@ -1,5 +1,11 @@
 # Progress
 
+## Shell motion and theme filtering
+
+The Shell feature lists ten opening prices and the response of each motion property.
+Theme Colors specifies search, value filtering and the preview layout.
+The visual build for the three remaining pages uses Rust 1.100.0.
+
 ## Nested artwork and interaction sequences
 
 The gallery references now include 87 local drawings. Each matches the Kit file byte for byte.
