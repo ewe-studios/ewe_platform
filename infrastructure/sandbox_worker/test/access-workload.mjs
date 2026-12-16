@@ -34,7 +34,13 @@ const containerService = "/ewe.sandbox.container.v1.ContainerService/";
 const privateHeader = "ewe-forwarded-workload-owner";
 const fixturePort = 8021;
 const fixturePath = "/version";
-const fixtureProgram = (reply) => String.raw`from http.server import BaseHTTPRequestHandler, HTTPServer
+const fixtureProgram = (reply, startupDelay) => String.raw`from http.server import BaseHTTPRequestHandler, HTTPServer
+from time import sleep
+from uuid import uuid4
+
+reply = ${JSON.stringify(reply)}
+if ${startupDelay}:
+    reply += str(uuid4()) + "\n"
 
 class FixtureService(BaseHTTPRequestHandler):
     def do_HEAD(self):
@@ -48,8 +54,9 @@ class FixtureService(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(${JSON.stringify(reply)}.encode("utf-8"))
+        self.wfile.write(reply.encode("utf-8"))
 
+sleep(${startupDelay})
 server = HTTPServer(("0.0.0.0", ${fixturePort}), FixtureService)
 server.serve_forever()
 `;
@@ -150,7 +157,7 @@ function messages(bytes) {
   return frames;
 }
 
-async function call(worker, method, body, token, extra = {}, servicePrefix = service) {
+async function call(worker, method, body, token, extra = {}, servicePrefix = service, signal = AbortSignal.timeout(180_000)) {
   const headers = {
     "Content-Type": "application/connect+json",
     "Connect-Protocol-Version": "1",
@@ -158,7 +165,7 @@ async function call(worker, method, body, token, extra = {}, servicePrefix = ser
   };
   if (token) headers["CF-Access-JWT-Assertion"] = token;
   return worker.dispatchFetch("http://fixture.test" + servicePrefix + method, {
-    method: "POST", headers, body, signal: AbortSignal.timeout(180_000),
+    method: "POST", headers, body, signal,
   });
 }
 
@@ -190,18 +197,18 @@ const privateRequirements = {
   runtime: { base, entry: "python3" },
 };
 
-async function stageProgram(worker, actor, reply) {
+async function stageProgram(worker, actor, reply, requirements = privateRequirements, startupDelay = 0) {
   const dir = await mkdtemp(join(process.cwd(), ".private-service-fixture-"));
   try {
     const recipe = `FROM oci:${base.Oci}\nCMD ["python3", "service.py"]\nEXPOSE ${fixturePort}\n`;
     await writeFile(join(dir, "Sandboxfile"), recipe);
-    await writeFile(join(dir, "service.py"), fixtureProgram(reply));
+    await writeFile(join(dir, "service.py"), fixtureProgram(reply, startupDelay));
     const files = execFileSync("tar", ["--format", "ustar", "-cf", "-", "-C", dir, "Sandboxfile", "service.py"]);
     const archive = gzipSync(files);
     const hash = (value) => createHash("sha256").update(value).digest("hex");
     const body = Buffer.concat([
       frame({ Begin: {
-        requirements: privateRequirements,
+        requirements,
         length: archive.length, sha256: hash(archive),
         manifest: { sandboxfile_sha256: hash(recipe), startup: ["python3", "service.py"], service_port: fixturePort },
       } }),
@@ -348,6 +355,107 @@ async function checkPrivateServices(workers) {
   }
 }
 
+async function checkDetachedActivation(worker, actor, callerDeadline) {
+  const name = callerDeadline ? "deadline-activation" : "detached-activation";
+  const requirements = { ...privateRequirements, name };
+  const reply = `detached-workload-${process.pid}\n`;
+  const receipt = await stageProgram(worker, actor, reply, requirements, 4);
+  const activate = (signal, headers = {}) => call(
+    worker, "WorkloadActivate", frame(receipt), assertion(actor), headers, service, signal,
+  );
+  const preflight = async () => {
+    const response = await unary(worker, "WorkloadPreflight", requirements, assertion(actor));
+    assert.equal(response.status, 200, await response.clone().text());
+    return (await response.json()).existing_id;
+  };
+  async function waitForSelection() {
+    const deadline = Date.now() + 30_000;
+    let selected;
+    while (Date.now() < deadline) {
+      selected = await preflight();
+      if (selected) return selected;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    return selected;
+  }
+  async function stop(id) {
+    assert.equal(id, receipt.id);
+    const response = await unary(worker, "Stop", { sandbox_id: id }, assertion(actor));
+    assert.equal(response.status, 200, await response.clone().text());
+    await response.body?.cancel();
+    assert.equal(await preflight(), null);
+  }
+  let accepted = false;
+  let selected;
+  let stopped = false;
+  const observer = new AbortController();
+  try {
+    const headers = callerDeadline ? { "Connect-Timeout-Ms": String(callerDeadline) } : {};
+    const signal = AbortSignal.any([observer.signal, AbortSignal.timeout(30_000)]);
+    const response = await activate(signal, headers);
+    assert.equal(response.status, 200);
+    const reader = response.body.getReader();
+    try {
+      let prefix = Buffer.alloc(0);
+      while (prefix.length < 5 || prefix.length < 5 + prefix.readUInt32BE(1)) {
+        const { done, value } = await reader.read();
+        assert.equal(done, false, "the Worker accepts the staged workload");
+        prefix = Buffer.concat([prefix, Buffer.from(value)]);
+      }
+      const first = prefix.subarray(0, 5 + prefix.readUInt32BE(1));
+      accepted = true;
+      assert.deepEqual(messages(first), [{ flags: 0, message: { progress: "accepted" } }]);
+      if (callerDeadline) {
+        let rest = prefix.subarray(first.length);
+        for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+          rest = Buffer.concat([rest, Buffer.from(chunk.value)]);
+        }
+        const terminal = messages(rest);
+        assert.equal(terminal.length, 1, JSON.stringify(terminal));
+        assert.equal(terminal[0].flags, 2);
+        assert.equal(terminal[0].message.error.code, "deadline_exceeded");
+      }
+    } finally {
+      await reader.cancel();
+      observer.abort();
+    }
+
+    const observerEnd = callerDeadline ? "the Connect deadline" : "disconnect";
+    assert.equal(await preflight(), null, `the guest is still starting after ${observerEnd}`);
+    selected = await waitForSelection();
+    assert.equal(selected, receipt.id, "status recovers the original accepted deployment");
+
+    const request = frame({
+      sandbox_id: selected, method: "GET", path: fixturePath, headers: [], body: "",
+    });
+    const output = await successfulStream(call(worker, "WorkloadFetch", request, assertion(actor)));
+    assert.equal(output[0]?.Head?.status, 200, JSON.stringify(output));
+    const replyWithMarker = Buffer.concat(
+      output.slice(1).map(({ Chunk }) => Buffer.from(Chunk.data, "base64")),
+    ).toString();
+    assert.equal(replyWithMarker.slice(0, reply.length), reply);
+    assert.match(replyWithMarker.slice(reply.length), /^[0-9a-f-]{36}\n$/);
+
+    const replay = await successfulStream(activate());
+    assert.deepEqual(replay.filter(event => event.ready).map(event => event.ready.id), [selected]);
+    assert.equal(await preflight(), selected);
+    expectServiceReply(
+      await successfulStream(call(worker, "WorkloadFetch", request, assertion(actor))),
+      replyWithMarker,
+    );
+    await stop(selected);
+    stopped = true;
+    const historical = await successfulStream(activate());
+    assert.deepEqual(historical, replay);
+    assert.equal(await preflight(), null, "receipt readback does not restart a stopped workload");
+    console.log(`After ${observerEnd}, receipt readback preserves the startup marker and does not restart a stopped workload.`);
+  } finally {
+    const id = stopped ? await preflight()
+      : selected ?? (accepted ? await waitForSelection() : await preflight());
+    if (id) await stop(id);
+  }
+}
+
 const sessionPath = "http://fixture.test/ewe-sandbox/personal/v1/session";
 const session = (worker, actor) => worker.dispatchFetch(sessionPath, {
   headers: { "CF-Access-JWT-Assertion": assertion(actor) },
@@ -436,7 +544,11 @@ try {
   });
   assert.equal(privatePath.status, 404, await privatePath.text());
   console.log("Local personal Workers independently stage the same name and reject forged authority and foreign activation.");
-  if (serviceImage) await checkPrivateServices(workers);
+  if (serviceImage) {
+    await checkPrivateServices(workers);
+    await checkDetachedActivation(workers[0], actors[0]);
+    await checkDetachedActivation(workers[0], actors[0], 2000);
+  }
 } finally {
   await Promise.all(workers.map((worker) => worker.dispose()));
 }

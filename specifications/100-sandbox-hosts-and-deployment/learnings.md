@@ -1806,3 +1806,8 @@ The native interface currently accepts the receipt only for activation. Use the 
 The caller's response stream previously drove native activation. Dropping that stream also dropped the activation future.
 The host now runs the activation independently. A slow client can miss progress updates without blocking the final result.
 The host logs the error code if execution fails after the client leaves.
+
+The Worker reads the caller deadline but needs a timer to end the response wait.
+A container creation limit alone does not cover program installation and service readiness.
+The upload lifetime controls admission. The host execution limit controls accepted work. The result lifetime starts at completion.
+One alarm serves the container and the receipt. Schedule the earlier deadline without changing the stored container expiry.

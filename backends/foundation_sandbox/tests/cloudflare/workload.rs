@@ -405,3 +405,174 @@ fn access_owner_stays_bound_after_the_upload_expires() {
         assert_eq!(storage.keys(), ["workload:owner"]);
     });
 }
+
+#[derive(Default)]
+struct CancelOnReceiptRead {
+    storage: MemoryDoStorage,
+    armed: std::sync::atomic::AtomicBool,
+    cancel: foundation_connectrpc::CancelSignal,
+}
+
+#[async_trait::async_trait]
+impl foundation_db::BlobStore for CancelOnReceiptRead {
+    async fn get_blob(&self, key: &str) -> Result<Option<Vec<u8>>, foundation_db::StorageError> {
+        let value = self.storage.get_blob(key).await?;
+        if key == "workload:receipt" && self.armed.swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            self.cancel.cancel();
+        }
+        Ok(value)
+    }
+
+    async fn put_blob(&self, key: &str, value: &[u8]) -> Result<(), foundation_db::StorageError> {
+        self.storage.put_blob(key, value).await
+    }
+
+    async fn delete_blob(&self, key: &str) -> Result<(), foundation_db::StorageError> {
+        self.storage.delete_blob(key).await
+    }
+
+    async fn blob_exists(&self, key: &str) -> Result<bool, foundation_db::StorageError> {
+        self.storage.blob_exists(key).await
+    }
+}
+
+#[test]
+fn cancellation_during_receipt_read_does_not_claim_the_archive() {
+    use foundation_sandbox::shared::error::SandboxError;
+
+    let (ctx, _) = simulated_ctx(617);
+    let storage = Arc::new(CancelOnReceiptRead::default());
+    let slot = WorkloadSlot::new(
+        storage.clone(),
+        Arc::new(FakeAlarm::new()),
+        CloudflareWorkloadLimits::default(),
+    );
+    let caller = owner(1, "caller");
+    block_on(async {
+        slot.stage(
+            &ctx,
+            caller.clone(),
+            begin(b"data"),
+            futures::stream::iter([Ok(WorkloadUpload::Chunk(b"data".to_vec()))]),
+            &SandboxLimits::default(),
+        )
+        .await
+        .unwrap();
+        let staged = storage.storage.value("workload:receipt").unwrap();
+        storage
+            .armed
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let outcome = slot
+            .claim_for_activation(&ctx, &caller, Duration::from_secs(20), || {
+                if storage.cancel.is_canceled() {
+                    return Err(SandboxError::StreamLost.into());
+                }
+                Ok(())
+            })
+            .await;
+        assert!(
+            matches!(outcome, Err(error) if matches!(error.current_context(), SandboxError::StreamLost))
+        );
+        assert_eq!(storage.storage.value("workload:receipt"), Some(staged));
+        assert!(matches!(
+            slot.claim_for_activation(&ctx, &caller, Duration::from_secs(20), || Ok(()))
+                .await
+                .unwrap(),
+            ClaimedWorkload::Activate { .. },
+        ));
+    });
+}
+
+#[test]
+fn late_admission_preserves_execution_budget_and_complete_retention() {
+    let (ctx, clock) = simulated_ctx(618);
+    let storage = Arc::new(MemoryDoStorage::new());
+    let slot = WorkloadSlot::new(
+        storage.clone(),
+        Arc::new(FakeAlarm::new()),
+        CloudflareWorkloadLimits {
+            receipt_lifetime: Duration::from_secs(2),
+            ..CloudflareWorkloadLimits::default()
+        },
+    );
+    let caller = owner(1, "caller");
+    let advance = |seconds| {
+        clock.advance(Duration::from_secs(seconds));
+        clock.advance_wall(Duration::from_secs(seconds));
+    };
+    block_on(async {
+        slot.stage(
+            &ctx,
+            caller.clone(),
+            begin(b"data"),
+            futures::stream::iter([Ok(WorkloadUpload::Chunk(b"data".to_vec()))]),
+            &SandboxLimits::default(),
+        )
+        .await
+        .unwrap();
+        advance(1);
+        let ClaimedWorkload::Activate { bytes, .. } = slot
+            .claim_for_activation(&ctx, &caller, Duration::from_secs(10), || Ok(()))
+            .await
+            .unwrap()
+        else {
+            panic!("the late valid receipt must still activate once");
+        };
+        advance(2);
+        assert!(slot.expired_activation(&ctx).await.unwrap().is_none());
+        assert!(!slot.expire(&ctx).await.unwrap());
+        assert_eq!(
+            bytes.try_collect::<Vec<_>>().await.unwrap(),
+            [b"data".to_vec()]
+        );
+        advance(9);
+        assert!(slot.expired_activation(&ctx).await.unwrap().is_some());
+
+        // A completed selection can still publish its result while it owns the activation lock.
+        let result = WorkloadResult {
+            id: "1a2b3c4d5e6f".parse().unwrap(),
+            service_address: None,
+        };
+        slot.complete(&ctx, &caller, result.clone()).await.unwrap();
+        advance(1);
+        assert!(matches!(
+            slot.claim_for_activation(&ctx, &caller, Duration::from_secs(10), || panic!("completed readback must not claim"))
+                .await
+                .unwrap(),
+            ClaimedWorkload::Complete(saved) if saved == result,
+        ));
+        advance(2);
+        assert!(!slot.expire(&ctx).await.unwrap());
+        assert!(storage.keys().is_empty());
+        assert!(slot.claim(&ctx, &caller).await.is_err());
+    });
+}
+
+#[test]
+fn workload_alarm_keeps_the_earlier_deadline_without_rewriting_container_expiry() {
+    use foundation_connectrpc::CancelSignal;
+    const PENDING_CREATE_KEY: &str = "pending_create_expiry_ms";
+
+    let h = super::support::Harness::new_simulated(619);
+    let control = super::support::planner(&h, Some(h.id()));
+    block_on(async {
+        control
+            .arm_create_expiry(CancelSignal::default())
+            .await
+            .unwrap();
+        let stored = h.storage.value(PENDING_CREATE_KEY).unwrap();
+        let container_deadline = u64::from_le_bytes(stored.as_slice().try_into().unwrap());
+        for receipt_expiry in [container_deadline - 1, container_deadline + 1] {
+            control
+                .arm_workload_create_expiry(CancelSignal::default(), receipt_expiry)
+                .await
+                .unwrap();
+            assert_eq!(
+                h.alarm.value(),
+                Some(receipt_expiry.min(container_deadline))
+            );
+            assert_eq!(h.storage.value(PENDING_CREATE_KEY).as_ref(), Some(&stored));
+        }
+    });
+}

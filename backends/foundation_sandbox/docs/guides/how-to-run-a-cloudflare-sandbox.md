@@ -186,6 +186,20 @@ Both RPC paths return an error with no service bytes.
 A direct Hypertext Transfer Protocol (HTTP) request to the same service path returns status 404.
 The fixture stops both temporary workloads after the check.
 
+### Check activation after the client disconnects
+
+Use the Mac, Kiri, and the local Worker check above.
+The check stages a program that waits four seconds before it starts listening.
+It reads acceptance, closes the response stream, and finds the original deployment by name.
+The authenticated owner also reads the completed result with the original receipt.
+The service returns the same startup marker before and after the receipt readback.
+After the stop, the same receipt returns the saved result and the name stays available.
+A second activation uses a two-second Connect deadline for the observer.
+The client reads acceptance and then receives a `deadline_exceeded` response.
+The host continues within its configured execution limit and selects the original receipt.
+The same startup marker and post-stop readback checks pass for this activation.
+Both checks passed on Apple silicon with Kiri, Wrangler 4.170.0, and the release Worker build.
+
 ## Filesystem snapshots
 
 Use a preview library host with two sandbox handles. The source guest needs the tape archive utility (`tar`).

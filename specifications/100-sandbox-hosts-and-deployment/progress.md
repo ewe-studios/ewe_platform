@@ -2717,3 +2717,11 @@ The separate host timeout test preserves the 330 millisecond client deadline and
 
 Dark Tower Linux passes both activation tests and the one-use certificate test.
 The full operator passes strict Clippy. The compiler cache reports 862 hits and no errors.
+
+## Cloudflare activation on 16 December 2026
+
+The [private service checks](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) pass with Kiri and Wrangler 4.170.0 on Apple Silicon.
+One client disconnects after acceptance. Another receives a deadline error after two seconds.
+The Worker finishes both deployments. Each owner retrieves the saved result through the original receipt.
+Each program keeps its unique startup marker. Reading the result after stop leaves the deployment stopped.
+Nine workload tests and 20 control tests pass. They cover cancellation before claim, late admission and both alarm orders.

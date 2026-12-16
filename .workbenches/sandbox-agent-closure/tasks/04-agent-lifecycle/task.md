@@ -290,3 +290,10 @@ Scenario: Apply the model policy
   Then the cancellation policy stops the model
   And the continuation policy saves the final answer once
 ```
+
+### Deployment status after acceptance on 16 December 2026
+
+The owner permits read-only receipt checks. The host must never deploy a second time through the same receipt.
+The [native host](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) rejects a second activation and exposes the running deployment through the list.
+The [Cloudflare Worker](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) returns the saved result for a completed receipt.
+Reading a historical result after stop must leave the workload stopped.

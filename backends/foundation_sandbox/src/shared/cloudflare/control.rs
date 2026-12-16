@@ -988,12 +988,14 @@ impl DoControlPlane {
         &self,
         limits: SandboxLimits,
         cancel: CancelSignal,
+        receipt_expiry: u64,
     ) -> SandboxResult<crate::shared::control::SandboxHandle> {
         use crate::shared::rpc::messages::CreateEvent;
         use crate::shared::spec::{RootFs, SandboxSpec};
 
         self.restore().await;
-        self.arm_create_expiry(cancel).await?;
+        self.arm_workload_create_expiry(cancel, receipt_expiry)
+            .await?;
         let sandbox = self.sandboxes();
         let service = ControlService::new(Arc::clone(&sandbox), limits);
         let mut spec = SandboxSpec::new(RootFs::ContainerImage(self.config().image_name.clone()));
@@ -1171,6 +1173,27 @@ impl DoControlPlane {
     /// # Errors
     /// Returns an error if the pending record or its alarm cannot be written.
     pub async fn arm_create_expiry(&self, cancel: CancelSignal) -> SandboxResult<()> {
+        self.arm_create_alarm(cancel, None).await
+    }
+
+    /// Arm the shared alarm without delaying disposal of the workload receipt.
+    ///
+    /// # Errors
+    /// Reports a failure to write the pending container deadline or alarm.
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    pub async fn arm_workload_create_expiry(
+        &self,
+        cancel: CancelSignal,
+        receipt_expiry: u64,
+    ) -> SandboxResult<()> {
+        self.arm_create_alarm(cancel, Some(receipt_expiry)).await
+    }
+
+    async fn arm_create_alarm(
+        &self,
+        cancel: CancelSignal,
+        receipt_expiry: Option<u64>,
+    ) -> SandboxResult<()> {
         use super::store::PENDING_CREATE_KEY;
 
         let host = &self.inner.host;
@@ -1180,7 +1203,9 @@ impl DoControlPlane {
             .put_blob(PENDING_CREATE_KEY, &deadline.to_le_bytes())
             .await
             .map_err(|error| blob_error(&error))?;
-        host.alarm.set(deadline).await?;
+        host.alarm
+            .set(deadline.min(receipt_expiry.unwrap_or(deadline)))
+            .await?;
         *self
             .inner
             .create_cancel
