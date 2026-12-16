@@ -35,6 +35,20 @@ L1. Save and Fail Save keep their distinct announcement priorities.
 
 I1. Updates do not move focus into the status region.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Status controls | Save and Fail Save are text controls. No dedicated story icon appears. Check the status announcement with focus still on the trigger. |
+
+### Light · Polite, Assertive
+
+[![Light · Polite, Assertive](../../../design/explorer-review/reference/light/42-liveregion.jpg)](../../../design/explorer-review/reference/light/42-liveregion.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run the case in the preview and detail where available. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).
@@ -45,4 +59,4 @@ Run the case in the preview and detail where available. Record each result for L
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [live_region_story.rs:72](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L72)
 - **Assertive.** Open. Activate Fail Save. The error interrupts current speech and focus stays on Fail Save. [live_region_story.rs:83](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L83-L98)
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [live_region_story.rs:91](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L91)
-- **Panel controls.** Open. Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L46)
+- **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L46)

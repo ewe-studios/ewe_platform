@@ -35,6 +35,20 @@ L1. The fixed-value and field-value actions read separate providers.
 
 I1. Copy leaves the source text intact.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Copy feedback | Copy precedes Copy value and sits at the trailing edge of the input. It changes to Check during copied feedback and returns to Copy. |
+
+### Light · Default, With Input
+
+[![Light · Default, With Input](../../../design/explorer-review/reference/light/15-clipboard.jpg)](../../../design/explorer-review/reference/light/15-clipboard.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run the case in the preview and detail where available. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).
@@ -43,4 +57,4 @@ Run the case in the preview and detail where available. Record each result for L
 
 - **Default.** Open. Activate Copy value and compare its supplied value with the clipboard and confirmation. [clipboard_story.rs:64](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/clipboard_story.rs#L64-L84)
 - **With Input.** Open. Edit the field and copy it. The clipboard and confirmation show the edited text. [clipboard_story.rs:87](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/clipboard_story.rs#L87-L101)
-- **Panel controls.** Open. Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/clipboard_story.rs#L57)
+- **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/clipboard_story.rs#L57)

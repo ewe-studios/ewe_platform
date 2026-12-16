@@ -42,6 +42,25 @@ L1. A pause only freezes the selected board.
 I1. A feed choice replaces the previous choice.
 I2. Reading a paused board preserves its frozen prices until the board resumes.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Rust and JavaScript · gpui-shell | The boards distinguish positive and negative changes with green and red signed text. Pause, Reload script, Watch all and Clear use text labels. |
+| Native motion · gpui-shell | The captured Transition control shows a text check mark. The selected motion mode carries ✓. Run motion and Reload motion are text actions. |
+
+### Light · Rust, JavaScript · gpui-shell, Render frequency, Native motion · gpui-shell, Where the boundary is (partial)
+
+[![Light · Rust, JavaScript · gpui-shell, Render frequency, Native motion · gpui-shell, Where the boundary is (partial)](../../../design/explorer-review/reference/light/63-shell-visual-only.jpg)](../../../design/explorer-review/reference/light/63-shell-visual-only.jpg)
+
+### Light · Rust and JavaScript · gpui-shell (continued), Render frequency, Native motion · gpui-shell, Where the boundary is
+
+[![Light · Rust and JavaScript · gpui-shell (continued), Render frequency, Native motion · gpui-shell, Where the boundary is](../../../design/explorer-review/reference/light/63-shell-visual-only-page2.jpg)](../../../design/explorer-review/reference/light/63-shell-visual-only-page2.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.

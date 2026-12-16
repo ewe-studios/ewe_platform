@@ -1,0 +1,62 @@
+Feature: GroupBox in the component gallery
+
+  Scenario: Open GroupBox
+    Given I have the component gallery open
+    When I open GroupBox
+    Then Default shows Email notifications with All activity, Product updates, Account activity and Save preferences
+    And Filled shows Contributions & activity and explains private contributions
+    And Outlined shows Appearance with Light, Dark and System
+    And Without Title and Custom Style remain visually distinct
+
+  Scenario: Change Product updates
+    Given the first group is visible
+    When I change Product updates
+    Then the choice changes without altering the appearance selection
+
+  Scenario: Change Include private contributions on my profile
+    Given the filled group is visible
+    When I change Include private contributions on my profile
+    Then the privacy description remains and the other control keeps its own state
+
+  Scenario: Choose Dark
+    Given Appearance shows System
+    When I choose Dark
+    Then only Dark is selected within Appearance
+
+  Scenario: Read Custom Style
+    Given the final groups are visible
+    When I read Custom Style
+    Then the custom treatment surrounds “This is a custom style” and no extra title appears on Without Title
+
+  Scenario: Compare the visible headings and descriptions
+    Given the gallery example is open in English
+    When I read the descriptions below their headings
+    Then each heading has this text
+      | Heading | Description |
+      | Page | A styled container element that with an optional title to groups related content together. |
+
+  Scenario: Inspect the initial settings
+    Given Default is visible
+    When I inspect the initial settings
+    Then all three email options start clear and System is selected under Appearance
+    And the Filled and Without Title privacy switches start on and private contributions starts off
+
+  Scenario: Turn off the switch in Without Title
+    Given both privacy switches are on
+    When I turn off the switch in Without Title
+    Then the Filled switch stays on while the untitled switch turns off
+
+  Scenario: Choose Light
+    Given System is selected
+    When I choose Light
+    Then Light alone is selected without changing the gallery theme
+
+  Scenario: Select System using the keyboard
+    Given Dark is selected
+    When I select System using the keyboard
+    Then only System is selected and email settings stay unchanged
+
+  Scenario: Choose Save preferences
+    Given Product updates is checked
+    When I choose Save preferences
+    Then the group keeps Product updates checked without opening a dialog or reporting success

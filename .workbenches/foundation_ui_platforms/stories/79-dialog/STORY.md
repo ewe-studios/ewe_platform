@@ -79,3 +79,5 @@ Kit registers `DialogStory` for this component. The proposed plans need owner ap
 ### Related children and dependencies
 
 [28-input](../28-input/STORY.md) · [02-button](../02-button/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

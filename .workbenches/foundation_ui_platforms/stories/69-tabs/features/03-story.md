@@ -53,6 +53,27 @@ Rule: One tab appears after the existing tabs
 - **Dynamic Tabs**. Add and remove a tab. Check the resulting order and active tab after each action. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tabs_story.rs#L393-L466)
 - **Filling Space**. Compare the flexible About and Profile widths with the space available. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tabs_story.rs#L469-L484)
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Tabs | ArrowLeft and ArrowRight precede Account. Inbox and Ellipsis follow License. Underline Tabs, Pill Tabs and Outline Tabs use text labels. |
+| Segmented Tabs | Bot, Calendar and Map occupy the first three positions before Appearance, Settings, About and License. |
+| Folder Tabs | Close follows each label. Plus follows the last folder tab. Scroll to inspect the end of the strip. |
+| Dynamic Tabs | BookOpen precedes each tab name. Close follows each name. Check that both symbols stay with the name after reordering. Add Tab and Remove Last use text. |
+
+### Light · Tabs, Underline Tabs, Pill Tabs, Outline Tabs, Segmented Tabs, Folder Tabs, Dynamic Tabs, Filling Space (heading)
+
+[![Light · Tabs, Underline Tabs, Pill Tabs, Outline Tabs, Segmented Tabs, Folder Tabs, Dynamic Tabs, Filling Space (heading)](../../../design/explorer-review/reference/light/75-tabs.jpg)](../../../design/explorer-review/reference/light/75-tabs.jpg)
+
+### Light · Tabs (continued), Underline Tabs, Pill Tabs, Outline Tabs, Segmented Tabs, Folder Tabs, Dynamic Tabs, Filling Space
+
+[![Light · Tabs (continued), Underline Tabs, Pill Tabs, Outline Tabs, Segmented Tabs, Folder Tabs, Dynamic Tabs, Filling Space](../../../design/explorer-review/reference/light/75-tabs-page2.jpg)](../../../design/explorer-review/reference/light/75-tabs-page2.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

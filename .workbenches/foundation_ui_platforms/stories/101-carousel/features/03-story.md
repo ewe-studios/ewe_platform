@@ -14,7 +14,7 @@ Feature: Move through a collection
     Scenario: B4 — I press Right on the first item
       Given the Basic example starts on the first item
       When I press Right on the first item
-      Then the second item and its caption appear together
+      Then the centered numeral 2 appears with the second indicator selected
 
     Scenario: B5 — I choose Previous on the second item
       Given the second item is current
@@ -26,7 +26,7 @@ Feature: Move through a collection
 
 | Behaviour | Trigger | Effect |
 | --- | --- | --- |
-| B4 | I press Right on the first item | the second item and its caption appear together |
+| B4 | I press Right on the first item | the centered numeral 2 appears with the second indicator selected |
 | B5 | I choose Previous on the second item | the first item returns |
 
 ## Scope
@@ -41,6 +41,25 @@ L1. Opposite moves restore the original item away from the bounds.
 
 I1. One bounded move changes the position by at most one.
 I2. Repeating an observation leaves the ordered items and current position unchanged.
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Basic, Multiple items, Looping and Controlled | ChevronLeft and ChevronRight flank the slides. Dim unavailable directions at the ends. Looping keeps both directions available. |
+| Custom controls and Vertical | Back and Forward replace the arrows. Vertical uses ChevronUp and ChevronDown above and below the slides. |
+
+### Light · Basic, Custom controls, Multiple items heading and description
+
+[![Light · Basic, Custom controls, Multiple items heading and description](../../../design/explorer-review/reference/light/12-carousel.jpg)](../../../design/explorer-review/reference/light/12-carousel.jpg)
+
+### Light · Vertical navigation description, Looping, Controlled
+
+[![Light · Vertical navigation description, Looping, Controlled](../../../design/explorer-review/reference/light/12-carousel-page2.jpg)](../../../design/explorer-review/reference/light/12-carousel-page2.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 

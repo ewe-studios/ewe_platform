@@ -1,0 +1,66 @@
+Feature: Pagination in the component gallery
+
+  Scenario: Open Pagination
+    Given I have the component gallery open
+    When I open Pagination
+    Then the size is Medium and the sections read Default, Visible Pages, Compact Style and Disabled in order
+    And Default selects 5 among 1, …, 4, 5, 6, …, 10
+    And Visible Pages selects 1 among 1, 2, 3, 4, 5, …, 50 with Previous disabled
+    And Compact Style shows two arrows without numbers
+    And Disabled shows muted controls with page 4 current and last page 10
+
+  Scenario: Choose 6 in Default
+    Given Default is on 5 and Visible Pages is on 1
+    When I choose 6 in Default
+    Then only Default moves to 6
+    And 5 and 7 flank the current page and links to 1 and 10 remain
+
+  Scenario: Choose Next in Visible Pages
+    Given Visible Pages starts on 1
+    When I choose Next in Visible Pages
+    Then page 2 becomes current and Previous becomes available
+    And Default stays on 5 and Disabled stays on 4
+
+  Scenario: Choose Previous
+    Given Visible Pages is on 2
+    When I choose Previous
+    Then page 1 becomes current and Previous becomes disabled
+
+  Scenario: Choose 50
+    Given Visible Pages is on 1
+    When I choose 50
+    Then 50 becomes current and Next becomes disabled
+    And the first page remains reachable
+
+  Scenario: Choose the left arrow
+    Given Compact Style has just opened on page 3
+    When I choose the left arrow
+    Then both arrows remain available
+
+  Scenario: Choose the left arrow again
+    Given Compact Style is on page 2
+    When I choose the left arrow again
+    Then only the left arrow becomes disabled
+
+  Scenario: Choose the right arrow
+    Given Compact Style is on the first page
+    When I choose the right arrow
+    Then both arrows become available
+
+  Scenario: Choose page 5 in Disabled
+    Given Disabled shows 4
+    When I choose page 5 in Disabled
+    Then 4 remains current and no other example changes
+
+  Scenario: Choose a larger size
+    Given Default is on 6 and Visible Pages is on 50
+    When I choose a larger size
+    Then all four examples grow and keep their own current pages and disabled states
+
+  Scenario: Compare the visible headings and descriptions
+    Given the gallery example is open in English
+    When I read the descriptions below their headings
+    Then each heading has this text
+      | Heading | Description |
+      | Page | Pagination with page navigation, next and previous links. |
+      | Visible Pages | Control how many page links remain visible in a larger result set. |

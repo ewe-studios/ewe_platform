@@ -37,6 +37,20 @@ When I press Escape, the alternatives close and the last action display stays un
 
 Dismissal preserves the last action.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Split triggers | The separate trailing trigger contains only Caret (ChevronDown). It inherits the button foreground at reduced opacity. It opens the menu independently of the main action. |
+
+### Light · Last action, Basic split, Inner button options, Inherited styling
+
+[![Light · Last action, Basic split, Inner button options, Inherited styling](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg)](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Exercise the example in Local and signed Server modes where supported.

@@ -37,6 +37,26 @@ When I confirm Calendar, the gallery reports Calendar as the action.
 
 The reported result comes from the confirmed command.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Inline and Dialog | Search leads the filter. Calendar, Search and Frame mark Calendar, Search Emoji and Calculator. User, CircleUser and Settings mark Profile, Billing and Settings. |
+| Scrollable | LayoutDashboard, Inbox, File and Folder precede Home, Inbox, Documents and Folders. Plus, Copy and Delete mark actions. Account uses User, Bell and Info. Preserve Palette, SquareTerminal and Globe. |
+| Quick actions and Search panel | Plus, Copy and Delete identify New File, Duplicate and Move to Trash. The large Search symbol appears above No stock found. |
+
+### Light · Inline, Dialog, Quick actions, Scrollable
+
+[![Light · Inline, Dialog, Quick actions, Scrollable](../../../design/explorer-review/reference/light/19-command.jpg)](../../../design/explorer-review/reference/light/19-command.jpg)
+
+### Light · Dialog trigger, Quick actions, Scrollable, Variable-height rows, Search panel
+
+[![Light · Dialog trigger, Quick actions, Scrollable, Variable-height rows, Search panel](../../../design/explorer-review/reference/light/19-command-page2.jpg)](../../../design/explorer-review/reference/light/19-command-page2.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Exercise the example in Local and signed Server modes where supported.

@@ -74,3 +74,5 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 I own my input choices. The control reports the result.
 The host owns device input. The gallery owns its route and fixture.
 See the [source evidence](research/01-source.md).
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

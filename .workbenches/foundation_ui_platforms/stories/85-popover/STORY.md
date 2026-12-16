@@ -79,3 +79,5 @@ Kit registers `PopoverStory` for this component. The proposed plans need owner a
 ### Related children and dependencies
 
 [93-popup](../93-popup/STORY.md) · [28-input](../28-input/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

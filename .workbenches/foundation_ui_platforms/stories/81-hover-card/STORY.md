@@ -79,3 +79,5 @@ Kit registers `HoverCardStory` for this component. The proposed plans need owner
 ### Related children and dependencies
 
 [49-link](../49-link/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

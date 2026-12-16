@@ -79,3 +79,5 @@ Kit registers `SpinnerStory` for this component. The proposed plans need owner a
 ### Related children and dependencies
 
 [103-icon](../103-icon/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

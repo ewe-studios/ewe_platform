@@ -58,6 +58,20 @@ Rule: The visible range includes row index 50 at its leading edge
 - **Center 25**. Center 25 aligns row index 25 with the center. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/virtual_list_story.rs#L143)
 - **Bottom**. Bottom shows the last item. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/virtual_list_story.rs#L143)
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Dataset and Axis | Check marks the selected entry in each menu. Initially Dataset shows Standard and Axis shows Both. Top, Row 50, Center 25 and Bottom are text buttons. The grid uses numeric cells. |
+
+### Light · Dataset, Axis, Top, Row 50, Center 25, Bottom, Visible range and numbered grid
+
+[![Light · Dataset, Axis, Top, Row 50, Center 25, Bottom, Visible range and numbered grid](../../../design/explorer-review/reference/light/84-virtuallist.jpg)](../../../design/explorer-review/reference/light/84-virtuallist.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

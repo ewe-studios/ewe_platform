@@ -1,0 +1,141 @@
+Feature: DataTable in the component gallery
+
+  Scenario: Open DataTable
+    Given I have the component gallery open
+    When I open DataTable
+    Then the toolbar has Size, Header Row Height, Rows, Extra Columns, Options, Go To and Export CSV
+    And the footer reports total rows and columns separately from current rows, columns and cell
+
+  Scenario: Choose Cell 5:3
+    Given the table contains at least eleven rows and eight columns
+    When I choose Cell 5:3
+    Then the row and column intersect visibly at the requested cell and the current cell report agrees
+
+  Scenario: Choose Cell 10:7
+    Given the first jump is visible
+    When I choose Cell 10:7
+    Then the new cell moves into view and replaces the previous current cell
+
+  Scenario: Choose Clear Selection
+    Given a cell is selected
+    When I choose Clear Selection
+    Then the row, column and cell highlights disappear without changing totals
+
+  Scenario: Choose Bottom
+    Given the table has 100 rows
+    When I choose Bottom
+    Then the last record is visible and its values stay under the correct column labels
+
+  Scenario: Choose Top
+    Given the bottom is visible
+    When I choose Top
+    Then the first record returns and the heading remains aligned
+
+  Scenario: Read Rows
+    Given the row choices are open
+    When I read Rows
+    Then 100, 500, 5,000, 10,000 and 1,000,000 appear and only the current count is checked
+
+  Scenario: Choose 8 extra columns
+    Given the table has no extra columns
+    When I choose 8 extra columns
+    Then the column count increases by eight and every existing column retains its values
+
+  Scenario: Sort ascending by price
+    Given the first three prices in the fixed example read 20, 3 and 100
+    When I sort ascending by price
+    Then the ascending marker appears on Price and the row order stays 20, 3 and 100
+
+  Scenario: Widen Name
+    Given the table permits resizing
+    When I widen Name
+    Then the header and body widen together without changing the neighboring data
+
+  Scenario: Move Symbol before Name
+    Given column ordering is enabled
+    When I move Symbol before Name
+    Then the symbols move with their heading and each stays paired with its company
+
+  Scenario: Scroll right
+    Given a fixed column is enabled
+    When I scroll right
+    Then the fixed values stay aligned with their rows as later financial columns appear
+
+  Scenario: Enable Striped Rows
+    Given the regular rows are visible
+    When I enable Striped Rows
+    Then alternating rows change background without changing their values
+
+  Scenario: Turn Loading on
+    Given the table has data
+    When I turn Loading on
+    Then the loading treatment replaces the rows and stale values cannot be selected
+
+  Scenario: Enable Group Headers
+    Given the table shows separate column headings
+    When I enable Group Headers
+    Then related headings appear together above their own columns
+
+  Scenario: Export CSV to an available destination
+    Given a known table is visible
+    When I export CSV to an available destination
+    Then the saved rows and headers match the chosen table without a success notice on the page
+
+  Scenario: Export CSV again
+    Given the export destination cannot be written
+    When I export CSV again
+    Then no completed export appears and the page shows no success message
+
+  Scenario: Compare the visible headings and descriptions
+    Given the gallery example is open in English
+    When I read the descriptions below their headings
+    Then each heading has this text
+      | Heading | Description |
+      | Page | A complex data table with selection, sorting, column moving, and loading more. |
+
+  Scenario: Read Options for DataTable
+    Given the original table is open
+    When I read Options for DataTable
+    Then Group Headers is checked and these controls appear in order
+      | Position | Option |
+      | 1 | Loop Selection |
+      | 2 | Column Resize |
+      | 3 | Column Order |
+      | 4 | Sortable |
+      | 5 | Column Selectable |
+      | 6 | Row Selectable |
+      | 7 | Cell Selectable |
+      | 8 | Row Header |
+      | 9 | Fixed Column |
+      | 10 | Striped Rows |
+      | 11 | Loading |
+      | 12 | Lazy Load |
+      | 13 | Refresh Data |
+      | 14 | Group Headers |
+      | 15 | Clear Selection |
+
+  Scenario: Open Export CSV
+    Given the table has a selected cell
+    When I open Export CSV
+    Then the save dialog proposes export.csv and retains the current table selection
+
+  Scenario: Cancel the export
+    Given the save dialog proposes export.csv
+    When I cancel the export
+    Then no new file appears and the same cell stays selected
+
+  Scenario: Scroll the financial columns horizontally
+    Given Fixed Column is checked
+    When I scroll the financial columns horizontally
+    Then Price stays on the right with each value aligned to its original row
+
+  Scenario: Read the initial controls and footer
+    Given the table is untouched
+    When I read the initial controls and footer
+    Then Size reads Medium, Header Row Height reads Default, Rows reads 5000 and Extra Columns reads 0
+    And the total reports 5000 rows and 45 columns
+
+  Scenario: Choose Descending on Symbol
+    Given the first three records have symbols ABC, XYZ and DEF in identifier order
+    When I choose Descending on Symbol
+    Then XYZ precedes DEF and ABC with each original price still beside its symbol

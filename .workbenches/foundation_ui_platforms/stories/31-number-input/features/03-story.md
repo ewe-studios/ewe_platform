@@ -35,6 +35,21 @@ L1. A disabled increment does not make decrement unavailable.
 
 I1. A rejected step emits no value change.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| All number fields | Minus sits to the left and Plus to the right of the centered number. Both fade in Disabled. At 10 in Range only Plus fades. |
+| Suffix | An extra-small Info button sits immediately before Plus beside Unsized Integer. |
+
+### Light · Default, Disabled, Suffix, Range, Number format, Custom style
+
+[![Light · Default, Disabled, Suffix, Range, Number format, Custom style](../../../design/explorer-review/reference/light/49-numberinput.jpg)](../../../design/explorer-review/reference/light/49-numberinput.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run the case in the preview and detail where available. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).

@@ -42,6 +42,20 @@ L1. An unavailable image does not prevent navigation.
 I1. Each position has its own description even on failure.
 I2. Repeating an observation leaves the image position and description unchanged.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Remote SVG | The image loads sdk.svg as remote content. Keep this distinct from a bundled interface icon. |
+
+### Light · Remote SVG
+
+[![Light · Remote SVG](../../../design/explorer-review/reference/light/35-image.jpg)](../../../design/explorer-review/reference/light/35-image.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.

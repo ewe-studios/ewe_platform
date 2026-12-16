@@ -79,3 +79,5 @@ Kit registers `NotificationStory` for this component. The proposed plans need ow
 ### Related children and dependencies
 
 [94-toast](../94-toast/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

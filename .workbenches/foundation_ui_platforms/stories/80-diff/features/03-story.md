@@ -37,6 +37,21 @@ Feature: Diff — Gallery acceptance
       Then Previous change and Next change are both disabled
 ```
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Toolbar and markers | ArrowUp and ArrowDown lead to the previous and next change. TriangleAlert shows a marker label on hover. |
+| Patch controls | ChevronDown and ChevronRight distinguish open and closed file headers. ArrowUp and ArrowDown expand context above and below. ChevronsUpDown expands all for partial folds, otherwise ChevronDown does. Plus adds an annotation. |
+
+### Light · Unified and Split toolbar, Find in the diff, Pull request, src/retry.rs patch and Alex review comment
+
+[![Light · Unified and Split toolbar, Find in the diff, Pull request, src/retry.rs patch and Alex review comment](../../../design/explorer-review/reference/light/24-diff.jpg)](../../../design/explorer-review/reference/light/24-diff.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
@@ -82,4 +97,3 @@ Keep a capture for each layout. The source links identify examples only.
 | Tint. | The background changes without changing source text. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
 | Emphasis. | The selected intensity changes only the visual contrast. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
 | Wrap. | Long text wraps without inserting source line breaks. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs) |

@@ -42,6 +42,89 @@ L1. Scrolling preserves the order of chart groups.
 I1. Each summary follows its own series.
 I2. Repeating an observation leaves the series and summary unchanged.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Replay | RotateCw precedes Replay on the persistent toolbar. Activation restarts chart animation. |
+| Trend summaries | TrendingUp in success color or TrendingDown in danger color follows the corresponding trend text. Preserve separate colored legend dots. |
+
+### Light · Visitors, Traffic Sources, Browser Share, Plan Mix and Revenue by Region (partial)
+
+[![Light · Visitors, Traffic Sources, Browser Share, Plan Mix and Revenue by Region (partial)](../../../design/explorer-review/reference/light/13-chart.jpg)](../../../design/explorer-review/reference/light/13-chart.jpg)
+
+### Light · Plan Mix and Revenue by Region tail, Product Score, Alpha vs Beta, Review Grades, Beta Profile
+
+[![Light · Plan Mix and Revenue by Region tail, Product Score, Alpha vs Beta, Review Grades, Beta Profile](../../../design/explorer-review/reference/light/13-chart-page2.jpg)](../../../design/explorer-review/reference/light/13-chart-page2.jpg)
+
+### Light · Product Score and Alpha vs Beta tail, Review Grades, Beta Profile, Monthly Revenue, Revenue by Region
+
+[![Light · Product Score and Alpha vs Beta tail, Review Grades, Beta Profile, Monthly Revenue, Revenue by Region](../../../design/explorer-review/reference/light/13-chart-page3.jpg)](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+
+### Light · Review Grades and Beta Profile tail, Monthly Revenue, Revenue by Region, Visitors by Device, Signups
+
+[![Light · Review Grades and Beta Profile tail, Monthly Revenue, Revenue by Region, Visitors by Device, Signups](../../../design/explorer-review/reference/light/13-chart-page4.jpg)](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+
+### Light · Monthly Revenue and Revenue by Region tail, Visitors by Device, Signups, Orders, Refunds
+
+[![Light · Monthly Revenue and Revenue by Region tail, Visitors by Device, Signups, Orders, Refunds](../../../design/explorer-review/reference/light/13-chart-page5.jpg)](../../../design/explorer-review/reference/light/13-chart-page5.jpg)
+
+### Light · Visitors by Device and Signups tail, Orders, Refunds, Top Products, Page Views
+
+[![Light · Visitors by Device and Signups tail, Orders, Refunds, Top Products, Page Views](../../../design/explorer-review/reference/light/13-chart-page6.jpg)](../../../design/explorer-review/reference/light/13-chart-page6.jpg)
+
+### Light · Orders and Refunds tail, Top Products, Page Views, Net Cash Flow, Downloads
+
+[![Light · Orders and Refunds tail, Top Products, Page Views, Net Cash Flow, Downloads](../../../design/explorer-review/reference/light/13-chart-page7.jpg)](../../../design/explorer-review/reference/light/13-chart-page7.jpg)
+
+### Light · Top Products and Page Views tail, Net Cash Flow, Downloads, gradient Refunds and Page Views
+
+[![Light · Top Products and Page Views tail, Net Cash Flow, Downloads, gradient Refunds and Page Views](../../../design/explorer-review/reference/light/13-chart-page8.jpg)](../../../design/explorer-review/reference/light/13-chart-page8.jpg)
+
+### Light · Net Cash Flow and Downloads tail, gradient Refunds, Page Views, Top Products and Sessions
+
+[![Light · Net Cash Flow and Downloads tail, gradient Refunds, Page Views, Top Products and Sessions](../../../design/explorer-review/reference/light/13-chart-page9.jpg)](../../../design/explorer-review/reference/light/13-chart-page9.jpg)
+
+### Light · Refunds and Page Views tail, Top Products, Sessions, diagonal gradient Orders
+
+[![Light · Refunds and Page Views tail, Top Products, Sessions, diagonal gradient Orders](../../../design/explorer-review/reference/light/13-chart-page10.jpg)](../../../design/explorer-review/reference/light/13-chart-page10.jpg)
+
+### Light · Top Products and Sessions tail, diagonal gradient Orders, Monthly Recurring Revenue, Conversion Rate
+
+[![Light · Top Products and Sessions tail, diagonal gradient Orders, Monthly Recurring Revenue, Conversion Rate](../../../design/explorer-review/reference/light/13-chart-page11.jpg)](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+
+### Light · Orders tail, Monthly Recurring Revenue, Conversion Rate, Active Subscriptions, Deploys
+
+[![Light · Orders tail, Monthly Recurring Revenue, Conversion Rate, Active Subscriptions, Deploys](../../../design/explorer-review/reference/light/13-chart-page12.jpg)](../../../design/explorer-review/reference/light/13-chart-page12.jpg)
+
+### Light · Monthly Recurring Revenue and Conversion Rate tail, Active Subscriptions, Deploys, Active Users, Sessions
+
+[![Light · Monthly Recurring Revenue and Conversion Rate tail, Active Subscriptions, Deploys, Active Users, Sessions](../../../design/explorer-review/reference/light/13-chart-page13.jpg)](../../../design/explorer-review/reference/light/13-chart-page13.jpg)
+
+### Light · Active Subscriptions and Deploys tail, Active Users, Sessions, Revenue vs Last Year, Intraday Price
+
+[![Light · Active Subscriptions and Deploys tail, Active Users, Sessions, Revenue vs Last Year, Intraday Price](../../../design/explorer-review/reference/light/13-chart-page14.jpg)](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
+
+### Light · Active Users and Sessions tail, Revenue vs Last Year, Intraday Price, ACME Daily daily and narrow bodies
+
+[![Light · Active Users and Sessions tail, Revenue vs Last Year, Intraday Price, ACME Daily daily and narrow bodies](../../../design/explorer-review/reference/light/13-chart-page15.jpg)](../../../design/explorer-review/reference/light/13-chart-page15.jpg)
+
+### Light · Revenue vs Last Year and Intraday Price tail, ACME Daily daily, narrow bodies, wide bodies and every tenth label
+
+[![Light · Revenue vs Last Year and Intraday Price tail, ACME Daily daily, narrow bodies, wide bodies and every tenth label](../../../design/explorer-review/reference/light/13-chart-page16.jpg)](../../../design/explorer-review/reference/light/13-chart-page16.jpg)
+
+### Light · ACME Daily first pair tail, wide bodies and every tenth label, both TSLA Income Statement flows
+
+[![Light · ACME Daily first pair tail, wide bodies and every tenth label, both TSLA Income Statement flows](../../../design/explorer-review/reference/light/13-chart-page17.jpg)](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+
+### Dark · Visitors, Traffic Sources, Browser Share, Plan Mix and Revenue by Region (partial)
+
+[![Dark · Visitors, Traffic Sources, Browser Share, Plan Mix and Revenue by Region (partial)](../../../design/explorer-review/reference/dark/13-chart.jpg)](../../../design/explorer-review/reference/dark/13-chart.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.

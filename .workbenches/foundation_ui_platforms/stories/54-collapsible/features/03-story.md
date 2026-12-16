@@ -52,6 +52,23 @@ Rule: The child row appears with its own details still hidden
 - **Nested**. Open a parent and then test the independent child trigger. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L500-L533)
 - **Profile**. Expand the Profile summary and check that its details remain grouped under it. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L540-L575)
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Basic and Row trigger | ChevronsUpDown sits beside the order title. The question uses ChevronRight when closed and ChevronDown when open. |
+| Bottom trigger and Settings | The bottom edge switches between ChevronDown and ChevronUp. Notification settings uses a leading disclosure chevron. |
+| Row actions | Plus sits beside API Keys. Asterisk marks each key. Ellipsis marks the sample action without opening a menu. |
+| Nested and Profile beyond capture | Use Folder and FolderOpen for closed and open branches, File for leaves. Inbox, Calendar and Globe mark Last activity, Online since and Location. |
+
+### Light · Basic, Row trigger, Bottom trigger, Settings, Row actions
+
+[![Light · Basic, Row trigger, Bottom trigger, Settings, Row actions](../../../design/explorer-review/reference/light/16-collapsible.jpg)](../../../design/explorer-review/reference/light/16-collapsible.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

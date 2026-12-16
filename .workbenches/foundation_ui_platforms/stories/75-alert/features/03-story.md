@@ -15,7 +15,7 @@ The gallery connects the example to user input. It leaves the application data u
 ## Laws
 
 - L1. I close the read-only reporting banner. The reporting banner disappears and the desktop update notice remains.
-- L2. When I try to close the absent banner again, the close count stays at one.
+- L2. When I close Scheduled maintenance, maintenance stays visible and the four remaining banners keep their order.
 
 ## Invariants
 
@@ -31,11 +31,34 @@ Feature: Alert — Gallery acceptance
       When I close the read-only reporting banner
       Then the reporting banner disappears and the desktop update notice remains
 
-    Scenario: The banner has already closed
+    Scenario: Close the maintenance example
       Given the banner has already closed
-      When I try to close the absent banner again
-      Then the close count stays at one
+      When I close Scheduled maintenance
+      Then maintenance stays visible and the four remaining banners keep their order
 ```
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Default and Variants | Use leading Info for neutral and information, CircleCheck for success, TriangleAlert for warning and CircleX for error. Match each alert foreground. Scheduled maintenance has trailing Close. |
+| Banner and Custom icon | The read-only banner has trailing Close. Repeat the status symbols on banners. Calendar replaces the usual leading symbol for overlapping events. |
+
+### Light · Default, Variants, Banner, Custom icon heading and description
+
+[![Light · Default, Variants, Banner, Custom icon heading and description](../../../design/explorer-review/reference/light/03-alert.jpg)](../../../design/explorer-review/reference/light/03-alert.jpg)
+
+### Light · Default answer tail, Variants, Banner, Custom icon including overlap details
+
+[![Light · Default answer tail, Variants, Banner, Custom icon including overlap details](../../../design/explorer-review/reference/light/03-alert-page2.jpg)](../../../design/explorer-review/reference/light/03-alert-page2.jpg)
+
+### Dark · Default, Variants, Banner, Custom icon heading and description
+
+[![Dark · Default, Variants, Banner, Custom icon heading and description](../../../design/explorer-review/reference/dark/03-alert.jpg)](../../../design/explorer-review/reference/dark/03-alert.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -57,4 +80,3 @@ Keep a capture for each layout. The source links identify examples only.
 | Variants | The payment error differs from Transfer submitted. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_story.rs#L82-L126) |
 | Banner | Closing the reporting notice leaves the update visible. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_story.rs#L129-L181) |
 | Custom icon | The calendar accompanies the overlap warning. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_story.rs#L184-L196) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_story.rs) |

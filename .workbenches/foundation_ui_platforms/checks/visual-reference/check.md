@@ -34,3 +34,10 @@ For shared examples it checks the captures that the source evidence links.
 5. Check interactive behavior in the running example. Record that evidence with the corresponding feature.
 
 The file check verifies the references and their digests. The running example supplies product evidence.
+
+## Check the gallery feature images
+
+Each dedicated gallery feature embeds every matching Kit image once.
+The heading names the theme and the visible sections. The image opens its full-size original.
+The check compares the paths with the story inventory. It checks the theme and the link to the detailed scenarios.
+A reviewer checks the section names, controls, colors, icon shapes and visible values against the original images.

@@ -37,6 +37,22 @@ When I select Step 3, the active marker moves to step three and prior steps show
 
 Selecting a step preserves the sequence of step labels.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Horizontal Stepper and Text Center | Numbered circles mark the steps. Horizontal Stepper starts at Step 2. Text Center starts at Step 1. |
+| Icon Stepper | Calendar marks Order Details, Inbox marks Shipping, Frame marks Preview and Info marks Finish. Order Details starts on a dark circle. |
+| Vertical Stepper | Building2, Asterisk, Folder and CircleCheck precede Steps 1 through 4. The first three circles start dark. The last stays pale. Options marks Disabled with Check when active. |
+
+### Light · Horizontal Stepper, Icon Stepper, Vertical Stepper, Text Center
+
+[![Light · Horizontal Stepper, Icon Stepper, Vertical Stepper, Text Center](../../../design/explorer-review/reference/light/72-stepper.jpg)](../../../design/explorer-review/reference/light/72-stepper.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Exercise the example in Local and signed Server modes where supported.

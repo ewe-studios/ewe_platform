@@ -47,6 +47,20 @@ Rule: No selected-message appears and Projects stays current
 - **Default**. Home, Documents and Projects appear in that order with Projects last. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/breadcrumb_story.rs#L56-L64)
 - **Interactive**. Activate Documents and read “Selected: Documents”. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/breadcrumb_story.rs#L67-L99)
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Path separators | Place muted ChevronRight between levels in left-to-right order. Use ChevronLeft for reversed direction. Separators are outside the link targets. |
+
+### Light · Default, Interactive
+
+[![Light · Default, Interactive](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

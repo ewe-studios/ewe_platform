@@ -37,6 +37,21 @@ When I click its fourth star, the example still displays two stars.
 
 Read-only input preserves the rating.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Default | Three yellow StarFill symbols precede two Star outlines. Hover colors the stars through the pointer. A click changes the filled count. |
+| Disabled and Color | Disabled keeps two green StarFill symbols out of five. Color mirrors the current rating in green. The remaining stars use Star outlines. |
+
+### Light · Default, Disabled, Color
+
+[![Light · Default, Disabled, Color](../../../design/explorer-review/reference/light/56-rating.jpg)](../../../design/explorer-review/reference/light/56-rating.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Exercise the example in Local and signed Server modes where supported.

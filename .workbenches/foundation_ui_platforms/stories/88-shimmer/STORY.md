@@ -79,3 +79,5 @@ Kit registers `ShimmerStory` for this component. The proposed plans need owner a
 ### Related children and dependencies
 
 [48-text](../48-text/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

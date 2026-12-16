@@ -1,0 +1,108 @@
+Feature: InputGroup in the component gallery
+
+  Scenario: Open Input Group
+    Given I have the component gallery open
+    When I open Input Group
+    Then Search components appears with its search symbol and “12 results”
+    And Alignment and Icons precede Text and Buttons
+
+  Scenario: Search for button
+    Given the component search is empty
+    When I search for button
+    Then the count reads “1 results” without a separate Button row
+
+  Scenario: Read the text additions
+    Given the website field contains gpui-kit.com
+    When I read the text additions
+    Then https:// precedes the site and the amount sits between $ and USD
+    And the domain ends in .com and the work username ends in @company.com
+
+  Scenario: Choose Copy URL
+    Given the documentation address reads https://gpui-kit.com
+    When I choose Copy URL
+    Then pasting gives the exact address without the action label
+
+  Scenario: Choose Select all
+    Given the documentation field is visible
+    When I choose Select all
+    Then the full address becomes selected in that field
+
+  Scenario: Toggle password visibility
+    Given the password contains a secret
+    When I toggle password visibility
+    Then the same secret becomes readable without losing focus
+
+  Scenario: Press Enter
+    Given the search field contains Calendar
+    When I press Enter
+    Then Submitted search: Calendar appears once
+
+  Scenario: Enter you@example.com
+    Given an invalid email is present
+    When I enter you@example.com
+    Then the email error clears while the disabled invalid example retains its error
+
+  Scenario: Choose Copy script
+    Given the script contains console.log('Hello, GPUI Kit!');
+    When I choose Copy script
+    Then the clipboard contains exactly the current script
+
+  Scenario: Choose Run
+    Given Run count is zero
+    When I choose Run
+    Then Run count becomes one with script.js unchanged
+
+  Scenario: Type Hello
+    Given the chat field is empty
+    When I type Hello
+    Then the count becomes 5/280 and Send remains below the message
+
+  Scenario: Toggle sample attachment
+    Given Hello is ready
+    When I toggle sample attachment
+    Then notes.txt appears and the message and count stay intact
+
+  Scenario: Choose Send
+    Given a message contains Hello
+    When I choose Send
+    Then the result reads Sent: Hello
+
+  Scenario: Compare the visible headings and descriptions
+    Given the gallery example is open in English
+    When I read the descriptions below their headings
+    Then each heading has this text
+      | Heading | Description |
+      | Page | Compose inputs and textareas with icons, text, actions, and toolbars in one frame. |
+      | Text | Leading and trailing text share the input frame. |
+      | Buttons | Multiple native actions retain their own behavior and focus. |
+      | Chat textarea | The retained textarea grows with the message; its actions remain below it. |
+
+  Scenario: Choose Reset in the filename menu
+    Given the filename menu is open over a changed filename
+    When I choose Reset in the filename menu
+    Then the field returns to notes.txt
+
+  Scenario: Choose Clear in the filename menu
+    Given the filename menu is open over notes.txt
+    When I choose Clear in the filename menu
+    Then the filename clears and the other groups retain their values
+
+  Scenario: Choose Copy in the filename menu
+    Given the filename is notes.txt
+    When I choose Copy in the filename menu
+    Then the clipboard contains only notes.txt
+
+  Scenario: Open the scope menu
+    Given the search group is visible
+    When I open the scope menu
+    Then Documentation, Blog posts and Changelog appear in order
+
+  Scenario: Open the country code menu
+    Given the phone number field is visible
+    When I open the country code menu
+    Then +1, +44 and +46 appear in order
+
+  Scenario: Read Contact details
+    Given the contact group is visible
+    When I read Contact details
+    Then Display name and Email precede Save and Email has the description Shown in this example only.

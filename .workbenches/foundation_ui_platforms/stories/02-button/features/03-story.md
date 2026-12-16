@@ -13,17 +13,17 @@ The Kit gallery registers [ButtonStory](https://github.com/longbridge/gpui-kit/b
 ```gherkin
 Feature: Button gallery example
 
-  Rule: The gallery records one accepted Save action and shows its completion
+  Rule: Press me keeps its busy state
 
-    Scenario: Try a second activation while Save loads
-      Given the save sample shows a loading indicator after the first activation
-      When I attempt a second activation while Save loads
-      Then the gallery records one accepted Save action and shows its completion
+    Scenario: Try the busy Press me example
+      Given Loading is on in Options
+      When I activate Press me while it loads
+      Then Press me keeps its busy state
 ```
 
 ## Verbs (actions)
 
-I attempt a second activation while Save loads.
+I activate Press me while it loads.
 
 ## Scope
 
@@ -31,11 +31,36 @@ Use a gallery fixture with the reference example. The gallery owns its route and
 
 ## Laws
 
-When I attempt a second activation while Save loads, the gallery records one accepted Save action and shows its completion.
+When I activate Press me while it loads, Press me keeps its busy state.
 
 ## Invariants
 
-The Save count measures accepted actions.
+The loading indicator stays visible until I clear Loading.
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Icons | Use leading Check for Confirm, Close for Abort and Maximize for Maximize. Check also precedes Link and Text Button. Preserve the composed ChevronDown and Eye pair. |
+| Progress and Dropdown | Place progress rings before the labels. A trailing Caret uses 75 percent of the normal foreground opacity. |
+| Icon-only | Show Search, Info, Close, Search, Search and ArrowLeft in order. The first and last specify LoaderCircle for loading. |
+| Custom size and Custom color | Keep Heart in the compact button and Bell before Icon Button in the custom palette. |
+
+### Light · Pressed style, Variants, Icons, Progress, Outline, Dropdown, Horizontal group heading
+
+[![Light · Pressed style, Variants, Icons, Progress, Outline, Dropdown, Horizontal group heading](../../../design/explorer-review/reference/light/10-button.jpg)](../../../design/explorer-review/reference/light/10-button.jpg)
+
+### Light · Dropdown, Horizontal group, Vertical group, Selection group, Icon-only, Custom size, Custom color
+
+[![Light · Dropdown, Horizontal group, Vertical group, Selection group, Icon-only, Custom size, Custom color](../../../design/explorer-review/reference/light/10-button-page2.jpg)](../../../design/explorer-review/reference/light/10-button-page2.jpg)
+
+### Dark · Pressed style, Variants, Icons, Progress, Outline, Dropdown, Horizontal group heading
+
+[![Dark · Pressed style, Variants, Icons, Progress, Outline, Dropdown, Horizontal group heading](../../../design/explorer-review/reference/dark/10-button.jpg)](../../../design/explorer-review/reference/dark/10-button.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -51,8 +76,8 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 - **Progress.** Compare the four determinate values. Check each ring, accessible value, and Installing label. [button_story.rs:356](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L356-L386)
 - **Outline.** Compare the outlined states by style. Check selection, disabling, and keyboard focus. [button_story.rs:389](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L389-L489)
 - **Dropdown.** Compare the caret styles and activate each bound button. Verify a menu action only where the source binds one. [button_story.rs:492](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L492-L559)
-- **Horizontal group.** Activate each segment and verify click feedback and adjacency. Toggle the shared Selected flag separately. [button_story.rs:562](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L562-L590)
-- **Vertical group.** Activate each segment and verify click feedback and vertical focus order. Toggle the shared Selected flag separately. [button_story.rs:593](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L593-L622)
+- **Horizontal group.** Activate each segment and verify the pressed state and adjacency. Toggle the shared Selected flag separately. [button_story.rs:562](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L562-L590)
+- **Vertical group.** Activate each segment and verify the pressed state and vertical focus order. Toggle the shared Selected flag separately. [button_story.rs:593](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L593-L622)
 - **Selection group.** Choose different group entries and check that the intended selection changes once. [button_story.rs:625](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L625-L659)
 - **Icon-only.** Activate named icons by keyboard and pointer. Check disabled controls and exposed names. [button_story.rs:662](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L662-L719)
 - **Custom size.** Compare the custom dimensions against the reference and verify the full press target. [button_story.rs:722](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L722-L733)

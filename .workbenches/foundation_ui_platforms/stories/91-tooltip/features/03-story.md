@@ -37,6 +37,21 @@ Feature: Tooltip — Gallery acceptance
       Then no orphan hint appears
 ```
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Button, Checkbox, Radio and Switch | Search and Info are text buttons. Check appears inside the selected square and selected circle. The switch shows a round thumb. |
+| Toggle and Clipboard | Heart follows Bold. Its tooltip reads Toggle favorite. Clipboard shows Copy with Copy to clipboard and briefly switches to Check after copying Hello, World!. |
+
+### Light · Button, Show delay, Checkbox, Radio, Switch, Toggle, Clipboard, Custom content, Removed trigger (heading and description)
+
+[![Light · Button, Show delay, Checkbox, Radio, Switch, Toggle, Clipboard, Custom content, Removed trigger (heading and description)](../../../design/explorer-review/reference/light/82-tooltip.jpg)](../../../design/explorer-review/reference/light/82-tooltip.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
@@ -62,4 +77,3 @@ Keep a capture for each layout. The source links identify examples only.
 | Clipboard | Showing the hint does not copy text. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L170-L176) |
 | Custom content | The supplied content appears beside its trigger. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L179-L190) |
 | Removed trigger | Removing the trigger closes its tip. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L193-L220) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs) |

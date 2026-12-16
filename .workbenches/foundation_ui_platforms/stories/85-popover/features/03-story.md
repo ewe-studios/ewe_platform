@@ -37,6 +37,21 @@ Feature: Popover — Gallery acceptance
       Then the outside control keeps focus
 ```
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Async submenu | Async Menu opens plain Copy and Async Submenu with a trailing ChevronRight in the pictured layout direction. Open it to replace Loading... with Loaded Item 1 through Loaded Item 3. |
+| Anchor | Arrow toggles the pointer on the popover surface. The trigger itself uses text. |
+
+### Light · Default, Form, List, Right click, Custom style, Async submenu, Boundary (partial)
+
+[![Light · Default, Form, List, Right click, Custom style, Async submenu, Boundary (partial)](../../../design/explorer-review/reference/light/52-popover.jpg)](../../../design/explorer-review/reference/light/52-popover.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run the same example in Local and signed Server modes. Compare the complete visible result and action count.

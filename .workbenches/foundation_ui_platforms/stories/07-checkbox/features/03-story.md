@@ -37,6 +37,24 @@ When I focus Product updates and press Space, Product updates becomes checked wi
 
 Product updates and Remember this device retain separate values.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Checkbox square | Center Check in a selected box and Minus for a partial All files selection. Leave unchecked boxes empty. Disabled boxes retain their mark with reduced contrast. |
+
+### Light · Default, Without label, Indeterminate, Disabled, Labels
+
+[![Light · Default, Without label, Indeterminate, Disabled, Labels](../../../design/explorer-review/reference/light/14-checkbox.jpg)](../../../design/explorer-review/reference/light/14-checkbox.jpg)
+
+### Dark · Default, Without label, Indeterminate, Disabled, Labels
+
+[![Dark · Default, Without label, Indeterminate, Disabled, Labels](../../../design/explorer-review/reference/dark/14-checkbox.jpg)](../../../design/explorer-review/reference/dark/14-checkbox.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Exercise the example in Local and signed Server modes where supported.

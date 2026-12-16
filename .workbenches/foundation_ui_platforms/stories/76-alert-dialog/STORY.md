@@ -79,3 +79,5 @@ Kit registers `AlertDialogStory` for this component. The proposed plans need own
 ### Related children and dependencies
 
 [79-dialog](../79-dialog/STORY.md) · [02-button](../02-button/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

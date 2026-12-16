@@ -50,6 +50,20 @@ Rule: Dark alone shows the selected state
 - **Without Title**. Toggle the profile switch and check that the group has no title space. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/group_box_story.rs#L163-L177)
 - **Custom Style**. Compare the larger corners and the title and content border styles. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/group_box_story.rs#L180-L205)
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Group controls | Keep the notification setting and Light and Dark radio indicators within their groups. The story supplies no standalone heading icon. |
+
+### Light · Default, Filled, Outlined, Without Title, Custom Style
+
+[![Light · Default, Filled, Outlined, Without Title, Custom Style](../../../design/explorer-review/reference/light/32-groupbox.jpg)](../../../design/explorer-review/reference/light/32-groupbox.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

@@ -6,7 +6,7 @@ Kit registers `ProgressStory` for this component. Use Upload and Circular as the
 
 ## Actions
 
-The design-assets.zip upload is running. I cancel the upload. Check that the named status reports cancellation and the value stops advancing.
+The indicator shows 75% with Loading off. I press Play. Check that both shapes restart at zero and fill to 100%.
 
 ## Scope
 
@@ -14,28 +14,43 @@ The gallery connects the example to user input. It leaves the application data u
 
 ## Laws
 
-- L1. I cancel the upload. The named status reports cancellation and the value stops advancing.
-- L2. When the upload switches to an unknown duration, neither shape reports a numeric value.
+- L1. I press Play. Both shapes restart at zero and fill to 100%.
+- L2. When I enable Loading, Upload keeps its 75% heading and Circular hides its number.
 
 ## Invariants
 
-- I1. A task without a known value exposes no percentage.
+- I1. Loading hides only the circular readout.
 
 ## Scenarios
 
 ```gherkin
 Feature: Progress — Gallery acceptance
-  Rule: A task without a known value exposes no percentage
+  Rule: Loading hides only the circular readout
     Scenario: Read upload progress
-      Given the design-assets.zip upload is running
-      When I cancel the upload
-      Then the named status reports cancellation and the value stops advancing
+      Given the indicator shows 75% with Loading off
+      When I press Play
+      Then both shapes restart at zero and fill to 100%
 
-    Scenario: The upload previously reported 60 percent
-      Given the upload previously reported 60 percent
-      When the upload switches to an unknown duration
-      Then neither shape reports a numeric value
+    Scenario: The upload shows 75 percent
+      Given the upload shows 75 percent
+      When I enable Loading
+      Then Upload keeps its 75% heading and Circular hides its number
 ```
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Header | Play appears after Options as an outlined triangle. Activate it to reset progress to zero and advance to 100 percent. Check marks the matching Value preset and the enabled Loading option. |
+| Upload and Circular | The bar and ring display the same percentage. The ring surrounds the percentage text. |
+
+### Light · Upload, Circular
+
+[![Light · Upload, Circular](../../../design/explorer-review/reference/light/53-progress.jpg)](../../../design/explorer-review/reference/light/53-progress.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 

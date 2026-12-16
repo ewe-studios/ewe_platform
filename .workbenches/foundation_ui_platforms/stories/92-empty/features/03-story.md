@@ -15,7 +15,7 @@ The gallery connects the example to user input. It leaves the application data u
 ## Laws
 
 - L1. I choose Clear search after a search with no matches. The query clears and the example returns to its reset state.
-- L2. When I try Next with no matching rows, no previous project opens.
+- L2. When I choose Clear search with no matching rows, Design system, Website and Mobile app return in order.
 
 ## Invariants
 
@@ -33,9 +33,24 @@ Feature: Empty — Gallery acceptance
 
     Scenario: The search has no results
       Given the search has no results
-      When I try Next with no matching rows
-      Then no previous project opens
+      When I choose Clear search with no matching rows
+      Then Design system, Website and Mobile app return in order
 ```
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Default, Outline and Background | Folder marks the project state. HardDrive marks cloud storage. Bell marks notifications. RotateCw precedes Refresh. |
+| Additional examples after scrolling | Plus belongs on the avatar group action. Search leads the search fields. Keep Folder in the search example and Inbox in Constrained layout. |
+
+### Light · Default, Outline, Background, Avatar heading and description
+
+[![Light · Default, Outline, Background, Avatar heading and description](../../../design/explorer-review/reference/light/29-empty.jpg)](../../../design/explorer-review/reference/light/29-empty.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -62,4 +77,3 @@ Keep a capture for each layout. The source links identify examples only.
 | Custom content | The embedded input accepts text. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/empty_story.rs#L380-L415) |
 | Constrained layout | Long text wraps without covering the action. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/empty_story.rs#L418-L457) |
 | Minimal | Missing media leaves no empty icon. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/empty_story.rs#L460-L471) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/empty_story.rs) |

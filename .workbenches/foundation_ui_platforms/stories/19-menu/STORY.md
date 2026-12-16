@@ -77,3 +77,5 @@ See the [source evidence](research/01-source.md).
 - [AppMenuBar](../20-app-menu-bar/STORY.md)
 - [ContextMenu](../21-context-menu/STORY.md)
 - [PopupMenu](../22-popup-menu/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

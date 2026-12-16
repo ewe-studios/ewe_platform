@@ -411,3 +411,15 @@ Feature: List in the component gallery
     When I reach the loading threshold
     Then the current companies stay visible while more load
     And one batch arrives after about one second without a second simultaneous request
+
+  Scenario: Compare the visible headings and descriptions
+    Given the gallery example is open in English
+    When I read the descriptions below their headings
+    Then each heading has this text
+      | Heading | Description |
+      | Page | A list displays a series of items. |
+
+  Scenario: Inspect the opening data before the refresh
+    Given the original Kit example opens without a filter
+    When I inspect the opening data before the refresh
+    Then the example starts with 100 generated companies before it hides sections 0, 2 and 3

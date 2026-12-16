@@ -679,3 +679,10 @@ Editor Diff compares two read-only documents with changes on lines 10, 38, 44 an
 ## Explorer design history
 
 Commit 780e694a2 adds the approved prototype. Commit f4220cd22 removes its navigation plan during story reorganization. The prototype survives under design/gallery.
+
+## Follow the rendered example
+
+Kit supplies six avatars to the first group. The default limit shows three.
+The second group shows five and an ellipsis. The Explorer repeats a single portrait and adds an unrelated third row.
+The visible result depends on both the example and the component defaults.
+A successful document check cannot verify the application. Test the running controls and compare each visible result separately.

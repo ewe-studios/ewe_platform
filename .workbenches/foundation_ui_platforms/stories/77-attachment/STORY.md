@@ -79,3 +79,5 @@ Kit registers `AttachmentStory` for this component. The proposed plans need owne
 ### Related children and dependencies
 
 [86-progress](../86-progress/STORY.md) · [91-tooltip](../91-tooltip/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

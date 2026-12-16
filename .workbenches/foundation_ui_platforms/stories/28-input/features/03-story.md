@@ -35,6 +35,30 @@ L1. The raw and formatted readouts describe the same field.
 
 I1. Formatting preserves the raw value.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Default and Content type | Close clears a populated clearable field. The password toggle uses Eye while masked and EyeOff while revealed. |
+| Prefix and suffix and Composed states | Small Search leads the search examples. Info ends the help examples. Keep Close separate from Info on the populated enabled row. |
+| Atomic inline tokens | Use SquareTerminal for commands, Image for images, Sparkles for skills and AtSign for people when the token shows an icon. Preserve identity through edits. |
+
+### Light · Default, States, Content type, Alignment heading and description
+
+[![Light · Default, States, Content type, Alignment heading and description](../../../design/explorer-review/reference/light/36-input-visual-only.jpg)](../../../design/explorer-review/reference/light/36-input-visual-only.jpg)
+
+### Light · Prefix and suffix fields, Composed states, Currency, Phone mask, Mask pattern, Validation, Clear on Escape heading and description
+
+[![Light · Prefix and suffix fields, Composed states, Currency, Phone mask, Mask pattern, Validation, Clear on Escape heading and description](../../../design/explorer-review/reference/light/36-input-visual-only-page2.jpg)](../../../design/explorer-review/reference/light/36-input-visual-only-page2.jpg)
+
+### Light · Focused value readout, Custom appearance, Context menu, Text color, Atomic inline tokens, List, Completion
+
+[![Light · Focused value readout, Custom appearance, Context menu, Text color, Atomic inline tokens, List, Completion](../../../design/explorer-review/reference/light/36-input-visual-only-page3.jpg)](../../../design/explorer-review/reference/light/36-input-visual-only-page3.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run the case in the preview and detail where available. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).
@@ -72,4 +96,4 @@ Run the case in the preview and detail where available. Record each result for L
 - **List.** Open. Open the input list and verify that items can receive selection. [input_story.rs:717](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L717-L729)
   - [x] **Size control.** All four choices change the measured height.
 - **Completion.** Recorded as verified. Enter a matching prefix and select a completion. [input_story.rs:732](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L732-L735)
-- **Panel controls.** Open. Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L467)
+- **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L467)

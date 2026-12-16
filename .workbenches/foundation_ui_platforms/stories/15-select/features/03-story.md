@@ -37,6 +37,26 @@ When I confirm a different language, the popup closes and the trigger shows the 
 
 The trigger value and the selected row agree after confirmation.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Search and clear | Close follows Argentina (AR). Clearing the value restores muted ChevronDown. The selected menu row has a trailing Check. |
+| Menu width and Disabled | A small muted Search replaces ChevronDown at the end of the fruit trigger. Disabled retains a faint ChevronDown. Options uses Check for Disabled. |
+| Title prefix, Menu height, Search, Empty and Custom appearance | The closed fields use a trailing muted ChevronDown. The custom field keeps the chevron inside the shared border with the text input and Send. |
+
+### Light · Search and clear, Menu width, Disabled, Title prefix, Menu height, Search, Empty, Custom appearance (heading)
+
+[![Light · Search and clear, Menu width, Disabled, Title prefix, Menu height, Search, Empty, Custom appearance (heading)](../../../design/explorer-review/reference/light/60-select.jpg)](../../../design/explorer-review/reference/light/60-select.jpg)
+
+### Light · Disabled (continued), Title prefix, Menu height, Search, Empty, Custom appearance, Values
+
+[![Light · Disabled (continued), Title prefix, Menu height, Search, Empty, Custom appearance, Values](../../../design/explorer-review/reference/light/60-select-page2.jpg)](../../../design/explorer-review/reference/light/60-select-page2.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Exercise the example in Local and signed Server modes where supported.

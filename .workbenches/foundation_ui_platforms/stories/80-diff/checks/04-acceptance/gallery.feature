@@ -189,7 +189,8 @@ Feature: Diff in the component gallery
   Scenario: Click its disclosure arrow
     Given the first retry file is expanded
     When I click its disclosure arrow
-    Then only the first file hides its source and review^its name and change totals stay visible
+    Then only the first file hides its source and review
+    And its name and change totals stay visible
 
   Scenario: Expand the first file again
     Given the first retry file is closed
@@ -467,3 +468,16 @@ Feature: Diff in the component gallery
     Given the second page of all supplied context is visible
     When I press Page Up in the source
     Then the first page returns beneath the same file heading
+
+  Scenario: Compare the visible headings and descriptions
+    Given the gallery example is open in English
+    When I read the descriptions below their headings
+    Then each heading has this text
+      | Heading | Description |
+      | Page | Readonly unified and Git patches, merge conflicts and source files, with review comments. |
+
+  Scenario: Inspect the controls for disclosing context
+    Given the first fold contains more than twenty hidden rows
+    When I inspect the controls for disclosing context
+    Then the paired chevrons reveal the complete gap and single arrows reveal twenty rows from one side
+    And a gap of twenty rows or fewer offers only the downward chevron

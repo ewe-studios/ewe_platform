@@ -42,6 +42,33 @@ L1. The active mark follows the applied theme.
 I1. Only an explicit application changes the active theme.
 I2. Repeating an observation leaves the preview and active theme unchanged.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Theme selector | ChevronDown follows the theme name. In the menu a primary-colored Check precedes the active theme. Preview another theme and reopen the list before and after Set Theme. |
+| Category sidebar and Options | Search precedes the filter text. Category chevrons indicate expansion. Small trailing squares show color samples. Check marks enabled Inherited Colors and Expand All. |
+
+### Light · Theme selector, Set Theme, Options, category search, Global, Primary, Secondary, Accent, Base (partial)
+
+[![Light · Theme selector, Set Theme, Options, category search, Global, Primary, Secondary, Accent, Base (partial)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)
+
+### Light · Base (continued), Chart, Danger, Info, Input
+
+[![Light · Base (continued), Chart, Danger, Info, Input](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page2.jpg)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page2.jpg)
+
+### Light · List, Muted, Sidebar, Skeleton, Slider
+
+[![Light · List, Muted, Sidebar, Skeleton, Slider](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page3.jpg)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page3.jpg)
+
+### Light · Success, Switch, Tab, Tab Bar, Table, Warning
+
+[![Light · Success, Switch, Tab, Tab Bar, Table, Warning](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page4.jpg)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page4.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.

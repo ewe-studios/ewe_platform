@@ -48,6 +48,21 @@ Rule: A notification reads “Go to Line/Column”
 - **Application**. Read Connected, Syncing, All changes saved and the notification count. Activate the count to show its notice. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/status_bar_story.rs#L145-L178)
 - **Alignment**. Compare start, end and center placement as left and right regions are added or removed. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/status_bar_story.rs#L182-L207)
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Editor | Github precedes main with the Git branch tooltip. A green CircleCheck precedes 0 and a blue Info precedes 2. Position, encoding and language use text on the right. |
+| Application | Check precedes Connected at left. A 45 percent progress ring precedes Syncing… in the center. Bell precedes 3 at right with the tooltip 3 notifications. |
+
+### Light · Editor, Application, Alignment
+
+[![Light · Editor, Application, Alignment](../../../design/explorer-review/reference/light/71-statusbar.jpg)](../../../design/explorer-review/reference/light/71-statusbar.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

@@ -48,6 +48,20 @@ Rule: The solid line is continuous and the dashed line has repeated gaps
 - **Vertical**. Compare the line direction and dash pattern between adjacent contents. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/separator_story.rs#L64-L75)
 - **In Context**. Check the boundary between the surrounding content regions. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/separator_story.rs#L78-L101)
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| In Context | Vertical rules divide Docs, GitHub and Source. Solid and dashed rules separate labels without an icon. |
+
+### Light · Horizontal, Vertical, In Context
+
+[![Light · Horizontal, Vertical, In Context](../../../design/explorer-review/reference/light/61-separator.jpg)](../../../design/explorer-review/reference/light/61-separator.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

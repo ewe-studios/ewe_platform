@@ -37,6 +37,26 @@ When I attempt a third selection, two chips remain selected.
 
 The limited example holds at most two selected frameworks.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Icons and Check icon | Lead industry rows with Cpu for technology, Heart for healthcare, Globe for finance, BookOpen for education and Star for entertainment. Use CircleCheck for the custom selection mark. |
+| Footer and Custom trigger | Plus precedes New university. Small primary-colored Palette marks the custom trigger. The default trigger uses a trailing down caret. |
+| Badges and results | Small Close removes an individual badge. A small muted Check marks selection. Inbox identifies the empty result state. |
+
+### Light · Default, Multiple, Groups, Disabled items, Icons, Check icon, Footer, Custom trigger
+
+[![Light · Default, Multiple, Groups, Disabled items, Icons, Check icon, Footer, Custom trigger](../../../design/explorer-review/reference/light/18-combobox.jpg)](../../../design/explorer-review/reference/light/18-combobox.jpg)
+
+### Light · Badges, Maximum selections, Pinned items, Rich items, Overflow, Count, Values
+
+[![Light · Badges, Maximum selections, Pinned items, Rich items, Overflow, Count, Values](../../../design/explorer-review/reference/light/18-combobox-page2.jpg)](../../../design/explorer-review/reference/light/18-combobox-page2.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Exercise the example in Local and signed Server modes where supported.

@@ -49,6 +49,20 @@ Rule: The right pane measures 80 pixels
 - **Flex Behavior**. Toggle the left pane and compare flexible sizing with fixed sizing. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/resizable_story.rs#L149-L217)
 - **Programmatic Resize**. Exercise each Compact and Reset button. Compare each target pane width with the label. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/resizable_story.rs#L224-L296)
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Panel boundaries | Thin dividers separate labeled panes. The photograph shows no icon buttons on the dividers. |
+
+### Light · Nested Panels, Growing Panel
+
+[![Light · Nested Panels, Growing Panel](../../../design/explorer-review/reference/light/57-resizable.jpg)](../../../design/explorer-review/reference/light/57-resizable.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

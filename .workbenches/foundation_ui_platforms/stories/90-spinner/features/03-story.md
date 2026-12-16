@@ -6,7 +6,7 @@ Kit registers `SpinnerStory` for this component. Use Icon and Easing as the visu
 
 ## Actions
 
-Both icon examples represent the same task. I compare both icon examples during loading. Check that the symbols differ and both expose the same loading status.
+Default and Icon are visible. I compare Default with Icon during loading. Check that Default shows Loader and both Icon examples show LoaderCircle.
 
 ## Scope
 
@@ -14,28 +14,43 @@ The gallery connects the example to user input. It leaves the application data u
 
 ## Laws
 
-- L1. I compare both icon examples during loading. The symbols differ and both expose the same loading status.
-- L2. When the animation repeats without a task change, no additional start announcement occurs.
+- L1. I compare Default with Icon during loading. Default shows Loader and both Icon examples show LoaderCircle.
+- L2. When the animation repeats, the two circles keep their distinct colors.
 
 ## Invariants
 
-- I1. A change of icon cannot start another task.
+- I1. The two Icon examples share one shape.
 
 ## Scenarios
 
 ```gherkin
 Feature: Spinner — Gallery acceptance
-  Rule: A change of icon cannot start another task
+  Rule: The two Icon examples share one shape
     Scenario: Recognize an ongoing task
-      Given both icon examples represent the same task
-      When I compare both icon examples during loading
-      Then the symbols differ and both expose the same loading status
+      Given Default and Icon are visible
+      When I compare Default with Icon during loading
+      Then Default shows Loader and both Icon examples show LoaderCircle
 
-    Scenario: The task has already announced its start
-      Given the task has already announced its start
-      When the animation repeats without a task change
-      Then no additional start announcement occurs
+    Scenario: Both Icon examples are rotating
+      Given both Icon examples are rotating
+      When the animation repeats
+      Then the two circles keep their distinct colors
 ```
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Default, Color and Custom size | Loader rotates as radial strokes. Color shows blue then green. Custom size uses a fixed 64-pixel Loader. |
+| Icon and Easing | LoaderCircle forms a broken ring in foreground then cyan. Easing shows three Loader symbols with linear, bouncing ease-in-out and quintic ease-out motion. |
+
+### Light · Default, Color, Custom size, Icon, Easing
+
+[![Light · Default, Color, Custom size, Icon, Easing](../../../design/explorer-review/reference/light/70-spinner.jpg)](../../../design/explorer-review/reference/light/70-spinner.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -58,4 +73,3 @@ Keep a capture for each layout. The source links identify examples only.
 | Custom size | The custom symbol uses its requested size. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/spinner_story.rs#L77-L80) |
 | Icon | LoaderCircle replaces the default symbol. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/spinner_story.rs#L83-L96) |
 | Easing | Changing easing preserves continuous rotation. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/spinner_story.rs#L99-L119) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/spinner_story.rs) |

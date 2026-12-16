@@ -16,10 +16,10 @@ Feature: Recognize a person without a portrait
       When I compare the three fallback examples
       Then I see JL, a user symbol and a building symbol
 
-    Scenario: B5 — I restore the named portrait
-      Given Jason Lee has no portrait
-      When I restore the named portrait
-      Then Jason Lee has his portrait again
+    Scenario: B5 — I compare Image with Fallback
+      Given Image and Fallback are visible together
+      When I compare Image with Fallback
+      Then Jason Lee has a portrait in Image and JL in Fallback
 ```
 
 ## Verbs (actions)
@@ -27,7 +27,7 @@ Feature: Recognize a person without a portrait
 | Behaviour | Trigger | Effect |
 | --- | --- | --- |
 | B4 | I compare the three fallback examples | I see JL, a user symbol and a building symbol |
-| B5 | I restore the named portrait | Jason Lee has his portrait again |
+| B5 | I compare Image with Fallback | Jason Lee has a portrait in Image and JL in Fallback |
 
 ## Scope
 
@@ -41,6 +41,20 @@ L1. The fallback depends on the supplied identity.
 
 I1. An available portrait takes priority over initials.
 I2. Repeating an observation leaves the portrait and fallback unchanged.
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Fallback | Keep initials distinct from the centered User fallback and custom Building2 placeholder. Fit each symbol inside its avatar. |
+
+### Light · Image, Fallback, Group, Custom shape, Custom style
+
+[![Light · Image, Fallback, Group, Custom shape, Custom style](../../../design/explorer-review/reference/light/06-avatar.jpg)](../../../design/explorer-review/reference/light/06-avatar.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -58,7 +72,7 @@ The observations below define expectations. They do not report product results.
 
 | Named check | Expected observation | Source |
 | --- | --- | --- |
-| 01 Image | Remove and restore the named portrait. The unnamed portrait stays unchanged. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L80-L89) |
+| 01 Image | Compare the two circular portraits in their original order. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L80-L89) |
 | 02 Fallback | Compare the three missing portraits. The row shows JL, a user symbol and a building symbol. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L92-L101) |
 | 03 Group | Read the first six portraits with the default limit. Only the first three appear. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L104-L121) |
 | 04 Limited group | Read the eleven portraits with a limit of five. Five portraits precede the ellipsis. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L115-L121) |

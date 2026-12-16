@@ -849,3 +849,13 @@ I checked the original examples and corrected the first independent review findi
 ## Explorer design recovery
 
 The workbench now links the approved 15 December layout and the interactive prototype. Desktop implementation remains deferred until component acceptance.
+
+## Gallery specification revision
+
+The owner requests detailed examples, matching icons and images inside the feature documents.
+The 84 dedicated gallery features now link their 138 Kit images. The scenario check compiles 1519 examples.
+The image checker rejects six deliberately incorrect documents. The story coverage check passes for 118 stories.
+Independent reviewers compare the text with the Kit stories and images. The review finds and corrects conflicts in the expected results.
+The approval check still reports the previous Calendar change and the requested revisions to 84 gallery files.
+The original approval record stays unchanged. These revisions await review. The checks do not establish product acceptance.
+See [Icon](https://github.com/ewe-studios/ewe_platform/issues/2576) and [Avatar](https://github.com/ewe-studios/ewe_platform/issues/2579) for confirmed Explorer gaps.

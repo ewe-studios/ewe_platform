@@ -58,6 +58,24 @@ Rule: The same primary destination is selected after reopening
 - **Nested switch**. Toggle the nested switch and check its value without changing the active route. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550)
 - **New project**. Open New project and check that the name prompt appears. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550)
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Company and footer | GalleryVerticalEnd sits on a green tile beside Company Name. CircleUser leads Jason Lee. Both expanded rows end in ChevronsUpDown. Icon mode removes the company tile background. |
+| Platform | SquareTerminal leads Playground, Bot leads Models, BookOpen leads Documentation and Settings2 leads Settings. Disclosure chevrons indicate expansion. The icons remain in Icon mode. |
+| Projects | Frame leads Design Engineering with a Bell and a red dot. ChartPie leads Sales and Marketing with a trailing Settings2. Map leads Travel. The group action uses Plus with New Project. |
+| Recent activity | CircleCheck leads Design review completed. File leads Project brief updated. CircleUser leads Maya joined the workspace. |
+| Sidebar toggle and Options | The toggle beside the breadcrumb uses PanelLeftClose when expanded and PanelLeftOpen when collapsed. Right Side uses PanelRightClose and PanelRightOpen. Check identifies the active mode and enabled options. |
+
+### Light · Company Name, Platform, Projects, Jason Lee, breadcrumb, Playground, summary cards and Recent activity
+
+[![Light · Company Name, Platform, Projects, Jason Lee, breadcrumb, Playground, summary cards and Recent activity](../../../design/explorer-review/reference/light/66-sidebar.jpg)](../../../design/explorer-review/reference/light/66-sidebar.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

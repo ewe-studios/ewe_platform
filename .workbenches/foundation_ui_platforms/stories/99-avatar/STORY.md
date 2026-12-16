@@ -81,3 +81,5 @@ The application owns the data. The gallery owns its examples. The theme controls
 - [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)
 
 [AvatarGroup](../119-avatar-group/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

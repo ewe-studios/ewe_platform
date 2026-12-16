@@ -79,3 +79,5 @@ Kit registers `MessageScrollerStory` for this component. The proposed plans need
 ### Related children and dependencies
 
 [82-message](../82-message/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

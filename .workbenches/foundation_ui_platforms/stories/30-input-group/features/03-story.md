@@ -35,6 +35,24 @@ L1. A disabled trailing action emits no action event.
 
 I1. Selecting the address preserves its characters.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Default and Alignment | Search leads the results field and inline-start example. EyeOff trails the masked inline-end example. |
+| Icons and Text | Inbox leads email. User precedes the paired field and Check follows it. Star and Info share the trailing area. Preserve Star on the text action. |
+| Buttons, Keyboard shortcut and loading, Validation and disabled | Copy becomes Check after copying. Eye reveals a password and EyeOff masks it. Search and Info remain aligned with shortcut, disabled and validation fields. |
+| Textarea toolbars, Chat textarea and Sizes | File marks script.js and notes.txt. Copy copies the script. Plus marks the chat action. Search scales with the size examples. |
+| Remaining examples | Info identifies help and Address details. Copy identifies the icon action. ArrowUp marks the composer action. Inbox leads the profile email field. |
+
+### Light · Default, Alignment, Icons, Text
+
+[![Light · Default, Alignment, Icons, Text](../../../design/explorer-review/reference/light/37-input-group.jpg)](../../../design/explorer-review/reference/light/37-input-group.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run the case in the preview and detail where available. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).
@@ -70,4 +88,4 @@ Run the case in the preview and detail where available. Record each result for L
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [examples.rs:552](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_group_story/examples.rs#L552)
 - **Form composition.** Open. Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [examples.rs:571](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_group_story/examples.rs#L571-L584)
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [examples.rs:580](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_group_story/examples.rs#L580)
-- **Panel controls.** Open. Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_group_story.rs#L209)
+- **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_group_story.rs#L209)

@@ -300,3 +300,20 @@ Feature: EditorDiff in the component gallery
     When I scroll across the modified schedule sentence
     Then line 38 stays on one row and its heading and gutter stay fixed
     And the full sentence ends with “waiting on it.”
+
+  Scenario: Compare the visible headings and descriptions
+    Given the gallery example is open in English
+    When I read the descriptions below their headings
+    Then each heading has this text
+      | Heading | Description |
+      | Page | Compare two source versions with ordinary or center-facing gutters. |
+
+  Scenario: Drag the Original scrollbar thumb toward the bottom
+    Given the comparison has both panes at the top
+    When I drag the Original scrollbar thumb toward the bottom
+    Then the same line remains level across both panes before I release the thumb
+
+  Scenario: Drag the Modified scrollbar thumb to the top
+    Given the comparison has both panes near the bottom
+    When I drag the Modified scrollbar thumb to the top
+    Then both panes show line 1 before release and the headings remain fixed

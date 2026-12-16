@@ -42,6 +42,21 @@ L1. A dot carries no numeric label.
 I1. The display limit never changes the unread count.
 I2. Repeating an observation leaves the unread count and display limit unchanged.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Icon and Badge icon | Bell and Inbox scale with the size choice. The small overlay uses Check on cyan or Star on yellow. |
+| Nested | Keep cyan Check, yellow Star, green Asterisk and red Sun in their assigned corner overlays. Count and dot badges stay separate. |
+
+### Light · Icon, Count, Badge icon, Dot, Color, Nested
+
+[![Light · Icon, Count, Badge icon, Dot, Color, Nested](../../../design/explorer-review/reference/light/07-badge.jpg)](../../../design/explorer-review/reference/light/07-badge.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
@@ -61,7 +76,7 @@ The observations below define expectations. They do not report product results.
 | 01 Icon | Compare the bell and inbox. Counts of 3 and 103 display as 3 and 99+. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L64-L77) |
 | 02 Count | Read the two portrait badges. Their displays also show 3 and 99+. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L80-L95) |
 | 03 Badge icon | Compare the portraits. One carries a cyan check and the other a yellow star. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L98-L121) |
-| 04 Dot | Clear the unread messages. The dot remains visible without a number. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L124-L130) |
+| 04 Dot | The dot appears without a number. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L124-L130) |
 | 05 Color | Compare the colored badges. The blue count reads 3 and the green dot has no number. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L133-L157) |
 | 06 Nested | Read the check, star, asterisk and sun in order. Their source values are 212, 2, 3 and a dot. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L160-L218) |
 

@@ -6,7 +6,7 @@ Kit registers `MessageScrollerStory` for this component. Use Streaming responses
 
 ## Actions
 
-Stream response is running while I read Message 9. I choose Latest. Check that the view follows the growing response at the end.
+I read earlier text in Streaming responses while the reply grows. I use the down arrow in Streaming responses. Check that the view follows the growing response at the end.
 
 ## Scope
 
@@ -14,8 +14,8 @@ The gallery connects the example to user input. It leaves the application data u
 
 ## Laws
 
-- L1. I choose Latest. The view follows the growing response at the end.
-- L2. When another part arrives before I choose Latest, the view stays on message nine.
+- L1. I use the down arrow in Streaming responses. The view follows the growing response at the end.
+- L2. When another part arrives before I use the down arrow in Streaming responses, the same line stays in view.
 
 ## Invariants
 
@@ -27,15 +27,34 @@ The gallery connects the example to user input. It leaves the application data u
 Feature: MessageScroller — Gallery acceptance
   Rule: Only a request to follow can move a reader away from an earlier row
     Scenario: Read earlier replies during a stream
-      Given Stream response is running while I read Message 9
-      When I choose Latest
+      Given I read earlier text in Streaming responses while the reply grows
+      When I use the down arrow in Streaming responses
       Then the view follows the growing response at the end
 
-    Scenario: I am reading message nine during a stream
-      Given I am reading message nine during a stream
-      When another part arrives before I choose Latest
-      Then the view stays on message nine
+    Scenario: I am reading an earlier line of the response
+      Given I am reading an earlier line of the response
+      When another part arrives before I use the down arrow in Streaming responses
+      Then the same line stays in view
 ```
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Conversation | RotateCw sits at the right of New Chat with Reset conversation. The composer has a light ArrowUp on a dark round Send button at bottom right. |
+| Scrolled up and Custom jump button | A foreground ArrowDown appears at bottom center when the jump control shows. Activate it to return to the end. The custom control retains ArrowDown and adds Latest and the tooltip Return to the latest message. |
+
+### Light · Conversation, Streaming responses
+
+[![Light · Conversation, Streaming responses](../../../design/explorer-review/reference/light/46-messagescroller.jpg)](../../../design/explorer-review/reference/light/46-messagescroller.jpg)
+
+### Light · Loading earlier messages (continued), Jumping to messages, Empty conversation, Custom jump button (heading only)
+
+[![Light · Loading earlier messages (continued), Jumping to messages, Empty conversation, Custom jump button (heading only)](../../../design/explorer-review/reference/light/46-messagescroller-page2.jpg)](../../../design/explorer-review/reference/light/46-messagescroller-page2.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -60,4 +79,3 @@ Keep a capture for each layout. The source links identify examples only.
 | Empty conversation | No previous conversation remains visible. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/message_scroller_story.rs#L735-L795) |
 | Custom jump button | Latest returns to the newest reply. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/message_scroller_story.rs#L798-L848) |
 | Application-owned controls | Scroll to first and Jump to latest reach opposite ends. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/message_scroller_story.rs#L851-L897) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/message_scroller_story.rs) |

@@ -9,11 +9,11 @@ This example tracks the introduction and selection. Kit registers `WelcomeStory`
 ```gherkin
 Feature: Read the introduction
 
-  Rule: Welcome opens the Introduction document
+  Rule: Introduction opens the Introduction document
 
-    Scenario: B4 — I open Welcome
-      Given the gallery lists Welcome
-      When I open Welcome
+    Scenario: B4 — I open Introduction
+      Given the gallery lists Introduction
+      When I open Introduction
       Then the panel title reads Introduction
 
     Scenario: B5 — I scroll down the introduction
@@ -26,7 +26,7 @@ Feature: Read the introduction
 
 | Behaviour | Trigger | Effect |
 | --- | --- | --- |
-| B4 | I open Welcome | the panel title reads Introduction |
+| B4 | I open Introduction | the panel title reads Introduction |
 | B5 | I scroll down the introduction | I can select a new passage without opening another panel |
 
 ## Scope
@@ -35,12 +35,30 @@ The gallery owns the example data and navigation. The component supplies the vis
 
 ## Laws
 
-L1. Welcome opens the Introduction document.
+L1. Introduction opens the Introduction document.
 
 ## Invariants
 
 I1. One introduction serves repeated requests.
 I2. Repeating an observation leaves the introduction and selection unchanged.
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Introduction | The centered Kit logo appears above the title and language links. |
+
+### Light · GPUI Kit, English and Chinese links, documentation, dependency tree, Features through Code Editor
+
+[![Light · GPUI Kit, English and Chinese links, documentation, dependency tree, Features through Code Editor](../../../design/explorer-review/reference/light/01-introduction.jpg)](../../../design/explorer-review/reference/light/01-introduction.jpg)
+
+### Light · Features tail, Framework Architecture, three layers, architecture diagram and ecosystem comparison
+
+[![Light · Features tail, Framework Architecture, three layers, architecture diagram and ecosystem comparison](../../../design/explorer-review/reference/light/01-introduction-page2.jpg)](../../../design/explorer-review/reference/light/01-introduction-page2.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 

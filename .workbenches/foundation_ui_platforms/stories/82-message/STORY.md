@@ -79,3 +79,5 @@ Kit registers `MessageStory` for this component. The proposed plans need owner a
 ### Related children and dependencies
 
 [78-bubble](../78-bubble/STORY.md) · [77-attachment](../77-attachment/STORY.md) · [99-avatar](../99-avatar/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

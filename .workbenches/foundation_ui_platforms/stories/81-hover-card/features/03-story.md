@@ -37,6 +37,20 @@ Feature: HoverCard — Gallery acceptance
       Then no card appears after the delay
 ```
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Hover triggers | The triggers use text alone. Verify the six placement labels separately from the card content. |
+
+### Light · Default, Rich Content, Long Content, Timing, Position
+
+[![Light · Default, Rich Content, Long Content, Timing, Position](../../../design/explorer-review/reference/light/33-hovercard.jpg)](../../../design/explorer-review/reference/light/33-hovercard.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
@@ -58,4 +72,3 @@ Keep a capture for each layout. The source links identify examples only.
 | Long Content | The final line scrolls independently of the page. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/hover_card_story.rs#L122-L189) |
 | Timing | The fast card opens before the slow card for equal dwell time. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/hover_card_story.rs#L194-L214) |
 | Position | Each corner aligns with its named trigger. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/hover_card_story.rs#L219-L272) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/hover_card_story.rs) |

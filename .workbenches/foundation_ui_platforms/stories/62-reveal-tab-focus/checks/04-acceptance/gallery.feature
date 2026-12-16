@@ -1,0 +1,46 @@
+Feature: RevealTabFocus in the component gallery
+
+  Scenario: Open Reveal Tab Focus
+    Given I have the component gallery open
+    When I open Reveal Tab Focus
+    Then Fields 1 through 4 precede the inner scrolling form
+    And Fields 5 through 10 are inside it and Fields 11 through 14 follow
+    And each empty field shows its numbered placeholder from Value 1 through Value 14
+
+  Scenario: Press Tab
+    Given Field 4 has focus
+    When I press Tab
+    Then Field 5 receives focus and its label and Value 5 placeholder are visible
+
+  Scenario: Press Tab within the form
+    Given Field 9 has focus near the bottom of the inner area
+    When I press Tab within the form
+    Then Field 10 comes fully into view with the Value 10 placeholder
+
+  Scenario: Press Tab out of the form
+    Given Field 10 has focus
+    When I press Tab out of the form
+    Then Field 11 becomes visible in the outer area
+
+  Scenario: Press Shift and Tab
+    Given Field 11 has focus
+    When I press Shift and Tab
+    Then Field 10 regains focus and the inner area reveals it
+
+  Scenario: Move backward with Shift and Tab
+    Given Field 5 has focus
+    When I move backward with Shift and Tab
+    Then Field 4 receives focus and the first four numbered placeholders stay visible
+
+  Scenario: Compare the visible headings and descriptions
+    Given the gallery example is open in English
+    When I read the descriptions below their headings
+    Then each heading has this text
+      | Heading | Description |
+      | Page | Scroll areas keep the focused control in view during keyboard navigation. |
+      | Nested scroll areas | Click Field 1, then press Tab or Shift+Tab. Fields 5–10 scroll inside the form. |
+
+  Scenario: Type Draft in Field 10
+    Given Field 10 shows Value 10
+    When I type Draft in Field 10
+    Then Draft replaces the placeholder without a Value 10 prefix

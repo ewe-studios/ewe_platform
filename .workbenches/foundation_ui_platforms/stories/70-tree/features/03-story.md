@@ -54,6 +54,21 @@ Rule: Its descendant rows disappear from the visible list
 - **Appearance**. Compare the instructions, the three icon states, indentation, rounded rows and focus border. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L253-L319)
 - **Selection details**. Check that the selected index and path appear below the rows. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L321-L334)
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| File tree | Folder precedes a closed directory. Expanding it changes the symbol to FolderOpen and reveals indented children. File precedes a leaf. The focus frame belongs to the tree. |
+| Context menu | Only files offer Open. Copy has a trailing submenu chevron for Name and Path. Rename and Delete use plain text. |
+
+### Light · Select Item and File tree
+
+[![Light · Select Item and File tree](../../../design/explorer-review/reference/light/83-tree.jpg)](../../../design/explorer-review/reference/light/83-tree.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

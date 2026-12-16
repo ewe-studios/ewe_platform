@@ -37,6 +37,22 @@ When I choose a market, Bold stays pressed and the Market trigger shows the chos
 
 Selecting a market preserves the Bold state.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Default | Plus precedes New. Save precedes Save. Undo2 and Redo2 follow the divider with Undo and Redo tooltips. B, I and U are letters. ChevronDown follows Inter. |
+| Mixed controls | Search starts the query field. Market and Order status use trailing ChevronDown. RotateCw and Settings2 sit at the right with Refresh and Configure columns tooltips. |
+| Size menu | Check identifies the chosen size and marks Disabled when enabled. |
+
+### Light · Default, Mixed controls
+
+[![Light · Default, Mixed controls](../../../design/explorer-review/reference/light/81-toolbar.jpg)](../../../design/explorer-review/reference/light/81-toolbar.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Exercise the example in Local and signed Server modes where supported.

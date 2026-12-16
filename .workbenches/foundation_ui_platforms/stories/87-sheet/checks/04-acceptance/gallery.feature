@@ -1,0 +1,111 @@
+Feature: Sheet in the component gallery
+
+  Scenario: Open Sheet
+    Given I have the component gallery open
+    When I open Sheet
+    Then Left Sheet, Top Sheet, Right Sheet and Bottom Sheet appear under Placement
+    And Scrollable Sheet and Focus back test follow
+
+  Scenario: Choose Left Sheet
+    Given the window has no sheet
+    When I choose Left Sheet
+    Then Sheet Title enters from the left and shows Your Name and Date of Birth
+
+  Scenario: Choose Top Sheet
+    Given the window has no sheet
+    When I choose Top Sheet
+    Then the sheet attaches to the upper edge
+
+  Scenario: Choose Right Sheet
+    Given the window has no sheet
+    When I choose Right Sheet
+    Then the sheet attaches to the right edge
+
+  Scenario: Choose Bottom Sheet
+    Given the window has no sheet
+    When I choose Bottom Sheet
+    Then the sheet attaches to the bottom edge
+
+  Scenario: Search for Sushi
+    Given a sheet is open
+    When I search for Sushi
+    Then only Sushi (Japan) remains among matching foods
+
+  Scenario: Read the list
+    Given a food search has no match
+    When I read the list
+    Then No matches found replaces the food rows
+
+  Scenario: Choose the food
+    Given Sushi (Japan) is visible
+    When I choose the food
+    Then the selection report identifies Sushi (Japan)
+
+  Scenario: Choose Test Notification
+    Given the form is open
+    When I choose Test Notification
+    Then the notification reads Hello this is message from Sheet.
+
+  Scenario: Choose Open Confirm Dialog
+    Given the sheet has a draft
+    When I choose Open Confirm Dialog
+    Then the alert reads “Confirm dialog opened from sheet.” with only OK
+
+  Scenario: Choose Cancel
+    Given the sheet footer is visible without a dialog
+    When I choose Cancel
+    Then the sheet closes without an alert notification
+
+  Scenario: Choose Confirm
+    Given the sheet footer has focus without a dialog
+    When I choose Confirm
+    Then the sheet closes without the alert notification
+
+  Scenario: Scroll inside the sheet
+    Given the sheet has long content
+    When I scroll inside the sheet
+    Then later lines appear without changing the page behind it
+
+  Scenario: Click the overlay
+    Given Close on overlay click is off
+    When I click the overlay
+    Then the sheet remains open
+
+  Scenario: Close the sheet
+    Given the focus test field contained Draft and had focus immediately before the sheet opened
+    When I close the sheet
+    Then focus returns to the original field with the draft intact
+
+  Scenario: Choose Test Action
+    Given the sheet is closed
+    When I choose Test Action
+    Then the action feedback appears once
+
+  Scenario: Compare the visible headings and descriptions
+    Given the gallery example is open in English
+    When I read the descriptions below their headings
+    Then each heading has this text
+      | Heading | Description |
+      | Page | Sheet for open a popup in the edge of the window |
+      | Placement | Open a sheet from any edge of the window. |
+
+  Scenario: Read Sheet Options
+    Given the gallery has just opened
+    When I read Sheet Options
+    Then Overlay and Close on overlay click are both checked
+
+  Scenario: Click outside the right sheet
+    Given Right Sheet... had focus when I opened its sheet with default settings
+    When I click outside the right sheet
+    Then the sheet closes and focus returns to Right Sheet...
+
+  Scenario: Scroll to its last paragraph
+    Given the scrollable sheet opens
+    When I scroll to its last paragraph
+    Then the repeated text moves inside the sheet while the gallery remains fixed
+
+  Scenario: Accept the alert above the sheet
+    Given the confirmation alert is open above a completed name field
+    When I choose OK
+    Then the alert closes with “You have pressed ok.”
+    And the sheet stays open with the same name

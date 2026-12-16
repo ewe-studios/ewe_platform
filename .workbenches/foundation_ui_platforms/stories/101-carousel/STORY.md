@@ -79,3 +79,5 @@ The application owns the data. The gallery owns its examples. The theme controls
 - [Base](features/01-base.md) · [Proposed plan](plans/01-base.md)
 - [Styled component](features/02-styled-component.md) · [Proposed plan](plans/02-styled-component.md)
 - [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

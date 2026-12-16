@@ -6,7 +6,7 @@ Kit registers `SkeletonStory` for this component. Use Text and Card as the visua
 
 ## Actions
 
-The Card example has loaded its profile. I inspect its reading order. Check that the loaded content appears once without any placeholder names.
+The Card example is visible. I inspect its reading order. Check that one image block appears above two text bars.
 
 ## Scope
 
@@ -14,7 +14,7 @@ The gallery connects the example to user input. It leaves the application data u
 
 ## Laws
 
-- L1. I inspect its reading order. The loaded content appears once without any placeholder names.
+- L1. I inspect its reading order. One image block appears above two text bars.
 - L2. When I press Tab while only loading shapes exist, focus skips every loading shape.
 
 ## Invariants
@@ -26,16 +26,30 @@ The gallery connects the example to user input. It leaves the application data u
 ```gherkin
 Feature: Skeleton — Gallery acceptance
   Rule: A loading shape never receives focus
-    Scenario: Read a loaded profile
-      Given the Card example has loaded its profile
+    Scenario: Read the Card placeholder
+      Given the Card example is visible
       When I inspect its reading order
-      Then the loaded content appears once without any placeholder names
+      Then one image block appears above two text bars
 
-    Scenario: Profile data has yet to arrive
-      Given profile data has yet to arrive
+    Scenario: The placeholders are visible
+      Given the placeholders are visible
       When I press Tab while only loading shapes exist
       Then focus skips every loading shape
 ```
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Text and Card | Text has a pale circle and two bars. Card has a pale rectangular image area and two bars below. These are placeholders without action symbols. |
+
+### Light · Text, Card
+
+[![Light · Text, Card](../../../design/explorer-review/reference/light/67-skeleton.jpg)](../../../design/explorer-review/reference/light/67-skeleton.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -55,4 +69,3 @@ Keep a capture for each layout. The source links identify examples only.
 | --- | --- | --- |
 | Text | The second line is shorter than the first. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/skeleton_story.rs#L58-L77) |
 | Card | The loading block and lines leave focus unchanged. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/skeleton_story.rs#L80-L105) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/skeleton_story.rs) |

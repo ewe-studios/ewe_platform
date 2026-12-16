@@ -14,14 +14,14 @@ Feature: Questionnaire Gallery story
     Scenario: Correct a submitted answer
       Given an answered draft displays a server error in Validation and external errors
       When I activate Fix and submit again
-      Then the result contains the corrected answer and earlier selections
+      Then the external example submits Team and clears the error without changing Complete flow
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Correct a submitted answer | The result contains the corrected answer and earlier selections. |
+| Correct a submitted answer | The external example submits Team and clears the error without changing Complete flow. |
 
 ## Scope
 
@@ -34,6 +34,25 @@ L1. Resubmission contains the latest corrected answer.
 ## Invariants
 
 I1. Correction preserves unrelated answers.
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Complete flow | Each ordinary choice has a leading indicator. A selected single answer has a contrasting dot inside a primary circle. Multiple answers use Check in a rounded square. Unselected choices have empty outlines. |
+| Shortcuts and keyboard | Letter or number badges align with the first answer line at the trailing edge. The selected mark stays at the leading edge. |
+
+### Light · Complete flow, Validation and external errors
+
+[![Light · Complete flow, Validation and external errors](../../../design/explorer-review/reference/light/54-questionnaire.jpg)](../../../design/explorer-review/reference/light/54-questionnaire.jpg)
+
+### Light · Navigation state (continued), Shortcuts and keyboard, Controlled current, conditional items, and custom actions (partial)
+
+[![Light · Navigation state (continued), Shortcuts and keyboard, Controlled current, conditional items, and custom actions (partial)](../../../design/explorer-review/reference/light/54-questionnaire-page2.jpg)](../../../design/explorer-review/reference/light/54-questionnaire-page2.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -51,4 +70,4 @@ Run the case in the preview and detail where available. Record each result for L
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [questionnaire_story.rs:997](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/questionnaire_story.rs#L997)
 - **Card and Dialog composition.** Open. Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [questionnaire_story.rs:1019](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/questionnaire_story.rs#L1019-L1023)
 - **Custom choice composition.** Open. Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [questionnaire_story.rs:1026](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/questionnaire_story.rs#L1026-L1029)
-- **Panel controls.** Open. Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/questionnaire_story.rs#L507)
+- **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/questionnaire_story.rs#L507)

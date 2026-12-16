@@ -402,3 +402,20 @@ Feature: Editor in the component gallery
       | Code | 72 |
       | Decorations | Color |
       | Completions | fl |
+
+  Scenario: Compare the visible headings and descriptions
+    Given the gallery example is open in English
+    When I read the descriptions below their headings
+    Then each heading has this text
+      | Heading | Description |
+      | Page | Code editor with theme-aware syntax highlighting and folding. |
+
+  Scenario: Extend the query to flzzz
+    Given flag appears for fl
+    When I extend the query to flzzz
+    Then the suggestion menu disappears without replacing flzzz
+
+  Scenario: Press Enter without a highlighted suggestion
+    Given the query flzzz has no match
+    When I press Enter without a highlighted suggestion
+    Then no completion replaces flzzz

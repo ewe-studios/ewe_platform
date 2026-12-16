@@ -108,6 +108,34 @@ def research_captures(story, captures):
     return {name for name in captures if DESIGN / name in targets}
 
 
+def verify_gallery_feature(story, expected, errors):
+    """Match each section image to its heading, theme and full-size link."""
+    document = story / "features/03-story.md"
+    if not document.is_file():
+        errors.append(f"{story.name}: missing gallery feature.")
+        return
+    content = read(document)
+    scenarios = story / "checks/04-acceptance/gallery.feature"
+    if not scenarios.is_file() or "](../checks/04-acceptance/gallery.feature)" not in content:
+        errors.append(f"{story.name}: missing acceptance scenarios or feature link.")
+    images = re.findall(
+        r"^### ((Light|Dark) · [^\n]+)\n\n\[!\[\1\]\(([^)]+)\)\]\(\3\)$",
+        content,
+        re.MULTILINE,
+    )
+    found = Counter()
+    for _, appearance, path in images:
+        target = (document.parent / path).resolve()
+        if target.parent != REFERENCE / appearance.lower():
+            errors.append(f"{story.name}: wrong appearance for {path}.")
+        found[target] += 1
+    wanted = Counter(DESIGN / path for path in expected)
+    if found != wanted or content.count("![") != len(images):
+        missing = sorted(path.name for path in wanted - found)
+        extra = sorted(path.name for path in found - wanted)
+        errors.append(f"{story.name}: check section images. Missing {missing}. Extra {extra}.")
+
+
 def verify_story(story, captures, dedicated, errors):
     name = story.name
     check = story / CHECK
@@ -121,6 +149,9 @@ def verify_story(story, captures, dedicated, errors):
     coverage = "dedicated" if name in dedicated else "shared" if expected else "unavailable"
     if name in dedicated and research != expected:
         errors.append(f"{name}: research must link the complete dedicated capture set.")
+
+    if name in dedicated:
+        verify_gallery_feature(story, expected, errors)
 
     review_text = read(review)
     if f"**Capture coverage** {coverage}" not in review_text:

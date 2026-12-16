@@ -42,6 +42,21 @@ L1. The shared size reaches every tag group.
 I1. A style change preserves the status meaning.
 I2. Repeating an observation leaves the status meaning and label unchanged.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Default and Outline | Tag, Secondary, Danger, Success, Warning, Info and Custom use text. Custom uses indigo. The two rows distinguish filled and outlined treatments. |
+| Rounded, Square and Colors | The shape rows end at Info. Colors displays small labeled outlines. None of these tags uses a leading symbol. |
+
+### Light · Default, Outline, Rounded, Square, Colors
+
+[![Light · Default, Outline, Rounded, Square, Colors](../../../design/explorer-review/reference/light/76-tag.jpg)](../../../design/explorer-review/reference/light/76-tag.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.

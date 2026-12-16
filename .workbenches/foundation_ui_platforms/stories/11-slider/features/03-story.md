@@ -37,6 +37,25 @@ When I move the thumb across several steps, the displayed value follows the conf
 
 The displayed logarithmic value stays within the configured range.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Color Picker | Copy follows the colored hexadecimal value. Activating it temporarily replaces Copy with Check. The four vertical controls retain their separate values. |
+| Options | Check indicates Disabled when enabled. The slider tracks use round handles. Range has two handles. |
+
+### Light · Default, Range, Reverse, Duration, Color temperature, Color Picker (partial)
+
+[![Light · Default, Range, Reverse, Duration, Color temperature, Color Picker (partial)](../../../design/explorer-review/reference/light/68-slider.jpg)](../../../design/explorer-review/reference/light/68-slider.jpg)
+
+### Light · Reverse, Duration, Color temperature, Color Picker, Playback speed, Output level
+
+[![Light · Reverse, Duration, Color temperature, Color Picker, Playback speed, Output level](../../../design/explorer-review/reference/light/68-slider-page2.jpg)](../../../design/explorer-review/reference/light/68-slider-page2.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Exercise the example in Local and signed Server modes where supported.

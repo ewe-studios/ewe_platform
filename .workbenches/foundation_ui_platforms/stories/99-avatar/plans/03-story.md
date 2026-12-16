@@ -10,7 +10,15 @@ Use an independent fixture for each scenario in `tests/acceptance/`.
 The scenario calls named steps. A driver supplies the input and returns the observation.
 
 - B4. Start with this condition. The Avatar panel has a Fallback section. I compare the three fallback examples. Confirm that I see JL, a user symbol and a building symbol.
-- B5. Start with this condition. Jason Lee has no portrait. I restore the named portrait. Confirm that Jason Lee has his portrait again.
+- B5. Start with this condition. Compare Jason Lee in Image and Fallback. Check his portrait and the initials JL.
+
+## Group correction
+
+Compare the [original Kit image](../features/03-story.md#kit-sections-and-images) with the [group examples](../checks/04-acceptance/gallery.feature).
+Use the first three portraits above the first five. Only the lower row has an ellipsis.
+Center both rows. Keep the earlier portrait on top at each overlap.
+Change each portrait, its order, or one group limit independently. Each wrong observation must fail.
+Track the Explorer correction in [issue 2579](https://github.com/ewe-studios/ewe_platform/issues/2579).
 
 ## Implementation
 

@@ -1,0 +1,137 @@
+Feature: Chart in the component gallery
+
+  Scenario: Open Chart
+    Given I have the component gallery open
+    When I open Chart
+    Then Visitors shows April through June 2025 with Desktop and Mobile in distinct colors
+    And April 1 shows 222 desktop visits and 111 mobile visits and April 2 shows 97 and 48
+    And each stacked height equals its two series combined
+
+  Scenario: Read Traffic Sources
+    Given the round charts are visible
+    When I read Traffic Sources
+    Then Direct has 4,820 visitors, Organic Search 6,930 and Social 2,140
+    And Referral has 1,580 visitors and Email has 960
+    And each legend color matches its slice
+
+  Scenario: Read the ring
+    Given Browser Share is visible
+    When I read the ring
+    Then Chrome shows 63.4, Safari 19.8, Edge 7.6 and Firefox 5.9
+    And Other accounts for 3.3 and the ring leaves its center readable
+
+  Scenario: Compare Plan Mix and Revenue by Region
+    Given the pie cards are visible
+    When I compare Plan Mix and Revenue by Region
+    Then Plan Mix shows four separated sectors with Free at 6,420 accounts
+    And Starter has 1,830 accounts, Pro 940 and Enterprise 120
+    And N. America has 128,400, Europe 96,200, APAC 71,500, LatAm 23,800 and Middle East 14,100
+
+  Scenario: Compare Product Score, Alpha vs Beta, Review Grades and Beta Profile
+    Given the radar views are visible
+    When I compare Product Score, Alpha vs Beta, Review Grades and Beta Profile
+    Then the same six dimensions remain in order
+    And Alpha and Beta match their score rows and retain distinct outlines
+    And the points and lines versions omit only the indicated treatments
+
+  Scenario: Inspect January
+    Given Monthly Revenue shows 2025
+    When I inspect January
+    Then the revenue bar represents 38,400 and February follows it on the same scale
+
+  Scenario: Compare the grouped and stacked examples
+    Given the bar cards are visible
+    When I compare the grouped and stacked examples
+    Then regional colors follow their legend and Visitors by Device shows April 1 through April 8
+    And each stack agrees with the device table and Signups has rounded ends
+
+  Scenario: Compare Orders, Refunds, Top Products and Page Views
+    Given the four directional examples are visible
+    When I compare Orders, Refunds, Top Products and Page Views
+    Then orders rise from below and refunds descend from above
+    And product bars extend from the left and page views from the right
+    And the Pro plan has 3,240 sales and /pricing has 18,400 views
+
+  Scenario: Inspect January 2025
+    Given Net Cash Flow is visible
+    When I inspect January 2025
+    Then the signed value is 9,000 above zero and months with net losses fall below zero
+
+  Scenario: Read the next six cards
+    Given the gradient examples are visible
+    When I read the next six cards
+    Then Downloads, Refunds, Page Views, Top Products, Sessions and Orders retain their data labels
+    And each gradient follows its own direction without changing the length of a bar
+
+  Scenario: Compare the four monthly series
+    Given the line examples are visible
+    When I compare the four monthly series
+    Then Monthly Recurring Revenue starts at 39,206 and Conversion Rate starts at 2.33
+    And Active Subscriptions changes in steps and Deploys marks the monthly points
+
+  Scenario: Compare Active Users, Sessions and Revenue vs Last Year
+    Given the area examples are visible
+    When I compare Active Users, Sessions and Revenue vs Last Year
+    Then the area fills end at their baselines and the two revenue series stay separate
+    And January shows 38,400 against 31,900
+
+  Scenario: Choose Replay
+    Given the visible charts have finished their opening animation
+    When I choose Replay
+    Then the visible cards repeat their opening animations with the same data and scroll position
+
+  Scenario: Inspect June 2
+    Given the four ACME Daily examples are visible
+    When I inspect June 2
+    Then the opening value is 181.36, the high is 185.18, the low is 180.87 and the closing value is 184.10
+    And the four presentations vary candle width and tick spacing without changing the values
+
+  Scenario: Inspect Automotive
+    Given the 2025 income statement is visible
+    When I inspect Automotive
+    Then Automotive contributes 82,056,000,000 dollars through one band to Total Revenue
+    And the annual heading and category amounts agree
+
+  Scenario: Compare the two years
+    Given the 2024 statement is visible
+    When I compare the two years
+    Then each year shows its own thirteen categories and matching flow amounts without reusing the other year
+
+  Scenario: Narrow the page
+    Given the cards occupy several columns
+    When I narrow the page
+    Then complete cards move onto later rows without losing legends, dates or the final income statement
+
+  Scenario: Compare the visible headings and descriptions
+    Given the gallery example is open in English
+    When I read the descriptions below their headings
+    Then each heading has this text
+      | Heading | Description |
+      | Page | Beautiful Charts & Graphs. |
+
+  Scenario: Read the last stack in Visitors by Device
+    Given the April device chart is visible
+    When I read the last stack in Visitors by Device
+    Then April 8 shows Desktop 409, Mobile 205, Tablet 123 and Watch 51
+
+  Scenario: Read January signups
+    Given Signups is visible
+    When I read January signups
+    Then the rounded January bar represents 437 signups
+
+  Scenario: Compare the trace with the time scale
+    Given Intraday Price is visible
+    When I compare the trace with the time scale
+    Then the trace starts at 09:30 with 148.39 and ends at 14:41 with 150.00
+    And the remaining time range has no price trace
+
+  Scenario: Hover over Automotive
+    Given the 2025 income statement is visible
+    When I hover over Automotive
+    Then the tooltip shows Automotive and $82.06B while the node shows a down arrow and −6.33%
+    And its connected band stands out and unrelated bands fade
+
+  Scenario: Hover over the 2024 Automotive node
+    Given the 2024 income statement is visible
+    When I hover over the 2024 Automotive node
+    Then the tooltip shows that year’s name and value without a growth figure

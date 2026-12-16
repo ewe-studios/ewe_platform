@@ -81,3 +81,5 @@ The application owns the data. The gallery owns its examples. The theme controls
 - [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)
 
 [Plot](../109-plot/STORY.md) · [AreaChart](../110-area-chart/STORY.md) · [BarChart](../111-bar-chart/STORY.md) · [LineChart](../112-line-chart/STORY.md) · [PieChart](../113-pie-chart/STORY.md) · [RadarChart](../114-radar-chart/STORY.md) · [CandlestickChart](../115-candlestick-chart/STORY.md) · [SankeyChart](../116-sankey-chart/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
