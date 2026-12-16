@@ -1815,3 +1815,13 @@ One alarm serves the container and the receipt. Schedule the earlier deadline wi
 Dropping the outer activation future cannot retract a selection write that another task already schedules.
 The host checks its deadline after it obtains the write lock and verifies the expected deployment.
 Once the write starts, the host must observe the actual result to avoid a false timeout.
+
+## Receipt replay on 16 December 2026
+
+A test can pause kernel preparation after the host claims a receipt.
+A second client then tests concurrent reuse without a timed sleep.
+After a forced failure, an empty deployment list alone cannot prove that only one attempt ran.
+The preparation counter verifies that condition.
+
+The Worker script already serializes termination with activation. Container termination used the generic control handler without that lock.
+The container path now holds the activation lock through the control response for that object.

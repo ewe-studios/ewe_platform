@@ -200,6 +200,10 @@ The host continues within its configured execution limit and selects the origina
 The same startup marker and post-stop readback checks pass for this activation.
 Both checks passed on Apple silicon with Kiri, Wrangler 4.170.0, and the release Worker build.
 
+The same local check sends `Stop` and `Kill` in separate runs after acceptance and before selection.
+Each command waits for that activation to finish, then removes the workload.
+Both commands succeed on the Mac with Kiri. The name has no selected workload after each command.
+
 ## Filesystem snapshots
 
 Use a preview library host with two sandbox handles. The source guest needs the tape archive utility (`tar`).

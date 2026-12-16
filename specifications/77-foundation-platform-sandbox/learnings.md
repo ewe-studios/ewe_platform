@@ -3545,3 +3545,8 @@ The release contains a manifest and signature in addition to the 23 payloads and
 
 The test uses Cargo’s operator path. Searching for the former network executable misses the linked implementation.
 The hosted runner can open the virtualization device after the image build. This alone does not prove guest startup.
+
+## Public Linux installation on 16 December 2026
+
+The 150-second limit interrupts active disk preparation. The full run exits within two seconds of the final message.
+The next process can lock the existing guard file. This run does not exclude the intermittent shutdown problem in #2139.

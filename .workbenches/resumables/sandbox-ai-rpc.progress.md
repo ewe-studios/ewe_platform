@@ -5,9 +5,9 @@
 Use `$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream` for all Sandbox worker tasks.
 The local branch tracks `origin/fix/sandbox-release-verification`.
 The [current assignments](../../.agentbench/sandbox-agent-closure/agents.json) take precedence over old worktree names and issue owners below.
-GitHub confirms 62 open and 176 closed issues in the 238-issue register.
-The open issues include 3 high, 34 medium, and 25 low.
-The closed issues include 49 high, 64 medium, 62 low, and 1 with no severity label.
+GitHub confirms 61 open and 177 closed issues in the 238-issue register.
+The open issues include 3 high, 34 medium, and 24 low.
+The closed issues include 49 high, 64 medium, 63 low, and 1 with no severity label.
 [#2462](https://github.com/ewe-studios/ewe_platform/issues/2462) is a separate open high-severity issue for personal Cloudflare identity.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
@@ -634,7 +634,7 @@ Issue #2295 is outside this sandbox and dependency handoff.
 | [#2290](https://github.com/ewe-studios/ewe_platform/issues/2290) | high | Closed | `agent_specs` | The package test-dependency issue is closed in GitHub. | Unavailable versioned test dependencies block sandbox dependency packaging |
 | [#2292](https://github.com/ewe-studios/ewe_platform/issues/2292) | low | Open | `agent_specs` | `agent_specs` owns the Cargo lockfile check with #447. | Release lockfiles pin withdrawn Serde 1.0.229 packages |
 | [#2293](https://github.com/ewe-studios/ewe_platform/issues/2293) | low | Open | `agent_specs` | `agent_specs` owns the AWS deployment package check. | AWS deployment package needs the published state reservation API |
-| [#2294](https://github.com/ewe-studios/ewe_platform/issues/2294) | low | Open | `agent_specs` | `agent_specs` owns the Sandbox provider fixture check. | Sandbox provider fixture rejects virtual CPU count before root validation |
+| [#2294](https://github.com/ewe-studios/ewe_platform/issues/2294) | low | Closed | `agent_specs` | The original macOS test and all six provider tests pass at the merged fixture revision. | Sandbox provider fixture rejects virtual CPU count before root validation |
 | [#2296](https://github.com/ewe-studios/ewe_platform/issues/2296) | medium | Open | `agent_specs` | `agent_specs` owns the registry compatibility check. | Foundation core requires context APIs absent from the registry release |
 | [#2297](https://github.com/ewe-studios/ewe_platform/issues/2297) | medium | Open | `agent_specs` | `agent_specs` owns the registry compatibility check. | Task discovery consumer fails to resolve the signal task trait |
 | [#2298](https://github.com/ewe-studios/ewe_platform/issues/2298) | medium | Open | `agent_specs` | `agent_specs` owns the registry compatibility check. | Native API registry package needs a Reactor built with the same Core version |

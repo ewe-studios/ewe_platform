@@ -25,3 +25,9 @@ Evidence: The release rehearsal passes. Dark Tower passes 40 isolated installer 
 The signed inputs are available. Check public installation and guest capabilities on Dark Tower.
 
 Evidence: Production job 153069869181 publishes the verified version 6 catalog, guest, kernel and preset archives.
+
+## 4 · completed
+
+Public Linux installation and signed guest inputs pass. The hosted boot passes. No local jail root is configured.
+
+Evidence: Dark Tower default installation exits in 434 seconds. Firecracker retry takes six seconds. Hosted job 153053413688 returns release-probe-model.

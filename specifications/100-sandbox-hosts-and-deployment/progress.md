@@ -2734,3 +2734,15 @@ The [native deployment checks](../../backends/foundation_sandbox/docs/guides/how
 One earlier run reaches the client deadline before the first progress event. The unchanged test passes on rerun.
 All five final macOS tests and nine Dark Tower tests pass. Both configurations pass strict Clippy.
 The Linux compiler cache reports 1,259 hits and no errors.
+
+## Receipt replay on 16 December 2026
+
+The [native activation checks](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass all seven cases on macOS.
+Two clients use one receipt. The host rejects a second request during startup and after an injected failure.
+Each case counts one preparation attempt. All five earlier cases retain their original assertions.
+[Issue #2578](https://github.com/ewe-studios/ewe_platform/issues/2578) tracks a different risk if a future upload receives an old identifier.
+
+The [local Worker check](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) reproduces issue #2572 on the earlier build.
+A stop during accepted container startup returns status 400 before selection.
+With the fix, both stop and forced termination return status 200 and leave no selected workload.
+Nine offline workload tests pass. The Mac uses Kiri and the local linker workaround from #2478.

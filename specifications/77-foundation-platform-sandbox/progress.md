@@ -2825,3 +2825,10 @@ The [hosted Linux test](https://github.com/ewe-studios/ewe_platform/actions/runs
 The operator supplies the network helper. Commit `c3963b5ed` removes the unused function in #1663.
 Both tagged Linux operator builds pass. The historical combined feature command has no separate result.
 Both issues are closed. The hosted two-agent boot check for #1686 remains open.
+
+## Public Linux installation on 16 December 2026
+
+The [public installation check](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) uses the signed version 0.0.10 operator on Dark Tower.
+The Firecracker retry exits successfully in six seconds. The full default installation completes in 434 seconds.
+Both commands print the final installation message once. The catalog, checksum, Firecracker kernel and agent disk match the verified inputs.
+The local guest needs the jail root. The [hosted guest](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) returns the expected model.

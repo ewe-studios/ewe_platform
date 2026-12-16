@@ -2999,3 +2999,9 @@ Both release builds use the verified prepared sources. The dependency updater ne
 
 The macOS check for #2286 passes with `cargo +nightly-2026-09-20 fmt --check -p foundation_reactor`.
 The change removes one comma and orders two imports. All test expectations stay the same.
+
+## Provider fixture on 16 December 2026
+
+Issue #2294 closes. The fixture in `673cf2719` matches master.
+On macOS, Rust 1.98.0 passes `provider_error_is_typed` alone and all six tests in `sandbox_provider_tests`.
+The original assertion still requires `UnsupportedRootFs`.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 262,
+  "revision": 264,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -811,9 +811,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Run the Linux release and agent guest proof on Dark Tower using the integrated source and matching signed inputs.",
-      "status": "verifying",
-      "revision": 3,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 4,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1154,9 +1154,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 83,
-    "last_event": 49,
-    "reviewed_through": 49,
+    "sequence": 84,
+    "last_event": 50,
+    "reviewed_through": 50,
     "remaining_work": "ready",
     "events": []
   },
@@ -1166,8 +1166,8 @@
     "parent": null,
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
-    "status": "active",
-    "revision": 42,
+    "status": "verifying",
+    "revision": 43,
     "resume_required": true,
     "pending": false,
     "history": [

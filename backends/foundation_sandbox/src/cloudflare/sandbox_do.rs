@@ -200,20 +200,31 @@ impl SandboxObject {
                 return self.error_response(&request, &[], error.current_context().clone());
             }
         };
-        let worker_operation =
-            (path.ends_with("/Get") || path.ends_with("/Stop") || path.ends_with("/Kill"))
-                && self
-                    .workload_slot()
-                    .await?
-                    .uses_worker()
-                    .await
-                    .map_err(worker_error_from_sandbox)?;
+        let terminating = path.ends_with("/Stop") || path.ends_with("/Kill");
+        let worker_operation = (path.ends_with("/Get") || terminating)
+            && self
+                .workload_slot()
+                .await?
+                .uses_worker()
+                .await
+                .map_err(worker_error_from_sandbox)?;
         if path.ends_with("/WorkloadActivate")
             || path.ends_with("/WorkloadFetch")
             || worker_operation
         {
             return self.activate_workload(request, id, &body).await;
         }
+        // Worker termination takes this lock in stop_worker. Keep container
+        // termination on the same order as activation and the expiry alarm.
+        let termination_slot = if terminating {
+            Some(self.workload_slot().await?)
+        } else {
+            None
+        };
+        let _activation = match termination_slot.as_ref() {
+            Some(slot) => Some(slot.lock_activation().await),
+            None => None,
+        };
         let parts = simple_request(&request, &body)?;
         let control = match self.control(Some(id.clone())).await {
             Ok(Some(control)) => control,

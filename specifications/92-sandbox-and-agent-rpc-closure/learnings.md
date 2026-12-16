@@ -2016,3 +2016,7 @@ The unmodified upstream source lacks the local patches.
 
 The pinned formatter orders the channel import before the shared pointer import in the lost-read test.
 It also removes the trailing comma after the empty cancellation arm.
+
+## Provider fixture on 16 December 2026
+
+A zero processor limit rejects the request before root validation. One virtual processor lets the test reach the expected root error.

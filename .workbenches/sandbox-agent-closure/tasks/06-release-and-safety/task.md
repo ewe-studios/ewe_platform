@@ -212,3 +212,10 @@ Use fake provider and file writer responses to verify rollback and retained stat
 ## Delivery
 
 Use the assigned worktrees and the consolidated pull request. The owner retains merge and publication control.
+
+## Public release verification on 16 December 2026
+
+The [signed release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) completes the stable production check for #2076 at `4ccd0f2fd`.
+The [production run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875) passes. The version 6 catalog contains seven verified entries.
+The Docker Hub images use `ewestudios/agent-rpc-preset`. The existing build image stays unchanged.
+The [installation guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) separates staged tests from public installations.

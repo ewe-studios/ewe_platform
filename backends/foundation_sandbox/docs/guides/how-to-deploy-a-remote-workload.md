@@ -261,6 +261,8 @@ ewe_sandbox stop --host baremetal <sandbox-id>
 The [native activation tests](../../tests/serve/create_progress.rs) pass on Apple Silicon macOS.
 They cover a lost connection and a caller deadline through a native socket.
 The fresh client verifies the name, sandbox identifier, and deployment digest in its list response.
+A second client cannot reuse the receipt during startup or after activation fails.
+Each test counts one attempt. After failure, start a new upload to try again.
 
 ## Replace a named workload
 

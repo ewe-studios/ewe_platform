@@ -456,6 +456,54 @@ async function checkDetachedActivation(worker, actor, callerDeadline) {
   }
 }
 
+// See the operator guide section on activation after the client disconnects.
+async function checkTerminationDuringActivation(worker, actor, method) {
+  const requirements = { ...privateRequirements, name: `activation-${method.toLowerCase()}` };
+  const receipt = await stageProgram(worker, actor, "termination fixture\n", requirements, 4);
+  const signal = AbortSignal.timeout(30_000);
+  const activation = await call(
+    worker, "WorkloadActivate", frame(receipt), assertion(actor), {}, service, signal,
+  );
+  assert.equal(activation.status, 200);
+  const reader = activation.body.getReader();
+  try {
+    let body = Buffer.alloc(0);
+    while (body.length < 5 || body.length < 5 + body.readUInt32BE(1)) {
+      const { done, value } = await reader.read();
+      assert.equal(done, false, "the workload must reach acceptance");
+      body = Buffer.concat([body, value]);
+    }
+    const first = body.subarray(0, 5 + body.readUInt32BE(1));
+    assert.deepEqual(messages(first), [{ flags: 0, message: { progress: "accepted" } }]);
+
+    const preflight = () => unary(worker, "WorkloadPreflight", requirements, assertion(actor));
+    const before = await preflight();
+    assert.equal(before.status, 200);
+    assert.equal((await before.json()).existing_id, null, "termination must start before selection");
+
+    const termination = unary(worker, method, { sandbox_id: receipt.id }, assertion(actor));
+    const readActivation = async () => {
+      for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+        body = Buffer.concat([body, chunk.value]);
+      }
+      return messages(body);
+    };
+    const [reply, events] = await Promise.all([termination, readActivation()]);
+    assert.equal(reply.status, 200, await reply.clone().text());
+    await reply.body?.cancel();
+    assert.equal(events.at(-1)?.flags, 2);
+    assert.equal(events.at(-1).message.error, undefined);
+    assert.deepEqual(events.filter(event => event.message.ready).map(event => event.message.ready.id), [receipt.id]);
+
+    const after = await preflight();
+    assert.equal(after.status, 200);
+    assert.equal((await after.json()).existing_id, null, `${method} must remove the selected workload`);
+    console.log(`${method} during accepted container activation leaves no selected workload.`);
+  } finally {
+    await reader.cancel();
+  }
+}
+
 const sessionPath = "http://fixture.test/ewe-sandbox/personal/v1/session";
 const session = (worker, actor) => worker.dispatchFetch(sessionPath, {
   headers: { "CF-Access-JWT-Assertion": assertion(actor) },
@@ -548,6 +596,8 @@ try {
     await checkPrivateServices(workers);
     await checkDetachedActivation(workers[0], actors[0]);
     await checkDetachedActivation(workers[0], actors[0], 2000);
+    await checkTerminationDuringActivation(workers[0], actors[0], "Stop");
+    await checkTerminationDuringActivation(workers[0], actors[0], "Kill");
   }
 } finally {
   await Promise.all(workers.map((worker) => worker.dispose()));

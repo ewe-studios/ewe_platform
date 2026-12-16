@@ -178,3 +178,9 @@ Review the platform checks and the signed release run. All three controlled reco
 ## 42 · active
 
 The signed release and public Mac install pass. Review the Dark Tower public install, Windows filesystem profile and dependency checks.
+
+## 43 · verifying
+
+Native duplicate checks and Worker termination checks pass. Review hosted results. New receipt allocation policy needs owner approval under #2578.
+
+Evidence: Seven native activation checks, nine offline workload tests, Kiri stop and kill checks and signed Linux installation pass.

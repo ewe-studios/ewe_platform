@@ -933,3 +933,9 @@ The register excludes newer reports, including #2462 and #2577.
 
 The hosted Linux network test and linked operator builds close #1430 and #1663. The register now has 176 closed and 62 open issues.
 The pinned reactor formatter passes for #2286. No assertion changes.
+
+The unchanged provider suite passes all six tests on macOS. Issue #2294 closes. The register has 177 closed and 61 open issues.
+
+The [native receipt tests](../../specifications/100-sandbox-hosts-and-deployment/progress.md#receipt-replay-on-16-december-2026) pass seven cases. Issue #2578 tracks identifier reuse across uploads.
+
+On the local Worker, both termination commands now wait for accepted container activation. The name stays free after termination.

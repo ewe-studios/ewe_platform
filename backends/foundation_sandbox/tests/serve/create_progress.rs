@@ -754,3 +754,237 @@ impl Drop for WorkloadTestDirectory {
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
+
+#[cfg(feature = "workload-delivery")]
+mod receipt_replay {
+    // See ../../docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting.
+    use super::*;
+    use foundation_sandbox::native::{
+        host::native_host_file_system, serve::start_bound, workload_receive::NativeWorkloads,
+    };
+    use foundation_sandbox::shared::guest_deploy::{WorkloadActivationEvent, WorkloadReceipt};
+    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+    use foundation_sandbox::shared::limits::ArtifactLimits;
+    use foundation_sandbox::shared::spec::KernelSource;
+    use futures::{channel::oneshot, StreamExt as _};
+    use std::sync::{atomic::AtomicUsize, Mutex};
+
+    struct ActivationGate {
+        entered: oneshot::Sender<()>,
+        release: oneshot::Receiver<SandboxResult<()>>,
+    }
+
+    struct ReceiptDriver {
+        inner: SimDriver,
+        attempts: Arc<AtomicUsize>,
+        gate: Mutex<Option<ActivationGate>>,
+    }
+
+    impl SandboxDriver for ReceiptDriver {
+        fn id(&self) -> DriverId {
+            self.inner.id()
+        }
+
+        fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
+            self.inner.probe(ctx)
+        }
+
+        fn check_kernel_with_progress<'a>(
+            &'a self,
+            _: Ctx,
+            _: Option<KernelSource>,
+            _: &'a mut futures::channel::mpsc::Sender<CreateProgress>,
+        ) -> BoxFuture<'a, SandboxResult<()>> {
+            Box::pin(async move {
+                self.attempts.fetch_add(1, Ordering::SeqCst);
+                let gate = self
+                    .gate
+                    .lock()
+                    .unwrap()
+                    .take()
+                    .expect("only one activation");
+                gate.entered.send(()).unwrap();
+                gate.release.await.unwrap()
+            })
+        }
+
+        fn launch(
+            &self,
+            ctx: Ctx,
+            id: SandboxId,
+            spec: SandboxSpec,
+            deadline: foundation_compact::Instant,
+        ) -> LaunchStream {
+            self.inner.launch(ctx, id, spec, deadline)
+        }
+
+        fn attach(
+            &self,
+            ctx: Ctx,
+            record: &StoredRecord,
+        ) -> BoxFuture<'_, SandboxResult<Option<Substrate>>> {
+            self.inner.attach(ctx, record)
+        }
+    }
+
+    #[test]
+    fn in_flight_receipt_replay_cannot_begin_another_activation() {
+        let _serial = crate::control::support::serial();
+        super::super::with_watchdog(|| check_receipt_replay(false));
+    }
+
+    #[test]
+    fn failed_activation_receipt_cannot_begin_another_activation() {
+        let _serial = crate::control::support::serial();
+        super::super::with_watchdog(|| check_receipt_replay(true));
+    }
+
+    fn check_receipt_replay(fail: bool) {
+        let ctx = super::super::ctx(1754);
+        let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        let config = HostConfig {
+            state_dir: root.path().join("state"),
+            cache_dir: root.path().join("cache"),
+            registry_dir: root.path().join("registry"),
+            ..HostConfig::default()
+        };
+        ctx.store(SandboxHost::native(config));
+        ctx.store(native_host_file_system().unwrap());
+        crate::pool::block_on(crate::native_storage::bind_fixture(&ctx));
+        ctx.store(
+            NativeWorkloads::open(&root.path().join("cache"), ArtifactLimits::default()).unwrap(),
+        );
+
+        let driver = SimDriver::new(DriverId::Firecracker);
+        let slave = Arc::new(ScriptedSlave::new());
+        slave.with_shutdown_exit(driver.substrate());
+        let attempts = Arc::new(AtomicUsize::new(0));
+        let (entered, entry) = oneshot::channel();
+        let (resume, release) = oneshot::channel();
+        let manager = SandboxManager::new(
+            ctx.clone(),
+            vec![Arc::new(ReceiptDriver {
+                inner: driver,
+                attempts: Arc::clone(&attempts),
+                gate: Mutex::new(Some(ActivationGate { entered, release })),
+            })],
+            in_memory_connector(slave),
+            Arc::new(MemoryRecordStore::default()),
+            ManagerConfig::default(),
+        );
+        let socket = SocketPath::new("activation-replay");
+        let shutdown = Arc::new(ShutdownSignal::new());
+        let bound = bind_control(
+            &ListenAddress::Unix {
+                path: socket.0.clone(),
+            },
+            Arc::clone(&shutdown),
+            &ServeConfig::default(),
+        )
+        .unwrap();
+        let limits = super::super::client_limits();
+        let done =
+            start_bound(ctx.clone(), Arc::new(manager), bound, None, limits.clone()).unwrap();
+        let client = SandboxRpcClient::connect(
+            ctx.clone(),
+            ConnectAddr::Unix(socket.0.clone()),
+            limits.clone(),
+        )
+        .unwrap();
+        let replay_client =
+            SandboxRpcClient::connect(ctx, ConnectAddr::Unix(socket.0.clone()), limits).unwrap();
+        crate::pool::block_on(async move {
+            verify_receipt_replay(&client, &replay_client, entry, resume, &attempts, fail).await;
+            shutdown.turn_on();
+            done.await.unwrap();
+        });
+    }
+
+    async fn verify_receipt_replay(
+        client: &SandboxRpcClient,
+        replay_client: &SandboxRpcClient,
+        entry: oneshot::Receiver<()>,
+        resume: oneshot::Sender<SandboxResult<()>>,
+        attempts: &AtomicUsize,
+        fail: bool,
+    ) {
+        let receipt = client
+            .workload_stage(crate::workload_receive::guest_upload(), None)
+            .await
+            .unwrap();
+        let mut original = client
+            .workload_activate(receipt.clone(), None)
+            .await
+            .unwrap();
+        entry
+            .await
+            .expect("first activation reaches kernel preparation");
+        assert_eq!(attempts.load(Ordering::SeqCst), 1);
+
+        if fail {
+            resume
+                .send(Err(SandboxError::UnsupportedRootFs.into()))
+                .unwrap();
+            loop {
+                match original
+                    .next()
+                    .await
+                    .expect("first activation reports its failure")
+                {
+                    Ok(WorkloadActivationEvent::Progress(_)) => {}
+                    Ok(WorkloadActivationEvent::Ready(_)) => {
+                        panic!("the injected failure must end activation")
+                    }
+                    Err(error) => {
+                        assert!(matches!(
+                            error.current_context(),
+                            SandboxError::UnsupportedRootFs
+                        ));
+                        break;
+                    }
+                }
+            }
+            assert_rejected(replay_client, receipt).await;
+        } else {
+            assert_rejected(replay_client, receipt).await;
+            assert_eq!(
+                attempts.load(Ordering::SeqCst),
+                1,
+                "duplicate cannot reach the gate"
+            );
+            resume.send(Ok(())).unwrap();
+            let selected = loop {
+                match original
+                    .next()
+                    .await
+                    .expect("first activation completes")
+                    .unwrap()
+                {
+                    WorkloadActivationEvent::Progress(_) => {}
+                    WorkloadActivationEvent::Ready(result) => break result.id,
+                }
+            };
+            let records = replay_client.list().await.unwrap();
+            assert_eq!(records.len(), 1);
+            assert_eq!(records[0].id, selected.as_str());
+            replay_client.stop(selected).await.unwrap();
+        }
+
+        assert_eq!(attempts.load(Ordering::SeqCst), 1);
+        assert!(replay_client.list().await.unwrap().is_empty());
+    }
+
+    async fn assert_rejected(client: &SandboxRpcClient, receipt: WorkloadReceipt) {
+        let rejected = match client.workload_activate(receipt, None).await {
+            Ok(mut events) => match events.next().await {
+                Some(Err(error)) => error,
+                _ => panic!("the repeated receipt must fail before any progress"),
+            },
+            Err(error) => error,
+        };
+        assert!(matches!(
+            rejected.current_context(),
+            SandboxError::Unauthorized
+        ));
+    }
+}

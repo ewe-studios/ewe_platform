@@ -38,6 +38,18 @@ A fresh installation keeps sandbox data under `$HOME/config/ewe_sandbox`.
 For installation as root, use a home owned by root under directories that root controls.
 Use the same home for the subsequent driver checks and boots.
 
+For the public release, use the signed Linux operator from version 0.0.10 with its published catalog.
+
+```sh
+ewe_sandbox install --driver firecracker
+```
+
+On Dark Tower Linux AMD64, the command reports installed release assets and exits successfully.
+The installed agent disk and kernel match the signed catalog archives.
+A guest boot also needs the administrator’s jail configuration, including `EWE_SANDBOX_JAIL_ROOT`.
+The local check stops before guest startup without this setting.
+The [hosted boot](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) verifies the installed agent separately.
+
 A repeat installation keeps the verified artifacts. Retain them for later sandboxes.
 To verify a boot on a Linux execution host with Firecracker, run:
 
