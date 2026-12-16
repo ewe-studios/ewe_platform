@@ -21,7 +21,7 @@ use crate::shared::container::PortRequest;
 use crate::shared::control::ExitReport;
 use crate::shared::guest_deploy::{
     WorkloadActivationEvent, WorkloadPreflight, WorkloadReceipt, WorkloadRequirements,
-    WorkloadResult, WorkloadUpload,
+    WorkloadResult, WorkloadStatus, WorkloadUpload,
 };
 
 /// The service that runs in the control plane.
@@ -68,6 +68,13 @@ pub trait SandboxService {
         ctx: RpcCtx,
         req: Request<WorkloadReceipt>,
     ) -> ConnectResult<impl futures::Stream<Item = ConnectResult<WorkloadActivationEvent>>>;
+
+    /// Reads receipt status without starting or resuming an activation.
+    async fn workload_status(
+        &self,
+        ctx: RpcCtx,
+        req: Request<WorkloadReceipt>,
+    ) -> ConnectResult<Response<WorkloadStatus>>;
 
     /// Accepts one complete build context for service-owned execution.
     async fn image_build(

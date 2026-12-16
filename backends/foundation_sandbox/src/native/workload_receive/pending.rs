@@ -1,6 +1,6 @@
 //! Hold verified workloads until the authenticated client claims them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -9,15 +9,19 @@ use std::task::Poll;
 use foundation_compact::{rng::Rng, Instant};
 use foundation_connectrpc::{Code, ConnectError, ConnectResult, RpcCtx};
 use foundation_context::Ctx;
+use foundation_storage::DeploymentStore as _;
 use futures::{
     channel::{mpsc, oneshot},
     Stream, StreamExt,
 };
 
+use crate::project_deploy::RegistryFiles;
 use crate::shared::control::{spawn_detached, wait_until};
 use crate::shared::driver::{CreateArtifactStage, CreatePhase, CreateProgress};
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::guest_deploy::{WorkloadActivationEvent, WorkloadBegin, WorkloadReceipt};
+use crate::shared::guest_deploy::{
+    WorkloadActivationEvent, WorkloadBegin, WorkloadReceipt, WorkloadResult, WorkloadStatus,
+};
 use crate::shared::limits::SandboxLimits;
 
 use super::input::VerifiedWorkload;
@@ -59,6 +63,7 @@ impl WorkloadCaller {
 #[derive(Default)]
 pub(crate) struct PendingWorkloads {
     entries: Mutex<BTreeMap<String, Pending>>,
+    claims: Mutex<BTreeSet<String>>,
 }
 
 struct Pending {
@@ -69,7 +74,7 @@ struct Pending {
 }
 
 impl PendingWorkloads {
-    pub(crate) fn issue(
+    pub(crate) async fn issue(
         self: &Arc<Self>,
         ctx: &Ctx,
         owner: WorkloadCaller,
@@ -84,6 +89,10 @@ impl PendingWorkloads {
                 .map_err(|error| io("generate workload receipt", &error))?;
             format!("{:016x}{:016x}", rng.next_u64(), rng.next_u64())
         };
+        let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
+        pair.repository().reserve_workload_receipt(&id).await?;
+        let receipt = WorkloadReceipt { id: id.clone() };
+        save_receipt_status(ctx, &receipt, owner.clone(), WorkloadStatus::Pending).await?;
         let now = ctx.clock().now();
         let until = now + limits.upload_idle_timeout;
         {
@@ -130,15 +139,115 @@ impl PendingWorkloads {
             }
         });
 
-        Ok(WorkloadReceipt { id })
+        Ok(receipt)
     }
 
-    pub(crate) fn claim(
+    pub(crate) async fn status(
         &self,
         ctx: &Ctx,
         owner: &WorkloadCaller,
         receipt: &WorkloadReceipt,
-    ) -> SandboxResult<(WorkloadBegin, VerifiedWorkload)> {
+        workloads: &super::NativeWorkloads,
+    ) -> SandboxResult<WorkloadStatus> {
+        let id = receipt_id(receipt)?;
+        let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
+        let scoped = pair
+            .repository()
+            .workload_receipt_files(false)
+            .await?
+            .ok_or(SandboxError::Unauthorized)?;
+        let files = RegistryFiles::new(ctx, scoped);
+        let read = |suffix| files.read_private_file(format!("/{id}-{suffix}.toml"));
+        let mut record: ReceiptStatus = read("issued")
+            .await
+            .map_err(|error| io("read workload receipt status", &error))?
+            .filter(|record: &ReceiptStatus| &record.owner == owner)
+            .ok_or(SandboxError::Unauthorized)?;
+        if record.status != WorkloadStatus::Pending {
+            return Err(io("read workload receipt status", &"invalid issued status"));
+        }
+        for suffix in ["final", "claimed"] {
+            let status: Option<ReceiptStatus> = read(suffix)
+                .await
+                .map_err(|error| io("read workload receipt status", &error))?;
+            if let Some(saved) = status {
+                if saved.owner != record.owner {
+                    return Err(SandboxError::Unauthorized.into());
+                }
+                if !matches!(
+                    (suffix, &saved.status),
+                    ("final", WorkloadStatus::Ready(_) | WorkloadStatus::Failed)
+                        | ("claimed", WorkloadStatus::Activating)
+                ) {
+                    return Err(io("read workload receipt status", &"invalid saved status"));
+                }
+                record = saved;
+                break;
+            }
+        }
+        let running_here = self
+            .claims
+            .lock()
+            .map_err(|error| io("read workload claims", &error))?
+            .contains(&receipt.id);
+        if record.status == WorkloadStatus::Pending {
+            if running_here {
+                return Ok(WorkloadStatus::Activating);
+            }
+            let entries = self
+                .entries
+                .lock()
+                .map_err(|error| io("read staged workload status", &error))?;
+            if !entries
+                .get(&receipt.id)
+                .is_some_and(|pending| pending.until > ctx.clock().now())
+            {
+                return Ok(WorkloadStatus::Expired);
+            }
+        }
+        if record.status == WorkloadStatus::Activating && running_here {
+            return Ok(record.status);
+        }
+        if matches!(
+            record.status,
+            WorkloadStatus::Ready(_) | WorkloadStatus::Activating
+        ) {
+            let publication: Option<ReceiptPublicationRecord> = files
+                .read_private_file(format!("/{id}-publication.toml"))
+                .await
+                .map_err(|error| io("read workload receipt publication", &error))?;
+            if let Some(publication) = publication {
+                match publication.publication {
+                    ReceiptPublication::Guest { name, result } => {
+                        match super::activate::receipt_guest_publication(ctx, &name, &result.id)
+                            .await?
+                        {
+                            Some(true) => return Ok(WorkloadStatus::Ready(result)),
+                            Some(false) => return Ok(WorkloadStatus::Inactive(result)),
+                            None => {}
+                        }
+                    }
+                    ReceiptPublication::Program(result) => {
+                        if workloads.is_current_program_receipt(&result.id, &id).await {
+                            return Ok(WorkloadStatus::Ready(result));
+                        }
+                        return Ok(WorkloadStatus::Inactive(result));
+                    }
+                }
+            }
+            if record.status == WorkloadStatus::Activating {
+                return Ok(WorkloadStatus::Failed);
+            }
+        }
+        Ok(record.status)
+    }
+
+    pub(crate) fn claim(
+        self: &Arc<Self>,
+        ctx: &Ctx,
+        owner: &WorkloadCaller,
+        receipt: &WorkloadReceipt,
+    ) -> SandboxResult<(WorkloadBegin, VerifiedWorkload, ReceiptClaim)> {
         let now = ctx.clock().now();
         let mut entries = self
             .entries
@@ -150,11 +259,93 @@ impl PendingWorkloads {
         {
             return Err(SandboxError::Unauthorized.into());
         }
-        entries
+        let stage = entries
             .remove(&receipt.id)
-            .map(|stage| (stage.begin, stage.stage))
-            .ok_or_else(|| SandboxError::Unauthorized.into())
+            .ok_or(SandboxError::Unauthorized)?;
+        self.claims
+            .lock()
+            .map_err(|error| io("record workload claim", &error))?
+            .insert(receipt.id.clone());
+        let claim = ReceiptClaim {
+            store: Arc::clone(self),
+            id: receipt.id.clone(),
+        };
+        Ok((stage.begin, stage.stage, claim))
     }
+}
+
+pub(crate) struct ReceiptClaim {
+    store: Arc<PendingWorkloads>,
+    id: String,
+}
+
+impl Drop for ReceiptClaim {
+    fn drop(&mut self) {
+        if let Ok(mut claims) = self.store.claims.lock() {
+            claims.remove(&self.id);
+        }
+    }
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReceiptPublicationRecord {
+    publication: ReceiptPublication,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ReceiptPublication {
+    Guest {
+        name: crate::shared::ids::SlaveName,
+        result: WorkloadResult,
+    },
+    Program(WorkloadResult),
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReceiptStatus {
+    owner: WorkloadCaller,
+    status: WorkloadStatus,
+}
+
+fn receipt_id(receipt: &WorkloadReceipt) -> SandboxResult<String> {
+    let id = &receipt.id;
+    if id.len() != 32
+        || !id
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return Err(SandboxError::Unauthorized.into());
+    }
+    Ok(crate::native::record::workload_receipt_key(id))
+}
+
+pub(crate) async fn save_receipt_status(
+    ctx: &Ctx,
+    receipt: &WorkloadReceipt,
+    owner: WorkloadCaller,
+    status: WorkloadStatus,
+) -> SandboxResult<()> {
+    let id = receipt_id(receipt)?;
+    let suffix = match &status {
+        WorkloadStatus::Pending => "issued",
+        WorkloadStatus::Activating => "claimed",
+        WorkloadStatus::Ready(_) | WorkloadStatus::Failed => "final",
+        WorkloadStatus::Expired | WorkloadStatus::Inactive(_) => {
+            return Err(io(
+                "write workload receipt status",
+                &"observed status cannot be saved",
+            ));
+        }
+    };
+    let bytes = toml::to_string(&ReceiptStatus { owner, status })
+        .map_err(|error| io("encode workload receipt status", &error))?;
+    let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
+    pair.repository()
+        .create_receipt_file(&format!("{id}-{suffix}.toml"), bytes.into_bytes())
+        .await
 }
 
 type ActivationResult = ConnectResult<WorkloadActivationEvent>;
@@ -210,6 +401,7 @@ pub(crate) fn observe_activation(
 pub(crate) struct ActivationBudget {
     deadline: Option<Instant>,
     phase: Arc<Mutex<ActivationPhase>>,
+    receipt: Option<WorkloadReceipt>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -224,7 +416,52 @@ impl ActivationBudget {
         Self {
             deadline,
             phase: Arc::new(Mutex::new(ActivationPhase::Preparing)),
+            receipt: None,
         }
+    }
+
+    pub(crate) fn with_receipt(mut self, receipt: WorkloadReceipt) -> Self {
+        self.receipt = Some(receipt);
+        self
+    }
+
+    pub(super) fn receipt_key(&self) -> SandboxResult<Option<String>> {
+        self.receipt.as_ref().map(receipt_id).transpose()
+    }
+
+    pub(super) async fn save_guest_candidate(
+        &self,
+        ctx: &Ctx,
+        name: crate::shared::ids::SlaveName,
+        result: WorkloadResult,
+    ) -> SandboxResult<()> {
+        self.save_publication(ctx, ReceiptPublication::Guest { name, result })
+            .await
+    }
+
+    pub(super) async fn save_program_publication(
+        &self,
+        ctx: &Ctx,
+        result: WorkloadResult,
+    ) -> SandboxResult<()> {
+        self.save_publication(ctx, ReceiptPublication::Program(result))
+            .await
+    }
+
+    async fn save_publication(
+        &self,
+        ctx: &Ctx,
+        publication: ReceiptPublication,
+    ) -> SandboxResult<()> {
+        if let Some(id) = self.receipt_key()? {
+            let bytes = toml::to_string(&ReceiptPublicationRecord { publication })
+                .map_err(|error| io("encode workload receipt publication", &error))?;
+            let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
+            pair.repository()
+                .create_receipt_file(&format!("{id}-publication.toml"), bytes.into_bytes())
+                .await?;
+        }
+        Ok(())
     }
 
     pub(super) fn begin_publication(&self, ctx: &Ctx) -> SandboxResult<()> {

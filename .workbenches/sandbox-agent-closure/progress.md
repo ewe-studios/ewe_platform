@@ -1093,3 +1093,9 @@ The owner approves separate host records for deployment progress and single-use 
 The [Docker import check](../../specifications/77-foundation-platform-sandbox/progress.md#local-image-tag-commands-on-16-december-2026) verifies separate startup commands for issue #2602.
 Dark Tower verifies the tags across separate processes. The disk and manifest keep their original checksums.
 A repeated import without a command keeps the saved command when the tag still selects the same disk.
+
+## Read-only deployment status on 16 December 2026
+
+The [receipt checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#permanent-receipt-history-on-16-december-2026) cover issue #2578.
+Each host reserves the identifier before it issues a receipt. The owner can read the result after the workload stops.
+The native restart test and the local Cloudflare container test verify that reads cannot start another workload.

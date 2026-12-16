@@ -232,3 +232,197 @@ impl Drop for FixtureDirectory {
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
+
+/// See [Deploy a workload to a named host](../../docs/guides/how-to-deploy-a-remote-workload.md).
+#[test]
+fn native_receipt_status_is_read_only_across_stop_and_listener_restart() {
+    use foundation_sandbox::native::storage::NativeDeploymentStore;
+    use foundation_sandbox::shared::guest_deploy::WorkloadStatus;
+    use foundation_sandbox::shared::Secret;
+    use foundation_storage::DeploymentStore as _;
+
+    let _serial = crate::control::support::serial();
+    super::with_watchdog(|| {
+        let ctx = super::ctx(1740);
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        ctx.store(SandboxHost::native(HostConfig {
+            state_dir: root.path().join("state"),
+            cache_dir: root.path().join("cache"),
+            registry_dir: root.path().join("registry"),
+            ..HostConfig::default()
+        }));
+        ctx.store(native_host_file_system().unwrap());
+        let slave = Arc::new(ScriptedSlave::new());
+        let driver = Arc::new(SimDriver::new(DriverId::Firecracker));
+        slave.with_shutdown_exit(driver.substrate());
+        let manager = Arc::new(SandboxManager::new(
+            ctx.clone(),
+            vec![driver.clone()],
+            in_memory_connector(slave),
+            Arc::new(MemoryRecordStore::default()),
+            ManagerConfig::default(),
+        ));
+        let start =
+            |ctx: &Ctx,
+             socket: &SocketPath,
+             token: Option<Secret>,
+             limits: foundation_sandbox::shared::limits::SandboxLimits| {
+                let shutdown = Arc::new(ShutdownSignal::new());
+                let bound = bind_control(
+                    &ListenAddress::Unix {
+                        path: socket.0.clone(),
+                    },
+                    Arc::clone(&shutdown),
+                    &ServeConfig::default(),
+                )
+                .unwrap();
+                let client = SandboxRpcClient::connect(
+                    ctx.clone(),
+                    ConnectAddr::Unix(socket.0.clone()),
+                    limits.clone(),
+                )
+                .unwrap();
+                let client = if let Some(token) = &token {
+                    client.with_token(token.clone())
+                } else {
+                    client
+                };
+                let done = start_bound(ctx.clone(), manager.clone(), bound, token, limits).unwrap();
+                (client, shutdown, done)
+            };
+        let socket = SocketPath::new("receipt-status");
+        let reopened_socket = SocketPath::new("receipt-reopen");
+        crate::pool::block_on(async {
+            crate::native_storage::bind_fixture(&ctx).await;
+            let limits = super::client_limits();
+            let (client, shutdown, done) = start(&ctx, &socket, None, limits.clone());
+            let history = root.path().join("state/records/workload-receipts-v1");
+            assert!(client
+                .workload_status(WorkloadReceipt { id: "0".repeat(32) })
+                .await
+                .is_err());
+            assert!(!history.exists());
+            let (upload, _) = input("receipt-active").await;
+            let receipt = client.workload_stage(upload, None).await.unwrap();
+            assert_eq!(
+                client.workload_status(receipt.clone()).await.unwrap(),
+                WorkloadStatus::Pending
+            );
+            assert_eq!(driver.launch_calls(), 0);
+            let result = activation(&client, receipt.clone()).await.unwrap();
+            assert_eq!(
+                client.workload_status(receipt.clone()).await.unwrap(),
+                WorkloadStatus::Ready(result.clone())
+            );
+            assert!(activation(&client, receipt.clone()).await.is_err());
+            client.stop(result.id.clone()).await.unwrap();
+            assert_eq!(
+                client.workload_status(receipt.clone()).await.unwrap(),
+                WorkloadStatus::Inactive(result.clone())
+            );
+            let (upload, _) = input("receipt-unclaimed").await;
+            let unclaimed = client.workload_stage(upload, None).await.unwrap();
+            driver.set_launch_error(SandboxError::HostNotConfigured);
+            let (upload, _) = input("receipt-failed").await;
+            let failed = client.workload_stage(upload, None).await.unwrap();
+            assert!(activation(&client, failed.clone()).await.is_err());
+            assert_eq!(
+                client.workload_status(failed.clone()).await.unwrap(),
+                WorkloadStatus::Failed
+            );
+            let launches = driver.launch_calls();
+            assert_eq!(launches, 2);
+            drop(client);
+            shutdown.turn_on();
+            done.await.unwrap();
+
+            // Simulate interruption after the selection commits and before the
+            // terminal observer writes its result. Keep the receipt and candidate records.
+            let final_record =
+                history.join(format!("{}-final.toml", sha256_hex(receipt.id.as_bytes())));
+            std::fs::remove_file(final_record).unwrap();
+            let fresh = ctx.fork();
+            crate::native_storage::bind_fixture(&fresh).await;
+            let (client, shutdown, done) = start(&fresh, &reopened_socket, None, limits.clone());
+            for _ in 0..2 {
+                assert_eq!(
+                    client.workload_status(receipt.clone()).await.unwrap(),
+                    WorkloadStatus::Inactive(result.clone())
+                );
+            }
+            assert!(activation(&client, receipt.clone()).await.is_err());
+            assert!(NativeDeploymentStore::from_ctx(&fresh)
+                .unwrap()
+                .repository()
+                .reserve_workload_receipt(&receipt.id)
+                .await
+                .is_err());
+            assert_eq!(
+                client.workload_status(unclaimed.clone()).await.unwrap(),
+                WorkloadStatus::Expired
+            );
+            assert!(activation(&client, unclaimed.clone()).await.is_err());
+            assert!(NativeDeploymentStore::from_ctx(&fresh)
+                .unwrap()
+                .repository()
+                .reserve_workload_receipt(&unclaimed.id)
+                .await
+                .is_err());
+            let foreign_socket = SocketPath::new("receipt-foreign");
+            let (foreign, foreign_shutdown, foreign_done) = start(
+                &fresh,
+                &foreign_socket,
+                Some(Secret::new("different-owner")),
+                limits.clone(),
+            );
+            assert!(foreign.list().await.is_ok());
+            assert!(foreign.workload_status(receipt).await.is_err());
+            drop(foreign);
+            foreign_shutdown.turn_on();
+            foreign_done.await.unwrap();
+            assert_eq!(
+                client.workload_status(failed.clone()).await.unwrap(),
+                WorkloadStatus::Failed
+            );
+            assert!(activation(&client, failed.clone()).await.is_err());
+            assert!(NativeDeploymentStore::from_ctx(&fresh)
+                .unwrap()
+                .repository()
+                .reserve_workload_receipt(&failed.id)
+                .await
+                .is_err());
+            let expiry_socket = SocketPath::new("receipt-expiry");
+            let expiry = Duration::from_millis(250);
+            let (expiring, expiry_shutdown, expiry_done) = start(
+                &fresh,
+                &expiry_socket,
+                None,
+                limits.with_upload_idle_timeout(expiry),
+            );
+            let (upload, _) = input("receipt-expired").await;
+            let expired = expiring.workload_stage(upload, None).await.unwrap();
+            fresh
+                .timer()
+                .sleep_until(fresh.clone(), fresh.clock().now() + expiry)
+                .await;
+            assert_eq!(
+                expiring.workload_status(expired.clone()).await.unwrap(),
+                WorkloadStatus::Expired
+            );
+            assert!(activation(&expiring, expired.clone()).await.is_err());
+            assert!(NativeDeploymentStore::from_ctx(&fresh)
+                .unwrap()
+                .repository()
+                .reserve_workload_receipt(&expired.id)
+                .await
+                .is_err());
+            drop(expiring);
+            expiry_shutdown.turn_on();
+            expiry_done.await.unwrap();
+            assert_eq!(driver.launch_calls(), launches);
+            drop(client);
+            shutdown.turn_on();
+            done.await.unwrap();
+        });
+    });
+}

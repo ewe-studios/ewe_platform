@@ -10,6 +10,7 @@ use crate::shared::cloudflare::storage::{
 use foundation_connectrpc::{CancelSignal, ConnectResult, Request, Response, RpcCtx};
 use foundation_context::env::EntropySourceExt;
 use foundation_context::Ctx;
+use foundation_db::core::storage_provider::BlobStore;
 use foundation_storage::{DeploymentStore, DeploymentStoreProvider};
 use futures::lock::Mutex;
 use futures::StreamExt as _;
@@ -24,15 +25,15 @@ use crate::shared::cloudflare::workload::{
     WORKLOAD_OWNER_HEADER,
 };
 use crate::shared::cloudflare::{
-    is_create_path, CloudflareConfig, CloudflareHost, DoControlPlane, GuestServiceLaunch,
-    SandboxIndex, SendStream,
+    is_create_path, CloudflareConfig, CloudflareHost, DoAlarm, DoControlPlane, DoRecordStore,
+    GuestServiceLaunch, SandboxIndex, SendStream,
 };
 use crate::shared::container::PortRequest;
 use crate::shared::control::{authorize, HostSpawn};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{
     WorkloadActivationEvent, WorkloadBegin, WorkloadKind, WorkloadMember, WorkloadReceipt,
-    WorkloadResult, WorkloadUpload,
+    WorkloadResult, WorkloadStatus, WorkloadUpload,
 };
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::limits::SandboxLimits;
@@ -162,7 +163,7 @@ impl SandboxObject {
                 );
             }
         };
-        if binding.is_some() {
+        if binding.is_some() || is_workload_stage_path(&request.path()) {
             let namespace = self.env.durable_object(self.object_binding)?;
             if namespace.id_from_name(id.as_str())?.to_string() != self.state.id().to_string() {
                 return self.error_response(&request, &[], SandboxError::Unauthorized);
@@ -209,6 +210,7 @@ impl SandboxObject {
                 .await
                 .map_err(worker_error_from_sandbox)?;
         if path.ends_with("/WorkloadActivate")
+            || path.ends_with("/WorkloadStatus")
             || path.ends_with("/WorkloadFetch")
             || worker_operation
         {
@@ -246,7 +248,7 @@ impl SandboxObject {
             let owner = match self.workload_owner(&request) {
                 Ok(owner) => owner,
                 Err(error) => {
-                    return self.error_response(&request, &body, error.current_context().clone())
+                    return self.error_response(&request, &body, error.current_context().clone());
                 }
             };
             let scope = match key
@@ -256,7 +258,7 @@ impl SandboxObject {
             {
                 Ok(scope) => scope,
                 Err(error) => {
-                    return self.error_response(&request, &body, error.current_context().clone())
+                    return self.error_response(&request, &body, error.current_context().clone());
                 }
             };
             if scope.id() != &id {
@@ -274,7 +276,7 @@ impl SandboxObject {
             let owner = match self.workload_owner(&request) {
                 Ok(owner) => owner,
                 Err(error) => {
-                    return self.error_response(&request, &body, error.current_context().clone())
+                    return self.error_response(&request, &body, error.current_context().clone());
                 }
             };
             if let Err(error) = control.check_create_owner(&owner).await {
@@ -530,14 +532,15 @@ impl SandboxObject {
         };
         let slot = self.workload_slot().await?;
         if request.path().ends_with("/WorkloadActivate") {
-            if let Err(error) = slot.authorize_receipt(&self.ctx, &owner).await {
+            if let Err(error) = slot.authorize_activation(&self.ctx, &id, &owner).await {
                 return self.error_response(&request, body, error.current_context().clone());
             }
         }
-        let control = if slot
-            .uses_worker()
-            .await
-            .map_err(worker_error_from_sandbox)?
+        let control = if request.path().ends_with("/WorkloadStatus")
+            || slot
+                .uses_worker()
+                .await
+                .map_err(worker_error_from_sandbox)?
         {
             None
         } else {
@@ -678,11 +681,15 @@ impl SandboxObject {
                 let storage = self.state.as_raw().storage().map_err(|error| {
                     worker::Error::RustError(format!("cannot open workload storage: {error:?}"))
                 })?;
-                WorkloadSlot::new(
-                    Arc::new(WorkerStorage::new(self.state.storage())),
-                    Arc::new(WorkerAlarm::new(storage)),
-                    self.workload_limits.clone(),
-                )
+                let blobs: Arc<dyn BlobStore> = Arc::new(WorkerStorage::new(self.state.storage()));
+                let alarm: Arc<dyn DoAlarm> = Arc::new(WorkerAlarm::new(storage));
+                let repository = DoRecordStore::new(
+                    Arc::clone(&blobs),
+                    Arc::new(WorkerSandboxIndex::new(self.env.clone())),
+                    Arc::clone(&alarm),
+                );
+                WorkloadSlot::new(blobs, alarm, self.workload_limits.clone())
+                    .with_receipt_repository(repository)
             }
         });
         *slot = Some(Arc::clone(&initialized));
@@ -893,7 +900,14 @@ impl SandboxService for WorkloadStageService {
                 .to_connect(self.limits.max_error_message)
         })?;
         self.slot
-            .stage(&self.ctx, self.owner.clone(), begin, requests, &self.limits)
+            .stage_receipt(
+                &self.ctx,
+                &self.id,
+                self.owner.clone(),
+                begin,
+                requests,
+                &self.limits,
+            )
             .await
             .map_err(|error| {
                 error
@@ -1121,7 +1135,7 @@ impl WorkloadActivationService {
             }
         };
         self.slot
-            .complete(&self.ctx, &self.owner, result.clone())
+            .complete_receipt(&self.ctx, &self.id, &self.owner, result.clone())
             .await?;
         if let Some(previous) = &candidate.previous {
             match stop_replaced(&self.env, previous, self.access_owner()).await {
@@ -1144,9 +1158,13 @@ impl WorkloadActivationService {
         let slot = Arc::clone(&self.slot);
         let _activation = slot.lock_activation().await;
         let claimed = slot
-            .claim_for_activation(&self.ctx, &self.owner, self.execution_timeout, || {
-                ensure_activation_current(&observer)
-            })
+            .claim_unconsumed(
+                &self.ctx,
+                &self.id,
+                &self.owner,
+                self.execution_timeout,
+                || ensure_activation_current(&observer),
+            )
             .await;
         let claimed = match claimed {
             Ok(claimed) => claimed,
@@ -1228,7 +1246,7 @@ impl WorkloadActivationService {
                     service_address: active.labels.get(WORKER_SERVICE_LABEL).cloned(),
                 };
                 self.slot
-                    .complete(&self.ctx, &self.owner, result.clone())
+                    .complete_receipt(&self.ctx, &self.id, &self.owner, result.clone())
                     .await?;
                 return Ok(result);
             }
@@ -1303,7 +1321,7 @@ impl WorkloadActivationService {
         match outcome {
             Ok(result) => {
                 self.slot
-                    .complete(&self.ctx, &self.owner, result.clone())
+                    .complete_receipt(&self.ctx, &self.id, &self.owner, result.clone())
                     .await?;
                 if let Some(old) = previous.filter(|id| id != &self.id) {
                     if let Err(error) = stop_replaced(&self.env, &old, self.access_owner()).await {
@@ -1559,6 +1577,47 @@ impl SandboxService for WorkloadActivationService {
             item.map(|data| ContainerFetchEvent::Chunk { data })
                 .map_err(|error| error.current_context().to_connect(max).into())
         }))))
+    }
+
+    async fn workload_status(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<WorkloadReceipt>,
+    ) -> ConnectResult<Response<WorkloadStatus>> {
+        if request.msg.id != self.id.as_str() {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        let (status, name) = self
+            .slot
+            .receipt_status(&self.ctx, &self.id, &self.owner)
+            .await
+            .map_err(|error| {
+                error
+                    .current_context()
+                    .to_connect(self.limits.max_error_message)
+            })?;
+        let status = match (status, name) {
+            (WorkloadStatus::Ready(result), Some(name)) => {
+                let selected =
+                    foundation_compact::SendWrapper::new(self.index.selected_workload(&name))
+                        .await
+                        .map_err(|error| {
+                            error
+                                .current_context()
+                                .to_connect(self.limits.max_error_message)
+                        })?;
+                if selected.is_some_and(|record| {
+                    record.id == result.id.as_str()
+                        && record.state == crate::shared::control::SandboxState::Ready
+                }) {
+                    WorkloadStatus::Ready(result)
+                } else {
+                    WorkloadStatus::Inactive(result)
+                }
+            }
+            (status, _) => status,
+        };
+        Ok(Response::new(status))
     }
 
     fn workload_activate(

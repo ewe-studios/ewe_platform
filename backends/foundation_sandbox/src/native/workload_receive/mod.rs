@@ -11,7 +11,8 @@ mod verify;
 pub(crate) use activate::remember_selected_stop;
 pub use activate::NativeWorkloads;
 pub(crate) use pending::{
-    activation_events, observe_activation, ActivationBudget, PendingWorkloads, WorkloadCaller,
+    activation_events, observe_activation, save_receipt_status, ActivationBudget, PendingWorkloads,
+    WorkloadCaller,
 };
 pub use preset::WorkloadStartupSecrets;
 

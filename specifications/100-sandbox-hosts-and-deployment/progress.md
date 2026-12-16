@@ -2834,3 +2834,18 @@ On macOS, 76 default provider tests and 32 tests with reduced features pass.
 All 23 focused sandbox deployment and project tests pass with simulated provider responses.
 These checks do not establish live account permissions or recovery after a restart.
 The owner approves [persistent progress](features/05-cloud-hosts/plan.md#resume-provisioning-for-one-host) and [receipt history](features/04-project-deployment/plan.md#permanent-receipt-history-for-issue-2578).
+
+## Permanent receipt history on 16 December 2026
+
+The [receipt plan](features/04-project-deployment/plan.md#permanent-receipt-history-for-issue-2578) covers issue #2578.
+The [native host](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) reserves each identifier in the selected host repository.
+The [Cloudflare Worker](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#read-a-workload-receipt) uses a storage transaction in the selected object.
+Both hosts separate the read-only `WorkloadStatus` request from `WorkloadActivate`.
+The native macOS test removes the final status record after a deployment stops. It reopens the host and reads the same inactive result twice.
+The host rejects another owner and a repeated activation. The test observes one launch.
+
+On macOS, 15 native tests and 15 Cloudflare workload tests pass. The Worker WebAssembly check passes.
+The local Worker test verifies one winner for concurrent reservations and rejects use after a failed upload.
+The Kiri container test preserves the original deployment after a disconnect and after a caller deadline.
+The Worker rejects a second activation. Two status reads after Stop return the same inactive deployment.
+The tests use local resources. They do not deploy to a hosted Cloudflare account.

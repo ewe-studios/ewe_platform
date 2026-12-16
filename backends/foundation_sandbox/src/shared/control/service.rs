@@ -727,6 +727,7 @@ impl SandboxService for ControlService {
             .map_err(|error| self.connect_error(&error))?;
         self.pending_workloads
             .issue(host_ctx, owner, begin, stage, &self.limits)
+            .await
             .map(Response::new)
             .map_err(|error| self.connect_error(&error))
     }
@@ -896,10 +897,23 @@ impl SandboxService for ControlService {
             return Err(ConnectError::canceled("workload activation request cancelled").into());
         }
 
-        let (begin, stage) = self
+        use crate::native::workload_receive::save_receipt_status;
+        use crate::shared::guest_deploy::WorkloadStatus;
+
+        let receipt = request.msg;
+        let (begin, stage, claim) = self
             .pending_workloads
-            .claim(&host_ctx, &owner, &request.msg)
+            .claim(&host_ctx, &owner, &receipt)
             .map_err(|error| self.connect_error(&error))?;
+        save_receipt_status(
+            &host_ctx,
+            &receipt,
+            owner.clone(),
+            WorkloadStatus::Activating,
+        )
+        .await
+        .map_err(|error| self.connect_error(&error))?;
+        let status_ctx = host_ctx.clone();
         let control = Arc::clone(&self.control);
         let limits = self.limits.clone();
         let service = self.clone();
@@ -907,7 +921,7 @@ impl SandboxService for ControlService {
         let deadline = limits
             .create_timeout()
             .map(|duration| monitor.clock().now() + duration);
-        let budget = ActivationBudget::new(deadline);
+        let budget = ActivationBudget::new(deadline).with_receipt(receipt.clone());
         let execution_budget = budget.clone();
         let (send, progress) = mpsc::channel(0);
         let activation_limits = limits.clone();
@@ -930,9 +944,79 @@ impl SandboxService for ControlService {
         let events = crate::native::workload_receive::activation_events(
             monitor, &limits, budget, progress, activate,
         );
+        let status_service = self.clone();
+        let events = events.then(move |event| {
+            let _hold_claim = &claim;
+            let ctx = status_ctx.clone();
+            let receipt = receipt.clone();
+            let owner = owner.clone();
+            let service = status_service.clone();
+            async move {
+                let status = match &event {
+                    Ok(WorkloadActivationEvent::Ready(result)) => {
+                        WorkloadStatus::Ready(result.clone())
+                    }
+                    Err(_) => WorkloadStatus::Failed,
+                    Ok(WorkloadActivationEvent::Progress(_)) => return event,
+                };
+                save_receipt_status(&ctx, &receipt, owner, status)
+                    .await
+                    .map_err(|error| service.connect_error(&error))?;
+                event
+            }
+        });
         let observation = crate::native::workload_receive::observe_activation(events)
             .map_err(|error| self.connect_error(&error))?;
         Ok(Box::pin(observation))
+    }
+
+    async fn workload_status(
+        &self,
+        ctx: RpcCtx,
+        request: Request<crate::shared::guest_deploy::WorkloadReceipt>,
+    ) -> ConnectResult<Response<crate::shared::guest_deploy::WorkloadStatus>> {
+        #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+        {
+            use crate::native::workload_receive::WorkloadCaller;
+            use crate::shared::guest_deploy::WorkloadStatus;
+
+            let owner = WorkloadCaller::from_call(&ctx, self.workload_caller.as_ref())
+                .map_err(|error| self.connect_error(&error))?;
+            let (workloads, host_ctx) = self
+                .workloads
+                .as_ref()
+                .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+            let status = self
+                .pending_workloads
+                .status(host_ctx, &owner, &request.msg, workloads)
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+            if let WorkloadStatus::Ready(result) = status {
+                let id = result.id.to_string();
+                let active = self
+                    .control
+                    .list()
+                    .await
+                    .map_err(|error| self.connect_error(&error))?
+                    .iter()
+                    .any(|sandbox| sandbox.id == id && sandbox.state == super::SandboxState::Ready);
+                return Ok(Response::new(if active {
+                    WorkloadStatus::Ready(result)
+                } else {
+                    WorkloadStatus::Inactive(result)
+                }));
+            }
+            Ok(Response::new(status))
+        }
+        #[cfg(not(all(not(target_family = "wasm"), feature = "workload-delivery")))]
+        {
+            let _ = (ctx, request);
+            Err(ConnectError::new(
+                foundation_connectrpc::Code::Unimplemented,
+                "workload receipt status is unavailable",
+            )
+            .into())
+        }
     }
 
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
@@ -1359,6 +1443,21 @@ impl SandboxRpcClient {
             authority: self.authority,
             host_spawn: self.host_spawn,
         }
+    }
+
+    /// Read the status of a receipt issued to this authenticated client.
+    ///
+    /// # Errors
+    /// Returns an error for an unknown receipt, a foreign owner, or an unavailable host.
+    pub async fn workload_status(
+        &self,
+        receipt: crate::shared::guest_deploy::WorkloadReceipt,
+    ) -> SandboxResult<crate::shared::guest_deploy::WorkloadStatus> {
+        self.client
+            .workload_status(self.rpc_ctx(self.limits.rpc_timeout), Request::new(receipt))
+            .await
+            .map(|response| response.msg)
+            .map_err(|error| SandboxError::from_connect(error.current_context()).into())
     }
 
     fn rpc_ctx(&self, timeout: Duration) -> RpcCtx {

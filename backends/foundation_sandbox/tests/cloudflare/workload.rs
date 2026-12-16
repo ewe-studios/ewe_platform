@@ -873,3 +873,130 @@ fn reopened_slot_rejects_replay_after_activation_aborts() {
         );
     });
 }
+
+// See ../../docs/guides/how-to-run-a-cloudflare-sandbox.md#read-a-workload-receipt.
+#[test]
+fn receipt_history_retains_the_owner_and_result_after_cleanup_and_reopen() {
+    use foundation_sandbox::shared::guest_deploy::WorkloadStatus;
+
+    let h = Harness::new_simulated(2578);
+    let policy = CloudflareWorkloadLimits {
+        receipt_lifetime: Duration::from_secs(2),
+        ..CloudflareWorkloadLimits::default()
+    };
+    let limits = SandboxLimits::default();
+    let id = "0123456789ab".parse().unwrap();
+    let result = WorkloadResult {
+        id: "111111111111".parse().unwrap(),
+        service_address: None,
+    };
+    block_on(async {
+        let (first, caller) = paired_workload_slot(&h, policy.clone()).await;
+        let (second, _) = paired_workload_slot(&h, policy.clone()).await;
+        let issue = async |slot: &WorkloadSlot| {
+            slot.stage_receipt(
+                &h.ctx,
+                &id,
+                caller.clone(),
+                begin(b"archive"),
+                futures::stream::iter([Ok(WorkloadUpload::Chunk(b"archive".to_vec()))]),
+                &limits,
+            )
+            .await
+        };
+        let (a, b) = futures::join!(issue(&first), issue(&second));
+        assert!(
+            a.is_ok() ^ b.is_ok(),
+            "exactly one storage reservation wins"
+        );
+        let (reopened, _) = paired_workload_slot(&h, policy.clone()).await;
+        assert_eq!(
+            reopened
+                .receipt_status(&h.ctx, &id, &caller)
+                .await
+                .unwrap()
+                .0,
+            WorkloadStatus::Pending
+        );
+        assert!(matches!(
+            reopened.claim(&h.ctx, &caller).await.unwrap(),
+            ClaimedWorkload::Activate { .. }
+        ));
+        assert!(issue(&first).await.is_err());
+        reopened
+            .complete_receipt(&h.ctx, &id, &caller, result.clone())
+            .await
+            .unwrap();
+        h.clock.advance(Duration::from_secs(3));
+        h.clock.advance_wall(Duration::from_secs(3));
+        assert!(!reopened.expire(&h.ctx).await.unwrap());
+        let (after_expiry, _) = paired_workload_slot(&h, policy).await;
+        assert!(issue(&after_expiry).await.is_err());
+        assert!(after_expiry.claim(&h.ctx, &caller).await.is_err());
+        for _ in 0..2 {
+            assert_eq!(
+                after_expiry
+                    .receipt_status(&h.ctx, &id, &caller)
+                    .await
+                    .unwrap()
+                    .0,
+                WorkloadStatus::Ready(result.clone())
+            );
+        }
+        let foreign = owner(2, "foreign");
+        assert!(after_expiry
+            .receipt_status(&h.ctx, &id, &foreign)
+            .await
+            .is_err());
+        assert!(h
+            .storage
+            .keys()
+            .iter()
+            .all(|key| !key.starts_with("workload:part")));
+        assert_eq!(
+            h.storage
+                .keys()
+                .iter()
+                .filter(|key| key.starts_with("receipt-history:"))
+                .count(),
+            1
+        );
+    });
+}
+
+#[test]
+fn failed_transfer_keeps_the_receipt_identifier_reserved() {
+    let h = Harness::new_simulated(2579);
+    let policy = CloudflareWorkloadLimits::default();
+    let limits = SandboxLimits::default();
+    let id = "0123456789ab".parse().unwrap();
+    block_on(async {
+        let (slot, caller) = paired_workload_slot(&h, policy.clone()).await;
+        let corrupt = futures::stream::iter([Ok(WorkloadUpload::Chunk(b"invalid".to_vec()))]);
+        assert!(slot
+            .stage_receipt(
+                &h.ctx,
+                &id,
+                caller.clone(),
+                begin(b"archive"),
+                corrupt,
+                &limits
+            )
+            .await
+            .is_err());
+        assert_eq!(
+            h.storage
+                .keys()
+                .iter()
+                .filter(|key| key.starts_with("workload:"))
+                .count(),
+            0
+        );
+        let (reopened, _) = paired_workload_slot(&h, policy).await;
+        let valid = futures::stream::iter([Ok(WorkloadUpload::Chunk(b"archive".to_vec()))]);
+        assert!(reopened
+            .stage_receipt(&h.ctx, &id, caller, begin(b"archive"), valid, &limits)
+            .await
+            .is_err());
+    });
+}

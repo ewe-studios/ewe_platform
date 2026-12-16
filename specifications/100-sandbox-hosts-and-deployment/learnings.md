@@ -1876,3 +1876,12 @@ The local check confirms that each plane needs its own token value.
 An account read cannot establish write access. A successful transport status can carry a provider rejection.
 Check the provider result before the next operation. Keep the first confirmed deployment identifier when a later step fails.
 A diagnostic can report a partial deployment. Recovery after restart also requires the verified host record.
+
+## Receipt identity and deployment identity on 16 December 2026
+
+A receipt authorizes one activation. Its identifier can differ from the identifier of the selected deployment.
+An existing compatible deployment can satisfy a new request. Store both the receipt association and the exact result.
+Keep the reservation when the upload expires or the host removes temporary files.
+A read checks the authenticated owner and the stored deployment. It cannot start a workload.
+The status of a stopped deployment stays inactive even if another deployment uses its name.
+A host cannot reconstruct receipts that it discarded before the upgrade.
