@@ -1,5 +1,10 @@
 # Progress
 
+## Avatar groups, Bubble and Breadcrumb
+
+Avatar and AvatarGroup record all 11 accounts and the visible order.
+Bubble now specifies the reaction offsets and group gaps. Breadcrumb gives the link and separator spacing.
+
 ## Shell motion and theme filtering
 
 The Shell feature lists ten opening prices and the response of each motion property.

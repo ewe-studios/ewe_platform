@@ -1,5 +1,10 @@
 # Findings
 
+## Avatar groups, Bubble and Breadcrumb
+
+The upper portrait group takes six entries and displays three. The lower group takes eleven and displays five before the marker.
+The two groups have different total widths. Center each group separately.
+
 ## Shell motion and theme filtering
 
 Kit uses different rules for displayed color digits and equality. Compare all four rounded channels for value filtering.
