@@ -526,10 +526,15 @@ impl ImageImporter {
                 let (reader, compression) = self.file_layer(path).await?;
                 Ok(vec![Layer::new(reader, compression)])
             }
-            SourcePlan::Docker { name } => {
+            SourcePlan::Docker {
+                name,
+                needs_export_command,
+            } => {
                 let api = self.docker()?;
                 let container = ContainerConfig {
                     image: Some(name.clone()),
+                    // Docker requires a command even when the export container stays stopped.
+                    cmd: needs_export_command.then(|| vec!["/bin/false".to_string()]),
                     labels: Some(json!({ LABEL_IMPORT: "1" })),
                     ..ContainerConfig::default()
                 };
@@ -749,11 +754,16 @@ impl ImageImporter {
                 let image_id = inspect.id.clone().unwrap_or_default();
                 let identity = format!("docker:{name}@{image_id}");
                 let config = inspect.config.clone().unwrap_or_default();
+                let needs_export_command = config.entrypoint.as_ref().is_none_or(Vec::is_empty)
+                    && config.cmd.as_ref().is_none_or(Vec::is_empty);
                 let (manifest, dropped) = config_to_manifest(&config, options, arch, &identity);
                 Ok(Identified {
                     identity,
                     arch,
-                    plan: SourcePlan::Docker { name },
+                    plan: SourcePlan::Docker {
+                        name,
+                        needs_export_command,
+                    },
                     manifest,
                     dropped,
                 })
@@ -986,7 +996,10 @@ struct Identified {
 /// How one source gives its file tree.
 enum SourcePlan {
     /// A container of the local Docker daemon.
-    Docker { name: String },
+    Docker {
+        name: String,
+        needs_export_command: bool,
+    },
     /// A tar file on the host.
     File { path: PathBuf },
     /// A container image in a registry (feature 15).

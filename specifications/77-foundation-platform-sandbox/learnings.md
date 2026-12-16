@@ -3636,3 +3636,10 @@ A 150-second limit on the entire command cannot distinguish that work from a shu
 
 Shell command substitution removes trailing newlines. Compare guest output files with the expected bytes.
 A missing private Docker socket permits a negative control without changing the host daemon.
+
+## Docker export on 16 December 2026
+
+Docker requires a command when it creates the export container, even when the container never starts.
+Use a temporary command only when the source has no entry point or command.
+Build the image manifest from the original configuration and the explicit import options.
+A second import with the same source and capacity can reuse the first manifest. Test this case separately.

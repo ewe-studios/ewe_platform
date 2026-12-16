@@ -2956,5 +2956,14 @@ The [required check](features/13-container-image-source/feature.md#required-linu
 The check exits with an error before launch when the kernel is missing.
 A Docker import fails with a missing socket. All four jailed guest runs succeed with the same missing socket.
 Their output matches `ok`, `1`, `640 1000 1000` and `4755`, each with one trailing newline.
-The 32 MiB disk rejects a 64 MiB archive input. The separate 600 MiB Docker check remains in progress.
+The 32 MiB disk rejects a 64 MiB archive input. The 256 MiB limit rejects a 600 MiB Docker file with status 125. No image, work file or container remains.
 The test removes its private resources. Existing Docker tags and containers remain unchanged.
+
+## Docker imports without a default command on 16 December 2026
+
+The [first import check](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#import-a-docker-image-without-a-default-command) verifies [#2599](https://github.com/ewe-studios/ewe_platform/issues/2599).
+Dark Tower Linux imports two Docker images without a default command.
+The first manifest has no command. The second stores the explicit override.
+Docker creates, exports and removes each temporary container without starting it.
+The focused Linux regression passes. All 45 selected image and Docker tests pass on macOS.
+[Issue #2602](https://github.com/ewe-studios/ewe_platform/issues/2602) tracks a changed command on a later cache hit.
