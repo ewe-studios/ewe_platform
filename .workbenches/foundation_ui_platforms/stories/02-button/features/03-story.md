@@ -267,6 +267,23 @@ Scenario: Distinguish the two moving shapes
   And all six centers remain fixed
 ```
 
+
+### Medium buttons in a 953 × 1038 light window
+
+At the bottom scroll position, the Icon-only frame spans x 271–936 and y 600–665.
+The six 32-pixel squares share y 633. Their centers are at x 484, 532, 580, 628, 676 and 724.
+Each adjacent pair has 16 pixels of clear space.
+
+Read left to right. White Search on black precedes dark Info on bordered white.
+A red Close without a circle sits on pale red.
+White Search on black repeats. Dark Search on outlined white precedes a bare ArrowLeft.
+The custom Heart centers at (604, 794).
+The purple row centers at y 936. It shows Custom Button, Outline Button and Icon Button with a leading Bell.
+
+With Loading active, the observed row centers at y 727 after the scroll position changes.
+All six horizontal centers stay fixed. Open rings occupy the ends. Four spoke spinners fill the middle.
+The custom Heart also becomes a spoke spinner.
+
 <!-- kit-reference-end -->
 
 ## Context

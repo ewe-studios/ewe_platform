@@ -127,6 +127,14 @@ Scenario Outline: Replace one report without moving the current location
     | Projects  | Current   |
 ```
 
+
+### Projects in a 953 × 1038 light window
+
+Select Projects in the lower trail. The upper frame spans x 271–936 and y 203–259.
+Its trail centers at (604, 232). Projects stays dark there.
+The lower frame spans y 359–457. Its trail centers at (604, 388).
+Projects stays muted there and Current stays dark. The line `Selected: Projects` centers at (604, 428).
+
 <!-- kit-reference-end -->
 
 ## Context
