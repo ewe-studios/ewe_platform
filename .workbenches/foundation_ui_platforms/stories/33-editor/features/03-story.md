@@ -219,6 +219,73 @@ The search controls use [CaseSensitive](../../../design/kit-icons/case-sensitive
 Use [ChevronLeft](../../../design/kit-icons/chevron-left.svg) and [ChevronRight](../../../design/kit-icons/chevron-right.svg) for match navigation.
 
 Kit source under `crates/component/src` — `input/search.rs`.
+
+### Read Code and Decorations at the same width
+
+In the 953 × 1038 light Mac window, the Code frame spans x 271–936 and y 200–992.
+The active tab has a dark underline. The first line number centers near x 298 and source text starts near x 326.
+The complete 64-line Code example equals Original in [Editor Diff](../../34-editor-diff/features/03-story.md#search-one-pane-and-keep-both-documents-aligned).
+At the default 13-pixel font, lines 1, 2, 13 and 25 wrap. Continuation lines have no repeated number.
+The first line wraps before `Window, div};`. The second wraps before `progress::Progress, v_flex};`.
+
+Options starts with Readonly off. The Font family group offers Theme default, Menlo, Consolas and Monaco.
+Font size offers 11px, 13px, 16px and 20px. Theme default and 13px start checked.
+Completion highlight offers Prefix, Contains and Characters. Prefix starts checked.
+
+The Decorations tab has twelve lines. Text begins at x 350 after the gutter at the left.
+The first line centers at y 219. Successive lines advance 20 pixels. Blank lines 5, 7 and 9 preserve their height.
+
+| Line | Text | Appearance |
+| ---: | --- | --- |
+| 1 | Decoration styles | Bold red text over pale yellow |
+| 2 | Color highlights important text. | Green emphasized Color |
+| 3 | Italic adds emphasis. | Cyan slanted Italic and an amber change strip |
+| 4 | Underline marks review text. | Yellow wave below Underline and a green change strip |
+| 6 | Fill: marks a tracked range. | Gray fill on the words after the colon |
+| 8 | Frame: outlines a tracked range. | Thin dark box around the words after the colon |
+| 10 | Added: a line background and a gutter icon. | Green plus on a pale green line |
+| 11 | Removed: asked again on every frame. | Red minus on a pale red line |
+| 12 | Bookmark: a gutter icon alone. | Cyan filled star with no full-line tint |
+
+The red deletion mark sits immediately before Fill. Repeat the amber, green and red marks at the right edge.
+At this width the left marks sit near x 279 and the right marks near x 922.
+
+### Compare completion matching and insertion
+
+Selecting Completions shows “Type fl or log to compare highlights.” above an empty numbered line.
+The editor starts at y 228. The completion menu starts near y 261. It has a pale selected row and blue matching letters.
+These results use the live Mac preview for Prefix with fl and Characters with both queries.
+Contains and the empty Prefix result follow the matching rules in Kit `editor_story.rs` and `completions.rs`.
+
+| Mode | Query | Results from top to bottom |
+| --- | --- | --- |
+| Prefix | fl | flag |
+| Prefix | log | No matching word |
+| Contains | fl | flag |
+| Contains | log | dialog_log, catalog |
+| Characters | fl | flag, profile, file_loader, fallback |
+| Characters | log | dialog_log, catalog |
+
+```gherkin
+Scenario: Insert the second character match
+  Given Characters is active and I type fl on an empty line
+  And the menu highlights f and l separately in profile
+  And I move down once from flag
+  When I press Return
+  Then the line contains only profile
+  And the completion menu closes
+
+Scenario: Read an earlier match before a repeated suffix
+  Given Characters is active in an empty Completions editor
+  When I type log
+  Then dialog_log appears above catalog
+  And the first log in dialog_log is blue while the suffix after the underscore keeps its ordinary color
+  And the last three letters of catalog are blue
+```
+
+In the live window the four-row menu spans approximately x 336–657 and y 261–380.
+The two-row menu for log starts eight pixels farther right and ends near y 324.
+
 <!-- kit-reference-end -->
 
 ## Context

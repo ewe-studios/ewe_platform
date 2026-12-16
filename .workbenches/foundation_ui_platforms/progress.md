@@ -1,5 +1,10 @@
 # Progress
 
+## Live Editor and Editor Diff interactions
+
+The original pane matches the 64-line Code sample. Four changed lines retain their markers when the gutters move.
+The Editor feature records all twelve decoration lines and different completion modes.
+
 ## Live Kit readings for the chart families
 
 Story 102 now links six chart features with measured pointer results. The device guide, both income statements and candle values have live observations.
