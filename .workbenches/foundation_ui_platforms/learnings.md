@@ -1,5 +1,10 @@
 # Findings
 
+## Live Calendar, Pagination, Radio and Rating examples
+
+An unavailable date can hold the keyboard position while a different date stays selected.
+A star can change color on hover while its reported value stays off.
+
 ## Kit data views and scrolling
 
 The visible range can include clipped rows. Record the range and a legible row together.

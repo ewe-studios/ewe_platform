@@ -97,6 +97,33 @@ At Medium the first row reads Previous, 1, More pages, 4, 5, 6, More pages, 10, 
 The second starts with disabled Previous, then 1 through 5, More pages, 50 and Next.
 The third exposes only Previous and Next. The disabled example follows separately.
 
+
+### Open the long page menu
+
+In the live 953 × 1038 light window, the Medium frames span x 271–936.
+Their center lines are y 273, 454, 616 and 778. The compact chevrons sit at x 586 and 622.
+Each gap has the accessible name More pages. Previous and Next retain their names in Compact Style.
+
+```gherkin
+Scenario: Inspect all hidden choices at the start
+  Given Visible Pages shows 1, 2, 3, 4, 5, a gap and 50
+  And Previous is unavailable in that row
+  When I open More pages in Visible Pages
+  Then the menu contains all 44 numbers from 6 through 49 in ascending order
+
+Scenario: Choose a page inside the long gap
+  Given the menu offers pages 6 through 49
+  When I choose 10
+  Then the menu closes and Previous becomes available
+  And the row reads Previous, 1, …, 7, 8, 9, 10, 11, 12, 13, …, 50, Next
+  And the outline around 10 spans approximately x 599–632 and y 438–469
+  And Default still outlines 5 and Disabled still outlines 4
+  And Compact Style still shows only two chevrons
+```
+
+The new left gap offers 2 through 6. The right gap offers 14 through 49.
+These ranges follow the hidden page rule in Kit `pagination.rs`.
+
 <!-- kit-reference-end -->
 
 ## Context
