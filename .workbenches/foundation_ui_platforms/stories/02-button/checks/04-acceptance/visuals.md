@@ -63,3 +63,43 @@ Check menu divider placement, section clipping and narrow wrapping visually. Rec
 The [default Kit theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json) maps magenta to purple-600 in light mode and purple-400 in dark mode.
 The [palette](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json#L1877-L1900) gives foreground values `#9333ea` and `#c084fc` respectively.
 These are source values. The image compression changes individual pixel colors.
+
+## Custom color pointer comparison
+
+The [light continuation](../../../../design/explorer-review/reference/light/10-button-page2.jpg) shows the resting row.
+The full rectangular spans exclude the rounded corner cutouts. Measure widths through y1297.
+In screenshot pixels the faces measure 117 × 32, 115 × 32 and 121 × 32.
+Both horizontal gaps measure 16 pixels. The first and last faces leave 234 pixels at each side of the frame.
+The frame spans x271–1124, y1264–1329. Its top and bottom edges each sit 17 pixels from the face edges.
+The image shows one instant. Use the [story colors](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L91-L95) and [component states](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/button/button.rs#L1096-L1492) for the transitions.
+
+Each table entry gives the source opacity of theme magenta before the renderer combines it with the surface.
+The driver compares each painted channel within one level on a scale from 0 to 255.
+Do not compare these source values directly with compressed screenshot pixels.
+
+| State | Outside | Enter | Hold | Release inside | Exit |
+| --- | --- | --- | --- | --- | --- |
+| Ready, all three | 20% | 10% | 20% | 10% | 20% |
+| Disabled, Custom Button | 15% | 15% | 15% | 15% | 15% |
+| Disabled, Outline Button and Icon Button | 10% | 10% | 10% | 10% | 10% |
+| Loading, all three | 20% | 20% | 20% | 20% | 20% |
+
+### Manual comparison of the final painted result
+
+1. Open Button in Local mode. Choose Medium. Leave only Shadow checked in Options.
+2. Scroll to Custom color. Align the frame with the light continuation at the same capture size.
+3. Place the pointer eight pixels above the center of the top edge of Custom Button.
+4. Capture the resting face. Move to its center and capture the lighter hover fill.
+5. Hold the primary pointer button. Capture the stronger fill without moving the pointer.
+6. Release inside. Check that the lighter fill returns before you move outside.
+7. Move back to the initial point. Check that the resting fill returns.
+8. Repeat on Outline Button and Icon Button. Check the thin outlines and the Bell before Icon Button.
+9. Enable Disabled alone with Shadow. Repeat steps 3–8. Check muted labels, dim outlines and unchanged fills during pointer movement.
+10. Clear Disabled. Enable Loading. Repeat steps 3–8. Check the normal resting colors throughout.
+11. Check that each spinner moves before its label. On Icon Button the spinner replaces Bell.
+12. Clear Loading. Check that Bell returns and each face responds to pointer entry again.
+13. Repeat in dark mode and in signed Server mode. Record the theme and delivery mode with each capture.
+
+Reject a missing hover fill, a persistent pressed fill after release, moving labels during pointer entry or an action while unavailable.
+Check final compositing, outline continuity, spinner motion and icon replacement by eye. The driver reads solid face fills and indicator bounds.
+The dark continuation remains unavailable. Compare dark transitions against the running Kit example and record the missing still image.

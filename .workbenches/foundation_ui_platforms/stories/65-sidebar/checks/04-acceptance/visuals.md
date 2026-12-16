@@ -12,7 +12,7 @@ Reject extra or missing entries, changes in order, clipping at this size, overla
 
 [Page image](../../../../design/explorer-review/reference/light/66-sidebar.jpg) · Measured title at (271,61), description at (271,100), rule at y135.
 The bold Sidebar title precedes “A composable, themeable and customizable sidebar component.” in smaller gray type.
-The rounded example spans x271–1124 and y152–1353. Leave about 16 pixels on each side and above.
+The outer border spans x271–1124 and y152–1353 inclusive. The measured frame is 854 × 1202 pixels. Leave about 16 pixels on each side and above.
 The pale navigation ends at x491. White dashboard content runs from x508 to 1107.
 Source uses a full-height horizontal frame with a one-pixel theme border and theme radius.
 Keep the navigation 220 pixels wide with a one-pixel inside divider. Clip horizontal overflow.
@@ -52,12 +52,30 @@ Playground offers About in its context menu. Each first child has the context la
 
 ## Projects
 
-[Projects image](../../../../design/explorer-review/reference/light/66-sidebar.jpg) · Measured small gray Projects label near (292,499), Plus near (461,505).
+[Projects image](../../../../design/explorer-review/reference/light/66-sidebar.jpg) · Measured small gray Projects label near (292,499), Plus centered near (461,505).
+The visible Plus strokes span x457–464 and y501–508. These pixels measure the glyph only.
 Follow Platform alignment, spacing, type, truncation and selected styling. No separate group box.
 At y535 show Frame, Design Engineering and Bell with one red dot near (468,529).
 At y571 show ChartPie, Sales and Marketing and trailing Settings2. At y607 show disabled gray Map and Travel.
 Source uses an extra-small ghost Plus with New Project tooltip. Reject a creation prompt and any Research project.
 Dynamic Children adds only Child A then Child B under Design Engineering. Neither changes the route.
+
+### Check the Projects action
+
+Repeat these steps locally and through the in-process server. Use English and the light theme.
+
+1. Open Sidebar at 1141 × 1399. Leave Playground selected and expanded. Keep the pointer outside Projects.
+2. Compare the header with the [resting image](../../../../design/explorer-review/reference/light/66-sidebar.jpg). Check one dark Plus beside Projects, above Design Engineering.
+3. Reject a permanent text button, a filled tile, an extra Plus or a Plus in the footer.
+4. Hover over the center of Plus. Wait for the tooltip. Read exactly “New Project” with both capitals.
+5. Check that only one tooltip appears. Reject clipped text or a tooltip attached to the Bell.
+6. Move to the value 12 under Active projects. Check that the tooltip disappears and Playground stays selected.
+7. Select Design Engineering. Click Plus. Check that the heading and breadcrumb still show Design Engineering.
+8. Reject a project name field, creation dialog, new project row or change of selection.
+9. Save the resting, hover and activation views for each mode. Compare the glyph and painted text manually.
+
+The [source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L605-L612) defines the tooltip. The resting image does not show it.
+The driver reads the button center and accessible tooltip label. It cannot verify the painted glyph or tooltip edges.
 
 ## Footer
 

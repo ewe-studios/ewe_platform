@@ -19,6 +19,50 @@ Feature: Button gallery example
       Given Loading is on in Options
       When I activate Press me while it loads
       Then Press me keeps its busy state
+
+  Rule: Only a ready custom button responds to the pointer
+
+    Scenario Outline: Custom color · ready · <step>
+      Given Disabled and Loading are clear
+      And the pointer starts <position>
+      When I <action>
+      Then all three faces use magenta at <opacity> opacity
+
+      Examples:
+        | step | position | action | opacity |
+        | Enter | outside | move the pointer inside | 10% |
+        | Press | inside | press and hold the pointer | 20% |
+        | Release | held inside | release the pointer inside | 10% |
+        | Leave | inside after release | move the pointer outside | 20% |
+
+    Scenario Outline: Custom color · disabled · <step>
+      Given Disabled is checked and Loading is clear
+      And the pointer starts <position>
+      When I <action>
+      Then Custom Button stays at 15% magenta opacity
+      And Outline Button and Icon Button stay at 10% magenta opacity
+      And no button accepts an action
+
+      Examples:
+        | step | position | action |
+        | Enter | outside | move the pointer inside |
+        | Press | inside | press and hold the pointer |
+        | Release | held inside | release the pointer inside |
+        | Leave | inside after release | move the pointer outside |
+
+    Scenario Outline: Custom color · loading · <step>
+      Given Loading is checked and Disabled is clear
+      And the pointer starts <position>
+      When I <action>
+      Then all three faces keep the resting 20% magenta fill
+      And each shows a spinner and rejects activation
+
+      Examples:
+        | step | position | action |
+        | Enter | outside | move the pointer inside |
+        | Press | inside | press and hold the pointer |
+        | Release | held inside | release the pointer inside |
+        | Leave | inside after release | move the pointer outside |
 ```
 
 ## Verbs (actions)
@@ -68,7 +112,7 @@ An activation adds no receipt, status line or counter. Save belongs to the separ
 
 ## Verification
 
-Run all 26 scenarios and the four size rows in Local and signed Server modes.
+Run all 42 examples in Local and signed Server modes.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/03-story.md).
 
@@ -85,6 +129,6 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 - **Selection group.** Choose different group entries and check that the intended selection changes once. [button_story.rs:625](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L625-L659)
 - **Icon-only.** Compare the six symbols without visible labels. Info follows Loading. These examples have no click handler. [button_story.rs:662](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L662-L719)
 - **Custom size.** Compare the custom dimensions against the reference and verify the full press target. [button_story.rs:722](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L722-L733)
-- **Custom color.** Check the custom-color control in both themes and compare its focus and press states. [button_story.rs:736](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L736-L769)
+- **Custom color.** Compare focus and [five pointer states](../checks/04-acceptance/visuals.md#custom-color-pointer-comparison) on each face in both themes. [button_story.rs:736](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L736-L769)
 
 [Section measurements and visual checks](../checks/04-acceptance/visuals.md)

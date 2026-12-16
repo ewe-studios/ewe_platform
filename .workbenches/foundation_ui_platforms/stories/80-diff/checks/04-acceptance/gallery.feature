@@ -7,7 +7,10 @@ Feature: Diff in the component gallery
     Given I have the component gallery open
     When I open Diff
     Then Unified is active beside Split, the two change arrows, Find in the diff and Options
+    And the empty field shows the complete prompt “Find in the diff” on one line before focus in both themes
     And the search field is 224 pixels wide and the source view is 512 pixels high at the reference scale
+    And the patch spans x 271 through 1124 and y 222 through 733 at 1141 by 1399 pixels
+    And its header ends at y 254 and the toolbar starts 70 pixels above the patch
     And Pull request shows src/retry.rs with three additions and three deletions
     And the first view shows both the attempt count and delay changes with their line numbers
 
@@ -265,6 +268,7 @@ Feature: Diff in the component gallery
     Given matching source text is highlighted
     When I clear Find in the diff
     Then all match highlights disappear without changing the source
+    And the complete prompt “Find in the diff” returns within the field edges in both themes
 
   Scenario: Read the changes in config/features.conf
     Given Large file is active
@@ -482,7 +486,8 @@ Feature: Diff in the component gallery
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
     When I read the descriptions below their headings
-    Then each heading has this text
+    Then the page title reads exactly “Diff”
+    And each heading has this text
       | Heading | Description |
       | Page | Readonly unified and Git patches, merge conflicts and source files, with review comments. |
 

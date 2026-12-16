@@ -29,3 +29,10 @@ Compare the following details directly in both modes.
 - Compare the tinted hexadecimal text, actual Copy and Check shapes, notification placement and timing. The simulated clock checks the icon name after two seconds.
 - Inspect the Disabled menu check and verify that enabling input restores interaction.
 - Compare the dark theme separately. No dark Kit image is available.
+
+## Price range
+
+Before moving either thumb, follow the [range inspection](visuals.md#check-the-range-before-moving-either-thumb).
+The desktop check reads the separate text label and its adjacent value in reading order.
+It checks the group name and both slider names within that group.
+The label has no individual rendering target. Check its painted position, clipping and weight in the capture.

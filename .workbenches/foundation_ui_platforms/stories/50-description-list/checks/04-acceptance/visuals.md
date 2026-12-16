@@ -56,9 +56,46 @@ Keep the empty separator. Check only the selected size. Options lists Vertical a
 Initially only Bordered has a check mark. Each toggle preserves the other setting.
 Reject an off-center frame, unequal thirds, misplaced separator, wrong menu order or any text crossing the next cell.
 
-## Open visual checks
+## Measured label edges in the [light image](../../../../design/explorer-review/reference/light/22-descriptionlist.jpg)
 
-Compare the local image manually for font family, weight, emphasis, underline, color, corner radius and internal rules.
-Check exact line breaks, glyph clipping, unnamed icons, unexpected unnamed content and menu check mark artwork.
-Inspect the accessible reading order separately. The desktop checks measure named elements and the painted frame.
-Only the initial light state has an image. Verify other states against the source.
+Measure the vertical rules between horizontal rules. Each range includes both end pixels.
+The fill ends with the label. It can stop before the value ends.
+
+| Label | Left rule x | Right rule x | Visible y |
+| --- | --- | --- | --- |
+| Name | Frame only | 458 | 217–247 |
+| Description | Frame only | 458 | 252–282 |
+| Version | Frame only | 458 | 415–445 |
+| License | 578 | 697 | 415–445 |
+| Author | 818 | 937 | 415–445 |
+| Repository | Frame only | 458 | 472–502 |
+| Category | 818 | 937 | 459–489 |
+| Platform | Frame only | 458 | 520–596 |
+
+At x458 the Description divider ends at y282. The space below stays white through y413.
+Repository sits lower than Category. Its label starts 13 pixels below the start of the row.
+The five inner horizontal rules span the list at y251, 414, 449, 458 and 519.
+The outer frame supplies the last line at y597.
+
+## Manual comparison
+
+Repeat these steps in Local and signed Server modes. Save the mode, size, options and first difference with each capture.
+
+1. Open DescriptionList in English with the light theme. Set the window to 1141 × 1399 pixels.
+2. Compare the default view beside the linked image at actual size. Align the frame at x338 and y216.
+3. Magnify all four corners. Match the rounded contour and gray border. Reject square corners and doubled lines.
+4. Trace each divider against the table. Check white space below Description and both sides of License, Author and Category.
+5. Compare the heading, copy and first label at actual size. Match letter shapes, relative weights and colors to the image.
+6. Read all three paragraphs. Compare the six bold words and five text lines above. Reject clipped letters or extra icons.
+7. Check the single continuous underline below the repository address. Check the two Category lines and three Platform lines.
+8. Open Size. Check one mark beside Medium. Select Large and reopen Size. Only Large has a mark.
+9. Restore Medium. Open Options. Check one mark beside Bordered. Enable Vertical and reopen Options. Both entries have marks.
+10. Dismiss Options. Check one bottom rule below each pale label. Reject left and right label rules. Keep all five row rules.
+11. Clear Bordered. Check white space under each label and across the empty separator. Reject residual tint, frame or rules.
+12. Clear Vertical. Check the same unfilled labels beside their values. Enable Bordered and compare with the original image again.
+13. With a screen reader, read from Name through Platform in each layout. Each label precedes its own value exactly once.
+14. Verify that the separator announces no text. Reject extra headings, controls and decorative names.
+
+The desktop checks inspect painted edges and fills. They also measure named content and menu state.
+Manual review covers final color blending, corner contours, typography, line breaks, clipping, underline, unnamed artwork and spoken order.
+Only the initial light state has an image. Use the [Kit source](../../research/01-source.md) for the other states.

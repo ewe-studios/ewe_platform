@@ -120,3 +120,14 @@ Feature: ThemeColors in the component gallery
     When I scroll through the sample pane
     Then the 20 groups and 81 names and values match visuals.md in reading order
     And no extra group or sample follows
+
+  Scenario: Read the category search prompt
+    Given I have the component gallery open
+    When I open Theme Colors
+    Then the category input has an empty value and the exact placeholder "Search..."
+
+  Scenario: Compare exposed checker squares
+    Given Default Light shows alternating 12 pixel squares behind Global
+    When I scroll the sample pane to Warning
+    Then the same pale gray and white squares alternate across both rows and columns
+    And the upper left square inside the border stays pale gray

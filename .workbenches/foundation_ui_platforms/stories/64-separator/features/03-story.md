@@ -27,26 +27,30 @@ Keep the section order, labels and patterns in both modes.
 ```gherkin
   Rule: Each delivery mode shows the same static examples in English
     Scenario: Open Separator
-      Given I open Components locally or through the in-process server
-      When I search for Separator and open it
-      Then I see exactly Horizontal, Vertical and In Context in that order
+      Given Components is open locally or through the in-process server
+      And the search field contains "separator"
+      And the filtered list shows Separator with its detail closed
+      When I open the Separator result
+      Then the detail title reads Separator
+      And I see exactly Horizontal, Vertical and In Context in that order
       And the examples have no icons, buttons or result messages
 
     Scenario: Read the vertical row
-      Given I open Separator
+      Given the Separator detail is open
       When I inspect Vertical from left to right
       Then four rules share a height of 100 logical pixels
       And Solid and Dashed read horizontally at the centers of the second and fourth rules
 
     Scenario: Read the compact example
-      Given I open Separator
+      Given the Separator detail is open
       When I read In Context
       Then Hello GPUI Component and its sentence precede a solid horizontal rule
       And two dashed vertical rules divide Docs, GitHub and Source in that order
       And none of these values takes focus or opens a link
+      And the compact rules use the same pale border color in the light theme
 
     Scenario: Compare the visible headings and descriptions
-      Given I open Separator
+      Given the Separator detail is open
       When I read each heading and the line below it
       Then I see these pairs in order
         | Heading | Description |
@@ -56,15 +60,16 @@ Keep the section order, labels and patterns in both modes.
         | In Context | Horizontal and vertical rules can structure compact content. |
 
     Scenario: Read the four rules in each example
-      Given I open Separator
+      Given the Separator detail is open
       When I compare Horizontal from top to bottom and Vertical from left to right
       Then each group shows a plain solid, labeled solid, plain dashed and labeled dashed rule
       And the horizontal rules span 520 logical pixels
       And With Label and Dashed With Label interrupt only the second and fourth horizontal rules
       And each dash spans four logical pixels before a gap of two
+      And solid lines and dashes appear pale gray against the white surface in the light theme
 
     Scenario: Read the supporting sentence
-      Given I open Separator
+      Given the Separator detail is open
       When I read the smaller muted line under Hello GPUI Component
       Then I see this complete sentence
         | Description |

@@ -73,7 +73,7 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 ## Visual acceptance
 
 Use the [section measurements and source dimensions](../checks/04-acceptance/visuals.md).
-Run all [twelve gallery cases](../checks/04-acceptance/gallery.feature) on local and in-process server desktops.
+Run all [sixteen gallery cases](../checks/04-acceptance/gallery.feature) on local and in-process server desktops.
 The four sections contain exactly two, two, two and three switches in that order.
 Only Product updates, Security alerts, transcription, Success and Destructive accept changes.
 Changing the size preserves all nine values and their availability.

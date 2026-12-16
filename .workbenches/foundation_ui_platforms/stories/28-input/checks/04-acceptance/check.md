@@ -11,3 +11,10 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 Use the [measured section guide](visuals.md) for the three light captures.
 Run every case in Local and signed Server modes. Record each result separately.
 Check both typing and pasting in the suffix field. Validation accepts floating-point numbers.
+
+### Enter an unlisted value
+
+The existing `SUGGESTION_KEYS` setup enters `xz` and advances the test clock by 150 milliseconds.
+Check the unchanged draft and empty results before Enter.
+The case `enter_submits_unrestricted_list_text` presses Enter once.
+Verify the submitted value and the field both read `xz`. No suggestion row appears.

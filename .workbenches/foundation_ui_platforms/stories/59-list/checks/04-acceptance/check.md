@@ -60,3 +60,9 @@ Check the [visual limits](visuals.md) and record Local and in-process Server res
 The visible rows cannot prove the initial hidden population, delivery of a confirmation event or the absence of another window.
 The fixture supplies initial records and refresh values. It cannot prescribe the next batch with one matching Group company.
 Check the original records for duplicates after the batch. A final count alone cannot prove record identity.
+
+## Independent review 41
+
+Run the List cases in both modes. Use [the manual comparison](visuals.md#manual-comparison-for-each-delivery-mode) for paint checks.
+Check the search field configuration, nine painted folders, fifteen aligned quotes and the outer results border separately.
+Report missing search artwork even if the field requests a magnifier. Record both Veum prices by section.

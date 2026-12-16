@@ -32,6 +32,21 @@ Use accent fill for today and primary fill for selection. Use secondary hover on
 Both captures highlight December 15. The executable cases set today to December 16 and start without a selection.
 Do not infer a selected date from the capture.
 
+## Today and selection colors
+
+The [Kit theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json) names each [neutral color](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json).
+These values come from the source. The compressed images show placement.
+
+| State | Light fill | Light text | Dark fill | Dark text |
+| --- | --- | --- | --- | --- |
+| Today without selection | `#f5f5f5` | `#171717` | `#262626` | `#fafafa` |
+| Selected day, including today | `#171717` | `#fafafa` | `#fafafa` | `#171717` |
+
+Fill only the date cell. Selecting December 15 preserves the accent on December 16.
+Selecting December 16 replaces its accent with the primary pair.
+In Disabled dates, Wednesday December 16 keeps the accent pair at half opacity.
+The driver checks the painted fill, its bounds and the configured foreground. Check final text opacity manually.
+
 ## Single month
 
 [Light](../../../../design/explorer-review/reference/light/11-calendar.jpg) · [Dark](../../../../design/explorer-review/reference/dark/11-calendar.jpg)

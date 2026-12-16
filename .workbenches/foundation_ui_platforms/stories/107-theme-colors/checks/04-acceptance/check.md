@@ -14,5 +14,5 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 Use a fresh Local and in-process Server desktop for each case. Signed Server needs separate evidence.
 The test directory is `backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/theme_colors/`.
 The driver uses `tests/infra/simulated_theme_colors.rs`. It expects named controls and ordered sample slots.
-The cases follow gallery order. The last two check empty results and every displayed value.
+The cases follow gallery order. The final four check empty results, every displayed value, the category prompt and checkerboard paint.
 Registration and execution belong to the coordinator. No product result follows from a record check.

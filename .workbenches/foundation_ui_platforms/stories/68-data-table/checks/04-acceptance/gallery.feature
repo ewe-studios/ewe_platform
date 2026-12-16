@@ -44,16 +44,29 @@ Feature: DataTable in the component gallery
     Then the total reads “Total · 5000 rows · 53 columns” and every existing column retains its values
     And Column 1 through Column 8 show -- before the fixed Price column
 
+  Scenario: Sort descending by price
+    Given Price shows ChevronsUpDown and the first three records display 20.00, 3.00 and 100.00 in identifier order
+    When I activate the Price sort mark
+    Then SortDescending replaces ChevronsUpDown on Price
+    And the same three records still display 20.00, 3.00 and 100.00 in identifier order
+
   Scenario: Sort ascending by price
-    Given the first three prices in the fixed example read 20, 3 and 100
-    When I activate the Price sort mark twice from its unsorted state
-    Then the ascending marker appears on Price and the row order stays 20, 3 and 100
+    Given Price shows SortDescending and the first three records display 20.00, 3.00 and 100.00 in identifier order
+    When I activate the Price sort mark
+    Then SortAscending replaces SortDescending on Price
+    And the same three records still display 20.00, 3.00 and 100.00 in identifier order
 
   Scenario: Widen Name
-    Given the table permits resizing
+    Given Column Resize is on and the Name heading and cells measure 180 pixels across
     When I drag the Name divider 40 pixels to the right
-    Then the header and body widen from 180 to 220 pixels without changing the neighboring data
-    And a second drag with Column Resize off leaves the width at 220 pixels
+    Then the Name heading and cells measure 220 pixels across
+    And the neighboring symbols stay aligned with their original records
+
+  Scenario: Keep Name width with Column Resize off
+    Given Column Resize is off and the Name heading and cells measure 220 pixels across
+    When I drag the Name divider 40 pixels to the right
+    Then the Name heading and cells still measure 220 pixels across
+    And the neighboring symbols stay aligned with their original records
 
   Scenario: Move Symbol before Name
     Given column ordering is enabled

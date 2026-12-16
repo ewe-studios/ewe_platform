@@ -34,7 +34,7 @@ Keep small trailing icons on the center line. Apply this pattern unless the row 
 | [Custom appearance][three] | 247 | 294–385 | 311 | Gray rectangular block spans x442–953 and y311–368. Monospaced “Custom Input use monospace, 0123456789.” at y334. Bottom rule only. |
 | [Context menu][three] | 426 | 473–538 | 490 | “Input with custom context menu...” with no open popup. Open Custom Action, separator, Copy and Paste in order. |
 | [Text color][three] | 579 | 626–691 | 643 | “Custom text color input” uses the blue information color. Keep the white field and standard border. |
-| [Atomic inline tokens][three] | 732 | 779–977 | 796 | Editor spans approximately x288–1107. Show “Ask @alice to review [Image 1] 🙂” with Alice and Image 1 chips. Follow the token layout below. |
+| [Atomic inline tokens][three] | 732 | 779–977 | 796 | Editor spans x288–1107 and y796–827. Show “Ask @alice to review [Image 1] 🙂” with Alice and Image 1 chips. Follow the token layout below. |
 | [List][three] | 1018 | 1080–1145 | 1097 | Description wraps to two lines. “Metric, such as cpu.load” starts empty. Place matches below the field. No initial menu. |
 | [Completion][three] | 1186 | 1233–1329 | 1250 | “Type $ to complete a variable”. Align “Enter submits when no menu is open.” below at x442, y1297. No initial choices. |
 
@@ -43,8 +43,10 @@ Keep small trailing icons on the center line. Apply this pattern unless the row 
 [three]: ../../../../design/explorer-review/reference/light/36-input-visual-only-page3.jpg
 
 In the token editor, place SquareTerminal, Image, Sparkles and AtSign before the dark Send button at right.
-Below, align Save draft, Restore draft, Readonly and Disabled at y849. Both boxes start unchecked.
-Show Text, References and Tokens at y890, 917 and 943. Keep values in a second column.
+The icon centers are near x933, 965, 997 and 1029 at y812. Send occupies x1049–1100 and y800–823.
+Below, align Save draft and Restore draft at x288 and x380. Both buttons span y844–867.
+Readonly and Disabled start unchecked. Their boxes center near x514 and x612 at y856.
+Show Text, References and Tokens at y890, 917 and 943. Start labels at x288 and values at x388.
 Show the original text, “person:alice 4..10, image:1 21..30”, then Alice and Image 1 in order.
 
 ## Source dimensions
@@ -86,3 +88,32 @@ Check the menu width, scroll limit, explanations, token action glyphs and Search
 Check the exact readout punctuation and displayed mask guides visually. A raw draft cannot prove the painted value.
 Check the unlabeled extra controls, prompt placement, space around groups and each heading position against the image.
 The accessibility check compares ordered heading pairs. It cannot exclude unrelated labels between pairs.
+
+## Repeat the independent review
+
+Use English, the light theme and Medium size in Local and signed Server modes.
+Record each mode separately. Compare the whole 1141 × 1399 window at the original scale.
+
+1. Open [view one][one] at the top. Measure the first horizontal outline at y239, then y440 and y689.
+2. Check the first outer field corner at x442, y256. Check the disabled field at x442, y457.
+3. Check Name at x646, y706. Reject a common shift even if the spacing stays correct.
+4. Empty Default email, the alphanumeric suffix and Clear on Escape. Inspect each prompt in its own field.
+5. Expect “Enter text here...”, “This input only support [a-zA-Z0-9] characters.” and “Enter text and clear it by pressing ESC”, respectively.
+6. Focus each field. Confirm the prompt disappears after typing and returns when the field becomes empty.
+7. Reveal only the States password. Check its value and EyeOff icon. Both Content type passwords must stay masked.
+8. Hide it. Confirm the same field shows one bullet per character and Eye returns.
+9. In [view three][three], place the caret immediately after Image 1. Press Backspace once.
+10. Expect the caret between the remaining spaces and the report “person:alice 4..10”. Type x without moving focus.
+11. Expect “Ask @alice to review x 🙂”. Restore the saved draft and confirm both tokens and their original ranges.
+12. Select Image 1 with Shift+Left from its right edge. Press Delete, then Undo.
+13. Expect the whole chip to return. Reject a partial label, duplicate token or change to Alice.
+14. Open a fresh List and type cpu. Inspect the interval before matches arrive using a frame recording.
+15. Keep the query and focus. Reject an empty result panel, skeleton rows and premature results.
+16. Expect the three rows from the [gallery case](gallery.feature). Repeat with cpu.t before the first search finishes.
+17. Expect only cpu.temperature. Reject a flash of the old three rows.
+
+The [metric delegate](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L42-L60) waits 150 milliseconds.
+It inherits [loading false](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/list/delegate.rs#L114-L117).
+The [popup](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/input/list_popup.rs#L75-L82) requires loading or results.
+The test clock checks the timing. The driver cannot observe the painted caret, prompt pixels, skeleton or empty popup surface.
+The accessibility check requires the prompt on its own field. A painted prompt alone cannot satisfy it.

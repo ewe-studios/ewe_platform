@@ -67,5 +67,5 @@ Use the [proposed plan](../plans/03-story.md) and the [source evidence](../resea
 
 - [Kit visual references](../research/01-source.md#reference-images)
 
-Use the [section measurements and visual checks](../checks/04-acceptance/visuals.md) with all eleven gallery scenarios.
+Use the [section measurements and visual checks](../checks/04-acceptance/visuals.md) with all fifteen gallery examples.
 Run each scenario locally and through the in-process server.

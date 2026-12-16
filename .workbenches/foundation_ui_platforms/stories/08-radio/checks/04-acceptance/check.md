@@ -17,9 +17,15 @@ Use the following case names in the desktop headless test target.
 | Choose Express delivery | `choose_express`, `circles_after_selection` |
 | Choose Store pickup | `click_disabled_pickup`, `try_pickup_with_enter` |
 | Choose Lifetime | `lifetime_from_yearly` |
-| Change size | Eight narrow and wide size cases |
+| Choose XSmall from Medium | `choose_extra_small_in_narrow_view`, `choose_extra_small_in_wide_view` |
+| Choose Small from XSmall | `choose_small_in_narrow_view`, `choose_small_in_wide_view` |
+| Choose Medium from Small | `choose_medium_in_narrow_view`, `choose_medium_in_wide_view` |
+| Choose Large from Medium | `choose_large_in_narrow_view`, `choose_large_in_wide_view` |
 | Compare the visible headings and descriptions | `compare_visible_headings` |
 
 Fail for missing, additional or mislabelled radios, wrong checked states, wrong placement or a changed second group.
 Record manual evidence for the remaining [visual checks](visuals.md#evidence-still-required).
 Record action counts, assistive activation and spoken output separately. Keep all results pending until verified.
+
+Run `pickup_label_color`, `pickup_ring_contrast` and `delivery_ends_at_pickup` independently in both modes.
+Compare the [rendered text, ring and last row](visuals.md#compare-disabled-paint-and-the-last-row) in both captures.

@@ -15,6 +15,9 @@ The right toolbar shows “Size: Medium” with text near x 1029–1114.
 Each section aligns its heading and description with the left frame edge.
 Frames span x 271–1124. Each alert spans x 425–970, with 154 pixels on each side.
 The first and last alert borders sit 17 pixels inside each frame vertically.
+On the continuation, the Default frame ends at y 220. Variants spans y 312–731.
+Banner spans y 823–1113. Its five strips span y 840–884, 893–937, 946–990, 999–1043 and 1052–1096.
+Custom icon spans y 1205–1329.
 Symbols start near x 442. Text starts near x 469. Close crosses occupy x 941–946.
 List marks start near x 477. List text starts near x 489.
 
@@ -106,6 +109,40 @@ Wrap the following text on two lines at the reference width. Align both lines wi
 > The quarterly planning review overlaps with the APAC operations call.<br>
 > Move one event or invite another owner before sending the agenda.
 
+## Compare the painted status colors
+
+Repeat these steps in Local and signed Server modes. Use the [light top](../../../../design/explorer-review/reference/light/03-alert.jpg) and [dark top](../../../../design/explorer-review/reference/dark/03-alert.jpg) separately.
+
+1. Open Alert in English at Medium. Match the reference window size. Start at the top before closing anything.
+2. Capture the window. Match the three frame starts at y 243, 488 and 999.
+3. Inspect the following samples at x 900. Read the outline at the listed row and the fill eight pixels below it.
+4. Compare red, green and blue (RGB) channels in the same theme. The table gives measured compressed image values.
+5. Magnify the leading symbols at x 441–456. Inspect the strokes between 12 and 32 pixels below each listed row.
+6. Compare each card with its matching strip. Reject neutral, swapped or missing tints, broken outlines and incorrect glyphs.
+7. Check that the reporting strip uses neutral Info and a trailing cross. Compare that icon with the colored update icon.
+8. Close maintenance. Verify the same strokes, outlines and fills remain. Close reporting and check the four surviving strips again.
+9. Reopen a fresh example. Scroll down 176 pixels and compare the [continuation](../../../../design/explorer-review/reference/light/03-alert-page2.jpg) in light mode.
+10. Save both theme captures per mode. Record the sampled values and each discrepant row.
+
+| Card or strip | Row | Light fill | Light outline | Dark fill | Dark outline | Stroke |
+| --- | ---: | --- | --- | --- | --- | --- |
+| Maintenance | 505 | 245,250,253 | 197,216,223 | 15,19,20 | 44,59,66 | Blue Info |
+| Transfer | 585 | 246,252,248 | 199,221,208 | 17,19,18 | 47,60,53 | Green CircleCheck |
+| Recovery | 665 | 251,252,244 | 236,225,205 | 19,20,12 | 70,65,46 | Amber TriangleAlert |
+| Payment | 745 | 253,247,247 | 218,198,197 | 20,16,15 | 62,46,46 | Red CircleX |
+| Reporting | 1016 | 255,255,255 | 225,225,225 | 13,13,13 | 34,34,34 | Neutral Info |
+| Update | 1069 | 245,250,253 | 197,216,223 | 15,19,20 | 44,59,66 | Blue Info |
+| Import | 1122 | 246,252,248 | 200,220,209 | 15,19,18 | 46,61,54 | Green CircleCheck |
+| Expiry | 1175 | 254,251,244 | 236,225,203 | 22,19,14 | 68,65,46 | Amber TriangleAlert |
+| Disconnected | 1228 | 253,247,247 | 219,197,199 | 20,16,15 | 61,47,46 | Red CircleX |
+
+Kit uses the status foreground for the icon. It mixes the status color with transparent white for both surfaces.
+The fill uses a factor of 0.04. The outline uses 0.3.
+The desktop checks sample the Medium padding before each colored icon. They use the strip fills as references for both groups.
+They allow three channel levels of variation and check the color direction. Gray fails each colored sample.
+The observer uses whole percentages of the window. This grid cannot reliably select a one-pixel outline or a thin stroke.
+It accepts either theme palette. Check theme consistency and neutral reporting manually.
+
 ## Failure checks and evidence limits
 
 Reject missing, extra or reordered rows, symbols, controls and sections.
@@ -120,6 +157,7 @@ No dark continuation or alternate size capture exists here. Record these compari
 
 ## Glossary
 
+- RGB means red, green and blue.
 - UTC means Coordinated Universal Time.
 - API means application programming interface.
 - APAC means Asia Pacific.

@@ -54,11 +54,18 @@ Feature: Combobox in the component gallery
     When I reopen Check icon
     Then only Remix carries CircleCheck
 
-  Scenario: Read the university choices
-    Given Footer is open
-    When I read the university choices
+  Scenario: Select Harvard University again
+    Given Footer shows Harvard University with a down arrow and no clear button
+    And the university list is open with only Harvard University checked
+    When I select Harvard University again
+    Then the list closes with Harvard University still selected and no clear button
+
+  Scenario: Read the university choices after confirmation
+    Given Footer is closed after I confirm Harvard University again
+    When I reopen Footer
     Then Harvard University, MIT, Stanford and Cambridge precede New university
     And the footer stays separate from the choices
+    And only Harvard University remains checked
 
   Scenario: Choose Remix from the custom trigger
     Given I open Select framework beside Palette and see the five framework choices
@@ -76,7 +83,12 @@ Feature: Combobox in the component gallery
     Then only React and Angular remain checked and all eight alternatives stay disabled
 
   Scenario: Remove one choice at the limit
-    Given I select React and Angular and then remove Angular
+    Given React and Angular fill both places in Maximum selections
+    When I remove Angular
+    Then only React remains checked and all ten choices are available
+
+  Scenario: Fill the place that Angular occupied
+    Given React remains selected after I remove Angular
     When I add Astro
     Then React and Astro are checked and the other eight options are disabled
 
@@ -101,10 +113,18 @@ Feature: Combobox in the component gallery
     When I read Overflow
     Then the visible badges retain their order and the additional count equals the number hidden
 
-  Scenario: Remove one choice from Count
-    Given Count starts at six and I remove Astro, Django and VueJS
-    When I remove Angular
-    Then the summary reports two and multi_count lists React and Nextjs
+  Scenario Outline: Remove <choice> from Count at <start>
+    Given Count shows <start> choices in this order: <before>
+    When I remove <choice>
+    Then the summary reports <end>
+    And multi_count lists only <after> in order
+
+    Examples:
+      | start | before                                     | choice  | end | after                               |
+      | 6     | React, Nextjs, Angular, VueJS, Django, Astro | Astro   | 5   | React, Nextjs, Angular, VueJS, Django |
+      | 5     | React, Nextjs, Angular, VueJS, Django        | Django  | 4   | React, Nextjs, Angular, VueJS         |
+      | 4     | React, Nextjs, Angular, VueJS                | VueJS   | 3   | React, Nextjs, Angular                |
+      | 3     | React, Nextjs, Angular                       | Angular | 2   | React, Nextjs                         |
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -147,6 +167,8 @@ Feature: Combobox in the component gallery
     Given the university field shows Harvard University
     When I search for Northbridge College
     Then New university stays available below the empty results
+    And Inbox appears between the query and the action with Plus
+    And the trigger keeps Harvard University without a clear button
 
   Scenario: Activate New university
     Given Northbridge College is the new university query

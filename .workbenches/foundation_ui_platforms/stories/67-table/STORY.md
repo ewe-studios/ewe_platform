@@ -70,4 +70,4 @@ The linked source defines the reference behavior. The plans remain proposed.
 Default groups status and method under Status. Only Default includes the total and caption.
 Bordered replaces the status tags with a separate Method heading and shades every second row.
 Move between rows and leave the tables. Each row recovers its previous fill.
-Use [the section measurements](checks/04-acceptance/visuals.md) and [all eleven cases](checks/04-acceptance/gallery.feature).
+Use [the section measurements](checks/04-acceptance/visuals.md) and [all fifteen cases](checks/04-acceptance/gallery.feature).

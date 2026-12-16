@@ -74,3 +74,9 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 - **Last confirmed.** Confirm Calendar and check that the result displays `section 0, row 0`. [command_story.rs:774](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/command_story.rs#L774-L776)
 
 [Section measurements and visual checks](../checks/04-acceptance/visuals.md)
+
+## Search by symbol and company
+
+Search for 600519.SH and 000858.SZ separately. Repeat with each full company name.
+Each query returns exactly one matching quote. The shared suffix “co., ltd.” returns both in source order.
+See the [quote examples](../checks/04-acceptance/gallery.feature) and [stock table](../checks/04-acceptance/visuals.md#6-search-panel).

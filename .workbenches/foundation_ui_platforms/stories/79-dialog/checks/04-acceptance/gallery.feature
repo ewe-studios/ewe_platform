@@ -34,7 +34,8 @@ Feature: Dialog in the component gallery
     Then focus returns and the draft still reads “keep me”
 
   Scenario: Choose Run Action
-    Given a dialog has closed
+    Given the empty field shows “Type before opening a dialog” before opening and after Cancel
+    And Run Action shows “Verify actions still dispatch after a dialog closes.” on hover both times
     When I choose Run Action
     Then the feedback reads “You have clicked the TestAction.”
 
@@ -78,9 +79,22 @@ Feature: Dialog in the component gallery
     And Cancel and Done have equal widths
 
   Scenario: Select part of a paragraph
-    Given the text dialog is open
-    When I select and copy the first seven characters
-    Then only “This is” appears highlighted and on the clipboard
+    Given TextView Dialog shows “This is a dialog with a selectable TextView in it. This text should be selectable.”
+    And the paragraph has no selection
+    And the clipboard contains “before”
+    When I drag from the start of the paragraph to the gap between “This is” and the following space
+    Then only the first seven characters “This is” are highlighted
+    And the following space and the rest of the paragraph remain unselected
+    And neither the heading nor the footer is highlighted
+    And the clipboard still contains “before”
+
+  Scenario: Copy the selected paragraph prefix
+    Given TextView Dialog shows “This is a dialog with a selectable TextView in it. This text should be selectable.”
+    And only the first seven characters “This is” are highlighted
+    And the clipboard contains “before”
+    When I press Command+C
+    Then the clipboard contains exactly “This is” without a trailing space or newline
+    And only “This is” remains highlighted in the open dialog
 
   Scenario: Click outside the dialog
     Given Close on overlay click is disabled

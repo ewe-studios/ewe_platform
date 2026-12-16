@@ -102,3 +102,9 @@ Use the [section measurements](../checks/04-acceptance/visuals.md) and [nine sce
 Size starts at Medium. Only one choice has a check mark.
 Image, Fallback and Group change together. Both custom portraits retain their dimensions and source images.
 Keep the preview actions outside the detail page.
+
+## Initial portrait display
+
+[Check all twelve picture positions and the shadow](../checks/04-acceptance/visuals.md#first-settled-frame).
+Open the page once in a fresh process. No additional action should be necessary for the pictures to appear.
+Keep the [delivery mode evidence](../checks/04-acceptance/check.md#first-view-evidence) separate from file and geometry checks.

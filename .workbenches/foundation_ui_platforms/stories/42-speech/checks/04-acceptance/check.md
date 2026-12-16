@@ -23,7 +23,7 @@ Run each row in Local and signed Server modes. Keep the result open until the ho
 | Continue listening | `continue_listening` |
 | Stop listening | `stop_listening` |
 | Stop before any words appear | `stop_before_words` |
-| Try the unavailable system recognizer | `unavailable_system` |
+| Try the unavailable system recognizer | `unavailable_system`, `microphone_semantics`, `microphone_keyboard_access` |
 | Receive a recognition error | Supply a recognizer failure during capture. The host has no failure input. |
 | Dictate a short phrase | Supply permitted system audio. The host has no system audio input. |
 | Compare the visible headings and descriptions | `headings` |

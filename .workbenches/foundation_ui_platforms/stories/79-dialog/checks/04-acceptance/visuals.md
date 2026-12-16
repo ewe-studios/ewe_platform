@@ -40,9 +40,13 @@ Light uses a white background, near-black type, gray secondary text and pale gra
 Dark uses a near-black background, light type, gray secondary text and dark gray borders.
 Keep the button labels centered. Reject filled launchers, extra icons, missing descriptions and duplicated headings.
 
-10. [Focus return check][P] ends the desktop page. The centered pale card spans about x 506–889 and y 1235–1353.
+10. [Focus return check][P] ends the desktop page. The pale card spans x 506–889 and y 1235–1353.
+    Its 384 × 119 pixel frame shares the section center at x 697.5.
     Keep its heading above “Type here, then open and close any dialog.”
     Place “Type before opening a dialog” in the left input. Place Run Action on its right.
+    Both controls span y 1309–1340. The input spans x 519–776. Run Action spans x 785–876.
+    The input measures 258 × 32 pixels. The button measures 92 × 32 pixels.
+    Leave eight pixels between them and twelve pixels inside the left, right and bottom borders.
     Reject a full-width card, stacked controls at this width or a clipped button.
 
 [Open Basic Dialog][O] dims the underlying gallery. The surface spans about x 347–794 and y 140–462.
@@ -90,6 +94,25 @@ The following open states use source evidence. Only Basic Dialog has an open scr
 10. [Focus return check][P] uses max_w_96, p_3, gap_3, a one-pixel border, large corners and 45 percent muted fill.
     Use gap_1 for the heading and hint. Use gap_2 between the flexible input and fixed button.
     Hover Run Action to read “Verify actions still dispatch after a dialog closes.”
+
+## Repeat the desktop focus check
+
+Use the [light continuation][P] for the resting state. Repeat in both delivery modes at 1141 × 1399 pixels.
+The image shows the prompt. The Kit source supplies the tooltip text. No capture shows the tooltip.
+
+1. Scroll to the bottom. Leave the field empty. Check the heading, hint and control edges against the measurements above.
+2. Read “Type before opening a dialog” in muted type. Check that the field has no entered value.
+3. Hover over Run Action without clicking. Wait for one tooltip reading “Verify actions still dispatch after a dialog closes.”
+4. Check that the tooltip stays inside the window. Check that no action notification appears.
+5. Move away. The tooltip disappears. Scroll to Default, choose Open Dialog, then choose Cancel.
+6. Check the focus indicator on Open Dialog before moving the pointer. Confirm that the dialog closes without a notification.
+7. Return to the card. Repeat steps 2 through 4. Check that the prompt and tooltip match their original text.
+8. Move away. Type “keep me” in the input. The prompt disappears. Open Basic Dialog and use its Close cross.
+9. Verify focus on Open Dialog. Return to the card. Check that “keep me” remains without the prompt.
+10. Choose Run Action once. Expect one “You have clicked the TestAction.” notification and the same draft.
+
+The frame test reads the placeholder before opening and after Cancel. The hover test reads the accessible tooltip label.
+Check the painted prompt, tooltip clipping, focus ring and notification count by eye. Save captures before and after dismissal.
 
 ## Checks that need a separate observation
 

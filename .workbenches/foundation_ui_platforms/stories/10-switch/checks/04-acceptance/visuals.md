@@ -63,7 +63,8 @@ Center tracks vertically beside both lines. Reject leading tracks, separate help
 [Light](../../../../design/explorer-review/reference/light/73-switch.jpg) · [Dark](../../../../design/explorer-review/reference/dark/73-switch.jpg)
 
 Place “Long labels” at (271,485) and “Long setting names wrap while the track keeps its size.” at (271,507).
-The frame measures (271,532,854,180). Center a rounded card at (538,549,320,146).
+The outer frame spans x=271–1124 and y=532–711 inclusive. It measures 854 × 180 pixels.
+Center a rounded card at (538,549,320,146). Its final row of pixels is y=694.
 The source fixes width at 320 logical pixels with a one-pixel border and p_4 per row.
 Place one horizontal divider at y=621. Leave 16 pixels inside the border and eight between track and label.
 Align each track with the first line. Use regular input text at x=599 with about 20 pixels between lines.
@@ -102,10 +103,56 @@ Use 16 pixels between controls. Place each regular single-line label eight pixel
 
 Reject full-strength disabled green, red while off, reversed order or another card below this row.
 
-## Remaining visual proof
+## Track and thumb colors from Kit
 
-Inspect both captures against a fresh render. Record each difference by section and theme.
-The desktop assertions do not establish font family, weight, glyph size, line breaks, exact colors, border radii or stroke continuity.
-Inspect text contrast, muted opacity, visible labels, absent icons, exact frame margins, overflow and every text anchor above.
-Check the open menu, check mark, focus ring, label hit areas and narrow reflow interactively.
-The still images show only the closed Medium menu and initial values.
+The [default theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json) selects these [palette values](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json).
+The [theme fallback](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/schema.rs#L1016-L1017) gives the thumb the surface color.
+Each hexadecimal value gives the red, green and blue channels before blending.
+
+| Paint | Default Light | Default Dark | Opacity |
+| --- | --- | --- | --- |
+| Surface and thumb | #FFFFFF | #0A0A0A | 100% |
+| Off, including Success and Destructive | #D4D4D4 | #404040 | 100% |
+| Ordinary on | #171717 | #FAFAFA | 100% |
+| Download, bare switch and Airplane mode | #171717 | #FAFAFA | 50% |
+| Success on | #22C55E | #4ADE80 | 100% |
+| Disabled in Color | #22C55E | #4ADE80 | 50% |
+| Destructive on | #EF4444 | #F87171 | 100% |
+
+## Screenshot samples
+
+These measurements come from the compressed [light](../../../../design/explorer-review/reference/light/73-switch.jpg) and [dark](../../../../design/explorer-review/reference/dark/73-switch.jpg) images.
+They show the visible result after blending and compression. Use the source table for exact paint checks.
+Each pair lists the left and right sample, in that order.
+
+| Row | Sample coordinates | Light | Dark |
+| --- | --- | --- | --- |
+| Product updates | (909,299), (927,299) | #171717, #FFFFFF | #F9F9F9, #0A0A0A |
+| Security alerts | (911,384), (927,384) | #FEFEFE, #CECECE | #0B0B0B, #383838 |
+
+At y=967, Success at x=529 measures #49BB5B in light and #60D779 in dark.
+Disabled at x=779 measures #91DEA8 in light and #336740 in dark.
+Reject a gray success track, a thumb that blends into its track or identical green intensity on both switches.
+
+## Manual checks after the desktop assertions
+
+1. Open Switch in English at 1141 × 1399 with Medium selected. Use normal motion and Default Light.
+2. Compare the header, four frames, two cards and each divider against the light image at actual size.
+   Check the coordinates above. Trace each rounded corner and reject gaps, square corners or double strokes.
+3. Compare every title, description, label and help line above. Match the weight, size, contrast and line breaks.
+   Reject extra icons, hidden words, a visible bare label or any text over a track.
+4. Open Size. Check the four names in order and one visible check mark beside Medium.
+   Choose each size and reopen the menu. The check mark follows the caption. Return to Medium.
+5. Use Tab to focus Security alerts. Check that the focus ring surrounds only the track.
+   Press Space twice. The thumb travels right and then left. The ring stays visible and the row stays still.
+6. Click “downloaded episodes” on the second line. Only transcription turns on. Click again to restore it.
+   Click “episodes” in the unavailable row and “Airplane mode”. Both thumbs stay right.
+7. Click Success and Destructive separately. Wait for each thumb to stop and compare both ends with the color table.
+   Restore each value. Check that Disabled stays faded green throughout and its thumb remains opaque.
+8. Reduce the window width until the Color row wraps. Check reading order, fixed track sizes and unclipped labels.
+   Restore the original width. The three controls return to one row with the gaps above.
+9. Repeat in Default Dark with the dark image. Repeat both themes on local and in-process server desktops.
+10. Record the theme, mode, size, row and capture for each difference. Leave the check open for any mismatch.
+
+The desktop checks inspect solid rectangles with reduced motion. They cannot verify final glyphs, icon absence, rounded edges or intermediate animation frames.
+The manual checks also cover focus shape, the menu glyph, wrapped label hit areas and final compositing.

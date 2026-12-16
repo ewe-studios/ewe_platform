@@ -122,3 +122,11 @@ Feature: Sheet in the component gallery
     When I press the Heart beside Sushi (Japan)
     Then the sheet stays open without a confirmation check beside Sushi (Japan)
     And no “You have selected:” report appears
+
+  Scenario: Cancel the alert above the sheet
+    Given I open Right Sheet... and type Ada into Your Name
+    And I choose Open Confirm Dialog and see only OK
+    When I press Escape once
+    Then the alert closes with “You have pressed cancel.”
+    And the right sheet stays open with Ada in Your Name
+    And no success notice appears

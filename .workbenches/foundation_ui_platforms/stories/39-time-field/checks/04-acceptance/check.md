@@ -21,3 +21,12 @@ The field name identifies its frame. Add `-box`, `-title`, `-description` or a s
 Use `default-value` for the report and `size` for the menu trigger.
 The size entries use `size-` with the lowercase choice. The page uses `panel-title` and `panel-description`.
 These names describe the test bindings. The existing Appointment and Locked fields cannot supply the five examples.
+
+## Size transitions in Rust
+
+The 19 gallery examples map to 16 Rust cases per mode.
+The first 15 examples each have one case. The four size rows share `change_size` in `spec.rs`.
+The Rust case runs `seconds_up` once. It keeps the same view and checks each transition in table order.
+For a separate row, start at Medium and step seconds once. Replay only earlier choices during setup.
+For the first row, skip the replay. Never reset the time between choices.
+Check the new size label, all five heights, every time and the Default report after each choice.

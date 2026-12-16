@@ -54,14 +54,27 @@ Cancellation and dialog focus are separate Foundation checks. The Kit gallery do
 Feature: Visible notification order
   Rule: Only the newest active entries fill the limit
     Scenario: Replace the older key
-      Given I send A then B with a limit of two
-      When I repeat A and lower the limit to one
+      Given B is newer than A with a limit of two
+      When I repeat A
+      Then A becomes newest and B stays visible
+
+    Scenario: Reduce the visible limit
+      Given A is newer than B with a limit of two
+      When I lower the limit to one
       Then I see only A
+
+    Scenario: Restore the hidden notice
+      Given A is visible and B is hidden by the limit of one
       When I restore the limit to two
       Then I see A and B once each
 
     Scenario: Preserve a different persistent entry
-      Given I open a Lifecycle notice and a manual notice
-      When I dismiss the manual type twice
+      Given a Lifecycle notice and a manual notice are visible
+      When I dismiss the manual type
+      Then only the Lifecycle notice remains
+
+    Scenario: Repeat manual dismissal
+      Given only the Lifecycle notice remains after manual dismissal
+      When I dismiss the manual type again
       Then only the Lifecycle notice remains
   ```

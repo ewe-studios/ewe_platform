@@ -52,3 +52,56 @@ Check actual glyph paths, fills, borders, font weights, radius, shadow, padding 
 Check hover, focus, timing, callback counts, link destination, system delivery and refocus on a supported host.
 The window driver reads accessible names and bounds. It cannot verify these details or scroll to hidden controls.
 Record any inaccessible controls as gaps. No dark capture or open card capture is available.
+
+## Cross-check both scroll positions
+
+Use the [first image](../../../../design/explorer-review/reference/light/48-notification.jpg) and the [second image](../../../../design/explorer-review/reference/light/48-notification-page2.jpg).
+At native size, measure the first and last border rows, inclusive. Ignore the shadow.
+Default occupies rows 239–304. Keyed occupies 851–916, then 283–348.
+Action moves from 1004–1069 to 436–501. Lifecycle moves from 1157–1222 to 589–654.
+Each moves up 568 pixels. The title and description remain fixed.
+Reject a moving header, a missing second placement row or an extra group after Manual close.
+
+## Measured light button colors
+
+Read red, green and blue (RGB) channels in the first image. Coordinates start at zero.
+Sample the median of columns x + 3 through x + 8 and rows y − 9 through y + 9.
+Use y 425 for Types and y 578 for Title and description.
+
+| Button | Left x | Types RGB | Title and description RGB | Notice icon and theme color |
+| --- | --- | --- | --- | --- |
+| Info | 551 | 203, 236, 245 | 203, 236, 245 | Info, information |
+| Success | 612 | 209, 241, 218 | 209, 241, 218 | CircleCheck, success |
+| Warning | 703 | 249, 240, 201 | 249, 239, 203 | TriangleAlert, warning |
+| Error | 793 | 248, 214, 213 | 248, 214, 213 | CircleX, danger |
+
+The desktop test samples the inner left edge of each button in light mode.
+It permits eight channel levels for compression and rounding. Warning uses the rounded midpoint of both samples.
+Reject reused or exchanged colors. These samples describe button fills only.
+For each row, activate one button at a time. Capture the settled notice before five seconds.
+Compare the first-line symbol and its foreground with the matching theme color in the table.
+Reject a tinted square without the glyph, the wrong glyph or a symbol beside the second line.
+
+## Manual card and stack measurements
+
+Use both modes at the default 16 pixel root font size. Convert display pixels to logical pixels using the display scale.
+The [card source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/notification.rs#L405-L489) defines the inner spacing.
+The [stack source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/toast.rs#L366-L412) defines the offsets.
+The [motion defaults](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/toast.rs#L44-L55) set the gap and overlap.
+
+1. Open Default. Keep the pointer away. Wait for the 400 millisecond entry transition.
+2. Measure the outside border, excluding the shadow. Expect 382 by 50 logical pixels for one line.
+3. Check the one pixel border, 16 horizontal padding, 14 vertical padding and 20 pixel line height.
+4. Check a 17 pixel leading inset and a first-line center 25 pixels below the top edge.
+5. Dismiss the notice. Repeat with each placement button separately. Keep a different global placement.
+6. Check 16 pixels from the named side or bottom and 50 from the top for top placements.
+7. For center placements, align the other axis with the window center. Reject shifts over one logical pixel.
+8. Restore TopRight. Choose A then B quickly. Keep the pointer and keyboard focus outside the stack.
+9. B stays at the anchor. A starts 14 pixels lower and 9.55 pixels farther inward on each side.
+10. Hover the stack. Wait for motion to stop. Both cards become 382 pixels wide.
+11. Measure 14 clear pixels between B’s bottom border and A’s top border. Reject overlap or reversed order.
+12. Move away. Repeat with keyboard focus inside the stack. Expect the same expanded gap.
+13. Repeat at BottomRight. B stays 16 pixels above the bottom. A expands upward with the same gap.
+
+The driver infers the card origin from the leading icon or plain body. It checks the collapsed A and B offsets.
+Only a capture verifies the outside border, expanded gap, keyboard expansion, shadow and actual icon colors.

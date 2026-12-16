@@ -56,7 +56,7 @@ Run the case in the preview and detail where available. Record each result for L
 ## Named acceptance checks
 
 Use the [section measurements and image links](../checks/04-acceptance/visuals.md) for each row.
-Run the [16 gallery cases](../checks/04-acceptance/gallery.feature) in both modes.
+Run the [19 gallery examples](../checks/04-acceptance/gallery.feature) in both modes.
 
 - **Default.** Edit minutes with Up and Down. Type 14 in hours. Only this field updates the report.
 - **With seconds.** Type 45 or step from 00 to 01. Preserve the other four times.

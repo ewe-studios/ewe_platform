@@ -11,7 +11,7 @@ The original plan records approval on 15 December 2026. This revision awaits rev
 
 ## Test
 
-- Run the [26 scenarios and four size rows](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+- Run the [42 examples](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
 - Compare word order, symbols, progress arcs, joined edges, sizes and the final scroll position.
 - Reject repeated activation during Loading. Check that caret actions open no menu.
 - Compare the [three Kit images](../research/01-source.md#reference-images). Use the [measurements](../checks/04-acceptance/visuals.md). Record missing evidence separately.

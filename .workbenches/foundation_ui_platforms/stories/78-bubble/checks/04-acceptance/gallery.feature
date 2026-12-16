@@ -5,6 +5,7 @@ Feature: Bubble in the component gallery
     When I open Bubble
     Then seven examples show Primary, Secondary, Muted, Tinted, Outline, Destructive and Ghost in order
     And Incoming message aligns left and Outgoing message aligns right
+    And the centered column measures 680 pixels inside each 854 pixel frame at the reference width
 
   Scenario: Inspect both reaction examples
     Given Reactions is visible
@@ -47,7 +48,7 @@ Feature: Bubble in the component gallery
 
   Scenario: Click outside the popover
     Given the error details are open
-    When I click outside the popover
+    When I click the Popover heading outside the open details
     Then the details close and the message remains
 
   Scenario: Scroll to Rich content
@@ -83,7 +84,7 @@ Feature: Bubble in the component gallery
 
   Scenario: Activate the thumbs-up
     Given the Like this message control reads 👍 2
-    When I activate the thumbs-up
+    When I click the thumbs-up
     Then the count stays at 2 and the sparkle stays at 1
 
   Scenario: Click Open report
@@ -104,7 +105,7 @@ Feature: Bubble in the component gallery
   Scenario: Read the secondary bubble
     Given Rich content is visible
     When I read the secondary bubble
-    Then the following text wraps at the available width and stays aligned at the start
+    Then the following text wraps into three lines at the reference width and stays aligned at the start
       | A longer message wraps naturally within the bubble's available width, preserving the shared text scale, comfortable reading rhythm, and leading alignment. |
 
   Scenario: Compare the custom bubble
@@ -152,23 +153,56 @@ Feature: Bubble in the component gallery
   Scenario: Compare spacing within Group
     Given I read the four messages in Group
     When I compare the gaps between messages
-    Then the gap between pairs exceeds both gaps within pairs
+    Then each pair has an 8 pixel gap and the gap between pairs measures 20 pixels
     And the incoming pair shares a left edge and the outgoing pair shares a right edge
 
   Scenario: Focus Like this message
-    Given the thumbs-up shows 2 and the sparkle shows 1
-    When I move keyboard focus to Like this message
-    Then the counts stay at 2 and 1 without a selected reaction
+    Given Back to components has focus when Bubble opens
+    And Like this message is unselected with 👍 2 and the other reply shows ✨ 1
+    When I press Tab once
+    Then Like this message has visible keyboard focus
+    And the counts stay at 👍 2 and ✨ 1 without a selection change
+
+  Scenario: Focus Open report
+    Given Like this message has focus with 👍 2 and ✨ 1 unchanged
+    When I press Tab once
+    Then Open report has visible keyboard focus
+    And the documentation link sends no browser request
+
+  Scenario: Focus the collapsed review
+    Given Open report has focus and the review shows only the opening sentence
+    When I press Tab once
+    Then Show more has visible keyboard focus
+    And both extra sentences stay hidden
+
+  Scenario: Focus the read indicator
+    Given Show more has focus and the review is collapsed
+    When I press Tab once
+    Then the circled check on “The updated registry route is live.” has visible keyboard focus
+    And the review stays collapsed
+
+  Scenario: Focus the failure control
+    Given the circled check has focus and the failure popover is closed
+    When I press Tab once
+    Then Show error details has visible keyboard focus
+    And “The build command could not finish.” stays visible without the failure details
 
   Scenario: Press Space on Like this message
-    Given Like this message has keyboard focus
+    Given Like this message has keyboard focus after one Tab from Back to components
+    And the button is unselected with 👍 2 and the other reply shows ✨ 1
     When I press Space
-    Then both counts stay unchanged and the button stays unselected
+    Then the counts stay at 👍 2 and ✨ 1 and the button stays unselected
 
   Scenario: Read the reaction hint
     Given the outlined message has a thumbs-up
     When I hover over the thumbs-up
     Then the hint reads Like this message
+
+  Scenario: Leave the thumbs-up
+    Given the thumbs-up shows the hint Like this message
+    When I move the pointer onto “This bubble has reaction feedback.”
+    Then the hint disappears
+    And the counts stay at 👍 2 and ✨ 1 without a selection change
 
   Scenario: Leave the read indicator
     Given the read time appears over the circled check
@@ -180,8 +214,14 @@ Feature: Bubble in the component gallery
     When I hover over the circled information icon
     Then the hint reads Show error details
 
+  Scenario: Leave the failure control
+    Given the information icon shows the hint Show error details
+    When I move the pointer onto “The build command could not finish.”
+    Then the hint disappears
+    And the failure message stays visible with the popover closed
+
   Scenario: Compare the attachment with its caption
     Given Rich content shows a dark file tile
     When I inspect the file preview
-    Then a square precedes design-notes.pdf above 2.4 MB · PDF
+    Then a 40 pixel square precedes design-notes.pdf above 2.4 MB · PDF
     And the long paragraph appears below the file tile in a separate gray bubble

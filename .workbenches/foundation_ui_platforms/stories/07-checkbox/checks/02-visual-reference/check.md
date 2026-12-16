@@ -33,7 +33,6 @@ Use the gallery acceptance checks for these examples.
 - Disabled
 - Labels
 - Size controls
-- Reset
 
 ## Record the result
 

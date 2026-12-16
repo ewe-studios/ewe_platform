@@ -19,6 +19,9 @@ These Kit captures show the panel layout and visible states.
 
 ## Source details
 
+- [Theme defaults for text and corner radii](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/mod.rs#L805-L813)
+- [Accent row and clipped sample](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/color_picker_story.rs#L95-L134)
+
 - [Section and toolbar](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L391-L611)
 - [Control sizes](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/sizing.rs#L281-L320)
 - [Field caret](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/select.rs#L43-L68)

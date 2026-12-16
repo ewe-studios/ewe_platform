@@ -27,3 +27,6 @@ Use the [source evidence](../research/01-source.md).
 4. Reject extra items, repeated changes and changes in adjacent examples.
 5. Check Small to Large after moving to pages 6, 50, 1 and 4.
 6. Record [manual observations](../checks/04-acceptance/visuals.md#evidence-still-required) separately from automated results.
+
+Continue from Large to XSmall and back to Medium. Check all four heights and page values after each change.
+Follow the [edge sampling steps](../checks/04-acceptance/visuals.md#check-size-changes-and-selection-contrast) for active and disabled selections.

@@ -52,11 +52,20 @@ Feature: Empty in the component gallery
     Then the query clears and focus returns to Search projects…
     And Design system, Website and Mobile app return in order while Untitled project stays in Default
 
-  Scenario: Focus Search pages…
-    Given Custom content is visible
-    When I focus Search pages… and type guide
-    Then Search pages… contains guide and Search projects… still contains Archive
-    And Read the documentation requests https://gpui-kit.com/docs/getting-started
+  Scenario: Type guide in Search pages…
+    Given the empty Search pages… field has focus in Custom content
+    And Search projects… contains Archive
+    When I type guide
+    Then Search pages… contains guide
+    And Search projects… still contains Archive
+    And Need help? and Read the documentation remain below the page field
+
+  Scenario: Choose Read the documentation
+    Given Search pages… contains guide and Search projects… contains Archive
+    And Read the documentation follows Need help? below the page field
+    And no link request is pending
+    When I choose Read the documentation
+    Then the application requests https://gpui-kit.com/docs/getting-started exactly once
 
   Scenario: Read the constrained message
     Given the narrow panel is visible

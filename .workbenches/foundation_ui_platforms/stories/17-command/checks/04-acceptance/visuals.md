@@ -3,7 +3,7 @@
 ## Measurement key
 
 Both light captures measure 1141 × 1399 image pixels. Count from the top left, starting at zero.
-Ranges below include both endpoints. They describe visible ink or border pixels, not layout boxes.
+Ranges below include both endpoints. Height equals the bottom coordinate minus the top coordinate plus one. They describe visible ink or border pixels, not layout boxes.
 Compression can change edge shades. Compare at the same scale. Use the reference files, never an Explorer capture, as expected images.
 
 - [First view](../../../../design/explorer-review/reference/light/19-command.jpg) and [lower view](../../../../design/explorer-review/reference/light/19-command-page2.jpg) keep the same header.
@@ -15,6 +15,21 @@ Compression can change edge shades. Compare at the same scale. Use the reference
 - Successive frame starts lie 100 pixels below the preceding bottom border. Reject narrower frames, uneven margins and left-aligned examples.
 - Section headings start at x272. Descriptions start 23 pixels below their heading ink. Use the exact text below.
 - Reject missing, repeated, extra or reordered headings, descriptions, rows, icons and shortcuts. Reject clipped text or overlapping controls.
+
+### Frame measurements
+
+At x900 the horizontal borders give these inclusive image coordinates. A blank entry means the frame is outside that view.
+
+| Section | First view | Lower view | Height in image pixels |
+| --- | --- | --- | --- |
+| Inline | 203–560 | | 358 |
+| Dialog | 660–725 | 154–219 | 66 |
+| Quick actions | 825–973 | 319–467 | 149 |
+| Scrollable | 1073–1361 | 567–855 | 289 |
+| Variable-height rows | | 955–1164 | 210 |
+| Search panel | | 1264–1329 | 66 |
+
+The 100-pixel distance between successive borders leaves 99 clear pixels between the frames.
 
 ## Shared source rules
 
@@ -124,8 +139,8 @@ Reject mismatched columns, unsigned gains, stale results and clipped quotes.
 | hk | 700.HK | Tencent Holdings Ltd. | 412.60 | +0.87% |
 | hk | 9988.HK | Alibaba Group Holding Ltd. | 82.15 | -2.31% |
 | hk | 3690.HK | Meituan | 128.90 | +1.66% |
-| sh | 600519.SH | Kweichow Moutai Co., Ltd. | 1482.00 | -0.34% |
-| sz | 000858.SZ | Wuliangye Yibin Co., Ltd. | 142.77 | +0.19% |
+| 600519.sh, full company name, shared suffix | 600519.SH | Kweichow Moutai Co., Ltd. | 1482.00 | -0.34% |
+| 000858.sz, full company name, shared suffix | 000858.SZ | Wuliangye Yibin Co., Ltd. | 142.77 | +0.19% |
 
 While loading, hide both old rows and the empty message. For zzz, center a size-eight Search above “No stock found.”
 Use muted small text, a two-unit gap and six units of vertical padding. Reject a height change or confirmation.
@@ -148,3 +163,20 @@ The desktop cases can compare named bounds, text, image paths, selection and rel
 Review actual glyph shapes, font weight, border thickness, corner radii, highlights, muted shades and shortcut backgrounds visually.
 Check clipping, wrapping, spinner motion, focus treatment, unseen extra elements and the page scroll position in the full gallery.
 The tall test window measures inner scrolling. It cannot prove that the shorter page stays fixed.
+
+## Manual comparison for stock search
+
+1. Open the light Command gallery in Local mode at 1141 × 1399. Scroll to the lower view.
+2. Align the Search panel frame with y1264–1329. Check its outline and the centered button against the lower image.
+3. Open Search Stocks. Compare the five Popular rows with the table above.
+4. Type `600519.sh`. During the 400 millisecond delay, check the spinner and the blank list. Reject a premature empty message.
+5. Check one result for 600519.SH. Expect Kweichow Moutai Co., Ltd., 1482.00 and -0.34%.
+6. Close with Escape. Reopen and type `kweichow moutai co., ltd.` including the final period. Expect the same single result.
+7. Repeat with `000858.sz` and `wuliangye yibin co., ltd.` separately. Expect only 000858.SZ, Wuliangye Yibin Co., Ltd., 142.77 and +0.19%.
+8. Reopen and type `co., ltd.`. Expect 600519.SH above 000858.SZ. Reject Popular, extra rows and a reversed order.
+9. Compare -0.34% with the bearish style of -0.62%. Compare +0.19% with the bullish style of +1.24%.
+10. Check the muted company names below the symbols. Reject wrapping, clipped punctuation, missing signs and misaligned right edges.
+11. Repeat in signed Server mode. Record the mode, query, observed order, values and capture for each mismatch.
+
+The two Kit images show the closed trigger only. Use [Kit stock data](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/command_story.rs#L261-L272) for quote values.
+Use [stock rendering](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/command_story.rs#L550-L595) for alignment, type and color roles.

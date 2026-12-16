@@ -20,7 +20,10 @@ Record those steps as unverified.
 
 | Cases | Tests |
 | --- | --- |
-| 1, 2, 44, 83 | `opening_layout`, `navigation_icons_and_names`, `retry_patch_shows_the_old_and_new_lines_and_review`, `description_change` |
+| 83 | `page_title_and_description` |
+| 1, 2, 44 | `opening_labels`, `opening_layout`, `opening_patch_geometry`, `navigation_icons_and_names`, `retry_patch_shows_the_old_and_new_lines_and_review`, `description_change` |
+| 1, 48 | `search_prompt_returns_after_clear`, `empty_search_in_each_theme` and the [manual prompt comparison](visuals.md#search-before-input-and-after-clearing) |
+| 2, 3, 39 | `source_marker_colors`, `inline_review_geometry` and the [marker comparison](visuals.md#source-markers) and [review comparison](visuals.md#inline-review) |
 | 3, 4, 7, 29, 30, 32, 33 | `next_selects_the_delay_change`, `previous_returns_to_the_attempt_count`, `description_change`, `navigation_wraps_at_scroll_limits` |
 | 5, 6, 9 | `split_keeps_the_current_change`, `copying_selected_lines_omits_gutter_numbers`, `horizontal_scroll_and_mode_reset` |
 | 8, 38–42 | `resolve_and_reopen`, `warning_details`, `single_line_review`, `review_range` |

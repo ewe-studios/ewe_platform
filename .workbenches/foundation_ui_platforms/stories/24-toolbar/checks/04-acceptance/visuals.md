@@ -52,7 +52,9 @@ Read left to right.
 4. The outlined font trigger at (752,277,160,32) shows Inter with a grey ChevronDown near x 893.
    Leave 106 pixels from the trigger end to the bar edge.
 
-Separate these four blocks with thin grey lines at x 539, 623 and 743 from y 283 to 303.
+The frame spans y 251–334 inclusive. The bar spans y 268–317 inclusive.
+Three solid grey lines occupy x 539, 623 and 743 from y 283 through 302 inclusive.
+Each line measures 1 × 20 pixels. Kit uses the theme border colour for solid vertical separators.
 Leave eight pixels beside each line and four between adjacent formatting controls.
 Reject visible group names, a Bold status line, swapped icons, missing or extra commands, dividers or check marks.
 Reject unequal group spacing, shifted centres, resized fields, clipping, wrapping or overflow.
@@ -64,6 +66,7 @@ Reject unequal group spacing, shifted centres, resized fields, clipping, wrappin
 Mixed controls starts near (271,387). The smaller line at (271,410) reads “Select and Combobox inherit the same density while preserving their own popup behavior.”
 Match the regular grey type and left edge above.
 The frame at (271,434,854,84) and bar at (378,451,640,50) repeat the white fill and rounded light grey borders.
+The frame spans y 434–517 inclusive. The bar spans y 451–500 inclusive.
 Both start 183 pixels below their Default counterparts. Keep the same 107 and 17 pixel margins.
 Align controls on y 476. Use regular dark type for values and grey for empty fields.
 Leave eight pixels between adjacent rounded fields with thin grey borders.
@@ -76,6 +79,20 @@ Leave eight pixels between adjacent rounded fields with thin grey borders.
 
 Reject swapped widths, a displaced action pair, extra fields, missing icons, overlap, clipping, wrapping or overflow.
 Keep the page empty below this frame. Reject a third example.
+
+## Check the painted separators
+
+1. Open Toolbar in English with the light theme, Medium size and Disabled clear.
+2. Move the pointer outside both rows. Capture the rendered window in Local and in-process Server modes.
+3. Compare each capture at native scale with the [Kit image](../../../../design/explorer-review/reference/light/81-toolbar.jpg).
+4. Locate the Default bar. Count three uninterrupted vertical lines at horizontal offsets 161, 245 and 365 from its left edge.
+5. Inspect rows 15 through 34 relative to the bar top. Each line must contrast with both white neighbours.
+6. Compare the line colour with the outline. Reject white, transparent, dashed, clipped, covered or double lines.
+7. Inspect the gaps after Search, All markets, Order status and Refresh. Expect white space without vertical marks.
+8. Exclude the rounded field outlines. Reject even a partial divider in Mixed controls.
+
+The desktop check compares painted rectangles at the window scale with each named divider and the toolbar outline.
+It rejects additional one-by-twenty lines in either row. Inspect the final pixels for occlusion, fragments and other stroke sizes.
 
 ## Evidence still required
 

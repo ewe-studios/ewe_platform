@@ -11,7 +11,7 @@ Product work remains paused. These revisions await owner review.
 ## Test
 
 - Start with a fresh fixture and confirm the starting state.
-- Exercise the example in Local and in-process Server modes for all 29 cases.
+- Exercise the example in Local and in-process Server modes for all 34 examples.
 - Verify that React and Angular remain selected.
 - Record the input path and observed result. Keep the result pending until the check runs.
 

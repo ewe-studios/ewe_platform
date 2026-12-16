@@ -8,25 +8,66 @@ Feature: StatusBar in the component gallery
     And Ln 12, Col 34, a vertical separator, UTF-8 and Rust remain on the right
     And the center stays empty without toggle or reset commands
 
-  Scenario: Read its tooltip
-    Given Editor shows main and Ln 12, Col 34
-    When I hover over each command in turn
-    Then main shows Git branch
-    And Ln 12, Col 34 shows Go to Line/Column
-    And neither hover sends a notification
+  Scenario: Hover over main
+    Given Editor shows main beside Github without a hint or notification
+    When I hover over main
+    Then the hint reads Git branch
+    And main stays visible without a notification
+
+  Scenario: Hover over the line position
+    Given Editor shows Ln 12, Col 34 without a hint or notification
+    When I hover over Ln 12, Col 34
+    Then the hint reads Go to Line/Column
+    And Ln 12, Col 34 stays visible without a notification
 
   Scenario: Read its groups
-    Given the application status is visible
-    When I click each static status label
+    Given Application shows the status bar before any interaction
+    When I read the bar from left to right
     Then Check precedes Connected at the start
     And the progress ring precedes Syncing… between the pinned groups
     And All changes saved precedes Bell and 3 at the end
     And no notification appears
 
+  Scenario: Click Connected
+    Given Application shows Check beside Connected
+    And no notification is visible
+    When I click Connected
+    Then no notification appears
+    And Check stays beside Connected after the next redraw
+
+  Scenario: Click All changes saved
+    Given Application shows All changes saved before Bell and 3
+    And no notification is visible
+    When I click All changes saved
+    Then no notification appears
+    And All changes saved stays before Bell and 3 after the next redraw
+
+  Scenario: Click Syncing…
+    Given Application shows a 45 percent ring before Syncing…
+    And no notification is visible
+    When I click Syncing…
+    Then no notification appears
+    And the ring stays at 45 percent before Syncing… after the next redraw
+
+  Scenario: Click the Info count
+    Given Editor shows blue Info beside 2
+    And no notification is visible
+    When I click the Info count
+    Then no notification appears
+    And blue Info stays beside 2 after the next redraw
+
+  Scenario: Click the CircleCheck count
+    Given Editor shows green CircleCheck beside 0
+    And no notification is visible
+    When I click the CircleCheck count
+    Then no notification appears
+    And green CircleCheck stays beside 0 after the next redraw
+
   Scenario: Hover over the count
-    Given the notification action is visible
+    Given Application shows Bell beside 3 without a hint or notification
     When I hover over the count
     Then the hint reads 3 notifications
+    And the count stays at 3 without a notification
 
   Scenario: Compare the five rows
     Given the alignment examples are visible

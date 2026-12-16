@@ -14,7 +14,9 @@ The right edge clips the single line. Check the full value against the [English 
 Each section has a left-aligned medium heading above a smaller description.
 Both use muted gray on white. Each outer frame has a thin pale gray rounded outline.
 The straight vertical borders sample gray levels 225–226. Compression affects individual samples.
-The next frame starts 99 pixels below the previous frame's exclusive bottom.
+Each frame includes columns 271 through 1124. Its full width is 854 pixels.
+The right edge of the layout box is 1125. Reject even a one-pixel reduction at this viewport.
+The inclusive row ranges are 203–332, 432–561 and 661–726. Each gap contains 99 rows.
 Each control has 17 pixels above and below it inside the outer bounds.
 All three frames contain one centered control without a leading icon.
 The capture shows no open menu, selection report or extra example.
@@ -70,3 +72,24 @@ The simulated tests inspect named fallback controls. Compare the following separ
 - Check native checkmarks, disabled contrast, rendered icon artwork, search byte origin and absence of unnamed extra rows.
 - Trace each ordinary action once, including Search. Check that disabled input and dismissal dispatch nothing.
 - Check dark appearance and narrow windows separately. The Kit image set contains only the closed light view.
+
+## Verify keyboard focus with the macOS system menu
+
+Run this check in Local and signed Server modes on a Mac. Use a fresh NativeMenu view for each mode.
+Use the real system popup. The simulated host can only report named view nodes.
+The [Kit story](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/native_menu_story.rs#L130-L219) focuses the story before each popup.
+The [Mac implementation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/native_menu/macos.rs#L60-L110) dispatches the selection through the window.
+
+1. Trace the window focus handle and delivered menu actions in a debugger. Start with focus in gallery search.
+2. Right-click Builder API. Record the story focus handle immediately before the system popup opens.
+3. Use arrow keys to highlight Word Wrap. Check its initial mark. Press Escape.
+4. After dismissal, inspect the window focus before further input. Expect the same story handle and zero actions.
+5. Click Open Menu. Use arrow keys to highlight Word Wrap. Confirm the mark remains. Press Return.
+6. After dismissal, verify one Word Wrap action reaches the story. Confirm the recorded story handle has keyboard focus.
+7. Right-click Builder API. Confirm Word Wrap is clear. Press Escape. Confirm no additional action.
+8. Right-click Menu Items. Highlight Share, press Right Arrow, highlight Email and press Return.
+9. Verify one Email action and the same story focus handle after both menus close.
+10. Repeat Menu Items with Escape until both levels close. Verify no further action and the same focus handle.
+
+Reject focus left in the popup, search field or sidebar. Record each handle, action count and final check state.
+A closed popup alone cannot prove focus restoration. Leave this check pending without a native focus trace.

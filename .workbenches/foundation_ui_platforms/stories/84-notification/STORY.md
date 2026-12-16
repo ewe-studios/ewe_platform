@@ -34,8 +34,9 @@ I choose A Notification and B Notification in Keyed. I choose A Notification aga
 
 #### Activities
 
-1. I choose A Notification again.
-2. Set Max items to 1. Check that only A remains visible.
+1. Start with B newer than A and both notices visible.
+2. Choose A Notification once.
+3. Check that A moves to the front and B stays visible.
 
 ### Negative example
 
@@ -45,8 +46,8 @@ I open a persistent Lifecycle notice and a manual notice. Dismiss All removes on
 
 #### Activities
 
-1. Choose Click vs Close, then Show in Manual close.
-2. Choose Dismiss All twice.
+1. Start with the Click vs Close and manual notices visible.
+2. Choose Dismiss All once.
 3. Check that the Lifecycle notice remains alone.
 
 ## Entities and aggregates
@@ -55,7 +56,7 @@ The Notification example keeps the task key and its active notice together. The 
 
 ## End
 
-I see one notice for A and one for B. A becomes the newest notice. For the negative example, the task produces only one cancellation announcement.
+I see one notice for A and one for B. A becomes the newest notice. For the negative example, only the Lifecycle notice remains.
 
 ## Features and plans
 

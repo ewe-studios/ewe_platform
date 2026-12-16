@@ -28,7 +28,7 @@ Use the [Kit source](../../research/01-source.md) for layout rules at other size
 
 ## [Frame and pane headings](../../../../design/explorer-review/reference/light/27-editor-diff.jpg)
 
-- **Capture.** The thin gray frame spans x=271–1124 and y=188–1353. The continuous divider at x=697 splits the width equally.
+- **Capture.** The thin gray frame spans x=271–1124 and y=188–1353. The divider at x=697 runs the full height. The interior widths are 425 and 426 pixels after rounding.
   The footer begins at y=1370. The headings occupy the band above the rule at y=228.
   “Original · editor_preview.rs” starts near (284,204). “Modified · editor_preview.rs” starts near (710,204).
   Both use small regular muted gray text on white. Neither has an icon.
@@ -53,7 +53,7 @@ Use the [Kit source](../../research/01-source.md) for layout rules at other size
 
 - **Capture.** Gray numbers flank the divider near x=652 and x=736. The red minus centers near x=685 and the green plus near x=710.
   Tinted bands run from x=282 to the divider and from the divider to x=1113.
-  Their centers are y=427, 987, 1107 and 1247. Each band fills one 20-pixel row.
+  The bands occupy y=417–436, 977–996, 1097–1116 and 1237–1256 inclusive. Each band fills one 20-pixel row.
   Samples at (286,427) and (1095,427) give approximately `#fbe7e8` and `#e4f6e8`.
 - **Source.** Use danger and success backgrounds at 12 percent opacity and matching Minus and Plus icons.
   Only lines 10, 38, 44 and 51 receive them. Reject swapped signs, extra marks, partial bands or hidden numbers.
@@ -69,6 +69,32 @@ Use the [Kit source](../../research/01-source.md) for layout rules at other size
 - **Interaction.** Original has a left vertical track with Facing center and a right track with Both on left.
   Modified keeps its right track. Horizontal tracks stay below the text. Drag either thumb and compare row positions before release.
   Reject drift, coupled horizontal offsets or a moving gutter. Fold line 9 in either pane. Only its own body disappears.
+
+## [Inspect menu labels and painted details](../../../../design/explorer-review/reference/light/27-editor-diff.jpg)
+
+Use the light theme in Local and signed Server modes. Start at the top with Facing center selected.
+Compare the original image at native size. Use the relative positions at other widths.
+
+1. Open Options. Read “Gutter layout” once above “Both on left”. Try to focus the heading with the arrow keys.
+   The heading cannot select a layout. Check the separator between “Facing center” and “Icons before line numbers”.
+   Choose “Both on left”. Reopen Options. Only that layout carries the check. The heading stays above the choices.
+2. Close the menu and restore Facing center. Enlarge line 10 without changing the application scale.
+   The captured minus spans approximately x=681–688 at y=426–427. The plus spans x=706–713 at y=426–427.
+   Its vertical stroke spans y=423–430 at x=709–710. Check the same shapes on lines 38, 44 and 51.
+   The Minus drawing in `crates/assets/assets/icons/minus.svg` has one horizontal stroke.
+   The Plus drawing in `crates/assets/assets/icons/plus.svg` adds a centered vertical stroke.
+   Both use rounded ends and a stroke width of two units on a 24 by 24 canvas.
+   Reject a typed sign, fallback image, missing stroke, reversed color or duplicate marker.
+3. Inspect the spaces beside each changed value and the gutter on the same line.
+   Confirm one continuous pale red band under Original and one pale green band under Modified.
+   Check lines 9 and 11 for stray tints. Compare the four band positions above.
+   The paint check allows four units per color channel for compressed image samples.
+4. Read the red numbers 72 and 84 on line 10. Compare the dark blue spacing calls on lines 44 and 51.
+   Scroll line 38 horizontally until both quoted messages can be read. Check green string text against the unchanged strings on line 45.
+   The Kit adds a row background only. Reject an extra colored rectangle behind a changed word, digit or spacing call.
+   The desktop driver reads image keys, bounds, fallback state and solid rectangles. It cannot establish the final strokes or individual token colors.
+5. Toggle the icon order. Repeat steps 2–4 using the gutter table for the new positions.
+   Scroll until line 64 is visible. Check that lines below 51 have no change marks or colored bands.
 
 ## Evidence still required
 

@@ -54,6 +54,7 @@ Feature: Shell in the component gallery
     Given the feed is active
     When I choose Off
     Then both ticks, prices and volumes stay fixed and the detail reads “nothing is driving the board”
+    And the panel explains “No feed: hovering the script panel draws frames and runs no script.”
 
   Scenario: Choose Repaint only at 16 milliseconds
     Given the feed is off

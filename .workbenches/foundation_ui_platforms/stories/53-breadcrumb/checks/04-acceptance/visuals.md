@@ -43,3 +43,23 @@ The [section](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115
 - In right-to-left reading order, reject a Home label on the left or any right-pointing separator.
 
 Check the [interaction cases](gallery.feature) separately. The reference image cannot prove those outcomes.
+
+## Current location and link contrast
+
+Kit uses muted foreground text for earlier labels and normal foreground text for the last label.
+The link handler does not add a button frame. The [Kit component](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/breadcrumb.rs#L89-L122) applies these rules.
+
+I sample the [original image](../../../../design/explorer-review/reference/light/08-breadcrumb.jpg) in grayscale. Black is 0 and white is 255.
+The frame interior reads 255 at (378,226) and (378,382).
+The fifth percentile gives a dark ink sample for each label. Five percent of the pixels fall at or below that value.
+
+| Trail and image rows | Home | Documents | Projects | Current |
+| --- | --- | --- | --- | --- |
+| Default, 226–239 | 106 | 105 | 15 | Absent |
+| Interactive, 382–394 | 105 | 105 | 104 | 16 |
+
+The image shows strong emphasis on Projects in Default and Current in Interactive.
+Do not use these grayscale samples as fixed values for a dark theme.
+Compare each label with the background inside its own frame. Require higher contrast on the last label in each trail.
+Reject reversed emphasis, invisible earlier labels and individual borders or background fills around the links.
+Keep the outer border around each complete example.

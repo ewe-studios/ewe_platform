@@ -6,6 +6,17 @@ Feature: Collapsible in the component gallery
     Then Basic shows Order #4189 with Status, Shipped and a Toggle details tooltip
     And Row trigger, Bottom trigger, Settings, Row actions, Nested and Profile follow in order
 
+  Scenario: Read the page description in both themes
+    Given Collapsible shows "An interactive element that expands/collapses." above Basic in English
+    When I change the theme
+    Then "An interactive element that expands/collapses." stays above Basic
+
+  Scenario: Compare the initial frame geometry
+    Given I open Collapsible at the Kit reference width
+    When I measure the first five frames relative to Basic
+    Then their dimensions and offsets match the light image
+    And the status row, usage card, progress track, round trigger, settings and key groups match the recorded bounds
+
   Scenario: Choose Toggle details
     Given the order is closed
     When I choose Toggle details
@@ -67,7 +78,6 @@ Feature: Collapsible in the component gallery
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | An interactive element that expands/collapses. |
       | Basic | A trigger beside the title, with a summary that stays visible. |
       | Row trigger | The whole row is the trigger, as used by FAQ entries. |
       | Bottom trigger | The trigger sits on the bottom edge of the card it opens. |
@@ -121,6 +131,15 @@ Feature: Collapsible in the component gallery
     Given I closed and reopened components with ui closed
     When I expand ui
     Then button.rs, card.rs and dialog.rs appear indented under ui above login_form.rs
+
+  Scenario: Hover each nested row in both themes
+    Given components and ui are open in the light and dark examples
+    When I sweep the pointer across all seven rows to the Nested heading
+    Then only the row under the pointer has a rounded accent background
+    And the accent is #F5F5F5 in light mode and #262626 in dark mode
+    And each level indents the row, symbol and label by 12 pixels
+    And no row stays highlighted at the heading
+    And all seven rows retain their order and state
 
   Scenario: Collapse components
     Given components contains an expanded ui folder

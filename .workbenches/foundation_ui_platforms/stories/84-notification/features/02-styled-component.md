@@ -56,8 +56,8 @@ Keep the action beside the body. Reveal Close on hover at the upper trailing cor
 Feature: Distinguish plain and typed notices
   Rule: Only typed notices use a type symbol
     Scenario: Compare the two groups
-      Given Types and Title and description each show Info, Success, Warning and Error
-      When I activate each control separately
+      Given I have separate captures of each notice from Types and Title and description
+      When I compare the captures in Info, Success, Warning and Error order
       Then I see Info, CircleCheck, TriangleAlert and CircleX in that order for each group
       And only the second group adds titles
 

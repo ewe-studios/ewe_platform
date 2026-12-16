@@ -12,6 +12,6 @@ Drive the component through a headless test. Use an injected effect recorder for
 
 ## Implementation plan
 
-1. Use the [23 cases](../checks/04-acceptance/gallery.feature) and [visual criteria](../checks/04-acceptance/visuals.md).
+1. Use the [24 cases](../checks/04-acceptance/gallery.feature) and [visual criteria](../checks/04-acceptance/visuals.md).
 2. Keep raw digits separate. Reject punctuation in the suffix field. Preserve adjacent text during token deletion.
 3. Check each outcome in Local and signed Server modes. Record failures separately from visual observations.

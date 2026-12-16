@@ -28,11 +28,14 @@ Reject an extra toolbar, reversed sections, a left-aligned button, cropped descr
 [Kit upper section](../../../../design/explorer-review/reference/light/17-colorpicker.jpg)
 
 **Image.** “Theme Color” starts near (271, 204). Its description starts near (271, 227).
-The outer frame occupies (271, 251, 854, 277). The inner card occupies (478, 268, 440, 243).
+The outer frame occupies (271, 251, 854, 277), including rows 251 through 527. The inner card occupies (478, 268, 440, 243).
 Both side margins inside the frame measure about 207 pixels.
 “Accent color” starts near (495, 292). The help line starts near (495, 321).
 The square at (869, 295, 32, 32) aligns with the right edge of the result at (495, 354, 406, 140).
 The indigo paint spans approximately (496, 355, 404, 96).
+On row 355, the indigo pixels span x 502 through 894. On row 362, they span x 496 through 899.
+These measurements count pixels where the blue channel exceeds the red channel by more than 70.
+Use the narrowing at both ends to check the curve. Compression can shift the first colored pixel.
 The gray footer starts near y 451. Its label starts near x 508. Its value ends near x 888.
 
 **Source.** Put “Select a color and preview the resulting value.” below the medium-weight title.
@@ -53,7 +56,7 @@ Hover changes only the popup preview. Escape closes it. Selecting red-500 change
 [Kit lower section](../../../../design/explorer-review/reference/light/17-colorpicker.jpg)
 
 **Image.** “Color Select” starts near (271, 580). Its description starts near (271, 603).
-The frame occupies (271, 627, 854, 110). The fields occupy (478, 644, 440, 32) and (478, 688, 440, 32).
+The frame occupies (271, 627, 854, 110), including rows 627 through 736. The fields occupy (478, 644, 440, 32) and (478, 688, 440, 32).
 Both align with the card above. Their centers lie near y 660 and 704.
 The swatches start near x 489, the labels near x 513 and the caret centers near x 899.
 
@@ -84,6 +87,26 @@ Below a separator show stone, red, orange, yellow, green, cyan, blue, purple and
 Each row contains eleven shades from 950 down to 50. Reject compressed squares, missing shades and additional rows.
 Show a 20-pixel preview beside the hexadecimal input only when a preview exists.
 The HSLA tab replaces the palette with Hue, Saturation, Lightness and Alpha sliders in order.
+
+## Check the preview corners and accent alignment
+
+[Kit upper section](../../../../design/explorer-review/reference/light/17-colorpicker.jpg) · [Source dimensions](../../research/01-source.md#source-details)
+
+The default large radius is 8 logical pixels. The result uses this radius on all four corners.
+The sample uses it only on the top left and top right. Its lower corners are square.
+The clip rectangle starts one pixel inside each edge of the result.
+The driver reads the paint instructions. Inspect the final pixels for color outside the curves or a second layer behind them.
+
+1. Open ColorPicker at 1141 × 1399 in the light theme. Keep Medium selected.
+2. Magnify the sample without smoothing. Compare the two top corners with the rows measured above.
+3. Trace the one-pixel outline through both turns. Reject any square color patch across the outline or outside it.
+4. Follow the bottom of the fill at y 450. Expect a straight edge above the gray footer at y 451.
+5. Select red-500. Verify that the picker closes. Check both curves again. Reject residual indigo or gaps at the footer.
+6. Choose Large, Small, XSmall and Medium. Use the size table to check the square side at each step.
+7. Measure from the top of the label box to the bottom of the help box. Include the 4-pixel gap.
+8. Compare that midpoint with the square center. Allow half a logical pixel for rounding. Medium centers near y 311.
+9. Check that the right edge stays flush with the result. Reject alignment with either text line alone.
+10. Repeat in both delivery modes. Record each size and save a close view of any mismatch.
 
 ## Remaining visual checks
 

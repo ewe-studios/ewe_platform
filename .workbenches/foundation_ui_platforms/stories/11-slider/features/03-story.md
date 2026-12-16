@@ -54,7 +54,7 @@ Read 0.25×, 0.50×, 1.00×, 2.00× and 4.00× at equal intervals.
 | --- | --- |
 | Options | Check indicates Disabled when enabled. The slider tracks use round handles. Range has two handles. |
 | Default | Output volume starts at 75. Right selects 90. |
-| Range | Price range shows `$12..45` above one rail. |
+| Range | Show “Price range” beside `$12..45`. Name the group “Price range” before moving either thumb. |
 | Reverse | Storage remaining starts at 5 GB. Right selects 6 and leaves 4 GB. |
 | Duration | Duration (months) starts at 5. Label only even months from 0 through 12. |
 | Color temperature | Show 3600 K above a separate color strip and rail. |

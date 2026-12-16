@@ -93,6 +93,6 @@ Keep a capture for each layout. The source links identify examples only.
 ## Section measurements
 
 [Compare each section with the original Kit images](../checks/04-acceptance/visuals.md).
-Apply all 29 [gallery examples](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Apply all 30 [gallery examples](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
 Keep the greeting in story state. Confirm shows only “You have pressed confirm.”
 Run Action shows “You have clicked the TestAction.” after dismissal.

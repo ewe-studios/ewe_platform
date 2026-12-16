@@ -1,6 +1,6 @@
 # AlertDialog visual comparison
 
-[Default Light, 1141 × 1399 pixels](../../../../design/explorer-review/reference/light/04-alertdialog.jpg) · [36 scenarios](gallery.feature) · [Kit story](check.md)
+[Default Light, 1141 × 1399 pixels](../../../../design/explorer-review/reference/light/04-alertdialog.jpg) · [39 scenarios](gallery.feature) · [Kit story](check.md)
 
 The application programming interface (API) example opens a dialog from the window.
 “OK” is the confirmation label. Coordinates start at the upper left. Boxes give left, top, width and height.
@@ -14,7 +14,9 @@ The heading and description anchors below mark the top of visible letters, not l
 Each complete white frame starts at x 271 and measures 854 × 66. The top edges repeat every 165 pixels.
 The rounded gray outline is one pixel wide. Each button center lies near x 698, 33 pixels below its frame top.
 The first seven buttons have 17 pixels above and below them, including the frame border.
-The last visible frame starts at y 1358. The bottom bar covers the image from y 1370.
+The complete frames occupy these inclusive vertical ranges.
+203–268, 368–433, 533–598, 698–763, 863–928, 1028–1093 and 1193–1258.
+The Keyboard frame starts at y 1358. The image omits its button and the last two groups. The bottom bar covers the image from y 1370.
 Use no inferred image coordinates below that cut.
 
 ## Kit source rules for all ten sections
@@ -147,9 +149,36 @@ Reject shifted frames, uneven margins, clipped text, overlapping buttons or any 
 Reject a background action while a dialog is open. Reject success feedback after cancellation.
 The two joined sentences in Session Expired and Update Available follow the Rust line continuations.
 
-The simulated desktop extends the height to 2000 pixels. It allows two pixels of rounding for geometry.
-Check the original crop and scrolling separately. Inspect the dark theme and narrow windows separately.
-The image cannot establish lower trigger widths, open states, focus rings, animation or notification positions.
-The driver cannot prove font weight, glyph rasterization, exact stroke, background fill, corner radius, shadows or overlay opacity.
-It cannot count unnamed extra controls, duplicate callbacks or notifications, or inspect unsaved application data.
-Check those details separately. Record each difference and keep missing captures open.
+## Original viewport and painted surfaces
+
+Run the following checks in Local and signed Server modes. Use Default Light at normal scale.
+The scroll test uses 1141 × 1399 pixels. The other tests extend the height to 2000 pixels.
+Allow two pixels of rounding for geometric comparisons. The paint checks use the device scale.
+
+1. Open AlertDialog at the top. Compare the seven complete groups and the Keyboard fragment with the [image](../../../../design/explorer-review/reference/light/04-alertdialog.jpg).
+2. Scroll down over Discard Draft by 660 pixels. Keep the window size unchanged.
+3. Check that the last frame fits between the header and bottom bar. Click Close During Sync.
+4. Select Wait. Expect “Waiting...” and the same open Sync in progress dialog.
+5. Reopen the gallery. Capture the page before and after opening Discard Draft.
+6. Check the full viewport for a black overlay with opacity 13/255 (`#0000000D`). Keep the dialog above it.
+7. Inspect the footer away from buttons and rounded corners. Expect `#F5F5F5` with a single `#E5E5E5` top line one pixel high.
+8. Choose Cancel. Verify that the dimming disappears across the page and “Continuing to edit” appears once.
+9. Open Install Update. Inspect the same footer areas. Expect `#F5F5F5` without the top line.
+10. Compare both captures at actual size. Reject paint that covers controls or stops short of the intended area.
+
+These colors come from Kit `default-theme.json` and `default-colors.json`. The image shows no overlay.
+The driver checks painted rectangles. It cannot prove final layer order, antialiasing or unobstructed pixels.
+Compare the upper left and lower right background areas before and after opening. Both must dim uniformly.
+Zoom in on each footer edge. Reject any extra line, side border or gap in the top separator.
+
+## Remaining manual checks
+
+- Capture the lower groups and each open state in Kit. Compare the targets with these captures at the same size.
+- Compare the heading weight, letter shapes, icon strokes, corner rounding and surface shadow at actual size.
+- Tab through each prompt. Check that the focus ring stays visible and never moves behind the dialog.
+- Record opening and closing. Compare overlay timing and notification placement with the matching Kit recording.
+- Repeat at a narrow width and in dark mode. Check wrapping and scroll to the last action without horizontal clipping.
+- Count visible controls and notices against each section. Check the application action log for duplicate callbacks.
+- Cancel Discard Draft with an unsaved edit in the Base fixture. Check that the edit remains and no discard occurs.
+
+Record both captures, mode, window size and each difference. Keep missing evidence open.

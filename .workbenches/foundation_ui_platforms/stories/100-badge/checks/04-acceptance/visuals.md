@@ -53,3 +53,21 @@ Anchor each dot at the upper end corner. Anchor each symbol at the lower end cor
 6. Record the host, mode, viewport, selected size and actual capture separately. Keep the original Kit image unchanged.
 
 The supplied image covers the light theme at Medium. Use Kit source for other sizes. Do not claim a dark image comparison.
+
+## Light indicator paint
+
+Use the Kit component theme files `default-theme.json` and `default-colors.json`.
+The default light theme selects shade 600. Compare the paint before screenshot compression.
+
+| Color | Expected background | Indicators |
+| --- | --- | --- |
+| Red | `#dc2626` | Both Icon counts, both Count markers, Dot, nested 99+, sun and final dot |
+| Cyan | `#0891b2` | Both checks |
+| Yellow | `#ca8a04` | Both stars |
+| Blue | `#2563eb` | Color count |
+| Green | `#16a34a` | Color dot, nested 2, nested 3 and asterisk |
+
+Inspect all 17 backgrounds at XSmall, Small, Medium and Large.
+A matching rectangle behind the visible marker does not count.
+Reject a clipped marker or a foreground surface with different bounds or paint.
+Confirm the actual portrait and glyph pixels in the live window separately.

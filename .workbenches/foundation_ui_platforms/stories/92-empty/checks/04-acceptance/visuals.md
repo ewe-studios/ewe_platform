@@ -4,7 +4,11 @@
 
 Use [Kit light](../../../../design/explorer-review/reference/light/29-empty.jpg), 1141 by 1399 pixels.
 Measure from the top left. Coordinates below describe approximate image pixels. Each rectangle lists left, top, width and height.
-The rail ends at horizontal position 254. The content starts at 271 and ends at 1125.
+The rail ends at horizontal position 254. Frame columns run from 271 through 1124 inclusive.
+The outer horizontal borders occupy rows 203 and 524, 616 and 864, then 956 and 1245.
+The Avatar frame begins at row 1337. Its bottom edge lies outside this image.
+The Refresh arrow paints dark pixels in columns 662 through 675. The first dark letter starts at 686.
+These ink coordinates differ from the layout boxes because glyphs include blank margins.
 Empty starts near (271, 60). Its introduction starts near (271, 99) and reads “Compose empty states with icons, avatars, actions, and custom content.”
 A line separates the header at height 135. The footer starts at 1370.
 Only the first three examples and the Avatar introduction appear here. Later links identify the same page only.
@@ -128,3 +132,37 @@ Check the dashed pattern, background opacity, exact line breaks, portrait stacki
 Check both placeholders, the page clear affordance, link underline and complete absence of unexpected unnamed children.
 Inspect actual focus paint, overlay placement and animation. Check narrow wrapping and dark colors separately.
 No lower or dark Kit image establishes pixel coordinates for those states. Record these gaps with each comparison.
+
+
+## Check icon placement in both modes
+
+Use the [Kit story](../../research/01-source.md) at a root font size of 16 pixels.
+Read the spacing from the Kit [button](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/button/button.rs#L853-L875),
+[icon](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/icon.rs),
+[input](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/input/input.rs#L841-L845)
+and [sizing](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/sizing.rs) definitions.
+Measure from each container's left edge to the icon box. Measure the gap from that box to the text box.
+All dimensions below use layout pixels. Allow one pixel for rounding. Reject any part outside its container.
+
+| Container | Icon | Side | Left inset | Gap before text |
+| --- | --- | ---: | ---: | ---: |
+| Centered project row after Create project or Import sample | Folder | 16 | 0 | 8 |
+| Refresh | RotateCw | 16 | 11 | 8 |
+| Invite members… | Plus | 14 | 9 | 4 |
+| Search projects… and Search pages… | Search | 16 | 11 | 6 |
+| Each matching project row | Folder | 16 | 12 | 8 |
+
+1. Open Empty in light mode at 1141 by 1399 pixels. Compare Refresh with the original image at actual size.
+2. Check that the arrow turns clockwise. Reject a blank icon, a clipped stroke or a label touching the arrow.
+3. Choose Create project, then Reset example and Import sample. Inspect both centered Folder rows.
+4. Scroll to Avatar group. Verify three overlapping portraits. Check the small Plus inside Invite members… before the label.
+5. Scroll to Search. Clear Archive. Check the Search projects… placeholder and the visible focus ring.
+6. Check that each Folder stays inside its row. Leave eight pixels between adjacent rows.
+7. Type wEb. Verify one Folder beside Website. Type Archive after clearing. Verify no row icons remain.
+8. Inspect Search pages… before typing. Enter guide, then use the clear affordance. Confirm that Search pages… returns and Archive remains.
+9. Compare each painted icon with its source shape. Verify vertical centering and unclipped strokes at normal and narrow widths.
+10. Repeat in signed Server mode. Record each failed section, state and capture. Only Refresh has direct image evidence among these prefixes.
+
+The desktop checks read named layout boxes. Button labels use the `-label` suffix and editable text areas use `-text`.
+Project rows use `-row`. Missing boxes fail the check. These names describe the proposed test targets.
+The desktop bounds cannot establish glyph ink, the visible caret or placeholder paint. Use steps 1 through 10 for those checks.

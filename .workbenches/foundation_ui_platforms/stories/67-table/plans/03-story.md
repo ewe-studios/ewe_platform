@@ -19,7 +19,7 @@ Record the scenario evidence against [the feature](../features/03-story.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
 
-Run [all eleven examples](../checks/04-acceptance/gallery.feature) in local and in-process server modes.
+Run [all fifteen examples](../checks/04-acceptance/gallery.feature) in local and in-process server modes.
 Compare [each section](../checks/04-acceptance/visuals.md) at Medium before changing sizes.
 Check the selected menu item, spacing, fixed tag size and hover recovery.
 Reject obsolete style and reset controls. Keep the source width check separate from the capture comparison.

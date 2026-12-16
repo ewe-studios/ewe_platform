@@ -104,3 +104,35 @@ Inspect clipping, narrow wrapping, right-to-left arrows, dark colors, submenu st
 Compare absolute shell positions against the original image. The desktop checks use relative geometry and allow two pixels for rounding.
 Named rows cannot exclude unrelated unnamed paint. Check for stray text, unregistered icons and extra regions visually.
 A report cannot establish exact action counts or prove that no external deletion occurred.
+
+## Edge and clipping review
+
+The original image includes both border pixels in each range.
+At x 1000 the frame edges occur at y 203–268, 368–678 and 778–843.
+These ranges give heights of 66, 311 and 66 pixels.
+All frames extend from x 271 through 1124. The open menus have no reference capture.
+
+The [submenu attachment](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/menu/popup_menu.rs#L1634-L1663)
+uses a four-pixel window margin on the default backend.
+The [Kit placement tests](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/menu/popup_menu.rs#L2176-L2209)
+show a four-pixel gap between parent and child menus.
+In English, expect the child on the right when it fits. Otherwise expect it on the left.
+Align its first row with the opening row when vertical space permits.
+
+### Manual paint check
+
+Repeat these steps in Local and signed Server delivery. Use English and the light theme at 1141 × 1399 pixels.
+Geometry checks cannot detect an opaque layer over a label or a clipped glyph inside its measured box.
+
+1. Open Menu. Check that the report after Destructive Actions shows no placeholder or stale command.
+2. Right-click the center of the top dashed region. Open Settings, More, Even More and Deepest in order.
+3. Capture the window before selecting a leaf. Inspect all four child edges and both leaf labels at actual size.
+4. Check that the last submenu covers earlier overlapping panels. Reject any earlier text showing through either leaf.
+5. Check the Deepest arrow and the full ink of “Leaf 1” and “Leaf 2”. Reject cropped letters or borders.
+6. Select Leaf 2. Expect all menus to close and “You have clicked info: 2” to appear.
+7. Open Scrollable Menu (100 items). Move down to More 99. Keep the page and popup stationary.
+8. Check the focus highlight, baseline, final digit and arrow. Reject any clipping by the bottom or right edge.
+9. Open More 99. Check “Item 99 copy” above “Item 99 duplicate”. Neither row may disappear behind the scrolling panel.
+10. Select Item 99 duplicate. Expect all menus to close and “You have clicked info: 99” to appear.
+11. Repeat from step 2 near the first region’s right edge. Check each side change against the available space.
+12. Save each open-state capture with its mode and viewport. Record the failed edge or obscured text for each mismatch.

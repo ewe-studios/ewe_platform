@@ -7,10 +7,11 @@ The original approval dates from 15 December 2026. The owner pauses product work
 ## test plan
 
 1. Write all acceptance scenarios first. Give each case separate data.
-2. Prepare the first case. I move focus to the thumbs-up button with Tab.
+2. Start the Space case with Like this message focused after one Tab from Back to components.
 3. I press Space. Verify that the counts stay at 👍 2 and ✨ 1 without a selection change.
-4. Prepare the second case. The reaction starts unselected.
-5. I move focus to the reaction without activating it. Verify that the selection and count stay unchanged.
+4. Open a fresh Bubble page. Verify that Back to components has focus and Like this message is unselected.
+5. Press Tab once. Check focus on Like this message and both unchanged counts.
+6. Use the [focus cases](../checks/04-acceptance/check.md#keyboard-order) for the remaining buttons. Reject any intermediate stop.
 
 Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
 Use a fixture to own the host driver and reset each case. Keep host operations outside the scenario.
@@ -41,3 +42,10 @@ Record the host, inputs, observed results and action counts. Attach captures for
 Run the [writing check](../checks/01-coverage/check.md) separately.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Verification limits
+
+Run the focus-only case separately from Space. Compare both counts and selection before and after each action.
+Check each body between its caption and the next heading. Inspect the attachment after a real scroll.
+Use the [manual evidence list](../checks/04-acceptance/check.md#evidence-boundaries) for transient overlays and browser results.
+Keep the configured base action and reversible direction checks separate from the static gallery.

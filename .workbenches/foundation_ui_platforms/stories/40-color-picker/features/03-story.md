@@ -66,4 +66,6 @@ Run the case in the preview and detail where available. Record each result for L
 
 Start with indigo-500 (#6366F1) in the accent and first field. Leave the second field empty.
 Only the accent subscription updates Selected color. Keep all three values when the toolbar changes size.
-Exercise each of the fourteen [gallery cases](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Exercise each of the 23 [gallery cases](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+
+Check the page description separately from section text, reading order and frame measurements. See the [case mapping](../checks/04-acceptance/check.md).

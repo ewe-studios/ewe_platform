@@ -68,3 +68,16 @@ Feature: Avatar in the component gallery
     And the ellipsis circle has a four pixel gap after the fifth portrait
     And the two rows have a 20 pixel gap
     And no initials row, numeric overflow or Toggle overflow button appears inside Group
+
+  Scenario: Inspect the first settled Avatar view
+    Given I start a fresh gallery at Medium with the light theme
+    When I open Avatar without changing the theme or resizing the window
+    Then the first settled view shows the two Image portraits and both custom portraits
+    And all three upper and five lower Group positions show the original pictures
+    And no portrait position shows a blank circle, a loading fill or replacement text
+
+  Scenario: Compare the shadows on the two custom portraits
+    Given both custom portraits appear at Medium in the light theme
+    When I compare their lower edges
+    Then only Custom style has a soft shadow below the continuous three-pixel border
+    And the shadow fades to the white background without a hard second edge

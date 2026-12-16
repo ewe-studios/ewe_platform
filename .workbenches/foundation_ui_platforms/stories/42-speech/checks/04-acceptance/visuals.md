@@ -34,6 +34,12 @@ Center the white rounded field at (442, 373), size 512 × 32. Keep both thin lig
 Align the grey “Type or dictate” prompt near (453, 384). Center the faded Mic at (933, 389).
 Only the microphone is disabled. Both fields accept typing.
 
+## Inclusive pixel bounds
+
+At x 650, the custom card borders cross rows 203 and 268. Its field borders cross rows 220 and 251.
+At the same column, the system card borders cross rows 356 and 421. Its field borders cross rows 373 and 404.
+Count both border rows in each height. The card spans columns 271 through 1124. Its field spans columns 442 through 953.
+
 ## Source dimensions and state changes
 
 Use the Kit files under `crates/story/src`. These rules apply to each section.
@@ -47,7 +53,7 @@ During capture, check the 48 × 12 suffix waveform, then an extra-small button w
 Below the field show a full-width 24 pixel high liquid waveform, then small muted transcript text.
 Use `gap_2` between rows. Move the lower group down when the upper card grows.
 The Kit files `crates/component/src/speech/{button,waveform}.rs` define the heights and button states.
-The capture indicator uses a 20 pixel square. Hover or keyboard focus reveals Square. Stopping also uses Square.
+The capture indicator uses a 20 pixel square. Hover or keyboard focus reveals Square. While stopping, the loading spinner replaces Square. See `crates/component/src/button/button_icon.rs`.
 Hide both waves when capture ends. Clear the temporary line when the session ends. Restore Mic.
 Reject idle waves, stray transcript text, a hidden unavailable system button or changes to the other draft.
 
@@ -57,3 +63,24 @@ The image shows only idle light mode. Check font sizes and weights, exact ink an
 Check line clipping, duplicate unnamed items, bar movement, the liquid shape, keyboard focus and the stopping transition during interaction.
 Check audio sample delivery, device permission, failure notifications and successful system recognition with a controlled recognizer.
 The desktop clock alone cannot establish audio delivery. No dark or active capture supplies a pixel baseline.
+
+## Manual interaction checks
+
+Repeat in Local and signed Server modes. Open English Speech in light mode at the reference size.
+Use the English names from Kit `crates/component/locales/ui.yml`. Check the focus rule in `crates/base/src/button.rs`.
+
+1. Disable system recognition on the test host. Type “Plan” in the upper field and “Notes” in the lower field.
+2. Inspect each microphone with the platform accessibility inspector. Expect one enabled “Dictate” button and one disabled “Dictation unavailable” button.
+3. Hover each icon. Match each tooltip to its accessible name. Compare the lighter lower icon with the capture.
+4. Press Tab from the upper field. Expect focus on the upper microphone. Repeat from the lower field. Tab skips the lower microphone.
+5. Click the lower microphone. Both drafts stay unchanged. Reject any recording indicator, permission request or notification.
+6. Start the upper microphone with Enter. Expect “Stop dictation” and Square. Move focus and the pointer away. Expect moving bars.
+7. Supply 9600 mono samples at 16000 samples per second. Check “Speech input” below the liquid wave. Keep “Plan” in the field.
+8. With a controlled recognizer, delay final delivery. Stop capture. Expect a spinner, no waves and the temporary words until completion.
+9. Release the final result. Check one insertion at the caret, no temporary line and the restored “Dictate” button.
+10. Restart with “Plan” and “Notes”. Report “Microphone unavailable” during capture. Expect one “speech recognition failed: Microphone unavailable” notification.
+11. Check both original drafts. Reject inserted partial words or continuing capture.
+12. On a permitted macOS or Windows host, clear the lower field. Keep “Plan” above. Start the lower microphone.
+13. Say “Add notes” and stop. Expect “Add notes” only below. Check both idle icons and no remaining waves.
+
+Record missing host controls as unverified. A fast final result can hide the stopping frame. Use delayed delivery to verify it.

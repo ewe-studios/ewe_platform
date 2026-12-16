@@ -10,7 +10,7 @@ Read the text below 还没有共享文件. Read Minimal.
 
 ## Scope
 
-Use the [18 gallery cases](../checks/04-acceptance/gallery.feature) for exact text and actions.
+Use the [19 gallery cases](../checks/04-acceptance/gallery.feature) for exact text and actions.
 
 ## Laws
 

@@ -76,8 +76,24 @@ It changes arrows, custom buttons and page buttons. Keep each position when the 
 ## Evidence limits
 
 Run both modes. Compare each section with its capture and the source separately.
-The simulated driver checks named geometry at the default size, icon source names, text, selected pages and input results.
+The simulated driver checks named geometry at all four sizes, icon source names, text, selected pages and input results.
 Inspect actual glyph paths, paint colors, border thickness, corner radius, font weight, text size and disabled contrast visually.
 Inspect rail and header placement, group margins, offscreen clipping, extra unnamed controls and transition frames separately.
-Check size-menu changes and the Vertical arrow clipping in a running view.
+Check menu paint and Vertical arrow clipping in a running view.
 The captures do not show a dark theme, intermediate actions or the full Multiple items and Controlled groups.
+
+## Button sizes from source
+
+[Kit button styles](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/button/button.rs#L741-L766) use a four-pixel spacing step at the reference scale.
+Only Medium appears in the captures. These other values come from the source.
+
+| Size | Arrow square | Back and Forward height | Horizontal padding per side | Page height and minimum width |
+| --- | --- | --- | --- | --- |
+| XSmall | 20 | 20 | 4 | 20 |
+| Small | 24 | 24 | 8 | 24 |
+| Medium | 32 | 32 | 10 | 32 |
+| Large | 32 | 32 | 12 | 32 |
+
+All values use pixels. Keep the eight-pixel page gaps and 16-pixel arrow offsets.
+Large and Medium share a height. Inspect the custom button padding separately.
+The Controlled commands keep their default size. The slide dimensions and selected numbers stay fixed.

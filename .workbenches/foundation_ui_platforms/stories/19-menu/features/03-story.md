@@ -10,7 +10,7 @@ The Kit gallery registers [MenuStory](https://github.com/longbridge/gpui-kit/blo
 
 ## Scenarios
 
-Run all [25 scenarios](../checks/04-acceptance/gallery.feature). This example shows the final case.
+Run all [29 scenarios](../checks/04-acceptance/gallery.feature). This example shows the final case.
 
 
 ```gherkin

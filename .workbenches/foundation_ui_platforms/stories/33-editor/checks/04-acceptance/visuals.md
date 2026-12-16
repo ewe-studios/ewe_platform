@@ -4,7 +4,8 @@
 
 ## Measurement method
 
-Use the unscaled 1141 × 1399 image. Coordinates start at the upper left. Values below approximate visible edges in image pixels.
+Use the unscaled 1141 × 1399 image. Coordinates start at the upper left. Count both endpoints for image pixels.
+Desktop bounds exclude the right and bottom edges. For example, the last painted row is 1353 and the bottom bound is 1354.
 The image shows Code only. Other sections use [Kit source dimensions](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_story.rs#L358-L514).
 A source pixel describes a layout request. The available width can change the result.
 For each mode, record the measured bounds and a capture for each state. Compare at the same size before testing overflow.
@@ -35,8 +36,8 @@ For each mode, record the measured bounds and a capture for each state. Compare 
 
 [Light image, numbered editor](../../../../design/explorer-review/reference/light/28-editor.jpg) · [Full source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_preview.rs)
 
-- Image pixels. The thin rounded gray border spans (271, 200) to (1125, 1354). Leave about 16 pixels above the footer.
-- The active pale row spans x 272–1114 and y 209–229. The first number is dark. Other numbers are muted gray.
+- Image pixels. The thin rounded gray border spans (271, 200) to (1124, 1353). Leave about 16 pixels above the footer.
+- The active pale row spans x 272–1113 and y 209–228. The first number is dark. Other numbers are muted gray.
 - Right align numbers near x 302. Start monospace text at x 325. Advance rows by 20 pixels and indentation guides by about 31 pixels.
 - Use faint vertical guides, blue keywords, purple types, red numbers and green strings. Keep punctuation dark.
 - The second import wraps before `v_flex` at x 325. Give the continuation no number. Preserve blank lines.
@@ -93,3 +94,51 @@ The desktop checks cannot establish these details from named bounds and draft va
 - Decoration font treatments, range edges, gutter spacing, icon identities and positions, tint opacity and scrollbar marks after edits.
 - Completion hint geometry, popup clipping, exact emphasized spans, selected row colors and any unexpected word outside the six Kit candidates.
 - Dark appearance and all non-Code captures. Record new evidence separately from the single light Kit image.
+
+## Manual regression steps for folding and syntax
+
+Run these steps in Local and signed Server modes. Use English and the light theme at 1141 × 1399.
+Save a capture before folding, while folded and after reopening. Include the gutter, caret and next function in each capture.
+
+1. Open Editor and choose Code. Compare the complete text with [the Code document](gallery.feature).
+2. Check blue `pub`, purple `ProjectOverview`, red `72.` and green `"Everything is moving on schedule."` on lines 4, 10 and 38.
+3. Append ` // ready` after the closing brace on line 10. Check that only the comment gets the comment color.
+4. Undo the comment. Place the caret between `new` and `(` on line 9.
+5. Hover over the number gutter. Check for a 14-pixel ChevronDown beside line 9. Click it once.
+6. Check the selected ChevronRight beside line 9. Move the pointer away. The collapsed control stays visible.
+7. Check that line 9 retains its header. Reject visible rows 10 and 11 or a second copy of the body.
+8. Check blank line 12 immediately below line 9. The next function starts on line 13 with `fn metric`.
+9. Click ChevronRight once. Check ChevronDown and the restored numbers 9, 10, 11, 12 and 13 in sequence.
+10. Check eight spaces before `Self { progress: 72. }` on line 10 and four before `}` on line 11.
+11. Without moving the caret, type x. Only `new()` changes to `newx()`. Undo and compare all 64 lines again.
+
+[Kit fold button](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/input/input.rs#L723-L737) defines the glyphs and size.
+[Kit gutter handling](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/input/base/element.rs#L2412-L2467) handles the click.
+The desktop driver checks the fold command, range, retained draft, next action and subsequent typing through Options.
+This command does not prove gutter input or hidden rows. Token roles do not prove painted colors.
+
+## Manual regression steps for tracked marks
+
+1. Open Decorations in each mode. Compare all 12 lines with [the decoration document](gallery.feature).
+2. Capture the gutter, text and scrollbar together. Check the initial rows below.
+3. Place the caret before the D in Decoration styles. Press Enter once. Check that line 1 is blank.
+4. Capture the same area again. Compare every mark with the shifted column below. Reject duplicate marks at old positions.
+5. If the scrollbar hides, reduce the window height until the document scrolls. Scroll to expose the track and each marked row.
+6. Undo the newline. All marks return to their initial rows. Insert a newline immediately before Added: on line 10.
+7. Only the last three icons and their associated tints move down. Earlier ranges and scrollbar marks stay at their original lines.
+8. Delete exactly `Added:` on row 11. Reject a remaining plus or tint. Minus and StarFill stay on rows 12 and 13.
+
+| Initial row | Shifted row | Expected appearance after inserting the first blank line |
+| --- | --- | --- |
+| 1 | 2 | Bold danger heading on the warning background at 20 percent opacity |
+| 2 | 3 | Only Color uses bold italic success text |
+| 3 | 4 | Italic in italic information text, modified gutter strip and matching scrollbar mark |
+| 4 | 5 | Underline with a two-pixel warning wave, created gutter strip and matching scrollbar mark |
+| 6 | 7 | Deletion at line start in both margins. Fill covers only “marks a tracked range.” |
+| 8 | 9 | Frame surrounds only “outlines a tracked range.” |
+| 10 | 11 | Success Plus centered beside Added: with a 12 percent success tint |
+| 11 | 12 | Danger Minus centered beside Removed: with a 12 percent danger tint |
+| 12 | 13 | Information StarFill centered beside Bookmark: with no row tint |
+
+Check the three scrollbar marks in the left lane at 60 percent opacity. Reject literal text signs in place of icons.
+The driver checks the shifted text and undo. Record icon shape, alignment, colors, range edges and scrollbar evidence separately.

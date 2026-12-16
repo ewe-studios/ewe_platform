@@ -6,7 +6,7 @@ Kit registers `BubbleStory` for this component. Compare all ten examples with th
 
 ## Actions
 
-I move focus to the thumbs-up button with Tab. I press Space. Check that the reaction stays at 👍 2.
+I move focus to the thumbs-up button with Tab. I press Space. Check that the counts stay at 👍 2 and ✨ 1 without a selection change.
 
 ## Scope
 
@@ -14,27 +14,30 @@ The gallery connects the example to user input. It leaves the application data u
 
 ## Laws
 
-- L1. I press Space. The reaction stays at 👍 2.
+- L1. I press Space. The counts stay at 👍 2 and ✨ 1 without a selection change.
 - L2. When I move focus to the reaction without activating it, the selection and count stay unchanged.
 
 ## Invariants
 
-- I1. The reaction count stays at two.
+- I1. The counts stay at two and one without a selection change.
 
 ## Scenarios
 
 ```gherkin
 Feature: Bubble — Gallery acceptance
-  Rule: The reaction count stays at two
+  Rule: The counts stay at two and one without a selection change
     Scenario: React to a single reply
-      Given I move focus to the thumbs-up button with Tab
+      Given Like this message has focus after one Tab from Back to components
+      And the unselected button shows 👍 2 and the other reply shows ✨ 1
       When I press Space
-      Then the reaction stays at 👍 2
+      Then the counts stay at 👍 2 and ✨ 1 without a selection change
 
     Scenario: The reaction starts unselected
-      Given the reaction starts unselected
-      When I move focus to the reaction without activating it
-      Then the selection and count stay unchanged
+      Given Back to components has focus when Bubble opens
+      And the unselected button shows 👍 2 and the other reply shows ✨ 1
+      When I press Tab once
+      Then Like this message has visible keyboard focus
+      And the counts stay at 👍 2 and ✨ 1 without a selection change
 ```
 
 ## Kit sections and images

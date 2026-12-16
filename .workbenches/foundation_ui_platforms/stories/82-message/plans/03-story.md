@@ -23,7 +23,7 @@ Record each input, visible result and difference. Repeat with one incorrect obse
 
 [Kit layout and comparison limits](../checks/04-acceptance/visuals.md)
 
-Run ten independent examples in each delivery mode. Verify all nine sections in order.
+Run 17 independent examples in each delivery mode. Verify all nine sections in order.
 Use the Kit image coordinates only at the reference size. Compare relative layout at other sizes.
 Keep all six buttons focusable. Activation leaves the response, file, clipboard and reaction count unchanged.
 Reject a misplaced footer, a swapped icon and a second visible action for the same command.

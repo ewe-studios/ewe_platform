@@ -46,9 +46,21 @@ Apply these measurements to every row below unless the row gives an exception.
 [first]: ../../../../design/explorer-review/reference/light/60-select.jpg
 [second]: ../../../../design/explorer-review/reference/light/60-select-page2.jpg
 
-On [page two][second], CN starts near x 572, ChevronDown centers near x 680, Your starts near x 717 and Send near x 785.
+On [page two][second], the phone group spans x 558–837 and y 960–1009, including the border.
+The table gives inclusive bounds for visible marks with grayscale values below 205 on a scale of 0–255.
+These measurements exclude the empty space inside each control. They do not measure hit areas.
+
+| Visible mark | Horizontal pixels | Vertical pixels |
+| --- | --- | --- |
+| CN | 573–590 | 979–990 |
+| ChevronDown | 675–684 | 982–987 |
+| Your | 717–745 | 980–989 |
+| Send | 786–817 | 979–989 |
+
+
 The prompt clips to available space. Reject overlap with Send, a second outline or calling codes.
-Values starts near x 621. The five lines begin near y 1142, 1180, 1218, 1256 and 1294.
+The five Values lines start at x 621–622. Their first dark pixels occur at y 1141, 1179, 1217, 1256 and 1293.
+The text boxes repeat at 38-pixel intervals. Letter shapes account for small differences in visible ink.
 
 1. `Country: Some("AR")`
 2. `fruit: None`
@@ -73,6 +85,28 @@ These are logical units. A rem equals the root font size. The captures show clos
 - The size menu offers XSmall, Small, Medium and Large in order. Mark only the active size.
 - [Kit input sizing](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/sizing.rs) uses h_5, h_6, h_8 and h_11 respectively.
   At a 16-pixel root, the fields measure 20, 24, 32 and 44 logical pixels high.
+
+## Check the two empty prompts
+
+Repeat these steps on the Mac in Local and signed Server modes.
+Use Default Light, Medium and the same 1141 × 1399 capture size.
+Read each prompt on its own input. A selected value or a Values line cannot establish the prompt.
+
+1. Open Search and clear on [page one][first]. Leave the country query empty.
+2. Check the muted prompt `Search…` before typing. Use one ellipsis character. Reject three periods or a blank query without a prompt.
+3. Type `j`. Check that only the typed letter occupies the query. Press Backspace once.
+4. Check that `Search…` returns. Dismiss the popup without choosing a country.
+5. Scroll to Custom appearance on [page two][second]. Focus the empty input between CN and Send.
+6. Compare the visible prefix `Your` with the measured marks above. Check the full input property `Your phone number`.
+7. Type `123456`. Reject a prompt drawn through the digits. Press Backspace six times and move focus away.
+8. Check that the muted prefix returns in the same place. Reject overlap, wrapping, stale digits or a displaced Send button.
+9. Save the empty, filled and cleared views for each field. Record the mode and any difference.
+
+[Kit line 110](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/select_story.rs#L110) supplies the full phone prompt.
+[Kit line 229](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/select_story.rs#L229) supplies the country query prompt.
+The first image does not expose the open query. The second shows only part of the phone prompt.
+The simulated tests read the initial placeholder and the live draft before and after input.
+Inspect the painted prompt after clearing manually. The host does not expose its painted glyphs through the draft.
 
 ## Checks that still need direct observation
 

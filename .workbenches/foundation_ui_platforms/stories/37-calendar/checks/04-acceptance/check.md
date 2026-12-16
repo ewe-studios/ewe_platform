@@ -10,7 +10,9 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 
 ## Verification
 
-Use the [measured section checks](visuals.md). Run all 24 cases in Local and signed in-process Server modes.
+Use the [measured section checks](visuals.md). Run all 39 cases in Local and signed in-process Server modes.
+Each case starts with a fresh gallery. Only `page_description` compares the page description text.
+The order check measures its lower edge. Grid measurements and icon checks run separately.
 Read the [executable cases](../../../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/calendar/spec.rs).
 Record failures separately for each mode. The previous February 2028 sample includes a fourth example and cannot establish these results.
 
@@ -34,9 +36,24 @@ Record failures separately for each mode. The previous February 2028 sample incl
 | Open the year heading | `show_twenty_years` |
 | Choose 2028 | `choose_year_2028` |
 | Inspect the final week | `inspect_final_week` |
+| Read the Calendar page description | `page_description` |
+| Compare section order and alignment | `section_order_and_alignment` |
+| Measure Single month | `single_month_geometry` |
+| Measure Multiple months | `multiple_months_geometry` |
+| Measure Disabled dates | `disabled_dates_geometry` |
+| Compare navigation icons | `navigation_icons_and_placement` |
+| Exclude extra Calendar controls | `exclude_extra_controls` |
 | Compare the visible headings and descriptions | `headings_and_descriptions` |
 | Check all three initial grids | `today_without_selection` |
 | Move right one day | `right_moves_without_selection` |
 | Move down one week | `down_moves_one_week` |
 | Move up one week | `up_returns_one_week` |
 | Press Space on December 15 | `space_selects_only_single` |
+| Check unselected today in light mode | `unselected_today_in_light` |
+| Select today in light mode | `selected_today_in_light` |
+| Select yesterday in light mode | `adjacent_selection_in_light` |
+| Check disabled today in light mode | `disabled_today_in_light` |
+| Check unselected today in dark mode | `unselected_today_in_dark` |
+| Select today in dark mode | `selected_today_in_dark` |
+| Select yesterday in dark mode | `adjacent_selection_in_dark` |
+| Check disabled today in dark mode | `disabled_today_in_dark` |

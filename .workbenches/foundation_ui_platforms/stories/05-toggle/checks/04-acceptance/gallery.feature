@@ -86,11 +86,13 @@ Feature: Toggle in the component gallery
     Given Ghost and Outline are clear
     When I press Bell in Ghost
     Then only the Ghost bell gains a pressed state and Outline stays clear
+    And Ghost Bell has the Preview fill without a border
 
   Scenario: Press Inbox in Outline
     Given Ghost Bell is pressed
     When I press Inbox in Outline
     Then Outline Inbox and Ghost Bell are both pressed
+    And both have the Preview fill and only Outline Inbox has an outline among those two
 
   Scenario: Select the first density
     Given Week is selected and the density choices read Compact, Comfortable and Spacious with none selected
@@ -101,3 +103,4 @@ Feature: Toggle in the component gallery
     Given Compact and Week are selected
     When I choose Compact again
     Then no density is selected and Week stays selected
+    And Star and both Bell, Inbox and Check rows retain their icons, borders and pressed states

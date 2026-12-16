@@ -30,13 +30,17 @@ Feature: Editor in the component gallery
 
   Scenario: Fold the function
     Given the new function spans lines 9 through 11
-    When I fold the function
-    Then the progress assignment disappears under line 9 and the following source keeps its original numbering
+    And the caret follows new before the opening parenthesis
+    When I click the downward chevron beside line 9
+    Then the progress assignment disappears under line 9 and the next visible numbers are 12 and 13
+    And the right chevron replaces the downward chevron without changing the source
 
   Scenario: Expand the function
     Given the new function is folded at line 9
-    When I expand the function
+    And the caret follows new before the opening parenthesis
+    When I click the right chevron beside line 9
     Then line 10 returns with its original indentation and progress value 72 followed by the closing brace on line 11
+    And typing x changes only new() to newx() and undo restores the complete original source
 
   Scenario: Choose Decorations
     Given the code contains an unsaved edit

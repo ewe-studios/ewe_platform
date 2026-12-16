@@ -66,6 +66,6 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 ## Full comparison
 
 Use the [measured layout and state checks](../checks/04-acceptance/visuals.md).
-Run all 25 [gallery scenarios](../checks/04-acceptance/gallery.feature) with fresh Local and signed Server fixtures.
+Run all 26 [gallery scenarios](../checks/04-acceptance/gallery.feature) with fresh Local and signed Server fixtures.
 Verify the title, description, toolbar and Last action before the three examples.
 Reject the old Search submenu, More commands and Reset example.

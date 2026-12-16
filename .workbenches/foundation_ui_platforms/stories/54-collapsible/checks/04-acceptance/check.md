@@ -7,9 +7,20 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 - [View 1](../../../../design/explorer-review/reference/light/16-collapsible.jpg)
 
 [Visual comparisons](visuals.md) cover the five photographed sections and two source-only sections.
-Run all 25 scenarios on a fresh local desktop and a fresh in-process server desktop.
+Run all 28 scenarios on a fresh local desktop and a fresh in-process server desktop.
 The executable cases (`backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/collapsible/spec.rs`) follow gallery.feature in order.
-After registration, run the desktop_headless test target with the collapsible filter. Expect 50 passing cases.
+After registration, run the desktop_headless test target with the collapsible filter. Expect 56 passing cases.
+The first three cases separate the opening state, page description and frame measurements.
+
+| Scenario | Method |
+| --- | --- |
+| Hover each nested row in both themes | `hover_nested_rows` |
+| Open Collapsible | `open_collapsible` |
+| Read the page description in both themes | `page_description` |
+| Compare the initial frame geometry | `initial_frame_geometry` |
+| Compare the visible headings and descriptions | `headings_and_descriptions` |
+
+Only `page_description` compares the page caption. The other cases continue when that caption differs.
 Record failures by mode and scenario. Check the manual items separately before reporting visual agreement.
 
 The desktop driver (`backends/foundation_ui/examples/component_explorer/tests/infra/simulated_collapsible.rs`) uses proposed names with the collapsible- prefix.

@@ -141,3 +141,39 @@ Feature: Command in the component gallery
     Given the general command dialog opens
     When I read its empty query
     Then the placeholder reads Type a command or search... and the counter reads “6 matches”
+
+  Scenario: Search for 600519.SH
+    Given Search Stocks is open with an empty field
+    When I search for "600519.sh" and the results arrive
+    Then I see only these quotes in order without a Popular heading
+      | Symbol | Company | Price | Change |
+      | 600519.SH | Kweichow Moutai Co., Ltd. | 1482.00 | -0.34% |
+
+  Scenario: Search for Kweichow Moutai by company
+    Given Search Stocks is open with an empty field
+    When I search for "kweichow moutai co., ltd." and the results arrive
+    Then I see only these quotes in order without a Popular heading
+      | Symbol | Company | Price | Change |
+      | 600519.SH | Kweichow Moutai Co., Ltd. | 1482.00 | -0.34% |
+
+  Scenario: Search for 000858.SZ
+    Given Search Stocks is open with an empty field
+    When I search for "000858.sz" and the results arrive
+    Then I see only these quotes in order without a Popular heading
+      | Symbol | Company | Price | Change |
+      | 000858.SZ | Wuliangye Yibin Co., Ltd. | 142.77 | +0.19% |
+
+  Scenario: Search for Wuliangye Yibin by company
+    Given Search Stocks is open with an empty field
+    When I search for "wuliangye yibin co., ltd." and the results arrive
+    Then I see only these quotes in order without a Popular heading
+      | Symbol | Company | Price | Change |
+      | 000858.SZ | Wuliangye Yibin Co., Ltd. | 142.77 | +0.19% |
+
+  Scenario: Search for the shared company suffix
+    Given Search Stocks is open with an empty field
+    When I search for "co., ltd." and the results arrive
+    Then I see only these quotes in order without a Popular heading
+      | Symbol | Company | Price | Change |
+      | 600519.SH | Kweichow Moutai Co., Ltd. | 1482.00 | -0.34% |
+      | 000858.SZ | Wuliangye Yibin Co., Ltd. | 142.77 | +0.19% |

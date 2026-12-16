@@ -14,7 +14,7 @@ Reject extra orientation or reset controls.
 
 Apply these checks to each section below.
 Regular gray headings start at x 271, about 28 pixels above each frame.
-White frames span x 271 to 1125 with a thin light gray border and rounded corners.
+White frames span x 271 to 1124 with a thin light gray border and rounded corners.
 Leave about 40 pixels between each frame bottom and the next heading.
 Center the contents horizontally with about 17 pixels above the circles.
 Use dark regular captions and descriptions, smaller than the headings.
@@ -30,7 +30,7 @@ Compare the four frames at the reference viewport. Use relative alignment at oth
 
 [Kit at y 192](../../../../design/explorer-review/reference/light/72-stepper.jpg)
 
-The frame spans y 220 to 305. Centers lie at x 470, 688 and 907 on y 249.
+The frame spans y 220 to 304. Centers lie at x 470, 688 and 907 on y 249.
 Show 1, 2 and 3 above Step 1, Step 2 and Step 3.
 Align caption starts with circle left edges near y 272. Only the last circle is pale.
 Select Step 3. All circles and both lines turn dark. Keep all numbers.
@@ -39,7 +39,7 @@ Select Step 3. All circles and both lines turn dark. Keep all numbers.
 
 [Kit at y 345](../../../../design/explorer-review/reference/light/72-stepper.jpg)
 
-The frame spans y 373 to 458. Centers lie at x 470, 617, 765 and 912 on y 402.
+The frame spans y 373 to 457. Centers lie at x 470, 617, 765 and 912 on y 402.
 Pair Calendar with Order Details, Inbox with Shipping, Frame with Preview and Info with Finish.
 Use thin line icons inside circles. Reject emoji in captions.
 Align captions with circle left edges near y 425. Only Calendar starts dark.
@@ -49,7 +49,7 @@ Choose Shipping. Calendar and Inbox share the dark fill. The first line turns da
 
 [Kit at y 498](../../../../design/explorer-review/reference/light/72-stepper.jpg)
 
-The frame spans y 526 to 840. Centers lie near x 622 at y 555, 633, 711 and 789.
+The frame spans y 526 to 839. Centers lie near x 622 at y 555, 633, 711 and 789.
 Show Building2, Asterisk, Folder and CircleCheck in order. Only CircleCheck starts pale.
 Place each title at x 642 beside its circle. Start its description about 23 pixels lower at the same left edge.
 Use the exact pairs below. Select Step 4. Keep the last description and darken the last circle and line.
@@ -58,7 +58,7 @@ Use the exact pairs below. Select Step 4. Keep the last description and darken t
 
 [Kit at y 880](../../../../design/explorer-review/reference/light/72-stepper.jpg)
 
-The frame spans y 908 to 1016. Centers lie at x 538, 698 and 858 on y 937.
+The frame spans y 908 to 1015. Centers lie at x 538, 698 and 858 on y 937.
 Center 1, 2 and 3 in their circles. Only 1 starts dark.
 Center titles near y 965 and descriptions near y 988 on each circle axis.
 Select Step 3. All three circles turn dark. Other groups keep their choices.
@@ -69,6 +69,26 @@ Select Step 3. All three circles turn dark. Other groups keep their choices.
 | Step 2 | Description for step 2. | Desc for step 2. |
 | Step 3 | Description for step 3. | Desc for step 3. |
 | Step 4 | Description for step 4. | No fourth item |
+
+## Connector measurements
+
+Use inclusive pixel ranges in the [light Kit image](../../../../design/explorer-review/reference/light/72-stepper.jpg).
+Read horizontal lines from left to right. Read vertical lines from top to bottom.
+
+| Section | Fixed coordinate | Visible spans | Initial colors |
+| --- | --- | --- | --- |
+| Horizontal Stepper | y 249–250 | x 486–671, 704–890 | Dark, pale |
+| Icon Stepper | y 402–403 | x 486–600, 633–748, 781–895 | Pale, pale, pale |
+| Vertical Stepper | x 623–624, then 622–623 twice | y 571–616, 649–694, 727–772 | Dark, dark, pale |
+| Text Center | y 937–938 | x 554–681, 714–841 | Pale, pale |
+
+Sample the red, green and blue channels at (550,249) and (623,580). Each channel reads 23.
+At (800,249) and (623,750), each channel reads 225.
+The light desktop check allows ten levels per channel for image compression and color conversion.
+The driver checks the two endpoints and the leading edge within one logical pixel.
+It allows half a device pixel for thickness rounding.
+Kit uses the primary fill before the current step and the border color from that step onward.
+Reject a pale completed line, a dark pending line or an extra line after the last step.
 
 ## Source dimensions and states
 

@@ -79,3 +79,10 @@ Feature: Breadcrumb in the component gallery
     Then each path stays centered in its own frame
     And only Projects in Default and Current in Interactive use the foreground color
     And muted chevrons point to the next label
+
+  Scenario: Compare the path text with its background
+    Given both trails appear in their initial frames
+    When I compare each label with its own frame
+    Then Projects in Default has stronger contrast than Home and Documents
+    And Current in Interactive has stronger contrast than Home, Documents and Projects
+    And no label has its own button border or contrasting fill

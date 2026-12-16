@@ -2,7 +2,7 @@
 
 [Original light Kit image](../../../../design/explorer-review/reference/light/83-tree.jpg) · [Kit story](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs#L216-L336) · [Section layout](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L391-L445)
 
-The image measures 1141 × 1399 pixels. Coordinates start at the top left. All image measurements are approximate.
+The image measures 1141 × 1399 pixels. Coordinates start at the top left. Border coordinates include both endpoints.
 Source values use logical pixels or named theme settings. Only the initial Mac light state has an image.
 
 ## [Tree and Select Item](../../../../design/explorer-review/reference/light/83-tree.jpg)
@@ -20,12 +20,12 @@ Select Item chooses one loaded root. With no roots it changes nothing.
 ## [File tree heading and frame](../../../../design/explorer-review/reference/light/83-tree.jpg)
 
 **Image.** Align “File tree” at x271 and the following instruction at x410 on the same line near y206.
-Both use muted gray text. The instruction ends near x1125.
+Both use muted gray text. The instruction ends near x1124.
 
 > Press `enter` to rename. Right-click for context menu. The frame shows the tree's keyboard focus.
 
-The rounded white outer box spans (271,228) to (1125,818). Its thin gray outline leaves 16 pixels at the pane edges.
-Center the white inner frame at (458,245), size 480 × 540. Side insets are about 187 each.
+The rounded outer box spans (271,228) to (1124,817). It measures 854 × 590. Its gray outline leaves 16 pixels at the pane edges.
+The white inner frame spans (458,245) to (937,784). It measures 480 × 540. Each side inset measures 187 pixels.
 Leave about 17 above and 33 below. Reject a stretched list, left alignment or a second example below.
 
 **Source.** The section uses a medium title, top alignment, space between labels and `gap_4`.
@@ -43,7 +43,21 @@ Read the closed folders in order from top to bottom.
 2. `crates`, `docs`, `examples`, `script`, `skills`, `tests`, `themes`, `website`
 
 Folded-page symbols precede `.gitignore` and `.rustfmt.toml`.
-The bottom edge cuts through `theme-schema.json`. Scroll inside the frame to see the rest.
+The last visible ink of `theme-schema.json` reaches y779. The white padding occupies y780–783 before the border at y784.
+
+### Check the Mac lower edge manually
+
+1. Open Tree in the captured Mac checkout with Default Light at 1141 × 1399. Repeat in both delivery modes.
+2. Return the inner list to the top. Leave every folder closed. Move the pointer outside the frame.
+3. Count exactly 15 complete rows from `.agents` through `.rustfmt.toml`. Compare their order with the list above.
+4. Check the last complete row spans y726–759. The sixteenth row starts at y760.
+5. Compare the cropped page symbol and `theme-schema.json` with the [original lower edge](../../../../design/explorer-review/reference/light/83-tree.jpg).
+6. Expect only 20 pixels of that row through y779. Reject any seventeenth row, extra ink below y779 or complete sixteenth row.
+7. Scroll down one row inside the frame. Verify the full filename appears and the frame stays fixed.
+8. Return to the top. Confirm the same crop. Record the capture and mode.
+
+The desktop check intersects measured row bounds with the inner viewport. It cannot read clipped glyph pixels.
+Use the browser sample only for the browser cases. Its first row reads `gpui-component` and never substitutes for the Mac checkout.
 Reject missing, extra or reordered visible entries in this checkout. Reject extra disclosure arrows, wrapped rows and paint outside the frame.
 
 **Source.** Each full-width row uses the theme radius and `px_3` horizontal padding.

@@ -19,8 +19,10 @@ The owner approved the earlier plan on 15 December 2026. The revised plan awaits
 
 Use the [source evidence](../research/01-source.md).
 
-Run the [22 cases](../checks/04-acceptance/gallery.feature) on fresh Local and signed Server desktops.
+Run the [27 cases](../checks/04-acceptance/gallery.feature) on fresh Local and signed Server desktops.
 Compare the [first view](../../../design/explorer-review/reference/light/19-command.jpg) and [lower sections](../../../design/explorer-review/reference/light/19-command-page2.jpg).
 Start with six sections. Add Last confirmed after a successful choice.
 Check the original index for commands and the symbol for stocks. Preserve the result on Escape and disabled input.
 Verify that a new stock search starts with Popular. Clear pending searches when the dialog closes.
+Search for both mainland stocks by full symbol and full company name. Check the shared suffix against source order.
+Compare both signed percentages and prices, including the two trailing zeros in 1482.00.

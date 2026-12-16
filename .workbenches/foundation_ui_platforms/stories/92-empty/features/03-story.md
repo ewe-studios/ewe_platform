@@ -10,7 +10,7 @@ Choose Clear search. Choose Import sample.
 
 ## Scope
 
-Use the [18 gallery cases](../checks/04-acceptance/gallery.feature) for exact text and actions.
+Use the [19 gallery cases](../checks/04-acceptance/gallery.feature) for exact text and actions.
 
 ## Laws
 

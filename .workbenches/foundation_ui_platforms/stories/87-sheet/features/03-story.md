@@ -35,6 +35,14 @@ Feature: Sheet — Gallery acceptance
       Given a sheet blocks backdrop dismissal
       When I press the backdrop with overlay dismissal disabled
       Then the sheet remains open
+
+  Rule: Escape cancels only the top alert
+    Scenario: Keep the name after cancelling the nested alert
+      Given I open Right Sheet... and type Ada into Your Name
+      And I choose Open Confirm Dialog
+      When I press Escape once
+      Then I see “You have pressed cancel.” once
+      And the alert closes and the right sheet still shows Ada
 ```
 
 ## Kit sections and images

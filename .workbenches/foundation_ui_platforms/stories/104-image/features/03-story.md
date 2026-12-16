@@ -21,10 +21,19 @@ Feature: Inspect the remote illustration
       And no search icon, fallback, chart or chart controls appear
       And the image label names Python and Rust once each in visual order
 
-    Scenario: Resize the window
-      Given the remote artwork is visible at 1141 by 1399
-      When I resize to 640 by 760 and then 1320 by 1000
-      Then the same artwork remains centered at each size
+    Scenario: Narrow the Image window
+      Given the Image window measures 1141 by 1399
+      And the complete Python and Rust artwork sits centered in a 480 by 180 frame
+      When I resize the window to 640 by 760
+      Then the same artwork stays centered in the 480 by 180 frame without a fallback
+      And all four edges stay inside the frame and the frame stays inside the viewport
+      And the picture keeps its 397 to 242 proportions at 96 pixels high
+
+    Scenario: Widen the narrow Image window
+      Given the Image window measures 640 by 760
+      And the complete Python and Rust artwork sits centered in a 480 by 180 frame
+      When I resize the window to 1320 by 1000
+      Then the same artwork stays centered in the 480 by 180 frame without a fallback
       And all four edges stay inside the frame and the frame stays inside the viewport
       And the picture keeps its 397 to 242 proportions at 96 pixels high
 
@@ -47,7 +56,7 @@ Feature: Inspect the remote illustration
 
 ## Scope
 
-Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the shared setup and four cases.
+Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the shared setup and five cases.
 
 ## Invariants
 

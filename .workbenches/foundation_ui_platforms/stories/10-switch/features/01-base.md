@@ -26,7 +26,12 @@ Feature: Switch behavior
 
     Scenario: Reject unavailable input
       Given Airplane mode is on and unavailable
-      When I try to activate the label or the track
+      When I click the Airplane mode label
+      Then the value stays on and the control sends no request
+
+    Scenario: Reject a click on the unavailable track
+      Given Airplane mode is on and unavailable
+      When I click the Airplane mode track
       Then the value stays on and the control sends no request
 ```
 

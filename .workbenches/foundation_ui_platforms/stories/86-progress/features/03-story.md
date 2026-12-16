@@ -36,7 +36,7 @@ The bar and circle share the value and loading state. The gallery offers no canc
 
 [Page and toolbar](../checks/04-acceptance/visuals.md#page-and-toolbar) · [Upload](../checks/04-acceptance/visuals.md#upload) · [Circular](../checks/04-acceptance/visuals.md#circular)
 
-Open at Medium and 25% with Loading off. Use all ten gallery cases in both modes.
+Open at Medium and 25% with Loading off. Use all fourteen gallery cases in both modes.
 The two scenarios above summarize Play and Loading.
 
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)

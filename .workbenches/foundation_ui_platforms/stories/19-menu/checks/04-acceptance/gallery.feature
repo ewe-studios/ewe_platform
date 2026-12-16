@@ -4,6 +4,7 @@ Feature: Menu in the component gallery
     Given I have the component gallery open
     When I open Menu
     Then Popup Menu, Context Menu and Scrollable appear in order
+    And the report starts with empty text
     And Edit and Destructive Actions are separate triggers above three right-click regions
 
   Scenario: Open Edit
@@ -58,14 +59,43 @@ Feature: Menu in the component gallery
     And Copy, Search, Close and both Delete rows have matching icons
 
   Scenario: Right-click the first region
-    Given the first context region is visible
+    Given “Right click to open ContextMenu” is visible with no menu open
     When I right-click the first region
-    Then Settings contains Info 0, Item 1, Item 2 and More while Search All stays at the root
+    Then About, Cut, Copy, Paste, This is a label and Check Side None appear in order
+    And Settings precedes Search All at the root
 
-  Scenario: Navigate through Even More to Deepest
-    Given More is open
-    When I navigate through Even More to Deepest
-    Then Leaf 1 and Leaf 2 appear in the final submenu
+  Scenario: Open Settings
+    Given the first region’s context menu shows Settings above Search All
+    When I open Settings
+    Then Settings shows Info 0, a separator, Item 1, Item 2, a separator and More
+    And Search All stays at the root
+
+  Scenario: Open More
+    Given Settings is open in the first region’s context menu
+    And More follows the separator below Item 2
+    When I open More
+    Then More shows More Item 1, More Item 2, a separator and Even More in order
+
+  Scenario: Open Even More
+    Given More is open under Settings in the first region’s context menu
+    And Even More follows the separator below More Item 2
+    When I open Even More
+    Then Even More shows Deep Item 1, Deep Item 2, a separator and Deepest in order
+    And Deepest has a submenu arrow
+
+  Scenario: Open Deepest
+    Given Even More is open under Settings and More in the first region’s context menu
+    And Deepest follows the separator below Deep Item 2
+    When I open Deepest
+    Then the final submenu shows only Leaf 1 above Leaf 2
+    And both leaves fit beside Deepest without clipping
+
+  Scenario: Choose Leaf 2
+    Given Deepest is open under Even More in the first region’s context menu
+    And Leaf 2 appears below Leaf 1
+    When I choose Leaf 2
+    Then the final submenu and root menu close
+    And the report reads “You have clicked info: 2”
 
   Scenario: Right-click the other region
     Given no menu is open
@@ -129,6 +159,7 @@ Feature: Menu in the component gallery
     Then every tenth row reads More 9, More 19 and so on through More 99
     And the other rows retain their item numbers
     And More 99 opens Item 99 copy and Item 99 duplicate
+    And the full last row, arrow and submenu stay inside the window
 
   Scenario: Read all five rows
     Given the short menu is open

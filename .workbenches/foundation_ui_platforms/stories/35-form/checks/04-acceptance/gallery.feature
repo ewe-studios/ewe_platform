@@ -10,6 +10,8 @@ Feature: Form in the component gallery
     And Mr. and Jason Lee share one Name frame with a down chevron after Mr.
     And Email, Bio, birthday, newsletter and Theme color appear with their own labels
     And the order is Name, Email, Bio, full width line, birthday, newsletter, Theme color and future events
+    And Name and Email have 32-pixel frames with top edges 67 pixels apart
+    And changing theme changes their fills and borders without changing the text
     And only Email has a red asterisk and no error appears
     And the calendar ends the birthday field and a swatch precedes the color code and down chevron
 
@@ -35,10 +37,10 @@ Feature: Form in the component gallery
     And the plain line spans both columns and the edited drafts stay unchanged
 
   Scenario: Toggle Subscribe our newsletter
-    Given I select day 15 in the displayed month
+    Given I read the calendar month and year before selecting day 15
     When I toggle Subscribe our newsletter
     Then Subscribe our newsletter and Use this color for future events both change together
-    And the birthday stays selected
+    And the birthday matches the recorded year, two-digit month and day 15
 
   Scenario: Select a color
     Given the color control is open

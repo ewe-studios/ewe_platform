@@ -43,7 +43,7 @@ I1. Stop inserts the words already spoken. Cancel and recognition failure preser
 
 | Section or state | Expected appearance |
 | --- | --- |
-| Both recognizers | A trailing Mic sits inside each draft field. The unavailable button fades. During capture, moving bars indicate voice input. Hover or keyboard focus shows Square for stop. |
+| Both recognizers | A trailing Mic sits inside each draft field. The unavailable button fades. During capture, moving bars indicate voice input. Hover or keyboard focus shows Square for stop. The spinner replaces Square while the recognizer finishes. |
 
 ### Light · With a custom recognizer, System recognizer
 

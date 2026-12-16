@@ -36,6 +36,7 @@ Feature: Chart in the component gallery
     When I read the ring
     Then the center shows 63% above Chrome
     And the headline reads “Chrome leads by 44 points”
+    And the centered note below it reads “Share of sessions by browser family”
     And the legend follows the slice order Chrome, Safari, Edge, Firefox and Other
     And the slices represent 63.4%, 19.8%, 7.6%, 5.9% and 3.3% respectively
 
@@ -44,6 +45,7 @@ Feature: Chart in the component gallery
     When I compare Plan Mix and Revenue by Region
     Then Plan Mix shows four separated sectors with Free at 6,420 accounts
     And Starter has 1,830 accounts, Pro 940 and Enterprise 120
+    And the regional ring shows “Recognized revenue, in US dollars” below “$225K of $334K comes from the two largest regions”
     And N. America has 128,400, Europe 96,200, APAC 71,500, LatAm 23,800 and Middle East 14,100
 
   Scenario: Compare Product Score, Alpha vs Beta, Review Grades and Beta Profile
@@ -71,6 +73,7 @@ Feature: Chart in the component gallery
     Given the bar cards are visible
     When I compare the regional and stacked examples
     Then Revenue by Region has one colored bar per region and no grouped subseries
+    And its left-aligned note reads “One shade per region” below “N. America ahead of Europe by $32K”
     And regional colors follow their legend and Visitors by Device shows April 1 through April 8
     And each stack agrees with the device table and Signups has rounded ends
 
@@ -171,6 +174,7 @@ Feature: Chart in the component gallery
     When I scroll through the chart groups
     Then Visitors spans its own row
     And the final diagonal Orders card fills the unpaired row
+    And each card shows its own exact note immediately below its headline
     And separators precede the radar, bar, line, area, candlestick and income groups
 
   Scenario: Hover over Automotive

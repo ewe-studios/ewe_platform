@@ -12,7 +12,7 @@ The earlier plan records approval on 15 December 2026. This revision awaits revi
 6. Verify the result. The cell selection mark disappears.
 7. Export the current data and compare the header and row values in the comma-separated values file.
 
-Use the [25 examples](../checks/04-acceptance/gallery.feature) and [section measurements](../checks/04-acceptance/visuals.md).
+Use the [27 examples](../checks/04-acceptance/gallery.feature) and [section measurements](../checks/04-acceptance/visuals.md).
 Run each example locally and through the in-process server with a fresh desktop.
 Check the initial menu marks, scroll ranges, pinned edges, sort icons and export precision.
 Compare the light top and dark scrolled states separately. Keep unsupported observations open.

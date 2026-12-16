@@ -17,7 +17,7 @@ Bell sits above No notifications. RotateCw precedes Refresh. Only the Avatar hea
 
 ## Gallery
 
-Check the [gallery feature](../../features/03-story.md). Use the [18 cases](../04-acceptance/gallery.feature) in both modes. Scroll through Minimal.
+Check the [gallery feature](../../features/03-story.md). Use the [19 cases](../04-acceptance/gallery.feature) in both modes. Scroll through Minimal.
 Compare avatar order, Plus, both Search prefixes, Folder on result rows and Inbox above the Chinese text.
 Check the [source](../../research/01-source.md) for content below the capture. No dark or lower capture exists.
 

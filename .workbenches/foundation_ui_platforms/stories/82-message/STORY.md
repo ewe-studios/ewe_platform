@@ -89,5 +89,5 @@ Kit registers `MessageStory` for this component. The proposed plans need owner a
 ## Gallery sequence
 
 Compare Alignment, Avatar, Header and footer, Actions, Attachment, Multiple bubbles, Group, Custom style and Ghost surface in order.
-Follow the [ten cases](checks/04-acceptance/gallery.feature) and [visual checks](checks/04-acceptance/visuals.md).
+Follow the [17 examples](checks/04-acceptance/gallery.feature) and [visual checks](checks/04-acceptance/visuals.md).
 The gallery has no draft editor or file retry. Its buttons have no application handlers.

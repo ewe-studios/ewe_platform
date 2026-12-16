@@ -18,6 +18,7 @@ Feature: Welcome in the component gallery
       | Productive defaults with theming | Full control over structure and visual design | Capabilities granted one at a time |
       | Best for building applications | Best for building design systems | Best for plugins and scripted applications |
     And the diagram connects the application to its presentation layers above the base and core
+    And the diagram has a pale gray background and the quotation has a two-pixel gray left rule
     And the next comparison pairs desktop and web concepts
 
   Scenario: Select part of the paragraph
@@ -46,6 +47,7 @@ Feature: Welcome in the component gallery
     Given the documentation link is visible
     When I read the dependency tree
     Then gpui-kit sits above gpui-base and gpui-component in that order
+    And the three dependency rows share one pale gray background with legible branch lines
     And the note explains that extension hosts add gpui-shell separately
 
   Scenario: Read the ecosystem comparison

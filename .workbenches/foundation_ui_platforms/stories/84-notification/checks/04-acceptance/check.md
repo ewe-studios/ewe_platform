@@ -9,6 +9,9 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 
 ## Review both modes
 
+
+**Pending local test mapping.** The paths and case names below refer to the local worktree. This documentation update excludes the revised tests.
+
 Use the [visual measurements](visuals.md) and desktop scenarios (`backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/notification/spec.rs`).
 Start each case with a fresh gallery. Confirm TopRight and 10. Record the host, mode, control, result and differences.
 Read notification text before automatic dismissal. Verify one checked item per menu and every placement.
@@ -20,3 +23,32 @@ Wait past the ordinary timeout. Dismiss All twice. Keep the unrelated Lifecycle 
 On macOS use a bundled application with permission. On Windows configure application identity.
 Verify both system messages in the notification center. Activate each and verify application focus and one click event.
 Verify the custom link target. Record blocked host observations separately. Never count missing system evidence as a pass.
+
+### Host observations
+
+Follow the [stack and color procedure](visuals.md#manual-card-and-stack-measurements) for both delivery modes.
+Use the light theme for the sampled button fills. Record the display scale and window size.
+Start a fresh run for each callback check. Clear the console before the action.
+Click the Lifecycle body. Expect one on_click event followed by one on_close event.
+Reopen Lifecycle. Hover the upper trailing corner. Click Close. Expect one on_close event and zero on_click events.
+Choose Show Notification using the keyboard. Check that focus stays on the trigger.
+Keep the pointer outside the stack. After six seconds the ordinary notice disappears. Manual and Lifecycle notices remain.
+Open Custom content. Inspect the destination of Click here. Expect https://github.com/longbridge/gpui-kit exactly.
+
+### Map the former “Read the four headings” case
+
+Use a fresh stack for each row. Choose the button under Title and description once.
+Keep the pointer outside the stack. Compare the exact supporting text in [each example](gallery.feature).
+The proposed desktop cases check the icon, title and detail in both modes.
+Time the entry, active period and exit separately on the host. Record the first settled frame and final empty stack.
+
+| Written example | Icon | Title | Desktop case |
+| --- | --- | --- | --- |
+| Choose Info in Title and description | Info | All changes saved | `titled_info` |
+| Choose Success in Title and description | CircleCheck | Payment received | `titled_success` |
+| Choose Warning in Title and description | TriangleAlert | Connection unstable | `titled_warning` |
+| Choose Error in Title and description | CircleX | Request failed | `titled_error` |
+
+“Show B Notification” retains `keep_both_keys`. “Expand both keyed notices” covers its hover result on the host.
+“Choose Dismiss All” and “Repeat Dismiss All” map to the first and second checks in `dismiss_all_only_removes_manual`.
+All other gallery examples retain their earlier names.

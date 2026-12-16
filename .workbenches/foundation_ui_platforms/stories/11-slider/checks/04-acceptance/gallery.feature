@@ -13,6 +13,8 @@ Feature: Slider in the component gallery
 
   Scenario: Move the lower handle to 20
     Given the price handles are at 12 and 45
+    And I see Price range immediately before $12..45
+    And the Price range group contains Minimum price and Maximum price in that order
     When I move the lower handle to 20
     Then the price display becomes $20..45 and only the lower handle moves
 

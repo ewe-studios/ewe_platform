@@ -71,6 +71,13 @@ Use the literal values in the executable examples for all comparisons. Preserve 
    Place gray Text, References and Tokens labels at x 288 near y 1220,1269,1297. Start values at x 388.
    Show the raw two-line text, exact `REFS` ranges and matching chips. Wrap chips within the width. Hide Status initially.
 
+## Empty prompt states
+
+The first card includes screenshot rows 220 through 607. These 388 rows include both borders.
+The [first capture][first] shows Textarea and Auto Grow populated. The [second capture][second] shows Auto Grow with No Wrap populated.
+[TextareaStory][source] sets `Enter text here...` at lines 130, 166 and 191. Neither capture shows these fields empty.
+Use the first text inset as the alignment reference. Check the [empty field steps](check.md#clear-and-retype) in both modes.
+
 ## Kit source dimensions
 
 [TextareaStory][source] sets the first seven widths to 560 logical pixels. It uses full width for tokens.

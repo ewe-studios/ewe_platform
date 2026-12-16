@@ -26,14 +26,53 @@ Feature: Radio in the component gallery
     When I choose Lifetime
     Then Lifetime alone is checked in Billing cycle and Standard delivery stays selected
 
-  Scenario: Change size
-    Given Express delivery and Monthly are selected
-    When I choose XSmall, Small, Medium and Large in turn from the size menu
-    Then all six circles measure 12, 14, 16 and 18 pixels respectively at each step
-    And both groups retain their separate choices
+  Scenario: Choose XSmall from Medium
+    Given Express delivery and Monthly are the only checked choices
+    And all six circles measure 16 pixels across
+    And the open size menu lists XSmall, Small, Medium and Large with only Medium marked
+    When I choose XSmall
+    Then the menu closes and the button reads "Size: XSmall"
+    And all six circles measure 12 pixels across
+    And Express delivery and Monthly remain the only checked choices
     And Standard delivery shows “Arrives in 3–5 business days.”
     And Express delivery shows “Arrives the next business day.”
-    And Store pickup stays disabled with “Unavailable for this order.”
+    And Store pickup stays disabled and clear with “Unavailable for this order.”
+
+  Scenario: Choose Small from XSmall
+    Given Express delivery and Monthly are the only checked choices
+    And all six circles measure 12 pixels across
+    And the open size menu lists XSmall, Small, Medium and Large with only XSmall marked
+    When I choose Small
+    Then the menu closes and the button reads "Size: Small"
+    And all six circles measure 14 pixels across
+    And Express delivery and Monthly remain the only checked choices
+    And Standard delivery shows “Arrives in 3–5 business days.”
+    And Express delivery shows “Arrives the next business day.”
+    And Store pickup stays disabled and clear with “Unavailable for this order.”
+
+  Scenario: Choose Medium from Small
+    Given Express delivery and Monthly are the only checked choices
+    And all six circles measure 14 pixels across
+    And the open size menu lists XSmall, Small, Medium and Large with only Small marked
+    When I choose Medium
+    Then the menu closes and the button reads "Size: Medium"
+    And all six circles measure 16 pixels across
+    And Express delivery and Monthly remain the only checked choices
+    And Standard delivery shows “Arrives in 3–5 business days.”
+    And Express delivery shows “Arrives the next business day.”
+    And Store pickup stays disabled and clear with “Unavailable for this order.”
+
+  Scenario: Choose Large from Medium
+    Given Express delivery and Monthly are the only checked choices
+    And all six circles measure 16 pixels across
+    And the open size menu lists XSmall, Small, Medium and Large with only Medium marked
+    When I choose Large
+    Then the menu closes and the button reads "Size: Large"
+    And all six circles measure 18 pixels across
+    And Express delivery and Monthly remain the only checked choices
+    And Standard delivery shows “Arrives in 3–5 business days.”
+    And Express delivery shows “Arrives the next business day.”
+    And Store pickup stays disabled and clear with “Unavailable for this order.”
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

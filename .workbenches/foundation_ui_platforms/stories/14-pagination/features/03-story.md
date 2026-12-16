@@ -84,3 +84,9 @@ Use the [measured Kit layout for each section](../checks/04-acceptance/visuals.m
 Run each in Local and signed Server modes. Each accepted move changes one example and increases the count once.
 A current, disabled or out-of-range choice keeps every page and the count.
 Changing size preserves all four pages. The limit of ten does not require ten consecutive numbers.
+
+## Size and selection review
+
+After Large, select XSmall and return to Medium. Keep pages 6, 50, 1 and 4 and four accepted changes.
+Check the [outline contrast and size sequence](../checks/04-acceptance/visuals.md#check-size-changes-and-selection-contrast).
+Only current numbers have outlines. The two enabled selections have stronger outlines than disabled page 4.

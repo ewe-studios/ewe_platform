@@ -44,17 +44,53 @@ Feature: Switch in the component gallery
     When I turn Destructive on
     Then its track turns red while Success stays green and Disabled stays faded green
 
-  Scenario: Change size
-    Given I turn Destructive on
-    When I choose each size from the menu
-    Then only the current choice has a check mark
-    And all nine values and disabled states remain intact
-    And the tracks and thumbs have these dimensions in pixels
-      | Size | Width | Height | Diameter |
-      | XSmall | 28 | 16 | 12 |
-      | Small | 28 | 16 | 12 |
-      | Medium | 36 | 20 | 16 |
-      | Large | 44 | 24 | 20 |
+  Scenario: Choose Small from Medium
+    Given the open size menu marks only Medium
+    And all nine tracks measure 36 by 20 pixels with 16 pixel thumbs
+    And Destructive is on after one accepted change
+    And the other eight switches have their opening values and availability
+    When I choose Small
+    Then the menu closes and the caption reads "Size: Small"
+    And only Small has the selection mark
+    And all nine tracks measure 28 by 16 pixels with 12 pixel thumbs
+    And all nine values and availability states stay unchanged
+    And the accepted change count stays at one
+
+  Scenario: Choose XSmall from Small
+    Given the open size menu marks only Small
+    And all nine tracks measure 28 by 16 pixels with 12 pixel thumbs
+    And Destructive is on after one accepted change
+    And the other eight switches have their opening values and availability
+    When I choose XSmall
+    Then the menu closes and the caption reads "Size: XSmall"
+    And only XSmall has the selection mark
+    And all nine tracks measure 28 by 16 pixels with 12 pixel thumbs
+    And all nine values and availability states stay unchanged
+    And the accepted change count stays at one
+
+  Scenario: Choose Large from XSmall
+    Given the open size menu marks only XSmall
+    And all nine tracks measure 28 by 16 pixels with 12 pixel thumbs
+    And Destructive is on after one accepted change
+    And the other eight switches have their opening values and availability
+    When I choose Large
+    Then the menu closes and the caption reads "Size: Large"
+    And only Large has the selection mark
+    And all nine tracks measure 44 by 24 pixels with 20 pixel thumbs
+    And all nine values and availability states stay unchanged
+    And the accepted change count stays at one
+
+  Scenario: Choose Medium from Large
+    Given the open size menu marks only Large
+    And all nine tracks measure 44 by 24 pixels with 20 pixel thumbs
+    And Destructive is on after one accepted change
+    And the other eight switches have their opening values and availability
+    When I choose Medium
+    Then the menu closes and the caption reads "Size: Medium"
+    And only Medium has the selection mark
+    And all nine tracks measure 36 by 20 pixels with 16 pixel thumbs
+    And all nine values and availability states stay unchanged
+    And the accepted change count stays at one
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -67,10 +103,21 @@ Feature: Switch in the component gallery
       | Disabled | Unavailable switches preserve their current value. |
       | Color | Semantic colors can reinforce the setting state. |
 
-  Scenario: Try to turn off Airplane mode
-    Given Airplane mode starts on and unavailable
-    When I try to focus and activate Airplane mode with the keyboard
-    Then its switch remains on and unavailable to the keyboard
+  Scenario: Reject focus on Airplane mode
+    Given Switch opens with Airplane mode on and unavailable
+    And the accepted change count is zero
+    When I request keyboard focus on Airplane mode
+    Then the focus request fails
+    And Airplane mode has no focus ring
+    And it stays on and unavailable with zero accepted changes
+
+  Scenario: Reject Enter on Airplane mode
+    Given Airplane mode is on and unavailable without keyboard focus
+    And the accepted change count is zero
+    When I send Enter to Airplane mode
+    Then the control rejects activation
+    And its thumb stays on the right without a focus ring
+    And it stays on and unavailable with zero accepted changes
 
   Scenario: Read both long labels
     Given Long labels has just opened

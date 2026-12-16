@@ -4,10 +4,11 @@ The previous plan records approval on 15 December 2026. This revision remains pr
 
 ## Test plan
 
-1. Run all [14 examples](../checks/04-acceptance/gallery.feature) locally and through the in-process server.
+1. Run all [16 examples](../checks/04-acceptance/gallery.feature) locally and through the in-process server.
 2. Use the browser sample for file actions. Use the captured repository for the Mac list.
 3. Compare [the Kit image](../../../design/explorer-review/reference/light/83-tree.jpg) with the [visual checks](../checks/04-acceptance/visuals.md).
-4. Check command logs and clipboard values separately from visible selection.
+4. Follow the [desktop case map](../checks/04-acceptance/check.md). Check the open submenu before choosing either command.
+5. Check command logs and clipboard values separately from visible selection.
 
 ## Implementation plan
 

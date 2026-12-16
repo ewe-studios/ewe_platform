@@ -25,3 +25,22 @@ Check Rust Docs... against https://docs.rs/gpui-component.
 Observe external requests separately. The desktop inspection protocol cannot report destinations.
 No Kit capture shows About, Software Update, search, menus, a narrow window or a reveal.
 Keep those pixel comparisons open. Record unexpected unnamed content separately.
+
+## Manual surface and action checks
+
+Repeat each step in Local and signed Server modes. Use [the sample table](visuals.md#measured-surface-samples) for each comparison.
+
+1. Open Settings in light mode. Set Group Variant to Outline and Group Size to Medium.
+2. Move the pointer outside Settings. Capture the unscrolled view. Inspect each group edge at its three listed heights.
+3. Check all four edges and corners at original scale. Reject gaps, double strokes, square corners and outlines that merge with the background.
+4. Inspect both numeric controls at x980. Check their 128 × 32 outer frames independently of the inner values and glyphs.
+5. Select Other. Compare the scrolled capture. Check the full path outline, including its lower edge above the status bar.
+6. Return to Appearance and enable Dark Mode. Repeat steps 2 through 5. Compare the dark input interior separately from the group background.
+7. Choose Fill. Confirm all three outlines disappear. Keep the 16-pixel inner padding. Compare the source fill colors.
+8. Choose Normal. Confirm all three groups lose their inner padding. Choose Outline to restore the inset and thin border.
+9. Open Other. Activate Repository... beside the Globe. Confirm one browser request to https://github.com/longbridge/gpui-kit.
+10. Enable Disable Settings. Check half opacity on the repository row. Try Repository... again. Expect no browser request.
+11. Turn Foo off. Confirm Disable Settings turns off and Repository... works again.
+
+The observer checks a left-edge sample. It cannot certify a continuous perimeter or distinguish every rounded corner.
+If a host samples inside the stroke, record the actual pixel and retain the failed result for investigation.

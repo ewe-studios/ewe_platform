@@ -37,3 +37,16 @@ The toolbar case also checks insertion order, copy and icon names.
 - Compare both scroll positions and focus appearance manually. The supplied captures cover only the initial light appearance.
 
 The simulated server runs in the test process. A signed remote session requires separate verification.
+
+## Clear and retype
+
+Run `notes_prompt`, `grow_prompt` and `grow_no_wrap_prompt` in Local and in-process Server modes.
+Inspect the painted text separately. The driver reads named text and bounds but cannot confirm glyph color or overlapping paint.
+
+1. Open Textarea at Medium. Check Textarea, Auto Grow and Auto Grow with No Wrap separately.
+2. Check that each populated field hides its prompt. Focus the field, select all and press Backspace.
+3. Expect one gray `Enter text here...` at the first text inset. Check three periods and no trailing space.
+4. Confirm that no old letters remain. Type `x` without changing focus.
+5. Expect only a dark `x` at the same inset. Reject any remaining prompt or overlap.
+6. Press Backspace again. Expect the same gray prompt and an empty value.
+7. Clear No Wrap and Spell Check separately. Neither field uses this prompt.

@@ -22,7 +22,9 @@ Headings use medium weight, muted foreground and 1.25 line height. The optional 
 Allow 12 pixels before each outline. Use a one pixel theme border, large theme radius and 16 pixels of inner padding.
 Center the strip with 8 pixels of padding and 4 pixels between controls. Keep 8 pixels between a navigation label and its icon.
 The section hides horizontal overflow. The strip stays on one line. Reject clipping, overlap, wrapping and controls outside the frame at reference width.
-Medium uses small button text and 32 pixel minimum squares. Small uses 24 pixels. Large uses 32 pixels and base text.
+XSmall uses extra small text and 20 pixel buttons. Small uses small text and 24 pixel buttons.
+Medium uses small text and 32 pixel buttons. Large uses base text and 32 pixel buttons.
+These values give button heights and minimum number widths. Two digits can need more width. Icon buttons stay square.
 Only the current number has an outline. Other buttons have transparent backgrounds at rest.
 The following sections inherit all these rules unless a state changes their appearance.
 
@@ -62,6 +64,47 @@ The following sections inherit all these rules unless a state changes their appe
 - Read ChevronLeft, Previous, 1, Ellipsis, 3, 4, 5, Ellipsis, 10, Next, ChevronRight. Outline 4 at (695,762,32,32).
 - Fade all controls together, including both gaps and the selection border. Keep the section heading at normal contrast.
 - Reject any active item, missing last page, extra number, open menu or movement when another example changes.
+
+## Check size changes and selection contrast
+
+Repeat these steps in Local and signed Server modes. Use English, the light theme and a 1141 × 1399 viewport.
+Use the [original capture](../../../../design/explorer-review/reference/light/51-pagination.jpg) at one image pixel per screen pixel.
+
+1. Open Pagination at Medium. Move the pointer off the controls. Exclude focus and hover effects.
+2. Inspect the horizontal frame edges at x 300. The first and last painted rows are inclusive.
+   Expect 232–313, 413–494, 575–656 and 737–818. Each box is 82 pixels high.
+3. Sample the outer left edge at mid-height with a pixel picker. Record red, green and blue separately.
+4. Compare the samples below. Each reference value applies to all three channels.
+5. Reject a missing or solid outline. Reject a disabled outline as dark as either active outline.
+6. Choose 6 in Default and 50 in Visible Pages. Press Compact Style’s left arrow twice.
+7. Open Size and check the order XSmall, Small, Medium, Large. Only Medium has a check mark.
+8. Select Small, Large, XSmall and Medium in sequence. Reopen the menu after each choice and check only that choice.
+9. Close the menu after each inspection. Check all four button heights against the table below.
+10. Keep pages 6, 50, 1 and 4. The accepted change count stays at four.
+11. Check outlines on 6, 50 and muted 4. Check that 5 in Default and 1 in Visible Pages lose their outlines.
+12. Keep Next unavailable at 50. Only the right compact arrow works. No disabled control accepts input.
+13. At Medium, compare frame edges again. Reject any permanent displacement or residual shrinkage.
+
+| Initial sample | Position | Measured channel value |
+| --- | --- | --- |
+| Default 5 | (695,273) | 225 |
+| Visible Pages 1 | (586,454) | 225 |
+| Disabled 4 | (695,778) | 240 |
+| Default 4 and Disabled 3 | (659,273) and (659,778) | 255 |
+| One pixel inside each central outline | (696,273) and (696,778) | 255 |
+
+| Choice | Source button height | Derived box height with padding and borders |
+| --- | --- | --- |
+| Small | 24 | 74 |
+| Large | 32 | 82 |
+| XSmall | 20 | 70 |
+| Medium | 32 | 82 |
+
+Only the opening Medium image supplies measured colors and frame positions. The other sizes follow the Kit source.
+The Mac border observer samples one pixel inside the left edge. Both inner samples are white.
+The simulated desktop compares painted edge widths and relative strength after Next selects page 2.
+It checks active 5 and 2 against disabled 4. It rejects outlines on their neighbors and the former selection.
+Inspect final composited colors and all four size states manually. The live observer cannot resolve these one pixel edges.
 
 ## Evidence still required
 

@@ -157,10 +157,37 @@ Feature: AlertDialog in the component gallery
     Then Sync in progress says “Your changes are still syncing. The dialog remains open until syncing finishes.”
     And the close cross, Wait and Close are available
 
-  Scenario: Move focus through the dialog controls
-    Given a confirmation dialog is open
-    When I move focus through the dialog controls
-    Then focus stays within the visible dialog and the page behind it stays unavailable
+  Scenario: Tab from Cancel to OK
+    Given “Are you sure?” is open with Cancel followed by OK
+    And Cancel has keyboard focus
+    When I press Tab once
+    Then the focus ring moves directly to OK inside the dialog
+    And “Continue with this action?” stays visible without a notification
+    And the page behind the dialog remains unavailable
+
+  Scenario: Tab wraps from OK to Cancel
+    Given “Are you sure?” is open with Cancel followed by OK
+    And OK has keyboard focus
+    When I press Tab once
+    Then the focus ring moves directly to Cancel inside the dialog
+    And “Continue with this action?” stays visible without a notification
+    And the page behind the dialog remains unavailable
+
+  Scenario: Shift Tab wraps from Cancel to OK
+    Given “Are you sure?” is open with Cancel followed by OK
+    And Cancel has keyboard focus
+    When I press Shift+Tab once
+    Then the focus ring moves directly to OK inside the dialog
+    And “Continue with this action?” stays visible without a notification
+    And the page behind the dialog remains unavailable
+
+  Scenario: Shift Tab from OK to Cancel
+    Given “Are you sure?” is open with Cancel followed by OK
+    And OK has keyboard focus
+    When I press Shift+Tab once
+    Then the focus ring moves directly to Cancel inside the dialog
+    And “Continue with this action?” stays visible without a notification
+    And the page behind the dialog remains unavailable
 
   Scenario: Read the network instructions
     Given the permission question is open
@@ -179,9 +206,10 @@ Feature: AlertDialog in the component gallery
     Then Waiting... appears and Sync in progress stays open
 
   Scenario: Click outside the confirmation
-    Given Are you sure? is open
-    When I click outside the confirmation
-    Then the question stays open and the background action does not run
+    Given “Are you sure?” is open above the Close During Sync trigger
+    When I click Close During Sync behind the overlay
+    Then “Are you sure?” stays open with Cancel and OK
+    And Sync in progress does not open and no notification appears
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

@@ -45,7 +45,7 @@ Rule: The same primary destination is selected after reopening
 ## Gallery acceptance checks
 
 Use the [section measurements and manual checks](../checks/04-acceptance/visuals.md).
-Run all 18 gallery scenarios in local and in-process server modes.
+Run all 36 gallery scenarios in local and in-process server modes.
 
 
 - **Sidebar options**. Compare the three collapse modes and the placement, opening and children options below. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L108)

@@ -47,7 +47,7 @@ Use the original 1141 by 1399 pixel image. Measure from its upper left corner.
 
 - The heading starts at x 271. The description sits above the divider at y 135.
 - Code starts at x 271, Decorations at 322 and Completions at 416. Only Code has a dark underline.
-- Options spans x 1056 to 1125. The editor spans x 271 to 1125 and y 200 to 1354.
+- Count both endpoints. Options spans x 1056–1124 and y 158–181. The editor spans x 271–1124 and y 200–1353.
 - The first row has a pale background. Numbers end near x 302. Source starts near x 325.
 - Rows advance 20 pixels. The second import wraps before v_flex without a second number. Line 56 is the last visible line.
 - Compare blue keywords, purple types, red 72, green strings and vertical indentation guides.

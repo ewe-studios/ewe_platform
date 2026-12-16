@@ -88,4 +88,10 @@ I see Basic, Custom controls, Multiple items, Vertical, Looping and Controlled i
 Basic and Custom controls each start on 1 of 3. Multiple items shows 1 through 3 of 5.
 Vertical shows 1 above 2 of 3. Looping starts on 1 of 4. Controlled starts on 2 of 3.
 I can move one group without changing the others. I can jump directly to a page or endpoint.
-Use the [section measurements](checks/04-acceptance/visuals.md) and [27 gallery cases](checks/04-acceptance/gallery.feature).
+Use the [section measurements](checks/04-acceptance/visuals.md) and [31 gallery examples](checks/04-acceptance/gallery.feature).
+
+### Keep positions when the size changes
+
+I move each group away from its starting position. I choose XSmall, Small, Large and Medium.
+Each arrow and page button follows the [size table](checks/04-acceptance/visuals.md#button-sizes-from-source).
+The current pages, disabled directions and Controlled report stay unchanged.

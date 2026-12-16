@@ -16,6 +16,13 @@ Feature: Marker in the component gallery
     When I read the four states
     Then Online uses success CircleCheck and Alice is typing… uses an extra-small Spinner
     And Unread notifications uses Bell and Message could not be delivered uses danger Info
+    And Default Light uses these colors for the label and its icon
+      | Label | Color |
+      | Online | #22c55e |
+      | Alice is typing… | #737373 |
+      | Unread notifications | #737373 |
+      | Message could not be delivered | #ef4444 |
+    And the four row centers are 33 pixels apart at the reference size
 
   Scenario: Compare With icon
     Given the icon examples are visible

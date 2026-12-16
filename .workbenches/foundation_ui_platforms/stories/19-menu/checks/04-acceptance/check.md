@@ -20,3 +20,15 @@ The executable cases live in Menu tests (`backends/foundation_ui/examples/compon
 Record both results separately. Browser and mobile checks remain pending.
 
 Use the [measured layout](visuals.md) for section positions and outstanding visual checks.
+
+## Context menu case mapping
+
+The 29 written examples map to 25 existing executable cases in each delivery mode.
+The following cases still share executable setup and checks. Record each intermediate result separately.
+
+| Written examples in action order | Existing executable case |
+| --- | --- |
+| Right-click the first region → Open Settings | `right_click_the_first_region` |
+| Open More → Open Even More → Open Deepest → Choose Leaf 2 | `navigate_through_even_more_to_deepest` |
+
+The other 23 examples retain their matching case names.

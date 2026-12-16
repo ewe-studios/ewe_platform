@@ -50,7 +50,7 @@ Favorite names the action. Do not print Favorite or use a filled star. Either ch
 ### [Variants](../../../../design/explorer-review/reference/light/80-toggle.jpg)
 
 Heading y 345. Description y 368 reads “Ghost and outline treatments for different surfaces.”
-Frame (271, 392, 854, 176). Center small medium-weight Ghost and Outline labels at y 421 and 500.
+Frame (271, 392, 854, 176) includes rows 392 through 567. Center small medium-weight Ghost and Outline labels at y 421 and 500.
 Each label precedes its controls by gap_2. The two blocks use gap_4.
 Both rows show Bell, Inbox and Check at x 658, 698 and 738. Their centers lie at y 456 and 535.
 Each square measures 32 × 32 with 8-pixel gaps. Ghost has no border. Outline has three separate thin rounded borders.
@@ -66,16 +66,47 @@ No gaps or icons. All start clear. Any combination can stay pressed.
 ### [Single selection](../../../../design/explorer-review/reference/light/80-toggle.jpg)
 
 Heading y 761. Description y 784 reads “One item at a time. Selecting the chosen item again clears it.”
-Frame (271, 808, 854, 110). Day, Week and Month share one outline at (620, 825, 155, 32).
+Frame (271, 808, 854, 110) includes rows 808 through 917. Day, Week and Month share one outline at (620, 825, 155, 32).
 Dividers sit near x 662 and 715. Only Week has a pale gray fill.
 After 12 pixels, center Compact, Comfortable and Spacious at y 885. Text spans approximately x 574 to 821.
 These separate borderless choices have 8-pixel gaps. No density starts selected. Neither row has icons.
 Reject two selections in one row or a change to the other row. A second activation clears the choice.
 
+## Compare Ghost and Outline
+
+The [Kit paint rules](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/button/toggle.rs#L225-L251) use the accent for selection and hover.
+The [density callback](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/toggle_story.rs#L216-L237) changes only density.
+The desktop case preserve_variant_paint compares all four border widths, outline colors, fills, icon sources, positions and values after density clears.
+It compares selected controls with Preview and clear outlined controls with Day.
+It allows no fill, transparent fill or the clear surface for unselected Ghost controls.
+
+Repeat these steps in Local and in-process Server modes. Move the pointer to the title after every click.
+
+1. Open Toggle in light mode at Medium. Use the 1141 × 1399 reference at actual size.
+2. Compare each Bell, Inbox and Check stroke with its counterpart below. Reject extra icons and visible captions.
+3. Check the three clear Ghost controls for an uninterrupted white surface.
+4. Inspect the three clear Outline squares from x 642, 682 and 722 at y 519.
+5. Verify four thin gray sides and rounded corners on each square. Reject shared sides.
+6. Press Ghost Bell. Only this variant gains the Preview fill. It stays borderless.
+7. Press Outline Inbox. Both pressed icons have the Preview fill. Inbox keeps its outline.
+8. Choose Compact twice. Check its fill after each click. It appears, then clears. Week stays pressed.
+9. Inspect Star and both three-icon rows again. Star stays clear. Only Ghost Bell and Outline Inbox retain selection.
+10. Clear both pressed icons. Compare all six with the initial image.
+
+The image has equal red, green and blue channel values at these sample points.
+On a scale from 0 to 255, Preview at (648, 260) and Week at (670, 830) measure 243.
+The clear Bell interior at (646, 523) measures 255.
+At x 600 the Variants borders measure 225. The final frame borders measure 225 and 223.
+Rows 568 and 918 measure 255 there. Compression affects edge samples. Use these as visual references.
+
 ## Remaining manual checks
 
-Compare actual glyph strokes, font faces, weights, baselines, text widths, exact colors, fills, radii and focus rings.
-Check vertical border seams, menu check marks, unexpected unnamed content, clipping during scroll and the outer page margins.
-The automated checks use named bounds, image sources, text, top and bottom borders, focus and values.
-They cannot prove exact raster appearance. Only the light Medium capture exists.
-Dark mode, narrow layout, open menu, other sizes and changed states need separate interaction review.
+1. Overlay the initial captures at actual size. Align the first frame's upper left corner.
+2. Check heading baselines, weights, text widths, glyph shapes, radii, seams, margins and missing or extra marks against the image.
+3. Tab to Star and press Space twice. Check that the focus ring surrounds only Star throughout both changes.
+4. Open Size after each size change. Verify one visible check mark beside the current size.
+5. At 640 × 760, scroll to each row. Check complete labels and icons without horizontal clipping.
+6. Repeat in dark mode. Check readable labels, distinct selected fills and visible outlines and focus rings.
+7. Record the mode, size, action and any difference. Only the initial light Medium view has a Kit capture.
+
+The desktop driver compares paint commands. It cannot verify final raster pixels or establish exact theme colors from the compressed image.

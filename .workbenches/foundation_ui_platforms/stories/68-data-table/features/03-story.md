@@ -3,7 +3,7 @@
 ## Context
 
 Compare one stock table with the [measured Kit sections](../checks/04-acceptance/visuals.md).
-Use the [25 gallery cases](../checks/04-acceptance/gallery.feature) in both delivery modes.
+Use the [27 gallery cases](../checks/04-acceptance/gallery.feature) in both delivery modes.
 
 The gallery registers [DataTableStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L86). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1314).
 
@@ -66,7 +66,7 @@ Rule: The cell selection mark disappears
 - **Fixed columns**. Scroll horizontally and verify the fixed columns stay visible. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577-L1651)
 - **Striped rows**. Enable stripes and compare adjacent row fills. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577-L1651)
 - **Loading**. Enable Loading and check the loading display. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577-L1651)
-- **Lazy load**. Scroll to the end with Lazy Load enabled and check that 200 rows appear after one second. Check completion at 6000 rows. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577-L1651)
+- **Lazy load**. Scroll to the end with Lazy Load enabled and check that 200 rows appear after one second. At 6000 rows, [scroll again](../checks/04-acceptance/visuals.md#verify-the-last-incremental-load). Keep one “· complete” suffix and the same total. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577-L1651)
 - **Refresh data**. Enable Refresh Data and observe the resulting data update. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577-L1651)
 - **Group headers**. Enable group headers and check that the headings identify their groups. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577-L1651)
 - **Clear selection**. Clear Selection and check that the previous selection mark disappears. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1577-L1651)

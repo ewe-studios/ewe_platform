@@ -98,3 +98,9 @@ Exercise all six groups independently. Check exact copy, geometry and selection 
 Keep the Controlled report synchronized with both arrow and command input.
 
 [Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+
+### Keep positions when the size changes
+
+I move each group away from its starting position. I choose XSmall, Small, Large and Medium.
+Each arrow and page button follows the [size table](../checks/04-acceptance/visuals.md#button-sizes-from-source).
+The current pages, disabled directions and Controlled report stay unchanged.

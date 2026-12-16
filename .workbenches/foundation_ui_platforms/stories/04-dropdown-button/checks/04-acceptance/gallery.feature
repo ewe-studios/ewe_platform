@@ -78,9 +78,16 @@ Feature: DropdownButton in the component gallery
     Then Last action still reads Saved document and the three split buttons keep their labels
 
   Scenario: Inspect Shadow after turning it off
-    Given I turned off Shadow
+    Given I saved the document and turned off Shadow
     When I reopen Options
-    Then Shadow is clear and Last action retains its previous text
+    Then Shadow is clear and Last action reads Saved document
+
+  Scenario: Inspect Shadow after restoring it
+    Given I saved the document and turned Shadow off and back on
+    When I reopen Options
+    Then Shadow is checked and Last action reads Saved document
+    And all three split faces and arrows keep their positions through both changes
+    And the Export menu keeps its shadow and top right alignment through both changes
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

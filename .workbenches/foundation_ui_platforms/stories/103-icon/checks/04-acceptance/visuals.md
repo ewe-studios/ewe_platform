@@ -41,7 +41,9 @@ The colors and sizes here come from Kit styles. The compressed image can change 
 “Embedded icons share the same sizing, colors, and loading behavior.”
 
 Read the first line from left to right at y 236.
-Small search ink spans x 511–522. Large search ink spans x 542–561.
+Small search ink spans x 511–522 and y 230–241. Large search ink spans x 542–561 and y 226–245.
+The Search button lens and handle span x 592–605 and y 229–242.
+These ink bounds count grayscale values below 180 on the 0 to 255 scale. They include the handle.
 The source uses 14 and 24 pixel boxes at the default size. The first inherits group foreground #171717. The second uses primary #171717.
 Keep the same circular lens and lower right handle. Reject a diamond or a reversed handle.
 Three outlined buttons follow at y 220–251 with about 16 pixels between them.
@@ -57,6 +59,23 @@ The still shows the initial state only. Search sets “Search selected from the 
 Actions opens one Search item with a leading lens. Escape keeps the last report.
 Clicking Search in the menu or pressing Enter on it closes the menu and sets “Search selected from the menu.”
 Keep the report below the row. No open menu image establishes its exact bounds.
+
+### Inspect lens curvature in both delivery modes
+
+1. Open Icon in English with the light theme at 1141 × 1399. Capture the initial row at native scale.
+2. Compare each of the three ink boxes above with the [Kit image](../../../../design/explorer-review/reference/light/34-icon.jpg).
+3. Enlarge both captures eight times with nearest neighbor sampling. This keeps the original pixels visible.
+4. Trace the outer and inner edges through all four quadrants. Look for one smooth closed ring with a clear center.
+5. Reject flat chords, pointed corners, breaks, filled centers, extra strokes and doubled outlines.
+6. Check the single diagonal handle. It joins the lower right rim and ends with a rounded tip.
+7. Open Actions. Compare the Search item with the same Kit drawing in `crates/assets/assets/icons/search.svg`.
+8. Repeat the edge and handle checks for the menu item. Record both captures, the mode and each discrepancy.
+
+The drawing uses a 24 by 24 coordinate system. Its unfilled circle has center (11, 11), radius 8 and stroke width 2.
+The handle runs between (16.66, 16.66) and (21, 21). Scale these coordinates with the icon box.
+The automated check requires one complete turn without reversals, repeated adjacent endpoints or skipped quadrants.
+The desktop reports the same endpoints for straight lines and curves. It also omits pen lifts and closure commands.
+A diamond can share all four endpoints with a curved circle. Keep the pixel comparison open until the rendered edges pass.
 
 ## 2. Cloning and views
 

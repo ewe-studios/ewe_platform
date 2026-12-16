@@ -21,7 +21,11 @@ Feature: Questionnaire in the component gallery
     Given Delegation is selected
     When I choose Question prompts
     Then the flow advances to tools
-    And Previous shows only Question prompts selected
+
+  Scenario: Return to the saved direction
+    Given Question prompts advanced Complete flow to tools
+    When I choose Previous
+    Then only Question prompts is selected
 
   Scenario: Continue to tools
     Given the first question has an answer
@@ -75,7 +79,11 @@ Feature: Questionnaire in the component gallery
     Given the letter shortcuts have focus outside text
     When I press B
     Then Confirm the keyboard result offers Keep it and Change it
-    And Previous shows only Second choice selected
+
+  Scenario: Return to the saved letter choice
+    Given B advanced Letters to Confirm the keyboard result
+    When I choose Previous
+    Then only Second choice is selected in Letters
 
   Scenario: Type ABC
     Given the custom text field has focus
@@ -101,7 +109,11 @@ Feature: Questionnaire in the component gallery
     Given Runtime is open
     When I choose Cloud
     Then Delivery becomes question 2 of 3
-    And Not now opens Environment with Staging and Production
+
+  Scenario: Skip Delivery on the Cloud path
+    Given Delivery is question 2 of 3 after I chose Cloud
+    When I choose Not now
+    Then Environment offers Staging and Production
 
   Scenario: Choose Open Questionnaire Dialog
     Given the dialog example is visible
@@ -129,7 +141,7 @@ Feature: Questionnaire in the component gallery
 
   Scenario: Choose Fix and submit again
     Given Personal has the workspace error and Complete flow has Question prompts selected
-    When I choose Fix and submit again
+    When I press “Fix and submit again”
     Then Team becomes selected and the external error clears before the corrected submission
     And Question prompts stays selected in Complete flow
 
@@ -159,3 +171,25 @@ Feature: Questionnaire in the component gallery
     Given Second choice is selected in Letters and Numbers has focus
     When I press 3
     Then Third choice becomes selected in Numbers and Second choice stays selected in Letters
+
+  Scenario Outline: Resize from <start> to <size> with an existing answer
+    Given Complete flow shows question 2 of 3 with only Editor checked
+    And Another tool contains Terminal without a Terminal check mark
+    And the open Size menu shows <start> after <history>
+    When I choose <size> from Size
+    Then the toolbar shows “Size: <size>” with the menu closed
+    And question 2 of 3 keeps the original answer summary
+    And Editor alone stays checked and Browser stays disabled
+    And Another tool still contains Terminal
+    And the tools and handle fields keep their widths of 448 and 600 logical pixels
+    And both field heights measure <height> logical pixels
+    And the Editor badge measures <badge> logical pixels per side
+    And the gap between Editor and Terminal measures <gap> logical pixels
+
+    Examples:
+      | start  | size   | history                                           | height | badge | gap |
+      | Medium | XSmall | selecting Editor                                  | 20     | 16    | 4   |
+      | XSmall | Small  | choosing XSmall                                   | 24     | 18    | 6   |
+      | Small  | Medium | choosing XSmall then Small                        | 32     | 20    | 8   |
+      | Medium | Large  | choosing XSmall then Small then Medium            | 44     | 24    | 10  |
+      | Large  | Medium | choosing XSmall then Small then Medium then Large | 32     | 20    | 8   |

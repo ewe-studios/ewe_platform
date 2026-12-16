@@ -75,3 +75,52 @@ Inspect the placeholder, actual icon paths, painted highlights, bullet counts, e
 Check Escape separately. The driver supports presses and text input only.
 Check unnamed accessibility nodes for leaks. The original shows only the initial light state.
 Record missing dark, narrow, menu, highlight and masked references separately. Never substitute an Explorer capture as the expected image.
+
+## Review 39 · Contrast and concealed ink
+
+The [light image](../../../../design/explorer-review/reference/light/39-label.jpg) shows the empty query and visible balance.
+The [Label renderer](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/label.rs#L174-L239) sets the match color and replaces the text before drawing.
+The image does not show the selected blue or the masked state.
+
+### Measured ink and borders
+
+Use inclusive endpoints in this table. The card coordinates are border rows, not heading positions.
+A vertical scan at x 1000 gives rows 251–376, 476–643, 743–948 and 1048–1158.
+The following ink bounds use gray values below 180 of 255 in the original image.
+
+| Text | Horizontal pixels | Vertical pixels |
+| --- | --- | --- |
+| Design system documentation | 556–773 | 561–576 |
+| Design | 556–604 | 561–576 |
+| system | 610–660 | 561–576 |
+| AAA中文BB | 555–641 | 593–607 |
+| 中文 | 590–618 | 593–607 |
+| Available balance | 555–651 | 1087–1095 |
+| $9,182.10 | 556–662 | 1105–1127 |
+| Eye | 818–831 | 1098–1107 |
+
+The executable checks use approximate layout proportions. These tolerances allow for side bearings and different host fonts.
+Design and system span 18 to 30 percent of the Latin row. The start of system falls between 20 and 30 percent.
+中文 spans 25 to 45 percent of its row and starts between 30 and 50 percent.
+The upper limits are exclusive. These checks cannot establish the color of any glyph.
+The window sampler uses whole percentages. At this size adjacent samples are about 11 pixels apart horizontally and 14 vertically.
+They can miss a complete stroke.
+
+### Check the painted result in Local and signed Server modes
+
+1. Open Label in English with the light theme. Match the image size and move the pointer outside the cards.
+2. Save a lossless capture with the empty field. Check the anchors above before comparing the same regions.
+3. Type system with Prefix Match clear. Magnify the Latin row and sample solid stroke interiors with a color picker.
+4. Compare each matched letter with Design, documentation and the white background. Only system must use the active theme blue.
+5. Reject unchanged foreground, invisible letters, a blue background alone or blue ink outside the match.
+6. Enable Prefix Match. Verify system returns to ordinary foreground and the field still reads system.
+7. Replace system with Design. Verify only Design turns blue. Clear Prefix Match and replace Design with 中文.
+8. Check both Chinese characters separately. AAA and BB must retain their original color. The Latin row must have no blue.
+9. Activate Mask. Capture the same regions again. Count 27, seven and nine bullets in reading order.
+10. Magnify the full balance strip from x 555 to 800 and y 1103 to 1128.
+11. Inspect the spaces between bullets, above and below them, and beyond the final bullet.
+12. Reject any residual dollar sign, comma, decimal point, digit stroke, ghost outline or blue match. Reject an empty strip.
+13. Check the slashed eye and unchanged caption. Reveal with the eye. Compare the complete amount and both Chinese characters with their prior positions.
+14. Repeat concealment with the eye. Repeat the ink check and reveal with Mask.
+15. Focus the field and press Escape. Check Search labels returns and neither row retains blue.
+16. Record the mode, theme, capture names, sampled foreground and background colors, bullet counts and failure locations.

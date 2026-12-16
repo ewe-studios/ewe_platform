@@ -21,12 +21,36 @@ Feature: Message in the component gallery
     Then ST sits beside “Your issue has been assigned to the team.” under Support · 10:42 AM
     And Read by 3 people follows that text and You · Just now precedes the reply
 
-  Scenario: Navigate through its actions by keyboard
-    Given the install failure is visible
-    When I navigate through its actions by keyboard
-    Then Copy message, Like message and Save message each have their own focus target
-    And Copy, Heart and Star appear in that order before Retry
-    And Enter leaves the clipboard and messages unchanged
+  Scenario Outline: Tab from <source> to <target>
+    Given Actions shows “The install failure is coming from the workspace package.”
+    And Copy, Heart and Star appear in order below that message
+    And the separate failed response shows Failed to send beside Retry
+    And only <source> has keyboard focus
+    When I press Tab once
+    Then <source> loses its focus ring
+    And only <target> has focus on <control> under <owner>
+    And neither message changes and no button activates
+
+    Examples:
+      | source       | target       | control     | owner               |
+      | Copy message | Like message | Heart       | the install message |
+      | Like message | Save message | Star        | the install message |
+      | Save message | Retry        | Retry text  | the failed response |
+
+  Scenario Outline: Press Enter on <action>
+    Given Actions shows the install message above the failed response
+    And <action> has focus on <icon> under the install message
+    And the clipboard contains “Private note”
+    When I press Enter once
+    Then the clipboard still contains “Private note”
+    And Copy, Heart and Star keep their original appearance and order
+    And the install message remains above the failed response with Failed to send and Retry
+
+    Examples:
+      | action       | icon  |
+      | Copy message | Copy  |
+      | Like message | Heart |
+      | Save message | Star  |
 
   Scenario: Inspect its footer
     Given the response could not be sent
@@ -38,13 +62,26 @@ Feature: Message in the component gallery
     Given the attachment example is visible
     When I read the two messages
     Then the cover question includes an image and the reply contains sales-dashboard.pdf, PDF · 2.4 MB and Open
-    And FileText precedes the title and Open sends no link request
+    And FileText precedes the title and Open follows the document details
+
+  Scenario: Press Enter on Open
+    Given Open has focus beside sales-dashboard.pdf in the Attachment reply
+    And the image preview belongs to the cover question
+    When I press Enter once
+    Then Open sends no link request
+    And the preview remains separate from sales-dashboard.pdf with PDF · 2.4 MB and Open
 
   Scenario: Read the assistant response
     Given Multiple bubbles is visible
     When I read the assistant response
     Then Assistant and Just now precede the review, the thumbs-up count reads 2 and Response complete closes the group
-    And activating Like this response leaves 👍 2 on the second bubble
+
+  Scenario: Press Enter on Like this response
+    Given the second assistant bubble shows 👍 2 with focus on Like this response
+    And the first assistant bubble has no reaction
+    When I press Enter once
+    Then the second bubble still shows 👍 2
+    And the first bubble has no reaction and Response complete remains below the pair
 
   Scenario: Read Group and Custom style
     Given the grouped draft is visible
@@ -71,6 +108,9 @@ Feature: Message in the component gallery
 
   Scenario: Activate its Retry action
     Given the Actions sample reads Failed to send
-    When I activate its Retry action
-    Then the same response remains without a network result or new message
+    And Retry has focus below “The response could not be sent.”
+    And Attachment shows the cover preview and sales-dashboard.pdf
+    When I press Enter once
+    Then Failed to send and Retry remain below that response
+    And the same response remains without a network result or new message
     And the image and report under Attachment stay separate

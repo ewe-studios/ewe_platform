@@ -47,12 +47,15 @@ Rule: The child row appears with its own details still hidden
 
 ## Gallery acceptance checks
 
+Check “An interactive element that expands/collapses.” above Basic in each theme.
+Compare the initial frame geometry separately. Check all seven section descriptions independently of the page description.
+
 - **Basic**. Expand the basic trigger to show its details. Collapse it to hide them. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L205-L249)
 - **Row trigger**. Activate the row and observe its detail content immediately below it. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L256-L278)
 - **Bottom trigger**. Use the bottom trigger to reveal the remainder of the card. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L286-L364)
 - **Settings**. Expand Notification settings and check each option can keep its value after collapse. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L371-L419)
 - **Row actions**. Use a separate row action without expanding the row. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L427-L495)
-- **Nested**. Open a parent and then test the independent child trigger. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L500-L533)
+- **Nested**. Open ui. Check 12-pixel indentation per level. Hover each folder and file. Only the hovered row receives the rounded accent. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L500-L533)
 - **Profile**. Close Profile and reopen it. Keep JL and @huacnlee above the three fields. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L540-L575)
 
 ## Kit sections and images

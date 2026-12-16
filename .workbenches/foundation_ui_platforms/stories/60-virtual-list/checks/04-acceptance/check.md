@@ -12,4 +12,6 @@ Complete the [manual checks](visuals.md#manual-observations) before accepting th
 
 The proposed test names use virtual-list-row-R-C for each row R and column C.
 Column zero contains the row label. Menu items use the menu name and a zero-based index.
-The coordinator registers virtual_list and simulated_virtual_list. Execution remains pending.
+The open_list case reads the opening reply before window creation. It checks the same view after layout and redraw.
+Expect `Visible: 0..0` first and `Visible: 0..34` next. No scroll action separates these observations.
+The Top case checks the return from Bottom independently. Follow the [paint checks](visuals.md#manual-observations) in both modes.

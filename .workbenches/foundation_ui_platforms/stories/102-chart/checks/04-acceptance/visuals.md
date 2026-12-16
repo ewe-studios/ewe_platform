@@ -17,6 +17,19 @@ The first card covers y 192–591. The following rows start at 608 and 1024.
 Each section below gives measured row tops for its linked image.
 A cropped preceding row belongs to the previous scroll position. Keep the toolbar stationary.
 
+### Measured caption positions
+
+These light image bounds describe visible lettering. They exclude blank space in each line.
+The measurement includes grayscale values below 180 on a scale from 0 to 255.
+Use these coordinates only at the reference size. A wrapped note at another width can occupy more lines.
+
+| Reference and card | Headline pixels | Note pixels | Alignment |
+| --- | --- | --- | --- |
+| [Opening, Browser Share](../../../../design/explorer-review/reference/light/13-chart.jpg) | x 826–1005, y 951–964 | x 801–1030, y 974–987 | Center |
+| [View 2, Revenue by Region ring](../../../../design/explorer-review/reference/light/13-chart-page2.jpg) | x 740–1091, y 433–446 | x 807–1024, y 456–469 | Center |
+| [View 4, Monthly Revenue](../../../../design/explorer-review/reference/light/13-chart-page4.jpg) | x 288–523, y 865–878 | x 289–465, y 888–901 | Left |
+| [View 4, Revenue by Region bars](../../../../design/explorer-review/reference/light/13-chart-page4.jpg) | x 724–969, y 865–878 | x 724–860, y 888–901 | Left |
+
 ## Kit layout rules in logical pixels
 
 Use these rules for every section below. The panel has 16 pixels of inset.
@@ -145,6 +158,21 @@ Place the amount above the muted category. Only 2025 inserts a signed change bet
 Use green ▲ or red ▼. Automotive hover shows the name and amount only. Fade unrelated bands.
 Show “$82056.0M of revenue, down 6.3% year over year” and “$87604.0M of revenue, down 3.5% year over year”.
 Both notes read “How revenue flows into profit and expenses”.
+
+## Manual caption comparison
+
+1. Open Chart in English at 1141 × 1399 in Local mode. Use the light theme.
+2. Move the pointer outside the plots. Wait for the opening animation to finish.
+3. Match Browser Share to the opening image. Compare the muted note below the heavier “Chrome leads by 44 points”.
+4. Scroll until the regional ring ends at y 489. Compare the centered dollar note with view 2.
+5. Scroll until Monthly Revenue and the regional bars end at y 921. Compare both left-aligned notes with view 4.
+6. Check the measured lettering above. Reject clipped letters, swapped notes, extra captions and equal emphasis on headline and note.
+7. Continue through view 17. Match each note to its own title, variant and headline in sections 1 through 8.
+8. Narrow the panel to 608 pixels. Allow wrapping. Reject overlap with the plot, the headline or adjacent cards.
+9. Return to the opening position. Compare dark Browser Share with the [dark capture](../../../../design/explorer-review/reference/dark/13-chart.jpg).
+10. Repeat in signed Server mode. Record the mode, card, capture, text and any mismatch.
+
+The desktop tests compare each named note and its layout box. They cannot measure letter shapes, ink bounds or font weight.
 
 ## Reject differences
 

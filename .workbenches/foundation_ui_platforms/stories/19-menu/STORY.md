@@ -68,7 +68,7 @@ I open the application and find the Menu control.
 
 I open Edit for commands, links and checks. I right-click each of three regions for its own choices.
 I scroll through 100 choices and compare the five-row menu.
-Both show “Total 100 items”. The [25 examples](checks/04-acceptance/gallery.feature) specify each result.
+Both show “Total 100 items”. The [29 examples](checks/04-acceptance/gallery.feature) specify each result.
 
 [Closed Menu in the light theme](../../design/explorer-review/reference/light/43-menu.jpg)
 

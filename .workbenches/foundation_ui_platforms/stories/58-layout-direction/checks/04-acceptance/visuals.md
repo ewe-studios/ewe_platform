@@ -67,3 +67,42 @@ Check the selected underline, both placeholders, label association, Arabic shapi
 Inspect actual icon strokes separately from image keys. Check for extra unnamed controls and clipped content at narrow widths.
 Check application areas outside the header after switching. Check for unexpected action feedback outside the named result.
 The reference set has no dark or reversed capture. Compare those states with source behavior and record the missing images.
+
+## Check the text edges and volume after each direction change
+
+The [input alignment](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/input/input.rs#L671-L687) follows the global direction.
+The [slider fill](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/slider.rs#L354-L377) starts at the same logical edge.
+The desktop driver exposes painted rectangles and field bounds. It cannot read the edges of the letters.
+
+### Measure the original image
+
+Use the [Kit capture](../../../../design/explorer-review/reference/light/40-layout-direction.jpg) at original size. Count from zero and include both endpoint pixels.
+Direction covers rows 203 through 268. Arabic Form covers rows 349 through 768.
+The input columns run from 418 through 977. The right boundary is 978.
+In rows 455 through 472, the greeting has dark pixels from x 429 through 498.
+In rows 503 through 520, the magnifier covers x 430 through 441. The placeholder covers x 450 through 485.
+These samples count gray values below 180 on a scale from 0 to 255.
+At y 659 the visible dark fill runs from x 418 through 578. The thumb covers the end of the fill.
+The underlying fill spans 168 pixels. The remaining track spans 392 pixels.
+
+### Compare both delivery modes
+
+1. Open Layout Direction in a fresh light window at 1141 × 1399. Leave volume at 30.
+2. Capture the initial view. Compare the greeting, magnifier and placeholder with the measured ranges above.
+3. Choose Switch to Right to Left. Measure from each field's current right boundary.
+4. Expect the greeting's rightmost ink about 11 pixels inside the name field.
+5. Expect the magnifier center about 18 pixels inside search. Expect the placeholder about 32 pixels inside search.
+6. Verify that the placeholder sits left of the magnifier. Reject overlap, clipping or a second magnifier.
+7. Enter كتاب in search. Confirm its right edge replaces the placeholder beside the magnifier.
+8. Clear the name. Confirm الاسم الكامل aligns with the greeting's former right edge.
+9. Restore مرحبا بالعالم. Choose Switch to Left to Right.
+10. Confirm both values remain. Check the greeting near the left inset and كتاب just right of the magnifier.
+11. Clear search. Compare both original text ranges again. Reject unchanged left alignment during the reversed state.
+12. Repeat locally and through the in-process server. Record the text edges and slider positions for each capture.
+
+Logical alignment predicts the reversed offsets. Only the initial image supplies measurements.
+At each change, measure from the current track's left boundary.
+In the initial and restored layouts the dark segment occupies the first 168 pixels. The thumb center is 168 pixels from the left.
+In the reversed layout the dark segment occupies the last 168 pixels. The thumb center is 392 pixels from the left.
+For the original track bounds these centers are x 586 and x 810.
+Reject a second dark fill, a reversed value of 70, a stationary thumb or a gap between fill and thumb.

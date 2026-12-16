@@ -11,11 +11,19 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 
 ## Desktop verification
 
-Compare [section geometry and paint](visuals.md). Use all 20 cases in fresh Local and in-process Server fixtures.
+Compare [section geometry and paint](visuals.md). Run 23 Rust cases per mode. They cover 55 gallery examples.
 Check the signed delivery path separately if the runner cannot confirm signing.
 Use the desktop headless target with the Attachment filter. Record host, mode, case, observed result and capture.
 The driver expects named Attachment parts. A missing part fails its comparison.
 Do not substitute the draft workflow for the gallery. Product verification remains open.
+
+Case 18 measures the page heading and description and compares the five sections. Only case 21 compares the page description text.
+
+The Rust case `hover_removal` checks each card in sequence. It starts with the pointer on the page title.
+It checks the hover result before moving back to the title. Keep the same card and window for both steps.
+The table groups outline rows by action. Each row names one card in [the gallery examples](gallery.feature).
+
+Sizes displays four fixed cards together. Cases 7 and 20 compare them. Kit has no size selector or size transitions.
 
 The module includes its driver directly. Register only the control module in the desktop headless target.
 
@@ -41,3 +49,8 @@ The module includes its driver directly. Register only the control module in the
 | 18 | Compare the visible headings and descriptions | `headings` |
 | 19 | Hover over the failed Q3 statement.pdf | `failed_statement` |
 | 20 | Read the metadata beneath each filename | `size_metadata` |
+| 21 | Read the Attachment page description | `page_description` |
+| 22–35 | Reveal Remove on the `<card>` | `hover_removal` |
+| 36–49 | Leave the `<card>` | `hover_removal` |
+| 50–54 | Inspect the `<card>` without removal | `hover_removal` |
+| 55 | Compare the upload rings | `upload_rings` |

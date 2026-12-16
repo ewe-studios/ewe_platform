@@ -23,12 +23,12 @@ Feature: OtpInput in the component gallery
     Then the last digit clears without moving the first five and the last complete report stays 012345
 
   Scenario: Enable Masked
-    Given a six-digit code is set
+    Given Default shows 012345 with Masked off
     When I enable Masked
     Then the code cells conceal each digit without losing the entered code
 
   Scenario: Turn Masked off
-    Given the code is masked
+    Given Default contains 012345 with Masked on
     When I turn Masked off
     Then the same digits reappear in their original positions
 
@@ -39,10 +39,33 @@ Feature: OtpInput in the component gallery
     Then the second pair starts with 2 and the disabled code stays 123456
     And the first row stays 123456
 
+  Scenario: Reveal the disabled code
+    Given Default is empty and Disabled shows six faint Asterisk icons in two triples
+    When I clear Masked
+    Then Disabled shows 123 and 456 in the same two triples
+    And Default stays empty without a report
+
+  Scenario: Click the first disabled cell
+    Given Masked is off and Disabled shows 123456
+    And Default is empty and no editable row has focus
+    When I click the first disabled cell
+    Then Disabled still shows 123456 without a focus ring or caret
+    And Default stays empty without a report
+
+  Scenario: Press Backspace after the disabled click
+    Given Masked is off and Default is empty
+    And the first disabled cell received a click while Disabled showed 123456
+    When I press Backspace
+    Then Disabled still shows 123456 including the final 6
+    And Default stays empty without a report
+
   Scenario: Try to replace the first digit
-    Given the disabled example contains 123456
-    When I clear Masked, click the first disabled cell, press Backspace and type 9
-    Then all six digits remain unchanged
+    Given Masked is off and Default is empty
+    And Disabled still shows 123456 after a first-cell click and Backspace
+    When I type 9
+    Then Disabled still shows 123456 with 1 first and 6 last
+    And Default stays empty without a report
+    And Grouping still shows 123456 above 012345 and Custom size still shows 6543
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -68,7 +91,7 @@ Feature: OtpInput in the component gallery
 
   Scenario: Type a seventh digit
     Given the six positions contain 012345
-    When I type a seventh digit
+    When I type 9
     Then the stored code stays 012345
 
   Scenario: Type １２３
@@ -82,12 +105,36 @@ Feature: OtpInput in the component gallery
     Then all six positions remain empty
 
   Scenario: Type a letter
-    Given three digits are present
-    When I type a letter
-    Then no additional cell fills
+    Given Default has focus with Masked off and shows 012
+    When I type x
+    Then Default still shows 012 followed by three empty cells without a report
 
   Scenario: Enlarge the standard cells
     Given Size is Medium and Masked is off
     When I select Large
     Then the cells in Default, Grouping and Disabled grow from 32 to 44 pixels
     And Custom size still shows 6543 in four 55-pixel cells
+
+  Scenario: Select XSmall with a completed masked code
+    Given Size is Large and Masked is checked
+    And Default contains 012345 with the report “Value: 012345”
+    When I select XSmall
+    Then Size reads XSmall and Default, Grouping and Disabled use 24-pixel cells
+    And Custom size keeps four 55-pixel cells
+    And all 28 cells show centered Asterisk icons and the report still reads “Value: 012345”
+
+  Scenario: Select Small with a completed masked code
+    Given Size is XSmall and Masked is checked
+    And Default contains 012345 with the report “Value: 012345”
+    When I select Small
+    Then Size reads Small and Default, Grouping and Disabled use 24-pixel cells
+    And Custom size keeps four 55-pixel cells
+    And all 28 cells show centered Asterisk icons and the report still reads “Value: 012345”
+
+  Scenario: Select Medium with a completed masked code
+    Given Size is Small and Masked is checked
+    And Default contains 012345 with the report “Value: 012345”
+    When I select Medium
+    Then Size reads Medium and Default, Grouping and Disabled use 32-pixel cells
+    And Custom size keeps four 55-pixel cells
+    And all 28 cells show centered Asterisk icons and the report still reads “Value: 012345”

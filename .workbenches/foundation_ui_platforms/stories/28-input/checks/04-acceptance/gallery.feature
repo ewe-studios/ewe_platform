@@ -65,12 +65,20 @@ Feature: Input in the component gallery
   Scenario: Type cpu
     Given the List field is empty
     When I type cpu
-    Then the suggestions distinguish cpu.load, cpu.temperature and disk.cpu_wait
+    Then the query stays cpu with no result rows through 149 milliseconds
+    And at 150 milliseconds the rows are cpu.load, cpu.temperature and disk.cpu_wait in order
+    And a newer query cancels the pending search
 
   Scenario: Press Backspace after the token
     Given the text is “Ask @alice to review [Image 1] 🙂” with the caret immediately after [Image 1]
     When I press Backspace after the token
-    Then the text is “Ask @alice to review  🙂” and only person:alice remains
+    Then the text is “Ask @alice to review  🙂” and the report reads “person:alice 4..10”
+    And the caret stays between the two spaces
+
+  Scenario: Insert text at the deleted token position
+    Given I just removed [Image 1] from “Ask @alice to review [Image 1] 🙂” with Backspace
+    When I type x
+    Then the text reads “Ask @alice to review x 🙂” and the report stays “person:alice 4..10”
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -131,9 +139,11 @@ Feature: Input in the component gallery
     Then the List field reads cpu.load and the suggestions close
 
   Scenario: Enter an unlisted value
-    Given the List field has no matching suggestion
-    When I type xz and press Enter
-    Then List submits xz unchanged and no row replaces it
+    Given the focused List field contains xz
+    And the 150 millisecond search has finished with no matches or highlighted row
+    When I press Enter
+    Then the submitted List value is xz
+    And the List field still reads xz with no suggestion rows
 
   Scenario: Type $ in Completion
     Given Completion is empty

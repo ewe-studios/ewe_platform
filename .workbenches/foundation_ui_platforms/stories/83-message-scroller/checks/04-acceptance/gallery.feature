@@ -6,6 +6,7 @@ Feature: MessageScroller in the component gallery
     Then Conversation reports the follow and scrolled-up states and offers Append, Prepend history and Scroll to unread
     And New Chat, Streaming responses, Loading earlier messages, Jumping to messages and Empty conversation follow
     And Custom jump button and Application-owned controls finish the page
+    And the square Send control stays fully inside the chat with equal right and bottom insets
 
   Scenario: Choose Append
     Given Conversation follows its latest message
@@ -27,6 +28,7 @@ Feature: MessageScroller in the component gallery
     When I choose Prepend history
     Then Earlier history 1 through Earlier history 5 precede the original first row at its unchanged height
     And the unread marker stays with the original fifth message
+    And repeating after reset with half the first row clipped preserves its offset and the next row
 
   Scenario: Send a nonempty draft
     Given New Chat shows How can I help you today?
@@ -126,6 +128,7 @@ Feature: MessageScroller in the component gallery
     Given a response grows while I read its earlier text
     When I activate the down arrow in Streaming responses
     Then the growing end comes into view and the response follows new text
+    And the full-width bottom fade disappears at the end
 
   Scenario: Choose Scroll to first
     Given Application-owned controls is visible

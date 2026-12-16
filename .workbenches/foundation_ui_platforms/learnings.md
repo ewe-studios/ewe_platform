@@ -734,3 +734,11 @@ At that point, Badge and Collapsible lacked independent full layout checks. Badg
 The snapshot also shows gaps in frame measurements for Calendar and ColorPicker.
 Check captions separately so each layout and action can report its own result.
 Registration alone cannot confirm a pass. See [issue 2597](https://github.com/ewe-studios/ewe_platform/issues/2597).
+
+### Isolate each gallery action
+
+Use one action in each `When` step. A single line can hide several actions.
+Put the starting state in `Given`. Use a separate example for each size change.
+
+Check that the Size menu opens before comparing colors at a different size.
+If the menu is absent, report the missing menu and leave the color comparison untested.

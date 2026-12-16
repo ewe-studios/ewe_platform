@@ -11,13 +11,13 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 
 [Section measurements and visual checks](visuals.md)
 
-Run the Button desktop scenarios in Local and signed Server modes. Compare all 26 cases and four size rows.
+Run the Button desktop scenarios in Local and signed Server modes. Compare all 42 examples.
 Record failures separately from the visual checks. Product verification remains pending.
 
 ## Executable coverage
 
 Use the desktop headless target and filter on `button::`. Each scenario runs in both modes.
-Numbers follow the order in [gallery.feature](gallery.feature). The size table follows case 26.
+Numbers follow the order in [gallery.feature](gallery.feature). Cases 27–30 cover size. Cases 31–42 cover pointer actions.
 
 | Cases | Executable examples |
 | --- | --- |
@@ -28,11 +28,21 @@ Numbers follow the order in [gallery.feature](gallery.feature). The size table f
 | 5, 6, 23 | `disabled`, `loading` |
 | 7, 9 | `selected_and_shadow` |
 | 8, 25 | `compact` |
-| 10, 11, 24, 26 | `exact_section_copy_and_actions`, `reference_rows`, `outline_colors`, `ordered_faces_and_unlabelled_symbols` |
+| 10, 11, 26 | `exact_section_copy_and_actions`, `reference_rows`, `outline_colors`, `ordered_faces_and_unlabelled_symbols` |
 | 12, 13, 14 | `groups`, `single`, `multiple` |
+| 15 | `custom_row_geometry` |
 | 15, 21 | `custom_color`, `sizes`, `ordered_faces_and_unlabelled_symbols` |
 | 19 | `caret` |
-| Size table | `sizes`, `each_size_choice_selects_only_its_size_at_both_widths` |
+| 24 | `page_description_matches_kit`, `exact_section_copy_and_actions` |
+| 27–30 | `sizes`, `each_size_choice_selects_only_its_size_at_both_widths` |
+| 31–34 | `custom_pointer_states` |
+| 35–38 | `custom_disabled_fill` |
+| 39–42 | `custom_loading_fill` |
+
+Each pointer case applies to Custom Button, Outline Button and Icon Button.
+The driver records the resting fill and each result after entry, press, release and exit. Follow the [manual comparison](visuals.md#custom-color-pointer-comparison) for final rendering.
+
+Case 24 checks the page description separately. A wrong description does not stop the section, toolbar, geometry or action checks.
 
 The held and released checks measure label, geometry and route. Check the shadow visually.
 The Shadow option check measures selection independently. Inspect the theme change visually.

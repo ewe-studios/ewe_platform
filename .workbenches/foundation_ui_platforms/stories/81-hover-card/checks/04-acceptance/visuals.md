@@ -43,6 +43,27 @@ Moving into a card keeps it open. Only Long Content scrolls. The capture shows n
 - Stack semibold “Jason Lee”, small link-colored “@huacnlee” and “The author of GPUI Component.”
 - Use four pixel gaps and four extra pixels before the last line. Crossing into the profile preserves its bounds.
 
+### Check the account underline
+
+The [Kit link style](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/link.rs#L80-L97) applies to the account alone.
+The desktop checks measure the three text regions and test their hover behavior.
+The desktop driver cannot read painted text decorations. Inspect the underline separately in each mode.
+
+1. Open HoverCard in the light theme at 1141 by 1399 pixels. Move the pointer outside Rich Content.
+2. Capture the closed page. Compare it with the [original Kit image](../../../../design/explorer-review/reference/light/33-hovercard.jpg) at the same scale.
+3. Magnify the sentence without smoothing. Count from the top left, starting at zero.
+4. Inspect x 549–846 and y 382–397. These inclusive limits cover the visible text and decoration.
+5. Find the continuous one pixel line at y 397 from x 631 through 710. It spans 80 pixels.
+6. Reject a missing, broken, doubled or extended line. Check both spaces and both plain text runs.
+7. Ignore the isolated tail of the letter “p” in “profile” near x 804. It forms no continuous line.
+8. Hover over “Hover over” and then “to see their profile” for 601 milliseconds each. Expect no card.
+9. Hover over “@huacnlee”. Check the pointer cursor and darker underline before the card opens at 600 milliseconds.
+10. Record the mode, capture, line endpoints and any difference. Keep external signed Server evidence separate.
+
+Kit uses half the link color opacity for the idle underline. Hover uses full opacity and 80 percent text opacity.
+These hover colors come from source. The image establishes only the idle appearance.
+The desktop checks use exclusive right bounds. The account spans x 631 to 711 with width 80.
+
 ## 3. [Long Content](../../../../design/explorer-review/reference/light/33-hovercard.jpg)
 
 - Image. Heading y 471. “Bound the body and give the overflow one scroll owner, so a long card keeps its footprint.”

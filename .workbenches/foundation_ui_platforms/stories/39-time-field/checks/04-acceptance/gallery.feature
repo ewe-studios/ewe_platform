@@ -91,8 +91,20 @@ Feature: TimeField in the component gallery
     When I press Right in Default
     Then the minute segment gains focus without a value change
 
-  Scenario: Change the size of all five fields
+  Scenario Outline: Change all five fields from <start> to <choice>
     Given With seconds reads 09:30:01 after I step its seconds once
-    When I choose XSmall, Small, Large and Medium in sequence
-    Then each choice updates the size label and all five field heights
-    And With seconds stays at 09:30:01 and all other times stay at 09:30
+    And the size button reads “Size: <start>” after the preceding choices
+    When I choose <choice>
+    Then the size button reads “Size: <choice>”
+    And each of the five fields measures <height> logical pixels high
+    And With seconds stays at 09:30:01
+    And Default, Disabled and Invalid stay at 09:30
+    And the 12-hour clock stays at 09:30 AM
+    And the report still reads “Value: 09:30:00”
+
+    Examples:
+      | start  | choice | height |
+      | Medium | XSmall | 20     |
+      | XSmall | Small  | 24     |
+      | Small  | Large  | 44     |
+      | Large  | Medium | 32     |

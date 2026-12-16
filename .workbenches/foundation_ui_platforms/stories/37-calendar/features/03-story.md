@@ -59,7 +59,7 @@ Run the case in the preview and detail where available. Record each result for L
 
 ## Named acceptance checks
 
-Use the [24 examples](../checks/04-acceptance/gallery.feature) and [measured visual checks](../checks/04-acceptance/visuals.md).
+Use the [39 examples](../checks/04-acceptance/gallery.feature) and [measured visual checks](../checks/04-acceptance/visuals.md).
 Run each case in Local and signed in-process Server modes. Verification remains open.
 The earlier four-section results use a different fixture.
 

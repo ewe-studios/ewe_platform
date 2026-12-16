@@ -57,3 +57,5 @@ Feature: LayoutDirection in the component gallery
     Given I switch to right to left and then back to left to right
     When I inspect the restored التالي
     Then ChevronRight points right and the search symbol returns to the left
+    And the volume fill returns from the rightmost 30 percent to the leftmost 30 percent
+    And the name and search text return to the left inset after aligning right

@@ -10,19 +10,20 @@ The page starts at x 255. The bold black title “Shimmer” starts near (271, 6
 The gray description starts near (271, 100). It reads “Reusable, theme-aware text loading effects with composable timing and appearance.”
 A rule at y 135 separates the header from the examples.
 
-Each visible frame spans x 271–1125, with 16 pixels on either side and center x 698.
+Each visible frame spans x 271–1124, with 16 pixels on either side and center x 698.
 Each white frame has a thin light gray outline and rounded corners.
 The medium gray headings and smaller gray descriptions align at x 271.
-The following table gives approximate text tops and frame edges in pixels. Row values give vertical centers.
+The table uses inclusive pixel indices for both borders. The first frame measures 854 × 94 pixels.
+Text tops are approximate. Row values give vertical centers.
 
 | Section | Heading | Description | Frame top–bottom | Row centers |
 | --- | ---: | ---: | --- | --- |
-| Default | 155 | 179 | 203–297 | 233, 267 |
-| Color | 340 | 364 | 388–516 | 418, 452, 486 |
-| Duration | 559 | 583 | 607–735 | 637, 671, 705 |
-| Spread | 778 | 802 | 826–988 | 856, 890, 924, 958 |
-| Direction | 1032 | 1055 | 1079–1173 | 1109, 1143 |
-| Play once | 1217 | 1240 | 1264–1368 | 1294, 1335 |
+| Default | 155 | 179 | 203–296 | 233, 267 |
+| Color | 340 | 364 | 388–515 | 418, 452, 486 |
+| Duration | 559 | 583 | 607–734 | 637, 671, 705 |
+| Spread | 778 | 802 | 826–987 | 856, 890, 924, 958 |
+| Direction | 1032 | 1055 | 1079–1172 | 1109, 1143 |
+| Play once | 1217 | 1240 | 1264–1367 | 1294, 1335 |
 
 The image ends after Play once. Each later link identifies the same page only. No lower section has measured image coordinates.
 
@@ -65,6 +66,23 @@ Highlight colors come from semantic theme roles.
 
 Use automatic, primary and success highlights in order.
 The light image shows a pale band, a dark primary and green success.
+Kit assigns neutral-900 (`#171717`) to primary and green-500 (`#22c55e`) to success.
+These are source colors before blending. The automatic band mixes the text toward the background in the light theme.
+
+#### Check the moving letters
+
+1. Open Shimmer in English with Default Light and reduced motion off. Repeat in Local and signed Server modes.
+2. Record one two-second sweep. Capture frames at 750 and 1250 milliseconds from its start.
+3. Inspect the three rows at y 418, 452 and 486 in the [light image](../../../../design/explorer-review/reference/light/65-shimmer.jpg).
+4. Compare the left letters with the right letters in each recorded frame. The band moves right past the center.
+5. Check for a pale neutral band on Automatic, dark neutral on Primary and green on Success.
+6. Check that the letters outside each band keep their foreground color. The white background must stay clear.
+7. Reject green on Primary or dark neutral on Success, even if their labels and sweep timings match.
+8. Enable reduced motion. Repeat the captures. All three labels must stay readable without moving color.
+
+The desktop check reads the most opaque stop of the moving gradient at both times.
+Direct glyph painting requires the recording above. A missing gradient cannot count as a passing color check.
+Use the recording to confirm the shape of the letters and the blended color. Image compression can change individual pixels.
 
 ### 3. Duration
 
@@ -117,7 +135,7 @@ A stable explicit identity controls one-shot playback and replay.
 
 Use a 0.75 rem gap.
 Center Replay below the label.
-Its outlined white button spans approximately x 665–731 and y 1319–1351 in the image.
+Its outlined white button spans approximately x 665–730 and y 1319–1350 in the image.
 Use smaller dark text without an icon.
 Stop after one sweep.
 Replay changes only this sweep.

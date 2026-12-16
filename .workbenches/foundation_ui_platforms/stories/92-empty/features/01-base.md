@@ -6,11 +6,11 @@ The page owns the filter. It compares lowercase names with the lowercase query.
 
 ## Actions
 
-Clear the field and type Archive. Clear the field and type wEb.
+Start each example with an empty project field. Type Archive in one example. Type wEb in the other.
 
 ## Scope
 
-Use the [18 gallery cases](../checks/04-acceptance/gallery.feature) for exact text and actions.
+Use the [19 gallery cases](../checks/04-acceptance/gallery.feature) for exact text and actions.
 
 ## Laws
 
@@ -26,13 +26,15 @@ Use the [18 gallery cases](../checks/04-acceptance/gallery.feature) for exact te
 Feature: Empty — Base behavior
   Rule: Each example keeps its own state
     Scenario: No project matches Archive
-      Given I open Empty with Archive in Search
-      When I clear the field and type Archive
+      Given the project field is empty
+      And the results are Design system, Website and Mobile app
+      When I type Archive
       Then No projects found replaces every row
 
     Scenario: Mixed case matches a substring
-      Given I open Empty with Archive in Search
-      When I clear the field and type wEb
+      Given the project field is empty
+      And the results are Design system, Website and Mobile app
+      When I type wEb
       Then only Website remains
 ```
 

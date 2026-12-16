@@ -84,4 +84,4 @@ I use Export, Save or Open latest directly. Each arrow offers two commands.
 I change appearance without losing the last result.
 I can cancel a menu without running either command.
 
-Use the [25 examples](checks/04-acceptance/gallery.feature) and [measured Kit layout](checks/04-acceptance/visuals.md) in Local and signed Server modes.
+Use the [26 examples](checks/04-acceptance/gallery.feature) and [measured Kit layout](checks/04-acceptance/visuals.md) in Local and signed Server modes.

@@ -89,3 +89,48 @@ Inspect rail selection, header divider, font metrics, weights, foreground colors
 Measure frame edges, padding, corner curves, text margins and the toolbar inset.
 Check actual photo clipping, icon stroke widths and curves, shadow softness and the visible menu check mark.
 Inspect wrapping, scroll access, clipping and unnamed extra content. Named bounds alone cannot prove these details.
+
+## First settled frame
+
+Use [the original light Avatar capture](../../../../design/explorer-review/reference/light/06-avatar.jpg).
+Start each delivery mode in a fresh process with the light theme at Medium.
+Set the viewport to 1141 by 1399 before opening Avatar. Record the first opening continuously.
+Keep the pointer outside the detail area. Do not scroll, hover, resize, change themes or reopen Avatar.
+Inspect the first stable view after image loading. Keep the recording and the first stable frame together.
+Reject a persistent loading surface. Reject a portrait that first appears after additional input.
+If the image load never settles, record that failure and keep the check open.
+
+Compare these regions on the original and actual images. Use the same scale.
+The table gives horizontal center, vertical center and mean red, green and blue channel levels on the original.
+Each sample extends eight pixels left and right and thirteen pixels up and down from its center.
+Include both ends. Each patch measures 17 by 27 pixels. The means omit the fractional part.
+These samples locate the expected details. They do not substitute for a visual comparison of the complete crop.
+
+| Position | Kit portrait | Center | Mean red, green, blue |
+| --- | --- | --- | --- |
+| Image left | 5518 | 666, 280 | 74, 55, 44 |
+| Image right | 28998859 | 730, 280 | 180, 180, 180 |
+| Upper first | 5518 | 664, 618 | 74, 55, 44 |
+| Upper second | 28998859 | 698, 618 | 180, 180, 180 |
+| Upper third | 20092316 | 732, 618 | 138, 113, 106 |
+| Lower first | 5518 | 604, 686 | 74, 55, 44 |
+| Lower second | 28998859 | 638, 686 | 180, 180, 180 |
+| Lower third | 20092316 | 671, 686 | 141, 116, 108 |
+| Lower fourth | 22312482 | 705, 686 | 207, 169, 48 |
+| Lower fifth | 150917089 | 738, 686 | 127, 131, 130 |
+| Custom shape | 5518 | 698, 881 | 65, 45, 36 |
+| Custom style | 20092316 | 698, 1102 | 149, 123, 123 |
+
+Check the face, drawing, hair, yellow artwork and blue artwork in order.
+Compare the visible overlap edges. Reject repeated pictures, a single flat fill, an empty crop or initials over any picture.
+Keep the initials and two outline icons in Fallback. Compare the ellipsis separately from the five lower pictures.
+
+### Custom shadow
+
+At horizontal coordinate 698 the border occupies rows 1149 through 1151.
+Rows 1152 through 1159 have gray channel values 226, 235, 242, 247, 252, 254, 254 and 255.
+The image shows a dark edge followed by a gradual return to white.
+Compare the fade beneath the circle and along its lower sides. Check the entire border for breaks.
+Reject a missing fade, a hard gray ring, a rectangular shadow or a clip at the bottom edge.
+Check Custom shape separately. Its neutral edge must not acquire the same shadow.
+Do not require identical compressed pixel values. Keep the original image unchanged.

@@ -7,8 +7,8 @@ The earlier plan records approval on 15 December 2026. This revision awaits revi
 ## test plan
 
 1. Open a fresh example for each [gallery case](../checks/04-acceptance/gallery.feature).
-2. Clear the field and type Archive. Check that No projects found replaces every row.
-3. Clear the field and type wEb. Check that only Website remains.
+2. Start with all three results and an empty field. Type Archive. Check that No projects found replaces every row.
+3. Start again with all three results and an empty field. Type wEb. Check that only Website remains.
 4. Repeat in Local and signed Server modes. Record differences separately.
 
 ## implementation plan

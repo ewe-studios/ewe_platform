@@ -38,6 +38,12 @@ Reject clipping, overlap, horizontal overflow, duplicate fields, extra labels an
 4. Disabled shows `09:30` with faded digits, a light gray fill and a faint edge. Reject focus or edits.
 5. Invalid shows `09:30` with dark digits and a red edge. Keep it editable. Do not add a recovery message.
 
+At x=400 the inclusive top and bottom edges are 239–339, 427–492, 580–645, 714–779 and 867–932.
+The table includes both edge pixels. At x=680 the Default field spans y=256–287.
+Disabled spans y=731–762. Invalid spans y=884–915.
+At x=695, sample the fill above the digits. The image shows white at y=260 and light gray at y=735.
+The gray sample has red, green and blue values of 244 each. Image compression changes thin edges.
+
 ## Source dimensions and states
 
 The [section helper](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L392-L443) centers content and hides horizontal overflow.
@@ -49,14 +55,36 @@ At a 16-pixel root these give 20, 24, 32 and 44 logical pixels.
 The [field renderer](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/time/time_field.rs#L107-L148) uses a one-pixel border and the theme radius.
 It uses `px_1` inside the field, `px_0p5` inside segments and `ml_1` before the period.
 Medium uses small text. Disabled uses half opacity. Invalid uses the danger border.
-Focus adds a ring. Selection fills only the active segment with the theme selection color.
+The [light theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json#L17-L65) defines the colors below.
+The [focus helper](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/styled.rs#L332-L368) draws the outer band.
+The [base field](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/time_field.rs#L654) selects one segment only while focused.
+
+## Manual comparison in each mode
+
+1. Open TimeField at 1141 × 1399 in Default Light. Use Medium. Start with no field focused.
+2. Align the left edge of each box with x=271. Compare all five frames with the table.
+3. Compare Default and Disabled digits, colons and fills side by side. Check the field edges at x=680.
+4. Inspect the [disabled style](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/input/input.rs#L211-L219). Expect muted digits, a pale fill and half opacity across the field.
+5. Click the disabled hour and press Up. Reject a ring, selection fill, value change or change event.
+6. Click Default hours. Press Right and then Left. Watch the blue fill move from 09 to 30 and back.
+7. Require a three-pixel outer band in neutral gray `#a3a3a3` at half opacity. Keep the band stationary.
+8. Require `#55a0fc4d` on the selected segment only. Reject a ring alone, highlighted colon or whole-field fill.
+9. Click Invalid minutes and press Up. Check `09:31` and the one-pixel red `#ef4444` border inside the focus band.
+10. Click Default hours. Verify that Invalid loses its band and selection but retains its red edge and `09:31`.
+11. Open Size. Read XSmall, Small, Medium and Large in order. Check only Medium initially.
+12. Choose Large. Verify the menu closes and all field heights increase to 44 without clipping. Reopen and check only Large.
+
+Compare the final rendered pixels with Kit at the same scale. Use the source colors before blending.
+The driver checks painted rectangles. It cannot confirm the final blend, occlusion or glyph edges.
+For disabled event counts, observe the change listener during step 5. Expect zero callbacks.
+Inspect the accessibility tree for disabled input and the active segment after each focus move. Record missing evidence.
 
 ## Review limits
 
 The desktop checks allow two logical pixels for measured dimensions and relative positions.
 Reject shifted centers, incorrect heights, reordered rows and wrong widths even when the text matches.
 Compare absolute pane margins, title and description anchors and corner radii manually against the image.
-Inspect font weight, glyph sizes, colon spacing, period gap, exact colors, disabled opacity, focus ring and selection fill directly.
+Inspect font weight, glyph sizes, colon spacing, period gap and the final colors after blending.
 Check unnamed icons, separators, extra rows, menu order, selected choice, clipping and overflow by sight.
 The driver checks known names only. It cannot count change events or prove accessibility announcements.
 Check those separately with event and accessibility evidence. Check preview separately.

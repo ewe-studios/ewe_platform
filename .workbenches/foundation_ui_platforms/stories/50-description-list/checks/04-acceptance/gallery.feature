@@ -5,12 +5,14 @@ Feature: DescriptionList in the component gallery
     When I open DescriptionList
     Then Name shows GPUI Component, Version shows 0.1.0, License shows Apache-2.0 and Author shows Longbridge
     And Repository shows https://github.com/longbridge/gpui-kit and Category shows UI, Desktop, Framework
+    And each label has a right rule and only License, Author and Category have a left rule
     And This is a long label for Platform pairs with macOS, Windows, Linux
 
   Scenario: Enable Vertical
     Given the description is horizontal
     When I enable Vertical
     Then every label moves above its own value and the long platform label still belongs to the three platforms
+    And each label has only a bottom rule and the five row rules remain
 
   Scenario: Enable Bordered
     Given the list has no border
@@ -51,6 +53,7 @@ Feature: DescriptionList in the component gallery
     Given the bordered horizontal layout is visible
     When I disable Bordered
     Then the border disappears and every label stays with its original value
+    And no label fill, separator fill or internal rule remains
 
   Scenario Outline: Set Size to <size>
     Given the original example shows Medium

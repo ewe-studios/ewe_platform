@@ -30,6 +30,8 @@ Feature: GridLayout in the component gallery
     Given Notes is pinned
     When I drag Notes three rows down in Free mode
     Then Notes keeps its position and the neighboring tiles still fit around it
+    And Notes still shows “Pinned” and “Locked in place: other tiles flow around it” without a resize mark
+    And the report reads “Selected: notes”
 
   Scenario: Drop a tile onto an occupied space
     Given Prevent collision is enabled

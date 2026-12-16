@@ -8,6 +8,9 @@ The sidebar ends at x 254. The main title starts near x 271 at y 61.
 The bold black title reads **DatePicker**. The gray line at y 99 reads “A date picker to select a date or date range.”
 The header ends at y 135. The first image shows “Size: Medium” at the right above Default.
 The lower image scrolls content up by 139 pixels. The header and bottom bar stay fixed.
+Default spans y 239–339 in the first image. In the second, the header hides its top.
+Its bottom border lies at y 200. Its report occupies y 167–177.
+Year range spans y 1111–1176 in the second image. Its field spans y 1128–1159.
 The bottom bar starts at y 1370. Scroll vertically to reveal the final field.
 
 Apply these measurements to each section below.
@@ -42,7 +45,31 @@ Input heights use 5, 6, 8 and 11 spacing units. Each unit measures four pixels a
 The story sets section width with w_128. Use the measured panel bounds above for the gallery layout.
 Check [open states and changes](check.md) separately. Neither still shows an open calendar.
 
+## Custom style paint
+
+The [Kit story](../../research/01-source.md) sets `appearance(false)` on the picker inside a secondary background.
+The [light theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json#L61) selects neutral-200.
+The [palette](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json#L345-L348) specifies `#e5e5e5` before rendering.
+The lower image measures `#e1e1e1` across x 714–793 and y 1287–1306. Use the palette for paint checks.
+
+In both modes, `without_appearance_has_square_gray_fill_and_no_input_border` compares the two final openers at Medium.
+It checks the painted rectangles at field bounds. Select birthday has four rounded corners and one logical pixel on each edge.
+Without appearance has a solid gray fill, four square corners and no visible border.
+The Custom matcher in Disabled dates tests a different field.
+
 ## Manual observations
+
+1. In Local, open DatePicker in English. Use the light theme, Medium and a 1141 × 1399 viewport.
+2. Capture the top view. Scroll until the Default frame ends at y 200. Capture the lower view.
+3. Compare both captures with the linked images. Keep the header and bottom bar fixed during scrolling.
+4. Inspect x 558–837 at y 1281–1312. Check all four corners and the full perimeter at high magnification.
+5. Reject any inset outline, rounded cutout, white input overlay or edge shadow. Keep the rounded outer panel at y 1264–1329.
+6. Compare Select birthday above it. Reject a missing rounded outline on that field.
+7. Check the complete gray prompt and trailing Calendar. Open Without appearance and select 10 March 2028 in the desktop fixture.
+8. Expect `2028/03/10`, a closed calendar and the same flat field. Check the icon again.
+9. Repeat in signed Server. Record each capture, mode and any visible difference.
+
+The paint check cannot identify inset layers with different bounds or verify the final composite.
 
 Compare actual captures for typeface, weight, color, frame radius, shadow, fill, icon strokes and clipping.
 Check the fixed header, scroll bar, footer, focus ring and mirrored navigation arrows visually.

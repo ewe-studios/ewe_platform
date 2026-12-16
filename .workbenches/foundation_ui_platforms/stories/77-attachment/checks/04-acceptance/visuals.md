@@ -7,7 +7,7 @@ Measured coordinates start at the upper left. The first value runs right. The se
 The numbers approximate visible edges in compressed images. Compare the same crop and scroll position.
 The page heading starts near (271, 61). Its description starts near (272, 99). The divider crosses row 135.
 Both remain above the scrolling content. The continuation moves the examples up by 319 pixels.
-Use the exact English heading and description table in [case 18](gallery.feature) throughout.
+Compare the five section descriptions in [case 18](gallery.feature). Check the English page description separately in case 21.
 
 ## Kit source dimensions
 
@@ -54,8 +54,12 @@ Verify exact tooltips and messages in cases 2–4, 10–13 and 19. Remove keeps 
 
 [Light](../../../../design/explorer-review/reference/light/05-attachment.jpg) · [Dark](../../../../design/explorer-review/reference/dark/05-attachment.jpg)
 
-Measured heading (272, 350). The description wraps. Frame y 413–718. The centered stack starts near x 582.
-Card tops fall near y 436, 510, 578 and 646. Use 12-pixel vertical gaps between wrappers.
+Measured heading (272, 350). The description wraps. Frame y 413–718. The wrapper center lies near x 698.
+The first two card borders start near x 579. The last two start near x 582.
+Card tops fall near y 436, 510, 578 and 646. The continuation shows the last three at 191, 259 and 327.
+Kit reserves six pixels above and to the right of the first two cards.
+The wrappers measure 238 × 62, 238 × 62, 232 × 56 and 232 × 56 at the reference scale.
+Center the wrappers. Leave 12 pixels between them. The visible border gaps measure 18, 12 and 12 pixels.
 
 1. Show FileText and meeting-notes.pdf above “Ready to upload”. Use a dashed border.
 2. Show a primary spinner and design-assets.zip above “Uploading”. Show no percentage, ring or bar.
@@ -69,6 +73,7 @@ Only the first two cards reveal Remove. Reject a retry arrow or a determinate pr
 [Light](../../../../design/explorer-review/reference/light/05-attachment.jpg) · [Continuation](../../../../design/explorer-review/reference/light/05-attachment-page2.jpg) · [Dark](../../../../design/explorer-review/reference/dark/05-attachment.jpg)
 
 Measured heading (272, 762). Frame y 810–1006. One centered card spans about x 638–757 and y 827–989.
+The continuation shows the same frame at y 491–687.
 The colored image occupies approximately x 647–748 and y 845–924. Keep the artwork proportions within its square slot.
 Use a 120-pixel card, eight pixels of padding and a ten-pixel gap before metadata.
 Put sdk-preview.svg above “SVG · 1280 × 720”. Allow ellipses without changing the full values.
@@ -103,11 +108,31 @@ Use primary FileText on a 12% primary media fill. Use primary custom-theme.json 
 Leave 12 pixels before the centered 56-pixel square. Center foreground Play over the intact sdk.svg image.
 Reject side-by-side placement, a replacement play tile or a remove action.
 
+## Manual comparison procedure
+
+1. Open Attachment in English in each delivery mode. Set the root type size to 16 pixels.
+2. Capture the first view at 1141 × 1399 pixels in each theme. Align the divider with row 135.
+3. Compare frame edges and text against the matching first image. Check the dashed pending outline and solid remaining outlines.
+4. Center a guide at x 698. Compare the Lifecycle wrappers and border gaps above. Reject a shared left edge.
+5. Magnify each uploading media slot. Check a three-pixel stroke over a track at 20% opacity.
+6. Check that the filled arc covers 62% of the circle, or 223.2 degrees. Reject a rotating indeterminate arc.
+7. Compare white on the image with primary on the file. Only the file has the bottom bar.
+8. Scroll Composer to each end. Verify a fade only toward hidden samples. Read each hover message in cases 10–12 and 19.
+9. Move from the heading to each sample and back. Check the 14 eligible controls in examples 22–49.
+10. Check the surface fill, border, small shadow and centered cross. Reject persistent controls. Check the five exclusions in examples 50–54.
+11. Click once per action in separate fresh views. Count notifications before they disappear. Match cases 2, 3, 6, 13 and 16.
+12. Observe Lifecycle twice during animation. Both spinners must rotate. Only the transcript uses the reversed custom highlight.
+13. Scroll down 319 pixels in light mode. Compare the preview frame, four sizes and custom stack with the continuation.
+14. Compare the ellipses, media crops and Play overlay. The artwork must remain visible behind Play.
+15. Record mode, theme, capture and each difference. Mark missing evidence as unverified.
+
+[Kit ring paint](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/progress/progress_circle.rs#L90-L121)
+
 ## Direct inspection still required
 
 - Compare absolute page coordinates, outer margins, frame outlines, corner radii, exact font weight, size, line spacing and ellipses.
 - Compare theme colors, tints, shadows, fades, dashed pending stroke, bar paint, ring arc and spinner motion.
 - Inspect artwork identity, scaling, clipping, overlay paint order, tooltip placement and the shimmer direction, spread and color.
-- Inspect hover removal on every eligible card and check the absence of extra unnamed items and duplicate transient notifications.
+- Inspect the paint of each hover control and check the absence of extra unnamed items and duplicate transient notifications.
 - The images omit the scrolled row end, active tooltips, notifications and dark Custom style. Use Kit source for these states.
 - The desktop driver measures named parts. It cannot establish those paint details or count arbitrary unnamed children.

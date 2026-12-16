@@ -21,7 +21,7 @@ Record the scenario evidence against [the feature](../features/03-story.md).
 
 ## Complete gallery comparison
 
-1. Run all [13 scenarios](../checks/04-acceptance/gallery.feature) locally and through the in-process server.
+1. Run all [19 scenarios](../checks/04-acceptance/gallery.feature) locally and through the in-process server.
 2. Match [Editor](../checks/04-acceptance/visuals.md#editor), [Application](../checks/04-acceptance/visuals.md#application) and [Alignment](../checks/04-acceptance/visuals.md#alignment) in order.
 3. Start each command with a fresh example. Compare all five notices and three hints.
 4. Reject changes to passive values and any extra alignment row.

@@ -11,7 +11,10 @@ Check the [geometry and icons](../02-visual-reference/check.md). Minimal contain
 
 ## Desktop scenarios
 
-Each row starts a separate Local and signed Server session. The desktop driver uses named targets.
+The 19 written examples map to 18 desktop scenarios in each mode.
+The former “Focus Search pages…” case uses focus as setup.
+In `search_pages`, check both field values and the help row before activating the link.
+Then check the single link request. Each other row maps to a separate desktop scenario.
 The [visual checks](visuals.md) identify limits of the desktop observations.
 
 | Gallery case | Desktop scenario |
@@ -26,7 +29,8 @@ The [visual checks](visuals.md) identify limits of the desktop observations.
 | Choose Invite members… | `invite_members` |
 | Search for Archive | `archive` |
 | Choose Clear search | `clear_search` |
-| Focus Search pages… | `search_pages` |
+| Type guide in Search pages… | `search_pages` before link activation |
+| Choose Read the documentation | `search_pages` at link activation |
 | Read the constrained message | `constrained_layout` |
 | Compare the visible headings and descriptions | `headings` |
 | Read the Search sample | `initial_search` |

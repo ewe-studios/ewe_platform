@@ -17,3 +17,6 @@ Check the seven exact titles and bodies. Reject duplicate panels, wrong active t
 Compare the image at its original size. Check requested sizes in a wide window separately.
 The observer needs named group bounds, divider bounds, icons and active bodies. Missing observations fail the case.
 Keep visual verification open until the [remaining evidence](visuals.md#remaining-visual-evidence) is available.
+
+Run the [manual paint checks](visuals.md#manual-paint-checks-for-both-desktop-modes) after the divider and edge cases.
+Record both modes. A missing divider element alone cannot prove that its painted line disappeared.

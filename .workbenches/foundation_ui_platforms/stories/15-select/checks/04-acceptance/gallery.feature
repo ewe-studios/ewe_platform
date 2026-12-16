@@ -9,6 +9,7 @@ Feature: Select in the component gallery
 
   Scenario: Search for Japan
     Given the country menu is open
+    And the empty query shows “Search…” before I type
     When I search for Japan
     Then only Japan appears under J and the trigger still reads Argentina (AR)
     And Values still shows Country: Some("AR")

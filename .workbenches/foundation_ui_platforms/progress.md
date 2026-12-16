@@ -937,3 +937,11 @@ Both Local and signed Server modes request `panel-title` and `panel-description`
 A separate check finds the description and Back button in all four windows.
 [Issue 2596](https://github.com/ewe-studios/ewe_platform/issues/2596) tracks native observation.
 [Issue 2597](https://github.com/ewe-studios/ewe_platform/issues/2597) tracks stale page descriptions.
+
+### Gallery review on 16 December 2026
+
+Structural checks pass for 1,862 Gherkin examples across 84 gallery pages, 118 component stories and 138 Kit captures.
+The revised Rust test mappings remain local and pending. The structural checks do not establish visual agreement.
+
+- Badge lacks the Size menu. The color comparison after a size change remains untested. See [issue 2600](https://github.com/ewe-studios/ewe_platform/issues/2600).
+- DescriptionList starts at horizontal position 281 pixels. The Kit frame starts at 338 pixels. See [issue 2598](https://github.com/ewe-studios/ewe_platform/issues/2598).

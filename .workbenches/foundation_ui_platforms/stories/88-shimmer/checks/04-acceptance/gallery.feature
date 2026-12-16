@@ -9,6 +9,8 @@ Feature: Shimmer in the component gallery
     When I open Shimmer
     Then Thinking… and Searching the current project… stay readable as a highlight crosses each label
     And the Color examples use automatic, primary and success highlights
+    And in Default Light only Success highlight has a moving green band
+    And Primary highlight has a dark neutral band and Automatic theme-aware highlight has a pale neutral band
 
   Scenario: Observe four seconds
     Given the three duration examples start together

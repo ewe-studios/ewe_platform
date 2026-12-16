@@ -9,7 +9,7 @@ Read glyph positions as approximate ink edges. Compression affects the sampled c
 The white page starts at x 255. The bold GroupBox heading starts near (271, 61).
 The muted sentence at (271, 100) reads “A styled container element that with an optional title to groups related content together.”
 A rule separates the header at y 135. The five muted medium headings align at x 271.
-Each rounded white frame spans x 271 to 1125. The centered 512 pixel column leaves 171 pixels on each side.
+Each rounded white frame covers columns 271 through 1124. The centered 512 pixel column leaves 171 pixels on each side.
 Frames have thin light gray edges. The top edge at (600, 465) samples #e0e0e0.
 Use these common checks for every section. Reject heading icons, horizontal overflow, reordered sections and missing or extra rows.
 Reject a stretched column, unequal side margins, clipped labels or displaced controls.
@@ -24,8 +24,8 @@ Reject a stretched column, unequal side margins, clipped labels or displaced con
 
 ### 2. [Filled](../../../../design/explorer-review/reference/light/32-groupbox.jpg)
 
-- Heading y 437. Frame (271, 465, 854, 245). The muted Contributions & activity title starts near (442, 486).
-- The rounded fill occupies (442, 514, 512, 149). It samples #f3f3f3 at (500, 521). No inner stroke appears.
+- Heading y 436. Frame (271, 465, 854, 245). The muted Contributions & activity title starts near (442, 486).
+- The rounded fill occupies (442, 514, 512, 148). It samples #f3f3f3 at (500, 521). No inner stroke appears.
 - Regular dark labels start at x 458. Read “Make profile private and hide activity” and “Include private contributions on my profile”.
 - Right-align 36 × 20 switches at x 902 and y 533 and 575. White knobs sit right on dark and left on gray respectively.
 - Center the small bold white Save label on the dark rounded button (458, 614, 480, 32). No icon appears.
@@ -41,14 +41,14 @@ Reject a stretched column, unequal side margins, clipped labels or displaced con
 
 ### 4. [Without Title](../../../../design/explorer-review/reference/light/32-groupbox.jpg)
 
-- Heading y 1017. Frame (271, 1045, 854, 94). The rounded white inner outline occupies (442, 1062, 512, 60).
+- Heading y 1016. Frame (271, 1045, 854, 94). The rounded white inner outline occupies (442, 1062, 512, 60).
 - The single regular dark label “Make profile private and hide activity” starts near (459, 1086).
 - Align the on switch (901, 1082, 36, 20) with the row center. Its white knob sits on the right of a dark track.
 - Reject a second heading, blank title row, extra icon, footer, second switch or save button.
 
 ### 5. [Custom Style](../../../../design/explorer-review/reference/light/32-groupbox.jpg)
 
-- Heading y 1191. The frame starts at (271, 1219). A rounded pale gray block starts at (442, 1236) and spans 512 pixels.
+- Heading y 1190. The frame starts at (271, 1219). A rounded pale gray block starts at (442, 1236) and spans 512 pixels.
 - The muted semibold title “This is a custom style” starts near (474, 1258).
 - The inset rounded outline starts at (462, 1284) and spans 472 pixels. Its top samples #e2e2e2 at x 512.
 - Dark regular text starts near (480, 1304). Use monospace for `title_style` and `GroupBox`. Keep the following line breaks at this size.
@@ -74,9 +74,35 @@ The footer gap is eight pixels. Standard outlines use one pixel.
 Custom Style uses extra large corners, 20 pixel outer padding and 12 pixel horizontal title padding.
 Its title line height is 1.0. The two-pixel content border encloses 16 pixel horizontal and 12 pixel vertical padding.
 
+## Desktop measurements
+
+Run both delivery modes in a light window that shows the Light radio row without scrolling.
+The driver estimates the frame from the section heading and the 16 pixel right window inset.
+Both button centers must match the frame center. Their left and right margins must agree within one pixel.
+This rejects a shifted column even when all its children move together.
+
+The driver samples blank space 400 pixels from the column start, rounded to the nearest window percentage.
+The [default light theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json#L18)
+sets the group fill to #f5f5f5. Allow three levels per channel for rendering differences.
+The reference samples at x 842 are white at y 246 and 865, and #f3f3f3 at y 543 and 585.
+The percentage grid cannot reliably resolve one-pixel borders.
+
 ## Manual evidence still required
 
-Compare the exact frame edges, colors, corner radii, border thickness, font weights, line heights, code spans and wrapping.
-Check the painted checkbox marks, radio checkmark, knob positions, unnamed icons, clipping and scroll reach.
-Check the gallery theme before and after Light, keyboard focus movement, transient messages and separate dialogs.
+1. Open GroupBox in light mode at the top. Compare the original image at 1141 × 1399 pixels without scaling.
+2. Measure the painted edges at y 350. The frame spans columns 271–1124 and Save preferences spans 442–953.
+3. Confirm both centers at x 698 using the exclusive right edges. Check all five frames for equal side margins.
+4. Inspect the Filled row at y 521. Columns 442–953 show gray without a darker stroke. The adjacent area stays white.
+5. Check x 500. The gray fill ends at y 661. White resumes at y 662 before the muted footer.
+6. Inspect y 850 and 1092. Only columns 442 and 953 form the inner vertical borders. Adjacent padding stays white.
+7. Inspect y 1299. Columns 462 and 463 form the left custom stroke. Gray appears on both sides.
+8. Compare all corners, title weights, code spans and line breaks with the section entries above. Reject extra symbols.
+9. Scroll to the bottom. Confirm the final word “container.” and the complete rounded lower border without horizontal scrolling.
+10. Check Product updates. Confirm one checkmark. Press Save preferences. Reject dialogs, notifications and changes to the other controls.
+11. Enable private contributions. Check the knob moves right. Press Save. Reject a dialog, message or reset.
+12. Turn off the untitled switch. Check its knob moves left while the Filled profile knob stays right.
+13. Select Light and then Dark. Confirm only the chosen circle shows a checkmark. The gallery background stays light.
+14. With Dark focused, use the keyboard to move to System. Verify visible focus and the single System checkmark.
+15. Confirm Product updates remains checked. Repeat in both delivery modes. Record each mismatch with the window size and section.
+
 The light image cannot establish dark colors or the last lower edge. No dark GroupBox reference is available.

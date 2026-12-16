@@ -18,7 +18,7 @@ The image shows the initial state only.
 | [Inherited styling](../../../../design/explorer-review/reference/light/26-dropdownbutton.jpg) | Heading at 271,543. Frame 271,571,854,58. Label at 648,595. | Open latest with a down arrow near 743,600. The transparent edges have no visible outline. |
 
 Each frame occupies about 96 percent of the content width. The right margin measures 16 pixels.
-The centers align near x 698. The first two frames each end 80 pixels above the next frame.
+The centers align near x 698. Each pair of consecutive frames has 80 clear pixel rows between the borders.
 The white background continues below the last frame. Reject a fourth section, reset action or extra description.
 
 ## Kit dimensions and behavior
@@ -73,3 +73,43 @@ Review these details manually until the driver can measure them.
 - Compare corner radii, seams, focus rings, shadow changes, ghost hover paint and spinner rotation.
 - Inspect popup anchoring, unknown extra children, clipping, wrapping and scroll reach at narrow widths.
 - Inspect dark mode separately. The reference folder has no dark or open menu capture for this story.
+
+## Check both Shadow changes
+
+The [light image](../../../../design/explorer-review/reference/light/26-dropdownbutton.jpg) shows closed menus.
+An image scan at x 500 finds frame borders at rows 279–344, 425–490 and 571–628, inclusive.
+Each frame spans columns 271–1124, inclusive. Export spans 650–744 and rows 296–327.
+Save spans 655–740 and rows 442–473. The last arrow center is approximately 743,600.
+
+The [story handler](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dropdown_button_story.rs#L96-L101) changes the global theme flag and refreshes the window.
+The [button paint condition](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/button/button.rs#L736-L739) also requires a variant that enables shadows.
+[Only a custom variant can enable them](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/button/button.rs#L1221-L1227).
+None of the three examples uses a custom variant.
+The [menu](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/menu/popup_menu.rs#L1782-L1794) uses a [separate popup shadow](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/styled.rs#L187-L196).
+
+Repeat these steps in Kit, Local and signed Server at the reference size with the default light theme.
+
+1. Choose Save. Verify that Last action reads Saved document.
+2. Open Options. Verify that only Shadow has a check mark. Press Escape.
+3. Move the pointer to Basic split. Capture all three resting faces.
+4. Open the Export arrow. Leave the pointer there. Wait for the popup to stop moving.
+5. Capture the popup with its outer edge and the Export arrow visible. Press Escape.
+6. Choose Shadow in Options. Reopen Options. Verify that all five items are clear. Press Escape.
+7. Repeat steps 3 through 5. Confirm that Last action still reads Saved document.
+8. Choose Shadow again. Reopen Options. Confirm that only Shadow has a check mark. Press Escape.
+9. Repeat steps 3 through 5. Compare the three resting views and the three open views separately.
+
+Keep the same scale and pointer position. Compare the following source dimensions at a 16 pixel base size.
+
+- Keep each label, seam and arrow fixed. Reject a new halo around any resting button.
+- Align the popup right edge with the trigger right edge. Leave 4 pixels below the trigger before the popup face.
+- Keep the two commands in place. Keep the popup opaque and its corners rounded.
+- Inspect the [shadow layers](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/styled.rs#L61-L77) outside the popup. Keep the one pixel foreground ring at 10 percent opacity.
+- Keep two black layers at 10 percent opacity. Their downward offsets are 4 and 2 pixels.
+  Their blur radii are 3 and 2 pixels. Their spread radii are −1 and −2 pixels.
+  Reject a missing ring, an opaque replacement border or any change in shadow extent between captures.
+
+The desktop reports filled rectangles and borders. It cannot read the shadow layers or the global theme flag.
+The three Shadow cases compare face paint, arrow bounds, popup fill, menu placement, check marks and the saved result.
+Inspect the theme flag in a debugger after each selection if the check mark could use separate state.
+Expect true, false, then true in the theme that the handler installs. Record this separately from the image comparison.

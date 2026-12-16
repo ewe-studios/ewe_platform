@@ -12,11 +12,11 @@ Open the matching example in the gallery. Run the case in Local and signed Serve
 
 ## Implementation plan
 
-1. Use the [23 cases](../checks/04-acceptance/gallery.feature) and [visual criteria](../checks/04-acceptance/visuals.md).
+1. Use the [24 cases](../checks/04-acceptance/gallery.feature) and [visual criteria](../checks/04-acceptance/visuals.md).
 2. Render all 18 sections in order. Keep List selection, Completion and context commands independent.
 3. Check each outcome in Local and signed Server modes. Record failures separately from visual observations.
 ## Named acceptance checks
 
 Use the [visual specification](../checks/04-acceptance/visuals.md) for all 18 sections.
-Run the [23 gallery cases](../checks/04-acceptance/gallery.feature) in each mode.
+Run the [24 gallery cases](../checks/04-acceptance/gallery.feature) in each mode.
 The revised checks await execution. Earlier results do not verify these cases.

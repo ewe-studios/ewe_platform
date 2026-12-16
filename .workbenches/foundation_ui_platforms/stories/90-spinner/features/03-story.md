@@ -10,7 +10,7 @@ Open Spinner, compare motion, select each size and read each description in Engl
 
 ## Scope
 
-Run the five cases in Local and signed Server modes. The gallery displays ongoing work without task controls.
+Run all ten examples in Local and signed Server modes. The gallery displays ongoing work without task controls.
 
 ## Laws
 
@@ -38,16 +38,33 @@ Feature: Spinner in the component gallery
 
   Scenario: Compare one rotation
     Given all spinner examples are visible
-    When I compare one 800 millisecond cycle and its repeat
+    When I observe one 800 millisecond cycle
     Then Color shows a blue Loader followed by a green Loader
     And the 64 pixel Loader in Custom size rotates around its center
     And Easing shows three Loaders with linear, bouncing ease-in-out and quintic ease-out motion in order
 
-  Scenario: Change the page size
-    Given the fixed-size example is visible
-    When I select XSmall, Small, Large and Medium in sequence
-    Then eight symbols measure 12, 14, 24 and 16 pixels respectively at each step
-    And Custom size remains 64 pixels across and the toolbar names the selected size
+  Scenario: Observe the next cycle
+    Given the nine symbols have completed one 800 millisecond cycle
+    When I observe the next 100 milliseconds
+    Then each symbol repeats its position from 100 milliseconds into the first cycle
+    And all nine centers and colors stay unchanged
+
+  Scenario Outline: Change the page size from <start> to <choice>
+    Given the open size menu shows only <start> checked
+    And the fixed Loader measures 64 pixels across
+    When I select <choice>
+    Then the menu closes
+    And the toolbar reads "Size: <choice>"
+    And each of the eight adjustable symbols measures <side> pixels across
+    And Custom size remains 64 pixels across
+    And all nine symbols retain their shapes and colors
+
+    Examples:
+      | start  | choice | side |
+      | Medium | XSmall | 12   |
+      | XSmall | Small  | 14   |
+      | Small  | Large  | 24   |
+      | Large  | Medium | 16   |
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -66,7 +83,11 @@ Feature: Spinner in the component gallery
     When I compare both rotating shapes
     Then both show LoaderCircle, first in the foreground color and then in cyan
     And the Default Loader has eight spokes instead of a ring
-    And reduced motion keeps the same shapes and colors without rotation
+
+  Scenario: Compare shapes with reduced motion
+    Given Spinner is open with reduced motion enabled
+    When I observe the symbols for 900 milliseconds
+    Then all nine symbols retain their shapes and colors without rotation
 
 ```
 

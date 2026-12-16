@@ -85,3 +85,22 @@ Inspect the actual glyph shapes, chevron rotation, font faces, weights, line bre
 Check separator paint, tag color, toolbar seams, menu clipping, narrow wrapping, scrolling and extra unnamed elements visually.
 Check animated height, moving neighbors and intermediate frames with motion enabled.
 The light image shows the initial state only. No dark image or open menu image accompanies this story.
+
+## Inspect the custom frame, New tag and answer inset
+
+1. Open Accordion in English. Use the light theme, Medium size and the initial open answers.
+2. Compare the [original image](../../../../design/explorer-review/reference/light/02-accordion.jpg) at its native resolution. Align the two section outlines before comparing details.
+3. Inspect the horizontal strip at y 700. The image is white at x 455 and x 480.
+   At x 460 the red, green and blue channels each measure 239. This sample lies inside the tinted rim.
+   Follow the rim around all four corners. Reject a square edge, a missing side or a solid gray inner card.
+4. Enlarge the New tag near (640, 639). Follow its green line around all four sides.
+   Check for small rounded corners and green letters on the white card. Reject a filled badge or plain text.
+5. Note the left edge of the accessibility answer near x 470. Enable Icons in Options.
+   Info moves the title right. The answer stays 12 pixels from the group edge. Disable Icons and compare again.
+6. Repeat in both delivery modes. Record the frame, tag and answer separately with a capture of each state.
+
+The [Kit light theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json)
+uses [neutral-200 and green-500](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json).
+The source frame fill and border use `#E5E5E5` at half opacity. The small outlined tag uses `#22C55E` over a transparent background.
+The image contains blended, compressed pixels. Compare the source colors before blending and the visible result separately.
+The driver checks paint commands. Inspect the final composited rim, corner joins and tag lettering manually.

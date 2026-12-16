@@ -44,6 +44,7 @@ Feature: LiveRegion in the component gallery
     When I activate Fail Save with the keyboard
     Then the error reads Could not save: disk full and focus stays on Fail Save
     And the polite region still shows Saved 2 times
+    And I hear the disk error once without another count announcement
 
   Scenario: Activate Save with the pointer
     Given an error is visible and the save count is one

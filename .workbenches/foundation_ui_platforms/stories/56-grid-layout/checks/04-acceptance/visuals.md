@@ -26,9 +26,25 @@ The control row starts at (288, 220). The centers align at y 232.
 Vertical, Horizontal and Free share an outlined group about 197 × 24. Vertical has a gray fill.
 Prevent collision and One column show gray tracks with white knobs on the left.
 Editable has a black track and a white knob on the right.
-The three switches start near x 501, 668 and 805. Each track measures about 36 × 20.
+The three switches start near x 501, 667 and 805. Each track measures about 36 × 20.
 Reset layout occupies an outlined button near (918, 220, 98, 24).
-Leave about 16 pixels between groups. Keep all labels black.
+Leave 16 pixels between groups. Keep all labels black.
+The Dashboard frame includes rows 203 through 655. The Drag Handle frame includes rows 755 through 1036.
+
+| Control | Rectangle including its label | Gap before control |
+| --- | --- | --- |
+| Vertical | 288, 220, 67, 24 | 0 from grid left |
+| Horizontal | 355, 220, 84, 24 | 0 |
+| Free | 439, 220, 46, 24 | 0 |
+| Prevent collision | 501, 222, 150, 20 | 16 |
+| One column | 667, 222, 122, 20 | 16 |
+| Editable | 805, 222, 97, 20 | 16 |
+| Reset layout | 918, 220, 98, 24 | 16 |
+
+The separators occupy x 354 and 438. The preceding button includes each separator in this table.
+Switch widths include the text area. We infer the right edge from the next control and the group gap.
+The three label areas begin near x 545, 711 and 849. The knobs start at x 503, 669 and 823.
+All three knobs start at y 224.
 
 The grid measures (288, 256, 820, 352). It has 12 equal columns and 12-pixel gaps.
 Each white card has a thin gray rounded border. The title starts about 17 pixels inside the left edge.
@@ -62,7 +78,7 @@ The six-column grid measures (288, 772, 820, 248). It uses 12-pixel gaps.
 The first row splits equally. The second splits one third to two thirds.
 Each card has a light gray header about 40 pixels high with a thin lower border.
 Align its small gray title and large black value about 17 pixels from the left.
-The white body has small gray detail text below the value. All four corners have resize marks, one per card.
+The white body has small gray detail text below the value. Each of the four cards has one resize mark at its bottom right.
 There is no drag icon, control row or report.
 
 | Header | Rectangle | Value | Detail from source |
@@ -78,6 +94,9 @@ The second row clips both details. Keep the blank area below the frame.
 
 The story uses a vertical stack with gap_6. Each section also has a bottom margin of mb_6.
 Section titles use medium weight. Descriptions use text_xs and the muted foreground.
+The [switch source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/switch.rs#L206-L329) sets a 36 × 20 track and a 16 × 16 knob.
+The knob has a two-pixel inset. Its left offset changes from 2 to 18 when checked.
+The gap_2 spacing leaves eight pixels between track and label in the capture.
 The control row wraps with gap_4. The dashboard stack uses gap_3.
 Each grid row measures 2.5 root font units. The theme supplies the medium gap.
 Cards clip overflow and use the large theme radius and a one-pixel border.
@@ -97,7 +116,25 @@ Reject missing or extra sections, controls, cards, icons, header strips and repo
 Reject text that escapes a card, covers a grip or changes a value.
 
 The desktop checks compare named text, relative bounds, states, input results and painted corner marks.
-Review absolute page offsets, outer frames, background colors, radii, font metrics, weights and actual clipping against the image.
-Check wrapping, switch knob colors and positions, grip hover, pointer cursor, drag shadow, placeholder and focus ring separately.
-Check for extra unnamed items and icons manually. The driver cannot enumerate all children or count change events.
+They also measure the switch tracks and knobs, including knob travel and control spacing.
+The test window is taller than the capture. Use the image dimensions for the manual comparison.
+
+### Manual comparison in each delivery mode
+
+1. Open GridLayout in English with the default light theme at 1141 × 1399. Start at the top.
+2. Compare both frames with the local image at full scale. Check the outer edges, rounded outlines and white fills.
+3. Count two sections, seven controls, seven upper cards, four lower cards and one report. Reject extra icons.
+4. Compare the weight and color of each heading, value and detail with the image. Check the five clipped details.
+5. Toggle each switch twice. Expect a black track when on, a gray track when off and a white knob throughout.
+6. Check the label gap against the table. Reject overlap, a second knob or a label that shifts during the toggle.
+7. Select Free. Drag the center of Notes down 156 pixels and release. Compare all seven areas with the table.
+8. Check that Notes still shows “Pinned” in black. Its gray detail wraps after “flow” without covering the border.
+9. Check the bottom right of Notes. Expect no resize mark or diagonal resize cursor. Expect “Selected: notes” below Dashboard.
+10. Hover over the Orders corner in each section. Expect a darker corner and a diagonal resize cursor.
+11. Drag upper Orders down seven rows. Hold before release. Expect a raised card and a dashed placeholder.
+12. Release and press Left Arrow. Expect one keyboard focus ring in place of the selection ring.
+13. Drag the lower Orders body down five rows. Expect no movement. Repeat from its shaded header and expect movement.
+14. Verify both Orders cards have resize corners. Only the lower one requires its header for movement.
+
+The driver cannot enumerate all unnamed children or count change events.
 Only a light image exists. Dark appearance and intermediate interaction states lack matching images.

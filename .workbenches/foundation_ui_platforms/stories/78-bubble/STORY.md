@@ -15,7 +15,7 @@ I move focus to the thumbs-up button with Tab. I press Space. The counts stay at
 
 ## Start
 
-A reply has an unselected reaction at its end. For the gallery example, I move focus to the thumbs-up button with Tab.
+Back to components has focus when I open Bubble. Like this message shows 👍 2 without selection. The second reply shows ✨ 1.
 
 ## Behaviours
 
@@ -45,9 +45,9 @@ The reaction starts unselected. When I move focus to the reaction without activa
 
 #### Activities
 
-1. Start with this condition. The reaction starts unselected.
-2. I move focus to the reaction without activating it.
-3. Check that the selection and count stay unchanged.
+1. Start with Back to components focused and Like this message unselected.
+2. I press Tab once.
+3. Like this message has focus. Both counts and the selection stay unchanged.
 
 ## Entities and aggregates
 

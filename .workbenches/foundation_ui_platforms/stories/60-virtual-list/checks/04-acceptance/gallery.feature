@@ -3,7 +3,9 @@ Feature: VirtualList in the component gallery
   Scenario: Open VirtualList
     Given I have the component gallery open
     When I open VirtualList
-    Then Dataset shows Standard and Axis shows Both
+    Then the opening reply reads "Visible: 0..0" before layout
+    And the next render at 1141 by 1399 reads "Visible: 0..34" before any interaction
+    And Dataset shows Standard and Axis shows Both
     And Top, Row 50, Center 25 and Bottom follow in order
     And the first row reads row: 0 followed by 1, 2, 3 and successive column numbers
     And each later row increments its row number and repeats the column sequence

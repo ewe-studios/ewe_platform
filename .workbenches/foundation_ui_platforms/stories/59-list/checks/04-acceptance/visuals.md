@@ -1,7 +1,7 @@
 # List visual checks
 
 [Default Light capture][kit] at 1141 × 1399 pixels. Compare the same fixed values in Local and in-process Server.
-Coordinates below use the upper left of the image as zero. Text positions are approximate ink centers vertically.
+Coordinates start at zero in the upper left. Each interval includes both ends. Text positions are approximate ink centers vertically.
 The capture shows the window chrome above y34 and a status bar below y1370.
 The left navigation ends at x254. Keep its selected List row separate from the detail search.
 
@@ -9,18 +9,18 @@ The left navigation ends at x254. Keep its selected List row separate from the d
 
 - [Page][kit] starts at x271. Bold black List centers near y70. Gray “A list displays a series of items.” centers near y107.
   The divider spans the detail at y135. Keep 16 pixels of horizontal inset on each side.
-- [Toolbar][kit] spans x1001–1125 and y152–176. Join Go To and Options at x1056.
+- [Toolbar][kit] spans x1001–1124 and y152–175. Join Go To and Options at x1056.
   Use compact black labels on white, a thin gray outline and rounded outer ends. Neither menu starts open.
-- [Results][kit] fill x271–1125 and y192–1354. Leave 16 pixels below the toolbar.
+- [Results][kit] fill x271–1124 and y192–1353. Leave 16 pixels below the toolbar.
   Use a white surface with one thin light gray rounded border. Keep the scroll area inside this frame.
-- [Search][kit] fills the first 33 pixels inside the frame. Center a gray magnifier near (287,209).
+- [Search][kit] occupies y193–224 above the divider. Center a gray magnifier near (287,209).
   Start gray Search... at x300. Place the divider at y225. Hide Clear until input has text.
 
 ## Industry anchors in measured pixels
 
 Each linked group uses the same layout. Read the header, then each company, then the muted footer.
 Place a gray folder near x295 and the industry at x310. Follow it with “(section: N)” on the same line.
-Start black names near x289 and black prices near x969. End the smaller colored changes near x1102.
+Start black names near x289 and black prices near x969. End the smaller colored changes at x1101.
 Align each quote vertically with its name. Keep 36 pixels between consecutive company centers.
 Start each footer at x288. Print “Total N items in section.” even for one item.
 Leave about 41 pixels between the footer center and the next heading center. Keep the white rows unselected.
@@ -40,15 +40,53 @@ Use green for gains and red for losses. Preserve the minus sign and omit a plus 
 
 The Chemicals footer belongs to the controlled fixture only. Clip further content at the frame edge. Scroll to inspect it.
 
+## Measure the artwork and the two quote edges
+
+The following ranges use the [original light image][kit]. Count grayscale values below 191 as ink.
+The magnifier occupies x281–292 and y203–214. The nine folders start at x289 and end at x300 or x301.
+Each folder spans 11 rows. Their top rows are 239, 381, 487, 593, 699, 877, 1019, 1125 and 1303.
+The last folder belongs to Chemicals. The image shows eight complete footers. It cuts off the ninth footer.
+
+Every price starts at x969 or x970. Every percentage ends at x1101.
+The upper Veum Group price spans x970–1010 and y309–320. Its green 31.78% spans x1062–1101 and y310–318.
+The lower Veum Group price spans x970–1008 and y1195–1206. Its green 29.78% spans x1061–1101 and y1196–1204.
+Different digit widths change the opposite edge. Keep both percentages aligned with the other thirteen changes.
+
 ## Source dimensions and states
 
 [Kit row and header source](../../research/01-source.md) uses a one-pixel border and eight pixels of list padding.
 The name stays on one line and clips horizontally at 500 pixels maximum.
 Use two 65-pixel slots with an eight-pixel gap at the captured scale.
-Align price left and change right. Use 12-pixel change text. Zero uses normal foreground.
+The price slot covers x969–1033. The gap covers x1034–1041. The change slot covers x1042–1106.
+Align price left and change right. Allow four pixels inside each side of the change label.
+The slot positions derive from the row layout in `crates/story/src/stories/list_story.rs` (lines 205–228) and the measured price start. Use 12-pixel change text. Zero uses normal foreground.
 Use small muted headings and extra-small muted totals. Apply the theme radius and accent foreground on selection.
 During drag, show the company name on an accent surface. Draw one blue two-pixel line at the target gap.
 Keep Search during loading. Replace companies with three disabled skeleton rows. Center Inbox alone for no matches.
+
+Kit uses `crates/assets/assets/icons/search.svg` and `crates/assets/assets/icons/folder.svg`.
+Compare both icons with the [local Kit capture][kit].
+
+## Manual comparison for each delivery mode
+
+1. On the Mac, open Components, then List, in Local. Repeat every step in the in-process Server.
+2. Use Default Light at 1141 × 1399 pixels. Use the [extended reference records](check.md) for the quote comparison.
+3. Capture the opening frame at the original scale. Use the detail filter below Go To. Ignore the navigation search.
+4. Compare the [search artwork][kit] at the measured bounds. Require one empty circular lens and one attached handle down and right.
+5. Reject a solid dot, an open ring, a detached handle or a second magnifier. Check the gray Search... text at x300.
+6. Inspect the full divider at y225. Reject breaks, double lines or a line through the icon.
+7. Inspect each [folder outline][kit] in heading order. Require a raised left tab, rounded corners and a closed bottom.
+8. Reject blank boxes, sharp disconnected strokes, filled interiors, clipped tabs or symbols on prices and totals.
+9. At each company center in the table, inspect the first price pixel and the last percentage pixel.
+10. Check every sign, digit and percent symbol against the table. Reject clipped or wrapped values even when the slots align.
+11. Search for Veum. Check 66.80 in section 1 and 40.19 in section 10. Check both right edges again.
+12. Clear Search. Inspect the rounded frame corners. Scroll down to check the Chemicals footer against the fixture.
+13. Save each mode's capture separately. Record the first differing coordinate, company or heading and the observed result.
+
+The desktop tests read the search input type, icon class and placeholder. The host exposes no magnifier path.
+The folder tests inspect painted path endpoints. They cannot establish continuous curves, stroke color or visible contrast.
+The quote tests measure slots. Only the image comparison verifies ink alignment inside them.
+The extended fixture uses a taller window for all nine totals. The frame check uses the original window dimensions.
 
 ## Rejection checks and limits
 

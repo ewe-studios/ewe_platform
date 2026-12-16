@@ -46,7 +46,10 @@ The image shows both menus closed. It does not establish popup dimensions or hov
 
 [Kit range](../../../../design/explorer-review/reference/light/84-virtuallist.jpg)
 
-One regular black line reads `Visible: 0..0` at x 271 near y 197. Its type resembles the description in size.
+The opening image shows one regular black line, `Visible: 0..0`. Its type resembles the description in size.
+Dark pixels occupy x 271 through 353 and y 190 through 202, inclusive.
+These bounds use grayscale values below 155 on a scale from 0 through 255.
+The glyphs end 23 blank pixel rows above the grid at y 226. The text element centers near y 197.
 Keep the white background free of borders and icons. Align the line with the grid edge.
 Reject a centered line, selection summary, extra spaces around the periods, or a range that stays empty after scrolling.
 
@@ -88,7 +91,16 @@ Check Top, Row 50 from Bottom, Center 25 and Bottom against the [examples](galle
 ## Manual observations
 
 Check font family, weight, baseline, exact colors, border strokes, corner radii and painted clipping against the light image.
-Inspect the opening range before the next redraw. Check painted check marks, unwanted glyphs and extra unnamed controls.
+1. Start a fresh light gallery at 1141 × 1399 in each delivery mode.
+2. Record the window before opening VirtualList. Open the page without scrolling or selecting a dataset.
+3. Pause on the first painted page. Compare the [opening text](#range) with the light image at original size.
+4. Check the left edge against the grid. Reject clipped digits, a single period, extra spaces or a missing caption.
+5. Advance to the next render after layout. Expect `Visible: 0..34` before any scroll command.
+6. Check that row 32 clips below and row 33 has no painted cells. The interval excludes row 34.
+7. Choose Bottom and then Top. Check that the caption returns to `Visible: 0..34`.
+8. Open each menu and verify the single check mark beside the active choice. Reject extra glyphs or controls.
+
+If the display combines frames, record the first painted caption as unverified. The opening reply alone cannot prove first paint.
 Check scrollbar fading and menu placement during interaction. No open menu or dark reference image exists here.
 Named bounds and checked states alone cannot verify these details.
 

@@ -21,6 +21,6 @@ Use the [source evidence](../research/01-source.md).
 
 ## Acceptance review
 
-Run all 25 examples in Local and signed Server modes. Use a fresh gallery per example.
+Run all 26 examples in Local and signed Server modes. Use a fresh gallery per example.
 Check each of the nine command results and menu closure. Compare the five options and four sizes.
 Use the [gallery cases](../checks/04-acceptance/gallery.feature) and [Kit comparison](../checks/04-acceptance/visuals.md).

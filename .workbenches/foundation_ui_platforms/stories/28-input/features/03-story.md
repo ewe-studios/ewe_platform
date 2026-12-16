@@ -66,5 +66,5 @@ Run the case in the preview and detail where available. Record each result for L
 ## Named acceptance checks
 
 Use the [visual specification](../checks/04-acceptance/visuals.md) for all 18 sections.
-Run the [23 gallery cases](../checks/04-acceptance/gallery.feature) in each mode.
+Run the [24 gallery cases](../checks/04-acceptance/gallery.feature) in each mode.
 The revised checks await execution. Earlier results do not verify these cases.

@@ -83,3 +83,43 @@ The captures show only resting light mode. Inspect dark preview, applied mode, o
 Check actual glyph contours, font weights, baselines, corner radii, border paint, checker contrast, alpha blending and scrollbar clipping manually.
 Check narrow wrapping, exact notification duration on screen and inactive menu spacing separately.
 Named bounds and text alone cannot prove paint or timing. No Explorer capture supplies expected values.
+
+## Search prompt and checkerboard evidence
+
+The [first capture](../../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg) shows two search fields.
+Inspect the rectangular field inside the category pane. Exclude the rounded catalog search at x16.
+The category magnifier centers near (301,264). Muted “Search...” starts near x314. Count three periods.
+
+All four captures give these image measurements. The one-pixel outline starts at (587,236).
+The checkerboard starts inside at (588,237). Each square spans 12 image pixels.
+The table gives measured red, green and blue channel values. Image compression changes gray values slightly.
+
+| Center | Top row y243 | Next row y255 |
+| --- | --- | --- |
+| x1074 | 240, 240, 240 | 255, 255, 255 |
+| x1086 | 255, 255, 255 | 241, 241, 241 |
+
+The source uses a solid base and paints every even row-plus-column sum with the alternate color.
+The driver samples columns 40 and 41 in rows 0 and 1. Indices start at zero.
+It checks source colors and square boundaries before and after scrolling. Dark preview reverses the contrast.
+Reject a solid surface, stripes, swapped diagonals or a pattern that scrolls with the names.
+
+## Manual checks for the final display
+
+Repeat each step in both delivery modes. Capture the result at the same scale as the Kit images.
+The desktop reads the initial prompt from the input definition. It cannot prove which glyphs the display paints.
+
+1. Open Default Light. Compare the magnifier and prompt with the first capture. Reject a single ellipsis or clipped periods.
+2. Type “p” in category Search. Only the typed letter replaces the prompt. Keep the magnifier fixed.
+3. Delete “p”. Confirm that “Search...” returns in muted text and all groups return.
+4. Inspect the four centers above with a pixel reader. Compare the diagonals after scrolling to Chart, List and Warning.
+5. Inspect Global Overlay and transparent Tab Background. The checks remain visible through both fills. Overlay darkens them slightly.
+6. Compare opaque Global Background. The checks stop at the white fill. Reject checks painted over names or opaque fills.
+7. Preview Default Dark without applying it. Expect lighter gray at the first and last diagonal centers and darker gray elsewhere.
+8. Apply Default Dark. The surrounding window changes. The checkerboard keeps its dark contrast.
+9. Reopen the selector. Compare the Check with the blank reserved space beside Default Light. Both names align.
+10. Enable Inherited Colors. Search for Switch. Compare Thumb with Background. Only Thumb has a dot and muted name.
+11. Hover over a value and copy it. Record the icon change. Check lasts two seconds before Copy returns.
+12. Narrow the sample pane below two 220-pixel cells plus spacing and padding. Expect one column without horizontal clipping.
+13. Restore the reference width. Compare the rounded border, heading rules and text baselines with the four linked images.
+14. Scroll to Warning. Keep the thumb inside the right edge and clip the previous samples at the top.

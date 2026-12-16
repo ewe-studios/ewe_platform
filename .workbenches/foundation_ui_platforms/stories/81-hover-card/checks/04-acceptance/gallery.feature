@@ -13,7 +13,7 @@ Feature: HoverCard in the component gallery
     And the content spans 450 pixels and the page stays in place
 
   Scenario: Hover over @huacnlee
-    Given the profile link is visible
+    Given hovering over each plain phrase for 601 milliseconds leaves the profile closed
     When I hover over @huacnlee
     Then the portrait, Jason Lee, @huacnlee and The author of GPUI Component. appear together
 

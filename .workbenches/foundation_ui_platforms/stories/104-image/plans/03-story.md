@@ -15,9 +15,10 @@ Use [the measured reference](../checks/04-acceptance/visuals.md) and [the Kit im
 Run each case in Local and signed Server modes from a fresh filtered gallery.
 
 1. Click Image. Compare the exact source and file fingerprint. Reject the search icon, missing image and chart controls.
-2. Resize from 1141 × 1399 to 640 × 760 and then 1320 × 1000. Check proportions and containment each time.
-3. Open with Enter. Compare both headings and descriptions in order and check their left alignment.
-4. Check frame edges, corners and centers. Compare the symbols and guides with the capture.
+2. Start at 1141 × 1399. Resize to 640 × 760. Record proportions, center and containment.
+3. Start with the verified 640 × 760 view. Resize to 1320 × 1000. Record proportions, center and containment.
+4. Open with Enter. Compare both headings and descriptions in order and check their left alignment.
+5. Check frame edges, corners and centers. Compare the symbols and guides with the capture.
 
 Product implementation remains on hold.
 

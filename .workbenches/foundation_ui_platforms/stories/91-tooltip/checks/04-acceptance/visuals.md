@@ -5,6 +5,7 @@
 ## Measured screenshot pixels
 
 The image measures 1141 × 1399 pixels. Measure from the upper left. Rectangles use left, top, width and height.
+The Button frame covers rows 203 through 268 inclusive. Its height is 66 pixels.
 The navigation ends at x 254. The content starts at x 271. The right margin measures 16 pixels.
 The bold black title “Tooltip” centers vertically near y 70. “Describe a control on hover.” appears in gray near y 106.
 Both align at x 271. A thin divider crosses the page at y 135. The footer starts at y 1370.
@@ -56,6 +57,36 @@ Keep groups inside their frames at narrow widths. Scroll vertically to reach the
 
 The styled popup uses the popover fill and foreground, a single border, theme radius and medium shadow.
 It uses small text, horizontal padding 2, vertical padding 0.5 and gap 3 before the extra small muted shortcut.
+
+## Removed trigger after scrolling
+
+[Light capture][kit] shows the top edge at row 1367. The following dimensions come from source and the visible Button group.
+Kit uses the same medium button height in both groups.
+In crates/component/src/button/button.rs, the medium text button uses height 8 and horizontal padding 2.5.
+At the captured scale these measure 32 and 10 pixels.
+In crates/component/src/group_box.rs the outline adds one border pixel and 16 padding pixels per side.
+The derived frame height is 32 + 2 × (16 + 1) = 66 pixels.
+The frame spans 854 pixels. Its top stays 147 pixels below the Custom content frame top after scrolling.
+
+1. Open Tooltip at 1141 × 1399 in Default Light. Repeat in Local and in-process Server modes.
+2. Scroll until both frame borders appear above the footer. Keep the pointer outside the frame.
+3. Check the left edge at x 271 and the right edge at x 1125, exclusive.
+4. Check the button center at x 698 and 33 pixels below the frame top.
+5. Check 17 pixels above and below the button. Reject a stretched button or cropped label.
+6. Compare Remove me with the Kit danger style. Check a red tint and danger text without an icon.
+7. Hover until “Clicking this button removes the trigger.” appears. Click Remove me.
+8. Check immediate dismissal. Move the pointer outside the frame and wait for the resting style.
+9. Compare Restore button with Info. Check white fill, dark text, thin light gray outline and matching corner radius.
+10. Reject a retained danger tint, missing paint, extra icon, frame shift or second button.
+11. Use Tab or Shift+Tab to reach Restore button. Check its focus ring and activate it with Enter.
+12. Confirm the same centered danger button returns. Check that the warning stays hidden until a new hover.
+
+In button/button.rs the standard button uses input_background in its normal state.
+The light theme returns the page background in theme/mod.rs. The Info interior at (670,230) measures white.
+The danger style uses button_danger in theme/schema.rs. Compare the exact tint against live Kit.
+The image cannot establish the danger color, focus ring, text width, outline or changing hover colors.
+The simulated checks compare solid painted fills over white, button height, alignment and frame bounds.
+Compare the outline, corner radius, text insets, exact tint, keyboard sequence and focus ring manually.
 
 ## Review limits
 

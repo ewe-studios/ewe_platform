@@ -27,12 +27,37 @@ The following source rules supplement each image measurement. Only Default Open 
 ## 1. [Default](../../../../design/explorer-review/reference/light/52-popover.jpg)
 
 Image y156,179,203. At y220, Popover spans x598–673 and active gray Default Open spans x690–797.
-Its white panel spans x689–1092 and y255–306. Keep a fine border, rounded corners, soft shadow and one dark line.
+At native scale the outer ring spans x689–1092 and y255–306 inclusive (404 × 52 pixels).
+The white surface spans x690–1091 and y256–305 inclusive (402 × 50 pixels).
+The button ends at y251. Four pixels separate its lower edge from the white surface.
+Dark text spans approximately x703–1077 and y274–289 on one line.
+The image shows a soft shadow below the ring. At x829 the shadow fades from y307 to about y314.
 Read “This popover is open by default when first rendered.” No Close or tip appears.
 Source places the panel below the left edge with a quarter rem gap when space permits.
-Popover opens small text at width 400 pixels, maximum 600, with half rem gaps.
+Default Open sizes to its text with three-quarter rem padding. It has no explicit 400 pixel width.
+The separate Popover trigger opens small text at width 400 pixels, maximum 600, with half rem gaps.
 Read “Hello, this is a Popover.”, a horizontal rule, then “You can put any content here, including text,buttons, forms, and more.”
 The source line continuation removes the space after “text,”. Allow wrapping.
+
+### Check the initial panel by hand
+
+1. Open a fresh English gallery in the light theme at 1141 × 1399 pixels and normal scale.
+2. Select Popover. Keep the page at the top. Wait for the opening animation to finish.
+3. Compare the first frame at y203 and Form at y368. Check the 165 pixel interval through Async submenu.
+4. Zoom into the capture. Compare the white surface, text and ring with the coordinates above.
+5. Trace the ring around all four rounded corners. Reject square ends, gaps, a second border or a clipped shadow.
+6. Check the shadow below the panel against the image at x829. It must fade before the Form heading.
+7. Press Escape. Check that the text, ring and shadow disappear together. Reopen Default Open.
+8. Read the complete original sentence once. Reject wrapping, missing punctuation, an ellipsis or a greeting underneath.
+9. Press Escape and choose Popover. Measure the separate 400 pixel surface and read both lines around the divider.
+10. Repeat these steps in the other delivery mode. Save both captures and record any differences.
+
+The desktop driver measures the surface and painted corners. It cannot separate shadow layers or measure glyph ink.
+For [Kit shadow settings](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/styled.rs#L30-L77), compare the resting style with these source values.
+The one pixel outer ring uses 10 percent foreground with no blur. The surface uses the theme radius.
+Both black shadow layers use 10 percent opacity and zero horizontal offset.
+The first uses vertical offset 4, blur 3 and spread −1 in pixels.
+The second uses vertical offset 2, blur 2 and spread −2 in pixels.
 
 ## 2. [Form](../../../../design/explorer-review/reference/light/52-popover.jpg)
 

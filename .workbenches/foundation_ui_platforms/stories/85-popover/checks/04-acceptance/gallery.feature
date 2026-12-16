@@ -5,6 +5,9 @@ Feature: Popover in the component gallery
     When I open Popover
     Then only Default Open displays “This popover is open by default when first rendered.”
     And Popover sits left of Default Open without a Close button
+    And at 1141 by 1399 the rounded white surface measures 402 by 50 pixels inside the outer ring
+    And its left edge aligns with Default Open four pixels below the button
+    And Escape removes the message and reopening restores it once without the greeting
     And Form, List, Right click, Custom style, Async submenu, Boundary and Anchor have separate triggers
 
   Scenario: Open the default trigger

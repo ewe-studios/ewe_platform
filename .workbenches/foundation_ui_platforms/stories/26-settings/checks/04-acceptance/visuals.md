@@ -142,3 +142,40 @@ Follow with Links and three trailing outline buttons in order. Keep the crate na
 | Website | Official website and documentation for the GPUI Component. | Website... |
 
 Reject a missing introduction, a fourth link, a Globe on these buttons or a destination assigned to another row.
+
+## Measured surface samples
+
+Read the original [light][L], [scrolled light][S] and [dark][D] images at 1141 × 1399.
+Each gray value gives the same intensity for red, green and blue on a scale of 0 to 255.
+These are decoded image samples. Compression and color conversion can shift them from the source values.
+
+| Surface | Pixel (x,y) in first views | Light | Dark |
+| --- | --- | ---: | ---: |
+| Search left edge | 267,205 | 224 | 41 |
+| Search interior | 410,201 | 255 | 21 |
+| Navigation background | 400,600 | 249 | 13 |
+| Group Variant left edge | 1015,526 | 225 | 42 |
+| Group Size left edge | 1010,585 | 225 | 43 |
+| Font Family left edge | 1033,730 | 224 | 42 |
+| Font Size left edge | 980,801 | 226 | 42 |
+| Line Height left edge | 980,883 | 226 | 42 |
+| Repository... left edge | 981,1183 | 225 | 43 |
+| Appearance, Font and Other left edges | 521,526 and 521,730 and 521,1129 | 224 | 34 |
+| Appearance, Font and Other interiors | 951,526 and 969,730 and 1008,1129 | 255 | 13 |
+
+In [scrolled light][S], the path edge at (538,1321) measures 225.
+Subtract 93 from each group and field y position above, except Search. Navigation stays fixed.
+The dark image ends before the path field. Use the source input border for that live check.
+
+## Source values and desktop checks
+
+The [Kit theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json) sets light input edges to neutral-200 and dark edges to #2f2f2f.
+The [palette](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json) gives neutral-200 as #e5e5e5 and neutral-950 as #0a0a0a.
+The [group renderer](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/group_box.rs#L142-L176) leaves Outline transparent over the page background.
+Fill uses #f5f5f5 in light and neutral-950 in dark. Normal removes the border and inner padding.
+
+The six desktop cases sample the left edges of Search, Group Variant, Group Size, Font Family, Repository... and CLI Path.
+Allow six levels per channel around 229 in light and 47 in dark. This covers the measured edge shifts.
+Sample each group separately, 64 logical pixels before Group Variant, Font Family or Foo at the control midpoint.
+Round to the nearest whole window percentage. Reject samples outside the row or outside the clear space.
+Allow three levels around 255 in light and 10 in dark. Reject a dark input fill of 21 on a group.

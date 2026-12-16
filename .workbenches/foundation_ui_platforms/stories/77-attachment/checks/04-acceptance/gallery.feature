@@ -27,6 +27,7 @@ Feature: Attachment in the component gallery
     When I read Lifecycle
     Then meeting-notes.pdf is ready to upload and design-assets.zip is uploading
     And transcript.pdf shows Processing document and published-report.pdf shows Uploaded with 1.8 MB
+    And the four centered wrappers have 12-pixel gaps at the reference scale
 
   Scenario: Choose Open
     Given the preview card shows sdk-preview.svg and 1280 × 720
@@ -106,7 +107,6 @@ Feature: Attachment in the component gallery
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | Composable file and media attachments with lifecycle states and actions. |
       | Composer | Image tiles and file chips in a scrolling row, with the built-in remove, retry, progress and tooltip controls. Hover a card for its remove control. |
       | Lifecycle | The states the composer row does not show: pending, an upload without a known percentage, processing with a custom shimmer, and a completed file. |
       | Preview card | A vertical card puts the preview above the metadata; actions sit over its upper trailing corner and stay clickable above the whole-card click. |
@@ -127,3 +127,73 @@ Feature: Attachment in the component gallery
       | medium.pdf | Medium · PDF · 2.4 MB |
       | small.csv | Small · CSV · 840 KB |
       | xsmall.txt | XSmall · TXT · 4 KB |
+
+  Scenario: Read the Attachment page description
+    Given the gallery example is open in English
+    When I read the description below Attachment
+    Then it reads “Composable file and media attachments with lifecycle states and actions.”
+
+  Scenario Outline: Reveal Remove on the <card>
+    Given the <card> is visible with Remove hidden
+    When I hover over the <card>
+    Then a centered close cross appears in the upper trailing Remove button
+
+    Examples:
+      | card |
+      | completed Composer image |
+      | uploading Composer image |
+      | failed Composer image |
+      | oversized Composer image |
+      | completed statement |
+      | uploading statement |
+      | failed statement |
+      | oversized spreadsheet |
+      | meeting-notes.pdf |
+      | design-assets.zip |
+      | large.pdf |
+      | medium.pdf |
+      | small.csv |
+      | xsmall.txt |
+
+  Scenario Outline: Leave the <card>
+    Given the pointer rests on the <card>
+    And its Remove button shows a centered close cross
+    When I move the pointer to the page title
+    Then the Remove button and its cross disappear
+
+    Examples:
+      | card |
+      | completed Composer image |
+      | uploading Composer image |
+      | failed Composer image |
+      | oversized Composer image |
+      | completed statement |
+      | uploading statement |
+      | failed statement |
+      | oversized spreadsheet |
+      | meeting-notes.pdf |
+      | design-assets.zip |
+      | large.pdf |
+      | medium.pdf |
+      | small.csv |
+      | xsmall.txt |
+
+  Scenario Outline: Inspect the <card> without removal
+    Given the <card> is visible with Remove hidden
+    When I hover over the <card>
+    Then no Remove button or close cross appears
+
+    Examples:
+      | card |
+      | transcript.pdf |
+      | published-report.pdf |
+      | sdk-preview.svg |
+      | custom-theme.json |
+      | custom play tile |
+
+  Scenario: Compare the upload rings
+    Given Composer shows two uploads at 62 percent
+    When I compare their media
+    Then each upload has a centered 20-pixel ring at 62 percent
+    And only the uploading file has a bottom progress bar
+    And no other Composer card has a ring

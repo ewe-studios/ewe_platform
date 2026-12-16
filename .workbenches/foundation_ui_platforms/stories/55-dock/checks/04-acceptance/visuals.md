@@ -23,7 +23,11 @@ The content starts at x 255 after the navigation rule. It ends at x 1140.
 The white surface samples as #FFFFFF at (300,500).
 The inactive strip samples as #F3F3F3 at (415,190).
 The vertical rules sample as #E1E1E1 at x 474 and 941 and #E2E2E2 at x 691, all at y 500.
-The horizontal rule samples as #E1E1E1 at (600,1210).
+The toolbar rule at y 176 separates the buttons from the workspace. The groups start at y 177.
+At x 640, rows 175, 176 and 177 sample as #FFFFFF, #E1E1E1 and #FFFFFF.
+The horizontal rule above Terminal samples as #E1E1E1 at (600,1210).
+The center rule occupies x 691. The white Editor interior ends at x 690. Preview starts at x 692.
+At y 500, columns 690, 691 and 692 sample as #FEFEFE, #E2E2E2 and #FFFFFF.
 Use these as image samples. Compression can change nearby pixels.
 All five groups have white bodies, dark regular sans serif text and thin light gray boundaries.
 Body text looks about 16 pixels high with about 26 pixels between lines.
@@ -83,7 +87,7 @@ Reject a shortened right column or a second PanelRight inside Outline.
 ### [Terminal and Problems](../../../../design/explorer-review/reference/light/25-dock.jpg)
 
 The bottom group runs from x 475 to 941 and y 1210 to 1369.
-PanelBottom sits near (494,1226) in the gray leading cell. Terminal starts at x 525 on white.
+PanelBottom sits near (494,1225) in the gray leading cell. Terminal starts at x 525 on white.
 Problems starts at x 606 on gray. Both use dark regular text of about 14 pixels.
 The strip has joins at x 512 and 592. A rule at x 904 separates the menu near (923,1226).
 The body starts near (491,1272). It reads “The bottom dock shares the workspace column.” on one line.
@@ -106,3 +110,45 @@ Check font family, weight, glyph shapes, line breaks, pixel colors, border conti
 Check the menu separator and exact icon drawings separately. An accessible icon name cannot prove its drawing.
 The capture supplies no dark theme, open menu, hover, zoom, drag preview, collapsed state or alternate width measurements.
 Keep their color, spacing, clipping and placement comparisons open until matching Kit captures exist.
+
+## Manual paint checks for both desktop modes
+
+Use the [original image](../../../../design/explorer-review/reference/light/25-dock.jpg) at one image pixel per display pixel.
+Repeat in Local and signed Server modes. Use the light theme and English labels.
+Align the workspace origin with (255,177). Match the 467 pixel center width before comparing absolute positions.
+Record each capture, the mode, scale, actual samples and result. Keep any unavailable comparison open.
+
+### Split divider lines
+
+The [resize handle](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/resizable.rs#L114-L125) paints its line independently of its drag action.
+The observer samples whole percentages or positions inside a border. Neither guarantees a sample on the single painted column.
+
+1. Open Dock. Move the pointer outside the workspace. Wait for any hover indicator to disappear.
+2. Inspect columns 690–692 at rows 500, 800 and 1100 with a pixel inspector.
+3. Verify one gray column between white surfaces. Compare row 500 with the samples above.
+4. Open Options. Clear Split divider lines. Close the menu and move the pointer away.
+5. Inspect the same three rows. Reject a remaining gray rule, a double border or a gap between the panes.
+6. Drag the invisible divider from (691,800) to (731,800). Move the pointer away again.
+7. Verify Editor gains 40 pixels and Preview loses 40. Keep both bodies visible.
+8. Check columns 690–692 and 730–732 at the three rows. Reject a persistent line at either position.
+9. Enable Split divider lines again. Verify one gray rule at x 731 and none at x 691.
+10. Confirm the divider ends above Terminal. Reject a line through the Terminal body.
+
+### Edge drawings
+
+The [toggle source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/dock/tab_panel.rs#L317-L344) selects each drawing by physical edge and open state.
+The ranges below include both endpoints. They measure dark pixels below gray level 175 in the original image.
+They describe the painted marks only. The accessible button can be larger.
+
+| Control | Dark columns | Dark rows | Open dock drawing | Added arrow when collapsed |
+| --- | --- | --- | --- | --- |
+| PanelLeft | 488–497 | 187–196 | Rounded square with a narrow left compartment | PanelLeftOpen points right |
+| PanelRight | 918–927 | 187–196 | Rounded square with a narrow right compartment | PanelRightOpen points left |
+| PanelBottom | 489–498 | 1220–1229 | Rounded square with a shallow bottom compartment | PanelBottomOpen points up |
+
+1. Reopen a fresh Dock. Compare all three ten-pixel drawings with the table.
+2. Verify each compartment faces its dock. Reject a mirrored drawing, a solid square or an arrow on an expanded dock.
+3. Click each toggle separately. Check the arrow in the larger compartment. Click again before testing the next edge.
+4. Open Options and clear Dock toggle buttons. Inspect all three former locations after the menu closes.
+5. Verify no toggle drawing remains. Keep the five Ellipsis menus and the five active bodies.
+6. Enable Dock toggle buttons again. Compare the three restored drawings with the original image.

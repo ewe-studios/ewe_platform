@@ -31,5 +31,5 @@ Run the [writing check](../checks/01-coverage/check.md) separately.
 
 ## Dialog evidence
 
-Run all 29 [cases](../checks/04-acceptance/gallery.feature) on each delivery path.
+Run all 30 [cases](../checks/04-acceptance/gallery.feature) on each delivery path.
 Compare each state with the [visual guide](../checks/04-acceptance/visuals.md). Record missing evidence separately.

@@ -17,6 +17,10 @@ Clip horizontal overflow at the rounded group outline. Limit each frame to the a
 Use a white light-theme surface, dark foreground, pale border and gray secondary text.
 Standard previews measure 26 × 19 rem. Use a one-pixel border, theme radius `2xl`, four steps of padding and a bottom fade.
 Clip rows at the frame edges. Keep the scrollbar on the right.
+Kit shows the bottom fade only above the live edge. Neither capture proves its active appearance.
+The fade covers the full viewport width and the last three rem of its height.
+The 180-degree gradient runs from transparent to opaque surface color over that band.
+The visibility transition takes 200 milliseconds. Keep the scrollbar and jump control above the fade.
 Align muted sent bubbles right and unfilled received text left. Omit names and avatars.
 The default jump button shows ArrowDown in a round bordered square with tooltip “Jump to latest”.
 Center it one rem above the bottom when fully visible. Hide it at the end.
@@ -38,6 +42,11 @@ The second image retains the page heading while the examples scroll.
 The heading starts at (272, 156). The group spans y 203–871.
 Action text spans y 230–243. The chat spans approximately x 506–889 and y 264–823.
 The status spans y 841–851.
+The composer surface spans approximately x 527–868 and y 719–802.
+The dark Send circle spans x 829–860 and y 763–794. Its bounding square measures 32 × 32 pixels.
+The right and bottom gaps each measure 29 pixels from the chat edges and eight from the composer edges.
+Kit supplies one border pixel, five outer spacing steps and two inner steps on both sides.
+Reject negative gaps, a clipped circle or an off-center ArrowUp.
 
 Kit places Append, Prepend history and Scroll to unread above a 24 × 35 rem card with radius `4xl`.
 Use five steps of padding in the header and list. Separate the header with a bottom border.
@@ -147,3 +156,23 @@ Check tooltip text, hover states, disabled contrast, transition timing and text 
 Check narrow widths, toolbar wrapping, dark appearance and complete row order across virtual scrolling.
 The two light images cannot verify those interactions or supply missing views.
 Capture the history header, custom controls and application controls before claiming complete image agreement.
+
+## Manual comparison for the Send control, fade and anchor
+
+Repeat these steps locally and through the server. Record the mode, theme, scale and before-and-after images.
+
+1. Open Conversation in light appearance at 1141 × 1399. Compare the first image at actual size.
+2. Measure from the chat border to the dark Send circle. Check the two 29-pixel gaps and centered light arrow.
+3. Hover over Send. Expect “Send”. Hover over RotateCw. Expect “Reset conversation”.
+4. Scroll upward until a text line crosses the lower list edge. Record the transition with frame times.
+5. After 200 milliseconds inspect the last three rem. Text fades to the surface from top to bottom.
+6. Check the scrollbar and ArrowDown remain sharp above this band. The header and composer keep their positions.
+7. Activate ArrowDown. After 200 milliseconds the gradient disappears. The last line stays legible.
+8. Repeat with Application-owned controls using Scroll to first and Jump to latest. Expect the fade without either built-in control.
+9. Repeat in dark appearance. Expect the dark surface color at the lower edge. Reject a white band.
+10. Reset Conversation. Scroll until half of the first sent row remains above the top edge.
+11. Mark the first visible line and the next reply relative to the viewport. Choose Prepend history.
+12. Compare both marks before scrolling again. Neither moves. Scroll up to confirm five inserted rows in order.
+
+The paint check compares the light gradient and bounds after settling. It cannot prove layering, intermediate opacity or glyph sharpness.
+The partial-row check measures rectangles. Compare the visible text manually to detect changed line wrapping within an unchanged rectangle.

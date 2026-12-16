@@ -33,6 +33,13 @@ Keep Pause then Reload script at the top right. Use “Drawn by main.js · price
 Insert Summary before Watch all and Clear. The image clips the right edge, including parts of Reload script and Clear.
 Check the complete labels at a wider width. Do not remove or wrap columns.
 
+Measured • The first image shows both top borders at y184 and both bottom borders near y549.
+The [second image](../../../../design/explorer-review/reference/light/63-shell-visual-only-page2.jpg) clips the board tops at y135.
+The visible bottom edges move to y445. The top edge at y80 is inferred from scrolling.
+The JavaScript right edge at x1167 is inferred from equal widths. Only 414 pixels fit after x727.
+Apple and NVIDIA symbol centers lie near (775,289) and (775,310) before scrolling.
+After scrolling use (775,185) and (775,206). Both images show resting rows. Neither shows a paused hover.
+
 Source • Both boards use equal flexible columns. Use 0.8125 rem semibold titles with 1.3 line height and 0.6875 rem body with 1.4 line height.
 Use 0.75 rem block gaps, 0.125 rem vertical row padding and row gaps, and 0.5 rem horizontal padding and gaps.
 Reserve 4.875 rem for medium symbols. Truncate muted company names in the flexible space.
@@ -115,6 +122,25 @@ No icons, buttons, fourth row or clipping after scrolling.
 |native("market")|quotes() · ticks() · watch(symbol) · watch_all(on)|
 |cx.theme()|read-only semantic colors, spacing, radius and mode|
 |Editing main.js|needs no rebuild: press Reload script above|
+
+## Check the paused JavaScript rows with the feed off
+
+Repeat in Local and in-process Server modes. Use the [first view](../../../../design/explorer-review/reference/light/63-shell-visual-only.jpg) at 1141 × 1399.
+The source defines the [hover fill](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/js/quotes/ui.js#L143-L155)
+and [reporting interval](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/shell_story.rs#L724-L739).
+
+1. Open Shell with no watches. Select Off. Record both ticks, prices and volumes.
+2. Check “nothing is driving the board” and “No feed: hovering the script panel draws frames and runs no script.”
+3. Select JavaScript Pause. Verify Resume on JavaScript and Pause on Rust. Keep Off selected.
+4. Park the pointer on the JavaScript heading. Wait two seconds. Record Frames drawn and Script renders.
+5. Move to Apple, then NVIDIA, at the coordinates above. Do not click.
+6. Check one muted rounded highlight across the hovered row. The previous row clears. Rust stays unchanged.
+7. Alternate between those rows for two seconds. Compare the last complete second with the still interval.
+8. Require more Frames drawn and Script renders at 0/s. Both ticks, prices, volumes and watch counts must stay fixed.
+9. Return to the heading. Verify both highlights disappear. Save the still and moving readings with the row captures.
+
+The host draws during simulated pointer and clock events. Repeat manually to exclude redraws from the test host.
+Use the light theme to check the exact muted fill and corner radius. Reject extra marks, changed text or a shifted row.
 
 ## Evidence still needed
 

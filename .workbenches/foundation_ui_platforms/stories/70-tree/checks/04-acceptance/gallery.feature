@@ -36,16 +36,20 @@ Feature: Tree in the component gallery
     And index 4 and its path remain unchanged without an editor or file opening
 
   Scenario: Choose Copy Name
-    Given the tree.rs menu is open and the clipboard contains Before
-    When I choose Copy then Name
-    Then the log identifies tree.rs and the menu closes
-    And the clipboard keeps Before and tree.rs stays selected at index 4
+    Given tree.rs is selected at index 4 and the clipboard contains "Before"
+    And its Copy submenu shows Name above Path with no copy command logged
+    When I choose Name
+    Then both menus close and the clipboard still contains "Before"
+    And only tree.rs stays selected at index 4 with path gpui-component/crates/component/src/tree.rs
+    And the only new log line reads "Copying name: tree.rs"
 
   Scenario: Choose Copy Path
-    Given the tree.rs menu is open and the clipboard contains Before
-    When I choose Copy then Path
-    Then the log identifies gpui-component/crates/component/src/tree.rs and the menu closes
-    And the clipboard keeps Before and tree.rs stays selected at index 4
+    Given tree.rs is selected at index 4 and the clipboard contains "Before"
+    And its Copy submenu shows Name above Path with no copy command logged
+    When I choose Path
+    Then both menus close and the clipboard still contains "Before"
+    And only tree.rs stays selected at index 4 with path gpui-component/crates/component/src/tree.rs
+    And the only new log line reads "Copying path: gpui-component/crates/component/src/tree.rs"
 
   Scenario: Collapse that folder
     Given tree.rs is selected
@@ -63,14 +67,29 @@ Feature: Tree in the component gallery
     When I open Tree
     Then the closed folders start with .agents, .cargo, .claude, .claude-plugin and .github
     And crates, docs, examples, script, skills, tests, themes and website follow
-    And .gitignore and .rustfmt.toml precede the partially visible theme-schema.json
+    And .gitignore and .rustfmt.toml complete the first 15 rows
+    And only the first 20 pixels of theme-schema.json appear with no further row visible
 
   Scenario: Read the context actions
     Given tree.rs is selected
     When I right-click tree.rs
     Then Open, Rename, Copy, a separator and Delete appear in order with Enter beside Rename
-    And Copy opens Name followed by Path
-    And the src menu omits Open
+    And Copy has a submenu arrow with Name and Path hidden
+    And tree.rs stays selected at index 4
+
+  Scenario: Open the Copy submenu
+    Given tree.rs is selected at index 4 and its file menu shows Copy with the submenu closed
+    And the clipboard contains "Before"
+    When I activate Copy
+    Then the file menu stays open and the submenu shows only Name followed by Path
+    And tree.rs stays selected at index 4 and the clipboard still contains "Before"
+    And no copy command runs
+
+  Scenario: Read the folder actions
+    Given src is expanded and tree.rs is selected at index 4 with all menus closed
+    When I right-click src
+    Then the src menu shows Rename, Copy, a separator and Delete in order without Open
+    And the Copy submenu stays closed and tree.rs stays selected at index 4
 
   Scenario: Choose Delete on the sample
     Given the menu targets the selected tree.rs

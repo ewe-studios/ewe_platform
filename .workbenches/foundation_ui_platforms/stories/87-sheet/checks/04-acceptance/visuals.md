@@ -13,6 +13,17 @@ These tolerances allow for image compression and glyph shapes.
 Compare relative to the Placement frame when the host has different window controls.
 Source sizes below use logical pixels. A rem is the root font size.
 
+### Closed frame edges
+
+At x 1000, read these inclusive image rows. Each frame spans columns 271 through 1124.
+The two clear intervals between frame borders each contain 80 rows, including section headings.
+
+| Frame | First row | Last row | Height |
+| --- | ---: | ---: | ---: |
+| Placement | 251 | 316 | 66 |
+| Scrollable Sheet | 397 | 462 | 66 |
+| Focus back test | 543 | 656 | 114 |
+
 ## Header and Options
 
 [Kit header](../../../../design/explorer-review/reference/light/64-sheet.jpg) starts below the 34-pixel title bar.
@@ -92,6 +103,21 @@ At smaller widths check order, reachable controls and vertical scrolling. Reject
 - The separate right “Scrollable Sheet” uses 350 pixels of width. Repeat “This is a scrollable sheet.” on 150 lines.
 - Reject form fields or footer actions there. Keep the title and gallery fixed while the body moves.
 - Check the [exact messages](gallery.feature). The nested alert has only OK. Reject a second cancel action inside the alert.
+
+## Cancel the nested alert
+
+Kit binds [Escape to Cancel](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/dialog.rs#L96).
+The [story callbacks](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sheet_story.rs#L306-L324) supply different notices.
+The still image cannot show stacking, focus transfer or repeated notices.
+
+1. Start a fresh gallery in each delivery mode. Activate Right Sheet... and type Ada into Your Name.
+2. Choose Open Confirm Dialog. Check that the alert covers the sheet and reads “Confirm dialog opened from sheet.”
+3. Check that OK is the only alert button. The underlying Cancel belongs to the sheet.
+4. Press Tab through the alert. Check that focus cannot reach the sheet footer.
+5. Press Escape once. Count exactly one “You have pressed cancel.” notice. Reject “You have pressed ok.”
+6. Verify the alert disappears. Check that the 400-pixel right sheet stays open with Ada intact.
+7. Reopen the alert and choose OK. Expect one “You have pressed ok.” notice and no new cancellation notice.
+8. Check Ada again. Choose the sheet footer Cancel. Expect the sheet to close without another alert notice.
 
 ## Manual observations
 

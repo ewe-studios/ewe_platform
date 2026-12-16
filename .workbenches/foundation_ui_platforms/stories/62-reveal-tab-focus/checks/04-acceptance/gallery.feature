@@ -47,11 +47,24 @@ Feature: RevealTabFocus in the component gallery
     Then Draft replaces the placeholder without a Value 10 prefix
     And all other fields remain empty
 
-  Scenario: Return to a draft after scrolling away
+  Scenario Outline: Return to a draft after scrolling away — Field <current> to Field <next>
     Given only Field 10 contains Draft
-    And I have moved back to Field 4 with Shift+Tab
-    When I press Tab until Field 10 receives focus
-    Then only Field 10 contains Draft and all other fields remain empty
+    And I previously moved back from Field 10 to Field 4 with Shift+Tab
+    And Field <current> now has focus on the return path
+    When I press Tab once
+    Then Field <next> receives focus
+    And both scroll areas fully expose its label and input
+    And the input shows <display>
+    And only Field 10 contains Draft and all other fields remain empty
+
+    Examples:
+      | current | next | display |
+      | 4       | 5    | Value 5 |
+      | 5       | 6    | Value 6 |
+      | 6       | 7    | Value 7 |
+      | 7       | 8    | Value 8 |
+      | 8       | 9    | Value 9 |
+      | 9       | 10   | Draft   |
 
   Scenario: Inspect the initial scroll position
     Given the gallery uses the reference window size

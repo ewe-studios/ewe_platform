@@ -28,7 +28,7 @@ Each section below inherits these rules. Reject wrapped labels, unintended clipp
 
 ## Basic
 
-[Light image](../../../../design/explorer-review/reference/light/16-collapsible.jpg) · Heading y 155, description y 178, frame y 203–309.
+[Light image](../../../../design/explorer-review/reference/light/16-collapsible.jpg) · Heading y 155, description y 178, frame y 203–308.
 The title begins near (522, 227). The ghost ChevronsUpDown control centers near (864, 231).
 The Status row spans y 251–292. Shipped is a small green tag with white text on the right.
 
@@ -120,6 +120,27 @@ File and main.rs return to root alignment. Reserve 12 pixels before each file ic
 Opening ui adds button.rs, card.rs and dialog.rs before login_form.rs, each with File.
 Reject a shifted root, missing file, visible hidden descendant or changed child state after reopening components.
 
+### Check the nested rows manually
+
+Use the [folder and file definitions](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L92-L199).
+The [default theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json#L13) selects neutral-100 in light mode and neutral-800 in dark mode.
+The [neutral palette](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json#L325-L400) gives the exact colors.
+The [default radius](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/mod.rs#L811) is six logical pixels.
+
+1. Open Collapsible in Default Light. Scroll to Nested. Open ui and leave components open.
+2. Compare the row starts, icon starts and label starts separately. Use components as the origin for each column.
+3. Expect offsets of 0, 12, 24, 24, 24, 12 and 0 logical pixels in display order.
+4. Move across each row from its icon through its label to the blank area near the right edge.
+5. Check that one rounded fill spans the current row only. Expect #F5F5F5 with four six-pixel corners.
+6. Check the exposed indentation strips. They retain the group background. No accent crosses a corner or row boundary.
+7. Move from button.rs to card.rs. Check that button.rs clears immediately and both folders remain open.
+8. Move to the Nested heading. All rows must clear. Check that all seven names and icons remain aligned.
+9. Repeat in Default Dark. Expect #262626 on the hovered row only.
+10. Record the mode, theme, hovered name and any incorrect edge in the comparison report.
+
+The driver checks centered pointer positions and painted row rectangles. Inspect edge hit testing and final clipping manually.
+A painted rectangle alone cannot prove that another layer leaves all four corners visible.
+
 ## Profile
 
 [Light image boundary](../../../../design/explorer-review/reference/light/16-collapsible.jpg) · Last section, outside the image. No measured coordinates.
@@ -133,7 +154,7 @@ Reject an extra full name, a missing field or a hidden identity after collapse. 
 ## Manual comparisons
 
 The desktop checks compare named geometry, text, state and image source keys.
-Inspect actual icon strokes, hover tint, tooltip placement, font family, weight, size, line wrapping and antialiasing separately.
+Inspect actual icon strokes, tooltip placement, font family, weight, size, line wrapping and antialiasing separately.
 Check border colors, thickness, corner radii, fills, opacity, separator positions, avatar tint and mask clipping visually.
 Check absolute window anchors, page margins, exact text baselines, scroll reachability, additional unnamed elements and dark colors separately.
 The desktop fixture extends the height to reach all examples. It compares the first five frames relative to Basic.

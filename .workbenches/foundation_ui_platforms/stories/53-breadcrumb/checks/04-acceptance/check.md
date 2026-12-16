@@ -23,7 +23,7 @@ Run the desktop checks from the assigned worktree.
 cargo test --locked -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- breadcrumb::
 ```
 
-Each mode runs the same 14 cases. The server runs in the test process.
+Each mode runs the same 15 cases. The presentation cases also check contrast and individual frames. The server runs in the test process.
 Check both modes separately. The [examples](gallery.feature) give the expected results.
 The route test also checks return focus after activation with the keyboard.
 Inspect the picture separately for borders, icon shapes and alignment. An image name cannot prove its appearance.

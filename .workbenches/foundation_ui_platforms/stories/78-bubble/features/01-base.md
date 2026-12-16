@@ -43,3 +43,9 @@ Read the public state and action count after each step. Use no theme.
 Check all scenarios against their stated results. Record any difference before visual review.
 
 [Story](../STORY.md) · [Proposed plan](../plans/01-base.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
+
+## Action evidence
+
+The [desktop reaction check](../../../../../backends/foundation_ui_native/tests/desktop_language/messages.rs#L18-L40) supplies a selected reaction and counts one activation.
+The unselected case remains open. Configure an unselected reply and observe zero actions on focus and one after activation.
+Verify that the reply remains unselected. The static gallery example cannot establish this result.

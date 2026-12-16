@@ -56,15 +56,39 @@ I open the application and find the Switch control.
 #### Narratives
 
 1. Product updates starts on and Security alerts starts off.
-2. I turn Product updates off and press Space on Security alerts.
-3. I change the size. Product updates stays off and Security alerts stays on.
+2. I turn Product updates off.
+3. Both switches are off. The application accepts one change.
+
+#### Activities
+
+- Check that only the Product updates thumb moves left.
+
+### Example 4
+
+#### Narratives
+
+1. Both settings are off. Security alerts has focus.
+2. I press Space.
+3. Security alerts turns on and keeps focus. Product updates stays off.
+
+#### Activities
+
+- Check that only the Security alerts thumb moves right.
+
+### Example 5
+
+#### Narratives
+
+1. Product updates is off. Security alerts is on. The open menu marks Medium.
+2. I choose Small.
+3. The caption changes to “Size: Small”. Both settings keep their values.
 
 #### Activities
 
 - Compare [the four sections](checks/04-acceptance/visuals.md) in light and dark themes.
 - Activate each available setting separately. Verify one change per action.
 - Try all four unavailable settings. Verify zero changes.
-- Repeat the [twelve examples](checks/04-acceptance/gallery.feature) in both delivery modes.
+- Repeat the [sixteen examples](checks/04-acceptance/gallery.feature) in both delivery modes.
 
 ## Entities and aggregates
 

@@ -2,7 +2,7 @@
 
 Use the [original light Kit capture](../../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg).
 It measures 1141 × 1399 pixels. Coordinates start at the top left and increase right and down.
-The numbers below describe the capture at its original size. Border and glyph edges are approximate.
+The numbers below describe the capture at its original size. Pixel ranges include both endpoints. Glyph edges are approximate.
 
 ## Page header
 
@@ -26,13 +26,13 @@ The smaller, muted instruction stays on one line. The two lines share the page t
 
 | Measured part | Position and size in screenshot pixels |
 | --- | --- |
-| White example frame | (271, 203), about 854 × 258. Thin pale gray rounded outline. Equal 16 pixel side margins. |
+| White example frame | x 271–1124, y 203–460. Size 854 × 258. Thin pale gray rounded outline. Equal 16 pixel side margins. |
 | First four labels | x 518. Text centers near y 248, 292, 336 and 380. |
 | First four inputs | x 590. Top edges at y 232, 276, 320 and 364. Each measures about 280 × 32. |
 | Input text | x 601. Regular gray text aligns vertically with each label. Thin pale rounded borders surround white interiors. |
-| Inner outline | Starts at (518, 408) and ends horizontally at x 870. Its visible height is only about 36 pixels. |
-| Fifth row | Label starts near x 519. Input starts at (591, 417) and ends horizontally at x 853. |
-| Lower clip | Content stops at y 444. The fifth input loses its bottom border. The example frame ends at y 461. |
+| Inner outline | x 518–869, y 408–443. Visible size 352 × 36. |
+| Fifth row | Label starts near x 519. The input spans x 591–852 and visible rows 417–443. Its visible height is 27 pixels. |
+| Lower clip | Row 444 starts the white gap. The fifth input loses its last five rows, including its bottom border. |
 
 The first four pairs read Field 1 through Field 4 beside Value 1 through Value 4.
 Field 5 and Value 5 remain legible. Rows 6 through 14 are below the clip.
@@ -64,7 +64,30 @@ Reject a fully exposed fifth row on entry, text outside either clip, or focus th
 After each key, check the complete focused label and input. Scroll the inner form alone and verify its frame stays fixed.
 Type Draft in Field 10. Leave the inner form and return. Reject a lost value or a visible placeholder prefix.
 
+### Painted outlines and clipping
+
+The [default theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/mod.rs#L811-L812)
+sets the normal radius to 6 pixels and the large radius to 8 pixels.
+The [light colors](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json#L17-L37)
+use neutral-200 for borders and input borders.
+Measured gray samples range from 224 at (518, 420) to 230 at (591, 443) on a 0–255 scale.
+The tests allow that range for opaque neutral strokes. They compare the painted rectangle with its clipping mask.
+
 ### Manual evidence still needed
+
+Repeat these steps locally and through the in-process server. Save each comparison at original size.
+The paint commands cannot prove that later layers leave the final pixels visible.
+
+1. Open the light example at 1141 × 1399. Leave both scroll areas at the top. Move the pointer away.
+2. Inspect the top left inner corner. Expect white at (518, 408) and pale gray at (524, 408).
+3. Trace the one pixel sides at x 518 and 869. Reject square corners, breaks or a missing border.
+4. Inspect the fifth input at x 591 and 852. Expect gray at row 443 and white below it.
+5. Check (700, 448) for white. Reject a horizontal closing line there. Check the frame stroke at (700, 460).
+6. Scroll the outer form until the entire inner window appears. Check both lower corners and the complete fifth input.
+7. Scroll inside to Field 10. Verify the same stationary rounded frame and a complete bottom stroke on that input.
+8. Tab out and back with Shift+Tab. Type Draft. Check the caret after Draft and the absence of Value 10.
+9. Reduce the available column width below 384 pixels. Check that inputs contract and labels keep their width.
+
 
 The desktop checks read declared placeholders and actual drafts. Inspect painted placeholder text, replacement, caret and focus ring separately.
 Check font family, size, weight, color, border stroke, corner radius, scrollbar appearance and painted clipping by eye.

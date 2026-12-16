@@ -171,3 +171,45 @@ Feature: Button in the component gallery
       | Small |
       | Medium |
       | Large |
+
+  Scenario Outline: Custom color · ready · <step>
+    Given Disabled and Loading are clear
+    And the pointer starts <position>
+    When I <action>
+    Then all three faces use magenta at <opacity> opacity
+
+    Examples:
+      | step | position | action | opacity |
+      | Enter | outside | move the pointer inside | 10% |
+      | Press | inside | press and hold the pointer | 20% |
+      | Release | held inside | release the pointer inside | 10% |
+      | Leave | inside after release | move the pointer outside | 20% |
+
+  Scenario Outline: Custom color · disabled · <step>
+    Given Disabled is checked and Loading is clear
+    And the pointer starts <position>
+    When I <action>
+    Then Custom Button stays at 15% magenta opacity
+    And Outline Button and Icon Button stay at 10% magenta opacity
+    And no button accepts an action
+
+    Examples:
+      | step | position | action |
+      | Enter | outside | move the pointer inside |
+      | Press | inside | press and hold the pointer |
+      | Release | held inside | release the pointer inside |
+      | Leave | inside after release | move the pointer outside |
+
+  Scenario Outline: Custom color · loading · <step>
+    Given Loading is checked and Disabled is clear
+    And the pointer starts <position>
+    When I <action>
+    Then all three faces keep the resting 20% magenta fill
+    And each shows a spinner and rejects activation
+
+    Examples:
+      | step | position | action |
+      | Enter | outside | move the pointer inside |
+      | Press | inside | press and hold the pointer |
+      | Release | held inside | release the pointer inside |
+      | Leave | inside after release | move the pointer outside |

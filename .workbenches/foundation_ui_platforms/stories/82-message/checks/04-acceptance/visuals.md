@@ -12,6 +12,25 @@ This leaves about 87 pixels on each side inside the outline. The column occupies
 The first four sections share anchors in both themes. The continuation uses a new vertical origin.
 Do not compare these pixel values directly with a resized window.
 
+### Bubble samples in the original images
+
+Read the [Light](../../../../design/explorer-review/reference/light/45-message.jpg) and [Dark](../../../../design/explorer-review/reference/dark/45-message.jpg) images at native resolution.
+Each triple gives red, green and blue (RGB) values from one interior pixel.
+The horizontal ranges include the painted bubble edge. The y ranges measure the vertical cross section at the sample x.
+Rounded corners shorten some cross sections. Image compression can change edge pixels.
+
+| Bubble | Approximate x range | Sample (x, y) | Light y | Dark y | Light RGB | Dark RGB |
+| --- | --- | --- | --- | --- | --- | --- |
+| Alice | 398–556 | 409, 267 | 245–284 | 245–285 | 244, 244, 244 | 35, 35, 35 |
+| You | 768–997 | 777, 376 | 357–395 | 357–395 | 22, 22, 22 | 251, 251, 251 |
+| Install failure | 358–753 | 365, 1234 | 1214–1250 | 1214–1250 | 243, 243, 243 | 34, 34, 34 |
+| Failed response | 803–1037 | 810, 1324 | 1305–1341 | 1304–1342 | 250, 234, 234 | 46, 30, 30 |
+
+At (300, 1324) the frame interior measures 255 per channel in Light and 13 in Dark.
+The driver blends translucent fills over these reference backgrounds. It allows eight levels per channel for image compression and rendering differences.
+For neutral bubbles each ink channel must differ by more than 100 levels in the expected direction.
+These are comparison tolerances. Kit specifies theme colors, not these thresholds.
+
 ## Kit layout settings
 
 Read [MessageStory](../../research/01-source.md), the section builder in `crates/story/src/lib.rs` and the Message and Bubble components.
@@ -117,10 +136,31 @@ Reject a nested bubble, inner border, icon or action.
 
 [Light continuation](../../../../design/explorer-review/reference/light/45-message-page2.jpg)
 
-Heading y 1173–1185, outline y 1221–1329. Use `gap_3` between rows.
+Heading y 1173–1185, outline y 1221–1329. Use `gap_3` from header to body. Keep 0.625 rem before the footer.
 At x 358 show “System” with “Just now”, then “The conversation has been archived.”, then “No further action required”.
 Use small foreground body text. Keep the bubble transparent with no padding, radius or border.
 Reject the custom surface inset, a separate timestamp row or a wrapped footer.
+
+## Manual review of button ownership and paint
+
+1. Open Message in English at 1141 × 1399. Select Light. Return the detail column to its top.
+2. Compare the four frame tops at y 203, 530, 868 and 1195. Match the bubble edges and samples above.
+3. Switch to Dark without scrolling. Check those same frame tops and samples. Reject any shifted row or unchanged primary contrast.
+4. Check that Alice and the install message use light ink in Dark. The outgoing reply must use dark ink.
+5. Scroll until both Actions footers fit. Check the first button starts 12 layout pixels inside the install bubble.
+6. Measure 10 layout pixels below each bubble and 8 between adjacent controls. Retry ends 12 inside the failed bubble.
+7. Hover Copy, Heart and Star separately. Expect only “Copy message”, “Like message” and “Save message”, respectively.
+8. Move away after each hover. Reject a tooltip that remains visible or points to another button.
+9. Start each [Tab example](gallery.feature) at its named source. Press Tab once. Check the single target ring.
+10. Start each Enter example with its named button focused. Press Enter once. Check that the install message, failed response, document and clipboard stay unchanged.
+11. Inspect the document row. Open belongs beside the filename. Reject any button on the cover preview.
+12. Hover “👍 2”. Expect “Like this response”. Its right edge sits 12 layout pixels inside the second bubble.
+13. Check the reaction extends 20 layout pixels below that bubble. Reject an overlap with “Response complete”.
+14. Repeat in both themes and delivery modes. Save each capture, focus sequence and observed tooltip with its result.
+
+The accessibility check reads buttons in order between each message and its next boundary.
+Check each actual hover target separately. A button label cannot prove which tooltip the host paints.
+The desktop fixture uses a taller window for geometry. Compare the original crop and scroll clipping manually.
 
 ## Checks that need separate evidence
 

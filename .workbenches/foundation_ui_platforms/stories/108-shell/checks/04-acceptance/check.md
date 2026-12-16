@@ -7,6 +7,9 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 - [View 1](../../../../design/explorer-review/reference/light/63-shell-visual-only.jpg)
 - [View 2](../../../../design/explorer-review/reference/light/63-shell-visual-only-page2.jpg)
 
+The Off case also checks [paused pointer movement](visuals.md#check-the-paused-javascript-rows-with-the-feed-off).
+Compare its still and hover intervals in both delivery modes.
+
 ## Desktop checks
 
 [Section measurements](visuals.md) distinguish visible samples from source sizes.

@@ -13,6 +13,7 @@ Feature: Skeleton in the component gallery
     Given the examples are loading
     When I observe one animation cycle
     Then all six shapes keep their sizes and positions
+    And each shape keeps its neutral #f5f5f5 fill over white padding
     And their opacity halves after one second and returns after two seconds
 
   Scenario: Read Card

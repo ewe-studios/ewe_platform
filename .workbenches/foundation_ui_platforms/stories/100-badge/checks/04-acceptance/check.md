@@ -37,3 +37,25 @@ Eight independent changes each cause a failure.
 - Move a lower symbol down four pixels.
 
 These checks test the assertions. They do not verify the live application or the desktop driver.
+
+## Independent case map
+
+Run the following cases separately in Local and in-process Server.
+Each case starts from a fresh view. A description failure must leave the layout cases executable.
+
+| Check | Cases |
+| --- | --- |
+| Page description | `page_description_explains_the_unread_indicator` |
+| Six groups at Medium | `gallery_matches_the_reference` |
+| Menu order and selection | `opening_size_marks_only_medium` |
+| Sizes and retained markers | `extra_small_becomes_selected`, `small_becomes_selected`, `large_becomes_selected`, `medium_becomes_selected_again` |
+| Unrelated application actions | `gallery_excludes_application_controls` |
+| Nested geometry | `size_changes_keep_the_two_indicators_apart` |
+| XSmall paint | `local_xsmall_indicator_backgrounds`, `server_xsmall_indicator_backgrounds` |
+| Small paint | `local_small_indicator_backgrounds`, `server_small_indicator_backgrounds` |
+| Medium paint | `local_medium_indicator_backgrounds`, `server_medium_indicator_backgrounds` |
+| Large paint | `local_large_indicator_backgrounds`, `server_large_indicator_backgrounds` |
+
+Each paint case checks the frontmost visible rectangle at each marker center.
+It compares the bounds, clipping region and expected background with the [reference](visuals.md).
+The rectangle checks do not prove that text, images and vector paths draw correctly.

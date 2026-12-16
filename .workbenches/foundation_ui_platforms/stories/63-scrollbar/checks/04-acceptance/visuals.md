@@ -38,9 +38,11 @@ The image shows the closed state only.
 [Kit list](../../../../design/explorer-review/reference/light/59-scrollbar.jpg) has a square gray frame at (271, 192, 854, 1162).
 Leave 16 pixels at the left, right and bottom. The list fills the remaining height.
 Gray strips start at x 284 and clip at the right border.
-The first strip spans y 201 through 239. White fills the next 11 pixels.
+The first row starts at y 197. Its gray strip spans y 201 through 239, a height of 39 pixels.
+White fills y 240 through 250. The second strip starts at y 251.
 Each subsequent strip starts 50 pixels lower. Regular black labels start at x 292, vertically centered in the strips.
-Show Item 0 through Item 22 once each, in order. Only the top of the next strip appears at y 1351.
+Show Item 0 through Item 22 once each, in order. The next strip shows only y 1351 and 1352.
+The bottom border occupies y 1353. White resumes at y 1354.
 The sampled gray at (550, 225) is #e1e1e1. The gap at (500, 245) is #ffffff.
 Reject icons, row outlines, alternating colors, additional columns, wrapped labels, a visible Item 23 label or permanent bars in this resting image.
 
@@ -66,6 +68,22 @@ Use theme track and thumb colors. During scrolling, keep each thumb inside its t
 TopLeft and TopRight put the horizontal track above the rows. BottomLeft and BottomRight put it below.
 Left and Right select the vertical edge. Reject swapped axes, misplaced corners, incorrect thumb travel or list displacement.
 Short has horizontal overflow only at this size. Reject vertical travel or another row.
+
+## Check painted rows and clipping
+
+1. Open Scrollbar in English on the local desktop. Select the light theme and use 1141 × 1399 pixels.
+2. Start at both origins with Standard and BottomRight. Close Options and move the pointer outside the frame.
+3. Compare the [Kit list](../../../../design/explorer-review/reference/light/59-scrollbar.jpg) at original size. Inspect x 550 from y 201 through 251.
+4. Check all 23 strips at (550, 225 + 50 × row number). Reject any alternating shade.
+5. Check the white gaps at (500, 245 + 50 × row number). Reject merged rows and colored gaps.
+6. Magnify the bottom edge without smoothing. Inspect x 292 through 360 from y 1351 through 1369.
+7. Reject any Item 23 lettering inside the strip, over the border or below the frame.
+8. Scroll down one row. Check that Item 23 now appears once and Item 0 leaves the frame.
+9. Repeat on the in-process server. Record the route, capture, coordinates and each mismatch.
+
+The driver combines visible solid rectangles over white at each sample center.
+It checks identical strip colors within two channel levels of the compressed gray sample and requires white gaps.
+It checks the last label bounds and the bottom strip. Text paint and final screen pixels still need the manual comparison.
 
 ## Remaining visual evidence
 

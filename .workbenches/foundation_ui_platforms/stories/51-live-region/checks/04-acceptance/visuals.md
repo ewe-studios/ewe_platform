@@ -24,7 +24,8 @@ The white pane starts at x 255. The title “LiveRegion” occupies x 272–389 
 “Announce status changes to screen readers without moving focus.” occupies x 272–751 and y 100–114 in gray.
 A light gray divider crosses the pane at y 135.
 Both frames start at x 271 and end at x 1124. This leaves 16 pixels on each side.
-Both have a white fill and a thin rounded light gray outline. The sampled border channels are about 225 of 255.
+Both have a white fill and a thin rounded light gray outline. At x 400, the upper outline has gray levels 226 and 226 at y 203 and 268.
+The lower outline has gray levels 225 and 224 at y 368 and 433. Each channel ranges from 0 to 255.
 Reject additional sections, icons, a Reset control, horizontal scrolling, clipped text and overlapping rows.
 
 ## 1. Polite
@@ -66,4 +67,4 @@ They check image sources on buttons. Inspect nested or decorative icons, extra u
 Compare text ink bounds, wrapping, clipping and scrolling against the light image at its original size.
 Check narrow layouts separately. No dark or changed-state image exists here.
 Use a screen reader to check timing, interruption, duplicate speech, silence on clearing and focus during speech.
-A single accessibility snapshot cannot establish those effects.
+The [speech sequence](check.md#check-the-speech-sequence) requires a real reader. Repeated tree snapshots cannot prove speech counts.

@@ -55,14 +55,14 @@ I open Radio. The Medium example selects Standard delivery and Yearly.
 
 #### Narratives
 
-1. I read both headings and all three delivery notes.
-2. I change Yearly to Lifetime. Standard delivery stays selected.
-3. I change the size. Both groups use the new size.
+1. The size menu marks Small. Express delivery and Monthly are checked.
+2. I choose Medium.
+3. The menu closes. All six circles measure 16 pixels across. Express delivery and Monthly stay checked.
 
 #### Activities
 
 - I compare the two groups with the [Kit image and measurements](checks/04-acceptance/visuals.md).
-- I repeat the [six cases](checks/04-acceptance/gallery.feature) locally and through the signed server.
+- I repeat the [nine cases](checks/04-acceptance/gallery.feature) locally and through the signed server.
 
 ## Entities and aggregates
 

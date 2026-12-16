@@ -6,8 +6,6 @@ Feature: Calendar in the component gallery
     Then Single month shows December 2026
     And Multiple months shows December 2026, January 2027 and February 2027 in order
     And Disabled dates shows a separate December grid
-    And each grid group has one ChevronLeft and one ChevronRight in English
-    And no fourth example, reset button or example chooser appears
 
   Scenario: Select December 15 in Single month
     Given December 2026 is visible
@@ -97,12 +95,53 @@ Feature: Calendar in the component gallery
     When I inspect the final week
     Then Tuesday February 29 follows Monday February 28 and precedes Wednesday March 1
 
+  Scenario: Read the Calendar page description
+    Given Calendar is open in English on December 16, 2026
+    When I read the page description
+    Then it reads "A calendar to select a date or date range."
+
+  Scenario: Compare section order and alignment
+    Given Calendar is open in English on December 16, 2026
+    When I follow the three sections below the page description
+    Then Single month precedes Multiple months and Disabled dates follows both
+    And each heading, description and frame shares a left edge and appears in that order
+
+  Scenario: Measure Single month
+    Given Calendar is open in English on December 16, 2026
+    When I compare the first two weeks of Single month
+    Then the frame is 286 pixels high and the day spacing is 32 pixels on both axes
+    And December 1 sits 32 pixels left of center and 112 pixels below the frame top
+
+  Scenario: Measure Multiple months
+    Given Calendar is open in English on December 16, 2026
+    When I compare the three grids
+    Then the frame is 332 pixels high and December uses 32 pixels on both axes
+    And January 1 sits 16 pixels above December 1 and February 1
+    And January 1 sits 64 pixels right of center and February 1 sits 448 pixels right of December 1
+
+  Scenario: Measure Disabled dates
+    Given Calendar is open in English on December 16, 2026
+    When I compare the first two weeks of Disabled dates
+    Then the frame is 286 pixels high and the day spacing is 32 pixels on both axes
+    And December 1 sits 32 pixels left of center and 112 pixels below the frame top
+
+  Scenario: Compare navigation icons
+    Given Calendar is open in English on December 16, 2026
+    When I inspect the navigation controls in each section
+    Then each grid group has one centered 16-pixel ChevronLeft and one centered 16-pixel ChevronRight in English
+    And the arrows sit 95 pixels from center in single grids and 343 pixels from center in Multiple months
+
+  Scenario: Exclude extra Calendar controls
+    Given Calendar is open in English on December 16, 2026
+    When I inspect the controls outside the grids
+    Then no fourth example, reset button or example chooser appears
+
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
     When I read the descriptions below their headings
-    Then each heading has this text
+    Then the page title reads "Calendar"
+    And each heading has this text
       | Heading | Description |
-      | Page | A calendar to select a date or date range. |
       | Single month | Single-date selection. |
       | Multiple months | Three months shown together. |
       | Disabled dates | Recurring unavailable weekdays. |
@@ -131,3 +170,43 @@ Feature: Calendar in the component gallery
     Given December 15 has keyboard focus
     When I press Space on December 15
     Then the selected date becomes December 15 and the other examples retain their values
+
+  Scenario: Check unselected today in light mode
+    Given today is December 16, 2026 in the light theme
+    When I inspect December 16 in Single month
+    Then December 16 uses the accent fill and text without selection
+
+  Scenario: Select today in light mode
+    Given today is December 16, 2026 in the light theme
+    When I select December 16 in Single month
+    Then December 16 alone uses primary fill and text instead of the accent
+
+  Scenario: Select yesterday in light mode
+    Given today is December 16, 2026 in the light theme
+    When I select December 15 in Single month
+    Then December 15 uses primary fill and text and December 16 keeps the accent
+
+  Scenario: Check disabled today in light mode
+    Given today is December 16, 2026 in the light theme
+    When I inspect December 16 in Disabled dates
+    Then December 16 remains unselected with half-opacity accent fill and accent text
+
+  Scenario: Check unselected today in dark mode
+    Given today is December 16, 2026 in the dark theme
+    When I inspect December 16 in Single month
+    Then December 16 uses the accent fill and text without selection
+
+  Scenario: Select today in dark mode
+    Given today is December 16, 2026 in the dark theme
+    When I select December 16 in Single month
+    Then December 16 alone uses primary fill and text instead of the accent
+
+  Scenario: Select yesterday in dark mode
+    Given today is December 16, 2026 in the dark theme
+    When I select December 15 in Single month
+    Then December 15 uses primary fill and text and December 16 keeps the accent
+
+  Scenario: Check disabled today in dark mode
+    Given today is December 16, 2026 in the dark theme
+    When I inspect December 16 in Disabled dates
+    Then December 16 remains unselected with half-opacity accent fill and accent text

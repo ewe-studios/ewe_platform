@@ -69,3 +69,45 @@ Compare the following manually in both modes and save a capture for each compari
 - Check font face, text baseline, inner padding, foreground, fill, border thickness, hue, opacity and corner radii.
 - Check menu marks, clipping, unnamed symbols, duplicate names hidden by the observation map and unnamed extra content.
 - Check theme changes and language changes separately. Preserve the current selection and caller text.
+
+## Compare each matching pair
+
+1. Open Tag in Local mode. Select the default light theme and Medium.
+2. Capture the full window at the reference size. Keep one image pixel per logical pixel for this comparison.
+3. Zoom without smoothing. Count both end pixels when reading a range.
+4. Check the Rounded frame from y 474 through 532. Check Square from y 601 through 659.
+5. Use the table to locate each tag. Repeat the checks below for each applicable pair.
+6. Repeat in signed Server mode. Save the mode, label, measured colors, corner result and capture for each pair.
+
+The first two position columns give measured left edges in the [Kit capture](../../../../design/explorer-review/reference/light/76-tag.jpg).
+The last column gives source colors from the [light theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json)
+and [color table](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json).
+Compression changes image samples. Use source values for the desktop edge checks.
+
+| Label | Default and Outline x | Rounded and Square x | Edge and solid fill |
+| --- | ---: | ---: | --- |
+| Tag | 454 | 491 | #171717 |
+| Secondary | 505 | 542 | #e5e5e5 |
+| Danger | 596 | 633 | #ef4444 |
+| Success | 668 | 705 | #22c55e |
+| Warning | 746 | 783 | #eab308 |
+| Info | 823 | 860 | #06b6d4 |
+| Custom | 875 | Absent | #6366f1 |
+
+- Check the left edge at y 249, 376, 503 and 630 respectively.
+  Each edge must use the listed color. Follow the one pixel outline around all four sides.
+  The desktop test allows ten levels per color channel for edge sampling and pair comparisons.
+- Move six pixels right from each left edge at those heights. This avoids the text.
+  Default, Rounded and Square must show the solid fill. Outline must show the white frame behind it.
+  Reject any status fill inside Outline. A white background alone cannot distinguish opaque white from transparency.
+  Inspect the style on a contrasting background to confirm that the background shows through.
+- Check all four corners of Default and Outline. Each uses the same standard radius, six logical pixels in the base theme.
+  Verify the Outline edge follows the same curve as Default. Reject a full pill or a right angle.
+- At y 491 and 515, check both ends of each Rounded tag. The outer corner pixels show the frame.
+  The curved ends meet the vertical midpoint at y 503. The visible end radius is half the 25 pixel height.
+- At y 618 and 642, check both ends of each Square tag. The fill reaches all four right angles.
+  Reject any cutaway corner, even when the width and label match Rounded.
+
+The desktop observer samples the left edge. Its window sample grid uses whole percentages.
+That grid cannot reliably isolate individual corner pixels or text-free padding on each tag.
+Keep these manual checks open until captures and the transparency comparison are available.

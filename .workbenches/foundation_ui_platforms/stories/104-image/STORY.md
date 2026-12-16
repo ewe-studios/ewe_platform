@@ -60,9 +60,15 @@ I select Image. I read “Image and SVG image supported.”
 The only section reads “Remote SVG” followed by “Loads and renders an SVG from a remote URL.”
 The illustration has no action. I see no chart controls or search symbol.
 
-### Example 4 — I resize the page
+### Example 4 — I narrow the Image window
 
-I narrow and widen the page. The full illustration stays centered and keeps its proportions.
+The complete illustration is visible at 1141 × 1399. I resize to 640 × 760.
+The 480 × 180 frame fits the viewport. The centered picture keeps its proportions and 96 pixel height.
+
+### Example 5 — I widen the narrow Image window
+
+The complete illustration is centered in its frame at 640 × 760. I resize to 1320 × 1000.
+The same picture remains centered at 96 pixels high. All edges stay inside the 480 × 180 frame.
 The [visual comparison](checks/04-acceptance/visuals.md) shows the expected layout.
 
 ## Entities and aggregates

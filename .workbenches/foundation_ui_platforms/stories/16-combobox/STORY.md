@@ -86,4 +86,4 @@ I can add Northbridge College from an empty search and select it.
 I can remove React without losing Angular. The report shows the remaining name.
 I can select React and Angular in Maximum selections. I must remove one before I can add Astro.
 
-[All 29 examples](checks/04-acceptance/gallery.feature) · [Section layout](checks/04-acceptance/visuals.md)
+[All 34 examples](checks/04-acceptance/gallery.feature) · [Section layout](checks/04-acceptance/visuals.md)

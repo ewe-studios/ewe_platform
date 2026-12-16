@@ -38,6 +38,7 @@ Feature: Icon in the component gallery
     Given SVG bytes is visible
     When I read the samples from left to right
     Then a small magnifying glass precedes a larger primary-colored magnifying glass
+    And each lens forms one continuous circular outline with a single lower right handle
     And Search has a leading magnifying glass and Searching has a rotating open circle
     And Actions follows without a leading icon and the message appears below the row
     And no Replace glyph control appears

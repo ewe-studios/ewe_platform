@@ -120,12 +120,14 @@ Feature: Carousel in the component gallery
 
   Scenario: Drag left past the middle and release
     Given Basic is on slide 1
-    When I drag left by 65 percent of the viewport width and release
+    And I hold the pointer after dragging left by 65 percent of the viewport width
+    When I release the pointer
     Then slide 2 settles into view and indicator 2 becomes current
 
   Scenario: Cancel a short drag before changing slides
     Given Basic is on slide 1
-    When I drag left by 10 percent of the viewport width and release
+    And I hold the pointer after dragging left by 10 percent of the viewport width
+    When I release the pointer
     Then slide 1 returns to its original position and only indicator 1 stays current
 
   Scenario: Compare the visible headings and descriptions
@@ -145,3 +147,20 @@ Feature: Carousel in the component gallery
     Given Looping has just opened on slide 1
     When I activate its previous arrow
     Then slide 4 appears with both arrows available
+
+  Scenario Outline: Change <start> to <choice> without losing any position
+    Given Basic and Custom controls show 2 and Multiple items shows 2, 3 and 4
+    And Vertical shows 2 above 3, Looping shows 4 and Controlled reports slide 3
+    And the open size menu marks only <start>
+    When I choose <choice>
+    Then the menu closes and the toolbar reads “Size: <choice>”
+    And Previous, Next, Back, Forward and the page buttons are <height> pixels high
+    And every position, page selection, report and disabled direction stays unchanged
+    And Go to first and Go to last stay 32 pixels high
+
+    Examples:
+      | start  | choice | height |
+      | Medium | XSmall | 20     |
+      | XSmall | Small  | 24     |
+      | Small  | Large  | 32     |
+      | Large  | Medium | 32     |

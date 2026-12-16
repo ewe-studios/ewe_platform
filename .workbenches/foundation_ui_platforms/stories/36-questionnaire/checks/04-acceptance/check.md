@@ -9,6 +9,9 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 
 Use the [visual checks](visuals.md) in Local and signed Server modes.
 Compare each new capture with the same Kit region. Record gaps separately for each mode.
+
+**Pending local test mapping.** The paths and case names below refer to the local worktree. This documentation update excludes the revised tests.
+
 The controls specification uses the Questionnaire module in `tests/acceptance/controls/questionnaire`.
 The current Explorer contact form cannot demonstrate the Kit interactions.
 
@@ -25,3 +28,31 @@ Check that clicking the Letters or Numbers title gives the group focus before sh
 Check that B advances to review and Previous restores Second choice.
 Check the workspace submission and dialog cancellation events with a recorder.
 Review [all open observations](visuals.md#open-observations) before acceptance.
+
+## Independent review 54
+
+Run [the width and clipping comparison](visuals.md#review-at-the-reference-width) and [the size sequence](visuals.md#resize-and-preserve-answers) in both modes.
+Record the scale, panel width and visible Numbers width. Save a crop at the right border.
+Check the dialog at Small, then choose Personal. Expect “How should we verify the setup?” and Question 2 of 2.
+Check Targeted checks above Full verification. Choose Full verification. Expect closure with the card unchanged.
+Scroll to Custom choice composition. Compare the Compact and Comfortable indicators with [the source details](visuals.md#custom-choice-composition).
+Press A, then B with the group focused. Verify that the solid Compact mark returns to muted.
+Check that Comfortable alone has the selected center. Compare its reduced indicator and key opacity with Compact.
+Leave the visual comparison open until matching Kit images exist for both examples.
+
+## Rust correspondence for single actions
+
+Use `tests/acceptance/controls/questionnaire/spec.rs` in Local and signed Server modes.
+
+| Gallery examples | Rust scenario |
+| --- | --- |
+| Choose Question prompts and return to the saved direction | `choose_question_prompts` |
+| Press B and return to the saved letter choice | `press_b` |
+| Choose Cloud and skip Delivery on the Cloud path | `choose_cloud` |
+| Press the single button “Fix and submit again” | `fix_and_submit_again` |
+| All five size transitions in table order | `resize_keeps_tools_and_draft` |
+
+The Rust size case selects Editor once. It saves the answer summary before the first change.
+Each call to `resize_tools` checks one menu choice. The same fixture keeps the answers across all five calls.
+For an isolated row, replay its history after selecting Editor. Keep the original summary for comparison.
+The final Medium row follows Large. It checks recovery after all earlier sizes.

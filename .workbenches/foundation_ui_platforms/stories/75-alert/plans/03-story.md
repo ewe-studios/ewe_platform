@@ -31,5 +31,5 @@ Run the [writing check](../checks/01-coverage/check.md) separately.
 
 ## Revised checks
 
-Run the [12 gallery cases](../checks/04-acceptance/gallery.feature) in both modes. Compare [the Kit images](../checks/04-acceptance/visuals.md).
+Run the [15 gallery examples](../checks/04-acceptance/gallery.feature) in both modes. Compare [the Kit images](../checks/04-acceptance/visuals.md).
 Check the ordered choices and all eleven notices. Close maintenance before and after reporting in separate cases.

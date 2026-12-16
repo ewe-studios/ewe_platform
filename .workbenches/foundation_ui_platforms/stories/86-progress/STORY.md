@@ -17,7 +17,7 @@ Both indicators restart at zero and advance in two percentage point steps to 100
 
 Size shows Medium. Value shows 25%. Loading is off.
 Upload appears above Circular. I choose 75% before the Play example.
-The [ten gallery cases](checks/04-acceptance/gallery.feature) use a fresh panel for each example.
+The [fourteen gallery cases](checks/04-acceptance/gallery.feature) use a fresh panel for each example.
 
 ## Behaviours
 

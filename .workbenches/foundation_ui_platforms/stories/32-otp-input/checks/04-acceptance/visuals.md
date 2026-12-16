@@ -73,6 +73,28 @@ Apply Masked to all five rows. Never show both a digit and its mask.
 Focus outlines the next empty cell. A full row keeps the outline on its last cell.
 An empty active cell shows a blinking caret with a three-pixel stroke and h_4 height.
 
+## Resize with a completed code
+
+1. Clear Masked at Medium. Select Large. Verify 44-pixel standard cells and four 55-pixel custom cells.
+2. Enter 012345 in Default. Check “Value: 012345” below the row.
+3. Enable Masked. Select XSmall. Check 28 centered Asterisk icons and the unchanged report.
+4. Reopen Size. Check that only XSmall has a check mark. Dismiss the menu.
+5. Clear Masked. Read 012345, 123456, 012345, 6543 and 123456 from top to bottom.
+6. Repeat steps 3 through 5 for Small and then Medium. Check only the current size.
+7. Compare the revealed digits at XSmall and Small. Small uses larger text inside the same 24-pixel squares.
+8. Reject any custom resize, lost zero, reset mask, shifted group boundary or changed report.
+
+These row widths follow from cell sizes and gaps in the source. They exclude panel borders and padding.
+
+| Size | Default and Disabled | One group | Three pairs | Custom |
+| --- | ---: | ---: | ---: | ---: |
+| XSmall and Small | 180 | 164 | 196 | 232 |
+| Medium | 228 | 212 | 244 | 232 |
+| Large | 300 | 284 | 316 | 232 |
+
+Only the initial Medium image establishes the four panel tops at 247, 408, 617 and 801 pixels.
+Completion adds the report below Default with a gap_4 space. Allow the sections below it to move down.
+
 ## Manual evidence still required
 
 Inspect actual font weight and size, colors, corner radii, border strokes, opacity, caret blink, focus ring and painted icon shape.

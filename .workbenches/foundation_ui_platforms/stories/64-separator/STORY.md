@@ -15,7 +15,8 @@ As an application user, I want to see the boundary between adjacent regions.
 
 ## Start
 
-I search for Separator in Components and open it locally or through the server.
+The Components search field contains “separator”. I see the Separator result before its detail opens.
+I open this result in each delivery mode.
 
 ## Behaviours
 

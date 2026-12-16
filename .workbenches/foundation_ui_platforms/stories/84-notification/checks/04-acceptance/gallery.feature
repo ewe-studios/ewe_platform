@@ -10,6 +10,7 @@ Feature: Notification in the component gallery
     And Placement per notification, System notification, Custom content and Manual close follow
     And the toolbar reads “Placement: TopRight” and “Max items: 10”
     And the notice area is empty
+    And both type rows use distinct cyan, green, amber and red fills in that order
 
   Scenario: Choose Show Notification
     Given the notification area is empty
@@ -36,15 +37,45 @@ Feature: Notification in the component gallery
     When I choose Error
     Then the error reads “There have some error occurred. Please try again later.”
 
-  Scenario: Read the four headings
-    Given the title examples are visible
-    When I choose Info, Success, Warning and Error in Title and description
-    Then All changes saved, Payment received, Connection unstable and Request failed each retain their own supporting text
-      | Button | Icon | Title | Detail |
-      | Info | Info | All changes saved | Your changes have been saved to the cloud and will sync across all of your devices. |
-      | Success | CircleCheck | Payment received | Your payment of $99.00 was processed and a receipt has been emailed to you. |
-      | Warning | TriangleAlert | Connection unstable | Your network connection is unstable. Some changes may take longer to save. |
-      | Error | CircleX | Request failed | We couldn't reach the server. Check your internet connection and try again. |
+  Scenario: Choose Info in Title and description
+    Given Title and description is visible with an empty TopRight stack
+    And the pointer and keyboard focus are outside the stack
+    When I choose Info in Title and description
+    Then one notice enters at TopRight
+    And after 400 milliseconds its Info icon aligns with “All changes saved”
+    And the detail reads “Your changes have been saved to the cloud and will sync across all of your devices.”
+    And no other notice appears
+    And after five active seconds and the 200 millisecond exit the stack is empty
+
+  Scenario: Choose Success in Title and description
+    Given Title and description is visible with an empty TopRight stack
+    And the pointer and keyboard focus are outside the stack
+    When I choose Success in Title and description
+    Then one notice enters at TopRight
+    And after 400 milliseconds its CircleCheck icon aligns with “Payment received”
+    And the detail reads “Your payment of $99.00 was processed and a receipt has been emailed to you.”
+    And no other notice appears
+    And after five active seconds and the 200 millisecond exit the stack is empty
+
+  Scenario: Choose Warning in Title and description
+    Given Title and description is visible with an empty TopRight stack
+    And the pointer and keyboard focus are outside the stack
+    When I choose Warning in Title and description
+    Then one notice enters at TopRight
+    And after 400 milliseconds its TriangleAlert icon aligns with “Connection unstable”
+    And the detail reads “Your network connection is unstable. Some changes may take longer to save.”
+    And no other notice appears
+    And after five active seconds and the 200 millisecond exit the stack is empty
+
+  Scenario: Choose Error in Title and description
+    Given Title and description is visible with an empty TopRight stack
+    And the pointer and keyboard focus are outside the stack
+    When I choose Error in Title and description
+    Then one notice enters at TopRight
+    And after 400 milliseconds its CircleX icon aligns with “Request failed”
+    And the detail reads “We couldn't reach the server. Check your internet connection and try again.”
+    And no other notice appears
+    And after five active seconds and the 200 millisecond exit the stack is empty
 
   Scenario: Show the same unique notification again
     Given a unique notification is visible
@@ -55,6 +86,13 @@ Feature: Notification in the component gallery
     Given an A notification is visible
     When I show B Notification
     Then I see “This is A unique notification.” and “This is B unique notification.” once each
+    And A starts 14 pixels below B in the collapsed TopRight stack
+
+  Scenario: Expand both keyed notices
+    Given B is newest and A starts 14 pixels below B in the collapsed TopRight stack
+    When I hover the stack
+    Then B stays at the top
+    And a 14 pixel gap separates its bottom border from the top border of A
 
   Scenario: Show A again
     Given both keyed notices are visible
@@ -85,7 +123,7 @@ Feature: Notification in the component gallery
 
   Scenario: Choose a different placement for one notification
     Given Placement lists TopLeft, TopCenter, TopRight, LeftCenter, RightCenter, BottomLeft, BottomCenter and BottomRight
-    And I select BottomLeft
+    And I select BottomLeft or TopLeft if the override is BottomLeft
     When I choose a different placement for one notification
     Then that notice appears at its chosen edge and the default placement stays unchanged
 
@@ -104,7 +142,12 @@ Feature: Notification in the component gallery
     Given a manual notice and an unrelated persistent notice are visible
     When I choose Dismiss All
     Then the manual notice disappears and the unrelated notice stays visible
-    And a second Dismiss All leaves the unrelated notice intact
+
+  Scenario: Repeat Dismiss All
+    Given the first Dismiss All removed the manual notice
+    And the persistent Click vs Close notice remains alone
+    When I choose Dismiss All again
+    Then the same Click vs Close notice remains alone
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

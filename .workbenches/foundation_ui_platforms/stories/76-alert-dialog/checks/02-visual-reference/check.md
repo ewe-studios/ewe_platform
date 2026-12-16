@@ -47,5 +47,5 @@ Record the output, image names and review result separately. A missing image lea
 
 [Section measurements and open states](../04-acceptance/visuals.md)
 
-Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 36 cases.
+Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 40 tests.
 The light image shows seven full groups and part of Keyboard. Use source evidence for the remaining states.

@@ -83,6 +83,8 @@ Feature: EditorDiff in the component gallery
     When I read all change markers
     Then only lines 10, 38, 44 and 51 have marks
     And Original has red tints and minus signs while Modified has green tints and plus signs on those rows
+    And the Minus and Plus drawings use image assets without text substitutes
+    And each tint spans one row without a separate background behind the changed words
 
   Scenario: Choose Both on left
     Given the gutters face the center

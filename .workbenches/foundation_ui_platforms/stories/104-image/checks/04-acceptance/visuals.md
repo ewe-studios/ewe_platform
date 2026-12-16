@@ -46,7 +46,8 @@ Kit centers the picture on both axes. Its h_24 height is 96 at the reference sca
 The 397 × 242 source gives a width of about 157.49 and a vertical inset of 42.
 The picture includes transparent space. Do not stretch the visible shapes to fill its bounds.
 
-Resize to 640 × 760 and then 1320 × 1000. Check all four edges at each size.
+- Narrow example. Start at 1141 × 1399. Resize to 640 × 760. Verify all four edges and the center.
+- Wide example. Start at 640 × 760 with the full picture visible. Resize to 1320 × 1000. Verify all four edges and the center.
 Reject an offset center, square picture, clipped guides, absent border, sharp corner or changed proportions.
 Reject a local search icon, missing symbol, reversed colors, repeated artwork or additional section.
 

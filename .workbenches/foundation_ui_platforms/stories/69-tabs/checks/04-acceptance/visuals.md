@@ -3,7 +3,7 @@
 ## Reading the evidence
 
 Both original light captures measure 1141 × 1399 pixels. Coordinates below estimate screenshot pixels from the top left.
-Ranges give outer edges. Allow for antialiasing at an edge. Compare at the same scale.
+Ranges give outer edges. Exclude the right and bottom endpoints. Allow for antialiasing at an edge. Compare at the same scale.
 The [first view](../../../../design/explorer-review/reference/light/75-tabs.jpg) shows the toolbar.
 The [second view](../../../../design/explorer-review/reference/light/75-tabs-page2.jpg) moves the examples up about 86 pixels.
 The page header stays fixed. Use the first view unless a section specifies the second view.
@@ -53,14 +53,14 @@ When enabled, put the More caret before Inbox. Do not replace Ellipsis or show a
 
 Heading y327, card y355–425, text centered near y389. Use the base sequence with enabled Profile and no icons.
 Use about 16 pixels between captions. Draw a pale baseline across the bar at y407.
-Account has a dark two-pixel rule at x288–342. Reject a full-width active rule or filled tab.
+Account has a dark 54 × 2 rule at x288–342, y406–408. Reject a full-width active rule or filled tab.
 Select Documents and check that only its caption has the dark rule.
 
 ### 3. [Pill Tabs](../../../../design/explorer-review/reference/light/75-tabs.jpg)
 
 Heading y465, card y493–559, row y510–542.
 Use the base sequence with Documents & Files in third place. No icons.
-Account has white text on a near-black capsule at x288–366. Other captions sit on white without outlines.
+Account has white text on a near-black 78 × 32 capsule at x288–366. Other captions sit on white without outlines.
 Dim Profile. Leave about 28 pixels between ordinary caption edges.
 Reject a clipped third caption at this width. At 60px check the trailing ellipsis and absence of a close icon.
 
@@ -68,7 +68,8 @@ Reject a clipped third caption at this width. At 60px check the trailing ellipsi
 
 Heading y599, card y627–693, row y644–676.
 Use the Pill sequence, no icons and a dim Profile. Give all eight white capsules thin borders and about 12 pixels between capsules.
-Use black around Account at x288–368 and pale gray around the rest. License ends near x1045.
+The 80 × 32 Account capsule spans x288–368. Its dark border is one pixel wide on all sides.
+Leave the center transparent over white. Use pale gray borders around the rest. License ends near x1045.
 Reject filled selection or a missing outline. Check the same 60px truncation as Pill.
 
 ### 5. [Segmented Tabs](../../../../design/explorer-review/reference/light/75-tabs.jpg)
@@ -81,10 +82,10 @@ Leave the track empty after License. Reject seven stretched shares, text replaci
 
 ### 6. [Folder Tabs](../../../../design/explorer-review/reference/light/75-tabs.jpg)
 
-Heading y867, card y895–1047. The inner rounded frame spans y912–1030.
+Heading y867, card y895–1047. The inner rounded frame spans x288–1108, y912–1030. Its vertical edges occupy columns 288 and 1107.
 Use the base sequence with enabled Profile. Put a small Close after every label, about 10 pixels from the text.
 Use faint vertical dividers between inactive tabs on the gray header.
-White Account at x297–399 joins the blank white body at y949. Keep the body about 80 pixels high.
+White Account at x297–399 joins the blank white body at y949. Keep the white body at y949–1029. The bottom border occupies row 1029.
 Clip License near x1079 and keep Plus centered at x1093. Scroll to check the final Close.
 Reject a second line, missing body, detached active folder or Plus that scrolls out of view.
 
@@ -107,9 +108,36 @@ Center About near x495 and Profile near x901. Give each about 406 pixels.
 About starts on a raised white tile at x292–697, y1285–1309. Profile uses dark gray text.
 Use no icons, separate borders or More caret. With Unlimited, reject unequal growth, overlap, leftover space or off-center text.
 
+## Check the active treatment
+
+[Kit active styles](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/tab/tab.rs#L292-L326)
+define a two-unit bottom rule, a solid Pill and a transparent Outline with four one-unit borders.
+The [folder path](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/tab/tab.rs#L449-L496)
+curves outward into the body. The rectangle data cannot show this path.
+
+Repeat these steps locally and through the in-process server. Record each mode, capture and mismatch separately.
+
+1. Open Tabs in English with the default light theme. Set Medium and Unlimited. Leave More menu off.
+2. Match the first view at 1141 × 1399 pixels. Move the pointer away from the tabs.
+3. Capture Account selected. Enlarge the image without smoothing. Compare the same coordinates in both images.
+4. Inspect rows 406 and 407. Only Underline has a dark stripe. Its baseline continues in pale gray after x342.
+5. Inspect the Pill at y526. Check the dark interior, white caption and fully rounded ends.
+6. Inspect y542 just below the Pill. Reject a separate stripe, even when the capsule also appears.
+7. Inspect the Outline at x288 and x367 near y660. Check the dark sides and white interior.
+8. Check the top and bottom edges at x328, y644 and y675. Reject a dark or tinted center.
+9. Trace both Folder sides from y925 to y949. Check the rounded shoulders and outward curves at the bottom.
+10. Follow the white area from Account into the body. Reject a gap, straight lower corners or a line across the join.
+11. Select Documents in Underline. Wait for motion to stop. Move the pointer away and capture again.
+12. Check that the rule moves under Documents. Check the dark Pill and transparent Outline around Documents & Files.
+13. Check that the curved Folder edge moves to Documents. Reject any remaining active shape on Account.
+14. Reopen the example. Scroll to view 2. Verify the white About tile on the left and Profile on the right.
+
+The automated checks compare Account paint at Medium. They allow one logical pixel for rounding dimensions.
+The frame check covers the outer folder border and body height. Inspect the path and the visible join separately.
+
 ## Remaining manual checks
 
-The driver measures named bounds and state. It cannot identify vector paths from bounds.
+The driver measures named bounds, state and painted rectangles. It cannot identify vector paths from bounds.
 Compare ArrowLeft, ArrowRight, Inbox, Ellipsis, Bot, Calendar, Map, Plus, Close and BookOpen shapes manually.
 Inspect actual text centering, font weight, line breaks, ellipsis paint, clipping, fills, disabled contrast, borders, radii, shadows and underline movement.
 Measure the outer cards, fixed header, toolbar dividers, folder body, pinned Plus and scroll edges in matching captures.

@@ -34,7 +34,7 @@ Use the [Kit sources](../../research/01-source.md) for other states.
   The white outlined frame occupies about (271, 239, 854, 145).
   The white card occupies about (498, 256, 400, 111). Both outlines are pale gray with rounded corners.
   The header starts near (515, 280) with “Uploading design-assets.zip”. The right edge of “25%” is near x 881.
-  The bar occupies about (515, 311, 366, 8). Its near-black fill ends near x 606 on a light gray track.
+  The bar occupies about (515, 311, 366, 8). At y 315, the dark pixels span x 515 through 605. The gray remainder spans x 606 through 880.
   Both ends are round. The footer at y 336 reads “24.8 MB of 96 MB” left and “About 1 min left” right.
   MB means megabytes. The two rows share the track edges.
 - Source dimensions. Kit centers a 560 logical pixel wrapper inside the frame. The wrapper centers the 400 pixel card.
@@ -53,13 +53,13 @@ Use the [Kit sources](../../research/01-source.md) for other states.
 - Image measurements. “Circular” starts near (271, 424). Below it at (271, 447) read “Use a compact radial indicator for focused tasks.”
   The rounded white outlined frame occupies about (271, 471, 854, 146).
   The rounded muted card occupies about (498, 488, 400, 112). It has no visible outline.
-  The ring center is near (552, 544). A dark quarter arc runs clockwise from twelve to three on a light gray ring.
+  The ring center is near (552, 544). At y 544, the stroke covers x 514–518 and 586–590. A dark quarter arc runs clockwise from twelve to three on a light gray ring.
   A dark semibold “25%” sits in its center.
   “Analyzing project” starts near (611, 524). “Scanning components and dependencies.” starts near (611, 553).
   Keep the remaining page clear below the frame.
 - Source dimensions. The same 560 pixel wrapper centers the 400 pixel card.
   Kit uses the muted background at 40% opacity, 16 pixels of padding and a 20 pixel horizontal gap.
-  The ring has an 80 pixel square allocation after each size choice. Its stroke is 5 pixels.
+  The story requests an 80 pixel square after each size choice. The visible stroke spans about 77 image pixels. Its stroke is 5 pixels.
   The text column has a 4 pixel gap and aligns vertically with the ring center.
   Match the Upload heading and description styles. Use dark medium weight for the task and small muted text below.
   Both sections hide horizontal overflow. Each section has a 24 pixel bottom margin.
@@ -68,15 +68,37 @@ Use the [Kit sources](../../research/01-source.md) for other states.
   The arc moves on a one second cycle with motion enabled. Clearing Loading restores both determinate displays.
   Reject a second percentage in the text column, an off-center label, clipped copy, missing ring or extra sections.
 
+## Measure settled paths
+
+1. Open Progress in the light theme at 1141 × 1399. Use the [Kit image](../../../../design/explorer-review/reference/light/53-progress.jpg) at original size.
+2. Select each Value below. Wait for the transition to finish. Save a capture for each mode.
+3. Measure the bar at y 315. Compare its end boundary with the calculated positions below.
+4. Follow the dark arc clockwise from twelve. Compare its endpoint and the remaining gray track.
+5. At 25%, select XSmall, Small, Medium and Large. Reopen Size after each selection.
+6. Verify one check beside the chosen size. Check the unchanged label values, bar height and ring allocation.
+
+| Value | Calculated fill length in pixels | End boundary x | Dark arc |
+| --- | --- | --- | --- |
+| 0% | 0 | No fill | None. Both gray tracks remain visible. |
+| 25% | 91.5 | 606.5 | 90 degrees to three |
+| 75% | 274.5 | 789.5 | 270 degrees to nine |
+| 100% | 366 | 881 | 360 degrees back to twelve without a gap |
+
+These values use the measured 366 pixel track. Only the 25% row has a Kit screenshot.
+Reject empty nonzero indicators, reverse sweeps, duplicate turns, clipped caps and color outside the tracks.
+
 ## Coverage limits
 
 The desktop cases read named text, icon identity, selected flags, control order and layout bounds.
-They sample loading states and each playback value. These observations cannot prove the painted fill or animation.
+They measure the painted track and fill paths, including the clockwise sweep, after preset changes and size selections.
+Path coordinates cannot verify visible color, stroke thickness, clipping or motion between samples.
 Compare the following in both modes with captures and recorded interactions.
 
-- Check actual bar lengths, arc angles, stroke widths, rounded ends and both loading cycles.
+- Zoom into each capture. Compare the five pixel stroke, round bar ends and near-black fill against gray tracks.
+- Enable Loading with motion enabled. Record two seconds. Replay slowly and verify two repeating sweeps and two moving ring cycles.
+- Check that the center stays empty throughout. Disable Loading and compare the restored percentage with the previous capture.
 - Check font weight, text size, colors, opacity, border thickness, corner shape and triangle outline.
 - Check menu checkmark glyphs, unexpected unnamed rows, duplicate content and clipping.
 - Check navigation, page margins, section frame edges and remaining blank space.
-- Check the other size choices and their fixed ring allocation. The still image shows only Medium.
+- Compare each size capture against Medium. Reject a displaced ring or clipped analysis text.
 - Record live signed Server results separately. The automated server fixture runs in the same process.

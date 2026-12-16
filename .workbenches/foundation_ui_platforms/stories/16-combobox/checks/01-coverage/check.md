@@ -31,4 +31,4 @@ A nonzero exit identifies a missing record, link or coverage requirement.
 
 This check covers the specification records. The feature plans define the product checks.
 
-Check the [29 cases](../04-acceptance/gallery.feature) against the [section map](../04-acceptance/visuals.md).
+Check the [34 examples](../04-acceptance/gallery.feature) against the [section map](../04-acceptance/visuals.md).

@@ -20,6 +20,7 @@ Use the desktop_headless tests under acceptance/controls/toggle and integration/
 | 12, 13, 14 | click_bold, click_code, clear_code |
 | 15, 16 | ghost_bell, outline_inbox |
 | 17, 18 | first_density, clear_density |
+| 15 through 18 together | preserve_variant_paint |
 
 The driver expects toggle-size and toggle-{default,variants,group,single} frames with -heading and -description siblings.
 It expects -icon children and toggle-ghost-label and toggle-outline-label for the variant captions.

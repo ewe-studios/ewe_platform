@@ -8,6 +8,19 @@ Feature: Progress in the component gallery
     And Upload shows Uploading design-assets.zip, 24.8 MB of 96 MB and About 1 min left
     And Circular shows Analyzing project and Scanning components and dependencies.
 
+  Scenario Outline: Choose size <size>
+    Given Progress shows 25% at size <initial>
+    When I choose <size> from Size
+    Then only my choice is selected and the ring keeps its 80 pixel square allocation
+    And both indicators keep their quarter fills
+
+    Examples:
+      | initial | size   |
+      | Medium  | XSmall |
+      | Medium  | Small  |
+      | Large   | Medium |
+      | Medium  | Large  |
+
   Scenario: Choose 0%
     Given the value menu is open
     When I choose 0%

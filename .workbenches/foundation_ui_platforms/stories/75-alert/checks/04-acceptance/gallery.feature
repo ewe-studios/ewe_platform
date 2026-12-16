@@ -77,13 +77,24 @@ Feature: Alert in the component gallery
     Then the quarterly planning review overlaps with the APAC operations call
     And the advice reads “Move one event or invite another owner before sending the agenda.”
 
-  Scenario: Change the sample size and restore Medium
-    Given Size offers XSmall, Small, Medium and Large in order with Medium initially checked
-    When I choose Small, XSmall, Large and Medium in sequence
-    Then each selection updates the Size label and checks only the selected option
-    And all visible alerts use that size and keep their text and icons
+  Scenario Outline: Change Size from <start> to <choice>
+    Given the gallery initially shows eleven alerts with Medium checked
+    And I have recorded the original distance between the update and import messages
+    And the Size menu lists XSmall, Small, Medium and Large in order
+    And only <start> is checked
+    When I choose <choice>
+    Then the toolbar reads “Size: <choice>”
+    And only <choice> is checked in the Size menu
+    And all eleven alerts use <choice> and retain their text, icons and order
+    And the distance between the update and import messages <change>
+    And the icon positions <offset> compared with the original Medium positions
 
-    And the original banner spacing returns at Medium
+    Examples:
+      | start  | choice | change                                             | offset                 |
+      | Medium | Small  | decreases                                          | move four pixels left  |
+      | Small  | XSmall | decreases                                          | move four pixels left  |
+      | XSmall | Large  | increases                                          | move four pixels right |
+      | Large  | Medium | decreases and returns to the original Medium value | remain unchanged       |
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

@@ -55,10 +55,10 @@ Run the case in the preview and detail where available. Record each result for L
 
 ## Named acceptance checks
 
-Use the [visual checks for each section](../checks/04-acceptance/visuals.md) with the [15 scenarios](../checks/04-acceptance/gallery.feature).
+Use the [visual checks for each section](../checks/04-acceptance/visuals.md) with the [21 scenarios](../checks/04-acceptance/gallery.feature).
 
 - Default starts empty in two triples. Complete 012345 and check “Value: 012345”. Backspace preserves this report.
 - Grouping shows 123456 in one row and 012345 in three pairs. Edit only the second row.
 - Custom size shows 6543 in four 55-pixel cells. Keep their size when Medium changes to Large.
-- Disabled shows 123456 in two triples. Click the first cell and try Backspace and 9. Reject both edits.
+- Disabled shows 123456 in two triples. Check 123456 separately after reveal, first-cell click, Backspace and digit entry.
 - Options toggles Masked across all rows. Size changes the four standard rows together.

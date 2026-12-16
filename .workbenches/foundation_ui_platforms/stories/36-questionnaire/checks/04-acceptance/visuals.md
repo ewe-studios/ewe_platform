@@ -154,3 +154,51 @@ Check those states against source. Leave their pixel comparisons open.
 The desktop observation cannot prove font metrics, exact fills, border color, mark shape, opacity, clipping or focus order from text and rectangles.
 It cannot send native Right or Enter through the current window steps, scroll to hidden rows or count private dialog and workspace submissions.
 Check these separately. A changed selection alone cannot prove submission.
+
+## Review at the reference width
+
+Repeat these steps in Local and signed Server. Use the original light theme and Medium at the original scale.
+Compare the content area at the same width. Align the left panel borders before measuring different window frames.
+The coordinates below are measured screenshot pixels. Include both endpoints when counting border pixels.
+
+1. Open [View 1](../../../../design/explorer-review/reference/light/54-questionnaire.jpg). Check the panel edges at x271 and x1124.
+2. Check Complete flow from y243 through y674. Validation starts at y766.
+3. Compare the 448 wide direction field with the 600 wide handle and workspace rows.
+4. Check the right edges of the Next buttons at x921 and x997. Submit also ends at x997.
+5. Scroll to match [View 2](../../../../design/explorer-review/reference/light/54-questionnaire-page2.jpg). Align Shortcuts at y490 and Controlled at y1204.
+6. Check Letters from x398 through x844. The empty gap spans x845 through x860.
+7. Check Numbers from x861 through x1123. The inside edge of the border stops the visible content at 263 pixels.
+8. Check the three right badges near x1095 through x1114. Keep each numeral fully readable.
+9. Check Skip at (1004,999,50,32). Submit starts at (1062,999). Only 62 pixels remain before the border.
+10. Compare the cropped end of “Choose an answer with a number” and the missing right corners of Submit.
+11. Reject overlap with the scrollbar, clipping of the numerals, or an earlier cutoff of the question or button.
+12. Record any difference in clipping. The capture cannot establish the full width of the Numbers controls.
+
+The executable check compares native rectangles with the reference offsets. Native bounds can extend outside the painted area.
+Inspect the actual panel edge manually. The test cannot establish which pixels the window discards.
+
+## Resize and preserve answers
+
+Source values below use logical pixels at the default scale.
+[Toolbar](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L580-L614) defines the menu order.
+[Input sizing](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/sizing.rs#L281-L289) defines field heights.
+[Choice metrics](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/questionnaire/components.rs#L88-L178) use the [spacing defaults](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/theme_tokens.rs).
+
+| Size | Field height | Badge side | Choice gap | Indicator side |
+| --- | ---: | ---: | ---: | ---: |
+| XSmall | 20 | 16 | 4 | 12 |
+| Small | 24 | 18 | 6 | 14 |
+| Medium | 32 | 20 | 8 | 16 |
+| Large | 44 | 24 | 10 | 18 |
+
+1. Press Next under Delegation. Select Editor. Record the answer summary and the Terminal draft.
+2. Open Size. Check that only Medium has a mark. Compare the menu order with the table.
+3. Choose each row in table order. Return to Medium after Large.
+4. At each step, reopen Size. Verify a single mark beside the current size. Dismiss the menu.
+5. Compare the check square and shortcut against the table. Reject a resized label with an unchanged indicator.
+6. Check Editor alone has a Check. Browser stays disabled. Terminal remains in the field. Compare the unchanged summary.
+7. Open Questionnaire Dialog at each size. Compare the first question with its Small appearance.
+8. Verify the dialog keeps Small spacing and indicators. Cancel before changing Size again.
+9. At Medium, compare the returned layout with the original. Reject accumulated displacement or changed progress.
+
+The menu check mark and painted indicator require direct inspection. Neither capture shows an open menu or dialog.

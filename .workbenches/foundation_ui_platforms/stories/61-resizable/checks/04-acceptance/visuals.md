@@ -37,7 +37,7 @@ Source sizes use logical pixels. Spacing names identify Kit style settings.
 “Combines horizontal and vertical splits with constrained panel sizes.”
 
 Measured heading and description start near (271,156) and (271,179). The white rounded box spans (271,203) to (1124,836).
-The thin light gray frame spans (288,220) to (1107,819). Vertical lines at x=439 and 807 stop at y=480.
+The thin light gray frame spans (288,220) to (1107,819). Vertical lines at x=439 and 807 reach y=479. They meet the horizontal line at y=480.
 Horizontal lines cross the frame at y=480 and 739. Dark text starts near x=305, 455 and 823 at y=244.
 The second Center and Bottom start near x=305 at y=503 and 762.
 
@@ -84,6 +84,32 @@ The arrows belong to the text. Reject separate icons. Below them, use a 200-pixe
 “Left” and “Right” start at width 200 around “Center (grow)”. Center absorbs the full change.
 Repeat each command. Reject any second change or movement of the opposite pane.
 The [source discrepancy](../../research/01-source.md#right-pane-minimum) affects the 80-pixel result.
+
+## Inspect the divider paint
+
+The [pointer band](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/resizable/resize_handle.rs#L267-L345) spans nine logical pixels.
+It includes four invisible pixels on each side of one painted pixel.
+The opening case checks all nine initial bands and their nontransparent filled rectangles in both delivery modes.
+It rejects missing, duplicate, thick, short and displaced lines and permanent filled grips.
+
+1. Open Resizable in light mode at 1141 × 1399. Move the pointer to the page title.
+2. Capture at one image pixel per logical pixel. Magnify without smoothing.
+3. At y=350, inspect x=438–440 and x=806–808. Only the middle pixel of each group is gray.
+4. At y=481, check both groups again. All six pixels are white.
+5. At x=580, inspect y=479–481 and y=738–740. Only y=480 and y=739 are gray.
+6. At y=1100, inspect x=488–490. Only x=489 is gray.
+7. Trace each divider from end to end. Reject dots, icons, extra strokes, gaps or a visible pointer band.
+8. Hover three pixels beside the first vertical divider at mid-height. Expect the centered vertical hover mark.
+9. Move six pixels away. Expect only the line. Return to the line and press without moving.
+10. Check the pressed mark. Drag right by 30 pixels and hold. Check the dragging mark at the new divider center.
+11. Release and move to the title. Check that the line remains and the mark disappears.
+12. Repeat on the lower horizontal divider. Move vertically and drag upward. Expect a horizontal mark.
+13. Compare each settled mark with the lengths and opacity settings above. Use paint inspection for exact opacity.
+14. Scroll to both lower sections. Repeat the idle inspection on each divider. Hide Left and verify its line disappears.
+15. Repeat in dark mode and in both delivery modes. Record the theme, mode, scale, state and capture for each discrepancy.
+
+The scan positions above come from the light image. The pointer distances and mark states come from source.
+Filled rectangles cannot establish final contrast, clipping, overlaid artwork or the exact blending of an animated mark.
 
 ## Open visual evidence
 

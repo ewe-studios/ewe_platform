@@ -38,5 +38,5 @@ These Kit captures show the panel layout and visible states.
 
 [Section measurements and open states](../checks/04-acceptance/visuals.md) · [Local Kit image](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
 
-Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 36 cases.
+Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 39 scenarios.
 The light image shows seven full groups and part of Keyboard. Use source evidence for the remaining states.
