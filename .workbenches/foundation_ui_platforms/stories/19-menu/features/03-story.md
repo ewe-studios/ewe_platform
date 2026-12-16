@@ -152,7 +152,7 @@ Kit source under `crates/component/src` — `menu/popup_menu.rs`.
 
 ### Open menu contents and results
 
-The image shows the closed controls. The following open states come from Kit `menu_story.rs`.
+The image shows the closed controls. Kit `menu_story.rs` defines the menu contents. The Mac observations below cover three open states.
 In each sequence, a slash separates groups with a divider. A comma separates adjacent entries.
 
 #### Edit
@@ -240,6 +240,24 @@ Scenario: Keep the last submenu attached after scrolling
   When I choose Item 99 duplicate from More 99
   Then the result reads "You have clicked info: 99"
 ```
+
+
+### Live Kit observation on Mac
+
+The Mac window measures 1141 by 1399 pixels. The following edges include the visible border. Allow one pixel for the shadow.
+
+| Action | Visible result |
+| --- | --- |
+| Open the five-item menu | The menu spans x=778–901 and y=830–1002. The right edge aligns with the button. |
+| Read the short menu | The muted heading says “Total 100 items”. Item 0 through Item 4 start at x=791. Their centers run from y=873 to 985 at 28-pixel intervals. |
+| Press Escape and open Edit | The menu spans x=583–834 and y=255–706. The label column starts at x=612. |
+| Compare the magnifiers | The smaller magnifier sits at y=453. The larger one sits at y=478 and shifts the second label right. |
+| Choose Check Side None | The Edit button moves from x=584 to x=436. Destructive Actions moves from x=647 to x=499. The result starts at x=664. |
+| Right-click at (505,430) in the first region | The menu spans x=504–749 and y=429–690. A left check appears beside Check Side Some(Left). |
+
+The result reads “You have used check at side: Some(Left)”. Keep the two buttons and this result centered as one row.
+Edit shows an external link symbol after About. Align shortcuts, then the Links and Other Links chevrons, near the right edge.
+The context menu shows Cut before Copy. Edit shows Copy before Cut.
 
 <!-- kit-reference-end -->
 

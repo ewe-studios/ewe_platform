@@ -68,6 +68,11 @@ Scenario: Keep literal key labels intact
 
 The desktop sidebar places **Kbd** at position 38, counting Introduction as the first page.
 Searching for `kbd` leaves only **Kbd**. Keep the heading and status name equal to the selected row.
+
+### Mac observation limits
+
+The gallery selects Kbd. The Mac reports no separate controls in the example area. Use the image for the visible content.
+
 <!-- kit-reference-end -->
 
 ## Context

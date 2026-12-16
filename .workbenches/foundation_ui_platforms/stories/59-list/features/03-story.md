@@ -142,6 +142,12 @@ Kit source — `crates/story/src/stories/list_story.rs` lines 247–278, 310–3
 Place [Search](../../../design/kit-icons/search.svg) at the start of the query field. The default empty view uses [Inbox](../../../design/kit-icons/inbox.svg). Keep the [Folder](../../../design/kit-icons/folder.svg) outline for industry headings.
 
 Kit source under `crates/component/src` — `list/list.rs`.
+
+### Live Kit observation on Mac
+
+Searching List selects DescriptionList first. Select the second matching row to read List. VirtualList follows it.
+One live company reads Osinski Inc. Treat that name as a sample. Keep the current industry and company together when filtering.
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -71,6 +71,11 @@ Scenario: Recover after a failed save
 
 The desktop sidebar places **LiveRegion** at position 42, counting Introduction as the first page.
 Searching for `liveregion` leaves only **LiveRegion**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Save precedes the initial status “Not saved”. Fail Save follows it. Preserve that order when the status changes.
+
 <!-- kit-reference-end -->
 
 ## Context

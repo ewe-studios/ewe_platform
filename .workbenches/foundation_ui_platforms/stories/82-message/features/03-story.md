@@ -169,6 +169,12 @@ Scenario: Choose Message among matching titles
   And the sidebar search still contains "message"
   And the body shows the Message example
 ```
+
+### Live Kit observation on Mac
+
+The actions read Copy message, Like message, Save message, Retry and Open.
+The separate reaction reads “👍 2”. Its help text reads “Like this response”.
+
 <!-- kit-reference-end -->
 
 ## Context

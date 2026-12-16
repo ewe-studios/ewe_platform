@@ -148,6 +148,14 @@ Kit sources under `crates` — `component/src/message_scroller.rs`, `story/src/s
 Use [ArrowDown](../../../design/kit-icons/arrow-down.svg) for the standard jump action. Keep the shaft visible above the arrowhead.
 
 Kit source under `crates/component/src` — `message_scroller.rs`.
+
+### Live Kit observation on Mac
+
+Append, Prepend history, Scroll to unread and Reset conversation precede the composer.
+The empty composer shows “Write a message…”. Send and Stream response are available. Stop and Expand response start disabled.
+After Reset, the controls include Load five earlier, Scroll to oldest, First message, Message 9 and Latest.
+Add first message, Reveal jump button and Scroll to first remain available. Jump to latest starts disabled.
+
 <!-- kit-reference-end -->
 
 ## Context

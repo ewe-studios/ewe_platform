@@ -127,6 +127,11 @@ Scenario: Read the same Word Wrap choice from the button
   And the second right-click menu still offers only Copy, Paste and Share
 ```
 
+
+### Live Kit observation on Mac
+
+The search text Menu can leave NativeMenu selected. Its body exposes Open Menu. Select Menu explicitly to reach Edit and Destructive Actions.
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -103,6 +103,11 @@ Scenario: Choose OtpInput among matching titles
 Use [Asterisk](../../../design/kit-icons/asterisk.svg) in each filled masked cell. An empty cell has no symbol. Disabled cells keep their faint marks.
 
 Kit source under `crates/component/src` — `input/otp_input.rs`.
+
+### Live Kit observation on Mac
+
+The page exposes Size: Medium followed by Options. The two controls precede the code entry examples.
+
 <!-- kit-reference-end -->
 
 ## Context

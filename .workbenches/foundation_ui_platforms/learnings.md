@@ -1,5 +1,10 @@
 # Findings
 
+## Live gallery review
+
+The named Menu preview restores access to the gallery. A Menu search can select NativeMenu. Read the selected row before recording results.
+The Edit buttons move left when the result appears. The first context region shares the new check position.
+
 ## Original icon previews
 
 A drawing can occupy less space than its control. Measure the control, drawing box and visible strokes separately.

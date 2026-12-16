@@ -108,6 +108,11 @@ Scenario: Distinguish sweep speed from width
 
 The desktop sidebar places **Marker** at position 44, counting Introduction as the first page.
 Searching for `marker` leaves only **Marker**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The two named actions are Retry and Open draft, in that order.
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -93,6 +93,11 @@ Wrap at both ends. Skip Store pickup. From Express delivery, Down therefore retu
 
 The desktop sidebar places **Radio** at position 55, counting Introduction as the first page.
 Searching for `radio` leaves only **Radio**. Keep the heading and status name equal to the selected row.
+
+### Mac observation limits
+
+The gallery selects Radio. The Mac reports no separate controls in the example area. Use the image for the visible content.
+
 <!-- kit-reference-end -->
 
 ## Context

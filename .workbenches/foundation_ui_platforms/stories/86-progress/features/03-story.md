@@ -99,6 +99,11 @@ The linear sweep follows the reading direction. The circular sweep grows and the
 Keep the loading sweep distinct from Play, which changes the actual percentage.
 
 Kit sources under `crates` — `component/src/progress/progress.rs`, `component/src/progress/progress_circle.rs`.
+
+### Live Kit observation on Mac
+
+The controls start at Size: Medium and Value: 25%, followed by Options. Both progress indicators report 25.
+
 <!-- kit-reference-end -->
 
 ## Context

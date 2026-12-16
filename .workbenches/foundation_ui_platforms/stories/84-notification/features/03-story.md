@@ -178,6 +178,12 @@ Kit sources under `crates` — `component/src/notification.rs`, `base/src/toast.
 Information uses [Info](../../../design/kit-icons/info.svg). Success uses [CircleCheck](../../../design/kit-icons/circle-check.svg). Warning uses [TriangleAlert](../../../design/kit-icons/triangle-alert.svg). Error uses [CircleX](../../../design/kit-icons/circle-x.svg). The close action uses [Close](../../../design/kit-icons/close.svg).
 
 Kit source under `crates/component/src` — `notification.rs`.
+
+### Live Kit observation on Mac
+
+Placement starts at TopRight. Max items starts at 10. Show Notification precedes two separate sets of Info, Success, Warning and Error.
+The next actions read Unique Notification, A Notification, B Notification, Notification with Title and Click vs Close.
+
 <!-- kit-reference-end -->
 
 ## Context
